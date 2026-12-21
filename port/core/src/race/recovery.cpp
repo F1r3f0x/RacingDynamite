@@ -84,6 +84,11 @@ bool RaceWorldState::check_wreck(std::size_t index) {
     if (r.offroad_ticks <= 5 &&
         !std::ranges::all_of(wheels, [](const auto& w) { return w.hit.material < 0; }))
         return false;
+    return begin_wreck(index);
+}
+
+bool RaceWorldState::begin_wreck(std::size_t index) {
+    auto& r = racers[index];
     RaceParticle wreck;
     wreck.kind = Kind::wreck;
     wreck.racer = index;
@@ -99,10 +104,6 @@ bool RaceWorldState::check_wreck(std::size_t index) {
 bool RaceWorldState::advance_wreck(gfx::LisaSystem& lisa, RaceParticle& wreck) {
     const auto index = wreck.racer;
     auto& r = racers.at(index);
-    if (r.eliminated) {
-        wreck.lifetime = 0;
-        return true;
-    }
     auto& car = scene.vehicles.at(index);
     const bool special = players[index].car_model_id == 7;
     const auto age = wreck.age;
@@ -187,6 +188,12 @@ bool RaceWorldState::advance_wreck(gfx::LisaSystem& lisa, RaceParticle& wreck) {
         if (r.yaw < -turn / 2) r.yaw += turn;
     }
     if (++wreck.age == wreck.lifetime) {
+        // The original keeps a finished car at the last update until its
+        // finish gate permits re-entry. Eliminated drivers stay hidden.
+        if (r.has_quit_or_finished && !r.keep_driving) {
+            --wreck.age;
+            return true;
+        }
         for (const auto& peer : racers)
             if (!peer.wrecked && !peer.rolling && std::abs(r.pos_x - peer.pos_x) < 120 &&
                 std::abs(r.pos_y - peer.pos_y) < 120 && std::abs(r.pos_z - peer.pos_z) < 120) {

@@ -929,8 +929,9 @@ The target uses the mean of road triangle corners two nodes ahead. Missing
 alternate entries use the corresponding forward node to avoid a negative
 index. That fallback has not been compared with Windows.
 
-The [Windows comparison](../port/tests/replay_recovery.py) checks 81
-isolated updates including one blocked return. It compares age, reset
+The [Windows comparison](../port/tests/replay_recovery.py) checks 82
+isolated updates including a nearby car, a finished driver and the
+finish override. It compares age, reset
 flag, random state, particle count, car pose and camera offset. A separate
 USA scene test runs the entire particle pool, checks 15 fragments, a flare
 and ten orbiting sprites, then verifies vehicle restoration and expiry.
@@ -1455,16 +1456,28 @@ leading lap. If exactly one remains behind, that driver keeps their
 current rank as a finish position and leaves the collision and rendering
 grids. The last remaining driver wins. The HUD reports the reduced field,
 displays the elimination notice and plays the explosion sample with audio
-enabled. Explosion particles remain open.
+enabled. After the countdown, the driver whose rank equals the number of
+remaining cars emits two shrinking sprites and sometimes a third growing
+puff. This trail follows last place as the standings change. On elimination, the wreck routine
+creates the explosion and moves the hidden driver toward the road. The
+finish flag prevents re-entry, so the last update repeats. A 100-step
+scene test checks the flare, both sound requests and continued removal.
 
 The [Pursue test](../port/tests/replay_elimination.py) compares 432
 decisions, finish positions and timer changes against Windows
 `Race_UpdateElimination` at `0x423620`. A 19,000-tick race on Canada
 with the local player idle checks all five eliminations and six places.
-The longer 24,000-tick run retained the final order after tick 15,952.
+The scene fixture alternates between two drivers, checks the countdown
+and inactive driver exclusions, and compares 145 trail packets from 64
+seeds with Windows `Race_SpawnEliminationParticles` at `0x444890`. The
+publisher is stubbed in that comparison. It checks the requested sprites
+and random state independently of visibility and rasterization.
 
 ```sh
-python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_elimination.py
+python ../run-build-scratch.py -- sh -ec '
+  ninja -C port/build-san rd_timing_tests rd_scene_tests rd_headless
+  uv run --frozen python -B port/tests/replay_elimination.py
+'
 ```
 
 #### Local race results

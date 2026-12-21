@@ -536,6 +536,7 @@ struct RaceWorldState {
     double random_unit();
     bool update_emitters(gfx::LisaSystem& lisa);
     bool advance_particles(gfx::LisaSystem& lisa);
+    bool begin_wreck(std::size_t index);
     bool check_wreck(std::size_t index);
     bool advance_wreck(gfx::LisaSystem& lisa, RaceParticle& wreck);
     bool reset_vehicle(gfx::LisaSystem& lisa, std::size_t index);

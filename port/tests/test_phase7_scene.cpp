@@ -11,7 +11,7 @@ namespace {
 void check(bool ok, std::source_location here = std::source_location::current()) {
     if (!ok) throw std::runtime_error("scene check failed at line " + std::to_string(here.line()));
 }
-enum class Output { none, scene, rays, wheels, attachment, crush, hazards, footprints, smoke, landing, dirt, exhaust, contact, recovery, fragments };
+enum class Output { none, scene, rays, wheels, attachment, crush, hazards, footprints, smoke, landing, dirt, exhaust, contact, recovery, fragments, pursuit };
 void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::none) {
     const bool dump = output == Output::scene;
     constexpr std::string_view names[] = {"CANADA",  "USA",     "CARIB", "BRAZIL",
@@ -84,6 +84,61 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
         check(s.weather.active[0] == ((index == 0 && section >= 46 && section <= 119) ||
                                       (index == 4 && std::abs(section) >= 29 && std::abs(section) <= 99) ||
                                       (index == 1 && std::abs(section) >= 1 && std::abs(section) <= 29)));
+    }
+    if (output == Output::pursuit) {
+        s.particles.clear();
+        w.settings.game_mode = 3;
+        w.timing.delta = 1.1;
+        w.timing.countdown = -1;
+        w.racers[0].current_standing_rank = 1;
+        w.racers[1].current_standing_rank = 2;
+        for (int seed = 0; seed < 64; ++seed) {
+            w.ai_random = seed;
+            w.emitter_accumulator = 0;
+            s.particle_pool.fill({});
+            w.pursuit.remaining = seed % 2 + 1;
+            auto& r = w.racers[seed % 2];
+            r.vel_x = 1.25;
+            r.vel_z = -.875;
+            check(w.update_emitters(lisa));
+            std::cout << w.models.at(w.players[seed % 2].car_model_id).bounds[0] << ' ' << w.ai_random;
+            for (const auto& p : s.particle_pool) {
+                if (!p.lifetime) continue;
+                for (auto v : p.position) std::cout << ' ' << v;
+                for (auto v : p.velocity) std::cout << ' ' << v;
+                for (auto v : {p.drag, p.gravity, p.texture, p.frame, p.frame_step, p.size, p.growth})
+                    std::cout << ' ' << v;
+                for (auto v : p.vertex) std::cout << ' ' << v;
+                for (auto v : p.rotation) std::cout << ' ' << v;
+                std::cout << ' ' << p.age << ' ' << p.lifetime;
+            }
+            std::cout << '\n';
+        }
+        s.particle_pool.fill({});
+        for (int state = 0; state < 5; ++state) {
+            w.emitter_accumulator = 0;
+            w.pursuit.remaining = 2;
+            w.timing.countdown = state == 0 ? 0 : -1;
+            w.settings.game_mode = state == 1 ? 1 : 3;
+            w.racers[1].wrecked = state == 2;
+            w.racers[1].rolling = state == 3;
+            w.racers[1].has_quit_or_finished = state == 4;
+            check(w.update_emitters(lisa) && !s.particle_pool[0].lifetime);
+        }
+        auto& victim = w.racers[1];
+        victim.has_quit_or_finished = 0;
+        victim.road_section_index = 1;
+        w.racers[0].completed_laps = 1;
+        check(w.update_elimination() == 1 && victim.eliminated);
+        check(w.begin_wreck(1));
+        for (int step = 0; step < 100; ++step) {
+            check(w.advance_particles(lisa));
+            if (step == 0) check(victim.wreck_sound && s.particle_pool[1].kind == RaceParticle::Kind::flare);
+            if (step == 60) check(victim.return_sound);
+            check(!s.vehicles[1].body.runtime_state && !victim.reset_to_road);
+        }
+        check(s.particle_pool[0].age == 79 && victim.wrecked);
+        return;
     }
     if (output == Output::fragments) {
         auto& r = w.racers[0];
@@ -193,8 +248,10 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
         r.yaw = -.5;
         wreck.position = {-3100, 101, 5010};
         std::cout.precision(17);
-        for (int tick = 0; tick <= 80; ++tick) {
+        for (int tick = 0; tick <= 81; ++tick) {
             const bool blocked = tick == 79;
+            r.has_quit_or_finished = tick >= 80;
+            r.keep_driving = tick == 81;
             w.racers[1].pos_x = blocked ? 104 : 500;
             w.racers[1].pos_y = 260;
             w.racers[1].pos_z = 306;
@@ -202,7 +259,7 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
             s.particle_pool.fill({});
             check(w.advance_wreck(lisa, wreck));
             check(r.turbo_charge == 100 && r.turbo_active == 0);
-            check(car.body.runtime_state == int(tick == 80) &&
+            check(car.body.runtime_state == int(tick == 81) &&
                   car.shadow.runtime_state == car.body.runtime_state);
             for (auto& wheel : car.wheels)
                 check(wheel.runtime_state == car.body.runtime_state);
@@ -688,7 +745,8 @@ int main(int argc, char** argv) {
         int index = std::stoi(argv[1]);
         check(index >= 0 && index < 7);
         const std::string_view mode(argv[2]);
-        if (mode == "--fragments") run(fs, index, 1, Output::fragments);
+        if (mode == "--pursuit") run(fs, index, 1, Output::pursuit);
+        else if (mode == "--fragments") run(fs, index, 1, Output::fragments);
         else if (mode == "--recovery") run(fs, index, 1, Output::recovery);
         else if (mode == "--contact") run(fs, index, 1, Output::contact);
         else if (mode == "--exhaust") run(fs, index, 1, Output::exhaust);

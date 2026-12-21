@@ -321,6 +321,7 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, const input::InputState
         if (settings.game_mode == 3) {
             int victim = update_elimination();
             if (victim >= 0) {
+                begin_wreck(victim);
                 auto& car = scene.vehicles[victim];
                 auto remove = [&](auto& part) {
                     if (lisa.remove_object_from_cell(part)) return true;

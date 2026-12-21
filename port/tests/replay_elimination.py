@@ -11,6 +11,7 @@ import tempfile
 from replay_driving import ROOT, BINARY, ENTER, DOWN
 
 sys.path.insert(0, str(ROOT / 'tests'))
+from race_elimination.oracle import Oracle, db
 from race_body_batch.run_elim import EliminationOracle, RACERS
 
 
@@ -40,6 +41,37 @@ def compare():
     print(f'Matched {len(inputs)} Windows elimination decisions and finish states.')
 
 
+def trails():
+    oracle = Oracle(ROOT)
+    rows = subprocess.check_output([BINARY.with_name('rd_scene_tests'), '0', '--pursuit'], text=True)
+    lengths = set()
+    total = 0
+    for seed, line in zip(range(64), rows.splitlines(), strict=True):
+        rear, final_seed, *actual = map(int, line.split())
+        driver = seed % 2
+        # The fixture names the angles by offset. The portable pose uses
+        # pitch at 0x108 and yaw at 0xf8.
+        result = oracle.capture(None, dict(seed=seed, frame=rear, x=db(25600 + 100*driver),
+                                          y=db(25.5), z=db(25600), vx=db(1.25), vz=db(-.875),
+                                          yaw=db(-.25), pitch=db(1+driver), roll=db(.125)))
+        expected = []
+        for event in result['accesses']:
+            if event[0] != 'publish':
+                continue
+            packet = struct.unpack('<25i', bytes.fromhex(event[3]))
+            assert packet[0] == 1
+            expected.extend(packet[1:14] + packet[15:23])
+            total += 1
+        assert actual == expected, (seed, actual, expected)
+        lengths.add(result['final']['published'])
+        state = seed
+        for _ in range(result['final']['random_calls']):
+            state = (state * 214013 + 2531011) & 0xffffffff
+        assert state == final_seed
+    assert lengths == {2, 3}
+    print(f'Matched {total} Windows Pursue trail packets across 64 emissions.')
+
+
 def live(folder):
     trace = folder / 'pursue.jsonl'
     taps = [ENTER, ENTER, DOWN, DOWN, DOWN, ENTER, ENTER, ENTER]
@@ -67,5 +99,6 @@ def live(folder):
 
 if __name__ == '__main__':
     compare()
+    trails()
     with tempfile.TemporaryDirectory(dir=os.environ['RACING_BUILD_SCRATCH']) as tmp:
         live(Path(tmp))

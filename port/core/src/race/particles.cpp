@@ -243,6 +243,27 @@ bool RaceWorldState::advance_particles(gfx::LisaSystem& lisa) {
     return true;
 }
 
+// Race_SpawnEliminationParticles marks the last active car throughout Pursue.
+static void pursuit_trail(RaceWorldState& world, std::size_t index) {
+    const auto& r = world.racers[index];
+    const auto rear = world.models.at(world.players[index].car_model_id).bounds[0];
+    for (int i = 0; i < 3; ++i) {
+        const bool extra = i == 2;
+        if (extra && world.random_unit() >= .5) break;
+        auto p = attached_smoke(r, 572.957795130822);
+        p.velocity = {i32(r.vel_x * 512 + (world.random_unit() * 1024 - 512)), 1024,
+                      i32(r.vel_z * 512 + (world.random_unit() * 1024 - 512))};
+        p.texture = extra ? 5 : 7;
+        p.frame_step = extra ? 307 : 512;
+        p.size = extra ? 153600 : 256000;
+        p.growth = extra ? 4096 : -6144;
+        p.vertex = {i32(rear + world.random_unit() * 10), 0,
+                    i32(world.random_unit() * (extra ? 50 : 30) - (extra ? 25 : 15))};
+        p.lifetime = extra ? 25 : 14;
+        world.publish_particle(p);
+    }
+}
+
 // The emitter clock advances independently of half-tick vehicle physics.
 bool RaceWorldState::update_emitters(gfx::LisaSystem& lisa) {
     emitter_accumulator += timing.delta;
@@ -301,6 +322,14 @@ bool RaceWorldState::update_emitters(gfx::LisaSystem& lisa) {
                 publish_particle(p);
             }
             if (++source.phase > 15) source.timer = source.phase = 0;
+        }
+        if (settings.game_mode == 3 && timing.countdown < 0) {
+            for (std::size_t i = 0; i < racers.size(); ++i) {
+                const auto& r = racers[i];
+                if (r.current_standing_rank == pursuit.remaining && !r.wrecked && !r.rolling &&
+                    !r.has_quit_or_finished)
+                    pursuit_trail(*this, i);
+            }
         }
     }
     return true;
