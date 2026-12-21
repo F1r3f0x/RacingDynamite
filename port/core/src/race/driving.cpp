@@ -104,6 +104,8 @@ void advance(RacerState& r, RacerPhysics& p, double front_length, double rear_le
     const double dx = std::cos(r.yaw), dz = std::sin(r.yaw);
     p.rear_point = {r.pos_x - rear_length * dx, r.pos_z - rear_length * dz};
     p.front_point = {r.pos_x + front_length * dx, r.pos_z + front_length * dz};
+    for (int axis = 0; axis < 2; ++axis)
+        p.axle_delta[axis] = ((p.rear_point[axis] - rear[axis]) + (p.front_point[axis] - front[axis])) * .5;
     auto slip = [&](const auto& now, const auto& previous, double wheel_heading) {
         const auto vx = now[0] - previous[0], vz = now[1] - previous[1];
         const auto heading = vx || vz ? std::atan2(vz, vx) : 0.;
@@ -333,6 +335,8 @@ bool RaceWorldState::update_contact(const gfx::LisaSystem& lisa, std::size_t ind
 }
 
 bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, input::InputState& keys) {
+    // Race_UpdateRacerMidpoint snapshots the preceding axle displacements once per frame.
+    for (auto& p : physics) p.obstacle_velocity = p.axle_delta;
     timing.physics_accumulator += timing.delta;
     while (timing.physics_accumulator > .5) {
         timing.physics_accumulator -= .5;

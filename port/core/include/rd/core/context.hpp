@@ -120,6 +120,8 @@ struct RacerPhysics {
     void integrate(bool airborne, f64 gravity_scale);
     f64 inertia = 8000, restitution = 0.6;
     f64 traction_coefficient = 4.2, resistance_coefficient = 4.2;
+    std::array<f64, 2> axle_delta{}, obstacle_velocity{};
+    f32 obstacle_impact = 0;
     f64 yaw_rate = 0, lateral_velocity = 0, pitch = 0, roll = 0;
     f64 engine_force = 0, traction_force = 0, resistance_force = 0;
     bool drift_mode = false, traction_limited = false;
@@ -367,7 +369,13 @@ struct Checkpoint {
     i32 placement = 0, kind = 0;
     f32 mass = 0, inertia = 0;
     i32 timer = 0, ticks = 0;
-    std::array<f64, 3> position{};
+    std::array<f64, 3> position{}, velocity{}, angle{}, spin{};
+    std::array<f64, 2> impulse_velocity{};
+    f64 angular_velocity = 0;
+    f32 impact = 0;
+    bool active = false;
+    void advance();
+    void bounce(const struct GroundResult& ground);
 };
 
 struct VehicleObjects {
@@ -599,7 +607,7 @@ struct RaceWorldState {
     void update_crush(std::size_t index);
     double random_unit();
     bool update_emitters(gfx::LisaSystem& lisa, audio::AudioEngine* mixer = nullptr);
-    void update_checkpoints();
+    bool update_checkpoints(gfx::LisaSystem& lisa, audio::AudioEngine* mixer);
     bool advance_particles(gfx::LisaSystem& lisa);
     bool begin_wreck(std::size_t index, RaceParticle::Kind kind = RaceParticle::Kind::wreck);
     void step_vertical(std::size_t index, double previous_ground);

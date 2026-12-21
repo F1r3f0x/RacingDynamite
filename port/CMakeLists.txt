@@ -27,7 +27,14 @@ else()
     set(RD_LINK_FLAGS "")
 endif()
 
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+add_custom_command(OUTPUT obstacle_math.c
+    COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/obstacle_math.py"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race.c" "${CMAKE_CURRENT_BINARY_DIR}/obstacle_math.c"
+    DEPENDS obstacle_math.py ../decomp/src/race.c VERBATIM)
+set_source_files_properties(obstacle_math.c PROPERTIES INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/core/src/race")
 add_library(rd_core STATIC
+    obstacle_math.c
     ../decomp/src/color.c
     ../decomp/src/random.c
     ../decomp/src/race_torque_builder.c
@@ -49,6 +56,7 @@ add_library(rd_core STATIC
     core/src/race/vehicles.cpp
     core/src/race/scene.cpp
     core/src/race/weather.cpp
+    core/src/race/checkpoints.cpp
     core/src/race/particles.cpp
     core/src/race/recovery.cpp
     core/src/race/camera.cpp

@@ -734,8 +734,8 @@ REVIEWS = {
     'Race_ExecuteRasterCommands': ('partial', 'race/camera.cpp', 'lisa views'),
     'Race_TestSegmentIntersection': ('partial', 'race/collisions.cpp', 'pairs walls'),
     'Race_ComputeHeadingAngle': ('partial', 'race/collisions.cpp', 'pairs walls'),
-    'Race_SolveCollisionImpulse': ('partial', 'race/collisions.cpp', 'pairs walls'),
-    'Race_FindPolygonEdgeContacts': ('partial', 'race/collisions.cpp', 'pairs walls'),
+    'Race_SolveCollisionImpulse': ('partial', 'race/checkpoints.cpp', 'obstacles'),
+    'Race_FindPolygonEdgeContacts': ('partial', 'race/checkpoints.cpp', 'obstacles'),
     'Race_UpdateMeshParticleType8': ('partial', 'race/particles.cpp', 'dirt'),
     'Race_UpdateSnapshotQuadParticleType9': ('partial', 'race/particles.cpp', 'water'),
     'Race_UpdateWreckParticleType7': ('partial', 'race/recovery.cpp', 'water'),
@@ -772,8 +772,8 @@ REVIEWS = {
     'Race_CaptureImpactParticles': ('missing', 'race/particles.cpp', ''),
     'Race_UpdatePointParticleType2': ('missing', 'race/particles.cpp', ''),
     'Race_UpdatePaletteParticleType6': ('missing', 'race/particles.cpp', ''),
-    'Race_UpdateCheckpointCollisions': ('partial', 'race/particles.cpp', 'checkpoints'),
-    'Race_ReflectVelocityOnNormal': ('missing', 'race/scene.cpp', ''),
+    'Race_UpdateCheckpointCollisions': ('partial', 'race/checkpoints.cpp', 'checkpoints obstacles'),
+    'Race_ReflectVelocityOnNormal': ('partial', 'race/checkpoints.cpp', 'obstacles'),
     'Race_UpdateDynamicSourceVolumes': ('partial', 'race/sound.cpp', 'scenery_sound sound'),
     'Race_DrawTelemetryOverlay': ('missing', 'race/hud.cpp', ''),
     'Race_DrawDebugCoords': ('missing', 'race/hud.cpp', ''),
@@ -783,10 +783,10 @@ REVIEWS = {
     'Race_MirrorViewportH': ('missing', 'race/camera.cpp', ''),
     'Race_DrawImmediateFlatLine': ('missing', 'race/camera.cpp', ''),
     'Race_DrawImmediatePoint': ('missing', 'race/camera.cpp', ''),
-    'Race_UpdateRacerMidpoint': ('missing', 'race/driving.cpp', ''),
+    'Race_UpdateRacerMidpoint': ('partial', 'race/driving.cpp', 'obstacles driving'),
     'Race_ReleaseHudAssets': ('partial', 'race/pause.cpp', 'pause retry'),
     'Race_UpdateCameraTracking': ('missing', 'NullNetworkTransport', ''),
-    'Race_CollisionFloatSignBits': ('partial', 'race/collisions.cpp', 'pairs walls'),
+    'Race_CollisionFloatSignBits': ('partial', 'race/checkpoints.cpp', 'obstacles'),
     'Race_UpdateSpriteParticleType4': ('partial', 'race/particles.cpp', 'hazards'),
     'Race_UpdateIntroCamera': ('missing', 'race/camera.cpp', ''),
     'Race_SceneReset': ('partial', 'race/camera.cpp', 'scene views'),
@@ -808,6 +808,7 @@ REVIEWS = {
 
 def inventory():
     from port.configure_ninja import C_OWNERS
+    from port.obstacle_math import FUNCTIONS as obstacle_math
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)
     if sorted(C_OWNERS) != sorted(cmake_owners):
@@ -848,7 +849,7 @@ def inventory():
                     raise ValueError(test)
             yield (f"0x{row['rva']:06x}", owner, name, status, target, tests,
                    ' '.join(sorted(refs.get(row['rva'], ()))),
-                   row['source_path'] if owner in C_OWNERS else '')
+                   row['source_path'] if owner in C_OWNERS or name in obstacle_math else '')
     if reviewed != REVIEWS.keys() or len(seen) != 803:
         raise ValueError((REVIEWS.keys() - reviewed, len(seen)))
 

@@ -26,6 +26,7 @@ CORE_SRCS = [
     'core/src/race/vehicles.cpp',
     'core/src/race/scene.cpp',
     'core/src/race/weather.cpp',
+    'core/src/race/checkpoints.cpp',
     'core/src/race/particles.cpp',
     'core/src/race/recovery.cpp',
     'core/src/race/camera.cpp',
@@ -190,11 +191,19 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
         lines.append(f'build racing_dynamite: link {objects} librd_backend_headless.a librd_core.a')
         lines.append(f'  ldflags = $ldflags {libs}')
 
+    lines += [
+        'rule obstacle_math',
+        '  command = python3 $in $out',
+        f'build obstacle_math.c: obstacle_math {PORT_ROOT}/obstacle_math.py {PORT_ROOT.parent}/decomp/src/race.c',
+        'build obj/c__obstacle_math.o: cc obstacle_math.c',
+        f'  cflags = $cflags -I{PORT_ROOT}/core/src/race',
+    ]
     for owner in C_OWNERS:
         lines.append(f'build obj/c__{owner}.o: cc {PORT_ROOT.parent}/decomp/src/{owner}.c')
         if owner == 'random':
             lines.append('  cflags = $cflags -DLog_Printf=rd_random_range_warning')
     core_objs = ' '.join(obj_name(s) for s in CORE_SRCS)
+    core_objs += ' obj/c__obstacle_math.o'
     core_objs += ''.join(f' obj/c__{owner}.o' for owner in C_OWNERS)
     headless_objs = ' '.join(obj_name(s) for s in HEADLESS_SRCS)
     lines.append(f'build librd_core.a: ar {core_objs}')

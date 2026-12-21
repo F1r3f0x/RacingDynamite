@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <rd/core/gfx/color.hpp>
 #include <iostream>
+#include <iomanip>
 #include <stdexcept>
 #include <source_location>
 
@@ -11,7 +12,7 @@ namespace {
 void check(bool ok, std::source_location here = std::source_location::current()) {
     if (!ok) throw std::runtime_error("scene check failed at line " + std::to_string(here.line()));
 }
-enum class Output { none, checkpoints, sources, textures, skids, scene, rays, wheels, attachment, crush, hazards, footprints, smoke, landing, dirt, exhaust, contact, recovery, fragments, pursuit, tumble, water };
+enum class Output { none, obstacles, checkpoints, sources, textures, skids, scene, rays, wheels, attachment, crush, hazards, footprints, smoke, landing, dirt, exhaust, contact, recovery, fragments, pursuit, tumble, water };
 void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::none) {
     const bool dump = output == Output::scene;
     constexpr std::string_view names[] = {"CANADA",  "USA",     "CARIB", "BRAZIL",
@@ -51,11 +52,57 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
     hal::Palette256 palette{};
     check(w.setup_scene(fs, lisa, palette));
     check(fs.read_file(base + ".SRF", bytes) && formats::load_srf_file(bytes, t.surface));
+    if (output == Output::obstacles) {
+        auto& records = w.scene.checkpoints;
+        if (records.empty()) return;
+        w.racers.resize(1);
+        auto& r = w.racers[0];
+        auto& p = w.physics[0];
+        const auto model = w.players[0].car_model_id;
+        std::cout << std::setprecision(17);
+        for (auto value : w.models.at(model).bounds) std::cout << value << ' ';
+        std::cout << '\n';
+        const auto original = records;
+        records.resize(1);
+        for (int variant = 0; variant < 6; ++variant) {
+            for (const auto& start : original) {
+                auto& c = records[0];
+                c = start;
+                w.ai_random = 12345;
+                p.yaw_rate = 0;
+                p.obstacle_impact = 0;
+                p.obstacle_velocity = {variant == 3 ? -23. : 23., 0.};
+                r.yaw = variant == 1 ? .1 : variant == 2 ? .7 : 0;
+                r.wrecked = variant == 5;
+                r.pos_x = c.position[0] - w.models.at(model).bounds[1] * 1.1 - 12;
+                r.pos_y = c.position[1] + (variant == 4 ? 50 : 0);
+                r.pos_z = c.position[2] + 7;
+                std::cout << "start " << r.pos_x << ' ' << r.pos_y << ' ' << r.pos_z << ' '
+                          << c.position[0] << ' ' << c.position[2] << ' ' << c.mass << ' ' << c.inertia
+                          << ' ' << c.position[1] << ' ' << r.yaw << ' ' << r.wrecked << ' '
+                          << p.obstacle_velocity[0] << '\n';
+                for (int tick = 0; tick < (variant ? 1 : 100); ++tick) {
+                    check(w.update_checkpoints(lisa, nullptr));
+                    const auto& g = w.ray_result;
+                    std::cout << g.material;
+                    for (auto n : g.normal_or_offset) std::cout << ' ' << n;
+                    for (auto v : g.vertices) for (auto n : v) std::cout << ' ' << n;
+                    std::cout << ' ' << c.active << ' ' << p.yaw_rate << ' ' << p.obstacle_impact;
+                    for (const auto& v : {c.position, c.velocity, c.angle, c.spin})
+                        for (double n : v) std::cout << ' ' << n;
+                    std::cout << ' ' << c.angular_velocity << ' ' << c.impact << '\n';
+                    if (!c.active) break;
+                    r.pos_x = -1000;
+                }
+            }
+        }
+        return;
+    }
     if (output == Output::checkpoints) {
         w.timing.finish = 120;
         std::cout << w.scene.checkpoints.size() << '\n';
         for (int tick = 0; tick < 60; ++tick) {
-            w.update_checkpoints();
+            check(w.update_checkpoints(lisa, nullptr));
             for (const auto& p : w.scene.particle_pool) {
                 if (!p.lifetime || p.age) continue;
                 check(p.texture == 3 && p.size == 0x64000 && p.lifetime == 2);
@@ -975,6 +1022,7 @@ int main(int argc, char** argv) {
         check(index >= 0 && index < 7);
         const std::string_view mode(argv[2]);
         if (mode == "--sources" || mode == "--sources-low") run(fs, index, mode == "--sources", Output::sources);
+        else if (mode == "--obstacles") run(fs, index, 1, Output::obstacles);
         else if (mode == "--checkpoints" || mode == "--checkpoints-low") run(fs, index, mode == "--checkpoints", Output::checkpoints);
         else if (mode == "--textures" || mode == "--textures-low") run(fs, index, mode == "--textures", Output::textures);
         else if (mode == "--skids") run(fs, index, 1, Output::skids);

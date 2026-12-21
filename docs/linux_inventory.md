@@ -68,13 +68,14 @@ switching the call site. Keep the Windows build and its evidence intact.
 
 ## Direct C reuse
 
-The last column of the function inventory records unchanged C sources in
+The last column of the function inventory records unchanged C function bodies in
 the native build. Inclusion alone says nothing about runtime coverage.
 Both build paths compile C separately so the Windows compatibility headers
 stay out of the C++ system include path.
 
 | Source | Native caller | Evidence |
 |---|---|---|
+| [race.c](../decomp/src/race.c) | [checkpoints.cpp](../port/core/src/race/checkpoints.cpp) | [obstacles](../port/tests/replay_obstacles.py) compares 444 impacts, 444 misses and subsequent flight against the original. [The build step](../port/obstacle_math.py) selects the polygon, sign, impulse and reflection bodies, using thread-local contact storage. Clang evaluates polygon expressions in double precision. The comparison uses Clang on x86-64. |
 | [race_torque_builder.c](../decomp/src/race_torque_builder.c) | [vehicles.cpp](../port/core/src/race/vehicles.cpp) | [vehicles](../port/tests/replay_vehicles.py) compares 72,600 integer torque samples over 11 starting grids at each of two x87 precisions. This covers the shipped curves used by those grids. |
 | [scalar_math.c](../decomp/src/scalar_math.c) | [scalar_math.cpp](../port/core/src/math/scalar_math.cpp) | [math](../port/tests/replay_math.py) compares all five routines for 259 finite inputs. The native wrapper retains a guard against nonpositive ranges. The game uses the C routines in race setup, driving, collisions, HUD and ghost capture. |
 | [vector_math.c](../decomp/src/vector_math.c) | [vec3.cpp](../port/core/src/math/vec3.cpp) | The same comparison covers all 12 vector routines, including zero length and the return pointer from addition. These are library and lightmap paths. Live rendering coverage remains open. |
@@ -130,7 +131,7 @@ below separate from whole-function credit.
 | 7 | Localized pause, HUD and results | Partial | race/pause.cpp, hud.cpp, results.cpp | pause, panels, dial, boards. Compare full frames and palettes |
 | 7 | Human driving, AI, collision and recovery | Partial | race/driving.cpp, ai.cpp, collisions.cpp | driving, ai, walls, pairs, recovery. Compare complete race trajectories |
 | 7 | Championship, Single Race, Pursue and Time Trial | Partial | race/results.cpp, replay.cpp | full_races, elimination, awards, rival. Compare local solo and split sessions through results and retries |
-| 7 | Animated obstacles and reflected motion | Partial | race/particles.cpp | checkpoints compares 1,188 marker emissions over two cycles across seven courses, including disabled obstacles. Contact, flight, rebounds and sound remain open. |
+| 7 | Animated obstacles and reflected motion | Partial | race/checkpoints.cpp | checkpoints checks 1,188 marker emissions over two cycles and the disabled setting. obstacles compares 12,550 ticks at Windows startup precision with Linux terrain samples and controlled axle motion. It checks yaw rate, impact, flight, bounce and settling. It includes three headings, separation, the height cutoff and wrecked cars. Compare live axle history, sound and terrain queries independently. |
 | 7 | Moving sound sources | Partial | race/sound.cpp | scenery_sound compares 2,240 volume results against Windows and checks 208 live loops across 14 course setups. The original updates volume only. Compare final mixed audio through an entire race. |
 | 7 | Crash damage and impact effects | Partial | race/collisions.cpp, race/recovery.cpp | pairs, fragments, recovery and water cover contact and recovery. Impact sparks and palette particles need separate producers and updates. |
 | 7 | Race messages | Partial | race/hud.cpp | notifications compares 453 insertion results and text draws over 246 Windows frames. Compare actual glyph pixels, overlapping messages and network events in live races. |

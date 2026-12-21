@@ -15,7 +15,8 @@ in SDL's per-user preference directory. Pass `--profile DIR` for an isolated pro
 
 With [the extracted assets and music](docs/portable_cpp_plan.md#running-the-sdl3-game)
 in `build/port-assets`, install SDL3, libsndfile, nlohmann_json, pkg-config,
-Clang and Ninja. From this checkout run
+Clang, Python 3 and Ninja. Both build paths use Python to select four portable
+[obstacle collision functions](port/obstacle_math.py) from the Windows source. From this checkout run
 
 ```sh
 python ../run-build-scratch.py -- sh -ec '
