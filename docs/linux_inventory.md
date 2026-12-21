@@ -523,6 +523,25 @@ semantics and partial WinMM status failures remain outside this comparison.
 
 ## Menu and track helpers
 
+The [records adapter](../port/menu_records.py) packs the 14 default entries
+from menu.c into the settings image. It draws the five rows after the page
+headings, with the third system font centered on each column. Both C clocks
+truncate the fractional part and cap the minutes field at 99. For example,
+6,000 seconds appears as `99:60:00`. Linux uses bounded, per-call buffers
+and shows dashes for nonfinite values and seconds outside the signed 32-bit
+range.
+
+The [record replay](../port/tests/replay_record_layer.py) checks all 840
+default bytes, 350 panel and caption layouts and 3,500 formatted strings
+against the executable at x87 control word 0x037f. It substitutes the C
+runtime formatter using the actual Windows format and integer arguments.
+The [pages replay](../port/tests/replay_pages.py) checks pixels within
+x 32–287 and y 74–169 for both tables on all seven courses and one custom
+profile. It runs Windows panel, font and sprite code with the original
+graphics and combines the resulting layer with the tested backdrop. This
+covers the visible record rows. It excludes the page headings, other FPU
+modes, malformed names and process-global rendering state.
+
 The [widget adapter](../port/menu_widgets.py) uses the reconstructed C visual
 tables and widget walk for 16 text pages. The widgets replay compares 1,248
 cases across all six language tables with the Windows executable. It checks

@@ -22,7 +22,7 @@ def main(folder):
                                      input=b'16 ' * 140)
     background = bytes(64000)
 
-    def frame(*keys, tier=0, settle=0):
+    def frame(*keys, tier=0, settle=0, saved=None):
         nonlocal background
         if ENTER in keys:
             count = 2 * (len(keys) - keys.index(ENTER)) - 1 + settle
@@ -32,6 +32,8 @@ def main(folder):
         args = key_args(keys)
         if keys:
             args.extend(['--ticks', str(len(keys)*2 + settle)])
+        if saved:
+            args.extend(["--settings-in", saved])
         if tier:
             args.extend(profile(folder, tier))
         subprocess.run([BINARY, '--frame-out', path, *args], check=True)
@@ -116,7 +118,22 @@ def main(folder):
             assert hidden == (extra < 40), (player, extra)
             assert any(pixels[i] != shade[background[i]] for i in range(90*320, 105*320))
     records = [ENTER, DOWN, DOWN, DOWN, ENTER]
-    assert frame(*records)[80*320:] != frame(*records, DOWN, RIGHT)[80*320:]
+    from replay_record_layer import record_pixels
+    for track, mode, layer, custom in record_pixels():
+        saved = None
+        if custom:
+            saved = folder / 'custom.btz'
+            image = bytearray(profile(folder, 2)[1].read_bytes())
+            start = 0x1bf + 60*(track*2+mode)
+            image[start:start+60] = custom
+            saved.write_bytes(image)
+        route = records + [RIGHT]*track + [DOWN, RIGHT]*mode
+        pixels = frame(*route, settle=16, saved=saved)
+        for y in range(74, 170):
+            for x in range(32, 288):
+                i = y*320+x
+                expected = shade[layer[i]*256+background[i]]
+                assert pixels[i] == expected, (track, mode, x, y, pixels[i], expected, layer[i])
     path.write_bytes(b'existing')
     result = subprocess.run([BINARY, '--frame-out', path], capture_output=True)
     assert result.returncode and path.read_bytes() == b'existing'

@@ -69,7 +69,7 @@ REVIEWS = {
     'Menu_InitAssets': ('partial', 'menu/draw.cpp', 'pages menu'),
     'Menu_DrawSprite': ('partial', 'menu/draw.cpp', 'pages menu backdrop'),
     'Menu_DrawSpriteTransformed': ('partial', 'menu/draw.cpp', 'pages menu models'),
-    'Menu_FormatLapTime': ('partial', 'menu/draw.cpp', 'pages menu'),
+    'Menu_FormatLapTime': ('verified', 'port/menu_records.py', 'record_layer pages'),
     'Menu_DrawSpriteAlt': ('partial', 'menu/draw.cpp', 'pages menu'),
     'Menu_RefreshWidgetSprite': ('partial', 'menu/draw.cpp', 'pages menu'),
     'Menu_ConsumeControlFlag': ('verified', 'port/menu_preview.py', 'keyboard input menu'),
@@ -640,14 +640,14 @@ REVIEWS = {
     'Menu_DrawCarModel': ('partial', 'menu/models.cpp', 'models'),
     'Menu_DrawTransitionWave': ('partial', 'gfx/transition.cpp', 'wave'),
     'Menu_DrawBackground': ('verified', 'port/menu_panels.py', 'menu_panels'),
-    'Menu_DrawTrackRecords': ('partial', 'menu/draw.cpp', 'pages records'),
+    'Menu_DrawTrackRecords': ('verified', 'port/menu_records.py', 'record_layer pages records'),
     'Menu_InitDefaultSettings': ('verified', 'port/menu_reset.py', 'settings reset'),
     'Menu_RenderScriptPlayerFrame': ('partial', 'menu/backdrop.cpp', 'backdrop'),
     'Menu_BuildScriptFrameCommands': ('partial', 'menu/backdrop.cpp', 'backdrop'),
     'Menu_LoadTexturePages': ('partial', 'menu/backdrop.cpp', 'backdrop'),
     'Menu_NetworkLobbyTick': ('missing', 'NullNetworkTransport', ''),
     'Menu_SyncMultiplayerTransition': ('missing', 'NullNetworkTransport', ''),
-    'Menu_InitConfiguration': ('partial', 'menu/settings.cpp', 'widgets settings'),
+    'Menu_InitConfiguration': ('partial', 'menu/settings.cpp', 'widgets settings record_layer'),
     'Menu_Tick': ('partial', 'engine.cpp', 'menu intro models menu_joystick test_sdl.cpp test_core.cpp sdl_courses'),
     'Menu_DrawPageBackground': ('partial', 'menu/draw.cpp', 'widgets menu_panels pages'),
     'Menu_DrawPageWidgets': ('partial', 'port/menu_widgets.py', 'widgets pages'),
@@ -710,7 +710,7 @@ REVIEWS = {
     'Race_UpdateVehicleObjects': ('partial', 'race/replay.cpp', 'lean'),
     'Race_UpdateEngineVoice': ('partial', 'race/sound.cpp', 'sound'),
     'Race_InitSoundSystem': ('partial', 'race/sound.cpp', 'sound skid_audio sample_banks test_phase6_audio.cpp'),
-    'Race_FormatLapTime': ('partial', 'race/hud.cpp', 'dial hud_motion'),
+    'Race_FormatLapTime': ('verified', 'port/menu_records.py', 'record_layer dial hud_motion'),
     'Race_QueryGroundSurface': ('partial', 'race/ground.cpp', 'ground strikes'),
     'Race_CollectClearanceEdges': ('partial', 'race/ground.cpp', 'walls'),
     'Race_UpdateLapTimes': ('partial', 'race/ground.cpp', 'timing'),
@@ -818,6 +818,7 @@ def inventory():
     from port.lightmap_c import FUNCTIONS as lightmap
     from port.menu_script import FUNCTIONS as script
     from port.font_scan import FUNCTIONS as fonts
+    from port.menu_records import FUNCTIONS as records
     from port.menu_widgets import FUNCTIONS as widgets
     from port.menu_panels import FUNCTIONS as menu_panels
     from port.menu_transition import FUNCTIONS as transitions
@@ -829,7 +830,7 @@ def inventory():
     extracted = preview.union({'Menu_PlaySound', 'Race_DrawPlayerHud', 'Race_InitHudAssets',
                                'Race_UpdateVehicleVisualEffects', 'Race_UpdateResultsUi', 'Race_DrawSpeedometer',
                                'Race_RenderViewportFrame', 'Race_ResetState'},
-                              session, script, widgets, fonts, resources, cd_transport, lightmap, keyboard, banks, clocks, transitions,
+                              session, script, widgets, fonts, records, resources, cd_transport, lightmap, keyboard, banks, clocks, transitions,
                               menu_panels, ghost_capture, obstacle_math, weather_c, pause_c)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)

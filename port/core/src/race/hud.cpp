@@ -1,3 +1,4 @@
+#include <rd/core/gfx/menu_records.h>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -204,11 +205,8 @@ void RaceRasterTables::draw_start(std::span<u8> pixels, gfx::LisaViewport clip, 
 
 // Race_FormatLapTime truncates both the seconds and the fractional part.
 std::string RacerState::clock_text(f64 seconds) {
-    const int minutes = std::min(99, int(static_cast<long double>(seconds) * (1. / 60)));
-    const int whole = int(seconds);
-    const int hundredths = int((static_cast<long double>(seconds) - whole) * 100);
     char text[48];
-    std::snprintf(text, sizeof(text), "%02d:%02d:%02d", minutes, whole - minutes * 60, hundredths);
+    rd_race_time(text, seconds);
     return text;
 }
 

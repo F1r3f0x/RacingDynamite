@@ -1,3 +1,4 @@
+#include <rd/core/gfx/menu_records.h>
 #include <rd/core/gfx/menu_widgets.h>
 #include <rd/core/gfx/menu_script.h>
 #include "../apps/racing_dynamite/profile.hpp"
@@ -629,6 +630,24 @@ int main(int argc, char** argv) {
             clock.advance();
             check(game.tick());
             std::cout << ctx.intro.frame << '\n';
+        }
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--record-layer") {
+        auto image = MenuState{}.export_settings();
+        std::cout.write(reinterpret_cast<const char*>(image.data()+0x1bf), 840);
+        int track, mode;
+        while (std::cin >> track >> mode) {
+            auto settings = MenuState{}.saved_settings();
+            auto& row = settings.track_records.at(track).at(mode);
+            for (auto& time : row.times) if (!(std::cin >> time)) return 1;
+            RdRecordLayer layer{};
+            rd_record_layer(&layer, reinterpret_cast<const char*>(&row.names), row.times.data());
+            for (auto p : layer.panels)
+                std::cout << p.x << ' ' << p.cell << ' ' << p.width << ' ' << p.offset << ' ' << p.alternate << '\n';
+            for (auto& line : layer.captions)
+                std::cout << line.x << ' ' << line.y << ' ' << line.text << '\n';
+            for (auto time : row.times) std::cout << RacerState::clock_text(time) << '\n';
         }
         return 0;
     }

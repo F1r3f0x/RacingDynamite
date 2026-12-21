@@ -28,7 +28,7 @@ def styles():
     return [struct.unpack_from('<ii', data, i * 1600 + 12) for i in range(10)] + [(0, 1)] * 7
 
 
-def oracle(style):
+def sprite_machine(style):
     pe = pefile.PE(data=load_target(ROOT)[1])
     cpu = Uc(UC_ARCH_X86, UC_MODE_32)
     base = pe.OPTIONAL_HEADER.ImageBase
@@ -113,11 +113,21 @@ def oracle(style):
             assert a == live.pop()
         elif pc == calls['_sprintf']:
             fmt = string(b)
-            uc.mem_write(a, fmt % (string(c) if fmt == b'%s' else c) + b'\0')
+            if fmt == b'%.2d:%.2d:%.2d':
+                value = fmt % read(uc.reg_read(UC_X86_REG_ESP)+12, 3)
+            else:
+                value = fmt % (string(c) if fmt == b'%s' else c)
+            uc.mem_write(a, value + b'\0')
 
     for pc in (CALLOC, FREE, calls['_sprintf']):
         cpu.mem_write(pc, b'\xc3')
         cpu.hook_add(UC_HOOK_CODE, service, begin=pc, end=pc)
+
+    return cpu, write, live
+
+
+def oracle(style):
+    cpu, write, live = sprite_machine(style)
 
     def render(w, h, lang, selection, prompt, music, credits):
         for key, value in [('gameWidth', w), ('gameHeight', h), ('gameMode', 0),

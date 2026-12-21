@@ -1,3 +1,4 @@
+#include <rd/core/gfx/menu_records.h>
 #include "settings.hpp"
 #include <rd/core/input/menu_reset.h>
 #include <algorithm>
@@ -9,29 +10,14 @@ using namespace menu_data;
 // Menu_InitConfiguration uses this order for the 25 saved page selections.
 constexpr i32 pages[] = {23, 22, 20, 18, 17, 16, 15, 19, 14, 10, 11, 12, 13,
                          7,  8,  9,  21, 3,  4,  5,  6,  24, 0,  1,  2};
-void default_records(formats::BtzSettings& settings) {
-    // Each track has race and lap records, with the same five names for both.
-    constexpr const char* names[] = {"OSKTOMUDSEMPD S", "PEZCYPNEKPQLOSK", "JIGMRKNEKSHRUDS",
-                                     "EMPD SCYPKOTPMK", "PQLK LJIGOSKMRK", "SHRPMKPQLPEZTOM",
-                                     "KOTTOREMPJIGK L"};
-    constexpr i32 best[] = {145, 48, 118, 39, 175, 58, 203, 67, 203, 67, 175, 58, 233, 77};
-    constexpr i32 gaps[][5] = {{0, 15, 20, 25, 30}, {0, 4, 5, 6, 7}};
-    for (std::size_t i = 0; i < 14; ++i) {
-        auto& record = settings.track_records[i / 2][i % 2];
-        for (std::size_t j = 0; j < 5; ++j) {
-            std::copy_n(names[i / 2] + 3 * j, 3, record.names[j].begin());
-            record.times[j] = best[i] + gaps[i % 2][j];
-        }
-    }
-}
 } // namespace
 
 MenuState::MenuState() {
     selections[11] = 1;
     SettingsImage image{};
     rd_menu_defaults(image.data());
+    rd_record_defaults(image.data() + 0x1bf);
     read_defaults(image);
-    default_records(settings_);
     save_preview();
 }
 

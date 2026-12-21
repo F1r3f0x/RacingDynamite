@@ -1,3 +1,4 @@
+#include <rd/core/gfx/menu_records.h>
 #include <rd/core/gfx/menu_widgets.h>
 #include <rd/core/gfx/image_resources.hpp>
 #include "labels.hpp"
@@ -227,25 +228,6 @@ bool Engine::draw_menu(double delta) {
         panels.clear();
         if (!draw(-1, 90, 1, messages.conflict)) return false;
     }
-    if (page == 21) {
-        const auto& scores = settings.track_records[m.values[21][0]][m.values[21][1]];
-        for (int i = 0; i < 5; ++i) {
-            const auto& name = scores.names[i];
-            const double seconds = scores.times[i];
-            auto time = seconds >= 0 && seconds < 6000 ? RacerState::clock_text(seconds) : "--:--:--";
-            const int y = 77 + i * 19;
-            for (auto [x, width] : {std::pair{39, 15}, {81, 45}, {153, 102}})
-                panels.push_back({x, y / 19, width, y % 19 - 12, true});
-            auto centered = [&](int x, std::string_view text) {
-                return draw(x - ctx_.fonts.get_text_width(text, ctx_.fonts.system_fonts[2]) / 2, y, 2, text);
-            };
-            if (!centered(59, std::to_string(i + 1)) ||
-                !centered(116, {name.data(), std::size_t(std::find(name.begin(), name.begin() + 3, 0) -
-                                                         name.begin())}) ||
-                !centered(217, time))
-                return false;
-        }
-    }
     if (!captions.empty()) {
         auto& layer = g.panel_layer;
         std::ranges::fill(layer, 0);
@@ -257,6 +239,21 @@ bool Engine::draw_menu(double delta) {
             if (ctx_.fonts.draw_text(ctx_.sprites, renderer, line.text, line.id, line.x, line.y) != 1)
                 return false;
         if (page == 21) {
+            const auto& scores = settings.track_records[m.values[21][0]][m.values[21][1]];
+            RdRecordLayer records{};
+            static_assert(sizeof(scores.names) == 20);
+            rd_record_layer(&records, reinterpret_cast<const char*>(&scores.names), scores.times.data());
+            if (!gfx::draw_menu_panels(layer, 320, g.panel_tiles, records.panels)) return false;
+            const int id = ctx_.fonts.system_fonts[2];
+            auto& font = ctx_.fonts.fonts.at(id);
+            font.alignment = 1;
+            for (const auto& line : records.captions) {
+                if (ctx_.fonts.draw_text(ctx_.sprites, renderer, line.text, id, line.x, line.y) != 1) {
+                    font.alignment = 0;
+                    return false;
+                }
+            }
+            font.alignment = 0;
             left = 8;
             top = 0;
             bottom = 180;
