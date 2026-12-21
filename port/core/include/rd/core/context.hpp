@@ -553,11 +553,12 @@ struct RaceWorldState {
     void apply_terrain(std::size_t index, int event);
     int bounce_cooldown = 0;
     double emitter_accumulator = 0;
-    bool step_drivers(gfx::LisaSystem& lisa, const input::InputState& keys);
+    bool step_drivers(gfx::LisaSystem& lisa, input::InputState& keys);
     bool move_vehicle(gfx::LisaSystem& lisa, std::size_t index);
     u32 ai_random = 1;
     bool decide_ai(std::size_t index);
-    void apply_controls(std::size_t index, DriverControls controls, const input::InputState& keys);
+    DriverControls joystick_controls(std::size_t index, input::InputState& keys);
+    void apply_controls(std::size_t index, DriverControls controls, input::InputState& keys);
     void update_turbo(std::size_t index, i32 action);
     void update_powertrain(std::size_t index, i32 throttle, bool remap, bool boost_enabled = true);
     void update_lap(std::size_t index, f64 seconds);

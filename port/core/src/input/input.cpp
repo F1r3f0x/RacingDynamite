@@ -78,6 +78,7 @@ Controls InputState::controls(std::array<i32, 2> modes, u32 player, bool auto_ac
     const auto stick = devices_[paired(modes[0]) && paired(modes[1]) ? player : 0];
     const auto magnitude = static_cast<i32>(100. - 100. * std::cos(stick.x * 0.01 * 1.5707963267949));
     Controls out;
+    out.stick = stick;
     out.steer = stick.x < 0 ? -magnitude : magnitude;
     if (reversed != mirrored) out.steer = -out.steer;
     if (modes[player] == 3) {

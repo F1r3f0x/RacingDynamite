@@ -174,13 +174,40 @@ void RaceWorldState::step_vertical(std::size_t index, double previous_ground) {
     r.landing_volume = int(std::min(65536., std::abs(r.vel_y * 64) + 4096));
 }
 
-void RaceWorldState::apply_controls(std::size_t i, DriverControls controls, const input::InputState& keys) {
+DriverControls RaceWorldState::joystick_controls(std::size_t i, input::InputState& keys) {
+    auto& r = racers.at(i);
+    const auto& player = players.at(i);
+    const std::array<i32, 2> modes{players[0].input_device,
+                                   players.size() > 1 ? players[1].input_device : 0};
+    const auto axes = keys.controls(modes, u32(i), player.auto_accelerate == 1, r.crushed_ticks > 0,
+                                    settings.difficulty_tier == 3);
+    // Shared buttons retain the previous action when both players use sticks
+    // unless both have moved their actions to the vertical axis.
+    const bool actions = settings.game_splitscreen
+                             ? i < 2 && ((!modes[0] != !modes[1]) || (modes[0] == 3 && modes[1] == 3))
+                             : i == 0;
+    if (actions) {
+        const bool vertical = player.input_device == 3;
+        const bool turbo = vertical ? axes.stick.y < -50 : (axes.stick.buttons & 1);
+        if (!vertical || axes.stick.y != 50)
+            r.rear_view = vertical ? axes.stick.y > 50 : (axes.stick.buttons & 2);
+        const bool early = !r.previous_action && !r.turbo_active && r.race_time_snapshot < .25;
+        r.previous_action = turbo && !r.in_wreck() ? (early ? 2 : 1) : 0;
+    }
+    if (player.input_device == 2 && !player.gearbox_or_status) r.gear = keys.shift_manual(r.gear);
+    return {axes.throttle, axes.brake, axes.steer, r.previous_action};
+}
+
+void RaceWorldState::apply_controls(std::size_t i, DriverControls controls, input::InputState& keys) {
     auto& r = racers.at(i);
     auto& p = physics.at(i);
     const auto& player = players.at(i);
     auto held = [&](int k) { return keys.key(player.key_bindings[k]).held; };
     const bool ai = player.controller_kind == 1;
-    if (!ai) {
+    const bool joystick = !ai && player.input_device;
+    if (joystick) {
+        controls = joystick_controls(i, keys);
+    } else if (!ai) {
         r.rear_view = held(7);
         controls.action = held(6) && !r.in_wreck();
         if (controls.action && !r.previous_action && !r.turbo_active && r.race_time_snapshot < .25)
@@ -205,7 +232,7 @@ void RaceWorldState::apply_controls(std::size_t i, DriverControls controls, cons
                 r.gear = selected;
         }
     };
-    if (ai) select_gear();
+    if (ai || joystick) select_gear();
     update_powertrain(i, r.gear > 0 ? throttle : -(automatic ? brake : throttle), r.gear > 0);
     update_turbo(i, action);
     const bool braking = brake && (!automatic || (forward && p.speed > 2));
@@ -214,8 +241,8 @@ void RaceWorldState::apply_controls(std::size_t i, DriverControls controls, cons
     if (automatic) {
         if (brake && !braking) r.gear = 0;
         if (throttle && !r.gear) r.gear = 1;
-        if (!ai) select_gear();
-    } else {
+        if (!ai && !joystick) select_gear();
+    } else if (!joystick) {
         for (int k : {4, 5}) {
             if (held(k) && r.shift_latch != player.key_bindings[k]) {
                 r.shift_latch = player.key_bindings[k];
@@ -301,7 +328,7 @@ bool RaceWorldState::update_contact(const gfx::LisaSystem& lisa, std::size_t ind
     return true;
 }
 
-bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, const input::InputState& keys) {
+bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, input::InputState& keys) {
     timing.physics_accumulator += timing.delta;
     while (timing.physics_accumulator > .5) {
         timing.physics_accumulator -= .5;
@@ -437,7 +464,7 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, const input::InputState
         if (!move_vehicle(lisa, i)) return false;
         wheel_particles(i);
         racers[i].ease_body_angles();
-        if (!players[i].controller_kind && !players[i].input_device)
+        if (!players[i].controller_kind && players[i].input_device >= 0 && players[i].input_device <= 3)
             apply_controls(i, {}, keys);
         else if (players[i].controller_kind != 1)
             update_powertrain(i, 0, false); // Passive until the driver supplies input.

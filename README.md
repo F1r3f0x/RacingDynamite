@@ -47,7 +47,8 @@ The [countdown and starting grid](docs/portable_cpp_plan.md#countdown-and-starti
 run in solo and split screen. The [dynamics](docs/portable_cpp_plan.md#vehicle-dynamics) and
 [powertrain](docs/portable_cpp_plan.md#vehicle-powertrain) replays check
 motion and engine force separately. [Keyboard driving](docs/portable_cpp_plan.md#keyboard-driving)
-now works in the headless race loop for one or two local players.
+and [joystick driving](docs/portable_cpp_plan.md#joystick-driving) work
+in the headless race loop for one or two local players.
 [Vertical motion](docs/portable_cpp_plan.md#vertical-motion) includes
 gravity, ride height, rebound and landing sounds.
 [Water landings](docs/portable_cpp_plan.md#water-landings) produce a splash before the car returns to the road. [Front wheels and body lean](docs/portable_cpp_plan.md#front-wheels-and-body-lean)

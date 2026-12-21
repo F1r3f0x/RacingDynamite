@@ -14,6 +14,7 @@ struct Joystick {
 };
 struct Controls {
     i32 steer = 0, throttle = 0, brake = 0;
+    Joystick stick{};
 };
 class InputState {
   public:

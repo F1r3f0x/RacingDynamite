@@ -12,6 +12,67 @@ using namespace rd::headless;
         if (!(expr)) throw std::runtime_error(#expr);                                                      \
     } while (false)
 
+void live_driving() {
+    FixedStepClock clock(16);
+    HeadlessInputSource source;
+    PosixCaseInsensitiveVfs files("build/port-assets/data");
+    EngineContext ctx;
+    ctx.services.clock = &clock;
+    ctx.services.vfs = &files;
+    ctx.services.input = &source;
+    Engine game(ctx);
+    CHECK(game.init());
+    auto& w = ctx.world;
+    for (int tick = 0; tick < 480; ++tick) {
+        if (tick < 8) source.push_key({28, tick % 2 == 0});
+        source.set_axes(0, {tick >= 447 ? .5f : 0.f, 1, 0, tick >= 460 ? 2u : 0u});
+        CHECK(game.tick());
+        if (ctx.game.race_load_stage == 1) w.players.at(0).input_device = 1;
+        clock.advance();
+    }
+    CHECK(w.physics.at(0).speed > 10);
+    CHECK(w.physics.at(0).smoothed_steering > 0);
+    CHECK(w.racers.at(0).rear_view);
+    w.players[0].input_device = 2;
+    w.players[0].gearbox_or_status = 0;
+    w.racers[0].gear = 2;
+    for (int tick = 0; tick < 12; ++tick) {
+        CHECK(game.tick());
+        clock.advance();
+    }
+    CHECK(w.racers[0].gear == 1);
+}
+
+void driving() {
+    int first, second, i, x, y, buttons, flags;
+    while (std::cin >> first >> second >> i >> x >> y >> buttons >> flags) {
+        RaceWorldState w;
+        w.players.resize(2);
+        w.racers.resize(2);
+        w.settings.game_splitscreen = first && second ? 1 : i;
+        w.settings.difficulty_tier = flags & 1 ? 3 : 0;
+        w.players[0].input_device = first;
+        w.players[1].input_device = second;
+        w.players[i].auto_accelerate = !!(flags & 2);
+        auto& r = w.racers[i];
+        r.gear = 1;
+        r.race_time_snapshot = flags & 4 ? .25 : .125;
+        r.crushed_ticks = !!(flags & 8);
+        r.previous_action = r.rear_view = flags & 16;
+        HeadlessInputSource source;
+        input::InputState state;
+        for (int j : {0, 1}) {
+            const auto axis = j ? -y : y;
+            source.set_axes(j, {(j ? -x : x) / 100.f, std::max(0, -axis) / 100.f,
+                                std::max(0, axis) / 100.f, u32(buttons ^ (3 * j))});
+        }
+        state.poll(source, 1);
+        auto c = w.joystick_controls(i, state);
+        std::cout << c.throttle << ' ' << c.brake << ' ' << c.steering << ' ' << c.action << ' '
+                  << r.rear_view << ' ' << r.gear << '\n';
+    }
+}
+
 void replay() {
     HeadlessInputSource source;
     input::InputState state;
@@ -100,6 +161,14 @@ void joystick() {
 }
 } // namespace
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--race") {
+        live_driving();
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--driving") {
+        driving();
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--ticks") {
         replay();
         return 0;

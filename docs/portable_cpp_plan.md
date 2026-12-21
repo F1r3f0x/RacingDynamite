@@ -337,9 +337,8 @@ This exercises successful device reads only.
 The headless source accepts queued scan codes and two normalized devices.
 The portable adapter combines brake minus throttle into one signed Y axis
 and uses the HAL button mask. Unit tests cover split-screen routing,
-cosine steering, automatic acceleration and the manual gear latch. Windows
-joystick replay, menu navigation, race control effects and automatic shifting
-remain open for Phase 7. Physical device acquisition belongs to the SDL backend.
+cosine steering, automatic acceleration and the manual gear latch. The [race replay](#joystick-driving) covers driving.
+Joystick menu navigation remains open. Physical device acquisition belongs to the SDL backend.
 
 ### Phase 7 — Menus, Track Loading & Full Race Simulation (Milestone 1A: Headless Core)
 - Port `game_state`, `menu` (including `.CDP` video decoder and explicit `MenuState::numeric_cache`), `track_placements`, `track_spline_load`, `pos_animation`, `weather_init`, all 30 `race_*` modules, `.GST` ghost load/save, and the inverted main loop (`NullNetworkTransport` for offline play).
@@ -792,7 +791,26 @@ The [driving replay](../port/tests/replay_driving.py) checks both steering
 directions, acceleration, braking, reverse, split-screen player two and
 the rate of physics steps. It compares 110 steering updates with Windows
 at `0x444c20`, supplying the portable trace's speed and grip. The full
-trajectory has no Windows comparison yet. Joystick driving remains open.
+trajectory has no Windows comparison yet.
+
+#### Joystick driving
+
+The [joystick replay](../port/tests/replay_joystick.py) compares 672 input
+samples with the original Windows control sink at `0x442030`. It checks
+steering, throttle, brake, turbo, rear view and manual gear changes for
+both player slots, including shared buttons and the exact ±50 axis bounds.
+The replay also starts Canada from the menu, selects the device on the
+loaded roster and checks acceleration, steering, rear view and a held
+downshift through the live race loop. Automatic selection runs before the
+control sink for joystick drivers. The comparison stops at the sink and
+does not verify the automatic gear curves or sound output.
+
+```sh
+python ../run-build-scratch.py -- sh -ec '
+  ninja -C port/build-san rd_input_tests
+  uv run --frozen python -B port/tests/replay_joystick.py
+'
+```
 
 #### Road-edge suspension
 
