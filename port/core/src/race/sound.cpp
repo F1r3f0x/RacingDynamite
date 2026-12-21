@@ -1,0 +1,143 @@
+#include <algorithm>
+#include <cmath>
+#include <rd/core/context.hpp>
+
+namespace rd {
+namespace {
+constexpr const char* directories[] = {"COOPER", "PORSCHE", "JEEP",  "COP",   "MUSTANG", "SCHOOL",
+                                       "VAN",    "VW",      "TRUCK", "DODGE", "NASCAR"};
+
+bool load_group(hal::IFileSystem& fs, const std::string& path, std::span<RaceSounds::Sample> slots) {
+    std::vector<formats::SoundGroupEntry> entries;
+    if (!formats::load_sample_group(fs, path, entries)) return false;
+    for (auto& e : entries) {
+        if (std::size_t(e.slot_index) >= slots.size()) continue;
+        slots[e.slot_index] = std::make_shared<formats::SoundSampleData>(std::move(e.sample));
+    }
+    return std::all_of(slots.begin(), slots.end(), [](auto& sample) { return bool(sample); });
+}
+} // namespace
+
+// Race_InitSound starts four looping voices per racer. The mixer selects
+// the six audible slots and keeps advancing the other loops.
+bool RaceWorldState::load_sounds(hal::IFileSystem& files, audio::AudioEngine& mixer) {
+    sounds = {};
+    load_error = "race audio";
+    if (!mixer.configure(mixer.sample_rate(), 6) ||
+        !mixer.set_master_volume(std::clamp(settings.sfx_volume, 0, 10) * 6550))
+        return false;
+    if (settings.sfx_volume <= 0) {
+        load_error.clear();
+        return true;
+    }
+    std::array<RaceSounds::Sample, 2> roll{};
+    auto group = [&](std::string path, auto& slots) {
+        load_error = path;
+        return load_group(files, path, slots);
+    };
+    if (!group("GENERAL/SOUND/DIV", sounds.misc) || !group("GENERAL/SOUND/BOOST", sounds.boost) ||
+        !group("GENERAL/SOUND/ROLL", roll))
+        return false;
+    sounds.cars.resize(racers.size());
+    for (std::size_t i = 0; i < racers.size(); ++i) {
+        auto& car = sounds.cars[i];
+        auto path = std::string("CARS/") + directories[players[i].car_model_id] + "/SOUND";
+        std::array<RaceSounds::Sample, 2> samples{};
+        if (!group(path, samples)) return false;
+        load_error = path + "/ENGINE.INF";
+        std::vector<u8> bytes;
+        if (!files.read_file(load_error, bytes) || !formats::load_engine_inf(bytes, car.curves))
+            return false;
+        auto source = physics[i].rear_point;
+        const int volume = int(65536 * attenuation(int(source[0]), int(source[1]), .8, .8));
+        for (int k = 0; k < 2; ++k) {
+            car.engine[k] = mixer.play(samples[k], {volume, 5000, -1});
+            if (!car.engine[k]) return false;
+        }
+        for (int k = 0; k < 2; ++k) {
+            car.road[k] = mixer.play(roll[k], {0, 5000, -1});
+            if (!car.road[k]) return false;
+        }
+    }
+    if (replay.opponent_pose()) {
+        sounds.ghost_voice = mixer.play(sounds.misc[4], {0, 22000, -1});
+        if (!sounds.ghost_voice) return false;
+    }
+    load_error.clear();
+    return true;
+}
+
+double RaceWorldState::attenuation(double x, double z, double primary_scale, double secondary_scale,
+                                   bool engine_voice) const {
+    auto gain = [&](std::size_t i, double scale) {
+        const double dx = (x - racers[i].pos_x) * scale, dz = (z - racers[i].pos_z) * scale;
+        const auto squared = dx * dx + dz * dz;
+        return (1500 - std::sqrt(engine_voice ? std::trunc(squared) : squared)) * (1. / 1500);
+    };
+    auto volume = std::max(0., gain(0, primary_scale));
+    if (settings.game_splitscreen && !timing.merged_view && racers.size() > 1)
+        volume = std::max(volume, gain(1, secondary_scale));
+    return volume;
+}
+
+void RaceWorldState::update_sounds(audio::AudioEngine& mixer) {
+    if (sounds.cars.empty()) return;
+    auto effect = [&](std::size_t i, const RaceSounds::Sample& sample, int volume) {
+        auto source = physics[i].rear_point;
+        double gain = attenuation(int(source[0]), int(source[1]), .8, .8);
+        mixer.play(sample, {int(volume * gain), 22000});
+    };
+    for (std::size_t i = 0; i < racers.size(); ++i) {
+        const auto& r = racers[i];
+        auto& car = sounds.cars[i];
+        bool mute = r.wrecked || r.rolling;
+        double gain = mute ? 0 : attenuation(r.pos_x, r.pos_z, .8, 1., true);
+        auto v = formats::evaluate_engine_voice(car.curves, r.rpm);
+        auto engine = [&](int slot, int frequency, int amplitude) {
+            if (mute) {
+                if (auto* voice = mixer.resolve(car.engine[slot]))
+                    mixer.adjust(car.engine[slot], voice->frequency, 0);
+                return;
+            }
+            mixer.adjust(car.engine[slot], std::clamp(frequency, 1, 160000),
+                         std::clamp(int(amplitude * gain * 650), 0, 65536));
+        };
+        engine(0, v.frequency0_hz, v.amp0);
+        engine(1, v.frequency1_hz, v.amp1);
+
+        // Race_UpdateSurfaceVoice truncates the distance factor to an integer.
+        // The split-screen listener compares the second player's X twice.
+        auto& first = racers[0];
+        bool near = int(std::abs(first.pos_x - r.pos_x)) < 2 && int(std::abs(first.pos_z - r.pos_z)) < 2;
+        if (settings.game_splitscreen && !timing.merged_view && racers.size() > 1)
+            near |= int(std::abs(racers[1].pos_x - r.pos_x)) == 0;
+        int material = wheel_surfaces[i][2].hit.material % 10;
+        constexpr int rates[] = {16384, 24576, 0, 24576, 0, 0, 0, 16384, 0, 0};
+        int rate = material >= 0 ? rates[material] : 0;
+        int frequency = mute || r.airborne ? 1000 : std::max(1, int(rate + r.speed_metric * 100));
+        int volume = near && !mute && !r.airborne ? std::min(65536, int(rate * r.speed_metric * .01)) : 0;
+        for (int k = 0; k < 2; ++k)
+            mixer.adjust(car.road[k], frequency, k == material ? volume : 0);
+        if (r.turbo_active && !car.last_turbo) {
+            bool launch = r.turbo_active == 2;
+            effect(i, sounds.boost[launch ? 15 : 0], launch ? 65536 : 40960);
+        }
+        car.last_turbo = r.turbo_active;
+    }
+    if (sounds.ghost_voice) {
+        const auto& ghost = replay.parts[0];
+        int volume = ghost.runtime_state
+                         ? int(35000 * attenuation(ghost.position[0], ghost.position[2], 1, 1, true))
+                         : 0;
+        mixer.adjust(sounds.ghost_voice, 22000, volume);
+    }
+    int phase = timing.countdown >= 150                          ? 2
+                : timing.countdown >= 100                        ? 1
+                : timing.countdown == -1 && timing.elapsed < 250 ? 3
+                                                                 : 0;
+    if (phase == sounds.beep + 1) {
+        effect(0, sounds.misc[phase == 3], 65536);
+        sounds.beep = phase;
+    }
+}
+} // namespace rd

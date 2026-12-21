@@ -986,6 +986,25 @@ changes the rendered frames while leaving the player's GST byte-identical.
 A separate 19,300-tick run checked the capacity boundary. Automatic
 best-time selection and results-screen integration remain open.
 
+#### Live race sounds
+
+With an audio sink, the engine loads two engine samples and the RPM curves
+for each car, plus the shared road, start, boost and ghost sounds. The mixer
+keeps four loops per car and selects six audible voices. Changing pitch
+and gain leaves the loop position intact. The local listeners share the
+same stereo mix. Set the saved effects volume to zero to silence these sounds.
+
+```sh
+python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_sound.py
+```
+
+The [test](../port/tests/replay_sound.py) compares 300 engine voice pairs
+with Windows at `0x4452c0`, including the integer conversion before the
+distance square root, mute and split screen. Seven 700-tick runs check
+repeatable WAV output, boost, mute, split screen and a live GST opponent.
+The test compares PCM between portable runs. Full Windows waveform parity,
+cinematic listeners and the remaining one-shot effects are still open.
+
 ### Phase 8 — Native Linux SDL3 Backend (Milestone 1B: Playable 1:1 Linux Port)
 - Implement `port/backends/sdl3` and `port/apps/racing_dynamite` targeting host SDL3 (`3.4.22`):
   - Streaming texture converting 8-bit indexed framebuffer + 256-entry RGB palette to `RGBA32` with aspect-correct `4:3` scaling (`320x200` and `640x480`).

@@ -87,6 +87,16 @@ const Voice* AudioEngine::resolve(u32 handle) const {
     return &voices_[slot];
 }
 
+bool AudioEngine::adjust(u32 handle, u32 frequency, i32 volume) {
+    if (!resolve(handle) || !frequency || frequency > 160000 || frequency / rate_ >= 16 ||
+        volume < 0 || volume > 65536) return false;
+    auto& v = voices_[handle >> 16];
+    if (!v.frequency) return false;
+    v.frequency = frequency;
+    v.volume = volume;
+    return true;
+}
+
 bool AudioEngine::stop(u32 handle) {
     if (!resolve(handle)) return false;
     auto& voice = voices_[handle >> 16];

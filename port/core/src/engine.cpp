@@ -151,6 +151,7 @@ bool Engine::tick() {
     }
     if (ctx_.game.race_load_stage == 2 && ctx_.world.replay.ghost.records.empty()) {
         if (!prepare_raster()) return false;
+        if (ctx_.services.audio && !ctx_.world.load_sounds(*ctx_.services.vfs, ctx_.mixer)) return false;
         ctx_.world.begin_countdown(ctx_.platform);
         ctx_.game.race_load_stage = 0;
         ctx_.game.in_race = 1;
@@ -172,6 +173,7 @@ bool Engine::tick() {
             ctx_.world.load_error = "animated scenery";
             return false;
         }
+        if (ctx_.services.audio) ctx_.world.update_sounds(ctx_.mixer);
         if (!render_grid()) {
             ctx_.world.load_error = "starting grid rendering";
             return false;

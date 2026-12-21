@@ -275,6 +275,49 @@ void cd_playback() {
         CHECK(mixed[i] == (whole[i] > 0 ? 32767 : -32768));
     engine.shutdown();
 }
+void adjust_loop() {
+    auto mixer = fixture(44100, 6);
+    auto handle = (255u << 16) | 1;
+    std::vector<i16> pcm(mixer.tick_frames() * 2);
+    mixer.mix_frames(pcm);
+    auto old = *mixer.resolve(handle);
+    CHECK(!mixer.adjust(handle + 1, 30000, 1));
+    CHECK(!mixer.adjust(handle, 0, 1));
+    CHECK(!mixer.adjust(handle, 160001, 1));
+    CHECK(!mixer.adjust(handle, 30000, 65537));
+    CHECK(mixer.adjust(handle, 30000, 12000));
+    auto v = mixer.resolve(handle);
+    CHECK(v->position_int == old.position_int && v->position_frac == old.position_frac);
+    CHECK(v->frequency == 30000 && v->volume == 12000);
+    CHECK(mixer.stop(handle) && !mixer.adjust(handle, 22000, 1));
+}
+
+void race_voices() {
+    RaceWorldState w;
+    w.racers.resize(2);
+    w.physics.resize(2);
+    w.wheel_surfaces.resize(2);
+    w.sounds.cars.resize(2);
+    auto mixer = fixture(44100, 6);
+    auto& car = w.sounds.cars[1];
+    car.engine = {(255u << 16) | 1, (254u << 16) | 1};
+    int i = 0;
+    for (int value : {5, 40, 2, 30})
+        car.curves.curves[i++].fill(value);
+    auto& r = w.racers[1];
+    int split, mute;
+    while (std::cin >> r.pos_x >> r.pos_z >> w.racers[0].pos_x >> w.racers[0].pos_z >> r.rpm >> split >>
+           mute) {
+        w.settings.game_splitscreen = split;
+        r.wrecked = mute;
+        w.update_sounds(mixer);
+        for (auto handle : car.engine) {
+            auto* v = mixer.resolve(handle);
+            std::cout << v->volume << ' ' << v->frequency << ' ';
+        }
+        std::cout << '\n';
+    }
+}
 } // namespace
 
 int main(int argc, char** argv) {
@@ -286,7 +329,12 @@ int main(int argc, char** argv) {
         compare_disc(argv[2]);
         return 0;
     }
+    if (argc == 2 && std::string_view(argv[1]) == "--race-voices") {
+        race_voices();
+        return 0;
+    }
     CHECK(argc == 1);
+    adjust_loop();
     cd_playback();
     CHECK(ticks(22050, 2, false) == 2148116275u);
     CHECK(ticks(44100, 3, false) == 3504599854u);

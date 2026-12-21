@@ -407,7 +407,26 @@ struct WheelSurface {
     f64 height = 0;
 };
 
+struct RaceSounds {
+    struct Car {
+        formats::EngineInfCurves curves;
+        std::array<u32, 2> engine{}, road{};
+        int last_turbo = 0;
+    };
+    std::vector<Car> cars;
+    using Sample = std::shared_ptr<const formats::SoundSampleData>;
+    std::array<Sample, 6> misc{};
+    std::array<Sample, 16> boost{};
+    int beep = 0;
+    u32 ghost_voice = 0;
+};
+
 struct RaceWorldState {
+    RaceSounds sounds;
+    bool load_sounds(hal::IFileSystem& files, audio::AudioEngine& mixer);
+    void update_sounds(audio::AudioEngine& mixer);
+    double attenuation(double x, double z, double primary_scale, double secondary_scale,
+                       bool engine_voice = false) const;
     std::vector<u8> export_trial() const;
     void update_standings(const formats::GstCaptureRecord* ghost = nullptr);
     i32 ghost_result = 0;

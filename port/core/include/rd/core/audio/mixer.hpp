@@ -24,6 +24,7 @@ class AudioEngine {
     // Samples must remain immutable while playing. Zero indicates a rejected request.
     u32 play(std::shared_ptr<const formats::SoundSampleData> sample, SoundRequest request = {});
     const Voice* resolve(u32 handle) const;
+    bool adjust(u32 handle, u32 frequency, i32 volume);
     bool stop(u32 handle);
     bool set_master_volume(i32 volume);
     // Pull complete stereo frames. Voice changes take effect at the next mixer tick.
