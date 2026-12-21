@@ -1,3 +1,4 @@
+#include "../apps/racing_dynamite/profile.hpp"
 #include "../core/src/race/viewport.h"
 #include <algorithm>
 #include "headless_backend.hpp"
@@ -123,7 +124,7 @@ void trial_results() {
 }
 
 void results(int tier = -1, int language = 0, int place = 1, bool split = false, bool layer = false,
-             int board = 0, int resolution = 0, bool joystick = false) {
+             int board = 0, int resolution = 0, bool joystick = false, const char* campaign = nullptr) {
     headless::FixedStepClock clock(16);
     headless::HeadlessInputSource input;
     headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
@@ -139,7 +140,10 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
     Engine game(ctx);
     check(game.init());
     if (joystick) ctx.menu.values[12][2] = 1;
-    if (tier >= 0) {
+    if (campaign) {
+        sdl::Profile(campaign).load(game);
+        check(ctx.menu.apply_settings().difficulty_tier == tier);
+    } else if (tier >= 0) {
         check(tier <= 3 && language >= 0 && language < 6 && place >= 1 && place <= (split ? 6 : 3));
         formats::BtzSettings profile;
         check(formats::load_btz_settings(ctx.menu.export_settings(), profile));
@@ -174,6 +178,14 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
             press(key);
             if (key == 205) ticks(16);
         }
+    } else if (campaign) {
+        press(28);
+        press(28);
+        check(ctx.menu.active_page == 18);
+        if (ctx.menu.selected_item == 1) press(200);
+        check(ctx.menu.selected_item == 0);
+        press(28);
+        press(28);
     } else {
         for (int i = 0; i < 4; ++i)
             press(28);
@@ -365,6 +377,7 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
         check(loaded.available_cars == 7 + tier + won);
         check(loaded.course_count() == std::min(7, 5 + level));
         check(ctx.menu.course_count() == loaded.course_count());
+        if (campaign) sdl::Profile(campaign).store(game);
         game.shutdown();
         return;
     }
@@ -541,6 +554,12 @@ int main(int argc, char** argv) {
     }
     if ((argc == 5 || argc == 6) && std::string_view(argv[1]) == "--split-layer") {
         results(std::stoi(argv[2]), std::stoi(argv[3]), std::stoi(argv[4]), true, true, 0, argc == 6 ? std::stoi(argv[5]) : 0);
+        return 0;
+    }
+    if (argc == 5 && std::string_view(argv[1]) == "--campaign") {
+        const int tier = std::stoi(argv[3]), place = std::stoi(argv[4]);
+        check(tier >= 0 && tier <= 3 && place >= 1 && place <= 3);
+        results(tier, 0, place, false, false, 0, 0, false, argv[2]);
         return 0;
     }
     if (argc == 5 && std::string_view(argv[1]) == "--split-award") {

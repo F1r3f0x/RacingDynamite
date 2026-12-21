@@ -307,7 +307,7 @@ below separate from whole-function credit.
 | 7 | Movie decoding and menu scene playback | Partial | menu/intro.cpp, menu/backdrop.cpp | intro, backdrop. Compare the composed fade and audio timing |
 | 7 | Enter, C, Enter changes either default name to PLC and Escape cancels | Verified | menu/controls.cpp | menu compares both names to the original input routine |
 | 7 | Key editor and device selection | Partial | menu/controls.cpp | menu compares reserved keys and cross-player conflicts. Verify labels and physical calibration |
-| 7 | Course locks and car availability | Partial | menu/settings.cpp, menu/controls.cpp | pages, models, race_start, awards, split_awards. Injected finishes cover tier changes and settings reload. Check native profile transitions |
+| 7 | Course locks and car availability | Partial | menu/settings.cpp, menu/controls.cpp | pages, models, race_start, awards, split_awards. Injected finishes cover tier changes and settings reload. sdl_courses checks the last accessible single race after six native launches |
 | 7 | Restore defaults and clear ghost | Callbacks verified | menu/controls.cpp | Yes and No return to Settings. profile_reset checks both prompts through SDL. |
 | 7 | Display hotkeys during race and pause | Partial | race/pause.cpp, race/camera.cpp | display_keys compares 6,912 Windows cases, including the finish timer and held keys. sdl --display-keys checks live dimensions and saved preferences. Compare rain palette restoration and timing. |
 | 7 | Resolution and viewport size | Partial | race/camera.cpp | video_modes checks all 24 HUD choices, dimensions and viewport edges at Windows startup precision (53 bits), plus 48 section visibility cases and 48 pixel comparisons of the sky strip, orbit fills and split divider. Compare full scenes with moving vehicles |
@@ -427,3 +427,12 @@ the actual courses loaded across four tiers and the course and car counts
 after exporting and reloading settings. It supplies finishes directly.
 The full save routine remains partial, including out-of-range finish slots
 and Windows file error behavior.
+
+The sdl_courses replay shares one scratch profile between the engine tests
+and six launches of the SDL application. The engine test supplies finish
+positions and stores the resulting profile through the application writer.
+Each native launch uses keyboard input to wrap upward from the first course
+and starts that race. The F12 palette identifies Austria on a fresh profile
+and after second place, Iceland after the first cup win and Japan after
+each later win. This covers the single-race selector. Completing a cup by
+driving under SDL and verifying other modes remain separate checks.

@@ -28,7 +28,7 @@ def expected(image, width, height):
     return pixels
 
 
-def play(folder, screen, spanish=None):
+def play(folder, screen, spanish=None, *, course=None):
     assert screen and screen != os.environ.get('DISPLAY')
     env = dict(os.environ, DISPLAY=screen, SDL_VIDEO_DRIVER='x11',
                SDL_RENDER_DRIVER='software', SDL_AUDIO_DRIVER='dummy')
@@ -36,7 +36,7 @@ def play(folder, screen, spanish=None):
     path = folder / 'live.sock'
     args = [ROOT / 'port/build-san/racing_dynamite', '--profile', profile, '--ticks', '4500' if spanish else '1800',
             '--debug-socket', path]
-    if spanish:
+    if spanish or course:
         args.append('--no-intro')
     else:
         args.extend(['--race-ghost', ROOT / 'build/ghosts/original/MOOSEJAW.GST'])
@@ -71,7 +71,14 @@ def play(folder, screen, spanish=None):
             def read(addr):
                 return struct.unpack('<I', debug.read(addr, 4))[0]
 
-            if spanish:
+            if course:
+                # Single race, default car, wrap from the first course to the last.
+                saved = profile / 'IGN_WIN.BTZ'
+                cursor = struct.unpack_from('<i', saved.read_bytes(), 0x507 + 6*4)[0] if saved.exists() else 0
+                assert 0 <= cursor <= 6
+                for key in ['Return', 'Return', 'Down', 'Return', 'Return'] + ['Up']*(cursor+1) + ['Return']:
+                    tap(key)
+            elif spanish:
                 for key in ('Right', 'Right', 'Return', 'Return', 'Return', 'Return'):
                     tap(key)
             for _ in range(100):
@@ -79,7 +86,7 @@ def play(folder, screen, spanish=None):
                     break
                 time.sleep(.05)
             assert read(0x525e5c) == 1
-            assert read(0x6192f0) == (6 if spanish else 1)
+            assert read(0x6192f0) == (6 if spanish or course else 1)
             time.sleep(1)
             tap('Escape')
             assert read(0x494990) == 1
@@ -101,6 +108,9 @@ def play(folder, screen, spanish=None):
                         raise AssertionError((w, h, width, height, 'first mismatch (y, x)',
                                               divmod(channel // 3, width)))
                 print(f'Matched {w}x{h} paused frame at four window sizes')
+                if course:
+                    course(image)
+                    break
                 if spanish:
                     spanish(tap, capture, w, h, image)
             debug.close()
