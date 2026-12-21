@@ -1,3 +1,4 @@
+#include "../core/src/race/shade_c.h"
 #include "../core/src/race/pause_c.h"
 #include "headless_backend.hpp"
 #include <algorithm>
@@ -1073,6 +1074,35 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
 int main(int argc, char** argv) {
     const std::filesystem::path root = "build/port-assets/data";
     headless::PosixCaseInsensitiveVfs fs(root);
+    if (argc == 2 && std::string_view(argv[1]) == "--shade") {
+        std::vector<u8> memory(3 * 65536);
+        int src, l, t, r, b, dst, x, y, lut, pitch, stride;
+        while (std::cin >> src >> l >> t >> r >> b >> dst >> x >> y >> lut >> pitch >> stride) {
+            for (int i = 0; i < 65536; ++i) {
+                memory[i] = u8(i >> 8);
+                memory[65536 + i] = u8(i);
+                memory[131072 + i] = u8((i >> 8) * 7 + i * 3 + 11);
+            }
+            // Select the preceding lookup cell for each output after the first.
+            if (dst == 131072 + 256)
+                for (int i = 0; i < 200; ++i) memory[dst + i] = u8(i ? i - 1 : 201);
+            auto valid = [&](int pos, i64 col, i64 row, int step) {
+                const auto offset = i64(pos) + i32(u32(row) * u32(step) + u32(col));
+                return offset >= 0 && offset < i64(memory.size());
+            };
+            check(src >= 0 && dst >= 0 && src < int(memory.size()) && dst < int(memory.size()));
+            check(lut >= 0 && lut <= 131072 && i64(r) - l <= 640 && i64(b) - t <= 600);
+            for (int row = t; row < b && r > l; ++row) {
+                check(valid(src, l, row, pitch) && valid(src, r - 1, row, pitch));
+                check(valid(dst, x, i64(y) + row - t, stride) &&
+                      valid(dst, i64(x) + r - l - 1, i64(y) + row - t, stride));
+            }
+            Race_ShadeBlit(memory.data() + src, l, t, r, b, memory.data() + dst, x, y,
+                           memory.data() + lut, pitch, stride);
+            std::cout.write(reinterpret_cast<const char*>(memory.data()), memory.size());
+        }
+        return std::cin.eof() ? 0 : 1;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--pause-layout") {
         PauseInput v{};
         v.measure = [](void*, const char* text, int slot) {

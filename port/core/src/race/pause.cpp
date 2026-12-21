@@ -1,3 +1,4 @@
+#include "shade_c.h"
 #include "pause_c.h"
 #include <rd/core/gfx/menu_panel.hpp>
 #include <algorithm>
@@ -190,11 +191,8 @@ bool Engine::draw_pause() {
         const auto& icon = layout.icons[i];
         renderer.draw_sprite(*w.raster.result_sprites, w.raster.credit, {icon.x, icon.y});
     }
-    for (int y = 0; y < layout.rows; ++y)
-        for (int x = 0; x < 320; ++x) {
-            auto& dst = pixels[(layout.top + y) * width + layout.left + x];
-            dst = w.raster.panel_lookup[layer[y * 320 + x] * 256 + dst];
-        }
+    Race_ShadeBlit(layer.data(), 0, 0, 320, layout.rows, pixels.data(), layout.left, layout.top,
+                   w.raster.panel_lookup.data(), 320, width);
     renderer.set_render_lookup(w.raster.panel_lookup.data());
     return renderer.configure(pixels.data(), width, width, height, 8) &&
            renderer.set_clip(0, 0, width, height) && ok;

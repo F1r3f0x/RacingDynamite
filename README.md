@@ -17,7 +17,8 @@ With [the extracted assets and music](docs/portable_cpp_plan.md#running-the-sdl3
 in `build/port-assets`, install SDL3, libsndfile, nlohmann_json, pkg-config,
 Clang, Python 3 and Ninja. Both build paths use Python to select five portable
 [collision functions](port/obstacle_math.py), three [weather functions](port/weather_c.py)
-and two [pause screen functions](port/pause_c.py) from the Windows source. From this checkout run
+and two [pause screen functions](port/pause_c.py) from the Windows source.
+They also adapt [Race_ShadeBlit](port/shade_c.py) for native pointer widths. From this checkout run
 
 ```sh
 python ../run-build-scratch.py -- sh -ec '

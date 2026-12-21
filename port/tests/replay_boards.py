@@ -1,4 +1,5 @@
 """Compare race result sprites on the portable layer with Windows draw calls."""
+from itertools import product
 import struct
 import subprocess
 
@@ -16,6 +17,8 @@ def main():
     vm.uc.mem_map(racers, 0x30000)
 
     def roster(cpu, address, size, data):
+        cpu.mem_write(0x553000, struct.pack('<i', screen_w))
+        cpu.mem_write(0x563c10, struct.pack('<i', screen_h))
         cpu.mem_write(0x5db038, struct.pack('<I', 319))
         cpu.mem_write(0x5daffc, struct.pack('<I', racers))
         cpu.mem_write(0x552ffc, struct.pack('<I', players))
@@ -27,12 +30,15 @@ def main():
             cpu.mem_write(base + 0x528, struct.pack('<i', 1))
 
     vm.uc.hook_add(UC_HOOK_CODE, roster, begin=ui.ENTRY, end=ui.ENTRY)
-    for board, lang in [(1, 0), (1, 1), (3, 2), (3, 3), (5, 5), (6, 4)]:
-        raw = subprocess.check_output([CAMERA, '--board-layer', str(board), str(lang)])
-        models, layer, frame = raw[:6], raw[6:-64000], raw[-64000:]
+    screens = [(320, 200), (640, 480), (800, 600)]
+    boards = [(1, 0), (1, 1), (3, 2), (3, 3), (5, 5), (6, 4)]
+    for (mode, (screen_w, screen_h)), (board, lang) in product(enumerate(screens), boards):
+        raw = subprocess.check_output([CAMERA, '--board-layer', str(board), str(lang), str(mode)])
+        size = screen_w * screen_h
+        models, layer, frame = raw[:6], raw[6:-size], raw[-size:]
         assert len(layer) == 320 * 480
         result = oracle.observe(vm, True, page=0 if board == 6 else board-1,
-                                mode=3 if board == 6 else 0, n_racers=6, lang=lang,
+                                mode=3 if board == 6 else 0, res=mode, n_racers=6, lang=lang,
                                 finished_cnt=6, saved0=10 if board == 5 else 0,
                                 word_978=1, pos_9d0=0 if board == 6 else 5)
         badges = cars = 0
@@ -40,7 +46,10 @@ def main():
         for event in result['accesses']:
             if event[0] == 'shade':
                 _, _, x, y, right, bottom, _, dx, dy, _, pitch, stride = event
-                assert pitch == stride == 320
+                assert stride == screen_w and pitch in (320, 640)
+                if dy == screen_h - (16 if mode else 8):
+                    assert pitch == (640 if mode else 320)
+                    assert any(layer[y*pitch:bottom*pitch])
                 for j in range(bottom-y):
                     for i in range(right-x):
                         pixel = layer[(j+y)*pitch + x+i]
@@ -74,7 +83,8 @@ def main():
                 checked += 1
         assert checked > 10000, checked
         assert badges == cars == 6, (board, badges, cars)
-    print('Matched 36 rank badges and 36 car portraits at Windows results positions.')
+        print(screen_w, screen_h, board, lang, checked, 'opaque pixels at Windows destinations')
+    print('Matched 108 rank badges and 108 car portraits at Windows results positions.')
 
 
 if __name__ == '__main__':

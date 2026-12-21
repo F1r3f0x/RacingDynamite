@@ -1,3 +1,4 @@
+#include "shade_c.h"
 #include <algorithm>
 #include <cmath>
 #include <rd/core/engine.hpp>
@@ -160,38 +161,29 @@ void RaceWorldState::accept_results(int credits) {
 }
 
 bool Engine::draw_results() {
-    auto& surface = ctx_.primary_surface;
-    if (surface.width == 320) return draw_results_layer();
-    // The results artwork is authored in a centered 320 by 200 rectangle.
-    std::vector<u8> background(320 * 200);
-    const int origin = (surface.height / 2 - 100) * surface.width + surface.width / 2 - 160;
-    for (int y = 0; y < 200; ++y)
-        std::copy_n(surface.pixels.data() + origin + y * surface.width, 320, background.data() + y * 320);
-    surface.pixels.swap(background);
-    const bool ok = draw_results_layer();
-    surface.pixels.swap(background);
-    for (int y = 0; y < 200; ++y)
-        std::copy_n(background.data() + y * 320, 320, surface.pixels.data() + origin + y * surface.width);
-    return ok && ctx_.renderer_2d.configure(surface.pixels.data(), surface.width, surface.width,
-                                            surface.height, 8);
-}
-
-bool Engine::draw_results_layer() {
     auto& w = ctx_.world;
     auto& result = w.results;
     auto& pixels = ctx_.primary_surface.pixels;
     auto& renderer = ctx_.renderer_2d;
-    if (!renderer.configure(pixels.data(), 320, 320, 200, 8) || !renderer.set_clip(0, 0, 320, 200))
-        return false;
+    const int pitch = ctx_.primary_surface.width;
+    const int screen_height = ctx_.primary_surface.height;
+    const bool high = pitch != 320;
+    auto restore = [&] {
+        return renderer.configure(pixels.data(), pitch, pitch, screen_height, 8) &&
+               renderer.set_clip(0, 0, pitch, screen_height);
+    };
+    if (!restore()) return false;
     renderer.set_render_lookup(w.raster.panel_lookup.data());
-    auto draw = [&](int x, int y, int slot, std::string_view label) {
-        int font = w.hud_fonts[slot];
-        // Keep long localized award lines inside the 320-pixel viewport.
-        if (slot == 8 && ctx_.fonts.get_text_width(label, font) > 320 - std::max(0, x))
-            font = w.hud_fonts[7];
+    auto draw = [&](int x, int y, int slot, std::string_view label, int span = 0) {
+        if (!span) span = pitch;
+        const int font = w.hud_fonts[slot];
         if (label.empty()) return true;
-        if (x < 0) x = 160 - ctx_.fonts.get_text_width(label, font) / 2;
-        return ctx_.fonts.draw_text(ctx_.sprites, renderer, label, font, x, y) == 1;
+        auto& alignment = ctx_.fonts.fonts[font].alignment;
+        alignment = x < 0;
+        const bool ok = ctx_.fonts.draw_text(ctx_.sprites, renderer, label, font,
+                                             x < 0 ? span / 2 : x, y) == 1;
+        alignment = 0;
+        return ok;
     };
     constexpr const char* title[] = {"TRACK RESULTS", "STRECKENERGEBNISSE", "RISULTATI",
                                      "RESULTADO",     "BANRESULTAT",        "RESULTATS DU CIRCUIT"};
@@ -209,13 +201,14 @@ bool Engine::draw_results_layer() {
         // The original builds both rows on a transparent indexed layer and
         // shades the race image once, after drawing the text and sprites.
         auto& g = ctx_.menu_graphics;
-        auto& layer = g.panel_layer;
-        std::ranges::fill(layer, 0);
-        if (!renderer.configure(layer.data(), 320, 320, 200, 8) || !renderer.set_clip(0, 0, 320, 200))
+        auto& layer = w.raster.result_layer;
+        layer.assign(320 * screen_height, 0);
+        if (!renderer.configure(layer.data(), 320, 320, screen_height, 8) ||
+            !renderer.set_clip(0, 0, 320, screen_height))
             return false;
         renderer.set_render_lookup(g.lookup.data());
         auto label = [&](std::string_view text, int x, int y, int width) {
-            const int font = g.fonts[1];
+            const int font = w.hud_fonts[4];
             const int size = ctx_.fonts.get_text_width(text, font);
             if (!width) width = size;
             if (x < 0) x = 147 - size / 2;
@@ -233,11 +226,12 @@ bool Engine::draw_results_layer() {
             const auto& name = w.players[driver].driver_name;
             const auto end = std::find(name.begin(), name.begin() + 3, 0);
             const auto points = std::to_string(result.scores[driver] + w.points(driver)) + units[lang];
-            const int y = row ? 132 : 52;
+            const int mid = screen_height / 2 + (row ? 1 : -1) * (screen_height / 8);
+            const int y = mid + (row ? 7 : -23);
             if (rank < 3) {
-                const gfx::SpriteTransform half{.5f, 0};
+                const gfx::SpriteTransform scale{high ? 1.f : .5f, 0};
                 renderer.draw_sprite(*w.raster.result_sprites, w.raster.trophies[rank],
-                                     {40 * 256, (row ? 150 : 62) * 256}, &half);
+                                     {40 * 256, (mid + (row ? 25 : -13)) * 256}, &scale);
             }
             renderer.draw_sprite(*w.raster.result_sprites, w.raster.badges[rank],
                                  {70 * 256, (y + 8) * 256});
@@ -245,12 +239,11 @@ bool Engine::draw_results_layer() {
                 !label(points, 175, y, 0))
                 return false;
         }
-        for (std::size_t i = 0; i < pixels.size(); ++i)
-            pixels[i] = w.raster.panel_lookup[256 * layer[i] + pixels[i]];
-        if (!renderer.configure(pixels.data(), 320, 320, 200, 8) || !renderer.set_clip(0, 0, 320, 200))
-            return false;
+        Race_ShadeBlit(layer.data(), 0, 0, 320, screen_height, pixels.data(), pitch / 2 - 160, 0,
+                       w.raster.panel_lookup.data(), 320, pitch);
+        if (!restore()) return false;
         renderer.set_render_lookup(w.raster.panel_lookup.data());
-        return draw(-1, 190, 7, prompt[lang]);
+        return draw(-1, screen_height - (high ? 16 : 10), high ? 8 : 7, prompt[lang]);
     }
     if (result.page == 7 && result.award_tier >= 0) {
         static constexpr std::string_view leagues[6][4] = {
@@ -287,28 +280,29 @@ bool Engine::draw_results_layer() {
         const int place = w.championship_place(0);
         if (place <= 3)
             renderer.draw_sprite(*w.raster.result_sprites, w.raster.trophies[place - 1],
-                                 {52 * 256, 80 * 256});
+                                 {(pitch / 2 - 108) * 256, int(screen_height * 102.4)});
         auto format = [](std::string_view pattern, std::string_view value) {
             return std::string(pattern).replace(pattern.find('%'), 2, value);
         };
         const auto& line = message[lang];
         auto points = std::to_string(result.scores[0] + w.points(0));
-        if (!draw(92, 35, 8, line[0]) || !draw(92, 58, 8, line[1]) ||
-            !draw(92, 75, 8, format(line[2], leagues[lang][tier])) ||
-            (place <= 3 && !draw(92, 95, 8, line[2 + place])) || !draw(92, 115, 8, format(line[6], points)))
+        const int x = pitch / 2 - 68, y = int(screen_height * .4);
+        if (!draw(x, y - 45, 8, line[0]) || !draw(x, y - 22, 8, line[1]) ||
+            !draw(x, y - 5, 8, format(line[2], leagues[lang][tier])) ||
+            (place <= 3 && !draw(x, y + 15, 8, line[2 + place])) || !draw(x, y + 35, 8, format(line[6], points)))
             return false;
         if (place == 1) {
-            if (tier < 3 && !draw(-1, 155, 8, format(next[lang], leagues[lang][tier + 1]))) return false;
-        } else if (!draw(-1, 145, 8, gold[lang][0]) || !draw(-1, 160, 8, gold[lang][1]))
+            if (tier < 3 && !draw(-1, y + 75, 8, format(next[lang], leagues[lang][tier + 1]))) return false;
+        } else if (!draw(-1, y + 65, 8, gold[lang][0]) || !draw(-1, y + 80, 8, gold[lang][1]))
             return false;
-        return draw(-1, 190, 7, prompt[lang]);
+        return draw(-1, screen_height - (high ? 20 : 10), high ? 8 : 7, prompt[lang]);
     }
     if (result.page == 7 && !w.qualified()) {
         const int credits = ctx_.game.championship_credits;
         auto& atlas = *w.raster.result_sprites;
         if (credits <= 0) {
-            const int y = int((std::sin(result.reject_phase) * 120 - 51) * 256);
-            renderer.draw_sprite(atlas, w.raster.game_over, {84 * 256, y});
+            const int y = int((std::sin(result.reject_phase) * screen_height * .6 - 51) * 256);
+            renderer.draw_sprite(atlas, w.raster.game_over, {(pitch / 2 - 76) * 256, y});
             return true;
         }
         static constexpr std::string_view reason[6][2] = {
@@ -329,21 +323,17 @@ bool Engine::draw_results_layer() {
         renderer.set_render_lookup(g.lookup.data());
         gfx::MenuPanel panels[2];
         for (int i : {0, 1}) {
-            if (!draw(-1, 40 + 15 * i, 8, reason[lang][i])) return false;
-            panels[i] = {50, i, ctx_.fonts.get_text_width(choices[lang][i], g.fonts[1]), 80, false};
+            if (!draw(-1, 40 + 15 * i, 8, reason[lang][i], 320)) return false;
+            panels[i] = {50, i, ctx_.fonts.get_text_width(choices[lang][i], w.hud_fonts[4]), 80, false};
         }
         if (!gfx::draw_menu_panels(layer, 320, g.panel_tiles, panels)) return false;
         for (int i : {0, 1})
             if (!draw(64, 92 + i * 19, i == result.selection ? 4 : 3, choices[lang][i])) return false;
         for (int i = 0; i < credits; ++i)
             renderer.draw_sprite(atlas, w.raster.credit, {(panels[0].width + 90 + 25 * i) * 256, 88 * 256});
-        for (int y = 30; y < 140; ++y)
-            for (int x = 0; x < 319; ++x) {
-                const auto i = 320 * y + x;
-                pixels[i] = w.raster.panel_lookup[256 * layer[i] + pixels[i]];
-            }
-        if (!renderer.configure(pixels.data(), 320, 320, 200, 8) || !renderer.set_clip(0, 0, 320, 200))
-            return false;
+        Race_ShadeBlit(layer.data(), 0, 30, 319, 140, pixels.data(), pitch / 2 - 160, screen_height / 2 - 70,
+                       w.raster.panel_lookup.data(), 320, pitch);
+        if (!restore()) return false;
         renderer.set_render_lookup(w.raster.panel_lookup.data());
         return true;
     }
@@ -375,35 +365,38 @@ bool Engine::draw_results_layer() {
         const gfx::MenuPanel tile{x, 0, width, y, false};
         return gfx::draw_menu_panels(layer, 320, g.panel_tiles, {&tile, 1});
     };
-    auto center = [&](std::string_view text, int x, int y, int slot = 1) {
-        const auto font = g.fonts[slot];
-        return text.empty() || ctx_.fonts.draw_text(ctx_.sprites, renderer, text, font,
-                                                    x - ctx_.fonts.get_text_width(text, font) / 2, y) == 1;
+    auto center = [&](std::string_view text, int x, int y, int slot = 4) {
+        const int font = w.hud_fonts[slot];
+        auto& alignment = ctx_.fonts.fonts[font].alignment;
+        alignment = 1;
+        bool ok = text.empty() || ctx_.fonts.draw_text(ctx_.sprites, renderer, text, font, x, y) == 1;
+        alignment = 0;
+        return ok;
     };
     const auto heading = total ? totals[lang] : points ? trackscore[lang] : std::string_view(title[lang]);
-    const int width = ctx_.fonts.get_text_width(heading, g.fonts[1]);
+    const int width = ctx_.fonts.get_text_width(heading, w.hud_fonts[4]);
     std::string_view action = w.settings.game_mode ? again[lang] : prompt[lang];
     if (total && w.qualified()) action = w.last_track() ? completed[lang] : advance[lang];
-    if (!panel(147 - width / 2, 1, width) || !center(heading, 160, 13) || !center(action, 160, 412, 4))
+    if (!panel(147 - width / 2, 1, width) || !center(heading, 160, 13)) return false;
+    // Windows writes both prompt sizes into different regions of one scratch layer.
+    if (!center(action, 160, 412, 7) || !renderer.configure(layer.data(), 640, 640, 240, 8) ||
+        !renderer.set_clip(0, 0, 640, 240) || !center(action, 320, 211, 8) ||
+        !renderer.configure(layer.data(), 320, 320, 480, 8) || !renderer.set_clip(0, 0, 320, 480))
         return false;
 
-    // The scoreboard keeps rows 60 pixels apart so the tall alternating
-    // car portraits can overlap vertically on the 25-pixel display grid.
-    auto blit = [&](int x, int end, int y, int height, int dest) {
-        for (int row = 0; row < height; ++row)
-            for (int col = x; col < end; ++col) {
-                auto& bg = pixels[(dest + row) * 320 + col];
-                bg = w.raster.panel_lookup[layer[(y + row) * 320 + col] * 256 + bg];
-            }
+    auto blit = [&](int x, int end, int y, int height, int dest, int stride = 320) {
+        Race_ShadeBlit(layer.data(), x, y, end, y + height, pixels.data(), (pitch - stride) / 2 + x,
+                       dest, w.raster.panel_lookup.data(), stride, pitch);
     };
     blit(0, 320, 8, 29, 0);
-    blit(0, 320, 412, 8, 192);
+    if (high) blit(0, 640, 211, 16, screen_height - 16, 640);
+    else blit(0, 320, 412, 8, screen_height - 8);
     const auto& ghost = w.replay.opponent;
     const bool rival = w.racers.size() == 1 && !ghost.records.empty();
     const double best = ghost.centiseconds * .01;
     auto row = [&](int rank, int car, const auto& name, std::string value) {
         if (rank < 0 || rank >= 6 || car < 0 || car >= 12) return false;
-        const int y = 40 + rank * 60, dest = 19 + rank * 25;
+        const int y = 40 + rank * 60, dest = high ? 54 + rank * 40 : 19 + rank * 25;
         const int badge = pursue ? 112 : points ? 86 : 52;
         const int left = pursue ? 59 : points ? 34 : 1;
         const int right = pursue ? 211 : points ? 235 : 269;
@@ -450,8 +443,7 @@ bool Engine::draw_results_layer() {
                             : RacerState::clock_text(r.race_time_snapshot);
         if (!row(rank, w.players[i].car_model_id, w.players[i].driver_name, value)) return false;
     }
-    if (!renderer.configure(pixels.data(), 320, 320, 200, 8) || !renderer.set_clip(0, 0, 320, 200))
-        return false;
+    if (!restore()) return false;
     renderer.set_render_lookup(w.raster.panel_lookup.data());
     return true;
 }

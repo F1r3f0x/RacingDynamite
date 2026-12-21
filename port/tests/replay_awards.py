@@ -52,6 +52,10 @@ def main():
         language = (3*tier + place - 1) % 6
         frame = subprocess.check_output([CAMERA, '--award', str(tier), str(language), str(place)])
         assert frame.startswith(b'P6\n320 200\n255\n') and len(frame) == 192015
+    for mode, width, height in [(1, 640, 480), (2, 800, 600)]:
+        frame = subprocess.check_output([CAMERA, '--award', '0', '0', '1', str(mode)])
+        header = f'P6\n{width} {height}\n255\n'.encode()
+        assert frame.startswith(header) and len(frame) == len(header) + 3 * width * height
     print('Checked all twelve trophies, menu return and profile reload in six languages.')
 
 

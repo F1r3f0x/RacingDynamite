@@ -192,7 +192,7 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
         lines.append(f'  ldflags = $ldflags {libs}')
 
     lines += ['rule race_c', '  command = python3 $in $out']
-    for unit in ('obstacle_math', 'weather_c', 'pause_c'):
+    for unit in ('obstacle_math', 'weather_c', 'pause_c', 'shade_c'):
         lines += [
             f'build {unit}.c: race_c {PORT_ROOT}/{unit}.py {PORT_ROOT.parent}/decomp/src/race.c',
             f'build obj/c__{unit}.o: cc {unit}.c',
@@ -203,7 +203,7 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
         if owner == 'random':
             lines.append('  cflags = $cflags -DLog_Printf=rd_random_range_warning')
     core_objs = ' '.join(obj_name(s) for s in CORE_SRCS)
-    core_objs += ' obj/c__obstacle_math.o obj/c__weather_c.o obj/c__pause_c.o'
+    core_objs += ' obj/c__obstacle_math.o obj/c__weather_c.o obj/c__pause_c.o obj/c__shade_c.o'
     core_objs += ''.join(f' obj/c__{owner}.o' for owner in C_OWNERS)
     headless_objs = ' '.join(obj_name(s) for s in HEADLESS_SRCS)
     lines.append(f'build librd_core.a: ar {core_objs}')

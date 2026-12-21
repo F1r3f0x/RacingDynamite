@@ -28,7 +28,7 @@ else()
 endif()
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
-foreach(unit obstacle_math weather_c pause_c)
+foreach(unit obstacle_math weather_c pause_c shade_c)
     add_custom_command(OUTPUT ${unit}.c
         COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/${unit}.py"
             "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race.c" "${CMAKE_CURRENT_BINARY_DIR}/${unit}.c"
@@ -39,6 +39,7 @@ add_library(rd_core STATIC
     obstacle_math.c
     weather_c.c
     pause_c.c
+    shade_c.c
     ../decomp/src/color.c
     ../decomp/src/random.c
     ../decomp/src/race_torque_builder.c

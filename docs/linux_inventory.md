@@ -91,6 +91,24 @@ also use bounded lookup, and zero scanline divisors retain the Linux guard.
 The Windows comparison covers valid table inputs. The native graphics tests
 exercise all-white bands, separate contexts and the zero divisor.
 
+### Race results at native resolution
+
+The [scoreboard](../port/core/src/race/results.cpp) places the heading at
+the top, spaces the six rows by 25 or 40 pixels and selects the bottom
+prompt from a 320- or 640-pixel-wide layer. The results viewport expands
+to full size even when the player selected a smaller race view. Awards
+use the active screen height for trophy and text positions. Split-screen
+trophies use half scale at 320×200 and full scale at higher resolutions.
+
+[Board replay](../port/tests/replay_boards.py) compares 108 rank badges,
+108 portraits and opaque output pixels at Windows destinations over 18 boards.
+[Split awards](../port/tests/replay_split_awards.py) checks 16 badges and
+12 trophy positions. [Retry](../port/tests/replay_retry.py) compares the
+game-over sprite across 45 poses. [Awards](../port/tests/replay_awards.py)
+checks solo completion, profile reload and output dimensions. The Windows
+layout harness substitutes font services. Compare full text pixels, the
+award animation and the transition into results separately.
+
 ### Pause and confirmation screens
 
 [The pause build step](../port/pause_c.py) compiles Race_DrawPauseMenu,
@@ -129,6 +147,18 @@ and exercises visibility, spin onset and expiry in the native scene.
 Compare the visible list and query order over a full live race next.
 
 ### Verified function scope
+
+[Race_ShadeBlit](../port/shade_c.py) uses the C loop from race.c on Linux.
+It widens the two row addresses and sign-extends the original 32-bit
+offsets for native pointers. This adapted body is excluded from the
+unchanged C column. The verified scope is valid indexed surface rectangles
+inside allocated memory, including the in-place traversal order. The
+[shade replay](../port/tests/replay_shade.py) compares the entire backing
+store after 26 Windows calls, covering all 65,536 color pairs, empty
+regions, overlapping source, destination and lookup data, and signed and
+zero strides. The loading replay covers both calls from the original
+progress routine. Faults and addresses wrapping outside the allocated
+surface are outside the native interface.
 
 [Lisa_FindNearestRGB24](../decomp/src/lisa3d.c) is verified for the RGB cube
 built by its only game caller, Lisa_LoadOrCreateShadingTable. The

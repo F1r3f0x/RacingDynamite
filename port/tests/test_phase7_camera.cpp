@@ -107,7 +107,7 @@ void trial_results() {
 }
 
 void results(int tier = -1, int language = 0, int place = 1, bool split = false, bool layer = false,
-             int board = 0) {
+             int board = 0, int resolution = 0) {
     headless::FixedStepClock clock(16);
     headless::HeadlessInputSource input;
     headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
@@ -127,6 +127,7 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
         formats::BtzSettings profile;
         check(formats::load_btz_settings(ctx.menu.export_settings(), profile));
         profile.language_id = language;
+        profile.resolution_mode = resolution;
         profile.difficulty_tier = tier;
         profile.menu_setting_player_count = tier;
         check(ctx.menu.load_settings(formats::save_btz_settings(profile)));
@@ -143,7 +144,15 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
         input.push_key({key, false});
         ticks(3);
     };
-    if (split) {
+    if (resolution && tier < 0) {
+        for (int key : {28, 208, 208, 28, 208, 28}) press(key);
+        for (int i = 0; i < resolution; ++i) press(205);
+        if (board == 3) {
+            press(208);
+            for (int i = 0; i < 3; ++i) press(203);
+        }
+        for (int key : {1, 1, 200, 200, 28, 28, 28}) press(key);
+    } else if (split) {
         for (int key : {28, 208, 28, 28, 28, 205, 28, 205, 205, 28})
             press(key);
     } else {
@@ -168,14 +177,14 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
     };
     auto output = [&] {
         if (layer) {
-            const auto& pixels = board && board != 7 ? w.raster.result_layer : ctx.menu_graphics.panel_layer;
+            const auto& pixels = (board && board != 7) || split ? w.raster.result_layer : ctx.menu_graphics.panel_layer;
             std::cout.write(reinterpret_cast<const char*>(pixels.data()), pixels.size());
             if (board) {
                 const auto& frame = ctx.primary_surface.pixels;
                 std::cout.write(reinterpret_cast<const char*>(frame.data()), frame.size());
             }
         } else {
-            std::cout << "P6\n320 200\n255\n";
+            std::cout << "P6\n" << ctx.primary_surface.width << " " << ctx.primary_surface.height << "\n255\n";
             for (auto index : ctx.primary_surface.pixels) {
                 auto color = ctx.primary_surface.palette[index];
                 std::cout.put(char(color.r)).put(char(color.g)).put(char(color.b));
@@ -218,7 +227,12 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
     if (board) {
         w.settings.language_id = language;
         if (board == 6) w.settings.game_mode = 3;
+        if (resolution && board == 3)
+            check(w.settings.screen_size == 3 && w.raster.viewports[0].left > 0);
         finish(2);
+        const auto& view = w.raster.viewports[0];
+        check(view.left == 0 && view.top == 0 && view.right + 1 == ctx.primary_surface.width &&
+              view.bottom + 1 == ctx.primary_surface.height);
         check(w.results.revealed == 0 && w.results.reveal_width > 0 && w.results.reveal_width <= 40);
         press(41);
         check(!w.results.visible);
@@ -361,28 +375,29 @@ int main(int argc, char** argv) {
         }
         return 0;
     }
-    if (argc == 4 && (std::string_view(argv[1]) == "--retry" ||
+    if ((argc == 4 || argc == 5) && (std::string_view(argv[1]) == "--retry" ||
                       std::string_view(argv[1]) == "--retry-layer")) {
         results(-1, std::stoi(argv[3]), std::stoi(argv[2]), false,
-                std::string_view(argv[1]) == "--retry-layer", 7);
+                std::string_view(argv[1]) == "--retry-layer", 7, argc == 5 ? std::stoi(argv[4]) : 0);
         return 0;
     }
-    if (argc == 4 &&
+    if ((argc == 4 || argc == 5) &&
         (std::string_view(argv[1]) == "--board" || std::string_view(argv[1]) == "--board-layer")) {
         results(-1, std::stoi(argv[3]), 1, false, std::string_view(argv[1]) == "--board-layer",
-                std::stoi(argv[2]));
+                std::stoi(argv[2]), argc == 5 ? std::stoi(argv[4]) : 0);
         return 0;
     }
-    if (argc == 5 && std::string_view(argv[1]) == "--split-layer") {
-        results(std::stoi(argv[2]), std::stoi(argv[3]), std::stoi(argv[4]), true, true);
+    if ((argc == 5 || argc == 6) && std::string_view(argv[1]) == "--split-layer") {
+        results(std::stoi(argv[2]), std::stoi(argv[3]), std::stoi(argv[4]), true, true, 0, argc == 6 ? std::stoi(argv[5]) : 0);
         return 0;
     }
     if (argc == 5 && std::string_view(argv[1]) == "--split-award") {
         results(std::stoi(argv[2]), std::stoi(argv[3]), std::stoi(argv[4]), true);
         return 0;
     }
-    if (argc == 5 && std::string_view(argv[1]) == "--award") {
-        results(std::stoi(argv[2]), std::stoi(argv[3]), std::stoi(argv[4]));
+    if ((argc == 5 || argc == 6) && std::string_view(argv[1]) == "--award") {
+        results(std::stoi(argv[2]), std::stoi(argv[3]), std::stoi(argv[4]), false, false, 0,
+                argc == 6 ? std::stoi(argv[5]) : 0);
         return 0;
     }
     if (argc == 2 && std::string_view(argv[1]) == "--unlock") {

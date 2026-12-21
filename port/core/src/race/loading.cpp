@@ -1,3 +1,4 @@
+#include "shade_c.h"
 #include <algorithm>
 #include <rd/core/engine.hpp>
 #include <rd/core/formats/images.hpp>
@@ -77,8 +78,7 @@ bool Engine::prepare_loading(RaceWorldState& world, const std::string& base) {
     if (!gfx::draw_menu_panels(layer, 320, g.panel_tiles, {&heading, 1}) ||
         ctx_.fonts.draw_text(ctx_.sprites, renderer, title, g.fonts[1], 119, 30) != 1)
         return false;
-    for (std::size_t i = 0; i < frame.size(); ++i)
-        frame[i] = shade[256 * layer[i] + frame[i]];
+    Race_ShadeBlit(layer.data(), 0, 0, 320, 200, frame.data(), 0, 0, shade.data(), 320, 320);
     std::ranges::fill(layer, 0);
     for (int offset : {45, 95}) {
         const gfx::MenuPanel rows[] = {{106, 0, loading.label_width, offset, offset == 45},
@@ -108,13 +108,10 @@ void Engine::draw_loading(RaceWorldState& world, int progress) {
     for (int row = 0; row < 27; ++row)
         std::copy_n(loading.top.begin() + row * 320 + 104, 191, frame.begin() + row * 320 + 104);
     const auto& layer = ctx_.menu_graphics.panel_layer;
-    const int split = loading.split(progress);
-    for (int y = 0; y < 25; ++y)
-        for (int x = 0; x < 320; ++x) {
-            auto& dst = frame[(4 + y) * 320 + x];
-            const auto src = layer[((x < split ? 50 : 100) + y) * 320 + x];
-            dst = world.raster.panel_lookup[256 * src + dst];
-        }
+    const int split = std::clamp(loading.split(progress), 0, 320);
+    auto* shade = world.raster.panel_lookup.data();
+    Race_ShadeBlit(layer.data(), 0, 50, split, 75, frame.data(), 0, 4, shade, 320, 320);
+    Race_ShadeBlit(layer.data(), split, 100, 320, 125, frame.data(), split, 4, shade, 320, 320);
     if (auto* video = ctx_.services.video) video->present({320, 200, 320, frame, &s.palette});
 }
 } // namespace rd

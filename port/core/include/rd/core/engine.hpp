@@ -47,7 +47,6 @@ private:
     bool draw_pause();
     bool leave_race(bool restart, bool advance = false);
     bool draw_results();
-    bool draw_results_layer();
     bool draw_hud(std::size_t index, const gfx::LisaRasterContext& frame);
     bool prepare_raster();
     bool render_grid();

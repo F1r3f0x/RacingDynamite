@@ -1,7 +1,10 @@
 """Compare retry credit spacing and the final game-over pose with Windows."""
+import struct
 import subprocess
 
-from replay_awards import CAMERA, ROOT, WindowsResults
+from unicorn import UC_HOOK_CODE
+
+from replay_awards import CAMERA, ROOT, WindowsResults, ui
 
 
 def main():
@@ -34,25 +37,32 @@ def main():
             assert matches(pos, y//256)
         for _, _, _, x, y in [e for e in result['accesses'] if e[0] == 'font']:
             assert any(layer[j*320+x:j*320+x+25].strip(b'\0') for j in range(y, y+10))
-    frames = subprocess.check_output([CAMERA, '--retry-layer', '0', '0'])
-    assert len(frames) == 15 * 64000
-    for step in range(2, 17):
-        frame = frames[(step-2)*64000:(step-1)*64000]
-        result = oracle.observe(vm, True, page=6, mode=0, r0_place=4,
-                                credits=0, phase=step*.1)
-        [(_, handle, x, y, _)] = [e for e in result['accesses'] if e[0] == 'draw']
-        assert handle == 500
-        checked = 0
-        for row in range(50):
-            if y//256 + row < 0:
-                continue
-            for col in range(153):
-                src = source[0xc14e + row*256 + col]
-                if src in opaque:
-                    assert frame[(y//256+row)*320+x//256+col] == opaque[src], (step, row, col)
-                    checked += 1
-        assert checked > 1000
-    print('Verified 12 retry icons in six languages and 15 Windows game-over positions.')
+    def dimensions(cpu, address, size, data):
+        cpu.mem_write(0x553000, struct.pack('<i', width))
+        cpu.mem_write(0x563c10, struct.pack('<i', height))
+
+    vm.uc.hook_add(UC_HOOK_CODE, dimensions, begin=ui.ENTRY, end=ui.ENTRY)
+    for mode, (width, height) in enumerate(((320, 200), (640, 480), (800, 600))):
+        size = width * height
+        frames = subprocess.check_output([CAMERA, '--retry-layer', '0', '0', str(mode)])
+        assert len(frames) == 15 * size
+        for step in range(2, 17):
+            frame = frames[(step-2)*size:(step-1)*size]
+            result = oracle.observe(vm, True, page=6, mode=0, res=mode, r0_place=4,
+                                    credits=0, phase=step*.1)
+            [(_, handle, x, y, _)] = [e for e in result['accesses'] if e[0] == 'draw']
+            assert handle == 500
+            checked = 0
+            for row in range(50):
+                if y//256 + row < 0:
+                    continue
+                for col in range(153):
+                    src = source[0xc14e + row*256 + col]
+                    if src in opaque:
+                        assert frame[(y//256+row)*width+x//256+col] == opaque[src], (step, row, col)
+                        checked += 1
+            assert checked > 1000
+    print('Verified 12 retry icons in six languages and 45 Windows game-over positions.')
 
 
 if __name__ == '__main__':
