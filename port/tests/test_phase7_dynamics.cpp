@@ -6,6 +6,54 @@
 
 using namespace rd;
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--powertrain") {
+        int throttle, mode, boost;
+        std::cout << std::setprecision(17);
+        while (std::cin >> throttle >> mode) {
+            RaceWorldState w;
+            w.racers.resize(4);
+            auto& r = w.racers[0];
+            auto& d = w.players.emplace_back();
+            auto& p = w.physics.emplace_back();
+            if (!(std::cin >> r.gear >> p.speed >> w.timing.countdown >> d.input_device >>
+                  d.controller_kind >> r.rear_slip_angle >> r.speed_metric >> boost >> w.timing.elapsed >>
+                  r.has_quit_or_finished >> w.timing.seconds >> r.skidding))
+                return 1;
+            w.settings.game_mode = w.settings.difficulty_tier = 0;
+            w.models[0].torque.at(r.gear).fill(50);
+            w.ai_stats.emplace_back().rank_adjustment = 10;
+            r.current_standing_rank = 3;
+            r.finish_position = 1;
+            r.race_time_snapshot = 5;
+            r.rpm = 10;
+            p.engine_force = 100;
+            w.update_powertrain(0, throttle, mode, boost);
+            std::cout << p.engine_force << ' ' << r.rpm << ' ' << r.rank_boost << ' ' << r.high_throttle
+                      << ' ' << r.skid_ticks << ' ' << r.torque_bonus << ' ' << r.low_torque_ticks << '\n';
+        }
+        return std::cin.eof() ? 0 : 1;
+    }
+    RaceWorldState w;
+    auto& r = w.racers.emplace_back();
+    auto& car = w.physics.emplace_back();
+    w.players.emplace_back();
+    w.ai_stats.emplace_back();
+    w.settings.difficulty_tier = 1;
+    w.timing.countdown = -1;
+    r.gear = 1;
+    car.speed = 10;
+    w.models[0].torque[1][31] = 20;
+    w.update_powertrain(0, 100, false);
+    if (car.engine_force != 4000) throw std::runtime_error("tier speed bin");
+    r.rear_slip_angle = 3;
+    r.speed_metric = 36;
+    for (int i = 0; i < 15; ++i) w.update_powertrain(0, 100, false);
+    if (r.torque_bonus != 1 || r.low_torque_ticks || r.skid_ticks != 10)
+        throw std::runtime_error("low torque recovery");
+    r.rear_slip_angle = 0;
+    car.traction_limited = true;
+    w.update_powertrain(0, 100, false);
+    if (r.torque_bonus || r.skid_ticks != 30) throw std::runtime_error("traction loss");
     RacerPhysics p;
     if (argc == 2 && std::string_view(argv[1]) == "--dump") {
         bool air;

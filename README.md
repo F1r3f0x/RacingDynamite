@@ -41,8 +41,9 @@ to trace the recording with indexed frame hashes. The trace includes the
 [ground material](docs/portable_cpp_plan.md#ground-contacts) at the car origin and
 [wheel materials and lap crossings](docs/portable_cpp_plan.md#wheel-surfaces-and-lap-crossings).
 The [countdown and starting grid](docs/portable_cpp_plan.md#countdown-and-starting-grid)
-run in solo and split screen. The [vehicle dynamics replay](docs/portable_cpp_plan.md#vehicle-dynamics)
-checks motion separately. Cars remain stationary after the start signal.
+run in solo and split screen. The [dynamics](docs/portable_cpp_plan.md#vehicle-dynamics) and
+[powertrain](docs/portable_cpp_plan.md#vehicle-powertrain) replays check
+motion and engine force separately. Cars remain stationary after the start signal.
 The headless build uses `pkg-config` with the `sndfile` and `nlohmann_json`
 development packages. See [CD playback and verification](docs/portable_cpp_plan.md#cd-playback-and-verification)
 for FLAC playback, WAV output and comparison with the original disc.

@@ -630,6 +630,25 @@ This covers airborne motion, grip, traction saturation, both yaw limits,
 lateral resistance and drift. It exercises the integrator independently
 of live controls, suspension and collision handling.
 
+#### Vehicle powertrain
+
+`RaceWorldState::update_powertrain` reads the current gear, speed and model
+torque curve. It updates engine force, RPM, traction and low torque timers,
+and the position bonus. The race loop still needs to supply live controls.
+
+```sh
+python ../run-build-scratch.py -- sh -ec 'python port/configure_ninja.py --cxx clang++ && ninja -C port/build-san rd_dynamics_tests && port/build-san/rd_dynamics_tests && uv run --frozen python -B port/tests/replay_powertrain.py'
+```
+
+The [Windows comparison](../port/tests/replay_powertrain.py) uses the
+contract's constant torque curve at `0x442670` and checks seven outputs
+for 18 inputs. These include coasting, reverse, AI, throttle remapping,
+skid RPM, sideways slip, boost timing and the finish cutoff. The native
+test uses a nonconstant curve to check the difficulty divisor, skid reset
+and low torque recovery over repeated updates. The Windows fixture labels
+the skid flag at offset `0x298` as airborne. Airborne state lives at
+`0x270` and remains clear in these comparisons.
+
 ### Phase 8 — Native Linux SDL3 Backend (Milestone 1B: Playable 1:1 Linux Port)
 - Implement `port/backends/sdl3` and `port/apps/racing_dynamite` targeting host SDL3 (`3.4.22`):
   - Streaming texture converting 8-bit indexed framebuffer + 256-entry RGB palette to `RGBA32` with aspect-correct `4:3` scaling (`320x200` and `640x480`).
