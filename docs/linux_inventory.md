@@ -46,6 +46,7 @@ stay out of the C++ system include path.
 | [scalar_math.c](../decomp/src/scalar_math.c) | [scalar_math.cpp](../port/core/src/math/scalar_math.cpp) | [math](../port/tests/replay_math.py) compares all five routines for 259 finite inputs. The native wrapper retains a guard against nonpositive ranges. The game uses the C routines in race setup, driving, collisions, HUD and ghost capture. |
 | [vector_math.c](../decomp/src/vector_math.c) | [vec3.cpp](../port/core/src/math/vec3.cpp) | The same comparison covers all 12 vector routines, including zero length and the return pointer from addition. These are library and lightmap paths. Live rendering coverage remains open. |
 | [color.c](../decomp/src/color.c) | [color.cpp](../port/core/src/gfx/color.cpp) | [color](../port/tests/replay_color.py) compares 145,524 output bytes using the menu palette, including all 65,536 entries of a blend table. [intro](../port/tests/replay_intro.py) exercises the native movie fades. |
+| [random.c](../decomp/src/random.c) | [random.cpp](../port/core/src/foundation/random.cpp) | [Foundation tests](../port/tests/test_phase4_formats.cpp) interleave two callers for 4,096 draws. The C function owns the 14-bit mask and scaling. Linux supplies the 15-bit CRT generator and exposes the range diagnostic to the caller. |
 
 The color adapters initialize the shared square table once. They serialize
 palette classification and retain the unwritten band entries in each game

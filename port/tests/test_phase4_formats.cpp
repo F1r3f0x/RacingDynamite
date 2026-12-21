@@ -50,6 +50,16 @@ void test_foundation() {
     const rd::f32 u = rd::random_unit_float(rng, &bad);
     assert(!bad && u >= 0.0f && u <= 1.0f);
 
+    // Alternate two callers and check both their output and seed after every draw.
+    std::array<rd::u32, 2> seeds{0xffffffffu, 0};
+    auto expected = seeds;
+    for (int n = 0; n < 4096; ++n) {
+        auto& next = expected[n % 2];
+        next = next * 214013u + 2531011u;
+        const auto draw = rd::random_unit_float(seeds[n % 2], &bad);
+        assert(!bad && draw == ((next >> 16) & 16383) / 16384.f && seeds == expected);
+    }
+
     // Memory pools & shutdown handles.
     rd::MemoryPoolSystem mem;
     assert(mem.create_pool(0, "test"));

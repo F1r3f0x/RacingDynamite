@@ -29,6 +29,7 @@ endif()
 
 add_library(rd_core STATIC
     ../decomp/src/color.c
+    ../decomp/src/random.c
     ../decomp/src/race_torque_builder.c
     ../decomp/src/scalar_math.c
     ../decomp/src/vector_math.c
@@ -97,6 +98,7 @@ add_library(rd_core STATIC
 # Keep the VC4.2 compatibility headers out of the C++ standard library.
 target_include_directories(rd_core PUBLIC core/include PRIVATE
     "$<$<COMPILE_LANGUAGE:C>:${CMAKE_CURRENT_SOURCE_DIR}/../decomp/include>")
+set_source_files_properties(../decomp/src/random.c PROPERTIES COMPILE_DEFINITIONS "Log_Printf=rd_random_range_warning")
 set_target_properties(rd_core PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
 target_compile_options(rd_core PUBLIC ${RD_COMMON_FLAGS})
 

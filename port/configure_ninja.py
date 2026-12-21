@@ -7,7 +7,7 @@ import subprocess
 
 PORT_ROOT = Path(__file__).resolve().parent
 
-C_OWNERS = ['color', 'race_torque_builder', 'scalar_math', 'vector_math']
+C_OWNERS = ['color', 'random', 'race_torque_builder', 'scalar_math', 'vector_math']
 
 CORE_SRCS = [
     'core/src/context.cpp',
@@ -192,6 +192,8 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
 
     for owner in C_OWNERS:
         lines.append(f'build obj/c__{owner}.o: cc {PORT_ROOT.parent}/decomp/src/{owner}.c')
+        if owner == 'random':
+            lines.append('  cflags = $cflags -DLog_Printf=rd_random_range_warning')
     core_objs = ' '.join(obj_name(s) for s in CORE_SRCS)
     core_objs += ''.join(f' obj/c__{owner}.o' for owner in C_OWNERS)
     headless_objs = ' '.join(obj_name(s) for s in HEADLESS_SRCS)

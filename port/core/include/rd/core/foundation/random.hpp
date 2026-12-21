@@ -11,8 +11,13 @@ struct RandomState {
 };
 
 void crt_seed_random(RandomState& state, u32 seed) noexcept;
-i32 crt_random(RandomState& state) noexcept;
-f32 random_unit_float(RandomState& state, bool* out_of_range = nullptr) noexcept;
+i32 crt_random(u32& seed) noexcept;
+f32 random_unit_float(u32& seed, bool* out_of_range = nullptr) noexcept;
+
+inline i32 crt_random(RandomState& state) noexcept { return crt_random(state.seed); }
+inline f32 random_unit_float(RandomState& state, bool* out_of_range = nullptr) noexcept {
+    return random_unit_float(state.seed, out_of_range);
+}
 
 } // namespace rd
 
