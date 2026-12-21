@@ -2,6 +2,7 @@
 #include <cmath>
 #include <cstdio>
 #include <rd/core/engine.hpp>
+#include <rd/core/math/scalar_math.hpp>
 
 namespace rd {
 // Race_UpdateWrongWayWarning and the road sign branch of Race_DrawPlayerHud.
@@ -15,8 +16,7 @@ void RaceWorldState::update_sign(std::size_t index) {
     const auto& link = sec < 0 ? road.alternate : road.forward;
     constexpr double pi = 3.1415926535898, turn = 2 * pi;
     auto wrap = [](double angle) {
-        angle = std::fmod(angle, turn);
-        return angle < 0 ? angle + turn : angle;
+        return wrap_range(angle, turn);
     };
     const auto difference = std::abs(wrap(link.angle - pi / 2) - wrap(r.yaw));
     auto& timer = r.wrong_way_timer;

@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cmath>
 #include <rd/core/context.hpp>
+#include <rd/core/math/scalar_math.hpp>
 
 namespace rd {
 namespace {
@@ -10,7 +11,7 @@ struct Point {
     double squared() const { return x * x + z * z; }
     double direction() const { return x == 0 && z == 0 ? 0 : std::atan2(z, x); }
 };
-int sign(double x) { return (x > 0) - (x < 0); }
+int sign(double x) { return int(sign_double(x)); }
 
 // Race_TransformFourPoints uses unscaled corners for car pairs.
 std::array<Point, 4> corners(const RacerPhysics& p, double scale = 1) {

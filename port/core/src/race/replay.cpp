@@ -2,15 +2,13 @@
 #include <cmath>
 #include <rd/core/engine.hpp>
 #include <rd/core/gfx/color.hpp>
+#include <rd/core/math/scalar_math.hpp>
 
 namespace rd {
 // Race_CaptureGhostFrame stores the low sixteen bits after truncation.
 formats::GstCaptureRecord RacerState::capture_pose(u32 sections) const {
     auto angle = [](double v) {
-        constexpr double turn = 6.2831853071796;
-        v = std::fmod(v, turn);
-        if (v < 0) v += turn;
-        return i16(i32(v * 1024));
+        return i16(i32(normalize_angle_radians(v) * 1024));
     };
     const auto node = road_section_index < 0 ? 0u - u32(road_section_index) : u32(road_section_index);
     auto progress = u32(completed_laps) * (sections + 10);

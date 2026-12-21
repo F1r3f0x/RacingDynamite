@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cmath>
 #include <rd/core/context.hpp>
+#include <rd/core/math/scalar_math.hpp>
 
 extern "C" {
 #include "../../../../decomp/include/race_torque_builder.h"
@@ -178,10 +179,10 @@ bool RaceWorldState::setup_vehicles(hal::IFileSystem& fs) {
     cameras.assign(players.size(), {});
     physics.assign(players.size(), {});
     constexpr i32 mass[] = {500, 570, 750, 570, 600, 1000, 1000, 500, 1000, 600, 500};
-    constexpr f64 scale = 0.04596, turn = 6.2831853071796;
+    constexpr f64 scale = 0.04596;
     const auto& origin = track.placements.objects[start.placement];
     const auto angle = start.angle - 1.5707963267949;
-    const auto heading = angle < 0 ? angle + turn : angle;
+    const auto heading = normalize_angle_radians(angle);
     const auto c = std::cos(angle), s = std::sin(angle);
     const auto ch = std::cos(heading), sh = std::sin(heading);
     for (std::size_t i = 0; i < players.size(); ++i) {

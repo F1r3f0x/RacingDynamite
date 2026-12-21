@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cmath>
 #include <rd/core/context.hpp>
+#include <rd/core/math/scalar_math.hpp>
 
 namespace rd {
 namespace {
@@ -91,8 +92,7 @@ void contact(RacerState& r, RacerPhysics& p, const VehicleModel& model, int id, 
 
 void advance(RacerState& r, RacerPhysics& p, double front_length, double rear_length) {
     constexpr double turn = 6.2831853071796;
-    r.yaw = std::fmod(p.angle, turn);
-    if (r.yaw < 0) r.yaw += turn;
+    r.yaw = normalize_angle_radians(p.angle);
     r.vel_x = p.pos_x * 21.76 - r.pos_x;
     r.vel_z = p.pos_z * 21.76 - r.pos_z;
     r.pos_x = p.pos_x * 21.76;
@@ -103,13 +103,13 @@ void advance(RacerState& r, RacerPhysics& p, double front_length, double rear_le
     const double dx = std::cos(r.yaw), dz = std::sin(r.yaw);
     p.rear_point = {r.pos_x - rear_length * dx, r.pos_z - rear_length * dz};
     p.front_point = {r.pos_x + front_length * dx, r.pos_z + front_length * dz};
-    auto slip = [&](const auto& now, const auto& previous) {
+    auto slip = [&](const auto& now, const auto& previous, double wheel_heading) {
         const auto vx = now[0] - previous[0], vz = now[1] - previous[1];
         const auto heading = vx || vz ? std::atan2(vz, vx) : 0.;
-        return std::fmod(heading - r.yaw + 2 * turn, turn);
+        return wrap_range(heading - wheel_heading, turn);
     };
-    r.rear_slip_angle = slip(p.rear_point, rear);
-    p.front_slip_angle = slip(p.front_point, front);
+    r.rear_slip_angle = slip(p.rear_point, rear, r.yaw);
+    p.front_slip_angle = slip(p.front_point, front, p.smoothed_steering + r.yaw);
     if (r.skid_ticks > 0) --r.skid_ticks;
 }
 } // namespace

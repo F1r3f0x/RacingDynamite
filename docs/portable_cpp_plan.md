@@ -347,6 +347,17 @@ Joystick menu navigation remains open. Physical device acquisition belongs to th
 - Port `game_state`, `menu` (including `.CDP` video decoder and explicit `MenuState::numeric_cache`), `track_placements`, `track_spline_load`, `pos_animation`, `weather_init`, all 30 `race_*` modules, `.GST` ghost load/save, and the inverted main loop (`NullNetworkTransport` for offline play).
 - **Exit Gate**: `rd_headless` boots `build/port-assets/`, navigates menus, runs full races, replays original `.GST` ghosts, and passes `port_trace.py diff` + [`tools/port_ghost_diff.py`](../tools/port_ghost_diff.py) with zero ASan/UBSan findings.
 
+#### Axle motion and shared math
+
+The [Windows collision coordinator](../decomp/src/race_collision_coordinator.c)
+computes rear slip relative to the body heading and front slip relative to
+the heading plus steering at offset `0xac`. Both differences use
+`Math_WrapRange`. The native [driving code](../port/core/src/race/driving.cpp)
+calls the same C routine. The [math comparison](../port/tests/replay_math.py)
+checks numeric results with x87 control word `0x027f`. The steering and skid
+comparisons cover the inputs and effects separately. A continuous comparison
+of both axle trajectories is still needed.
+
 #### Skid marks and tire smoke
 
 [The skid comparison](../port/tests/replay_skids.py) drives both axles
