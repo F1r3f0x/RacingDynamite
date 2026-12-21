@@ -140,17 +140,29 @@ bool PosixCaseInsensitiveVfs::write_user_file(std::string_view rel_path, std::sp
 
 std::vector<std::string> PosixCaseInsensitiveVfs::list_dir(std::string_view rel_dir) const {
     std::vector<std::string> names;
+    for (auto& entry : list_dir_entries(rel_dir)) {
+        names.push_back(std::move(entry.name));
+    }
+    return names;
+}
+
+std::vector<hal::DirEntry> PosixCaseInsensitiveVfs::list_dir_entries(std::string_view rel_dir) const {
+    std::vector<hal::DirEntry> out;
     const auto resolved = rel_dir.empty() ? data_root_ : resolve_case_insensitive(rel_dir);
     std::error_code ec;
     if (resolved.empty() || !std::filesystem::is_directory(resolved, ec) || ec) {
-        return names;
+        return out;
     }
     for (const auto& entry : std::filesystem::directory_iterator(resolved, ec)) {
         if (ec) break;
-        names.push_back(entry.path().filename().string());
+        std::error_code dec;
+        const bool is_dir = entry.is_directory(dec) && !dec;
+        out.push_back(hal::DirEntry{entry.path().filename().string(), is_dir});
     }
-    std::sort(names.begin(), names.end());
-    return names;
+    std::sort(out.begin(), out.end(), [](const hal::DirEntry& a, const hal::DirEntry& b) {
+        return a.name < b.name;
+    });
+    return out;
 }
 
 void TocCdAudio::set_tracks(std::vector<hal::CdTrackInfo> tracks, i32 leadout_frame) {

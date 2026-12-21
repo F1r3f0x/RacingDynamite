@@ -9,6 +9,22 @@ PORT_ROOT = Path(__file__).resolve().parent
 CORE_SRCS = [
     'core/src/context.cpp',
     'core/src/engine.cpp',
+    'core/src/foundation/chunk_reader.cpp',
+    'core/src/foundation/log.cpp',
+    'core/src/foundation/memory_pool.cpp',
+    'core/src/foundation/random.cpp',
+    'core/src/foundation/vfs_file.cpp',
+    'core/src/math/lightmap.cpp',
+    'core/src/math/scalar_math.cpp',
+    'core/src/math/vec3.cpp',
+    'core/src/formats/audio_formats.cpp',
+    'core/src/formats/cdp_video.cpp',
+    'core/src/formats/fonts.cpp',
+    'core/src/formats/images.cpp',
+    'core/src/formats/menu_3d_formats.cpp',
+    'core/src/formats/palette_lut.cpp',
+    'core/src/formats/persistence_formats.cpp',
+    'core/src/formats/track_formats.cpp',
 ]
 HEADLESS_SRCS = [
     'backends/headless/headless_backend.cpp',
@@ -18,6 +34,7 @@ APP_SRCS = [
 ]
 TEST_SRCS = [
     'tests/test_core.cpp',
+    'tests/test_phase4_formats.cpp',
 ]
 
 COMMON_FLAGS = [
@@ -92,7 +109,8 @@ def write_ninja(build_dir, *, cxx, sanitizers=True, out_arch_flags=None):
     lines.append(f'build librd_backend_headless.a: ar {headless_objs}')
     lines.append(f'build rd_headless: link {obj_name(APP_SRCS[0])} librd_backend_headless.a librd_core.a')
     lines.append(f'build rd_core_tests: link {obj_name(TEST_SRCS[0])} librd_backend_headless.a librd_core.a')
-    lines.append('default rd_headless rd_core_tests')
+    lines.append(f'build rd_phase4_tests: link {obj_name(TEST_SRCS[1])} librd_backend_headless.a librd_core.a')
+    lines.append('default rd_headless rd_core_tests rd_phase4_tests')
     lines.append('')
 
     ninja_file = build_dir / 'build.ninja'

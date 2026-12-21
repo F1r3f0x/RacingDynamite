@@ -30,6 +30,22 @@ endif()
 add_library(rd_core STATIC
     core/src/context.cpp
     core/src/engine.cpp
+    core/src/foundation/chunk_reader.cpp
+    core/src/foundation/log.cpp
+    core/src/foundation/memory_pool.cpp
+    core/src/foundation/random.cpp
+    core/src/foundation/vfs_file.cpp
+    core/src/math/lightmap.cpp
+    core/src/math/scalar_math.cpp
+    core/src/math/vec3.cpp
+    core/src/formats/audio_formats.cpp
+    core/src/formats/cdp_video.cpp
+    core/src/formats/fonts.cpp
+    core/src/formats/images.cpp
+    core/src/formats/menu_3d_formats.cpp
+    core/src/formats/palette_lut.cpp
+    core/src/formats/persistence_formats.cpp
+    core/src/formats/track_formats.cpp
 )
 target_include_directories(rd_core PUBLIC core/include)
 target_compile_options(rd_core PUBLIC ${RD_COMMON_FLAGS})
@@ -54,3 +70,10 @@ add_executable(rd_core_tests
 target_link_libraries(rd_core_tests PRIVATE rd_backend_headless)
 target_link_options(rd_core_tests PRIVATE ${RD_LINK_FLAGS})
 add_test(NAME rd_core_tests COMMAND rd_core_tests)
+
+add_executable(rd_phase4_tests
+    tests/test_phase4_formats.cpp
+)
+target_link_libraries(rd_phase4_tests PRIVATE rd_backend_headless)
+target_link_options(rd_phase4_tests PRIVATE ${RD_LINK_FLAGS})
+add_test(NAME rd_phase4_tests COMMAND rd_phase4_tests)

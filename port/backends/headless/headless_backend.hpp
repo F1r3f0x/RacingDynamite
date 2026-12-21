@@ -71,6 +71,7 @@ public:
     bool read_file(std::string_view rel_path, std::vector<u8>& out) const override;
     bool write_user_file(std::string_view rel_path, std::span<const u8> data) override;
     std::vector<std::string> list_dir(std::string_view rel_dir) const override;
+    std::vector<hal::DirEntry> list_dir_entries(std::string_view rel_dir) const override;
 
     std::filesystem::path resolve_case_insensitive(std::string_view rel_path) const;
 

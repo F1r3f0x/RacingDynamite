@@ -1,0 +1,496 @@
+#include "headless_backend.hpp"
+
+#include <array>
+#include <cassert>
+#include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <limits>
+#include <rd/core/formats/audio_formats.hpp>
+#include <rd/core/formats/cdp_video.hpp>
+#include <rd/core/formats/fonts.hpp>
+#include <rd/core/formats/images.hpp>
+#include <rd/core/formats/menu_3d_formats.hpp>
+#include <rd/core/formats/palette_lut.hpp>
+#include <rd/core/formats/persistence_formats.hpp>
+#include <rd/core/formats/track_formats.hpp>
+#include <rd/core/foundation/chunk_reader.hpp>
+#include <rd/core/foundation/log.hpp>
+#include <rd/core/foundation/memory_pool.hpp>
+#include <rd/core/foundation/random.hpp>
+#include <rd/core/foundation/vfs_file.hpp>
+#include <rd/core/math/lightmap.hpp>
+#include <rd/core/math/scalar_math.hpp>
+#include <rd/core/math/vec3.hpp>
+#include <string>
+#include <vector>
+
+namespace {
+
+constexpr std::array<const char*, 7> kTracks = {
+    "AUSTRIA", "BRAZIL", "CANADA", "CARIB", "ICELAND", "JAPAN", "USA"
+};
+constexpr std::array<const char*, 11> kCars = {
+    "COOPER", "COP", "DODGE", "JEEP", "MUSTANG", "NASCAR",
+    "PORSCHE", "SCHOOL", "TRUCK", "VAN", "VW"
+};
+
+void test_foundation() {
+    // MSVCRT rand() sequence for seed 1.
+    rd::RandomState rng{};
+    rd::crt_seed_random(rng, 1u);
+    assert(rd::crt_random(rng) == 41);
+    assert(rd::crt_random(rng) == 18467);
+    assert(rd::crt_random(rng) == 6334);
+    assert(rd::crt_random(rng) == 26500);
+    assert(rd::crt_random(rng) == 19169);
+    bool bad = true;
+    const rd::f32 u = rd::random_unit_float(rng, &bad);
+    assert(!bad && u >= 0.0f && u <= 1.0f);
+
+    // Memory pools & shutdown handles.
+    rd::MemoryPoolSystem mem;
+    assert(mem.create_pool(0, "test"));
+    void* p = mem.alloc_zeroed(0, 128);
+    assert(p != nullptr && mem.pool_bytes(0) == 128);
+    assert(mem.free_ptr(0, p) && mem.pool_bytes(0) == 0);
+    bool called = false;
+    const rd::i16 hid = mem.next_handle_id();
+    assert(mem.register_handle(static_cast<rd::u32>(hid), "unit", [&](rd::u32 param) {
+        assert(param == 77u);
+        called = true;
+    }, 77u));
+    mem.close_handle_id(static_cast<rd::u32>(hid));
+    assert(called);
+
+    // Path normalization & nested ChunkStream.
+    std::string norm;
+    assert(rd::normalize_vfs_path("CARS\\\\CARS.TEX", norm) && norm == "CARS/CARS.TEX");
+    assert(rd::normalize_vfs_path("levels\\japan\\japan.col", norm) && norm == "levels/japan/japan.col");
+    assert(!rd::normalize_vfs_path("../escape", norm));
+    assert(!rd::normalize_vfs_path("/abs", norm));
+
+    std::vector<rd::u8> stream_bytes(16, 0);
+    rd::BinaryWriter bw(stream_bytes);
+    bw.write_u16_le(0x4D4Du);
+    bw.write_u32_le(14u);
+    bw.write_u16_le(0x1234u);
+    bw.write_u32_le(8u);
+    rd::ChunkStream cs(stream_bytes);
+    rd::u16 id = 0;
+    assert(cs.enter(id) && id == 0x4D4Du && cs.has_remaining());
+    rd::u16 sub = 0;
+    assert(cs.enter(sub) && sub == 0x1234u);
+    assert(cs.leave() && cs.cursor() == 14u);
+    assert(!cs.has_remaining() && cs.leave());
+
+    rd::LogService log;
+    std::string captured;
+    log.set_echo_sink([&](std::string_view s) { captured.append(s); });
+    log.set_echo_enabled(true);
+    assert(log.init(nullptr));
+    assert(log.printf("hello %d", 42));
+    assert(captured == "hello 42");
+    assert(log.shutdown());
+}
+
+void test_math() {
+    assert(rd::sign_double(5.0) == 1.0);
+    assert(rd::sign_double(0.0) == 0.0);
+    assert(rd::sign_double(-3.0) == -1.0);
+    assert(rd::sign_double(std::numeric_limits<rd::f64>::quiet_NaN()) == -2.0);
+    assert(rd::sign_int(-9) == -1 && rd::sign_int(0) == 0 && rd::sign_int(7) == 1);
+    assert(std::abs(rd::normalize_angle_degrees(-30.0) - 330.0) < 1e-12);
+    assert(std::abs(rd::normalize_angle_radians(-0.5) - (rd::kRadiansPeriod - 0.5)) < 1e-12);
+    assert(std::abs(rd::wrap_range(12.5, 5.0) - 2.5) < 1e-12);
+
+    rd::SineTable st;
+    st.init();
+    assert(st.table[0] == 0);
+    assert(st.table[1024] > 2147400000);
+    assert(st.cosine_fixed(0) == st.table[1024]);
+
+    rd::Vec3d a{1.0, 2.0, 3.0}, b{4.0, -5.0, 6.0}, c{};
+    assert(std::abs(rd::vec3_dot(a, b) - 12.0) < 1e-12);
+    rd::vec3_cross(a, b, c);
+    assert(std::abs(rd::vec3_dot(a, c)) < 1e-12);
+    rd::Vec3d n{3.0, 4.0, 0.0};
+    rd::vec3_normalize(n);
+    assert(std::abs(rd::vec3_length(n) - 1.0) < 1e-6);
+
+    std::array<rd::u8, 12> rgb{};
+    rd::clear_rgb(rgb.data(), 2, 2, 6);
+    for (rd::u8 v : rgb) assert(v == 12);
+    // Rule #5: width/height 0 must safely return without division by zero.
+    rd::TextureSurfaceView tex{};
+    rd::TextureUvTri uv{};
+    rd::modulate_texture_lightmap(rgb.data(), 0, 0, 1, 1, 6, rgb.data(), 0, 0, 6, uv, tex);
+}
+
+void test_synthetic_formats() {
+    // Legacy PIC signed-byte dimension quirk (RVA 0x63250).
+    assert(rd::formats::decode_legacy_pic_dim(0xFFu, 0x01u) == 255);
+    assert(rd::formats::decode_legacy_pic_dim(0xFFu, 0x00u) == -1);
+
+    // Zero divisor safe reciprocal.
+    assert(rd::formats::compute_reciprocal_32(0u) == 0u);
+    assert(rd::formats::compute_reciprocal_32(2u) == 0x80000000u);
+
+    // BTZ 1,431-byte round-trip with odd-offset doubles at 0x1D3 under UBSan.
+    rd::formats::BtzSettings btz{};
+    btz.difficulty_tier = 2;
+    btz.unknown_4bf598 = 1;
+    btz.unknown_4bf69b_69f = {2, 2};
+    btz.track_records[3][1].names[4] = {'T', 'S', 'T', '\0'};
+    btz.track_records[3][1].times[4] = 123.456789;
+    btz.language_id = 4u;
+    const auto btz_raw = rd::formats::save_btz_settings(btz);
+    assert(btz_raw.size() == rd::formats::kBtzFileSize);
+    rd::formats::BtzSettings btz2{};
+    assert(rd::formats::load_btz_settings(btz_raw, btz2));
+    assert(btz2.difficulty_tier == 2);
+    assert(btz2.unknown_4bf598 == 1);
+    assert(btz2.unknown_4bf69b_69f[0] == 2 && btz2.unknown_4bf69b_69f[1] == 2);
+    assert(std::abs(btz2.track_records[3][1].times[4] - 123.456789) < 1e-12);
+    assert(btz2.language_id == 4u);
+
+    // GST 302,412-byte round-trip.
+    rd::formats::GstGhost gst{};
+    gst.car = 3;
+    gst.track = 0;
+    gst.centiseconds = 15898;
+    gst.name = {'P', 'L', '1', '\0'};
+    gst.records.resize(rd::formats::kGstRecordCount);
+    gst.records[123] = {-100, 200, 300, 10, -20, 30, 55};
+    const auto gst_raw = rd::formats::save_gst_ghost(gst);
+    assert(gst_raw.size() == rd::formats::kGstFileSize);
+    rd::formats::GstGhost gst2{};
+    assert(rd::formats::load_gst_ghost(gst_raw, gst2));
+    assert(gst2.car == 3 && gst2.centiseconds == 15898 && gst2.records[123].progress == 55);
+
+    // Text mesh & 3DS container parsing.
+    rd::formats::ImportedMesh tm{};
+    assert(rd::formats::parse_text_mesh("header\n3\n0 0 0\n1 0 0\n0 1 0\n0 1 2\n", 2.0f, tm));
+    assert(tm.vertices.size() == 3 && tm.vertices[1].x == 2.0f && tm.faces.size() == 1);
+
+    // Format 3 legacy binary mesh (1 vertex, 0 faces).
+    std::vector<rd::u8> f3(28, 0);
+    rd::BinaryWriter f3w(f3);
+    f3w.write_i32_le(1);
+    f3w.write_i32_le(10); f3w.write_i32_le(20); f3w.write_i32_le(30);
+    f3w.write_f32_le(0.5f); f3w.write_f32_le(0.25f);
+    f3w.write_i32_le(0);
+    std::vector<rd::formats::ImportedMesh> f3m;
+    assert(rd::formats::parse_legacy_binary_mesh_f3(f3, f3m));
+    assert(f3m.size() == 1 && f3m[0].vertices.size() == 1);
+
+    // Minimal .3DS with 0xA300 texture rewrite to .TGA.
+    std::vector<rd::u8> ds;
+    auto push_chunk = [&](rd::u16 id, const std::vector<rd::u8>& payload) {
+        const std::size_t base = ds.size();
+        ds.resize(base + 6u + payload.size());
+        rd::BinaryWriter w(std::span<rd::u8>(ds).subspan(base));
+        w.write_u16_le(id);
+        w.write_u32_le(static_cast<rd::u32>(6u + payload.size()));
+        std::copy(payload.begin(), payload.end(), ds.begin() + static_cast<std::ptrdiff_t>(base + 6u));
+    };
+    std::vector<rd::u8> tex_name = {'w', 'a', 'l', 'l', '.', 'p', 'c', 'x', '\0'};
+    std::vector<rd::u8> a300(6u + tex_name.size());
+    {
+        rd::BinaryWriter w(a300);
+        w.write_u16_le(0xA300u);
+        w.write_u32_le(static_cast<rd::u32>(a300.size()));
+        std::copy(tex_name.begin(), tex_name.end(), a300.begin() + 6);
+    }
+    std::vector<rd::u8> obj_payload = {'b', 'o', 'x', '\0'};
+    std::vector<rd::u8> mat_wrap(6u + a300.size());
+    {
+        rd::BinaryWriter w(mat_wrap);
+        w.write_u16_le(0xAFFFu);
+        w.write_u32_le(static_cast<rd::u32>(mat_wrap.size()));
+        std::copy(a300.begin(), a300.end(), mat_wrap.begin() + 6);
+    }
+    std::vector<rd::u8> obj_chunk(6u + obj_payload.size());
+    {
+        rd::BinaryWriter w(obj_chunk);
+        w.write_u16_le(0x4000u);
+        w.write_u32_le(static_cast<rd::u32>(obj_chunk.size()));
+        std::copy(obj_payload.begin(), obj_payload.end(), obj_chunk.begin() + 6);
+    }
+    std::vector<rd::u8> ed_payload = obj_chunk;
+    ed_payload.insert(ed_payload.end(), mat_wrap.begin(), mat_wrap.end());
+    std::vector<rd::u8> ed_chunk(6u + ed_payload.size());
+    {
+        rd::BinaryWriter w(ed_chunk);
+        w.write_u16_le(0x3D3Du);
+        w.write_u32_le(static_cast<rd::u32>(ed_chunk.size()));
+        std::copy(ed_payload.begin(), ed_payload.end(), ed_chunk.begin() + 6);
+    }
+    push_chunk(0x4D4Du, ed_chunk);
+    std::vector<rd::formats::ImportedMesh> m3ds;
+    assert(rd::formats::parse_3ds_mesh_f4(ds, m3ds));
+    assert(m3ds.size() == 1 && m3ds[0].name == "box");
+    assert(m3ds[0].texture_files.size() == 1 && m3ds[0].texture_files[0] == "wall.TGA");
+
+    // Screenshot TGA round-trip.
+    rd::hal::Palette256 pal{};
+    pal[1] = {10, 20, 30};
+    std::array<rd::u8, 4> pix = {0, 1, 1, 0};
+    const auto tga = rd::formats::encode_tga_screenshot(2, 2, pal, pix);
+    assert(tga.size() == 0x312u + 4u);
+    assert(tga[0x11] == 0x20u && tga[0x12 + 3] == 30 && tga[0x12 + 4] == 20 && tga[0x12 + 5] == 10);
+    rd::formats::TgaIndexedImage tga_in{};
+    assert(rd::formats::load_tga_indexed(tga, tga_in) && tga_in.width == 2 && tga_in.pixels[1] == 1);
+
+    // Wire packet sizes.
+    assert(rd::formats::packet_wire_size(5) == 198);
+    assert(rd::formats::packet_wire_size(6) == 244);
+    assert(rd::formats::packet_wire_size(7) == 27);
+}
+
+void test_retail_assets() {
+    const std::filesystem::path data_root = "build/port-assets/data";
+    if (!std::filesystem::is_directory(data_root)) {
+        std::cout << "Skipping retail asset suite (build/port-assets/data absent)\n";
+        return;
+    }
+
+    rd::headless::PosixCaseInsensitiveVfs vfs(data_root);
+    rd::FileService fs(&vfs);
+    assert(fs.check_readable("levels\\japan\\japan.col") == 1);
+    assert(fs.check_readable("CARS\\\\CARS.PLC") == 1);
+    assert(fs.check_readable("missing.bin") == 2031);
+
+    std::vector<rd::u8> buf;
+
+    // 1. All 9 .COL palettes.
+    auto check_col = [&](const char* path) {
+        rd::hal::Palette256 pal{};
+        assert(fs.load_to_memory(path, buf));
+        assert(rd::formats::load_col_palette(buf, pal));
+    };
+    check_col("SYS.COL");
+    check_col("BALTAZAR\\DATA\\MENU.COL");
+    for (const char* t : kTracks) {
+        check_col((std::string("LEVELS\\") + t + "\\" + t + ".COL").c_str());
+    }
+
+    // 2. All 31 .PIC images.
+    std::size_t pic_count = 0;
+    for (const auto& entry : std::filesystem::recursive_directory_iterator(data_root)) {
+        if (!entry.is_regular_file()) continue;
+        std::string ext = entry.path().extension().string();
+        for (char& ch : ext) ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
+        if (ext == ".PIC") {
+            const auto rel = std::filesystem::relative(entry.path(), data_root).string();
+            assert(vfs.read_file(rel, buf));
+            rd::formats::PicImage img{};
+            assert(rd::formats::load_pic_image(buf, img));
+            assert(img.width > 0 && img.height > 0);
+            ++pic_count;
+        }
+    }
+    assert(pic_count == 31);
+
+    // 3. VIELOGO.TGA.
+    assert(fs.load_to_memory("VIELOGO.TGA", buf));
+    rd::formats::TgaRgb555Image logo{};
+    assert(rd::formats::load_tga_rgb555(buf, logo));
+    assert(logo.width == 320 && logo.height == 79 && logo.descriptor == 0);
+
+    // 4. All 19 .LFT fonts + IGNITION.FNT.
+    std::size_t lft_count = 0;
+    for (const auto& entry : std::filesystem::recursive_directory_iterator(data_root)) {
+        if (!entry.is_regular_file()) continue;
+        std::string ext = entry.path().extension().string();
+        for (char& ch : ext) ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
+        if (ext == ".LFT") {
+            const auto rel = std::filesystem::relative(entry.path(), data_root).string();
+            assert(vfs.read_file(rel, buf));
+            rd::formats::LftFont font{};
+            assert(rd::formats::load_lft_font(buf, font));
+            ++lft_count;
+        }
+    }
+    assert(lft_count == 19);
+
+    assert(fs.load_to_memory("FONTS\\IGNITION.FNT", buf));
+    rd::formats::HudBitmapFont hud_font{};
+    assert(hud_font.load(buf));
+    assert(hud_font.height == 10 && hud_font.spacing == -1);
+    assert(hud_font.glyph_index(static_cast<rd::i8>('a')) == -1);
+    std::vector<rd::u8> fb(320 * 20, 0);
+    const rd::i32 end_x = rd::formats::draw_hud_text(hud_font, fb, 320, 10, 2, 100, "IGNITION");
+    assert(end_x > 10);
+
+    // 5. All 6 .CDP clips (522 frames total).
+    const std::array<std::pair<const char*, rd::u16>, 6> cdp_clips = {{
+        {"IGN1.CDP", 150}, {"IGN2.CDP", 129}, {"IGN3_0.CDP", 97},
+        {"IGN3_1.CDP", 60}, {"IGN3_2.CDP", 40}, {"IGN3_3.CDP", 46},
+    }};
+    rd::u32 total_cdp_frames = 0;
+    for (const auto& [name, expected_frames] : cdp_clips) {
+        assert(fs.load_to_memory(std::string("BALTAZAR\\DATA\\") + name, buf));
+        rd::formats::CdpDecoder dec;
+        assert(dec.open(buf));
+        assert(dec.frame_count() == expected_frames && dec.loop_flag() == 0);
+        assert(dec.width() == 320 && dec.height() == 200);
+        std::vector<rd::u8> pix(320 * 200, 0);
+        for (rd::u16 f = 0; f < expected_frames; ++f) {
+            const rd::i32 r = dec.decode_next_frame(pix);
+            assert(r == (f + 1 == expected_frames ? 0 : 1));
+        }
+        assert(dec.current_frame() == 0 && dec.cursor() == rd::formats::kCdpHeaderSize);
+        total_cdp_frames += expected_frames;
+    }
+    assert(total_cdp_frames == 522);
+
+    // 6. All retail sound banks (WAV / PAT / XI) + all 11 ENGINE.INF files.
+    std::size_t total_samples = 0;
+    std::vector<rd::formats::SoundBankGroup> bank;
+    for (const char* bdir : {"GENERAL\\SOUND", "BALTAZAR\\DATA\\SOUND"}) {
+        assert(rd::formats::load_sample_bank(vfs, bdir, bank));
+        for (const auto& g : bank) total_samples += g.samples.size();
+    }
+    std::vector<rd::formats::SoundGroupEntry> grp;
+    for (const char* t : kTracks) {
+        assert(rd::formats::load_sample_group(vfs, std::string("LEVELS\\") + t + "\\SOUND", grp));
+        total_samples += grp.size();
+    }
+    for (const char* c : kCars) {
+        assert(rd::formats::load_sample_group(vfs, std::string("CARS\\") + c + "\\SOUND", grp));
+        total_samples += grp.size();
+        assert(fs.load_to_memory(std::string("CARS\\") + c + "\\SOUND\\ENGINE.INF", buf));
+        rd::formats::EngineInfCurves inf{};
+        assert(rd::formats::load_engine_inf(buf, inf));
+        if (std::string_view(c) == "COOPER") {
+            assert(inf.curves[0][0] == 32 && inf.curves[1][0] == 100);
+            const auto ev = rd::formats::evaluate_engine_voice(inf, 0.0);
+            assert(ev.index == 1 && ev.amp0 == 100);
+        }
+    }
+    assert(total_samples >= 120);
+
+    // 7. All 9 .PLC, 7 .TRI, 7 .SRF, 7 .POS (73 streams, 22,447 frames) & .MSH submeshes.
+    const std::array<std::pair<const char*, rd::u32>, 9> plc_expected = {{
+        {"BALTAZAR\\DATA\\MENUCAR.PLC", 11}, {"CARS\\CARS.PLC", 55},
+        {"LEVELS\\AUSTRIA\\AUSTRIA.PLC", 321}, {"LEVELS\\BRAZIL\\BRAZIL.PLC", 315},
+        {"LEVELS\\CANADA\\CANADA.PLC", 282}, {"LEVELS\\CARIB\\CARIB.PLC", 343},
+        {"LEVELS\\ICELAND\\ICELAND.PLC", 247}, {"LEVELS\\JAPAN\\JAPAN.PLC", 451},
+        {"LEVELS\\USA\\USA.PLC", 223},
+    }};
+    for (const auto& [path, cnt] : plc_expected) {
+        assert(fs.load_to_memory(path, buf));
+        rd::formats::PlcFile plc{};
+        assert(rd::formats::load_plc_file(buf, plc) && plc.object_count == cnt);
+        const auto segs = rd::formats::unpack_plc_segments(plc);
+        assert(segs.size() == cnt);
+    }
+
+    std::size_t pos_streams = 0, pos_frames = 0;
+    for (const char* t : kTracks) {
+        const std::string base = std::string("LEVELS\\") + t + "\\" + t;
+        assert(fs.load_to_memory(base + ".PLC", buf));
+        rd::formats::PlcFile plc{};
+        assert(rd::formats::load_plc_file(buf, plc));
+
+        assert(fs.load_to_memory(base + ".TRI", buf));
+        rd::formats::TriFile tri{};
+        assert(rd::formats::load_tri_file(buf, tri));
+        if (std::string_view(t) == "ICELAND") assert(tri.chunks.size() == 233);
+
+        assert(fs.load_to_memory(base + ".MSH", buf));
+        rd::formats::MshSubmesh sub{};
+        assert(rd::formats::parse_msh_submesh(buf, static_cast<rd::u32>(plc.objects[0].submesh_offset), sub));
+        assert(!sub.vertices.empty() && !sub.polygons.empty());
+
+        assert(fs.load_to_memory(base + ".SRF", buf));
+        rd::formats::SrfFile srf{};
+        assert(rd::formats::load_srf_file(buf, srf));
+        assert(srf.cells.size() == 10201);
+
+        assert(fs.load_to_memory(base + ".POS", buf));
+        rd::formats::PosFile pos{};
+        assert(rd::formats::load_pos_file(buf, plc.object_count, pos));
+        for (auto& trk : pos.tracks) {
+            pos_streams += 1;
+            pos_frames += trk.frames.size();
+            rd::formats::prepare_pos_cyclic_deltas(trk);
+        }
+
+        // Track .TAB, .SHD, .PAN, .TEX.
+        for (const char* ext : {".TAB", ".SHD", ".PAN"}) {
+            assert(fs.load_to_memory(base + ext, buf));
+            rd::formats::Lut64K lut{};
+            assert(lut.load(buf));
+        }
+        assert(fs.load_to_memory(base + ".TEX", buf));
+        rd::formats::TexPageBank tex{};
+        assert(tex.load(buf) && tex.full_pages() >= 15);
+    }
+    assert(pos_streams == 73 && pos_frames == 22447);
+
+    // 8. MENUBKG.DAT, DEFAULT.PSQ, TEST.PFM, CARS/TEST.AIS.
+    assert(fs.load_to_memory("MENUBKG.DAT", buf));
+    rd::formats::MenuBkgAtlas bkg{};
+    assert(rd::formats::load_menubkg_atlas(buf, bkg));
+    assert(bkg.fill_colors[0] == 0xFB && bkg.fill_colors[23] == 0x05);
+
+    assert(fs.load_to_memory("BALTAZAR\\DATA\\DEFAULT.PSQ", buf));
+    std::vector<rd::formats::PsqSequence> psq;
+    assert(rd::formats::load_psq_file(buf, psq) && psq.size() == 24);
+
+    assert(fs.load_to_memory("BALTAZAR\\DATA\\TEST.PFM", buf));
+    rd::formats::PfmChunkSummary pfm{};
+    assert(rd::formats::scan_pfm_file(buf, pfm));
+    assert(pfm.li01_count == 1124 && pfm.li00_count == 1124 &&
+           pfm.li02_records == 1597 && pfm.li03_records == 59 && pfm.lixx_count == 1);
+
+    assert(fs.load_to_memory("CARS\\TEST.AIS", buf));
+    std::vector<rd::formats::AisCarTuning> ais;
+    assert(rd::formats::parse_ais_text(
+        std::string_view(reinterpret_cast<const char*>(buf.data()), buf.size()), ais));
+    assert(ais.size() == 7 && std::abs(ais[0].acc - 0.95) < 1e-12 && ais[0].sight == 6);
+
+    std::cout << "Retail asset suite passed (" << pic_count << " PIC, " << lft_count << " LFT, "
+              << total_cdp_frames << " CDP frames, " << total_samples << " audio samples, "
+              << pos_streams << " POS streams / " << pos_frames << " frames).\n";
+}
+
+void dump_cdp_oracle(const char* path) {
+    std::ifstream ifs(path, std::ios::binary | std::ios::ate);
+    assert(ifs);
+    const std::streamsize sz = ifs.tellg();
+    std::vector<rd::u8> buf(static_cast<std::size_t>(sz));
+    ifs.seekg(0);
+    ifs.read(reinterpret_cast<char*>(buf.data()), sz);
+    rd::formats::CdpDecoder dec;
+    assert(dec.open(buf));
+    std::vector<rd::u8> pix(static_cast<std::size_t>(dec.width()) * dec.height(), 0);
+    // Print FNV-1a 64-bit hash of each frame + return + cursor for Python comparison.
+    for (rd::u16 i = 0; i < dec.frame_count(); ++i) {
+        const rd::i32 ret = dec.decode_next_frame(pix);
+        rd::u64 h = 14695981039346656037ull;
+        for (rd::u8 b : pix) {
+            h ^= b;
+            h *= 1099511628211ull;
+        }
+        std::cout << i << ' ' << ret << ' ' << dec.current_frame() << ' ' << dec.cursor() << ' ' << h << '\n';
+    }
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    if (argc == 3 && std::string_view(argv[1]) == "--dump-cdp") {
+        dump_cdp_oracle(argv[2]);
+        return 0;
+    }
+    test_foundation();
+    test_math();
+    test_synthetic_formats();
+    test_retail_assets();
+    std::cout << "All rd_phase4_tests passed.\n";
+    return 0;
+}
