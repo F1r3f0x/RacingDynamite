@@ -101,6 +101,76 @@ void camera_and_culling() {
     CHECK(s.visible_objects.empty());
 }
 
+struct TableCache final : hal::IFileSystem {
+    std::string name;
+    std::vector<u8> bytes;
+    int writes = 0;
+    bool exists(std::string_view path) const override { return path == name; }
+    bool read_file(std::string_view path, std::vector<u8>& out) const override {
+        if (!exists(path)) return false;
+        out = bytes;
+        return true;
+    }
+    bool write_user_file(std::string_view path, std::span<const u8> data) override {
+        name = path;
+        bytes.assign(data.begin(), data.end());
+        ++writes;
+        return true;
+    }
+    std::vector<std::string> list_dir(std::string_view) const override { return {}; }
+};
+
+void texture_cache() {
+    LisaTextures t;
+    TableCache cache;
+    std::array<u8, 768> palette{};
+    std::array<u8, 512> pixels{};
+    CHECK(!t.generate_mipmaps(0, pixels, 2));
+    CHECK(t.generate_mipmaps(0, pixels, 0));
+    CHECK(t.sheets[0].mip_level(4).data() == t.sheets[0].expanded_plane(0).data());
+    CHECK(t.sheets[0].expanded_plane(1).empty());
+    cache.name = "levels\\0conv.tab";
+    cache.bytes.assign(262143, 42);
+    t.load_or_create_shading_table(palette, &cache);
+    CHECK(cache.writes == 1 && cache.name == "levels\\0conv.tab" && cache.bytes.size() == 262144);
+    CHECK(cache.bytes.back() == 0); // duplicate RGB triples select the first index
+    cache.bytes.back() = 17;
+    t.load_or_create_shading_table(palette, &cache);
+    CHECK(cache.writes == 1 && t.rgb_lookup().back() == 17);
+    CHECK(!t.generate_mipmaps(0, pixels, 2, 0, 2));
+    CHECK(!t.generate_mipmaps(0, pixels, 2, 2, 0));
+    CHECK(t.generate_mipmaps(0, pixels, 2, 64, 2, true));
+    CHECK(t.sheets[0].mip_level(1).data() == t.sheets[0].mip_level(4).data());
+    CHECK(t.sheets[0].expanded_plane(0).data() == t.sheets[0].expanded_plane(3).data());
+    CHECK(t.sheets[0].expanded_plane(16).empty());
+}
+
+void retail_textures(FileService& fs) {
+    std::vector<u8> col, tex;
+    CHECK(fs.load_to_memory("LEVELS/AUSTRIA/AUSTRIA.COL", col) && col.size() == 776);
+    CHECK(fs.load_to_memory("LEVELS/AUSTRIA/AUSTRIA.TEX", tex) && tex.size() >= 65536);
+    LisaTextures t;
+    TableCache cache;
+    t.load_or_create_shading_table(LisaPalette(col.data() + 8, 768), &cache);
+    CHECK(cache.name == "levels\\52a7conv.tab");
+    CHECK(t.generate_mipmaps(0, std::span(tex).first(65536), 5, 64, 64, true));
+    // First retail page, compared bytewise with the C filters and span builder
+    // in decomp/src/lisa3d.c using host allocations for the four output planes.
+    auto checksum = [](std::span<const u8> bytes) {
+        u32 result = 0;
+        for (u8 value : bytes)
+            result = result * 31 + value;
+        return result;
+    };
+    CHECK(checksum(t.rgb_lookup()) == 2281223054u);
+    constexpr u32 mips[] = {2359865589u, 2816097994u, 15865485u, 888049036u};
+    constexpr u32 strips[] = {272347811u, 3475684859u, 4237208381u, 4084698263u};
+    for (u32 i = 0; i < 4; ++i) {
+        CHECK(checksum(t.sheets[0].mip_level(i + 1)) == mips[i]);
+        CHECK(checksum(t.sheets[0].expanded_plane(i * 4)) == strips[i]);
+    }
+}
+
 void retail_tracks() {
     const std::filesystem::path root = "build/port-assets/data";
     if (!std::filesystem::is_directory(root)) {
@@ -109,6 +179,7 @@ void retail_tracks() {
     }
     headless::PosixCaseInsensitiveVfs vfs(root);
     FileService fs(&vfs);
+    retail_textures(fs);
     // Independent integer lengths and row traversal using the original
     // g_lisaVisibilityRowTemplate at pitch/yaw zero, all placements enabled.
     struct Track {
@@ -152,5 +223,6 @@ void retail_tracks() {
 int main() {
     lifecycle();
     camera_and_culling();
+    texture_cache();
     retail_tracks();
 }

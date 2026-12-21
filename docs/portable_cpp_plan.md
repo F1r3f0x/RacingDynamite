@@ -173,7 +173,10 @@ reuse, region filtering and the two projection tests in
 [the Windows reference](../decomp/src/lisa3d.c). With local retail assets,
 `port/build-san/rd_phase5b_tests` also checks radius totals and the order of
 orthographic candidates for all seven tracks. The fixture enables every placement
-at once and uses a fixed camera. Scene rendering and framebuffer parity remain open.
+at once and uses a fixed camera. The same suite checks the RGB666 table, four
+filtered levels and four expanded strips for the first Austria texture page.
+The expected values come from a nearest-color search and the C filters with
+host allocations. Scene rendering and framebuffer parity remain open.
 
 ### Phase 6 — Software Audio Mixer, `ICdAudio` & Input
 - Port `audio_voice_mixer` and portable `audio` core (`mix_frames()`), wire CD state (`Audio_InitCDTracks`, `Audio_CheckCDMediaPresent`, `Audio_SeekCDTrack`) to `ICdAudio` backed by `toc.json` + lossless Tracks `02`–`08`, and port `input` + `joystick` onto `IInputSource` + `IClock`.

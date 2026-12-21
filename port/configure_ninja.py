@@ -28,6 +28,7 @@ CORE_SRCS = [
     'core/src/gfx/color.cpp',
     'core/src/gfx/lisa/lisa_camera.cpp',
     'core/src/gfx/lisa/lisa_grid.cpp',
+    'core/src/gfx/lisa/lisa_textures.cpp',
     'core/src/gfx/font_system.cpp',
     'core/src/gfx/renderer_2d.cpp',
     'core/src/gfx/sprite_atlas.cpp',

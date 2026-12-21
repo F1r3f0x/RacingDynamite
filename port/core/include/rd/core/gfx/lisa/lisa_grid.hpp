@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <rd/core/gfx/lisa/lisa_textures.hpp>
 #include <rd/core/types.hpp>
 #include <vector>
 
@@ -44,6 +45,7 @@ struct LisaSpatialObject {
 
 struct LisaSystem {
     LisaCamera camera{};
+    LisaTextures textures{};
     std::vector<f32> sine;
     std::vector<LisaSpatialObject> spatial_objects;
     std::vector<LisaHandle> free_object_slots, visible_objects;
