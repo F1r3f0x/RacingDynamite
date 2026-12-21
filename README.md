@@ -15,7 +15,9 @@ Racing Dynamite is a pure C port of the Windows version of *Ignition* (1997). Th
 
 The [portable C++ graphics tests](docs/portable_cpp_plan.md#fixed-camera-windows-replay)
 can compare indexed frames and palettes against the Windows rasterizer on all seven
-retail tracks using local assets and the authenticated executable.
+retail tracks using local assets and the authenticated executable. The
+[software mixer replay](docs/portable_cpp_plan.md#software-mixer-replay)
+checks stereo PCM and voice state against the original Windows mixer.
 
 ## Roadmap
 

@@ -2,6 +2,7 @@
 #define RD_CORE_CONTEXT_HPP
 
 #include <array>
+#include <rd/core/audio/mixer.hpp>
 #include <rd/core/gfx/color.hpp>
 #include <rd/core/gfx/font_system.hpp>
 #include <rd/core/gfx/lisa/lisa_grid.hpp>
@@ -198,6 +199,7 @@ struct EngineContext {
     gfx::Renderer2D renderer_2d{};
     gfx::FontSystem fonts{};
     gfx::LisaSystem lisa{};
+    audio::AudioEngine mixer{};
     CdState cd{};
     RaceWorldState world{};
 

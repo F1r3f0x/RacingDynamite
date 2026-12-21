@@ -29,6 +29,7 @@ endif()
 
 add_library(rd_core STATIC
     core/src/context.cpp
+    core/src/audio/mixer.cpp
     core/src/engine.cpp
     core/src/foundation/chunk_reader.cpp
     core/src/foundation/log.cpp
@@ -108,3 +109,9 @@ add_executable(rd_raster_tests tests/test_phase5b_raster.cpp)
 target_link_libraries(rd_raster_tests PRIVATE rd_backend_headless)
 target_link_options(rd_raster_tests PRIVATE ${RD_LINK_FLAGS})
 add_test(NAME rd_raster_tests COMMAND rd_raster_tests)
+
+add_executable(rd_audio_tests tests/test_phase6_audio.cpp)
+target_link_libraries(rd_audio_tests PRIVATE rd_backend_headless)
+target_link_options(rd_audio_tests PRIVATE ${RD_LINK_FLAGS})
+add_test(NAME rd_audio_tests COMMAND rd_audio_tests)
+set_tests_properties(rd_audio_tests PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/..")

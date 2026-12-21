@@ -245,6 +245,37 @@ DirectDraw display.
 - Port `audio_voice_mixer` and portable `audio` core (`mix_frames()`), wire CD state (`Audio_InitCDTracks`, `Audio_CheckCDMediaPresent`, `Audio_SeekCDTrack`) to `ICdAudio` backed by `toc.json` + lossless Tracks `02`–`08`, and port `input` + `joystick` onto `IInputSource` + `IClock`.
 - **Exit Gate**: Mixer PCM output, active voice tables, and CD track/MSF transitions match Phase 1 traces.
 
+#### Software mixer replay
+
+[Engine::mix_audio](../port/core/src/engine.cpp) pulls signed 16-bit stereo
+from the [voice pool](../port/core/src/audio/mixer.cpp). Startup uses the two
+audible voices from [menu initialization](../decomp/src/menu.c#L1019) and the
+output device rate, falling back to 22,050 Hz without a device. Each tick has
+`sample_rate / 100` frames rounded down. Partial pulls share a pending tick.
+The original [voice kernel](../decomp/src/audio_voice_mixer.c) indexes source
+bytes, advances a 32.32 cursor and adds pairs of samples with carry. Both
+output channels receive the common mix. Voices outside the audible set
+advance on the independent tick divisor in [Audio_ProcessVoiceList](../decomp/src/audio.c#L1222).
+
+Run the sanitizer tests and the [Windows comparison](../port/tests/replay_audio.py)
+from the active checkout.
+
+```sh
+python ../run-build-scratch.py -- sh -ec 'python port/configure_ninja.py --cxx clang++ && ninja -C port/build-san rd_audio_tests && port/build-san/rd_audio_tests'
+python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_audio.py
+```
+
+The comparison calls the authenticated executable's volume table builder and
+pool mixer in Unicorn for 16 ticks each at 22,050, 44,100 and 48,000 Hz. It
+checks every stereo sample, active slot order, integer and fractional cursors,
+frequencies and loop counts. The separate retail check plays decoded samples
+at unity pitch and checks gain and channel duplication. The portable mixer
+rejects invalid loops and steps of 16 or more source bytes per frame. It
+keeps generation bits separate from the slot and bounds priority lookups
+to the sample descriptor. The Windows comparison covers ordinary handles
+and five simultaneous voices. Device playback, game sound requests, CD
+streaming and input still need integration.
+
 ### Phase 7 — Menus, Track Loading & Full Race Simulation (Milestone 1A: Headless Core)
 - Port `game_state`, `menu` (including `.CDP` video decoder and explicit `MenuState::numeric_cache`), `track_placements`, `track_spline_load`, `pos_animation`, `weather_init`, all 30 `race_*` modules, `.GST` ghost load/save, and the inverted main loop (`NullNetworkTransport` for offline play).
 - **Exit Gate**: `rd_headless` boots `build/port-assets/`, navigates menus, runs full races, replays original `.GST` ghosts, and passes `port_trace.py diff` + [`tools/port_ghost_diff.py`](../tools/port_ghost_diff.py) with zero ASan/UBSan findings.

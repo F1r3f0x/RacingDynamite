@@ -1,0 +1,44 @@
+#pragma once
+#include <array>
+#include <memory>
+#include <rd/core/formats/audio_formats.hpp>
+#include <span>
+#include <vector>
+
+namespace rd::audio {
+struct SoundRequest {
+    i32 volume = 65536;
+    u32 frequency = 0;
+    i32 loop_remaining = 0, priority_bias = 0, retention_mode = 0;
+};
+
+struct Voice : SoundRequest {
+    std::shared_ptr<const formats::SoundSampleData> sample;
+    u32 position_int = 0, position_frac = 0;
+};
+
+class AudioEngine {
+  public:
+    // Reconfiguration clears all voices, handles and queued PCM.
+    bool configure(u32 sample_rate, u32 max_voices);
+    // Samples must remain immutable while playing. Zero indicates a rejected request.
+    u32 play(std::shared_ptr<const formats::SoundSampleData> sample, SoundRequest request = {});
+    const Voice* resolve(u32 handle) const;
+    bool stop(u32 handle);
+    bool set_master_volume(i32 volume);
+    // Pull complete stereo frames. Voice changes take effect at the next mixer tick.
+    void mix_frames(std::span<i16> stereo);
+    std::span<const u8> active_slots() const { return {active_.data(), count_}; }
+    u32 tick_frames() const { return u32(buffer_.size() / 2); }
+
+  private:
+    std::array<Voice, 256> voices_{};
+    std::array<u16, 256> generations_{};
+    std::array<u8, 256> active_{}, free_{};
+    u32 count_ = 0, rate_ = 0, limit_ = 0, master_ = 65536;
+    std::vector<i16> table_, buffer_;
+    std::size_t cursor_ = 0;
+    void mix_tick();
+    void mix_voice(Voice&, std::span<i16> mono);
+};
+} // namespace rd::audio

@@ -1,7 +1,5 @@
 #include <rd/core/engine.hpp>
 
-#include <algorithm>
-
 namespace rd {
 
 bool Engine::check_cd_media_present() {
@@ -61,6 +59,8 @@ bool Engine::init() {
     if (initialized_) {
         return true;
     }
+    const auto rate = ctx_.services.audio ? ctx_.services.audio->sample_rate() : 22050u;
+    if (!ctx_.mixer.configure(rate, 2)) return false;
     ctx_.platform = PlatformState{};
     ctx_.game = GameCoreState{};
     ctx_.menu = MenuState{};
@@ -122,11 +122,11 @@ bool Engine::tick() {
 }
 
 void Engine::mix_audio(std::span<i16> interleaved_stereo) {
-    // Silence placeholder until Phase 6 ports audio_voice_mixer.
-    std::fill(interleaved_stereo.begin(), interleaved_stereo.end(), static_cast<i16>(0));
+    ctx_.mixer.mix_frames(interleaved_stereo);
 }
 
 void Engine::shutdown() {
+    ctx_.mixer = audio::AudioEngine{};
     if (ctx_.services.cd_audio) {
         ctx_.services.cd_audio->stop();
     }
