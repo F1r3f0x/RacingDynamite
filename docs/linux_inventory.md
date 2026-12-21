@@ -133,3 +133,14 @@ and palette before presentation, then compare the final window, audio and
 persisted files. Test exit and relaunch. Keep fresh, earned and fully unlocked
 profiles separate. AI completion and injected results are useful controls.
 Require independent session comparisons before closing either phase.
+
+## Surface, sprite and resource paths
+
+The surface and sprite methods replace much of the Windows dispatch table.
+The native tests cover individual operations. Compare clipping, transparent
+edges and font spacing again in complete pause and localized menu frames.
+Windows also contains a named primitive registry, a resource projection
+queue and a draw-list callback. No equivalent pipeline was found. Menu cars
+use Lisa with MENUCAR assets. Check indirect callers before implementing
+the older registry or treating its missing helpers as separate visible bugs.
+Mesh parsing and lightmap math alone do not cover resource baking.
