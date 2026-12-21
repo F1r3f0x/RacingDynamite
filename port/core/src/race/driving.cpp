@@ -146,6 +146,10 @@ void RaceWorldState::apply_controls(std::size_t i, DriverControls controls, cons
     auto held = [&](int k) { return keys.key(player.key_bindings[k]).held; };
     const bool ai = player.controller_kind == 1;
     if (!ai) {
+        controls.action = held(6) && !r.wrecked && !r.rolling;
+        if (controls.action && !r.previous_action && !r.turbo_active && r.race_time_snapshot < .25)
+            controls.action = 2;
+        r.previous_action = controls.action;
         controls.steering = held(1) ? 100 : held(0) ? -100 : 0;
         controls.brake = held(3) ? 100 : 0;
         controls.throttle = held(2) || (player.auto_accelerate == 1 && !controls.brake) ? 100 : 0;
@@ -167,6 +171,7 @@ void RaceWorldState::apply_controls(std::size_t i, DriverControls controls, cons
     };
     if (ai) select_gear();
     update_powertrain(i, r.gear > 0 ? throttle : -(automatic ? brake : throttle), r.gear > 0);
+    update_turbo(i, action);
     const bool braking = brake && (!automatic || (forward && p.speed > 2));
     p.drift_mode = braking || timing.countdown > -1;
     if (braking && p.speed > 2) r.skid_ticks = 10;

@@ -680,7 +680,7 @@ directions, acceleration, braking, reverse, split-screen player two and
 the rate of physics steps. It compares 110 steering updates with Windows
 at `0x444c20`, supplying the portable trace's speed and grip. The full
 trajectory has no Windows comparison yet. Four missing wheel contacts
-retain the previous road height. Turbo and joystick driving remain open.
+retain the previous road height. Joystick driving remains open.
 
 #### Vertical motion
 
@@ -851,10 +851,35 @@ the pedal request by slope and curvature while keeping the target speed
 fixed. The portable code follows the executable here.
 
 Live checks cover the five opponents through the opening turns on all
-seven tracks. Full race trajectories and shared random draw order remain
-unverified. The controller requests turbo, but the vehicle still needs
-to apply it. A longer Canada run showed one driver repeatedly reversing
-near section 30 while four completed two laps. Road recovery remains open.
+seven tracks. A 14,400-tick Canada run with an idle local driver checks
+that all five opponents complete three laps with distinct finish positions.
+Full Windows trajectories, shared random draw order and recovery from
+every off-road situation remain unverified.
+
+#### Turbo
+
+The [vehicle code](../port/core/src/race/vehicles.cpp) applies the current
+burst before accepting another activation. A fresh press in the first
+quarter second selects the launch burst. Standard turbo requires a full
+charge and a running race. The default bindings are right Shift (54) and
+Z (44). The trace includes `turbo_charge` and `turbo_active` for each car.
+Modes 0, 1 and 2 indicate inactive, standard and launch respectively.
+
+```sh
+python ../run-build-scratch.py -- sh -ec '
+  python port/configure_ninja.py --cxx clang++
+  ninja -C port/build-san rd_headless rd_dynamics_tests
+  uv run --frozen python -B port/tests/replay_turbo.py
+  port/build-san/rd_headless --tap 28 --tap 28 --tap 28 --tap 28 --ticks 540 \
+    --hold 200 380 540 --hold 54 410 420 --trace-out "$RACING_BUILD_SCRATCH/burst.jsonl"
+'
+```
+
+The [turbo replay](../port/tests/replay_turbo.py) compares energy, mode,
+engine force and both velocity components in 220 cases at Windows
+`0x442ec0`. Live runs check launch and standard activation, exhaustion,
+an attempted restart during recharge, full recovery and opponent use.
+Burst sounds and particles remain open.
 
 ### Phase 8 — Native Linux SDL3 Backend (Milestone 1B: Playable 1:1 Linux Port)
 - Implement `port/backends/sdl3` and `port/apps/racing_dynamite` targeting host SDL3 (`3.4.22`):

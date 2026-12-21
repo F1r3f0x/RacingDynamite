@@ -69,7 +69,7 @@ struct RacerState {
     i32 completed_laps = 0;
     i32 current_standing_rank = 0;
     i32 has_quit_or_finished = 0;
-    i32 turbo_active = 0;
+    i32 turbo_active = 0, previous_action = 0;
     i32 wrong_way_timer = 0;
     i32 tracking_gate = 0, lap_gate = 0;
     i32 last_wheel_section = 0, previous_section = 0, section_ticks = 0;
@@ -400,6 +400,7 @@ struct RaceWorldState {
     u32 ai_random = 1;
     bool decide_ai(std::size_t index);
     void apply_controls(std::size_t index, DriverControls controls, const input::InputState& keys);
+    void update_turbo(std::size_t index, i32 action);
     void update_powertrain(std::size_t index, i32 throttle, bool remap, bool boost_enabled = true);
     void update_lap(std::size_t index, f64 seconds);
     GroundResult ray_result;

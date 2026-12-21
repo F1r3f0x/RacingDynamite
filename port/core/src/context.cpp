@@ -172,6 +172,8 @@ std::string EngineContext::to_trace_json(u64 tick, std::string_view site, u64 el
                 write_f64(os, r.grip);
                 os << ",\"speed\":";
                 write_f64(os, world.physics[i].speed);
+                os << ",\"turbo_active\":" << r.turbo_active << ",\"turbo_charge\":";
+                write_f64(os, r.turbo_charge);
                 os << ",\"pair_contacts\":" << world.physics[i].pair_contacts
                    << ",\"last_impact\":";
                 write_f64(os, world.physics[i].last_impact);

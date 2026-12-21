@@ -6,6 +6,26 @@
 
 using namespace rd;
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--turbo") {
+        RaceWorldState w;
+        w.racers.resize(1);
+        w.physics.resize(1);
+        w.players.resize(1);
+        auto& r = w.racers[0];
+        auto& p = w.physics[0];
+        auto& driver = w.players[0];
+        std::cout << std::setprecision(17);
+        while (std::cin >> r.turbo_active >> r.turbo_charge >> driver.car_model_id >> p.speed >>
+               driver.controller_kind >> r.yaw) {
+            p.velocity_x = 1;
+            p.velocity_z = 2;
+            p.engine_force = 100;
+            w.update_turbo(0, 0);
+            std::cout << r.turbo_charge << ' ' << r.turbo_active << ' ' << p.velocity_x << ' '
+                      << p.velocity_z << ' ' << p.engine_force << '\n';
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--walls") {
         std::cout << std::setprecision(17);
         RacerPhysics p;

@@ -1,6 +1,9 @@
 """Compare AI decisions and control sink arguments with IGN_WIN.EXE."""
 import inspect
+import json
 import math
+import os
+import tempfile
 from pathlib import Path
 import struct
 import subprocess
@@ -8,7 +11,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tests'))
-from replay_driving import run, ENTER, DOWN, RIGHT
+from replay_driving import BINARY, run, ENTER, DOWN, RIGHT
 from race_ai_control.run import AiControlOracle, CASES
 
 
@@ -56,6 +59,19 @@ def main():
             assert 10 <= abs(car['section']) <= 35, (track, car)
             assert math.dist(start['pos'], car['pos']) > 1000
             assert abs(car['yaw'] - start['yaw']) > .01
+    # Keep just the final line in memory for the three-lap Canada run.
+    with tempfile.TemporaryDirectory(dir=os.environ['RACING_BUILD_SCRATCH']) as folder:
+        trace = Path(folder) / 'canada.jsonl'
+        subprocess.run([BINARY, '--ticks', '14400', '--trace-out', trace] + ['--tap', '28'] * 4,
+                       check=True, stdout=subprocess.DEVNULL)
+        with trace.open() as stream:
+            for count, line in enumerate(stream, 1):
+                pass
+        assert count == 14400
+        opponents = json.loads(line)['racers'][1:]
+        assert all(car['laps'] == 3 for car in opponents), opponents
+        assert sorted(car['finish_position'] for car in opponents) == [1, 2, 3, 4, 5]
+    print('All five computer drivers finished three laps on Canada.')
     print('Checked computer drivers through the opening turns on all seven tracks.')
     print(f'Matched {len(expected)} Windows AI decisions and control outputs.')
 

@@ -243,6 +243,39 @@ bool RaceWorldState::setup_vehicles(hal::IFileSystem& fs) {
     return true;
 }
 
+// Race_UpdateVehicleTransitionParent (0x442ec0) advances the existing burst
+// before Race_ApplyVehicleControlSink accepts a new activation.
+void RaceWorldState::update_turbo(std::size_t i, i32 action) {
+    constexpr int force[] = {110, 250, 125, 280, 220, 210, 370, 200, 190, 375, 380, 145};
+    constexpr double recovery[] = {.55, .4, .6, .4, .45, .4, .4, .5, .55, .4, .4};
+    auto& r = racers.at(i);
+    auto& p = physics.at(i);
+    const auto& driver = players.at(i);
+    const auto model = driver.car_model_id;
+    if (model < 0 || model >= 11) return;
+    auto& energy = r.turbo_charge;
+    if (r.turbo_active) {
+        energy = std::max(0., energy - 2.5);
+        if (!energy) r.turbo_active = 0;
+        const float correction = float(std::max(0., (20 - p.speed) * 10000));
+        if (r.turbo_active == 1) {
+            p.engine_force += force[driver.controller_kind == 1 ? 11 : model] * energy + correction;
+        } else if (r.turbo_active == 2) {
+            p.engine_force += energy * 20000 + correction;
+            p.velocity_x += std::cos(r.yaw) * energy * .01;
+            p.velocity_z += std::sin(r.yaw) * energy * .01;
+        }
+    } else {
+        // Overshoot lasts one update before the full-charge clamp.
+        energy = energy < 100 ? energy + recovery[model] : 100;
+    }
+    if (action == 2)
+        r.turbo_active = 2;
+    else if (action == 1 && energy >= 100 && !r.turbo_active && timing.countdown < 0 &&
+             !r.has_quit_or_finished)
+        r.turbo_active = 1;
+}
+
 // Race_UpdateVehiclePowertrain (0x442670). Torque uses the selected model,
 // while AI engine sound uses the alternate RPM curve.
 void RaceWorldState::update_powertrain(std::size_t index, i32 throttle, bool remap, bool boost_enabled) {
