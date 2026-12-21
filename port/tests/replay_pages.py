@@ -1,0 +1,61 @@
+"""Inspect menu screenshots against original indexed graphics and saved settings."""
+import os
+from pathlib import Path
+import struct
+import subprocess
+import tempfile
+
+from replay_driving import BINARY, ROOT, DOWN, RIGHT, ENTER
+
+DATA = ROOT / 'build/port-assets/data/BALTAZAR/DATA'
+
+
+def main(folder):
+    path = folder / 'screen.tga'
+    palette = (DATA / 'MENU.COL').read_bytes()[8:]
+
+    def frame(*keys):
+        args = [token for scan in keys for token in ('--tap', str(scan))]
+        subprocess.run([BINARY, '--frame-out', path, *args], check=True)
+        data = path.read_bytes()
+        path.unlink()
+        assert struct.unpack_from('<HHBB', data, 12) == (320, 200, 8, 32)
+        assert data[18:786] == b''.join(palette[i:i+3][::-1] for i in range(0, 768, 3))
+        assert len(data) == 786+64000 and any(data[786:])
+        return data[786:]
+
+    def sprite(pixels, name, x, y, height, index):
+        pic = (DATA / (name + '.PIC')).read_bytes()
+        width, = struct.unpack_from('<H', pic, 6)
+        start = 846 + width*height*index
+        for i, b in enumerate(pic[start:start+width*height]):
+            if b:
+                assert pixels[(y+i//width)*320+x+i%width] == b, (name, index, i)
+
+    languages = set()
+    for n, selected in enumerate([0, 2, 3, 4]):
+        keys = [RIGHT]*n
+        flags = frame(*keys)
+        for i, slot in enumerate([0, 2, 3, 4]):
+            sprite(flags, 'FLAGGOR', 26+69*i, 74, 53, slot+6*(slot == selected))
+        page = frame(*keys, ENTER)
+        sprite(page, 'IGN_LOGO', 75, 2, 57, 0)
+        languages.add(page)
+    assert len(languages) == 4
+    for i, car in enumerate([0, 2, 3, 4, 5, 7, 8]):
+        pixels = frame(ENTER, ENTER, ENTER, *([RIGHT]*i))
+        sprite(pixels, 'BILAR', 67, 60, 61, car)
+    for i, track in enumerate([1, 2, 3, 6, 4, 0, 5]):
+        pixels = frame(ENTER, ENTER, DOWN, ENTER, ENTER, *([DOWN]*i))
+        sprite(pixels, 'TRK_SPR', 194, 87, 99, track)
+    records = [ENTER, DOWN, DOWN, DOWN, ENTER]
+    assert frame(*records)[80*320:] != frame(*records, DOWN, RIGHT)[80*320:]
+    path.write_bytes(b'existing')
+    result = subprocess.run([BINARY, '--frame-out', path], capture_output=True)
+    assert result.returncode and path.read_bytes() == b'existing'
+    print('Verified four language menus, seven car banners, seven track previews and both record tables.')
+
+
+if __name__ == '__main__':
+    with tempfile.TemporaryDirectory(dir=os.environ['RACING_BUILD_SCRATCH']) as tmp:
+        main(Path(tmp))

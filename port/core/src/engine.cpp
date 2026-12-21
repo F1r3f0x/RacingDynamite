@@ -146,7 +146,8 @@ bool Engine::tick() {
             return false;
         }
     }
-    if (ctx_.game.main_state == 1 && ctx_.game.menu_state == 0 && ctx_.game.in_race == 0) {
+    if (ctx_.game.main_state == 1 && ctx_.game.menu_state == 0 && ctx_.game.in_race == 0 &&
+        !ctx_.game.race_load_stage) {
         ctx_.game.main_state = 0;
         ctx_.game.menu_state = 1;
     }
@@ -206,6 +207,7 @@ bool Engine::tick() {
                 menu.pending_callback = 0;
             }
         }
+        if (ctx_.services.vfs && !ctx_.intro.elapsed && !menu.exit_requested && !draw_menu()) return false;
         if (menu.exit_requested) {
             ctx_.platform.native_stage = 2;
             ctx_.game.menu_state = 0;

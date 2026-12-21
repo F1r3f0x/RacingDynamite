@@ -34,6 +34,8 @@ def main():
             records = struct.iter_unpack('<7h', data[10:-2])
             for i, (line, record) in enumerate(zip(rows, records, strict=True)):
                 row = json.loads(line)
+                if row['scalars']['g_gameMenuState']:
+                    raise ValueError('menu active during standalone playback')
                 x, y, z, *angles, progress = record
                 rotation = [int(math.degrees(a / 1024) * 10) & 65535 for a in angles]
                 if (row['ghost_record'] != i or row['ghost_position'] != [25600+x, y, 25600+z]

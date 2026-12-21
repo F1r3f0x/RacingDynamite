@@ -100,6 +100,7 @@ bool Engine::prepare_raster() {
                 w.load_error = fonts[i];
                 return false;
             }
+            if (i >= 3) ctx_.fonts.fonts[w.hud_fonts[i]].is_proportional = 1;
         }
         auto load = [&](const char* name, int width, int height, std::vector<u8>& pixels) {
             std::vector<u8> bytes;

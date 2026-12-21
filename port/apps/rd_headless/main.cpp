@@ -8,6 +8,7 @@
 #include <fstream>
 #include <iostream>
 #include <rd/core/engine.hpp>
+#include <rd/core/formats/images.hpp>
 #include <sndfile.h>
 #include <string>
 #include <vector>
@@ -45,7 +46,7 @@ class AudioOutput final : public rd::hal::IAudioOutput {
 
 int main(int argc, char** argv) {
     std::filesystem::path assets_dir = "build/port-assets";
-    std::filesystem::path trace_out, wav_out, settings_in, settings_out;
+    std::filesystem::path trace_out, frame_out, wav_out, settings_in, settings_out;
     std::filesystem::path ghost_in, ghost_out, race_ghost;
     bool render = false, intro = false;
     int cd_track = 0;
@@ -68,6 +69,8 @@ int main(int argc, char** argv) {
             race_ghost = argv[++i];
         } else if (arg == "--ghost-out" && i+1 < argc) {
             ghost_out = argv[++i];
+        } else if (arg == "--frame-out" && i + 1 < argc) {
+            frame_out = argv[++i];
         } else if (arg == "--intro") {
             intro = true;
         } else if (arg == "--render-ghost") {
@@ -121,7 +124,7 @@ int main(int argc, char** argv) {
         } else if (arg == "--serve-once") {
             serve_once = true;
         } else {
-            std::cerr << "Usage: rd_headless [--assets DIR] [--ticks N] [--tap SCAN]... [--hold SCAN BEGIN END]... [--trace-out FILE] "
+            std::cerr << "Usage: rd_headless [--assets DIR] [--ticks N] [--tap SCAN]... [--hold SCAN BEGIN END]... [--trace-out FILE] [--frame-out TGA] "
                          "[--ghost-in FILE | --race-ghost FILE] [--ghost-out FILE] [--render-ghost] [--intro] [--settings-in FILE] [--settings-out FILE] "
                          "[--cd-track N] [--wav-out FILE] [--debug-socket SOCK] [--serve-once]\n";
             return 2;
@@ -220,6 +223,14 @@ int main(int argc, char** argv) {
         std::cerr << "Ghost and other outputs must be distinct\n";
         return 2;
     }
+    if (!frame_out.empty()) {
+        for (const auto& other : {trace_out, settings_out, ghost_out, wav_out}) {
+            if (frame_out.lexically_normal() == other.lexically_normal()) {
+                std::cerr << "Frame and other outputs must be distinct\n";
+                return 2;
+            }
+        }
+    }
     std::ofstream trace_file;
     if (!trace_out.empty()) {
         std::error_code ec;
@@ -311,6 +322,18 @@ int main(int argc, char** argv) {
             std::cerr << "Failed to write settings file\n";
             return 1;
         }
+    }
+    if (!frame_out.empty()) {
+        const auto& surface = ctx.primary_surface;
+        const auto bytes = rd::formats::encode_tga_screenshot(surface.width, surface.height,
+                                                               surface.palette, surface.pixels);
+        auto* file = std::fopen(frame_out.c_str(), "wbx");
+        if (!file) {
+            std::cerr << "Cannot create screenshot (choose a new path)\n";
+            return 1;
+        }
+        const auto written = std::fwrite(bytes.data(), 1, bytes.size(), file);
+        if (std::fclose(file) || written != bytes.size() || bytes.empty()) return 1;
     }
     if (!debug_socket.empty()) {
         rd::headless::DebugSocketServer server(debug_socket);

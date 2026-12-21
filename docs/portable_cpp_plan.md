@@ -372,7 +372,7 @@ page, selection, depth, selected numeric value and forward route callback
 over 686 ticks. The offline lobby blocks progression. The comparison uses
 the original control loop, page transitions and non-root page key handler
 with fresh settings. It bypasses the intro, drawing, cheat detection, audio,
-fades and callback effects. Rendering, editors and network
+fades and callback effects. Complete rendering, editors and network
 sessions remain open. The separate startup replay covers race and quit confirmations.
 
 #### Menu settings
@@ -1046,6 +1046,30 @@ palette changes outside fades and tests audio playback and interruption.
 The final frame arrives at tick 2,218. The transition uses the menu clock
 and palette blends. Intro audio timing and fades still need a full Windows
 trace comparison. Truncated frame data now stops decoding with an error.
+
+#### Indexed menu pages
+
+The menu draws into the same 320×200 indexed surface as the race. It uses
+the menu palette, proportional LFT fonts, language flags, car banners and
+track previews. The [label tables](../port/core/src/menu/labels.hpp) preserve
+the font encoding and centered coordinates from `MenuConfigurationData`.
+The four selectable languages follow the existing navigation rules.
+Best Times reads the saved five entries for the selected course and mode.
+
+`--frame-out FILE.tga` writes the last surface and its palette using the
+existing screenshot encoder. The destination must be new. This works in
+menus, the intro, live races, pause and rendered GST playback.
+
+```sh
+python ../run-build-scratch.py -- sh -ec 'port/build-san/rd_headless --tap 28 --frame-out "$RACING_BUILD_SCRATCH/main.tga"'
+python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_pages.py
+```
+
+The [page test](../port/tests/replay_pages.py) checks palette bytes,
+nontransparent sprite pixels, selection changes and overwrite protection.
+The background, transitions, editor pages, confirmation captions and
+network screens are incomplete. The keyboard page displays scan codes.
+Page navigation comparisons do not establish Windows framebuffer parity.
 
 ### Phase 8 — Native Linux SDL3 Backend (Milestone 1B: Playable 1:1 Linux Port)
 - Implement `port/backends/sdl3` and `port/apps/racing_dynamite` targeting host SDL3 (`3.4.22`):

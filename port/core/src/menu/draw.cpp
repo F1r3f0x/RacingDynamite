@@ -1,0 +1,167 @@
+#include "labels.hpp"
+#include <algorithm>
+#include <rd/core/engine.hpp>
+#include <rd/core/formats/images.hpp>
+#include <rd/core/formats/palette_lut.hpp>
+
+namespace rd {
+namespace {
+constexpr const char* courses[] = {"MOOSEJAW F.", "GOLD RUSH", "SNAKE ISLAND", "LOST RUINS",
+                                   "YODEL PEAKS", "CAPE THOR", "TOKYO BULLET"};
+
+bool load_menu(EngineContext& ctx) {
+    auto& g = ctx.menu_graphics;
+    auto& fs = *ctx.services.vfs;
+    std::vector<u8> data;
+    auto read = [&](std::string name) {
+        ctx.world.load_error = "BALTAZAR/DATA/" + name;
+        return fs.read_file(ctx.world.load_error, data);
+    };
+    auto pic = [&](const char* name, int width, int height, std::vector<u8>& target) {
+        formats::PicImage image;
+        if (!read(name) || !formats::load_pic_image(data, image) || image.width != width ||
+            image.height != height)
+            return false;
+        target = std::move(image.pixels);
+        return true;
+    };
+    if (!pic("FLAGGOR.PIC", 61, 636, g.flags) || !pic("IGN_LOGO.PIC", 173, 57, g.logo) ||
+        !pic("BILAR.PIC", 186, 671, g.cars) || !pic("TRK_SPR.PIC", 115, 693, g.tracks) ||
+        !read("MENU.COL") || !formats::load_col_palette(data, g.palette) ||
+        !pic("CAR_SEL.PIC", 255, 74, g.selection))
+        return false;
+    // The system font lookup maps each row to its foreground index.
+    g.lookup.resize(65536);
+    for (int row = 0; row < 256; ++row)
+        std::fill_n(g.lookup.begin() + 256 * row, 256, u8(row));
+    constexpr const char* paths[] = {"BALTAZAR/DATA/RED_DARK.LFT", "BALTAZAR/DATA/RED_LITE.LFT",
+                                     "BALTAZAR/DATA/BLUEDARK.LFT", "BALTAZAR/DATA/BLUELITE.LFT",
+                                     "FONTS/MINI.LFT"};
+    for (std::size_t i = 0; i < std::size(paths); ++i) {
+        ctx.world.load_error = paths[i];
+        g.fonts[i] = ctx.fonts.load(fs, ctx.sprites, paths[i]);
+        if (g.fonts[i] < 0) return false;
+        ctx.fonts.fonts[g.fonts[i]].is_proportional = 1;
+    }
+    ctx.world.load_error.clear();
+    g.ready = true;
+    return true;
+}
+
+std::string_view choice(std::string_view values, int index) {
+    while (index-- > 0) {
+        auto next = values.find('|');
+        if (next == values.npos) return {};
+        values.remove_prefix(next + 1);
+    }
+    return values.substr(0, values.find('|'));
+}
+} // namespace
+
+bool Engine::draw_menu() {
+    auto& g = ctx_.menu_graphics;
+    if (!g.ready && !load_menu(ctx_)) return false;
+    auto& m = ctx_.menu;
+    auto page = m.active_page;
+    auto& surface = ctx_.primary_surface;
+    surface.palette = g.palette;
+    auto& pixels = surface.pixels;
+    std::ranges::fill(pixels, 0);
+    auto& renderer = ctx_.renderer_2d;
+    ctx_.world.load_error = "menu drawing";
+    if (!renderer.configure(pixels.data(), 320, 320, 200, 8) || !renderer.set_clip(0, 0, 320, 200))
+        return false;
+    renderer.set_render_lookup(g.lookup.data());
+    auto blit = [&](const std::vector<u8>& sheet, int width, int height, int slot, int x, int y) {
+        auto src = sheet.data() + slot * width * height;
+        for (int row = 0; row < height; ++row)
+            for (int col = 0; col < width; ++col) {
+                u8 pixel = *src++;
+                if (pixel) pixels[(y + row) * 320 + x + col] = pixel;
+            }
+    };
+    auto draw = [&](int x, int y, int font, std::string_view text) {
+        if (text.empty()) return true;
+        int id = g.fonts[font];
+        if (x < 0) x = 160 - ctx_.fonts.get_text_width(text, id) / 2;
+        return ctx_.fonts.draw_text(ctx_.sprites, renderer, text, id, x, y) == 1;
+    };
+    const int lang = m.values[24][0];
+    if (page != 24 && page != 7 && page != 8 && page != 15 && page != 21 && page != 14)
+        blit(g.logo, 173, 57, 0, 75, 2);
+    const auto& settings = m.saved_settings();
+    if (page == 24) {
+        int x = 26;
+        for (int i : {0, 2, 3, 4}) {
+            blit(g.flags, 61, 53, i + (i == lang ? 6 : 0), x, 74);
+            x += 69;
+        }
+        if (!draw(-1, 191, 4, "SELECT YOUR LANGUAGE")) return false;
+    } else if (page == 16 || page == 17) {
+        int car = m.car_map.at(m.values[page][0]);
+        blit(g.cars, 186, 61, car, 67, 60);
+        blit(g.selection, 255, 74, 0, 32, 122);
+        if (m.selections[23] == 1 && !m.selections[20] &&
+            !draw(-1, 192, 4, page == 17 ? "PLAYER 1, SELECT YOUR CAR" : "PLAYER 2, SELECT YOUR CAR"))
+            return false;
+    } else if (page == 15) {
+        constexpr int order[] = {1, 2, 3, 6, 4, 0, 5};
+        blit(g.tracks, 115, 99, order[m.selected_item], 194, 87);
+        for (int i = 0; i < 7; ++i)
+            if (!draw(12, 53 + i * 19, i == m.selected_item, courses[i])) return false;
+    } else if (page == 19) {
+        if (!draw(65, 72, m.selected_item == 0, "HOST") || !draw(65, 91, m.selected_item == 1, "JOIN"))
+            return false;
+    } else if (page == 14) {
+        if (!draw(-1, 90, 3, "NETWORK GAME")) return false;
+    } else if (page >= 3 && page <= 6) {
+        if (!draw(-1, 90, 3, page < 5 ? "JOYSTICK CALIB" : "PEDALS CALIB")) return false;
+    } else {
+        int id = page <= 2 ? 0 : page == 8 || page == 13 ? page - 1 : page;
+        auto& pages = menu_data::labels[lang];
+        auto layout = std::ranges::find(pages, id, &menu_data::PageLabels::page);
+        if (layout == std::end(pages)) return false;
+        if (page <= 2) {
+            constexpr const char* questions[] = {"QUIT?", "RESTORE SETTINGS?", "RESET GHOST CAR?"};
+            if (!draw(-1, 78, 3, questions[page])) return false;
+        }
+        int i = 0;
+        for (auto& row : layout->rows) {
+            if (row.text.empty()) break;
+            int font = i == m.selected_item, y = 100 + row.y;
+            if (!draw(160 + row.x, y, font, row.text)) return false;
+            if (!row.choices.empty()) {
+                int offset = m.values[page][i] + (page == 11 && i == 2);
+                if (!draw(160 + row.value_x, y, 2 + font, choice(row.choices, offset))) return false;
+            } else if (id == 7) {
+                if (!draw(218, y, 2 + font, std::to_string(settings.key_bindings[page - 7][i])))
+                    return false;
+            } else if (id == 12 && i == 0) {
+                auto& name = page == 12 ? settings.player1_custom_name : settings.player2_custom_name;
+                if (!draw(174, y, 2 + font,
+                          {name.data(), std::size_t(std::ranges::find(name, 0) - name.begin())}))
+                    return false;
+            } else if (id == 21 && i == 0) {
+                if (!draw(133, y, 2 + font, courses[m.values[page][0]])) return false;
+            }
+            ++i;
+        }
+    }
+    if (page == 21) {
+        const auto& scores = settings.track_records[m.values[21][0]][m.values[21][1]];
+        for (int i = 0; i < 5; ++i) {
+            const auto& name = scores.names[i];
+            const double seconds = scores.times[i];
+            auto time = seconds >= 0 && seconds < 6000 ? RacerState::clock_text(seconds) : "--:--:--";
+            if (!draw(50, 84 + i * 19, 0, std::to_string(i + 1)) ||
+                !draw(80, 84 + i * 19, 1,
+                      {name.data(),
+                       std::size_t(std::find(name.begin(), name.begin() + 3, 0) - name.begin())}) ||
+                !draw(155, 84 + i * 19, 3, time))
+                return false;
+        }
+    }
+    ctx_.world.load_error.clear();
+    return true;
+}
+} // namespace rd

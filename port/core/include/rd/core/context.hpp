@@ -215,6 +215,7 @@ struct MenuState {
 
     using SettingsImage = std::array<u8, formats::kBtzFileSize>;
     MenuState();
+    const formats::BtzSettings& saved_settings() const { return settings_; }
     bool load_settings(std::span<const u8> bytes);
     SettingsImage export_settings() const;
     formats::BtzSettings apply_settings();
@@ -495,6 +496,13 @@ struct MenuIntro {
     std::array<u32, 2> voices{};
 };
 
+struct MenuGraphics {
+    bool ready = false;
+    hal::Palette256 palette{};
+    std::vector<u8> flags, logo, cars, tracks, selection, lookup;
+    std::array<i32, 5> fonts{};
+};
+
 struct EngineContext {
     input::InputState input{};
     PlatformServices services{};
@@ -502,6 +510,7 @@ struct EngineContext {
     GameCoreState game{};
     MenuState menu{};
     MenuIntro intro{};
+    MenuGraphics menu_graphics{};
     SurfaceState primary_surface{};
     gfx::ColorState color{};
     gfx::SurfaceSystem surfaces{};

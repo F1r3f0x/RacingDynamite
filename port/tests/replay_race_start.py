@@ -125,6 +125,13 @@ def main():
                     raise ValueError(player)
         missing = subprocess.run([args.binary, '--assets', folder, '--ticks', '60'] + ['--tap', '28'] * 4,
                                  capture_output=True)
+        if missing.returncode != 1 or b'FLAGGOR.PIC' not in missing.stderr:
+            raise ValueError('missing menu not reported')
+        # Supply only the menu resources so loading reaches the absent track.
+        (folder / 'data').mkdir()
+        for name in ('BALTAZAR', 'FONTS'):
+            (folder / 'data' / name).symlink_to(ROOT / 'build/port-assets/data' / name, target_is_directory=True)
+        missing = subprocess.run(missing.args, capture_output=True)
         if missing.returncode != 1 or b'CANADA.PLC' not in missing.stderr:
             raise ValueError('missing track not reported')
     print('Matched 12 Windows settings images and checked seven tracks, four modes and quit')
