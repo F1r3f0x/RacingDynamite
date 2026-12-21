@@ -285,6 +285,7 @@ bool RaceWorldState::reset_vehicle(gfx::LisaSystem& lisa, std::size_t index) {
     r.pitch = r.roll = r.body_pitch = r.body_roll = r.longitudinal_lean = r.lateral_lean = 0;
     r.yaw = d.yaw;
     r.speed_metric = r.motion_heading = r.rear_slip_angle = 0;
+    r.skidding = false;
     r.airborne = 1;
     r.gear = 1;
     r.crushed_ticks = r.landing_impact = r.offroad_ticks = 0;
@@ -292,6 +293,8 @@ bool RaceWorldState::reset_vehicle(gfx::LisaSystem& lisa, std::size_t index) {
     r.road_section_index = r.previous_section = d.section;
     ++r.recoveries;
     auto& p = physics[index];
+    p.front_slip_angle = 0;
+    p.trails = {};
     p.pos_x = x * .04596;
     p.pos_z = z * .04596;
     p.angle = d.yaw;

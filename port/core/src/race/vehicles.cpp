@@ -153,6 +153,8 @@ bool load_models(RaceWorldState& w, hal::IFileSystem& fs) {
                 return false;
             wheel.offset_x = static_cast<i32>(u32(part->pos_x) - u32(body->pos_x));
             wheel.offset_z = static_cast<i32>(u32(part->pos_z) - u32(body->pos_z));
+            const auto widest = std::ranges::max_element(wheel.mesh.vertices, {}, [](auto& v) { return v.z; });
+            wheel.tread_half_width = std::abs(widest->z);
             for (auto& v : wheel.mesh.vertices) {
                 v.x = static_cast<i32>(u32(v.x) + u32(wheel.offset_x));
                 v.z = static_cast<i32>(u32(v.z) + u32(wheel.offset_z));

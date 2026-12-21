@@ -26,7 +26,7 @@ below separate from whole-function credit.
 | 7 | Perspective and mipmapping | Unverified | race/scene.cpp | Compare rendered detail at matching camera poses |
 | 7 | Track smoke, spurs and drops | Partial | race/particles.cpp | environment compares 1,296 source cases with Windows, including 336 emitted packets. Compare on-track visibility and animation |
 | 7 | Menu sound | Partial | engine.cpp | sound and intro check selection, movement, rejection and silent language input. Compare timing against original output |
-| 7 | Skid and tire smoke switches | Missing | race/particles.cpp | Check switches during skids |
+| 7 | Skid and tire smoke switches | Partial | race/particles.cpp | skids checks 164 paired-axle cases. Compare live trajectories, rendered marks and surface voices |
 | 7 | Localized pause, HUD and results | Partial | race/pause.cpp, hud.cpp, results.cpp | pause, panels, dial, boards. Compare full frames and palettes |
 | 7 | Human driving, AI, collision and recovery | Partial | race/driving.cpp, ai.cpp, collisions.cpp | driving, ai, walls, pairs, recovery. Compare complete race trajectories |
 | 7 | Championship, Single Race, Pursue and Time Trial | Partial | race/results.cpp, replay.cpp | full_races, elimination, awards, rival. Compare local solo and split sessions through results and retries |

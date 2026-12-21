@@ -41,6 +41,102 @@ bool RaceWorldState::publish_particle(const RaceParticle& p) {
     return true;
 }
 
+// Race_UpdateVehicleEffects processes the rear axle before the front.
+// Keep the saved corners in world coordinates between 30-unit segments.
+bool RaceWorldState::update_skids(gfx::LisaSystem& lisa, std::size_t index) {
+    static constexpr i32 materials[] = {
+        38, 92, 92, 38, 42, 38, -1, 42, -1, 0,
+        38, 92, 92, 38, 42, 38, -1, 42, -1, 0,
+        38, 92, 92, 38, 42, 38, -1, 42, -1, 0,
+        16777472, 1, 16777216, 65792, 0, 16777472, 1, 0, 10000, 12000};
+    constexpr double half_pi = 1.5707963267949;
+    if (index >= wheel_surfaces.size()) return true;
+    auto& r = racers[index];
+    auto& body = physics[index];
+    const auto& wheel = models.at(players[index].car_model_id).wheels[0];
+    const auto radius = std::abs(double(wheel.offset_z));
+    const auto& hits = wheel_surfaces[index];
+    for (int axle = 0; axle < 2; ++axle) {
+        auto& trail = body.trails[axle];
+        const int first = axle ? 0 : 2;
+        const int surface = hits[first].hit.material;
+        const auto slip = axle ? body.front_slip_angle : r.rear_slip_angle;
+        const bool sliding = (slip > .392699081698725 && slip < 2.748893571891075) ||
+                             (slip > 3.5342917352885252 && slip < 5.890486225480876);
+        const bool active = (sliding && r.speed_metric > (axle ? 10 : 8)) || (!axle && r.skid_ticks);
+        if (!active || r.airborne || surface < 0 || surface >= 40 || materials[surface] == -1) {
+            trail.active = false;
+            continue;
+        }
+        const auto& [x, z] = axle ? body.front_point : body.rear_point;
+        const auto dx = x - trail.x, dz = z - trail.z;
+        auto suppress = [](int mat) { return mat == 5 || mat == 15 || mat == 25; };
+        if (trail.active && settings.tire_smoke_enabled == 1 && !suppress(surface) &&
+            !suppress(hits[first + 1].hit.material)) {
+            for (int side : {1, -1}) {
+                const auto angle = r.yaw + side * half_pi;
+                const auto scale = random_unit() * .4 + .2;
+                RaceParticle p;
+                p.position = {i32((x + std::cos(angle) * radius) * 1024), i32(r.pos_y * 1024),
+                              i32((z + std::sin(angle) * radius) * 1024)};
+                p.velocity = {i32(random_unit() * 2048), 1024, i32(random_unit() * 2048)};
+                p.drag = 512;
+                p.frame_step = i32(scale * 1024);
+                p.size = i32((random_unit() * 100 + 50) * 1024);
+                p.growth = i32((random_unit() * 4 + 4) * 1024);
+                p.lifetime = i32(8 / scale);
+                publish_particle(p);
+            }
+        }
+        if (trail.active && (settings.skid_marks_enabled != 1 || dx * dx + dz * dz <= 900)) continue;
+        const double angle = std::atan2(dz, dx) + half_pi;
+        const auto lift = std::sin(r.roll) * 20;
+        const i32 y = i32(r.pos_y + lift);
+        auto edge = [&](double lateral, double normal) {
+            const i32 center = i32(radius * lateral);
+            const double width = wheel.tread_half_width * normal;
+            return std::array<i32, 4>{i32(center + width), i32(center - width),
+                                      i32(-center + width), i32(-center - width)};
+        };
+        auto xs = edge(std::cos(r.yaw + half_pi), std::cos(angle));
+        auto zs = edge(std::sin(r.yaw + half_pi), std::sin(angle));
+        if (trail.active) {
+            auto& object = scene.skids.at(scene.skid_cursor);
+            auto mesh = std::span(scene.skid_geometry).subspan(scene.skid_cursor * 196, 196);
+            BinaryWriter out(mesh);
+            out.write_i32_le(8);
+            out.write_i32_le(4);
+            for (int i : {0, 2}) {
+                for (int j : {i, i + 1}) {
+                    out.write_i32_le(xs[j]);
+                    out.write_i32_le(0);
+                    out.write_i32_le(zs[j]);
+                }
+                for (int j : {i, i + 1}) {
+                    out.write_i32_le(trail.edge_x[j] - i32(x));
+                    out.write_i32_le(y - trail.y);
+                    out.write_i32_le(trail.edge_z[j] - i32(z));
+                }
+            }
+            for (int i : {0, 4})
+                for (int v : {20, i, i + 1, i + 2, materials[surface], 20, i + 2, i + 1, i + 3, materials[surface]})
+                    out.write_i32_le(v);
+            if (!lisa.set_dynamic_object_mesh(object, {mesh, 0, 200, 0, 20})) return false;
+            object.position = {i32(x), i32(i32(r.pos_y) + lift), i32(z)};
+            object.parameter = {};
+            if (!(object.runtime_state ? lisa.update_object_spatial_grid(object)
+                                       : lisa.move_dynamic_object(object)))
+                return false;
+            scene.skid_cursor = (scene.skid_cursor + 1) % scene.skids.size();
+        }
+        trail = {true, i32(x), y, i32(z), xs, zs};
+        for (auto& v : trail.edge_x) v += trail.x;
+        for (auto& v : trail.edge_z) v += trail.z;
+    }
+    r.skidding = body.trails[0].active;
+    return true;
+}
+
 void RaceWorldState::wheel_particles(std::size_t index) {
     const auto& r = racers[index];
     if (r.in_wreck() || index >= wheel_surfaces.size()) return;

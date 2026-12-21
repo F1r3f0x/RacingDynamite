@@ -11,7 +11,7 @@ namespace {
 void check(bool ok, std::source_location here = std::source_location::current()) {
     if (!ok) throw std::runtime_error("scene check failed at line " + std::to_string(here.line()));
 }
-enum class Output { none, scene, rays, wheels, attachment, crush, hazards, footprints, smoke, landing, dirt, exhaust, contact, recovery, fragments, pursuit, tumble, water };
+enum class Output { none, skids, scene, rays, wheels, attachment, crush, hazards, footprints, smoke, landing, dirt, exhaust, contact, recovery, fragments, pursuit, tumble, water };
 void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::none) {
     const bool dump = output == Output::scene;
     constexpr std::string_view names[] = {"CANADA",  "USA",     "CARIB", "BRAZIL",
@@ -51,6 +51,63 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
     hal::Palette256 palette{};
     check(w.setup_scene(fs, lisa, palette));
     check(fs.read_file(base + ".SRF", bytes) && formats::load_srf_file(bytes, t.surface));
+    if (output == Output::skids) {
+        auto& s = w.scene;
+        auto& wheel = w.models.at(7).wheels[0];
+        wheel.tread_half_width = 3;
+        wheel.offset_z = 6;
+        w.wheel_surfaces.resize(2);
+        auto& hits = w.wheel_surfaces[0];
+        auto& r = w.racers[0];
+        auto& body = w.physics[0];
+        r.pos_y = 5;
+        r.airborne = 0;
+        body.rear_point = {25569.75, 25601.25};
+        body.front_point = {25632.5, 25599.5};
+        int active, distance;
+        while (std::cin >> hits[2].hit.material >> hits[3].hit.material >> hits[0].hit.material >>
+               hits[1].hit.material >> r.rear_slip_angle >> body.front_slip_angle >> r.speed_metric >>
+               r.skid_ticks >> active >> w.settings.tire_smoke_enabled >> w.settings.skid_marks_enabled >>
+               distance >> r.yaw >> r.roll) {
+            s.skid_cursor = 699;
+            w.ai_random = 1;
+            s.particle_pool.fill({});
+            body.trails = {};
+            for (auto& trail : body.trails) {
+                trail.active = active;
+                trail.x = 25600 - distance;
+                trail.z = 25600;
+            }
+            check(w.update_skids(lisa, 0));
+            std::cout << s.skid_cursor << ' ' << w.ai_random;
+            for (const auto& trail : body.trails) {
+                std::cout << ' ' << trail.active;
+                for (auto v : trail.edge_x) std::cout << ' ' << v;
+                std::cout << ' ' << trail.y;
+                for (auto v : trail.edge_z) std::cout << ' ' << v;
+                std::cout << ' ' << trail.x << ' ' << trail.z;
+            }
+            for (std::size_t i = 699; i != s.skid_cursor; i = (i + 1) % 700) {
+                check(s.skids[i].runtime_state != 0);
+                BinaryReader mesh(std::span(s.skid_geometry).subspan(i * 196, 196));
+                for (int j = 0; j < 46; ++j) {
+                    i32 value;
+                    check(mesh.read_i32_le(value));
+                    std::cout << ' ' << value;
+                }
+            }
+            for (auto& puff : s.particle_pool) {
+                if (!puff.lifetime) break;
+                for (auto v : puff.position) std::cout << ' ' << v;
+                for (auto v : puff.velocity) std::cout << ' ' << v;
+                std::cout << ' ' << puff.drag << ' ' << puff.frame_step << ' ' << puff.size << ' '
+                          << puff.growth << ' ' << puff.lifetime;
+            }
+            std::cout << '\n';
+        }
+        check(std::cin.eof());
+        return;
+    }
     if (output == Output::rays) {
         i32 x{}, y{}, z{};
         while (std::cin >> x >> y >> z) {
@@ -858,7 +915,8 @@ int main(int argc, char** argv) {
         int index = std::stoi(argv[1]);
         check(index >= 0 && index < 7);
         const std::string_view mode(argv[2]);
-        if (mode == "--water") run(fs, index, 1, Output::water);
+        if (mode == "--skids") run(fs, index, 1, Output::skids);
+        else if (mode == "--water") run(fs, index, 1, Output::water);
         else if (mode == "--tumble") run(fs, index, 1, Output::tumble);
         else if (mode == "--pursuit") run(fs, index, 1, Output::pursuit);
         else if (mode == "--fragments") run(fs, index, 1, Output::fragments);

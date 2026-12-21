@@ -74,6 +74,8 @@ REVIEWS = {
     'Race_ClampBodyAcceleration': ('partial', 'race/driving.cpp', 'lean'),
     'Race_ApplyVehicleControlSink': ('partial', 'race/driving.cpp', 'driving'),
     'Race_StepPhysicsFrame': ('partial', 'race/driving.cpp', 'driving'),
+    'Race_UpdateVehicleEffects': ('partial', 'race/particles.cpp', 'skids'),
+    'Race_DispatchVehicleEffects': ('partial', 'race/driving.cpp', 'skids smoke dirt landing'),
     'Race_SpawnEnvironmentalParticles': ('partial', 'race/particles.cpp', 'environment'),
     'Race_SpawnScenerySourceParticles': ('partial', 'race/particles.cpp', 'hazards'),
     'Race_SpawnDirtParticles': ('partial', 'race/particles.cpp', 'dirt'),

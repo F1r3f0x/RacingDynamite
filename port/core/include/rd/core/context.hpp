@@ -97,7 +97,15 @@ struct RacerState {
 struct WallSegment {
     f64 x1, z1, x2, z2;
 };
+struct SkidTrail {
+    bool active = false;
+    i32 x = 0, y = 0, z = 0;
+    std::array<i32, 4> edge_x{}, edge_z{};
+};
+
 struct RacerPhysics {
+    std::array<SkidTrail, 2> trails{};
+    f64 front_slip_angle = 0;
     bool collect_edges(const gfx::LisaSystem& lisa, i32 track, i32 x, i32 y, i32 z);
     bool collide_walls();
     bool raised_terrain = false, check_wall = false, half_footprint = false;
@@ -333,7 +341,7 @@ struct TrackData {
 };
 
 struct WheelModel {
-    i32 offset_x = 0, offset_z = 0;
+    i32 offset_x = 0, offset_z = 0, tread_half_width = 0;
     formats::MshSubmesh mesh;
 };
 
@@ -400,6 +408,7 @@ struct RaceScene {
     std::array<RaceParticle, 200> particle_pool{};
     RaceWeather weather;
     std::vector<gfx::LisaObjectDescriptor> skids, scenery_particles;
+    std::size_t skid_cursor = 0;
     std::vector<u8> skid_geometry, particle_geometry;
     std::vector<gfx::LisaObjectDescriptor> placements, flares, arrows;
     std::vector<VehicleObjects> vehicles;
@@ -556,6 +565,7 @@ struct RaceWorldState {
     bool advance_debris(gfx::LisaSystem& lisa, std::size_t slot);
     void exhaust_particles(std::size_t index);
     void turbo_particles(std::size_t index);
+    bool update_skids(gfx::LisaSystem& lisa, std::size_t index);
     void wheel_particles(std::size_t index);
     bool publish_particle(const RaceParticle& particle);
     int terrain_event(const gfx::LisaSystem& lisa, std::size_t index) const;

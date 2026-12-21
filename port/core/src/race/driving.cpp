@@ -99,13 +99,17 @@ void advance(RacerState& r, RacerPhysics& p, double front_length, double rear_le
     r.pos_z = p.pos_z * 21.76;
     r.motion_heading = r.vel_x || r.vel_z ? std::atan2(r.vel_z, r.vel_x) : 0.;
     r.speed_metric = std::abs(p.speed * 3.6);
-    const auto rear = p.rear_point;
+    const auto rear = p.rear_point, front = p.front_point;
     const double dx = std::cos(r.yaw), dz = std::sin(r.yaw);
     p.rear_point = {r.pos_x - rear_length * dx, r.pos_z - rear_length * dz};
     p.front_point = {r.pos_x + front_length * dx, r.pos_z + front_length * dz};
-    const auto vx = p.rear_point[0] - rear[0], vz = p.rear_point[1] - rear[1];
-    const auto heading = vx || vz ? std::atan2(vz, vx) : 0.;
-    r.rear_slip_angle = std::fmod(heading - r.yaw + 2 * turn, turn);
+    auto slip = [&](const auto& now, const auto& previous) {
+        const auto vx = now[0] - previous[0], vz = now[1] - previous[1];
+        const auto heading = vx || vz ? std::atan2(vz, vx) : 0.;
+        return std::fmod(heading - r.yaw + 2 * turn, turn);
+    };
+    r.rear_slip_angle = slip(p.rear_point, rear);
+    p.front_slip_angle = slip(p.front_point, front);
     if (r.skid_ticks > 0) --r.skid_ticks;
 }
 } // namespace
@@ -462,6 +466,7 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, input::InputState& keys
             return false;
         }
         if (!move_vehicle(lisa, i)) return false;
+        if (!update_skids(lisa, i)) return false;
         wheel_particles(i);
         racers[i].ease_body_angles();
         if (!players[i].controller_kind && players[i].input_device >= 0 && players[i].input_device <= 3)

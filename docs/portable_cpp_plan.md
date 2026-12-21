@@ -347,6 +347,15 @@ Joystick menu navigation remains open. Physical device acquisition belongs to th
 - Port `game_state`, `menu` (including `.CDP` video decoder and explicit `MenuState::numeric_cache`), `track_placements`, `track_spline_load`, `pos_animation`, `weather_init`, all 30 `race_*` modules, `.GST` ghost load/save, and the inverted main loop (`NullNetworkTransport` for offline play).
 - **Exit Gate**: `rd_headless` boots `build/port-assets/`, navigates menus, runs full races, replays original `.GST` ghosts, and passes `port_trace.py diff` + [`tools/port_ghost_diff.py`](../tools/port_ghost_diff.py) with zero ASan/UBSan findings.
 
+#### Skid marks and tire smoke
+
+[The skid comparison](../port/tests/replay_skids.py) drives both axles
+through the original vehicle effects code at `0x42bc80` with the live RNG.
+It checks activation, cached corners, the 700-slot cursor wrap, mesh words
+and smoke parameters. It supplies slip angles and surface IDs directly.
+The live race derives these inputs from axle motion and ground samples.
+Their timing and the skid sound still need an in-race comparison.
+
 #### Environmental particles
 
 The race clock advances environmental sources before the volcano sources.
