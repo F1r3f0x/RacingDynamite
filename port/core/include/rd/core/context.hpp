@@ -231,7 +231,7 @@ struct MenuState {
     std::array<i32, 11> car_map{};
     i32 available_cars = 0;
     i32 preview_timer = 0, preview_direction = 0, preview_slot = 0;
-    void advance_preview(u32 elapsed_ms);
+    void advance_preview(double delta);
     i32 cd_track_limit = 7;
     bool exit_requested = false;
     bool championship_enabled = true;

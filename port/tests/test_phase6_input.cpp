@@ -194,6 +194,16 @@ void joystick() {
 }
 } // namespace
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--menu-clock") {
+        i32 now;
+        u64 bits;
+        while (std::cin >> now >> bits) {
+            double prior = std::bit_cast<double>(bits);
+            const auto delta = rd_menu_delta(now, &prior);
+            std::cout << std::bit_cast<u64>(delta) << ' ' << std::bit_cast<u64>(prior) << '\n';
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--preview-clock") {
         i32 now, delay;
         u64 bits;

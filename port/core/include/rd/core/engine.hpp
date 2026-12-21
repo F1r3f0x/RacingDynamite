@@ -39,11 +39,12 @@ public:
 private:
     std::array<formats::GstGhost, 7> best_trials_{};
     int last_saved_track_ = -1;
+    double menu_time_ = 0, control_time_ = 0;
     void finish_trial();
-    bool draw_menu(u32 elapsed_ms);
+    bool draw_menu(double delta);
     bool draw_screen_corners(std::span<const u8> lookup);
-    bool draw_menu_models(u32 elapsed_ms);
-    bool update_intro(u32 elapsed_ms);
+    bool draw_menu_models(double delta);
+    bool update_intro(double delta);
     bool process_pause();
     bool draw_pause();
     bool leave_race(bool restart, bool advance = false);
@@ -57,7 +58,7 @@ private:
     void draw_loading(RaceWorldState& world, int progress);
     bool start_race(const formats::BtzSettings& settings, bool viewer = false);
     void update_cd_position();
-    void update_menu_music(u32 delta_ms);
+    void update_menu_music(double delta);
     void select_race_music();
     void start_race_music();
     void poll_race_music(u32 delta_ms);

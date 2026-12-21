@@ -101,7 +101,21 @@ void trial_results() {
     check(game.export_trial() == first);
     finish(129, 21);
     check(formats::save_gst_ghost(w.replay.opponent) == first);
+    // A return from a long race must advance only one 16 ms menu frame.
+    bool clocks_checked = false;
+    game.on_entry = [&](std::string_view name, u32) {
+        if (name != "Menu_Tick" || clocks_checked) return;
+        if (ctx.menu.preview_timer == 0) {
+            ctx.menu.preview_timer = 1;
+            ctx.menu.control_delay = 400;
+            return;
+        }
+        check(ctx.menu.preview_timer == 28 && ctx.menu.control_delay == 375);
+        ctx.menu.preview_timer = ctx.menu.control_delay = 0;
+        clocks_checked = true;
+    };
     finish(125.37, 49);
+    check(clocks_checked);
     check(!ctx.game.in_race && ctx.game.menu_state && game.export_trial() == first);
     game.shutdown();
 }
@@ -369,9 +383,11 @@ int main(int argc, char** argv) {
         std::vector<u8> table;
         check(files.read_file("BALTAZAR/DATA/MENU.TAB", table));
         check(backdrop.load(files));
-        u32 elapsed;
+        u32 elapsed, now = 0;
+        double last = 0;
         while (std::cin >> elapsed) {
-            check(backdrop.advance(elapsed, table));
+            now += elapsed;
+            check(backdrop.advance(rd_menu_delta(i32(now), &last), table));
             auto pixels = backdrop.pixels();
             std::cout.write(reinterpret_cast<const char*>(pixels.data()), pixels.size());
         }

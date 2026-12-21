@@ -1,4 +1,4 @@
-"""Compare the two menu input timers and poll counts with the retail update."""
+"""Compare both menu clocks, the input delay and poll counts with Windows."""
 from itertools import product
 import struct
 import subprocess
@@ -11,6 +11,36 @@ from unicorn.x86_const import UC_X86_REG_ESP, UC_X86_REG_EIP, UC_X86_REG_FPCW, U
 sys.path[:0] = [str(ROOT / 'tools'), str(ROOT / 'tests')]
 from menu_vehicle_update.oracle import (Oracle, ENTRY, CLOCK, STATE, DELTA, DISTANCE,
                                         PAGE, DATA, CALLS, STACK, STOP, words)
+
+
+def animation_clock():
+    cpu = Oracle(ROOT).mapped((), None)
+    cpu.mem_map(DATA, 0x10000)
+    # Capture the original x87 return value as binary64 before returning.
+    cpu.mem_write(DATA, b'\xdd\x1d' + words(DATA+32) + b'\xc3')
+    cases = []
+    expected = []
+    for start, elapsed in product(
+            [0, 1, 127, 5000, 1234567, 0x7ffffff0, -16, -0x80000000],
+            range(-32, 333)):
+        now = (start + elapsed + 2**31) % 2**32 - 2**31
+        prior = struct.pack('<d', start * .036)
+        cases.append((now, int.from_bytes(prior, 'little')))
+        cpu.mem_write(0x4bf568, prior)
+        cpu.mem_write(CLOCK, words(now & 0xffffffff))
+        cpu.mem_write(STACK, words(DATA, STOP))
+        cpu.reg_write(UC_X86_REG_ESP, STACK)
+        cpu.reg_write(UC_X86_REG_FPCW, 0x27f)
+        cpu.reg_write(UC_X86_REG_FPTAG, 0xffff)
+        cpu.emu_start(0x403df0, STOP, count=100)
+        assert cpu.reg_read(UC_X86_REG_EIP) == STOP
+        expected.append(tuple(int.from_bytes(cpu.mem_read(addr, 8), 'little')
+                              for addr in (DATA+32, 0x4bf568)))
+    output = subprocess.check_output([BINARY.with_name('rd_input_tests'), '--menu-clock'],
+                                     input=''.join('%d %d\n' % case for case in cases), text=True)
+    for case, actual, ref in zip(cases, output.splitlines(), expected, strict=True):
+        assert tuple(map(int, actual.split())) == ref, (case, actual, ref)
+    print(f'Matched {len(cases)} Windows menu deltas and clock updates bit for bit.')
 
 
 def clock_cases():
@@ -69,5 +99,6 @@ def held_keys():
 
 
 if __name__ == '__main__':
+    animation_clock()
     clock_cases()
     held_keys()

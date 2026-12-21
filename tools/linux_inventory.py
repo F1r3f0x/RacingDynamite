@@ -75,7 +75,7 @@ REVIEWS = {
     'Menu_ConsumeControlFlag': ('partial', 'menu/controls.cpp', 'input menu'),
     'Menu_InitDisplayMode': ('partial', 'engine.cpp', 'intro menu'),
     'Menu_FlipScreen': ('partial', 'engine.cpp', 'intro menu'),
-    'Menu_GetDeltaTime': ('partial', 'engine.cpp', 'intro menu'),
+    'Menu_GetDeltaTime': ('verified', 'port/menu_preview.py', 'preview_clock intro backdrop models music test_phase7_camera.cpp'),
     'Menu_Shutdown': ('partial', 'engine.cpp', 'intro menu'),
     'Menu_InitRasterizer': ('partial', 'menu/backdrop.cpp', 'backdrop'),
     'Menu_ExecuteRasterCommands': ('partial', 'menu/backdrop.cpp', 'backdrop'),

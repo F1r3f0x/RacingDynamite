@@ -123,9 +123,9 @@ bool MenuBackdrop::decode(Frame frame) {
     }
 }
 
-bool MenuBackdrop::advance(u32 elapsed_ms, std::span<const u8> lookup) {
+bool MenuBackdrop::advance(double delta, std::span<const u8> lookup) {
     if (sequences_.empty()) return false;
-    phase_ += elapsed_ms ? std::min(10.8, elapsed_ms * .036) : .01;
+    phase_ += delta;
     constexpr double interval = 36. / 17.;
     if (phase_ < interval) return true;
     // Windows advances at most once per display update, retaining the fraction.

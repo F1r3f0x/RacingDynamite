@@ -1,12 +1,14 @@
-"""Extract the stationary and moving car passes from Menu_DrawPageFrame."""
+"""Reuse the menu clocks, input delay and car preview passes from menu.c."""
 from pathlib import Path
 import sys
 
 
 def generate(source):
     text = source.read_text()
-    clock = text.index('double Menu_GetVehiclePreviewDeltaTime(void) {')
-    delta = text[text.index('\n', clock):text.index('\n}', clock)]
+    def clock(name):
+        start = text.index(f'double {name}(void) {{')
+        return text[text.index('\n', start):text.index('\n}', start)]
+
     step = text.index('            distance = g_viewDistance;', text.index('int32_t Menu_UpdateVehiclePreview(void)'))
     gate = text[step:text.index('            /* Capture time', step)]
     factors = text.index('typedef struct MenuFrameRotationFactors {')
@@ -24,10 +26,16 @@ typedef union {{
 
 #define g_menuVehiclePreviewTime (*clock)
 double rd_preview_delta(int32_t g_nativeLastFrameTime, double *clock)
-{{{delta}
+{{{clock('Menu_GetVehiclePreviewDeltaTime')}
 }}
 
 #undef g_menuVehiclePreviewTime
+
+#define g_menuLastTime (*clock)
+double rd_menu_delta(int32_t g_nativeLastFrameTime, double *clock)
+{{{clock('Menu_GetDeltaTime')}
+}}
+#undef g_menuLastTime
 
 int rd_preview_step(int32_t *remaining)
 {{

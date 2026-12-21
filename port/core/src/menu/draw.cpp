@@ -99,7 +99,7 @@ bool Engine::draw_screen_corners(std::span<const u8> lookup) {
     return true;
 }
 
-bool Engine::draw_menu(u32 elapsed_ms) {
+bool Engine::draw_menu(double delta) {
     auto& g = ctx_.menu_graphics;
     if (!prepare_menu()) return false;
     auto& m = ctx_.menu;
@@ -116,7 +116,7 @@ bool Engine::draw_menu(u32 elapsed_ms) {
             if (!backdrop->load(*ctx_.services.vfs)) return false;
             g.backdrop = std::move(backdrop);
         }
-        if (!g.backdrop->advance(elapsed_ms, g.shade)) return false;
+        if (!g.backdrop->advance(delta, g.shade)) return false;
         std::ranges::copy(g.backdrop->pixels(), pixels.begin());
     }
     auto& renderer = ctx_.renderer_2d;
@@ -182,7 +182,7 @@ bool Engine::draw_menu(u32 elapsed_ms) {
     } else if (page == 16 || page == 17) {
         if (!preview(m.car_map.at(m.preview_timer ? m.preview_slot : m.values[page][0]))) return false;
         blit(g.selection, 255, 74, 0, 32, 122);
-        if (!draw_menu_models(elapsed_ms)) return false;
+        if (!draw_menu_models(delta)) return false;
         if (m.selections[23] == 1 && !m.selections[20] &&
             !draw(-1, 192, 4, messages.cars[17 - page]))
             return false;

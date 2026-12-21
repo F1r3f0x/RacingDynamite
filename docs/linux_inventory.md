@@ -104,7 +104,18 @@ five moving frames. The backdrop replay checks the main menu shading bounds.
 The [preview adapter](../port/menu_preview.py) extracts the C car draw order,
 zoom, rotation and centers from Menu_DrawPageFrame. The model replay checks
 the resulting passes and compares animated banner and exposed track pixels
-with the Windows sprite rasterizer. The [input clock](../port/menu_preview.py) uses Menu_GetVehiclePreviewDeltaTime
+with the Windows sprite rasterizer.
+
+The [animation clock](../port/menu_preview.py) uses Menu_GetDeltaTime from
+menu.c. The [clock replay](../port/tests/replay_preview_clock.py) checks
+2,920 binary64 results and stored timestamps against the Windows function,
+including unchanged time, long frames and signed rollover. Linux shares
+one delta across the intro, model rotation, menu backdrop, transitions
+and music polling. The engine clamps backwards animation time to zero.
+The raw C result is preserved for comparison. The camera test checks both
+clocks on return from a time trial.
+
+The [input clock](../port/menu_preview.py) uses Menu_GetVehiclePreviewDeltaTime
 and the countdown branch of Menu_UpdateVehiclePreview. The clock replay
 compares the binary64 result and next timestamp, remaining delay and number
 of polls with Windows for 819 cases. It also exercises released and held

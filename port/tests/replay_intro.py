@@ -54,8 +54,8 @@ def main(folder):
     for ms in (16, 17, 33, 100, 300):
         result = subprocess.check_output([BINARY.with_name('rd_camera_tests'), '--intro-step', str(ms)])
         elapsed, phase, count = .01, 0., 0
-        dt = min(10.8, ms*.036)
-        for actual in map(int, result.split()):
+        for tick, actual in enumerate(map(int, result.split()), 1):
+            dt = min(10.8, (tick*ms)*.036 - ((tick-1)*ms)*.036)
             for step in [1.]*int(dt) + [dt-int(dt)]:
                 elapsed += step
                 if 28.8 < elapsed < 1278:

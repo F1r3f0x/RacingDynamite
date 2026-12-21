@@ -5,7 +5,7 @@
 
 namespace rd {
 // Menu_Tick takes whole 36 Hz steps followed by the fractional remainder.
-bool Engine::update_intro(u32 elapsed_ms) {
+bool Engine::update_intro(double delta) {
     constexpr const char* clips[] = {"IGN1", "IGN2", "IGN3_0", "IGN3_1", "IGN3_2", "IGN3_3"};
     constexpr double interval = 2.393103448275862;
     auto& v = ctx_.intro;
@@ -34,7 +34,6 @@ bool Engine::update_intro(u32 elapsed_ms) {
         std::ranges::fill(screen.pixels, 0);
         return true;
     }
-    const double delta = elapsed_ms ? std::min(10.8, elapsed_ms * .036) : .01;
     auto& t = v.elapsed;
     hal::Palette256 white;
     white.fill({255, 255, 255});

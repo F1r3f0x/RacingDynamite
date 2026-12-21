@@ -1685,14 +1685,17 @@ car banners and the exposed right edge of 16 course previews during the
 transitions. Left and right slides, wrapping, a blocked reversal and both
 track directions are exercised. Full composed model and label pixels remain open.
 
-The input clock advances at 40 units per second and the slide clock at 36.
+The original C menu clocks scale each absolute timestamp before subtraction.
+The input clock advances at 40 units per second and the animation clock at 36.
+The animation clock is shared across the menu frame. Both timestamps reset
+on menu entry so elapsed race time never advances a slide or input delay.
 Menu_UpdateVehiclePreview processes the fractional step as well. A horizontal
 car change blocks 16 input steps. A conflicting binding blocks 44. Each step
 subtracts 25 from the delay. Once the delay reaches zero the next step polls
 the remaining key edges. At 16 ms per frame leave 16 idle frames between
 a car-selection tap and the next tap. The [clock replay](../port/tests/replay_preview_clock.py)
-checks 819 combinations of elapsed time, prior clock and control delay with
-the Windows update routine. The [menu replay](../port/tests/replay_menu.py)
+checks 2,920 animation clock results and 819 combinations of elapsed time,
+prior clock and control delay with the Windows routines. The [menu replay](../port/tests/replay_menu.py)
 uses that routine to exercise both blocked and spaced inputs.
 
 ```sh

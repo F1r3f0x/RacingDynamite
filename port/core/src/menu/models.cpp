@@ -43,7 +43,7 @@ bool prepare_models(EngineContext& ctx) {
 
 // Menu_DrawCarModel submits exactly one visible object per pass. Move the
 // projection center instead of offsetting the framebuffer outside its span.
-bool Engine::draw_menu_models(u32 elapsed_ms) {
+bool Engine::draw_menu_models(double delta) {
     if (!ctx_.menu_graphics.models && !prepare_models(ctx_)) return false;
     auto& g = *ctx_.menu_graphics.models;
     auto& m = ctx_.menu;
@@ -52,7 +52,6 @@ bool Engine::draw_menu_models(u32 elapsed_ms) {
     ctx_.world.load_error = "menu car preview";
     int count = m.available_cars;
     if (count < 1) return false;
-    const double delta = elapsed_ms ? std::min(10.8, elapsed_ms * .036) : .01;
     g.pass_count = rd_preview_cars(g.passes.data(), m.car_map.data(), count, m.values[m.active_page][0],
                                    m.preview_timer, m.preview_direction, delta);
     for (int i = 0; i < g.pass_count; ++i) {

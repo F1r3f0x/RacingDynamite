@@ -95,7 +95,7 @@ bool Engine::init_cd_tracks() {
     return true;
 }
 
-void Engine::update_menu_music(u32 delta_ms) {
+void Engine::update_menu_music(double delta) {
     auto& cd = ctx_.cd;
     const auto& menu = ctx_.menu;
     if (!ctx_.services.automatic_music || !ctx_.services.cd_audio ||
@@ -106,7 +106,7 @@ void Engine::update_menu_music(u32 delta_ms) {
         return;
     }
     // Menu_Tick includes a final fractional step, even for an integral delta.
-    const int steps = 1 + int(std::min(10.8, delta_ms * .036));
+    const int steps = 1 + int(delta);
     cd.menu_poll_ms += 27 * steps;
     const bool poll = cd.menu_poll_ms > 2000;
     if (poll) cd.menu_poll_ms %= 2025;
@@ -218,6 +218,9 @@ bool Engine::tick() {
         !ctx_.game.race_load_stage) {
         ctx_.game.main_state = 0;
         ctx_.game.menu_state = 1;
+        // Prime both timestamps on entry so a race never counts as menu time.
+        rd_menu_delta(i32(previous), &menu_time_);
+        rd_preview_delta(i32(previous), &control_time_);
     }
     if (ctx_.game.race_load_stage == 2 && ctx_.world.replay.ghost.records.empty()) {
         draw_loading(ctx_.world, 75);
@@ -305,15 +308,18 @@ bool Engine::tick() {
     if (ctx_.game.menu_state == 1 && !ctx_.game.in_race) {
         if (on_entry) on_entry("Menu_Tick", 0x00402c00);
         auto& menu = ctx_.menu;
-        menu.advance_preview(ctx_.platform.last_frame_time_ms - previous);
+        // The original scales absolute timestamps before subtraction. Share
+        // the rounded delta across the whole frame, including its final step.
+        const auto now = i32(ctx_.platform.last_frame_time_ms);
+        const double frame_delta = std::max(0., rd_menu_delta(now, &menu_time_));
+        const double control_delta = rd_preview_delta(now, &control_time_);
+        menu.advance_preview(frame_delta);
         if (ctx_.intro.elapsed > 0) {
-            if (!update_intro(ctx_.platform.last_frame_time_ms - previous)) return false;
+            if (!update_intro(frame_delta)) return false;
         } else if (!menu.pending_callback) {
             const auto page = menu.active_page;
             if (ctx_.cd.track_count > 0) menu.cd_track_limit = std::min(25, ctx_.cd.track_count);
-            double prior = i32(previous) * .04;
-            const double delta = rd_preview_delta(i32(ctx_.platform.last_frame_time_ms), &prior);
-            menu.process_controls(ctx_.input, 1 + int(std::max(-1., delta)));
+            menu.process_controls(ctx_.input, 1 + int(std::max(-1., control_delta)));
             if (ctx_.services.audio && ctx_.services.vfs && menu.values[11][1]) {
                 constexpr const char* files[] = {"0_SEL.WAV", "1_FLIP.WAV", "2_NO.WAV"};
                 for (auto [slot, volume] : menu.sound_events) {
@@ -345,9 +351,7 @@ bool Engine::tick() {
             }
         } else {
             menu.callback = 0;
-            // Menu_GetDeltaTime uses 36 units per second and limits long frames.
-            const auto elapsed = ctx_.platform.last_frame_time_ms - previous;
-            menu.transition_time += elapsed ? std::min(10.8, elapsed * 0.036) : 0.01;
+            menu.transition_time += frame_delta;
             if (menu.transition_time >= 28.8) {
                 const auto settings = menu.apply_settings();
                 if (menu.pending_callback == 1) menu.exit_requested = true;
@@ -356,9 +360,9 @@ bool Engine::tick() {
             }
         }
         if (!menu.exit_requested && !ctx_.game.race_load_stage)
-            update_menu_music(ctx_.platform.last_frame_time_ms - previous);
+            update_menu_music(frame_delta);
         if (ctx_.services.vfs && !ctx_.intro.elapsed && !menu.exit_requested && !ctx_.game.race_load_stage &&
-            !draw_menu(ctx_.platform.last_frame_time_ms - previous))
+            !draw_menu(frame_delta))
             return false;
         if (menu.exit_requested) {
             ctx_.platform.native_stage = 2;

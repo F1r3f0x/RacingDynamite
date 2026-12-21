@@ -55,11 +55,26 @@ def live():
                             *(['--tap', '28'] * 4)], check=True)
             data = out.read_bytes()
             palette, pixels = data[18:786], data[786:]
+            if ticks == 90:
+                # Race_RenderViewportFrame applies the four corners after the opening
+                # wave. Its covered rows use PAN row 20 before this pass.
+                assets = ROOT / 'build/port-assets/data'
+                system = (assets / 'N_SYSGFX.PIC').read_bytes()[846:]
+                table = (assets / 'LEVELS/CANADA/CANADA.PAN').read_bytes()
+                assert set(table[20*256:21*256]) == {0}
+                expected = bytearray(64000)
+                for tile in range(4):
+                    for y in range(20):
+                        for x in range(20):
+                            src = system[(tile*20 + y)*256 + 236 + x]
+                            offset = (tile//2*180+y)*320 + tile%2*300 + x
+                            expected[offset] = table[src*256]
+                assert pixels[:6400] == expected[:6400] and pixels[-6400:] == expected[-6400:]
             return bytes(max(palette[i*3:i*3+3]) for i in pixels)
 
         closing, closed, opening, grid = map(frame, (32, 50, 90, 160))
+        assert max(closing[:20*320]) == 0 and max(closing[180*320:]) == 0
         for image in (closing, opening):
-            assert max(image[:20*320]) == 0 and max(image[180*320:]) == 0
             assert max(image[80*320:120*320]) > 100
         assert not any(closed) and max(grid[:20*320]) > 100
     print('Checked live menu close, blackout and Canada grid reveal')

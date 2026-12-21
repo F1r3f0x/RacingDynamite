@@ -74,8 +74,8 @@ void MenuState::transition(bool forward) {
 }
 
 // Menu_Tick runs the fractional step too, even on a short display frame.
-void MenuState::advance_preview(u32 elapsed_ms) {
-    const int steps = 1 + int(std::min(10.8, elapsed_ms * .036));
+void MenuState::advance_preview(double delta) {
+    const int steps = 1 + int(delta);
     if (key_conflict && (key_conflict += 27 * steps) > 1100) key_conflict = 0;
     if (!preview_timer) return;
     const int swap = active_page == 15 ? 200 : 160;

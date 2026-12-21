@@ -10,6 +10,7 @@ typedef struct {
     int32_t x, y;
 } RdPreviewCar;
 
+double rd_menu_delta(int32_t now, double *clock);
 double rd_preview_delta(int32_t now, double *clock);
 int rd_preview_step(int32_t *remaining);
 int rd_preview_cars(RdPreviewCar out[4], const int32_t *map, int32_t available, int32_t selected,

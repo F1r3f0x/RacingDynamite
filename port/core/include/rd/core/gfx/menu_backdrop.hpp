@@ -10,7 +10,7 @@ class MenuBackdrop {
     MenuBackdrop(const MenuBackdrop&) = delete;
     MenuBackdrop& operator=(const MenuBackdrop&) = delete;
     bool load(hal::IFileSystem& files);
-    bool advance(u32 elapsed_ms, std::span<const u8> lookup);
+    bool advance(double delta, std::span<const u8> lookup);
     std::span<const u8> pixels() const { return pixels_; }
 
   private:
