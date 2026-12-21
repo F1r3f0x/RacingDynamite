@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <rd/core/engine.hpp>
+#include <rd/core/gfx/menu_panel.hpp>
 
 namespace rd {
 bool RaceWorldState::qualified() const {
@@ -164,6 +165,59 @@ bool Engine::draw_results() {
         "PLAY TRACK AGAIN? (Y/N)",   "NOCHMAL FAHREN? (J/N)",   "VUOI RIGIOCARE SULLA STESSA PISTA? (S/N)",
         "iCOMPETIR OTRA VEZ? (S/N)", "SPELA BANAN IGEN? (J/N)", "RECOMMENCER LE CIRCUIT? (O/N)"};
     auto lang = std::min(5u, w.settings.language_id);
+    static constexpr std::string_view prompt[6] = {
+        "PRESS RETURN TO CONTINUE",       "ENTER DRhCKEN",
+        "PREMI INVIO PER CONTINUARE",     "PULSA INTRO PARA CONTINUAR",
+        "TRYCK RETURN FcR ATT FORTSbTTA", "APPUYEZ SUR ENTREE POUR CONTINUER"};
+    static constexpr std::string_view totals[] = {"TOTAL SCORE",      "PUNKTE GESAMT", "PUNTEGGIO TOTALE",
+                                                  "PUNTUACIeN TOTAL", "TOTAL PObNG",   "SCORE TOTAL"};
+    if (result.page == 8) {
+        // The original builds both rows on a transparent indexed layer and
+        // shades the race image once, after drawing the text and sprites.
+        auto& g = ctx_.menu_graphics;
+        auto& layer = g.panel_layer;
+        std::ranges::fill(layer, 0);
+        if (!renderer.configure(layer.data(), 320, 320, 200, 8) || !renderer.set_clip(0, 0, 320, 200))
+            return false;
+        renderer.set_render_lookup(g.lookup.data());
+        auto label = [&](std::string_view text, int x, int y, int width) {
+            const int font = g.fonts[1];
+            const int size = ctx_.fonts.get_text_width(text, font);
+            if (!width) width = size;
+            if (x < 0) x = 147 - size / 2;
+            const gfx::MenuPanel tile{x, 0, width, y, false};
+            return gfx::draw_menu_panels(layer, 320, g.panel_tiles, {&tile, 1}) &&
+                   ctx_.fonts.draw_text(ctx_.sprites, renderer, text, font, x + 13 + width / 2 - size / 2,
+                                        y + 12) == 1;
+        };
+        if (!label(totals[lang], -1, 1, 0)) return false;
+        constexpr const char* units[] = {" PTS", " PUNKT.", " PTS", " PTS", " PObNG", " POINTS"};
+        const int top = w.championship_place(1) < w.championship_place(0) ? 1 : 0;
+        for (int row : {0, 1}) {
+            const int driver = row ? 1 - top : top;
+            const int rank = w.championship_place(driver) - 1;
+            const auto& name = w.players[driver].driver_name;
+            const auto end = std::find(name.begin(), name.begin() + 3, 0);
+            const auto points = std::to_string(result.scores[driver] + w.points(driver)) + units[lang];
+            const int y = row ? 132 : 52;
+            if (rank < 3) {
+                const gfx::SpriteTransform half{.5f, 0};
+                renderer.draw_sprite(*w.raster.result_sprites, w.raster.trophies[rank],
+                                     {40 * 256, (row ? 150 : 62) * 256}, &half);
+            }
+            renderer.draw_sprite(*w.raster.result_sprites, w.raster.badges[rank],
+                                 {70 * 256, (y + 8) * 256});
+            if (!label({name.data(), std::size_t(end - name.begin())}, 100, y, 45) ||
+                !label(points, 175, y, 0))
+                return false;
+        }
+        for (std::size_t i = 0; i < pixels.size(); ++i)
+            pixels[i] = w.raster.panel_lookup[256 * layer[i] + pixels[i]];
+        if (!renderer.configure(pixels.data(), 320, 320, 200, 8) || !renderer.set_clip(0, 0, 320, 200))
+            return false;
+        renderer.set_render_lookup(w.raster.panel_lookup.data());
+        return draw(-1, 190, 7, prompt[lang]);
+    }
     if (result.page == 7 && result.award_tier >= 0) {
         static constexpr std::string_view leagues[6][4] = {
             {"NOVICE", "AMATEUR", "PRO", "MIRROR MODE"},
@@ -195,27 +249,11 @@ bool Engine::draw_results() {
             {"DEBES OBTENER LA ESTATUA", "DE ORO PARA AVANZAR."},
             {"DU MaSTE Fa GULDSTATYETTEN", "FcR ATT FORTSbTTA."},
             {"VOUS DEVEZ ATTEINDRE LA", "STATUE D'OR POUR AVANCER."}};
-        static constexpr std::string_view prompt[6] = {
-            "PRESS RETURN TO CONTINUE",       "ENTER DRhCKEN",
-            "PREMI INVIO PER CONTINUARE",     "PULSA INTRO PARA CONTINUAR",
-            "TRYCK RETURN FcR ATT FORTSbTTA", "APPUYEZ SUR ENTREE POUR CONTINUER"};
         const int tier = result.award_tier;
         const int place = w.championship_place(0);
-        if (place <= 3) {
-            // POKAL.PIC has four rows with different sprite dimensions.
-            constexpr int top[] = {0, 103, 197, 333};
-            constexpr int widths[] = {61, 61, 69, 61};
-            constexpr int heights[] = {103, 94, 136, 93};
-            const int width = widths[tier], height = heights[tier];
-            for (int y = 0; y < height; ++y)
-                for (int x = 0; x < width; ++x) {
-                    auto color = w.raster.trophies[(top[tier] + y) * 207 + (place - 1) * width + x];
-                    if (color) {
-                        auto& dst = pixels[(80 - height / 2 + y) * 320 + 52 - width / 2 + x];
-                        dst = w.raster.panel_lookup[256 * color + dst];
-                    }
-                }
-        }
+        if (place <= 3)
+            renderer.draw_sprite(*w.raster.result_sprites, w.raster.trophies[place - 1],
+                                 {52 * 256, 80 * 256});
         auto format = [](std::string_view pattern, std::string_view value) {
             return std::string(pattern).replace(pattern.find('%'), 2, value);
         };
@@ -240,7 +278,7 @@ bool Engine::draw_results() {
         return draw(-1, 116, result.selection || !ctx_.game.championship_credits ? 4 : 3, "QUIT");
     }
     bool total = result.page >= 5;
-    if (!draw(-1, 13, 4, total ? "TOTAL SCORE" : result.page == 3 ? "TRACK SCORE" : title[lang]))
+    if (!draw(-1, 13, 4, total ? totals[lang] : result.page == 3 ? "TRACK SCORE" : title[lang]))
         return false;
     std::vector<std::size_t> order;
     for (std::size_t i = 0; i < w.racers.size(); ++i)
@@ -265,10 +303,10 @@ bool Engine::draw_results() {
             return false;
         ++row;
     }
-    std::string_view prompt = again[lang];
+    std::string_view action = again[lang];
     if (!w.settings.game_mode)
-        prompt =
+        action =
             result.page == 5 && !w.last_track() ? "PRESS RETURN TO ADVANCE" : "PRESS RETURN TO CONTINUE";
-    return draw(-1, 177, 7, prompt);
+    return draw(-1, 177, 7, action);
 }
 } // namespace rd

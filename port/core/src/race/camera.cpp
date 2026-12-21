@@ -118,11 +118,24 @@ bool Engine::prepare_raster() {
             pixels = std::move(sheet.pixels);
             return true;
         };
+        std::vector<u8> trophies;
         if (!load("S_SIGNS.PIC", 56, 56, tables.signs) ||
             !load("S_PANGFX.PIC", 123, 139, tables.small_panel) ||
-            !load("N_PANGFX.PIC", 227, 271, tables.normal_panel) ||
-            !load("POKAL.PIC", 207, 426, tables.trophies))
+            !load("N_PANGFX.PIC", 227, 271, tables.normal_panel) || !load("POKAL.PIC", 207, 426, trophies))
             return false;
+        // The four leagues use different rows and pivots in POKAL.PIC.
+        constexpr int top[] = {0, 103, 197, 333};
+        constexpr int widths[] = {61, 61, 69, 61};
+        constexpr int heights[] = {103, 94, 136, 93};
+        const auto tier = w.settings.difficulty_tier;
+        const int width = widths[tier], height = heights[tier];
+        for (int i = 0; i < 3; ++i) {
+            const auto* image = trophies.data() + top[tier] * 207 + i * width;
+            gfx::SpriteDesc trophy{nullptr,           width, height, 0, image, 207, (width / 2) * 256,
+                                   (height / 2) * 256};
+            tables.trophies[i] = tables.result_sprites->handle_op(&trophy, 0);
+            if (!tables.trophies[i]) return false;
+        }
     }
     tables.transparency.resize(65536);
     gfx::generate_transparency_table(tables.transparency.data());

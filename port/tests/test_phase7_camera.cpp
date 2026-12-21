@@ -96,7 +96,7 @@ void trial_results() {
     game.shutdown();
 }
 
-void results(int tier = -1, int language = 0, int place = 1) {
+void results(int tier = -1, int language = 0, int place = 1, bool split = false, bool layer = false) {
     headless::FixedStepClock clock(16);
     headless::HeadlessInputSource input;
     headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
@@ -112,7 +112,7 @@ void results(int tier = -1, int language = 0, int place = 1) {
     Engine game(ctx);
     check(game.init());
     if (tier >= 0) {
-        check(tier <= 3 && language >= 0 && language < 6 && place >= 1 && place <= 3);
+        check(tier <= 3 && language >= 0 && language < 6 && place >= 1 && place <= (split ? 6 : 3));
         formats::BtzSettings profile;
         check(formats::load_btz_settings(ctx.menu.export_settings(), profile));
         profile.language_id = language;
@@ -132,8 +132,11 @@ void results(int tier = -1, int language = 0, int place = 1) {
         input.push_key({key, false});
         ticks(3);
     };
-    for (int i = 0; i < 4; ++i)
-        press(28);
+    if (split) {
+        for (int key : {28, 208, 28, 28, 28, 205, 28, 205, 205, 28}) press(key);
+    } else {
+        for (int i = 0; i < 4; ++i) press(28);
+    }
     ticks(430);
     auto& w = ctx.world;
     auto finish = [&](int rank) {
@@ -142,6 +145,7 @@ void results(int tier = -1, int language = 0, int place = 1) {
             auto& car = w.racers[i];
             car.has_quit_or_finished = 1;
             car.finish_position = (i + rank - 1) % 6 + 1;
+            if (split && rank > 3) car.finish_position = i == 0 ? rank : i < rank ? i : i + 1;
             car.splits = {40, 40, 41};
             car.race_time_snapshot = 120 + car.finish_position;
         }
@@ -153,6 +157,7 @@ void results(int tier = -1, int language = 0, int place = 1) {
         const int last = std::min(6, 4 + tier);
         for (int round = 0; round <= last; ++round) {
             check(w.settings.track_index == round && w.settings.difficulty_tier == tier);
+            check(w.settings.game_splitscreen == int(split));
             finish(place);
             check(w.results.scores[0] == round * w.points(0));
             press(28);
@@ -165,12 +170,23 @@ void results(int tier = -1, int language = 0, int place = 1) {
                 check(w.timing.countdown == -1);
             }
         }
-        check(cd.is_playing() && cd.current_track() == 8);
-        check(w.results.page == 7 && w.results.award_tier == tier);
-        std::cout << "P6\n320 200\n255\n";
-        for (auto index : ctx.primary_surface.pixels) {
-            auto color = ctx.primary_surface.palette[index];
-            std::cout.put(char(color.r)).put(char(color.g)).put(char(color.b));
+        if (split) {
+            check(w.results.page == 8 && w.results.award_tier < 0);
+            check(w.championship_place(0) == place);
+            check(w.championship_place(1) == (place > 3 ? 1 : place + 1));
+        } else {
+            check(cd.is_playing() && cd.current_track() == 8);
+            check(w.results.page == 7 && w.results.award_tier == tier);
+        }
+        if (layer) {
+            const auto& pixels = ctx.menu_graphics.panel_layer;
+            std::cout.write(reinterpret_cast<const char*>(pixels.data()), pixels.size());
+        } else {
+            std::cout << "P6\n320 200\n255\n";
+            for (auto index : ctx.primary_surface.pixels) {
+                auto color = ctx.primary_surface.palette[index];
+                std::cout.put(char(color.r)).put(char(color.g)).put(char(color.b));
+            }
         }
         press(28);
         ticks(120);
@@ -178,10 +194,11 @@ void results(int tier = -1, int language = 0, int place = 1) {
         MenuState loaded;
         check(loaded.load_settings(ctx.menu.export_settings()));
         auto saved = loaded.apply_settings();
-        int level = std::min(3, tier + (place == 1));
+        const bool won = !split && place == 1;
+        int level = std::min(3, tier + won);
         check(saved.difficulty_tier == level && int(saved.menu_setting_player_count) == level);
-        check(saved.menu_setting_player_mode == (tier == 3 && place == 1));
-        check(loaded.available_cars == 7 + tier + (place == 1));
+        check(saved.menu_setting_player_mode == (tier == 3 && won));
+        check(loaded.available_cars == 7 + tier + won);
         game.shutdown();
         return;
     }
@@ -231,6 +248,14 @@ void results(int tier = -1, int language = 0, int place = 1) {
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 5 && std::string_view(argv[1]) == "--split-layer") {
+        results(std::stoi(argv[2]), std::stoi(argv[3]), std::stoi(argv[4]), true, true);
+        return 0;
+    }
+    if (argc == 5 && std::string_view(argv[1]) == "--split-award") {
+        results(std::stoi(argv[2]), std::stoi(argv[3]), std::stoi(argv[4]), true);
+        return 0;
+    }
     if (argc == 5 && std::string_view(argv[1]) == "--award") {
         results(std::stoi(argv[2]), std::stoi(argv[3]), std::stoi(argv[4]));
         return 0;

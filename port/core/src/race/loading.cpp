@@ -32,6 +32,13 @@ bool Engine::prepare_loading(RaceWorldState& world, const std::string& base) {
         system.height < 248)
         return false;
     ctx_.world.load_error = "loading screen";
+    world.raster.result_sprites = std::make_unique<gfx::SpriteAtlas>();
+    for (int i = 0; i < 6; ++i) {
+        const auto* image = system.pixels.data() + (80 + 24 * i) * 256 + 227;
+        gfx::SpriteDesc badge{nullptr, 29, 24, 0, image, 256};
+        world.raster.badges[i] = world.raster.result_sprites->handle_op(&badge, 0);
+        if (!world.raster.badges[i]) return false;
+    }
     auto& frame = s.pixels;
     if (frame.size() != 64000) return false;
     std::ranges::copy(picture.pixels, frame.begin());

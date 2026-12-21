@@ -1285,8 +1285,8 @@ exercise score pages, grid reversal, retry and exit. The second assigns
 the computer controller to the local car before grid setup. It completed
 three laps of Canada in third place and reached results at tick 11,290
 with weather and the AI drawing from the same random sequence.
-These tests cover the local flow. Results artwork, animated transitions,
-split-screen awards and complete localization still need work.
+These tests cover the local flow. Standard results artwork, animated
+transitions and complete localization still need work.
 
 #### Solo championship awards
 
@@ -1313,6 +1313,25 @@ runs cover all four leagues, each podium position and all six languages.
 
 ```sh
 python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_awards.py
+```
+
+#### Split-screen championship awards
+
+The final screen lists both local drivers in championship order. Each
+row shows the driver's rank among all six racers, name and points.
+The top three places receive half-size trophies from `POKAL.PIC`.
+Rank badges come from `N_SYSGFX.PIC`. Returning to the menu preserves
+the existing league and car unlocks.
+
+The [split-screen test](../port/tests/replay_split_awards.py) injects
+finishes throughout six championships covering all six languages and
+four leagues. It compares all 12 badges on the 320×200 indexed layer
+with the source pixels at the positions requested by Windows page 8.
+It checks for visible pixels at eight trophy positions. The full trophy
+images and composited frames still need comparison.
+
+```sh
+python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_split_awards.py
 ```
 
 #### Finish cameras
