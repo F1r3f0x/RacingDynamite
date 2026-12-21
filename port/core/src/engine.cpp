@@ -148,6 +148,13 @@ bool Engine::tick() {
         ctx_.game.main_state = 0;
         ctx_.game.menu_state = 1;
     }
+    if (ctx_.game.race_load_stage == 1) {
+        if (!ctx_.services.vfs || !ctx_.world.setup_vehicles(*ctx_.services.vfs)) {
+            ctx_.world.load_error = "CARS/CARS.PLC or CARS/CARS.MSH";
+            return false;
+        }
+        ctx_.game.race_load_stage = 2;
+    }
     if (ctx_.game.menu_state == 1 && !ctx_.game.in_race) {
         auto& menu = ctx_.menu;
         if (!menu.pending_callback) {

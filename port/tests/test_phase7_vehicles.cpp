@@ -1,0 +1,90 @@
+#include "headless_backend.hpp"
+#include <filesystem>
+#include <iomanip>
+#include <iostream>
+#include <stdexcept>
+
+namespace {
+using namespace rd;
+void check(bool condition) {
+    if (!condition) throw std::runtime_error("vehicle setup check failed");
+}
+
+RaceWorldState fixture(int count, int style, int locals, int model, int x, int y, int z, double angle) {
+    RaceWorldState w;
+    w.settings.difficulty_tier = style;
+    w.track.placements.objects.push_back({0, 0, x, y, z});
+    w.track.sequence.push_back({{0, angle}, {}});
+    for (int i = 0; i < count; ++i) {
+        GamePlayerDescriptor p;
+        p.car_model_id = i ? i : model;
+        p.controller_kind = i < locals ? 0 : 1;
+        w.players.push_back(p);
+        w.settings.driver_order[i] = count - 1 - i;
+    }
+    return w;
+}
+void vertices(const formats::MshSubmesh& mesh) {
+    for (auto v : mesh.vertices)
+        std::cout << v.x << ' ' << v.y << ' ' << v.z << ' ';
+    std::cout << '\n';
+}
+void dump(const RaceWorldState& w) {
+    std::cout << std::setprecision(17);
+    for (std::size_t i = 0; i < w.players.size(); ++i) {
+        auto& r = w.racers[i];
+        auto& p = w.physics[i];
+        auto& c = w.cameras[i];
+        std::cout << w.players[i].car_model_id << ' ' << w.ai_stats[i].rank_adjustment << ' '
+                  << r.current_standing_rank << ' ' << r.gear;
+        for (auto v : {r.pos_x, r.pos_y, r.pos_z, r.yaw, r.turbo_charge, p.mass, p.front_length,
+                       p.rear_length, p.pos_x, p.pos_z, p.rear_point[0], p.rear_point[1], p.front_point[0],
+                       p.front_point[1], c.cam_height, c.cam_pos[0], c.cam_pos[1], c.cam_pos[2]})
+            std::cout << ' ' << v;
+        for (auto v : p.bounds)
+            std::cout << ' ' << v;
+        std::cout << '\n';
+        for (auto& wheel : w.models[w.players[i].car_model_id].wheels)
+            vertices(wheel.mesh);
+    }
+    for (auto& model : w.models) {
+        vertices(model.body);
+        for (auto& wheel : model.wheels)
+            std::cout << wheel.offset_x << ' ' << wheel.offset_z << ' ';
+        for (auto& curve : model.torque)
+            for (auto v : curve)
+                std::cout << v << ' ';
+        std::cout << '\n';
+    }
+}
+} // namespace
+
+int main(int argc, char** argv) {
+    const std::filesystem::path root = "build/port-assets/data";
+    headless::PosixCaseInsensitiveVfs fs(root);
+    if (argc == 2 && std::string_view(argv[1]) == "--dump") {
+        int count, style, locals, model, x, y, z;
+        double angle;
+        while (std::cin >> count >> style >> locals >> model >> x >> y >> z >> angle) {
+            check(count >= 1 && count <= 8);
+            auto w = fixture(count, style, locals, model, x, y, z, angle);
+            check(w.setup_vehicles(fs));
+            dump(w);
+        }
+        return 0;
+    }
+    auto w = fixture(6, 0, 1, 1, 0, 0, 0, 1.5707963267949);
+    headless::PosixCaseInsensitiveVfs absent({});
+    check(!w.setup_vehicles(absent) && w.racers.empty());
+    if (!std::filesystem::exists(root)) return 0;
+    check(w.setup_vehicles(fs));
+    check(w.players[1].car_model_id == 6 && std::string_view(w.players[1].driver_name.data()) == "MON");
+    check(w.racers[0].pos_x == 25040 && w.racers[0].pos_z == 25540);
+    check(w.racers[1].pos_z == 25660 && w.physics[1].mass == 1000);
+    for (auto& m : w.models) {
+        for (auto v : m.body.vertices)
+            check(v.y <= 0);
+        for (auto& wheel : m.wheels)
+            check(!wheel.mesh.vertices.empty());
+    }
+}

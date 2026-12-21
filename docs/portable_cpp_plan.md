@@ -423,9 +423,9 @@ clock and does not compare complete Windows frames.
 
 [Race startup](../port/core/src/race/startup.cpp) reads the applied settings
 in memory, builds the player list, and loads PLC, MSH, TRI, SRF and POS files
-before publishing `race_setup` in the trace. It leaves `g_gameRaceLoadStage`
-at 1 and `g_gameInRace` at 0. Remaining work includes loading graphics and
-sound resources, setting up vehicles and starting simulation.
+before publishing `race_setup` in the trace. That frame shows the menu
+roster at loading stage 1. The next tick assigns opponents and initializes
+vehicles at stage 2. Neither stage marks the race as running.
 
 #### Road construction
 
@@ -434,8 +434,7 @@ track before the engine publishes the roster. It recenters each road mesh in
 placement order, weights vertical distance twice when choosing neighbors and
 stores both rails at each fork. Negative lookup indices select the alternate
 rail. The trace reports candidate and sequence counts as `road_candidates`
-and `road_steps`. The engine still reports loading stage 1 while other
-startup work remains.
+and `road_steps`.
 
 ```sh
 python ../run-build-scratch.py -- sh -ec 'python port/configure_ninja.py --cxx clang++ && ninja -C port/build-san rd_road_tests && port/build-san/rd_road_tests && uv run --frozen python -B port/tests/replay_road.py'
@@ -450,6 +449,35 @@ alternate and lookup indices exactly and headings within 1e-12 radians.
 The [startup replay](../port/tests/replay_race_start.py) also checks each
 selected track's sequence length. These tests cover static road construction.
 Vehicle motion, fork selection during driving and lap timing remain open.
+
+#### Vehicle setup and starting grid
+
+The [vehicle loader](../port/core/src/race/vehicles.cpp) reads `CARS/CARS.PLC`
+and `CARS/CARS.MSH` before publishing the grid. It reserves human cars
+before assigning opponents, normalizes body heights and offsets wheels
+relative to each body. The [Windows setup](../decomp/src/race_vehicle_setup.c#L196)
+uses the racer slot to position the initial axle points and the selected model
+to calculate physics lengths. Torque tables follow the controller type in
+each model's corresponding player slot.
+
+```sh
+python ../run-build-scratch.py -- sh -ec 'python port/configure_ninja.py --cxx clang++ && ninja -C port/build-san rd_vehicle_tests && port/build-san/rd_vehicle_tests && uv run --frozen python -B port/tests/replay_vehicles.py'
+```
+
+The [vehicle replay](../port/tests/replay_vehicles.py) runs Windows vehicle
+setup and [camera initialization](../decomp/src/race.c#L2746) with simulated
+allocation and driver name formatting. It uses seven retail road origins and
+four additional grids. Each x87 precision setting (53-bit and extended)
+covers 57 racers and 72,600 torque samples. The comparison checks body
+vertices, translated wheels, torque samples, opponent choices and rank
+adjustments, grid positions, selected physics values and initial camera
+coordinates. Integer values must match exactly. The absolute floating-point
+tolerance is 1e-9. The fixtures use standard body heights and reversed grid
+order. The headless trace uses the order from the applied settings.
+
+The engine remains at loading stage 2 with `g_gameInRace` clear. The checks
+do not cover the tall-car modifier, shadow and special projection meshes,
+live camera motion, vehicle dynamics, sound or a rendered race.
 
 ### Phase 8 — Native Linux SDL3 Backend (Milestone 1B: Playable 1:1 Linux Port)
 - Implement `port/backends/sdl3` and `port/apps/racing_dynamite` targeting host SDL3 (`3.4.22`):

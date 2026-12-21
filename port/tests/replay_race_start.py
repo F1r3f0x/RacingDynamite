@@ -86,7 +86,10 @@ def main():
             selected = track if mode else (0, 3, 4, 5)[tier]
             if 'race_setup' in rows[transition - 1] or 'race_setup' not in rows[transition]:
                 raise ValueError('unexpected race load tick')
-            race = rows[-1]['race_setup']
+            # Check loaded settings before AI setup changes the opponent models.
+            race = rows[transition]['race_setup']
+            if rows[-1]['scalars']['g_gameRaceLoadStage'] != 2 or len(rows[-1]['racers']) != expected[0x153]:
+                raise ValueError('vehicle setup did not finish')
             players = race['players']
             if (race['track'], race['name'], race['placements'], race['surface_cells']) != (
                     selected, TRACKS[selected], PLACEMENTS[selected], 10201):

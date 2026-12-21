@@ -55,6 +55,9 @@ struct RacerState {
 };
 
 struct RacerPhysics {
+    f64 mass = 0, front_length = 0, rear_length = 0;
+    std::array<f64, 2> rear_point{}, front_point{};
+    std::array<f64, 4> bounds{};
     f64 angle = 0.0;
     f64 pos_x = 0.0;
     f64 pos_z = 0.0;
@@ -86,6 +89,7 @@ struct ChaseCameraConfig {
 };
 
 struct RacerAiStats {
+    i32 rank_adjustment = 0;
     f64 tuning_params[6] = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
     f64 curve_influence = 0.0;
     f64 slope_influence = 0.0;
@@ -231,7 +235,21 @@ struct TrackData {
     formats::PosFile animations;
 };
 
+struct WheelModel {
+    i32 offset_x = 0, offset_z = 0;
+    formats::MshSubmesh mesh;
+};
+
+struct VehicleModel {
+    formats::MshSubmesh body;
+    std::array<WheelModel, 4> wheels{};
+    std::array<std::array<i16, 200>, 3> torque{};
+    std::array<i32, 4> bounds{}; // min X, max X, min Z, max Z
+};
+
 struct RaceWorldState {
+    bool setup_vehicles(hal::IFileSystem& fs);
+    std::array<VehicleModel, 11> models{};
     formats::BtzSettings settings{};
     TrackData track{};
     std::string load_error;
