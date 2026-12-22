@@ -78,6 +78,21 @@ def body_motion(source):
                         'static void Race_ClampBodyAcceleration(uint8_t *slot, int32_t index)')
     if code.count('Race_PublishSceneryParticle(') != 2:
         raise ValueError('review landing particle capacity')
+    # The x87 ground comparison precedes the binary64 ride-height store.
+    # Gravity also stores the new velocity before the separate Y update.
+    code = code.replace('double delta, ride, neg_floor;', 'double delta, neg_floor;\n    long double ride;')
+    code = code.replace('delta = *(double *)', 'delta = (long double)*(double *)')
+    code = code.replace('fabs(*(double *)(racer + 0x118) * g_raceVerticalSlopeScale)',
+                        'fabsl((long double)*(double *)(racer + 0x118) * g_raceVerticalSlopeScale)')
+    code = code.replace('+= g_raceVerticalGravity;', '= (long double)*(double *)(racer + 0x20) + g_raceVerticalGravity;')
+    code = code.replace('*(double *)(racer + 0x08) -= *(double *)(racer + 0x20);',
+                        '*(double *)(racer + 0x08) = (long double)*(double *)(racer + 0x08) - *(double *)(racer + 0x20);')
+    code = code.replace('ride = *(double *)', 'ride = (long double)*(double *)')
+    for factor in ('HardBounce', 'SoftBounce'):
+        code = code.replace(f'*= g_raceVertical{factor};',
+                            f'= (long double)*(double *)(racer + 0x20) * g_raceVertical{factor};')
+    code = code.replace('fabs(*(double *)(racer + 0x20) * g_raceVerticalVolumeScale)',
+                        'fabsl((long double)*(double *)(racer + 0x20) * g_raceVerticalVolumeScale)')
     # Remote cars get lean from the network. Project the same coordinates
     # at placement time for both paths, without applying damping twice.
     split = code.index('    if (*(int32_t *)((uint8_t *)g_pGamePlayers')
@@ -94,9 +109,9 @@ def body_motion(source):
 #define g_raceParticleScratch scratch
 #define Race_PublishSceneryParticle(p) (body->particles[body->count++] = scratch)
 #define Race_PlaySpatialSound(a,b,c,d,v,f,g,x,z) ((void)(x), (void)(z), body->volume = (v))
-''' + code.replace('    double delta, ride, neg_floor;', '''
+''' + code.replace('    double delta, neg_floor;', '''
     RdLandingParticle scratch = {0};
-    double delta, ride, neg_floor;''') + '''
+    double delta, neg_floor;''') + '''
 #define D(off) (*(double *)(slot + (off)))
 #define I(off) (*(int32_t *)(slot + (off)))
 void rd_vertical_body(RdVerticalBody *body) {

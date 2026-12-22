@@ -408,7 +408,8 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, input::InputState& keys
                 if (r.in_wreck()) r.start_signal = r.rolling ? -3 : r.submerged ? -2 : -1;
                 else if (event > 0 && event <= 3) r.start_signal = event;
             }
-            if (r.in_wreck()) continue;
+            // The entry gate skips wrecks on the next half-step. A wreck
+            // created by this contact still integrates on the current one.
             step_landing_contact(i, mixer);
             p.pitch = r.roll;
             p.roll = r.pitch;

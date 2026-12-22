@@ -2994,13 +2994,33 @@ The [body adapter](../port/remote_motion.py) runs the vertical step and
 acceleration clamp from [race.c](../decomp/src/race.c). It uses an aligned
 slot for the active car and a second height for the uniform post-finish
 reset. Linux publishes the returned packets under the active racer index.
-The [vertical replay](../port/tests/replay_vertical.py) checks 1,152 single
-steps and twelve 180-step sequences against Windows. Another 5,184 cases
+The [vertical replay](../port/tests/replay_vertical.py) matches 1,155 single
+steps and twelve 180-step sequences bit for bit at live x87 precision.
+The ride-height comparison uses the extended sum before storing it as
+binary64. At a ground height of `2^-55` and a stored Y of 5, the
+comparison detects a landing even though the stored ride height is also
+5. A recorded-input replay matches Y, vertical velocity, airborne flag
+and landing counter in 3,894 calls from a 60-second Canada Pursue run.
+Another 5,184 cases
 run the original publisher with zero, one or two slots free in a 200-slot
 pool. They check all three car heights, damage flags, speed, signal, sound
 volume and the first seven words of admitted wreck and water packets.
 Material 130 on raised terrain can set both flags. Rejection of a packet
 does not suppress damage or clear the car's speed.
+[Recorded Windows inputs](../build/live-session/vertical-contacts/windows/frames.ndjson)
+[Recorded-input comparison](../build/live-session/vertical-contacts/live-vertical-byte-compare.json)
+
+A local wreck discovered during a contact still completes the current
+horizontal and vertical integration. Later half-steps skip the wrecked
+driver. The contact sets the damage flag before asking the particle pool
+for a slot and preserves speed until the frame's vehicle update. At
+53.077 seconds in the synchronized Canada Pursue replay, racer index 3
+now settles at ground plus 5 with zero vertical speed on the triggering
+half-step. All racer positions stay within 0.0001 through the first
+elimination and results. The results camera and indexed frames still
+differ.
+[Native wreck and vertical trace](../build/live-session/vertical-contacts/native-vertical-candidate.log)
+[Pursue results replay](../build/live-session/vertical-contacts/pursue-results-final/comparison.json)
 
 The [awards replay](../port/tests/replay_awards.py) checks the shared
 finish-follow flag at offset 0x604, frame resets and the second HUD timer

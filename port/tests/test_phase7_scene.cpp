@@ -883,7 +883,18 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
         for (int n = 0; n < 5; ++n)
             check(!w.update_offroad(0));
         check(w.update_offroad(0) && !r.wrecked);
+        RaceParticle existing_wreck{};
+        existing_wreck.kind = RaceParticle::Kind::wreck;
+        existing_wreck.lifetime = 80;
+        s.particle_pool.fill(existing_wreck);
+        check(!w.begin_wreck(0) && r.wrecked);
+        s.particle_pool.fill({});
+        r.wrecked = false;
+
+        constexpr double previous_speed = 132;
+        r.speed_metric = previous_speed;
         check(w.begin_wreck(0) && r.wrecked);
+        check(r.speed_metric == previous_speed);
         auto wreck = s.particle_pool[0];
         check(wreck.kind == RaceParticle::Kind::wreck && wreck.lifetime == 80);
         // Exercise the whole pool on the real track before substituting the fixture mesh.

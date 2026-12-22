@@ -1,6 +1,5 @@
 """Compare vertical motion and ordinary landings with IGN_WIN.EXE."""
 import itertools
-import math
 import struct
 import subprocess
 
@@ -53,7 +52,7 @@ def damage(cpu, racer):
         cpu.mem_write(racer+0x354, bytes(8))
         cpu.mem_write(STACK, struct.pack('<II', STOP, index))
         cpu.reg_write(UC_X86_REG_ESP, STACK)
-        cpu.reg_write(UC_X86_REG_FPCW, 0x27f)
+        cpu.reg_write(UC_X86_REG_FPCW, 0x37f)
         cpu.reg_write(UC_X86_REG_FPTAG, 0xffff)
         cpu.emu_start(0x423aa0, STOP, count=30000)
         assert cpu.reg_read(UC_X86_REG_EIP) == STOP
@@ -88,7 +87,7 @@ def main():
     def step():
         cpu.mem_write(STACK, struct.pack('<II', STOP, 0))
         cpu.reg_write(UC_X86_REG_ESP, STACK)
-        cpu.reg_write(UC_X86_REG_FPCW, 0x27f)
+        cpu.reg_write(UC_X86_REG_FPCW, 0x37f)
         cpu.reg_write(UC_X86_REG_FPTAG, 0xffff)
         cpu.emu_start(0x423aa0, STOP, count=5000)
         assert cpu.reg_read(UC_X86_REG_EIP) == STOP
@@ -106,6 +105,16 @@ def main():
         cpu.mem_write(racer + 0x118, struct.pack('<3d', speed, ground, ground+slope))
         cpu.mem_write(racer + 0x270, struct.pack('<3i', air, 0, 0))
         step()
+    # The original compares the extended ride height with a stored Y.
+    # These floors round to the same binary64 ride height, but only the
+    # positive ground offset puts the car below it at live precision.
+    for ground in (-2.0**-55, 0., 2.0**-55):
+        inputs.append(f'1 5 -.2 {ground} {ground} 50 1 0')
+        cpu.mem_write(racer + 8, struct.pack('<d', 5.))
+        cpu.mem_write(racer + 0x20, struct.pack('<d', -.2))
+        cpu.mem_write(racer + 0x118, struct.pack('<3d', 50., ground, ground))
+        cpu.mem_write(racer + 0x270, struct.pack('<3i', 1, 0, 0))
+        step()
     for height, velocity in itertools.product([40, 240, 700], [-4, 0, 24, 90]):
         inputs.append(f'180 {height} {velocity} 0 0 80 1 0')
         cpu.mem_write(racer + 8, struct.pack('<d', height))
@@ -117,9 +126,9 @@ def main():
     lines = subprocess.check_output([ROOT / 'port/build-san/rd_dynamics_tests', '--vertical'],
                                     input='\n'.join(inputs), text=True).splitlines()
     for case, (ref, line) in enumerate(zip(refs, lines, strict=True)):
-        for expected, actual in zip(ref, map(float, line.split()), strict=True):
-            if not math.isclose(expected, actual, abs_tol=1e-12, rel_tol=1e-14):
-                raise AssertionError((case, ref, line))
+        expected = [float(value).hex() for value in ref]
+        actual = [float(value).hex() for value in line.split()]
+        assert actual == expected, (case, ref, line)
     print(f'Matched {len(lines)} Windows vertical motion and landing cases')
     damage(cpu, racer)
 

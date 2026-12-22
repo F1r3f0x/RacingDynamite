@@ -93,17 +93,13 @@ bool RaceWorldState::begin_wreck(std::size_t index, Kind kind) {
     wreck.lifetime = 80;
     const auto& rear = physics[index].rear_point;
     wreck.position = {i32(rear[0] * 1024), i32(r.pos_y * 1024), i32(rear[1] * 1024)};
-    if (!publish_particle(wreck)) return false;
     if (kind == Kind::tumble)
         r.rolling = true;
-    else {
-        if (kind == Kind::water)
-            r.submerged = true;
-        else
-            r.wrecked = true;
-        r.speed_metric = 0;
-    }
-    return true;
+    else if (kind == Kind::water)
+        r.submerged = true;
+    else
+        r.wrecked = true;
+    return publish_particle(wreck);
 }
 
 bool RaceWorldState::advance_wreck(gfx::LisaSystem& lisa, RaceParticle& wreck) {
