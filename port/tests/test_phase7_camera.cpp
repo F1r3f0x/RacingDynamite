@@ -543,7 +543,7 @@ int main(int argc, char** argv) {
         }
         return 0;
     }
-    if (argc == 2 && std::string_view(argv[1]) == "--hud-pixels") {
+    if (argc == 2 && (std::string_view(argv[1]) == "--hud-pixels" || std::string_view(argv[1]) == "--arrows")) {
         headless::FixedStepClock clock(16);
         headless::HeadlessInputSource input;
         headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
@@ -574,6 +574,39 @@ int main(int argc, char** argv) {
         auto& t = w.raster;
         check(w.timing.active && w.track.name == "CANADA" && t.view_count == 1 + split);
         check(w.settings.resolution_mode == mode && w.settings.screen_size == size);
+        if (std::string_view(argv[1]) == "--arrows") {
+            auto& pixels = ctx.primary_surface.pixels;
+            auto& lisa = ctx.lisa;
+            check(w.scene.arrows.size() == std::size_t(t.view_count));
+            for (int i = 0; i < t.view_count; ++i) {
+                auto& arrow = w.scene.arrows[i];
+                check(!arrow.runtime_state);
+                w.set_race_view(lisa.camera, i);
+                w.configure_viewport(lisa, i);
+                gfx::LisaRasterContext frame{pixels, t.viewports[i], t.table, t.shade, t.shade, t.transparency};
+                auto draw = [&](double timer) {
+                    std::fill(pixels.begin(), pixels.end(), 0);
+                    w.timing.countdown = timer;
+                    check(w.render_viewport(lisa, i, frame));
+                    for (const auto& d : w.scene.arrows) check(!d.runtime_state);
+                    return pixels;
+                };
+                const auto off = draw(-1);
+                const auto on = draw(64);
+                check(off != on && off == draw(72) && on == draw(80));
+                for (int y = 0; y < t.height; ++y)
+                    for (int x = 0; x < t.width; ++x)
+                        if (off[y*t.width+x] != on[y*t.width+x])
+                            check(x >= frame.clip.left && x <= frame.clip.right &&
+                                  y >= frame.clip.top && y <= frame.clip.bottom);
+                check(lisa.move_dynamic_object(arrow));
+                check(on == draw(-1));
+            }
+            double timer;
+            while (std::cin >> timer) std::cout << rd_viewport_arrow(timer) << '\n';
+            check(std::cin.eof());
+            return 0;
+        }
         // Render loaded meshes before the HUD. Keep the scene identical
         // on both sides so every differing pixel belongs to the overlay.
         const auto initial = w.scene.vehicles[0].body.position;

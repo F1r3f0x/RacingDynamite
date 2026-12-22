@@ -342,6 +342,18 @@ void RaceWorldState::configure_viewport(gfx::LisaSystem& lisa, std::size_t view)
         (timing.finish < 120 ? cameras[results.leader].region : 0);
 }
 
+bool RaceWorldState::render_viewport(gfx::LisaSystem& lisa, std::size_t view, const gfx::LisaRasterContext& frame) {
+    if (view >= scene.arrows.size()) return false;
+    auto& arrow = scene.arrows[view];
+    // Each starting-grid arrow belongs to just one pass, even when both
+    // cars are in view. Unlink on raster errors as well as successful draws.
+    if (rd_viewport_arrow(timing.countdown) && !arrow.runtime_state && !lisa.move_dynamic_object(arrow))
+        return false;
+    const bool drawn = lisa.render_scene(frame.clip) && lisa.execute_raster_commands(frame);
+    if (arrow.runtime_state && !lisa.remove_object_from_cell(arrow)) return false;
+    return drawn;
+}
+
 bool Engine::render_grid() {
     auto& w = ctx_.world;
     auto& lisa = ctx_.lisa;
@@ -366,7 +378,7 @@ bool Engine::render_grid() {
         w.configure_viewport(lisa, i);
         gfx::LisaRasterContext frame{pixels, clip, tables.table,
                                      tables.shade, tables.shade, tables.transparency};
-        if (!lisa.render_scene(frame.clip) || !lisa.execute_raster_commands(frame)) return false;
+        if (!w.render_viewport(lisa, i, frame)) return false;
         if ((!w.racers[i].has_quit_or_finished || w.timing.finish <= 120) && !draw_hud(i, frame))
             return false;
     }

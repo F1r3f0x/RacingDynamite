@@ -5,6 +5,13 @@ import sys
 
 def generate(source):
     text = source.read_text()
+    constants = '\n'.join('static ' + line for line in text.splitlines()
+                          if line.startswith('const double g_viewportBlink'))
+    # Both views use the same start-grid arrow cadence.
+    start = text.index('if (g_RaceTimer_P2 >= g_viewportBlinkBegin')
+    blink = text[start + 3:text.index(' {', start)]
+    if ' '.join(text.split()).count(' '.join(blink.split())) != 2:
+        raise ValueError('Primary and secondary arrow conditions differ')
     colors = next(line for line in text.splitlines() if line.startswith('int32_t g_viewportTrackBackground'))
     start = text.index('    if (g_CurrentTrackIndex == 5)')
     body = text[start:text.index('    racer0 =', start)]
@@ -26,6 +33,12 @@ def generate(source):
     divider = divider.replace('dst += g_gameWidth;', 'if (y + 1 < h) dst += g_gameWidth;')
     return f'''#include "viewport.h"
 static const {colors}
+{constants}
+
+int32_t rd_viewport_arrow(double g_RaceTimer_P2)
+{{
+    return {blink};
+}}
 
 int32_t rd_viewport_background(uint8_t *g_gameSurfaceBuffer, int32_t g_gameWidth, int32_t g_gameHeight,
                                const RdPlayerView views[2], int32_t split, int32_t orbit,

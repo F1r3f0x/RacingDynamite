@@ -274,6 +274,18 @@ The [board test](../port/tests/replay_boards.py) includes the border over
 the long localized bottom prompt. Attract-mode timing and the transition
 into a merged viewport still require separate comparison.
 
+### Starting grid arrows
+
+The [viewport adapter](../port/viewport_c.py) extracts the shared countdown
+condition from both Windows view passes. Each pass places its own arrow
+at the initial car position and removes it after rasterization, before the
+HUD and the other player's pass. [Arrow replay](../port/tests/replay_grid_arrows.py)
+checks the placement, rendering and removal sequence at 36 timer values
+in both solo and split mode. The Windows harness models Lisa's link flag.
+The Linux check uses live Canada assets and verifies visible changes,
+clipping, repeatability, cleanup and already-linked arrows in 36 views.
+These checks do not compare the arrow pixels to Windows.
+
 ### Race instruments
 
 The [HUD adapter](../port/hud_layout.py) reads the layout selector from
