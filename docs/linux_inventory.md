@@ -372,7 +372,7 @@ below separate from whole-function credit.
 | Phase | Player behavior | State | Portable code | Evidence and remaining check |
 |---|---|---|---|---|
 | 7 | Flags stay black until confirmation | Partial | menu/draw.cpp | pages checks a 160-tick wait and compares playback after immediate and delayed confirmation |
-| 7 | Movie decoding and menu scene playback | Partial | menu/intro.cpp, menu/backdrop.cpp | intro, backdrop. Compare the composed fade and audio timing |
+| 7 | Movie decoding and menu scene playback | Partial | menu/intro.cpp, menu/backdrop.cpp | intro, backdrop, menu_clock. Compare the composed fade and audio timing |
 | 7 | Enter, C, Enter changes either default name to PLC and Escape cancels | Verified | menu/controls.cpp | menu compares both names to the original input routine |
 | 7 | Key editor and device selection | Partial | menu/controls.cpp | menu compares reserved keys and cross-player conflicts. Verify labels and physical calibration |
 | 7 | Course locks and car availability | Partial | menu/settings.cpp, menu/controls.cpp | widgets, pages, models, race_start, awards, split_awards. All seven titles remain visible. Locked rows use font 4 and navigation skips them. Injected finishes cover tier changes and settings reload. sdl_courses checks the last accessible single race after six native launches |
@@ -538,9 +538,23 @@ and the prompt blink against the menu shade table over the current backdrop
 in columns 20–299 below row 67. It checks three Windows key results and
 exercises the idle threshold, wrap, dismissal and subsequent navigation
 in the Linux engine. The [intro replay](../port/tests/replay_intro.py)
-checks the silent dismissal after a skip. Timing at the exact transition
-frame, including the strict shade comparison at 1,080 and fractional steps
-left over at movie completion, still needs comparison with a full Windows tick.
+checks the silent dismissal after a skip.
+
+The [menu clock replay](../port/tests/replay_menu_clock.py) runs the
+Windows Menu_Tick with sampled deltas and stubbed device, decoder, palette
+and presentation calls. Across 1,406 ticks it compares all three timers,
+decode counts, redraw flags, palette pairs and blend factors. The simulation
+step that ends the movie also advances the idle clock. Later steps in the
+same tick keep advancing it, including the final fractional step.
+
+The replay checks 100 shading decisions in Menu_DrawPageFrame across all
+25 page IDs. At exactly 1,080 units the credit layer uses the current
+page's shade rectangle, which can be empty. Only after 1,080 does the
+credit rectangle apply, with the prompt visible for the first 500 ms of
+each 809 ms interval. Linux still draws the local session selector on
+page 19 outside credits. The Windows page has no visual table there.
+The replay checks the first language's bounds and leaves full frame
+composition and integrated audio timing open.
 
 The [records adapter](../port/menu_records.py) packs the 14 default entries
 from menu.c into the settings image. It draws the five rows after the page

@@ -612,6 +612,32 @@ int main(int argc, char** argv) {
         }
         return std::cin.eof() ? 0 : 1;
     }
+    if (argc == 2 && std::string_view(argv[1]) == "--menu-bounds") {
+        int page, now;
+        double timer;
+        while (std::cin >> page >> timer >> now) {
+            auto [l, t, r, b] = rd_menu_bounds(page, 0, timer, now);
+            std::cout << l << ' ' << t << ' ' << r << ' ' << b << '\n';
+        }
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--menu-clock") {
+        double intro, frame, idle, delta;
+        int page;
+        while (std::cin >> intro >> frame >> idle >> delta >> page) {
+            int decodes = 0, redraw = 0;
+            for (int i = 0; i <= int(delta); ++i) {
+                int flags = rd_menu_step(&intro, &frame, &idle, i == int(delta) ? delta-i : 1., page);
+                decodes += !!(flags & RD_MENU_DECODE);
+                redraw |= !!(flags & RD_MENU_REDRAW);
+            }
+            std::cout << std::setprecision(17) << intro << ' ' << frame << ' ' << idle << ' '
+                      << decodes << ' ' << redraw;
+            const auto fade = rd_menu_fade(intro);
+            std::cout << ' ' << fade.from << ' ' << fade.to << ' ' << fade.factor << '\n';
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--credits") {
         headless::FixedStepClock clock(16);
         headless::HeadlessInputSource source;
@@ -660,9 +686,8 @@ int main(int argc, char** argv) {
             if (step == 99) check(m.idle_time < 1080);
         }
         check(m.idle_time > 1080 && m.idle_time < 1091);
-        RdCredits card{};
-        check(rd_menu_credits(&card, m.idle_time, 0, 499) && card.bottom == 199);
-        check(rd_menu_credits(&card, m.idle_time, 0, 500) && card.bottom == 191);
+        check(rd_menu_bounds(23, 0, m.idle_time, 499).bottom == 199);
+        check(rd_menu_bounds(23, 0, m.idle_time, 500).bottom == 191);
         return 0;
     }
     if (argc == 3 && std::string_view(argv[1]) == "--intro-step") {

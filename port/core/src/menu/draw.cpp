@@ -170,11 +170,11 @@ bool Engine::draw_menu(double delta) {
     };
     const int lang = m.values[24][0];
     RdCredits credits{};
-    const bool idle = rd_menu_credits(&credits, m.idle_time, lang, i32(ctx_.platform.last_frame_time_ms));
+    const bool idle = rd_menu_credits(&credits, m.idle_time, lang);
     if (page != 24 && page != 7 && page != 8 && page != 21 && page != 14)
         blit(g.logo, 173, 57, 0, 75, 2);
     // Menu_DrawPageFrame uses half-open rectangles, including empty layer pixels.
-    int left = 0, top = 0, right = 319, bottom = 0;
+    auto [left, top, right, bottom] = rd_menu_bounds(page, lang, m.idle_time, i32(ctx_.platform.last_frame_time_ms));
     const auto& settings = m.saved_settings();
     if (idle) {
         if (credits.sprite)
@@ -234,8 +234,6 @@ bool Engine::draw_menu(double delta) {
         }
         RdWidgetLayer widgets{};
         if (!rd_menu_widgets(&input, &widgets)) return false;
-        top = surface.height / 2 + widgets.first_y - 4;
-        bottom = top + widgets.rows * 19 + 5;
         for (int i = 0; i < widgets.count; ++i) {
             const auto& line = widgets.captions[i];
             int width = ctx_.fonts.get_text_width(line.panel_text, ctx_.fonts.system_fonts[line.panel_font]);
@@ -260,11 +258,7 @@ bool Engine::draw_menu(double delta) {
         for (const auto& line : captions)
             if (ctx_.fonts.draw_text(ctx_.sprites, renderer, line.text, line.id, line.x, line.y) != 1)
                 return false;
-        if (idle) {
-            left = 10;
-            top = 68;
-            bottom = credits.bottom;
-        } else if (page == 21) {
+        if (!idle && page == 21) {
             const auto& scores = settings.track_records[m.values[21][0]][m.values[21][1]];
             RdRecordLayer records{};
             static_assert(sizeof(scores.names) == 20);
@@ -280,26 +274,16 @@ bool Engine::draw_menu(double delta) {
                 }
             }
             font.alignment = 0;
-            left = 8;
-            top = 0;
-            bottom = 180;
-        } else if (page == 14) {
-            left = 10;
-            bottom = 199;
-        } else if (page <= 2) {
-            top = 64;
-            bottom = 159;
-        } else if (page <= 6) {
-            top = 65;
-            right = 320;
-            bottom = page <= 4 ? 168 : 188;
-        } else if (page == 19) {
+        } else if (!idle && page == 19) {
+            // The local session selector has no Windows visual table.
+            right = 319;
             top = captions.front().y - 4;
             bottom = top + int(captions.size()) * 19 + 5;
         }
-        if (top < 0 || bottom > 200 || bottom <= top) return false;
-        Race_ShadeBlit(layer.data(), left, top, right, bottom, pixels.data(), left, top,
-                       g.shade.data(), 320, 320);
+        if (top < 0 || bottom > 200 || bottom < top) return false;
+        if (bottom > top)
+            Race_ShadeBlit(layer.data(), left, top, right, bottom, pixels.data(), left, top,
+                           g.shade.data(), 320, 320);
     }
     if (!idle && page == 15) {
         constexpr int order[] = {1, 2, 3, 6, 4, 0, 5};

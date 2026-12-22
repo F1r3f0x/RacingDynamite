@@ -1,5 +1,5 @@
 #include <algorithm>
-#include <cmath>
+#include <rd/core/gfx/menu_widgets.h>
 #include <rd/core/engine.hpp>
 #include <rd/core/formats/palette_lut.hpp>
 
@@ -7,7 +7,6 @@ namespace rd {
 // Menu_Tick takes whole 36 Hz steps followed by the fractional remainder.
 bool Engine::update_intro(double delta) {
     constexpr const char* clips[] = {"IGN1", "IGN2", "IGN3_0", "IGN3_1", "IGN3_2", "IGN3_3"};
-    constexpr double interval = 2.393103448275862;
     auto& v = ctx_.intro;
     auto& screen = ctx_.primary_surface;
     auto& fs = ctx_.services.vfs;
@@ -53,11 +52,8 @@ bool Engine::update_intro(double delta) {
     }
     for (int i = 0; !skipped && i <= int(delta); ++i) {
         const double step = i == int(delta) ? delta - i : 1.;
-        t += step;
-        if (t <= 28.8 || t >= 1278.) continue;
-        v.accumulator += step;
-        if (v.accumulator >= interval) {
-            v.accumulator = std::fmod(v.accumulator, interval);
+        if (rd_menu_step(&t, &v.accumulator, &ctx_.menu.idle_time, step, ctx_.menu.active_page)
+            & RD_MENU_DECODE) {
             int more = v.decoder.decode_next_frame(screen.pixels);
             if (more < 0) return fail(clips[v.clip]);
             ++v.frame;
@@ -69,13 +65,13 @@ bool Engine::update_intro(double delta) {
                 t = 1278.;
         }
     }
-    if (t < 28.8)
-        screen.palette = formats::blend_palette({}, white, int(t * 9.375));
-    else if (t < 57.6)
-        screen.palette = formats::blend_palette(white, v.decoder.palette(), int((t - 28.8) * 9.375));
-    else if (t >= 1249.2 && t < 1278.)
-        screen.palette = formats::blend_palette(v.decoder.palette(), white, int((t - 1249.2) * 9.375));
-    if (skipped || t >= 1335.6) {
+    const auto fade = rd_menu_fade(t);
+    if (fade.from != RD_FADE_NONE) {
+        const hal::Palette256 black{};
+        const hal::Palette256* palettes[] = {nullptr, &black, &white, &v.decoder.palette(), &v.menu_palette};
+        screen.palette = formats::blend_palette(*palettes[fade.from], *palettes[fade.to], fade.factor);
+    }
+    if (skipped || !t) {
         for (auto& handle : v.voices) {
             if (handle) ctx_.mixer.stop(handle);
             handle = 0;
@@ -83,15 +79,10 @@ bool Engine::update_intro(double delta) {
         silence_output();
         ctx_.menu_samples.erase(0, 0, 3);
     }
-    if (t >= 1306.8) {
-        if (t < 1335.6)
-            screen.palette = formats::blend_palette(white, v.menu_palette, int((t - 1306.8) * 9.375));
-        if (t >= 1335.6) {
-            screen.palette = v.menu_palette;
-            std::ranges::fill(screen.pixels, 0);
-            ctx_.menu.idle_time = 1079.9;
-            v = {};
-        }
+    if (!t) {
+        screen.palette = v.menu_palette;
+        std::ranges::fill(screen.pixels, 0);
+        v = {};
     }
     return true;
 }

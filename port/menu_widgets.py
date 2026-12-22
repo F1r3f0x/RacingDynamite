@@ -1,10 +1,11 @@
 """Bind the reconstructed menu widget walk to native localized visual tables."""
 from pathlib import Path
+from textwrap import dedent, indent
 import re
 import sys
 
 FUNCTIONS = ('Menu_DrawPageWidgets', 'Menu_DrawWidgetElement', 'Menu_DrawPageBackground',
-             'Menu_InitConfiguration')
+             'Menu_InitConfiguration', 'Menu_Tick', 'Menu_DrawPageFrame')
 PAGES = {0: 'confirmation', 7: 'first_key', 8: 'second_key', 9: 'game_option',
          10: 'graphics_option', 11: 'sound_option', 12: 'first_player', 13: 'second_player',
          15: 'track', 18: 'race_mode', 20: 'multiplayer', 21: 'best_time', 22: 'settings', 23: 'main'}
@@ -121,6 +122,7 @@ typedef struct {
 typedef struct { const WidgetRow *rows; int32_t count; } WidgetPage;
 '''
     yield from tables(text)
+    yield bounds(text)
     # The Linux renderer queues the captions and draws them after the panel
     # layer. All these page records have null picture pointers. Flags and
     # vehicle previews are handled separately by Menu_DrawPageFrame.
@@ -213,6 +215,32 @@ static void element(Target *target, const MenuWidgetVisual *visual) {
 ''' + walk + '\n}'
 
 
+def bounds(source):
+    # Resolve the frame routine's page pointers to the corresponding page IDs.
+    ids = dict(re.findall(r'g_menuItemPointers\[(\d+)\] = .*?first.pages\[(\d+)\];', source))
+    assert len(ids) == 25
+    start = source.index('    if (g_menuTimer598.value > g_menuFrameTimers.credit_time)')
+    end = source.index('    current = (volatile FramePage', start)
+    rects = source[start:end].replace('g_menuTimer598.value', 'timer').replace('g_menuFrameTimers.credit_time',
+                                                                              'g_menuTickCoefficients[8]')
+    rects = re.sub(r'        resolution = .*?width;\n', '', rects, flags=re.S)
+    rects = rects.replace('    page = g_menuPageRuntime.saved_current_page;\n', '')
+    rects = re.sub(r'\(uint32_t\)\(uintptr_t\)g_menuItemPointers\[(\d+)\]', lambda m: ids[m[1]], rects)
+    rects = re.sub('goto frame_(shade_call|load_shade);', 'goto done;', rects)
+    return '''RdMenuBounds rd_menu_bounds(int page, int lang, double timer, int32_t g_nativeLastFrameTime) {
+    int left, top, right, bottom, remainder;
+    const WidgetPage *data = &pages[lang][page];
+''' + rects + '''
+    if (!data->count) return (RdMenuBounds){0};
+    left = 0;
+    top = 100 + data->rows[0].visuals->y - 4;
+    right = 319;
+    bottom = top + data->count * 19 + 5;
+done:
+    return (RdMenuBounds){left, top, right, bottom};
+}'''
+
+
 def credits(source):
     start = source.index('volatile MenuTextBacking g_menuTextResources = {{')
     resources = source[source.index('{{', start)+1:source.index('}};', start)+1]
@@ -223,23 +251,69 @@ def credits(source):
 } resources = ''' + resources + ';'
     start = source.index('const double g_menuTickCoefficients[21] =')
     yield 'static ' + source[start:source.index('};', start)+2]
-    start = source.index('double t = g_menuTimer598.value +')
-    step = source[start:source.index('                    if (!Menu_LtOrUnord(g_menuTimer598', start)]
-    step = step.replace('g_menuTimer598.value', 'timer').replace('g_menuStepDeltaTime.value', 'step')
-    step = step.replace('!Menu_LtOrUnord(t, c[7])', 't >= c[7]')
+    # Extract the timer math on both sides of the platform audio and video
+    # calls. The engine consumes the decode request before the following step.
+    def timer_block(first, last):
+        start = source.index(first, source.index('int32_t Menu_Tick(void)'))
+        block = source[source.rindex('\n', 0, start)+1:source.index(last, start)]
+        for original, local in [('g_menuTimer850.value', '(*intro)'), ('g_menuTimer560.value', '(*frame)'),
+                                ('g_menuTimer598.value', '(*idle)'), ('g_menuStepDeltaTime.value', 'step'),
+                                ('g_menuPageRedrawRequired = 1;', 'flags |= RD_MENU_REDRAW;')]:
+            block = block.replace(original, local)
+        return indent(dedent(block.rstrip()), '        ')
+
+    intro = timer_block('double t = g_menuTimer850.value +', 'Menu_UpdateAudio();')
+    idle = timer_block('double t = g_menuTimer598.value +', '\n                }')
+    start = source.index('        if (!Menu_LtOrUnord(g_menuTimer850.value, c[1])', source.index('int32_t Menu_Tick(void)'))
+    fade = source[start:source.index(' else if (g_menuStartupTables.resources.flag_47dc48', start)]
+    for token, replacement in [('g_menuTimer850.value', '(long double)elapsed'),
+                               ('g_menuPaletteBufferPrimary', 'RD_FADE_WHITE'),
+                               ('g_menuCdpStream.palette', 'RD_FADE_MOVIE'),
+                               ('g_menuActivePalette', 'RD_FADE_MENU'),
+                               ('g_menuPaletteData', 'RD_FADE_BLACK')]:
+        fade = fade.replace(token, replacement)
+    fade = re.sub(r'Color_BlendPalette\((.*?), g_menuPaletteBufferSecondary,\s+(.*)\);\s*Gfx_SetPaletteNative\(g_menuPaletteBufferSecondary\);',
+                  r'return (RdMenuFade){\1, \2};', fade)
+    assert fade.count('return (RdMenuFade)') == 4
     yield '''
 const char *rd_menu_message(int language, int index) {
     return resources.messages[language][index];
 }
 
-double rd_menu_idle(double timer, double delta, int page) {
+#define Menu_LtOrUnord(a, b) (!((a) >= (b)))
+#define Menu_LeOrUnord(a, b) (!((a) > (b)))
+int rd_menu_step(double *intro, double *frame, double *idle, double step, int page) {
     const double *c = g_menuTickCoefficients;
-    if (page == 24 || page == 14) return timer;
-    while (delta > 0) {
-        double step = delta > 1.0 ? 1.0 : delta;
-        delta -= step;
-        ''' + step.strip().replace('                    ', '        ') + '''
+    int flags = 0;
+    if (*intro != 0) {
+''' + intro + '''
+                flags |= RD_MENU_DECODE;
+            }
+        }
+        if (*intro >= c[5]) {
+            *intro = 0;
+            *idle = c[6];
+        }
     }
+    if (*intro == 0 && page != 24 && page != 14) {
+''' + idle + '''
+    }
+    return flags;
+}
+RdMenuFade rd_menu_fade(double elapsed) {
+    const double *c = g_menuTickCoefficients;
+    if (elapsed != 0) {
+''' + fade + '''
+    }
+    return (RdMenuFade){0};
+}
+#undef Menu_LtOrUnord
+#undef Menu_LeOrUnord
+
+double rd_menu_idle(double timer, double delta, int page) {
+    double intro = 0, frame = 0;
+    for (int i = 0; i <= (int)delta; ++i)
+        rd_menu_step(&intro, &frame, &timer, i == (int)delta ? delta - i : 1.0, page);
     return timer;
 }
 
@@ -249,7 +323,7 @@ int rd_menu_wake(double *timer) {
     return active;
 }
 
-int rd_menu_credits(RdCredits *out, double timer, int language, int32_t now) {
+int rd_menu_credits(RdCredits *out, double timer, int language) {
     if (timer < g_menuTickCoefficients[8]) return 0;
     int credit = (int)(timer - g_menuTickCoefficients[8]) / 168;
     // The redraw condition stops after card 15 until the timer wraps.
@@ -263,7 +337,6 @@ int rd_menu_credits(RdCredits *out, double timer, int language, int32_t now) {
         out->names[index] = title >= 0 ? resources.credit_names[title] : NULL;
     }
     out->prompt = resources.messages[language][1];
-    out->bottom = now % 809 < 500 ? 199 : 191;
     return 1;
 }
 '''

@@ -6,12 +6,19 @@ extern "C" {
 #endif
 typedef struct {
     const char *heading, *names[3], *prompt;
-    int sprite, bottom;
+    int sprite;
 } RdCredits;
 
 const char *rd_menu_message(int language, int index);
+enum { RD_FADE_NONE, RD_FADE_BLACK, RD_FADE_WHITE, RD_FADE_MOVIE, RD_FADE_MENU };
+typedef struct { int from, to, factor; } RdMenuFade;
+RdMenuFade rd_menu_fade(double elapsed);
+enum { RD_MENU_DECODE = 1, RD_MENU_REDRAW = 2 };
+int rd_menu_step(double *intro, double *frame, double *idle, double step, int page);
 double rd_menu_idle(double timer, double delta, int page);
-int rd_menu_credits(RdCredits *out, double timer, int language, int32_t now);
+int rd_menu_credits(RdCredits *out, double timer, int language);
+typedef struct { int left, top, right, bottom; } RdMenuBounds;
+RdMenuBounds rd_menu_bounds(int page, int lang, double timer, int32_t now);
 int rd_menu_wake(double *timer);
 
 typedef struct RdWidgetPage {
