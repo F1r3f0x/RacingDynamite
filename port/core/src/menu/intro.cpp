@@ -24,10 +24,8 @@ bool Engine::update_intro(double delta, double control_delta) {
     };
     if (!v.elapsed) {
         v.requested = false;
-        if (!present_menu_loading() || !open()) return false;
-        std::vector<u8> col;
-        constexpr auto path = "BALTAZAR/DATA/MENU.COL";
-        if (!fs->read_file(path, col) || !formats::load_col_palette(col, v.menu_palette)) return fail(path);
+        if (!prepare_menu() || !present_menu_loading() || !open()) return false;
+        v.menu_palette = ctx_.menu_graphics.palette;
         v.elapsed = .01;
         std::ranges::fill(screen.pixels, 0);
         if (auto* video = ctx_.services.video)
@@ -50,8 +48,11 @@ bool Engine::update_intro(double delta, double control_delta) {
             if (!more && v.clip < 5) {
                 ++v.clip;
                 if (!open()) return false;
-            } else if (!more)
+            } else if (!more) {
+                // The page callback replaces this last decoded image in the same tick.
+                for (auto pixel : screen.pixels) v.final_frame_hash = v.final_frame_hash * 31 + pixel;
                 t = 1278.;
+            }
         }
         update_menu_music(1, false);
     }

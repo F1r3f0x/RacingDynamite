@@ -1,6 +1,6 @@
 #include <rd/core/gfx/menu_script.h>
 #include <algorithm>
-#include <cmath>
+#include <rd/core/gfx/menu_widgets.h>
 #include <rd/core/gfx/menu_backdrop.hpp>
 
 namespace rd::gfx {
@@ -122,11 +122,7 @@ bool MenuBackdrop::decode(Frame frame) {
 
 bool MenuBackdrop::advance(double delta, std::span<const u8> lookup) {
     if (sequences_.empty()) return false;
-    phase_ += delta;
-    constexpr double interval = 36. / 17.;
-    if (phase_ < interval) return true;
-    // Windows advances at most once per display update, retaining the fraction.
-    phase_ = std::fmod(phase_, interval);
+    if (!rd_menu_advance_script(&phase_, delta)) return true;
     const auto& s = sequences_[sequence_];
     const auto frame = rd_script_next(s.start_frame, s.frame_count, i32(sequences_.size()),
                                       &sequence_, &offset_);

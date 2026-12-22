@@ -757,6 +757,7 @@ struct MenuIntro {
     bool requested = false, started = false;
     f64 elapsed = 0, accumulator = 0;
     int clip = 0, frame = 0;
+    u32 final_frame_hash = 0;
     std::vector<u8> bytes;
     formats::CdpDecoder decoder;
     hal::Palette256 menu_palette{};

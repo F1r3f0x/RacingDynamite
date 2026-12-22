@@ -25,6 +25,7 @@ using namespace rd;
 
 namespace rd::gfx {
 struct MenuBackdropTrace {
+    static double phase(const MenuBackdrop& backdrop) { return backdrop.phase_; }
     static void word(u32 value) {
         std::cout.write(reinterpret_cast<const char*>(&value), 4);
     }
@@ -1405,7 +1406,9 @@ int main(int argc, char** argv) {
         check(rd_menu_bounds(23, 0, m.idle_time, 500).bottom == 191);
         return 0;
     }
-    if (argc == 3 && (std::string_view(argv[1]) == "--intro-step" ||
+    if (argc == 3 && (std::string_view(argv[1]) == "--intro-return" ||
+                      std::string_view(argv[1]) == "--intro-skip" ||
+                      std::string_view(argv[1]) == "--intro-step" ||
                       std::string_view(argv[1]) == "--intro-palettes")) {
         headless::FixedStepClock clock(std::stoi(argv[2]));
         headless::HeadlessInputSource source;
@@ -1423,11 +1426,31 @@ int main(int argc, char** argv) {
         source.push_key({28, true});
         check(game.tick() && ctx.intro.elapsed > 0);
         source.push_key({28, false});
+        const bool skip = std::string_view(argv[1]) == "--intro-skip";
+        const bool frames = skip || std::string_view(argv[1]) == "--intro-return";
+        int tick = 0;
         while (ctx.intro.elapsed) {
+            ++tick;
+            if (skip && tick == 7) source.push_key({30, true});
+            if (skip && tick == 8) source.push_key({30, false});
             const bool was_started = ctx.intro.started;
             clock.advance();
             check(game.tick());
-            if (palettes) {
+            if (frames) {
+                if (!ctx.intro.elapsed) break;
+                const auto& g = ctx.menu_graphics;
+                if (ctx.intro.elapsed < 1278.) {
+                    check(!g.backdrop);
+                    continue;
+                }
+                check(g.backdrop && ctx.menu.active_page == 23);
+                gfx::MenuBackdropTrace::word(tick);
+                const double info[] = {ctx.intro.elapsed, gfx::MenuBackdropTrace::phase(*g.backdrop)};
+                std::cout.write(reinterpret_cast<const char*>(info), sizeof(info));
+                gfx::MenuBackdropTrace::bytes(ctx.menu.export_settings());
+                gfx::MenuBackdropTrace::bytes(g.backdrop->pixels());
+                gfx::MenuBackdropTrace::bytes(ctx.primary_surface.pixels);
+            } else if (palettes) {
                 if (!was_started && ctx.intro.started)
                     check(std::ranges::all_of(ctx.primary_surface.pixels, [](u8 pixel) { return pixel == 0; }));
                 if (ctx.intro.started) {

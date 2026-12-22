@@ -615,7 +615,7 @@ bool Engine::tick() {
                 menu.pending_track_right = true;
             rd_menu_poll_audio(&menu_io_);
             if (ctx_.services.vfs) {
-                if (!ctx_.intro.elapsed && !draw_menu(frame_delta)) return false;
+                if (!draw_menu(frame_delta)) return false;
                 if (ctx_.world.loading.top.empty()) return flip_menu();
             }
         }

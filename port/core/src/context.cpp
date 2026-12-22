@@ -106,6 +106,7 @@ std::string EngineContext::to_trace_json(u64 tick, std::string_view site, u64 el
         for (auto c : primary_surface.palette)
             palette = ((palette * 31 + c.r) * 31 + c.g) * 31 + c.b;
         os << ",\"intro\":{\"clip\":" << intro.clip << ",\"frame\":" << intro.frame
+           << ",\"final_frame_hash\":" << intro.final_frame_hash
            << ",\"pixels\":" << pixels << ",\"palette\":" << palette << '}';
     }
     if (world.track.index >= 0) {

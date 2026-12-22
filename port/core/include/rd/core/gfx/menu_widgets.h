@@ -34,6 +34,10 @@ typedef struct {
     int32_t x, y, transformed;
     float scale, angle;
 } RdMenuSprite;
+enum { RD_MENU_BLACK = 1, RD_MENU_BACKDROP = 2, RD_MENU_LOGO = 4, RD_MENU_CORNERS = 8 };
+int rd_menu_layers(int page, double intro);
+int rd_menu_advance_script(double *stored, double delta);
+void rd_menu_flags(RdMenuSprite out[4], const uint32_t flags[12], int language);
 RdMenuSprite rd_menu_sprite(uint32_t handle, int32_t x, int32_t y);
 RdMenuSprite rd_menu_transform(uint32_t handle, int32_t x, int32_t y, float scale, float angle_radians);
 RdMenuSprite rd_menu_preview_sprite(uint32_t handle, int track, int32_t timer);

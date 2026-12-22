@@ -2663,7 +2663,26 @@ Verification covers separate input and output buffers with the stock table.
 Linux reads unaligned little-endian words explicitly, bounds pixel writes and
 closes truncated streams. Windows pointer aliasing, changes to the dispatch
 table at runtime and out-of-bounds memory effects are outside this comparison.
-The intro fades, sound timing and moving menu background are separate checks.
+The final CDP image is decoded and replaced in the same tick. The trace
+records that image in `final_frame_hash` and the displayed image in `pixels`.
+
+## Return from the intro to the menu
+
+The [menu adapter](../port/menu_widgets.py) uses Menu_DrawPageFrame's C
+script clock, logo exclusions and language flag loop. The language page
+stays black behind the flags. At intro time 1278 the script begins advancing
+under the current palette. At 1306.8 the logo and corners appear. Passing
+the empty panel through MENU.TAB still changes some background colors.
+Ordinary captions resume when the intro timer clears.
+
+The [return replay](../port/tests/replay_intro_return.py) compares 342
+complete frames at 16, 33, 100 and 300 ms intervals, both after natural
+playback and after a key skip. It invokes the Windows script renderer from
+the Windows page callback, comparing the script remainder, background
+and displayed image separately. The page replay takes the live elapsed
+time as input. The palette replay below checks the clock independently.
+Menu_Tick and both page routines remain partial. This comparison covers
+the return to the main menu and excludes switching pages during the fade.
 
 ## Color tables and intro fades
 

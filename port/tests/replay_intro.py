@@ -77,7 +77,8 @@ def main(folder):
     assert len(frames) == 523 and frames[0]['intro']['palette'] == 0
     for n, (clip, index, pixels, palette) in enumerate(reference(), 1):
         row = frames[n]
-        assert row['intro']['pixels'] == pixels, (clip, index, row['tick'])
+        key = 'final_frame_hash' if n == 522 else 'pixels'
+        assert row['intro'][key] == pixels, (clip, index, row['tick'])
         if index >= 2 and 100 <= row['tick'] < 2168:
             assert row['intro']['palette'] == palette, (clip, index)
     assert n == 522 and frames[n]['tick'] == 2218

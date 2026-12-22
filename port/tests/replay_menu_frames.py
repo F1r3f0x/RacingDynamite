@@ -11,7 +11,7 @@ FRAME, LAYER, BG, SHADE = 0x9c0000, 0x9d0000, 0x9e0000, 0x9f0000
 ART = DATA / 'BALTAZAR/DATA'
 
 
-def reference(cars=None):
+def reference(cars=None, script=None):
     cpu, write, live = sprite_machine(styles(), mini=True)
     cpu.reg_write(UC_X86_REG_FPCW, 0x37f)
     cpu.reg_write(UC_X86_REG_FPTAG, 0xffff)
@@ -69,9 +69,21 @@ def reference(cars=None):
 
     if cars:
         cars.install(cpu, sprite, write)
+    if script:
+        from unicorn import UC_HOOK_CODE
+
+        # The previous language screen left the sprite target and lookup
+        # configured. During playback the background routine returns early.
+        run(cpu, 0x456cc0, FRAME, 320, 320, 200, 8)
+        write(0x63f2d8, SHADE)
+
+        def advance(cpu, *_):
+            cpu.mem_write(BG, script())
+
+        cpu.hook_add(UC_HOOK_CODE, advance, begin=0x40c740, end=0x40c740)
     previous = None
 
-    def render(lang, page, selected, variant, timer, now, profile, background):
+    def render(lang, page, selected, variant, timer, now, profile, background, *, intro=0., delta=0.):
         addr = [ROOTS[lang] - (24-i)*24 for i in range(25)]
         addr[24] = ROOTS[0]
         write(0x4be768, *(addr[i] for i in slots))
@@ -112,10 +124,15 @@ def reference(cars=None):
             write(0x4be728, 1)
         if page in (16, 17):
             cars.prepare(addr, struct.unpack_from("<i", profile, 64 + 4*(17-page))[0], variant)
+        if script:
+            cpu.mem_write(0x4be850, struct.pack('<d', intro))
+            cpu.mem_write(0x4beb40, struct.pack('<d', delta))
         cpu.mem_write(BG, background)
         run(cpu, 0x409fb0)
         run(cpu, 0x4010f0)
         assert not live
+        if script:
+            return cpu.mem_read(FRAME, 64000), struct.unpack('<d', cpu.mem_read(0x4bf570, 8))[0]
         return cpu.mem_read(FRAME, 64000)
     return render
 

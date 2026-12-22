@@ -181,16 +181,19 @@ bool Engine::present_menu_loading() {
 }
 
 bool Engine::draw_menu(double delta) {
+    auto& m = ctx_.menu;
+    const auto page = m.active_page;
+    const auto intro = ctx_.intro.elapsed;
+    const auto layers = rd_menu_layers(page, intro);
+    if (!layers) return true;
     auto& g = ctx_.menu_graphics;
     if (!prepare_menu()) return false;
-    auto& m = ctx_.menu;
     m.prepare_names();
-    auto page = m.active_page;
     rd_menu_update_audio(&menu_io_);
     auto& surface = ctx_.primary_surface;
-    surface.palette = g.palette;
+    if (!intro) surface.palette = g.palette;
     auto& pixels = surface.pixels;
-    if (page == 24) {
+    if (layers & RD_MENU_BLACK) {
         std::ranges::fill(pixels, 0);
     } else {
         if (!prepare_menu_scene()) return false;
@@ -204,6 +207,23 @@ bool Engine::draw_menu(double delta) {
         return false;
     // Page sprites and captions drawn directly onto the frame use MENU.TAB.
     renderer.set_render_lookup(g.shade.data());
+    if (layers & RD_MENU_LOGO) dispatch(ctx_, rd_menu_sprite(g.logo, 75, 2));
+    const int lang = m.values[24][0];
+    auto [left, top, right, bottom] = rd_menu_bounds(page, lang, m.idle_time, i32(ctx_.platform.last_frame_time_ms));
+    if (intro) {
+        rd_menu_update_audio(&menu_io_);
+        if (layers & RD_MENU_CORNERS) {
+            // Menu_DrawPageBackground clears the layer until the fade ends.
+            // Even a zero source index remaps some backdrop colors in MENU.TAB.
+            std::ranges::fill(g.panel_layer, 0);
+            if (bottom > top)
+                Race_ShadeBlit(g.panel_layer.data(), left, top, right, bottom, pixels.data(), left, top,
+                               g.shade.data(), 320, 320);
+            if (!draw_screen_corners(g.shade)) return false;
+        }
+        ctx_.world.load_error.clear();
+        return true;
+    }
     auto preview = [&](int slot) {
         const bool track = page == 15;
         const auto art = rd_menu_image(track, slot);
@@ -250,13 +270,8 @@ bool Engine::draw_menu(double delta) {
         captions.push_back({x, y, id, std::string(text)});
         return true;
     };
-    const int lang = m.values[24][0];
     RdCredits credits{};
     const bool idle = rd_menu_credits(&credits, m.idle_time, lang);
-    if (page != 24 && page != 7 && page != 8 && page != 21 && page != 14)
-        dispatch(ctx_, rd_menu_sprite(g.logo, 75, 2));
-    // Menu_DrawPageFrame uses half-open rectangles, including empty layer pixels.
-    auto [left, top, right, bottom] = rd_menu_bounds(page, lang, m.idle_time, i32(ctx_.platform.last_frame_time_ms));
     const auto& settings = m.saved_settings();
     if (idle) {
         if (credits.sprite)
@@ -272,11 +287,9 @@ bool Engine::draw_menu(double delta) {
         int id = ctx_.fonts.system_fonts[6];
         captions.push_back({160 - ctx_.fonts.get_text_width(credits.prompt, id)/2, 191, id, credits.prompt});
     } else if (page == 24) {
-        int x = 26;
-        for (int i : {0, 2, 3, 4}) {
-            dispatch(ctx_, rd_menu_sprite(g.flags[i + (i == lang ? 6 : 0)], x, 74));
-            x += 69;
-        }
+        RdMenuSprite flags[4];
+        rd_menu_flags(flags, g.flags.data(), lang);
+        for (const auto& flag : flags) dispatch(ctx_, flag);
         if (!draw(-1, 191, 6, "SELECT YOUR LANGUAGE")) return false;
     } else if (page == 16 || page == 17) {
         if (!preview(m.car_map.at(m.motion.car ? m.preview_slot : m.values[page][0]))) return false;
@@ -414,7 +427,7 @@ bool Engine::draw_menu(double delta) {
             return false;
     }
     rd_menu_update_audio(&menu_io_);
-    if (page != 24 && !draw_screen_corners(g.shade)) return false;
+    if ((layers & RD_MENU_CORNERS) && !draw_screen_corners(g.shade)) return false;
     if (m.opening_timer) rd_menu_update_audio(&menu_io_);
     if (m.opening_timer && !gfx::draw_wave(pixels, 320, 200, g.shade, gfx::Wave::menu,
                                            rd_menu_opening_progress(m.opening_timer)))

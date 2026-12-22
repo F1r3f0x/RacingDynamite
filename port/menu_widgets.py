@@ -304,6 +304,7 @@ typedef struct { const WidgetRow *rows; int32_t count; } WidgetPage;
 '''
     yield from tables(text)
     yield bounds(text)
+    yield frame_layers(text)
     # The Linux renderer queues the captions and draws them after the panel
     # layer. All these page records have null picture pointers. Flags and
     # vehicle previews are handled separately by Menu_DrawPageFrame.
@@ -443,6 +444,43 @@ static RdMenuSprite request(uint32_t handle, const Point2D *pos, const GfxSprite
                             'return rd_menu_sprite(handle,')
         yield indent(dedent(code), '        ')
         yield '    } else {' if 'Track' in timer else '    }\n}'
+
+
+def frame_layers(source):
+    frame = source[source.index('void Menu_DrawPageFrame(void)\n{'):]
+    timers = source.split('const MenuFrameTimers g_menuFrameTimers = {')[1].split('};')[0]
+    preview = timers.split(',')[2].strip()
+    a = frame.index('            phase = (long double)g_menuPreviewPhase.value')
+    phase = frame[a:frame.index('            source =', a)]
+    phase = phase.replace('g_menuPreviewPhase.value', '*stored').replace('Menu_RenderScriptPlayerFrame();', 'return 1;')
+    ids = dict(re.findall(r'g_menuItemPointers\[(\d+)\] = .*?first.pages\[(\d+)\];', source))
+    a = frame.index('    if ((uint32_t)(uintptr_t)g_menuItemPointers[21] != page')
+    logo = frame[a:frame.index('        high =', a)]
+    logo = re.sub(r'\(uint32_t\)\(uintptr_t\)g_menuItemPointers\[(\d+)\]', lambda m: ids[m[1]], logo)
+    border = frame.split('frame_border:')[1].split('g_menuTimer850.value >= ')[1].split(')')[0]
+    a = frame.index('            for (index = 0; index < 5; index++)', frame.index('frame_shade_done:'))
+    flags = frame[a:frame.index('            font =', a)]
+    flags = flags.replace('g_menuFlagHandles[index]', 'flags[index + (index == language ? 6 : 0)]')
+    flags = flags.replace('Menu_DrawSprite((GfxSpriteHandle *)(uintptr_t)handle,', 'out[value] = rd_menu_sprite(handle,')
+    return '''int rd_menu_advance_script(double *stored, double g_menuDeltaTime) {
+    long double phase;
+''' + indent(dedent(phase), '    ') + '''
+    return 0;
+}
+int rd_menu_layers(int page, double intro) {
+    if (intro != 0 && intro < ''' + preview + ''') return 0;
+    int layers = page == ''' + ids['21'] + ''' ? RD_MENU_BLACK : RD_MENU_BACKDROP;
+    if (intro != 0 && intro < ''' + border + ''') return layers;
+''' + logo + '''        layers |= RD_MENU_LOGO;
+    }
+    if (page != ''' + ids['21'] + ''') layers |= RD_MENU_CORNERS;
+    return layers;
+}
+void rd_menu_flags(RdMenuSprite out[4], const uint32_t flags[12], int language) {
+    int index, value;
+    uint32_t handle;
+''' + indent(dedent(flags), '    ') + '''
+}'''
 
 
 def bounds(source):
