@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
 from port_smoke import START_DRIVE_MS, display, start_acceleration
 from port_memscan import UnixSocketMemBackend
-from x11_test_keys import clear_num_lock, tap_key
+from x11_test_keys import clear_num_lock, held_key, tap_key
 from replay_opening_clock import race_scalars
 
 
@@ -229,6 +229,15 @@ def play(folder, screen, args, ghost=None):
             def dimensions():
                 return read(0x50e778 + 28), read(0x50e778 + 32)
 
+            def set_resolution(key, expected):
+                with held_key(screen, key):
+                    until = time.monotonic() + 2
+                    while time.monotonic() < until:
+                        if dimensions() == expected:
+                            return
+                        time.sleep(.025)
+                raise AssertionError((key, 'resolution', dimensions(), expected))
+
             assert dimensions() == ((800, 600) if high else (320, 200)), dimensions()
             if expected_settings:
                 from replay_settings import compare
@@ -264,9 +273,8 @@ def play(folder, screen, args, ghost=None):
                 x('keyup', 'Up')
             assert read(0x49373c) > start
             if display_keys:
-                x('key', '--delay', '300', 'F12')
-                x('key', '--delay', '200', 'KP_Subtract')
-                assert dimensions() == (640, 480), dimensions()
+                tap_key(screen, 'F12')
+                set_resolution('KP_Subtract', (640, 480))
             def pause_key(key):
                 if windows_smoke:
                     tap_key(screen, key)
@@ -278,12 +286,10 @@ def play(folder, screen, args, ghost=None):
                 pause_key('Escape')
                 assert read(0x494990) == 1
                 if display_keys:
-                    x('key', '--delay', '300', 'F12')
-                    x('key', '--delay', '200', 'KP_Subtract')
-                    assert dimensions() == (320, 200), dimensions()
-                    x('key', '--delay', '300', 'F12')
-                    x('key', '--delay', '200', 'KP_Add')
-                    assert dimensions() == (640, 480), dimensions()
+                    tap_key(screen, 'F12')
+                    set_resolution('KP_Subtract', (320, 200))
+                    tap_key(screen, 'F12')
+                    set_resolution('KP_Add', (640, 480))
                     for key in ('minus', 'minus', 'minus', 'equal'):
                         x('key', '--delay', '160', key)
                     assert read(0x494990) == 1

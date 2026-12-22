@@ -2589,6 +2589,8 @@ During each of six live single races, sdl_courses compares all 1,431 bytes
 of IGN_WIN.BTZ with Windows Menu_ApplySettings using the previous profile
 and expected selections. Run replay_sdl.py with --display-keys to check
 both player names and 800x600 in that file before the first resize.
+The replay holds each keypad resolution key until SDL reports the new
+dimensions, then checks the screenshots and settings saved after the race.
 Network lobby settings and save errors remain separate coverage gaps.
 
 ### Tire sounds
