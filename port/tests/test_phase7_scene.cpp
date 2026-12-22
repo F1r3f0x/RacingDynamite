@@ -924,9 +924,13 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
                 motion.lateral_velocity = -3.5;
                 motion.smoothed_steering = .25;
                 motion.drift_mode = true;
+                r.rpm = 97.25;
+                r.needle_angle = 173;
+                r.skid_ticks = 19;
                 w.cameras[0].terrain_offset = -35;
                 w.ground.result.material = 350;
                 check(w.reset_vehicle(lisa, 0) && !r.reset_to_road && r.recoveries == 1);
+                check(r.rpm == 0 && r.needle_angle == 173 && r.skid_ticks == 0);
                 check(w.cameras[0].terrain_offset == 0);
                 check(motion.lateral_velocity == -3.5 && !motion.smoothed_steering && !motion.drift_mode);
                 check(w.ground.result.material >= 0 && w.ground.result.material < 350);

@@ -2032,14 +2032,17 @@ compares 801 binary64 results at thresholds and interior fractions from zero
 through one. It also compares 82 moving wreck updates and 80 rolling wreck
 updates. The lookups operate on the valid recovery fraction range.
 
-Road reset clears the rendered front-wheel steering and both skid active
-flags. The previous skid anchors persist and orient the corners when a
-new skid starts. Wreck recovery relinks the body, four wheels, shadow
+Road reset clears the rendered front-wheel steering, powertrain RPM
+and forced-skid timer, and deactivates both skid trails. The tachometer
+keeps its current angle for the next smoothing update. The previous
+skid anchors persist and orient the corners when a new skid starts.
+Wreck recovery relinks the body, four wheels, shadow
 and optional attachment in that order. The cell list inserts at its
 head, making the shadow appear before the wheels in the restored scene.
 These changes follow the Windows [road reset and moving wreck](../decomp/src/race.c)
 and [water recovery](../decomp/src/race_vehicle_wreck.c) paths.
 [Recovery and skid comparisons](../build/live-session/pursue-render-divergence/skid-recovery-final.log)
+[Reset state regression](../build/live-session/pursue-split-reset/reset-tests.log)
 
 ### Synchronized Pro Yodel Peaks and recovery state
 

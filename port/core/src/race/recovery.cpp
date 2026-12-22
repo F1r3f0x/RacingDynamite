@@ -286,7 +286,9 @@ bool RaceWorldState::reset_vehicle(gfx::LisaSystem& lisa, std::size_t index) {
     r.yaw = d.yaw;
     r.wheel_angle = 0;
     r.speed_metric = r.motion_heading = r.rear_slip_angle = 0;
+    r.rpm = 0;
     r.skidding = false;
+    r.skid_ticks = 0;
     r.airborne = 1;
     r.gear = 1;
     r.crushed_ticks = r.landing_impact = r.offroad_ticks = r.water_spray_ticks = 0;
