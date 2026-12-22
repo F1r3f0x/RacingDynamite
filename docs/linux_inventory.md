@@ -107,14 +107,27 @@ exercise all-white bands, separate contexts and the zero divisor.
 
 ### Menu composition
 
-The Linux menu uses the C `Race_ShadeBlit` for rectangular picture regions
-and the panel layer. As in `Menu_DrawPageFrame`, the frame uses `MENU.TAB`
-while the intermediate panel text uses the foreground index lookup. Zero
-texels still participate in the frame lookup. Course selection includes the
-logo. The page replay checks all four selectable languages, car banners and
-course previews. For preview pixels over labels the test checks possible
-lookup outputs only. The model replay checks the full logo and banner over
-five moving frames. The backdrop replay checks the main menu shading bounds.
+The [menu adapter](../port/menu_widgets.py) extracts Menu_DrawSprite,
+Menu_DrawSpriteTransformed and the two preview scale calculations from
+menu.c. Linux registers flags, the logo and the car selection image in the
+sprite atlas. Page sprites use the MENU.TAB lookup. The intermediate text
+layer uses the foreground index lookup and the C Race_ShadeBlit composites
+it onto the frame.
+
+The [frame replay](../port/tests/replay_menu_frames.py) compares 240 sprite
+dispatches with the Windows routines, including negative coordinates,
+32-bit wrap, scale and rotation. Verification of these two wrappers ends at
+Gfx_DrawDispatch. The replay also runs the original Menu_DrawPageFrame
+and compares all 64,000 indexed pixels in 766 cases. These cover the four
+language flags, all six localization tables, selection changes, both name
+editors, key capture and conflicts, locked and unlocked courses, animated
+track previews, records and credits. Both sides receive the same profile,
+page state and backdrop. Sprite handles are preloaded and the redraw flag
+is set. This isolates composition from navigation, animation timing, file
+loading, palette presentation and audio. The network and 3D car pages are
+excluded. The model replay checks the full logo and banner over five moving
+frames. The backdrop replay checks the main menu shading bounds.
+
 The [preview adapter](../port/menu_preview.py) extracts the C car draw order,
 zoom, rotation and centers from Menu_DrawPageFrame. The model replay checks
 the resulting passes and compares animated banner and exposed track pixels
@@ -134,8 +147,7 @@ and the polling loop of Menu_UpdateVehiclePreview. The clock replay
 compares the binary64 result and next timestamp, remaining delay and number
 of polls with Windows for 819 cases. It also exercises released and held
 presses. The key conflict replaces both binding columns until the message
-expires. Full model pixels, network pages and complete translated
-frames remain open.
+expires. Full model pixels and network pages remain open.
 
 The [C adapter](../port/menu_preview.py) also uses Menu_SaveVehiclePreviewState.
 The clock replay compares all 38 saved fields in 80 Windows snapshots across
@@ -583,7 +595,7 @@ key bindings, name editing and CD tracks. It checks panel positions only at
 native menu resolution. The Windows frame routine keeps the course shade
 rectangle at (0, 59) through (319, 197) for all three unlock counts. The pages
 replay checks which rendered rows change and where navigation wraps. Picture
-widgets and the entire composed frame still need separate comparison.
+widgets and the 3D car frames still need separate comparison.
 
 Menu panels use the original linked list for each drawing batch. The Windows
 comparison runs the add, draw and clear routines with only CRT allocation

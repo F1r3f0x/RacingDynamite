@@ -12,6 +12,12 @@
 
 namespace rd {
 namespace {
+void dispatch(EngineContext& ctx, RdMenuSprite sprite) {
+    const gfx::SpriteTransform transform{sprite.scale, sprite.angle};
+    ctx.renderer_2d.draw_sprite(ctx.sprites, sprite.handle, {sprite.x, sprite.y},
+                                sprite.transformed ? &transform : nullptr);
+}
+
 bool load_menu(EngineContext& ctx) {
     auto& g = ctx.menu_graphics;
     auto& fs = *ctx.services.vfs;
@@ -28,10 +34,21 @@ bool load_menu(EngineContext& ctx) {
         target = std::move(image.pixels);
         return true;
     };
-    if (!pic("FLAGGOR.PIC", 61, 636, g.flags) || !pic("IGN_LOGO.PIC", 173, 57, g.logo) ||
+    auto sprites = [&](const char* name, int width, int height, std::span<gfx::SpriteHandleId> handles) {
+        std::vector<u8> pixels;
+        if (!pic(name, width, height * int(handles.size()), pixels)) return false;
+        gfx::SpriteDesc desc{nullptr, width, height, 0, pixels.data(), width};
+        for (auto& handle : handles) {
+            handle = ctx.sprites.handle_op(&desc, 0);
+            if (!handle) return false;
+            desc.pixels += width * height;
+        }
+        return true;
+    };
+    if (!sprites("FLAGGOR.PIC", 61, 53, g.flags) || !sprites("IGN_LOGO.PIC", 173, 57, {&g.logo, 1}) ||
         !pic("BILAR.PIC", 186, 671, g.cars) || !pic("TRK_SPR.PIC", 115, 693, g.tracks) ||
         !read("MENU.COL") || !formats::load_col_palette(data, g.palette) ||
-        !pic("CAR_SEL.PIC", 255, 74, g.selection))
+        !sprites("CAR_SEL.PIC", 255, 74, {&g.selection, 1}))
         return false;
     if (!read("MENU.TAB") || data.size() != 65536) return false;
     g.shade = std::move(data);
@@ -97,7 +114,7 @@ bool Engine::draw_screen_corners(std::span<const u8> lookup) {
     for (int i = 0; i < 4; ++i) {
         const int x = i & 1 ? width - 20 : 0;
         const int y = i & 2 ? height - 20 : 0;
-        renderer.draw_sprite(ctx_.sprites, ctx_.menu_graphics.corners[i], {x * 256, y * 256});
+        dispatch(ctx_, rd_menu_sprite(ctx_.menu_graphics.corners[i], x, y));
     }
     return true;
 }
@@ -128,10 +145,6 @@ bool Engine::draw_menu(double delta) {
         return false;
     // Page sprites and captions drawn directly onto the frame use MENU.TAB.
     renderer.set_render_lookup(g.shade.data());
-    auto blit = [&](const std::vector<u8>& sheet, int width, int height, int slot, int x, int y) {
-        Race_ShadeBlit(sheet.data() + slot * width * height, 0, 0, width, height,
-                       pixels.data(), x, y, g.shade.data(), width, 320);
-    };
     auto preview = [&](int slot) {
         const bool track = page == 15;
         const int width = track ? 115 : 186, height = track ? 99 : 61;
@@ -144,12 +157,10 @@ bool Engine::draw_menu(double delta) {
             if (!g.preview) return false;
             g.preview_image = image;
         }
-        const double factor = track ? .005 : .00625;
-        gfx::SpriteTransform transform{float(std::min(1., std::abs(1. - m.preview_timer * factor))), 0};
-        g.preview_scale = transform.scale;
+        const auto request = rd_menu_preview_sprite(g.preview, track, m.preview_timer);
+        g.preview_scale = request.scale;
         renderer.set_render_lookup(g.shade.data());
-        renderer.draw_sprite(ctx_.sprites, g.preview, {(track ? 251 : 160) * 256, (track ? 136 : 90) * 256},
-                             m.preview_timer ? &transform : nullptr);
+        dispatch(ctx_, request);
         return true;
     };
     struct Caption {
@@ -172,13 +183,13 @@ bool Engine::draw_menu(double delta) {
     RdCredits credits{};
     const bool idle = rd_menu_credits(&credits, m.idle_time, lang);
     if (page != 24 && page != 7 && page != 8 && page != 21 && page != 14)
-        blit(g.logo, 173, 57, 0, 75, 2);
+        dispatch(ctx_, rd_menu_sprite(g.logo, 75, 2));
     // Menu_DrawPageFrame uses half-open rectangles, including empty layer pixels.
     auto [left, top, right, bottom] = rd_menu_bounds(page, lang, m.idle_time, i32(ctx_.platform.last_frame_time_ms));
     const auto& settings = m.saved_settings();
     if (idle) {
         if (credits.sprite)
-            renderer.draw_sprite(ctx_.sprites, g.credit_logos[credits.sprite - 1], {160*256, 125*256});
+            dispatch(ctx_, rd_menu_sprite(g.credit_logos[credits.sprite - 1], 160, 125));
         if (credits.heading) draw(24, 74, 1, credits.heading);
         for (int i = 0; i < 3; ++i) {
             if (auto name = credits.names[i]) {
@@ -192,13 +203,13 @@ bool Engine::draw_menu(double delta) {
     } else if (page == 24) {
         int x = 26;
         for (int i : {0, 2, 3, 4}) {
-            blit(g.flags, 61, 53, i + (i == lang ? 6 : 0), x, 74);
+            dispatch(ctx_, rd_menu_sprite(g.flags[i + (i == lang ? 6 : 0)], x, 74));
             x += 69;
         }
         if (!draw(-1, 191, 6, "SELECT YOUR LANGUAGE")) return false;
     } else if (page == 16 || page == 17) {
         if (!preview(m.car_map.at(m.preview_timer ? m.preview_slot : m.values[page][0]))) return false;
-        blit(g.selection, 255, 74, 0, 32, 122);
+        dispatch(ctx_, rd_menu_sprite(g.selection, 32, 122));
         if (!draw_menu_models(delta)) return false;
         if (m.selections[23] == 1 && !m.selections[20] &&
             !draw(-1, 192, 6, rd_menu_message(lang, 5 + 17 - page)))

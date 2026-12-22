@@ -741,7 +741,9 @@ struct MenuGraphics {
     std::unique_ptr<MenuModels> models;
     bool ready = false;
     hal::Palette256 palette{};
-    std::vector<u8> flags, logo, cars, tracks, selection, lookup, shade, panel_tiles, panel_layer;
+    std::vector<u8> cars, tracks, lookup, shade, panel_tiles, panel_layer;
+    std::array<gfx::SpriteHandleId, 12> flags{};
+    gfx::SpriteHandleId logo = 0, selection = 0;
     std::array<gfx::SpriteHandleId, 4> corners{};
     std::array<gfx::SpriteHandleId, 2> credit_logos{};
     gfx::SpriteHandleId preview = 0;

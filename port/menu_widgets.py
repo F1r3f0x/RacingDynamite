@@ -5,7 +5,8 @@ import re
 import sys
 
 FUNCTIONS = ('Menu_DrawPageWidgets', 'Menu_DrawWidgetElement', 'Menu_DrawPageBackground',
-             'Menu_InitConfiguration', 'Menu_Tick', 'Menu_DrawPageFrame')
+             'Menu_InitConfiguration', 'Menu_Tick', 'Menu_DrawPageFrame',
+             'Menu_DrawSprite', 'Menu_DrawSpriteTransformed')
 PAGES = {0: 'confirmation', 7: 'first_key', 8: 'second_key', 9: 'game_option',
          10: 'graphics_option', 11: 'sound_option', 12: 'first_player', 13: 'second_player',
          15: 'track', 18: 'race_mode', 20: 'multiplayer', 21: 'best_time', 22: 'settings', 23: 'main'}
@@ -96,6 +97,7 @@ def generate(source, memory):
     yield declaration('MenuKeyOptionLabels g_menuKeyOptionLabels =')
     yield declaration('MenuExtraTextStorage g_menuExtraTextStorage =')
     yield from credits(text)
+    yield from sprites(text)
     yield re.search(r'MenuAudioChoiceLabels g_menuAudioChoiceLabels = .*?;', memory.read_text())[0]
     yield 'static ' + declaration('char g_menuResourceTextPool[3912] =')
     yield 'static ' + declaration('unsigned char g_menuKeyNameText[1732] =')
@@ -213,6 +215,40 @@ static void element(Target *target, const MenuWidgetVisual *visual) {
     memcpy(output->editor_text, input->draft, sizeof(input->draft));
     const int32_t length_in = (int32_t)strlen(output->editor_text);
 ''' + walk + '\n}'
+
+
+def sprites(source):
+    # Capture the original dispatch arguments before the renderer consumes
+    # them. No Windows pointers or shared frame storage survive this call.
+    yield '''typedef struct { int32_t x, y; } Point2D;
+typedef struct { float scale, angle_radians; } GfxSpriteTransform;
+static RdMenuSprite request(uint32_t handle, const Point2D *pos, const GfxSpriteTransform *xf) {
+    return (RdMenuSprite){handle, pos->x, pos->y, xf != NULL,
+                          xf ? xf->scale : 1.0f, xf ? xf->angle_radians : 0.0f};
+}'''
+    start = source.index('typedef struct MenuSpritePositionFrame')
+    end = source.index('\n}', source.index('void Menu_DrawSpriteTransformed(', start))
+    code = source[start:end+2]
+    code = code.replace('GfxSpriteHandle *handle', 'uint32_t handle')
+    code = code.replace('void Menu_DrawSpriteTransformed(', 'RdMenuSprite rd_menu_transform(')
+    code = code.replace('void Menu_DrawSprite(', 'RdMenuSprite rd_menu_sprite(')
+    yield code.replace('Gfx_DrawDispatch(', 'return request(')
+
+    yield '''RdMenuSprite rd_menu_preview_sprite(uint32_t handle, int track, int32_t timer) {
+    long double phase;
+    double scale;
+    if (track) {'''
+    for timer in ('g_menuTrackPreviewAnimTimer', 'g_menuCarSelectAnimTimer'):
+        start = source.index('            phase = (long double)' + timer)
+        end = source.index('\n            }', source.index('Menu_DrawSpriteTransformed(', start))
+        code = source[start:end+14].replace(timer, 'timer').replace('g_menuFrameTimers.zero', '0.0')
+        code = re.sub(r' +handle = g_menu\w+;\n', '', code)
+        code = code.replace('Menu_DrawSpriteTransformed((GfxSpriteHandle *)(uintptr_t)handle,',
+                            'return rd_menu_transform(handle,')
+        code = code.replace('Menu_DrawSprite((GfxSpriteHandle *)(uintptr_t)handle,',
+                            'return rd_menu_sprite(handle,')
+        yield indent(dedent(code), '        ')
+        yield '    } else {' if 'Track' in timer else '    }\n}'
 
 
 def bounds(source):

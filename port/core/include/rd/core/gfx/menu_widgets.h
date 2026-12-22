@@ -9,6 +9,15 @@ typedef struct {
     int sprite;
 } RdCredits;
 
+typedef struct {
+    uint32_t handle;
+    int32_t x, y, transformed;
+    float scale, angle;
+} RdMenuSprite;
+RdMenuSprite rd_menu_sprite(uint32_t handle, int32_t x, int32_t y);
+RdMenuSprite rd_menu_transform(uint32_t handle, int32_t x, int32_t y, float scale, float angle_radians);
+RdMenuSprite rd_menu_preview_sprite(uint32_t handle, int track, int32_t timer);
+
 const char *rd_menu_message(int language, int index);
 enum { RD_FADE_NONE, RD_FADE_BLACK, RD_FADE_WHITE, RD_FADE_MOVIE, RD_FADE_MENU };
 typedef struct { int from, to, factor; } RdMenuFade;

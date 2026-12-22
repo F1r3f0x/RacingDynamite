@@ -612,6 +612,61 @@ int main(int argc, char** argv) {
         }
         return std::cin.eof() ? 0 : 1;
     }
+    if (argc == 2 && std::string_view(argv[1]) == "--menu-sprites") {
+        int transformed, x, y;
+        u32 handle;
+        float scale, angle;
+        while (std::cin >> transformed >> handle >> x >> y >> scale >> angle) {
+            auto sprite = transformed ? rd_menu_transform(handle, x, y, scale, angle)
+                                      : rd_menu_sprite(handle, x, y);
+            static_assert(sizeof(sprite) == 24);
+            std::cout.write(reinterpret_cast<const char*>(&sprite), sizeof(sprite));
+        }
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--menu-frames") {
+        headless::FixedStepClock clock(16);
+        headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
+        EngineContext ctx;
+        ctx.services.clock = &clock;
+        ctx.services.vfs = &files;
+        Engine game(ctx);
+        check(game.init());
+        int lang, page, selected, variant;
+        double idle;
+        while (std::cin >> lang >> page >> selected >> variant >> idle) {
+            auto& menu = ctx.menu;
+            menu.active_page = page;
+            menu.selected_item = menu.selections.at(page) = selected;
+            menu.values[24][0] = lang;
+            // Variants cover editing, duplicate bindings, locked entries and
+            // the preview timer immediately before the current tick.
+            if (page == 15) {
+                auto profile = menu.saved_settings();
+                profile.menu_setting_player_count = variant == 5 ? 1 : variant == 6 ? 2 : 0;
+                menu.sync_unlocks(profile);
+            }
+            menu.editing_name = variant == 1;
+            menu.key_conflict = variant == 2;
+            menu.preview_timer = variant >= 100 ? variant - 100 : 0;
+            menu.preview_slot = menu.preview_timer >= 200 ? selected : 0;
+            menu.binding_key = variant == 3;
+            menu.championship_enabled = variant != 4;
+            if (menu.editing_name) std::copy_n("ABZ", 4, menu.draft_name.data());
+            menu.idle_time = idle;
+            clock.advance();
+            check(game.tick() && menu.active_page == page);
+            auto image = menu.export_settings();
+            std::cout.write(reinterpret_cast<const char*>(image.data()), image.size());
+            std::cout.write(reinterpret_cast<const char*>(&menu.idle_time), sizeof(menu.idle_time));
+            std::cout.write(reinterpret_cast<const char*>(ctx.primary_surface.pixels.data()), 64000);
+            if (page != 24) {
+                auto background = ctx.menu_graphics.backdrop->pixels();
+                std::cout.write(reinterpret_cast<const char*>(background.data()), 64000);
+            }
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--menu-bounds") {
         int page, now;
         double timer;
