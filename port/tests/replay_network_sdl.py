@@ -80,6 +80,11 @@ def run(folder):
             player.wait(0x552f18, 4)
             player.wait(0x552f10, mode)
             player.wait(0x6192f0, 6)
+        for player in (host, client):
+            player.x('keydown', 'Up')
+        time.sleep(8)
+        for player in (host, client):
+            player.x('keyup', 'Up')
         client.close_debug()
         client.keys('alt+F4')
         assert client.game.wait(timeout=5) == 0
@@ -88,6 +93,10 @@ def run(folder):
         host.close_debug()
         host.keys('alt+F4')
         assert host.game.wait(timeout=5) == 0
+        for player in (host, client):
+            output = player.game.communicate(timeout=5)[0]
+            stats = dict(pair.split('=') for pair in output.split())
+            assert float(stats['peak_speed']) > 5, output
         print('Two native SDL windows hosted and joined a six-car race. Host returned to menu on disconnect.')
 
 

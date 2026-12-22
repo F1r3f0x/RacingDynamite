@@ -695,14 +695,14 @@ REVIEWS = {
     'Race_RecalculateStandings': ('partial', 'race/timing.cpp', 'standings'),
     'Race_UpdateElimination': ('partial', 'race/timing.cpp', 'elimination progress'),
     'Race_IntegrateVerticalBody': ('partial', 'race/driving.cpp', 'vertical'),
-    'Race_HandleVehicleLanding': ('partial', 'race/driving.cpp', 'vertical'),
+    'Race_HandleVehicleLanding': ('verified', 'port/remote_motion.py', 'remote lobby'),
     'Race_ClampBodyAcceleration': ('partial', 'race/driving.cpp', 'lean'),
     'Race_ApplyVehicleControlSink': ('partial', 'race/driving.cpp', 'driving'),
-    'Race_StepPhysicsFrame': ('partial', 'race/driving.cpp', 'driving skids math pair_effects contact_effects'),
+    'Race_StepPhysicsFrame': ('partial', 'race/driving.cpp', 'driving skids math pair_effects contact_effects remote lobby network_sdl'),
     'Race_UpdateCameraSmoothing': ('partial', 'race/driving.cpp', 'driving'),
     'Race_TransformFourPoints': ('partial', 'race/collisions.cpp', 'pairs walls'),
     'Race_UpdateWrongWayWarning': ('partial', 'race/hud.cpp', 'signs'),
-    'Race_ResolveVehicleContacts': ('partial', 'race/ground.cpp', 'contact driving'),
+    'Race_ResolveVehicleContacts': ('partial', 'race/ground.cpp', 'contact driving remote lobby'),
     'Race_UpdateVehicleEffects': ('partial', 'race/particles.cpp', 'skids skid_audio'),
     'Race_DispatchVehicleEffects': ('partial', 'race/driving.cpp', 'skids smoke dirt landing'),
     'Race_SpawnEnvironmentalParticles': ('partial', 'race/particles.cpp', 'environment'),
@@ -798,7 +798,7 @@ REVIEWS = {
     'Race_DrawImmediatePoint': ('missing', 'race/camera.cpp', ''),
     'Race_UpdateRacerMidpoint': ('partial', 'race/driving.cpp', 'obstacles driving'),
     'Race_ReleaseHudAssets': ('partial', 'race/pause.cpp', 'pause retry'),
-    'Race_UpdateCameraTracking': ('missing', 'NullNetworkTransport', ''),
+    'Race_UpdateCameraTracking': ('verified', 'port/remote_motion.py', 'remote lobby network_sdl'),
     'Race_CollisionFloatSignBits': ('partial', 'race/checkpoints.cpp', 'obstacles'),
     'Race_UpdateSpriteParticleType4': ('partial', 'race/particles.cpp', 'hazards'),
     'Race_UpdateIntroCamera': ('missing', 'race/camera.cpp', ''),
@@ -828,6 +828,7 @@ def inventory():
     from port.menu_session import FUNCTIONS as session
     from port.menu_ready import FUNCTIONS as ready
     from port.race_packets import FUNCTIONS as packets
+    from port.remote_motion import FUNCTIONS as remote_motion
     from port.network_roster import FUNCTIONS as roster
     from port.menu_reset import FUNCTIONS as reset
     from port.resource_c import FUNCTIONS as resources
@@ -848,7 +849,7 @@ def inventory():
                                'Menu_PlaySound', 'Race_DrawPlayerHud', 'Race_InitHudAssets',
                                'Race_UpdateVehicleVisualEffects', 'Race_UpdateResultsUi', 'Race_DrawSpeedometer',
                                'Race_RenderViewportFrame', 'Race_ResetState'},
-                              session, ready, packets, roster, reset, script, widgets, fonts, records, resources, cd_transport, lightmap, keyboard, banks, clocks, transitions,
+                              session, ready, packets, roster, remote_motion, reset, script, widgets, fonts, records, resources, cd_transport, lightmap, keyboard, banks, clocks, transitions,
                               menu_panels, ghost_capture, obstacle_math, weather_c, pause_c)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)
@@ -882,7 +883,7 @@ def inventory():
             if status not in {'partial', 'missing', 'unverified', 'verified'}:
                 raise ValueError((name, status))
             base = ROOT if target.startswith('port/') else ROOT / 'port/core/src'
-            if target != 'NullNetworkTransport' and not (base / target).exists():
+            if not (base / target).exists():
                 raise ValueError(target)
             if status == 'verified' and not tests.strip():
                 raise ValueError(f'No verification evidence for {name}')

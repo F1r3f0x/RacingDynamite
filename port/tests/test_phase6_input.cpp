@@ -447,7 +447,19 @@ void notice_frame() {
 #include "menu_lobby.hpp"
 #include "roster.hpp"
 #include "race_packets.hpp"
+#include <rd/core/hal/remote_motion.h>
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--remote") {
+        RdRemoteMotion m{};
+        while (std::cin >> m.x >> m.z >> m.vx >> m.vz >> m.y >> m.ground >> m.airborne >> m.impact >> m.received) {
+            rd_remote_motion(&m);
+            std::cout.write(reinterpret_cast<const char*>(&m.x), sizeof(m.x));
+            std::cout.write(reinterpret_cast<const char*>(&m.z), sizeof(m.z));
+            std::cout.write(reinterpret_cast<const char*>(&m.airborne), sizeof(m.airborne));
+            std::cout.write(reinterpret_cast<const char*>(&m.impact), sizeof(m.impact));
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--packets") {
         packet_replay();
         return 0;

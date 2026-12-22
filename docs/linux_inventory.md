@@ -17,8 +17,7 @@ subsystem and may cover only a subset of each routine.
 The initial review found 583 partial correspondences, 211 missing equivalents
 and nine unverified mappings. These counts include stubs and platform-specific
 helpers. They cannot estimate playability or the percentage of work left.
-The inventory now fails on a missing review. Unmapped network routines point to the
-Linux transport for review.
+The inventory now fails on a missing review or a nonexistent review path.
 
 At startup the Linux engine probes the disc and initializes the menu directly.
 Windows also has a CD prompt state. Compare missing media, replacement media,
@@ -709,8 +708,18 @@ The [race loop](../port/core/src/race/network.cpp) transfers fields between
 those records and the Linux world before physics. The paired engine test
 checks slot mapping in both directions, countdown commands, continued
 simulation under the pause menu, host restart through both loading checks,
-and a client quit. Full driving parity still needs sustained comparisons
-of remote controls, prediction, contact response and vehicle transitions.
+and a client quit. Local slot zero accepts controls for a network driver.
+The host simulates the computer drivers. Clients predict those drivers
+and both sides predict other human players. The paired test checks that a
+received position holds for one substep and advances on the next.
+
+The [motion adapter](../port/remote_motion.py) compiles the C functions
+Race_UpdateCameraTracking and Race_HandleVehicleLanding. The
+[Windows comparison](../port/tests/replay_remote.py) checks position,
+airborne state and landing impact across 720 cases, including the exact
+five-unit landing threshold and nonzero receive flags. Contact response,
+crush recovery, packet delays and complete races still need sustained
+comparisons with Windows.
 
 ### Linux sessions
 
@@ -725,7 +734,8 @@ Use only trusted peers. The protocol has no authentication or encryption.
 The SDL game also offers a keyboard setup dialog when no role is supplied.
 The [two-process replay](../port/tests/replay_network_sdl.py) uses two
 isolated Xwayland displays. It enters host and join through the dialog,
-checks the active race phase and six racers on both sides, then closes
+checks the active race phase and six racers on both sides, holds the
+accelerator on both displays, checks both peak speeds and closes
 the client and checks the host returns to the menu. The SDL test also
 exercises cancellation, address editing and the retry screen.
 

@@ -173,12 +173,31 @@ void lobby_engines(bool sockets = false) {
     b.racers[0].start_signal = 10;
     client->exchange();
     host->exchange();
-    CHECK(a.physics[1].pos_x == x && a.timing.skip == 1);
+    CHECK(a.physics[1].pos_x == x && a.timing.skip == 1 && a.racers[1].tracking_gate == 1);
     CHECK(b.racers[0].start_signal == 0);
     a.physics[0].pos_z += 3.;
     host->exchange();
     client->exchange();
     CHECK(b.physics[1].pos_z == a.physics[0].pos_z && b.physics[0].pos_x == x);
+    // The client predicts both the remote human and host-controlled AI.
+    CHECK(b.settings.multiplayer_mode == 4);
+    CHECK(b.players[1].controller_kind == 2 && b.players[2].controller_kind == 1);
+    const auto delta = b.timing.delta;
+    const auto accumulator = b.timing.physics_accumulator;
+    b.timing.delta = .5;
+    b.timing.physics_accumulator = .25;
+    const auto human = b.physics[1].pos_x, computer = b.physics[2].pos_x;
+    for (int i : {1, 2}) {
+        CHECK(b.racers[i].tracking_gate == 1);
+        b.physics[i].velocity_x = 18;
+    }
+    CHECK(b.step_drivers(client->ctx.lisa, client->ctx.input));
+    CHECK(b.physics[1].pos_x == human && b.physics[2].pos_x == computer);
+    CHECK(!b.racers[1].tracking_gate && !b.racers[2].tracking_gate);
+    CHECK(b.step_drivers(client->ctx.lisa, client->ctx.input));
+    CHECK(b.physics[1].pos_x == human + .25 && b.physics[2].pos_x == computer + .25);
+    b.timing.delta = delta;
+    b.timing.physics_accumulator = accumulator;
     host->ctx.platform.race_paused = 1;
     auto updates = a.timing.updates;
     for (int i = 0; i < 5; ++i) {

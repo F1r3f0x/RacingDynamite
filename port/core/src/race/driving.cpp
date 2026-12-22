@@ -1,3 +1,4 @@
+#include <rd/core/hal/remote_motion.h>
 #include <algorithm>
 #include <cmath>
 #include <rd/core/context.hpp>
@@ -91,7 +92,7 @@ void contact(RacerState& r, RacerPhysics& p, const VehicleModel& model, int id, 
     r.pitch = tilt(r.pitch, (a + d) - (b + c), bounds[2] - bounds[3], -.6);
 }
 
-void advance(RacerState& r, RacerPhysics& p, double front_length, double rear_length) {
+void advance(RacerState& r, RacerPhysics& p, double front_length, double rear_length, bool remote) {
     constexpr double turn = 6.2831853071796;
     r.yaw = normalize_angle_radians(p.angle);
     r.vel_x = p.pos_x * 21.76 - r.pos_x;
@@ -111,8 +112,10 @@ void advance(RacerState& r, RacerPhysics& p, double front_length, double rear_le
         const auto heading = vx || vz ? std::atan2(vz, vx) : 0.;
         return wrap_range(heading - wheel_heading, turn);
     };
-    r.rear_slip_angle = slip(p.rear_point, rear, r.yaw);
-    p.front_slip_angle = slip(p.front_point, front, p.smoothed_steering + r.yaw);
+    if (!remote) {
+        r.rear_slip_angle = slip(p.rear_point, rear, r.yaw);
+        p.front_slip_angle = slip(p.front_point, front, p.smoothed_steering + r.yaw);
+    }
     if (r.skid_ticks > 0) --r.skid_ticks;
 }
 } // namespace
@@ -288,7 +291,7 @@ double RaceWorldState::random_unit() {
     return random_unit_float(ai_random);
 }
 
-void RaceWorldState::apply_terrain(std::size_t index, int event) {
+void RaceWorldState::apply_terrain(std::size_t index, int event, bool remote) {
     auto& r = racers[index];
     if (event == 300 || event == 304) {
         begin_wreck(index, event == 304 ? RaceParticle::Kind::tumble : RaceParticle::Kind::wreck);
@@ -304,7 +307,7 @@ void RaceWorldState::apply_terrain(std::size_t index, int event) {
     }
     if (event == 1 && !r.airborne && !r.spin_ticks) {
         r.spin_ticks = 1;
-        r.vel_y = std::max(-10., r.vel_y - 8);
+        if (!remote) r.vel_y = std::max(-10., r.vel_y - 8);
         RaceParticle part;
         part.kind = RaceParticle::Kind::debris;
         part.position = {i32(r.pos_x * 1024), i32(r.pos_y * 1024), i32(r.pos_z * 1024)};
@@ -316,10 +319,12 @@ void RaceWorldState::apply_terrain(std::size_t index, int event) {
         part.lifetime = 30;
         publish_particle(part);
     }
-    if (event == 2 && !r.airborne && std::abs(r.pos_y - r.ground_y) < 50) {
-        r.vel_y = std::max(-10., r.vel_y + random_unit() * -3 - 4.5);
-        physics[index].yaw_rate += random_unit() * -1.5 - 2.5;
-        r.airborne = 1;
+    if (event == 2 && !r.airborne && (remote ? r.pos_y - r.ground_y : std::abs(r.pos_y - r.ground_y)) < 50) {
+        if (!remote) {
+            r.vel_y = std::max(-10., r.vel_y + random_unit() * -3 - 4.5);
+            physics[index].yaw_rate += random_unit() * -1.5 - 2.5;
+            r.airborne = 1;
+        }
         if (!bounce_cooldown) {
             r.bounce_sound = true;
             bounce_cooldown = 15;
@@ -345,6 +350,11 @@ bool RaceWorldState::update_contact(const gfx::LisaSystem& lisa, std::size_t ind
 
 bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, input::InputState& keys,
                                   audio::AudioEngine* mixer) {
+    const bool networked = settings.multiplayer_mode == 3 || settings.multiplayer_mode == 4;
+    auto remote = [&](std::size_t i) {
+        const auto kind = players[i].controller_kind;
+        return (kind == 2 && i != 0) || (kind == 1 && settings.multiplayer_mode == 4);
+    };
     // Race_UpdateRacerMidpoint snapshots the preceding axle displacements once per frame.
     for (auto& p : physics) p.midpoint_velocity = p.axle_delta;
     timing.physics_accumulator += timing.delta;
@@ -361,9 +371,35 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, input::InputState& keys
             auto& r = racers[i];
             if (r.has_quit_or_finished) continue;
             auto& p = physics[i];
+            if (remote(i)) {
+                r.ground_y = 0;
+                for (const auto& wheel : wheel_surfaces[i]) r.ground_y -= wheel.height;
+                r.ground_y *= .25;
+                const int event = r.start_signal;
+                if (event >= -3 && event < 0) {
+                    using Kind = RaceParticle::Kind;
+                    begin_wreck(i, event == -1 ? Kind::wreck : event == -2 ? Kind::water : Kind::tumble);
+                    continue;
+                }
+                apply_terrain(i, event, true);
+                step_landing_contact(i, mixer);
+                p.pitch = r.roll;
+                p.roll = r.pitch;
+                RdRemoteMotion motion{p.pos_x, p.pos_z, p.velocity_x, p.velocity_z, r.pos_y,
+                                      r.ground_y, r.airborne, r.landing_impact, r.tracking_gate};
+                rd_remote_motion(&motion);
+                p.pos_x = motion.x;
+                p.pos_z = motion.z;
+                r.airborne = r.pos_y > r.ground_y + 30 ? 1 : motion.airborne;
+                r.landing_impact = motion.impact;
+                continue;
+            }
             const bool was_half = p.half_footprint;
             const auto previous_ground = r.ground_y;
-            if (check_wreck(i)) continue;
+            if (check_wreck(i)) {
+                if (networked) r.start_signal = -1;
+                continue;
+            }
             if (!update_contact(lisa, i)) {
                 load_error = "inner wheel surface query";
                 return false;
@@ -378,6 +414,10 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, input::InputState& keys
             const bool missed = p.half_footprint && std::ranges::all_of(
                 wheel_surfaces[i], [](const auto& wheel) { return wheel.hit.material < 0; });
             apply_terrain(i, missed ? 300 : event);
+            if (networked) {
+                if (r.in_wreck()) r.start_signal = r.rolling ? -3 : r.submerged ? -2 : -1;
+                else if (event > 0 && event <= 3) r.start_signal = event;
+            }
             if (r.in_wreck()) continue;
             step_landing_contact(i, mixer);
             p.pitch = r.roll;
@@ -404,11 +444,12 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, input::InputState& keys
                     if (!remove(wheel)) return false;
             }
         }
+        for (auto& r : racers) r.tracking_gate = 0;
         // Each second substep applies cached controls to all computer drivers.
         // Only the driver at the rotating cursor samples a new racing line.
         auto dispatch_ai = [&](std::size_t i) {
             if (racers[i].in_wreck() || racers[i].reset_to_road ||
-                players[i].controller_kind != 1 || timing.physics_steps % 2 ||
+                remote(i) || players[i].controller_kind != 1 || timing.physics_steps % 2 ||
                 racers[i].has_quit_or_finished)
                 return true;
             if ((timing.countdown < 0 || timing.countdown > 170) &&
@@ -428,7 +469,7 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, input::InputState& keys
         for (std::size_t i = 0; i < racers.size(); ++i) {
             auto& r = racers[i];
             auto& p = physics[i];
-            if (p.check_wall && !r.has_quit_or_finished && !r.in_wreck() && !r.reset_to_road) {
+            if (!remote(i) && p.check_wall && !r.has_quit_or_finished && !r.in_wreck() && !r.reset_to_road) {
                 if (std::abs(r.pos_x - p.edge_x) >= 150 || std::abs(r.pos_z - p.edge_z) >= 150) {
                     const auto section = r.road_section_index;
                     const auto step = section < 0 ? 0u - u32(section) : u32(section);
@@ -451,13 +492,13 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, input::InputState& keys
                 }
                 p.collide_walls();
             }
-            if (p.check_wall) finish_wall_contact(i, mixer);
+            if (!remote(i) && p.check_wall) finish_wall_contact(i, mixer);
             if (racers[i].has_quit_or_finished || racers[i].in_wreck() ||
                 racers[i].reset_to_road)
                 continue;
             const auto& model = models.at(players[i].car_model_id);
             advance(racers[i], physics[i], std::abs(double(model.wheels[0].offset_x)),
-                    std::abs(double(model.wheels[2].offset_x)));
+                    std::abs(double(model.wheels[2].offset_x)), remote(i));
             if (!dispatch_ai(i)) return false;
         }
         if (settings.game_mode == 2 && timing.countdown == -1 && !racers.empty())
@@ -484,7 +525,9 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, input::InputState& keys
         if (!update_skids(lisa, i, mixer)) return false;
         wheel_particles(i);
         racers[i].ease_body_angles();
-        if (!players[i].controller_kind && players[i].input_device >= 0 && players[i].input_device <= 3)
+        if (remote(i)) continue;
+        if ((players[i].controller_kind == 0 || players[i].controller_kind == 2) &&
+            players[i].input_device >= 0 && players[i].input_device <= 3)
             apply_controls(i, {}, keys);
         else if (players[i].controller_kind != 1)
             update_powertrain(i, 0, false); // Passive until the driver supplies input.

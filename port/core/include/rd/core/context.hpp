@@ -670,7 +670,7 @@ struct RaceWorldState {
     void wheel_particles(std::size_t index);
     bool publish_particle(const RaceParticle& particle);
     int terrain_event(const gfx::LisaSystem& lisa, std::size_t index);
-    void apply_terrain(std::size_t index, int event);
+    void apply_terrain(std::size_t index, int event, bool remote = false);
     int bounce_cooldown = 0;
     double emitter_accumulator = 0;
     bool step_drivers(gfx::LisaSystem& lisa, input::InputState& keys, audio::AudioEngine* mixer = nullptr);

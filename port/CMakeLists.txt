@@ -51,6 +51,12 @@ foreach(unit menu_preview menu_reset menu_panels menu_audio menu_session menu_sc
             "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/menu.c" "${CMAKE_CURRENT_BINARY_DIR}/${unit}.c"
         DEPENDS ${unit}.py ../decomp/src/menu.c VERBATIM)
 endforeach()
+add_custom_command(OUTPUT remote_motion.c
+    COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/remote_motion.py"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/include/race_dynamics_leaves.h"
+        "${CMAKE_CURRENT_BINARY_DIR}/remote_motion.c"
+    DEPENDS remote_motion.py ../decomp/src/race.c ../decomp/include/race_dynamics_leaves.h VERBATIM)
 add_custom_command(OUTPUT network_roster.c
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/network_roster.py"
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/network.c"
@@ -165,6 +171,7 @@ add_library(rd_core STATIC
     menu_ready.c
     race_packets.c
     network_roster.c
+    remote_motion.c
     menu_script.c
     keyboard.c
     obstacle_math.c

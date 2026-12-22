@@ -26,14 +26,15 @@ void transfer(u8* car, u8* body, RacerState& r, RacerPhysics& p, bool read) {
     field(car, 0x108, r.pitch, read);
     field(car, 0x110, r.roll, read);
     field(car, 0x374, r.completed_laps, read);
-    field(car, 0x3a0, r.current_standing_rank, read);
+    field(car, 0x3a0, r.finish_position, read);
     field(car, 0x3a4, r.race_time_snapshot, read);
     field(car, 0x528, r.has_quit_or_finished, read);
     field(car, 0x53c, r.turbo_active, read);
-    bool transformed = r.transform_timer != 0;
+    bool transformed = r.crushed_ticks != 0;
     flag(car, 0x560, transformed);
-    if (read && transformed != bool(r.transform_timer)) r.transform_timer = transformed;
+    if (read && transformed != bool(r.crushed_ticks)) r.crushed_ticks = transformed;
     flag(car, 0x5a8, r.high_throttle);
+    field(car, 0x4848, r.tracking_gate, read);
     field(car, 0x4844, r.start_signal, read);
     field(body, 0x28, p.angle, read);
     field(body, 0x30, p.yaw_rate, read);
