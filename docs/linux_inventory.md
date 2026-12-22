@@ -1934,6 +1934,34 @@ Windows control checks.
 [Next divergence windows](../build/live-session/pro-yodel-late-qualifier/crush-steering-next-boundaries.json)
 [Opening turns and full Canada race](../build/live-session/pro-yodel-late-qualifier/crush-steering-opening-replay-final.log)
 
+With the ordered scenery query, both final-lap windows match all 146
+frames on pose and random state. All 183 original pre-results pose
+samples match on the qualifying attempt. Linux qualifies third in
+174.832 seconds with the same three lap times as Windows. The first
+SDL run accepted the boards immediately on arrival. Two opponents
+exchanged fifth and sixth place while the original capture remained on
+the first board, so the next race used a different carried grid.
+
+The SDL fixture can now replay the original result-board input clocks.
+Using them reproduces all nine sampled Yodel Peaks board transitions
+and their standings. Brazil starts with a byte-identical profile and
+matches the sampled poses through 125.496 seconds. Slot 4 differs by
+29.093 world units at the next sample, 126.504 seconds. Linux finishes
+fourth in 171.724 seconds and the original qualifies third in 172.956.
+Linux qualifies on its Brazil retry, advances through Cape Thor, and
+runs out of credits at Gold Rush. Windows advances through five courses
+before Game Over at Snake Island. The comparator verifies each run's
+carried scores, saved starting grids, and race and lap records. The
+profile regression also passes restart, name edits, and reciprocal
+Time Trial ghost loading.
+
+[Final-lap replay](../build/live-session/pro-yodel-final-lap/candidate-frame-comparison.json)
+[Initial cup results](../build/live-session/pro-yodel-final-lap/candidate-cup-results.json)
+[Replayed board clocks and standings](../build/live-session/pro-yodel-final-lap/board-clock-transitions.json)
+[Cup frame and starting profile comparison](../build/live-session/pro-yodel-final-lap/board-clock-comparison.json)
+[Cup results and saved records](../build/live-session/pro-yodel-final-lap/board-clock-cup-results.json)
+[Profile and Time Trial replay](../build/live-session/pro-yodel-final-lap/profile-regression.log)
+
 ### Synchronized Pro Yodel Peaks and recovery state
 
 The two builds started the first Yodel Peaks attempt with the same earned

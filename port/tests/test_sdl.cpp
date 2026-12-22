@@ -4,8 +4,10 @@
 #include <rd/core/engine.hpp>
 #include <algorithm>
 #include <filesystem>
+#include <fstream>
 #include <iomanip>
 #include <iostream>
+#include <map>
 #include <source_location>
 #include <stdexcept>
 
@@ -52,8 +54,27 @@ void trial(const char* path, double seconds, bool finished) {
     profile.store(engine);
 }
 
+using BoardClocks = std::map<std::pair<int, int>, std::array<rd::u32, 2>>;
+
+// Each row gives the round, retry, and the two absolute result-board clocks.
+BoardClocks read_board_clocks(const char* path) {
+    if (!path) return {};
+    std::ifstream input(path);
+    check(bool(input));
+    BoardClocks clocks;
+    int round, retry;
+    std::array<rd::u32, 2> frames;
+    while (input >> round) {
+        check(bool(input >> retry >> frames[0] >> frames[1]));
+        check(round >= 0 && retry >= 0 && frames[0] >= 28 && frames[1] > frames[0]);
+        check(clocks.try_emplace({round, retry}, frames).second);
+    }
+    check(input.eof());
+    return clocks;
+}
+
 bool play_championship(const std::filesystem::path& path, rd::EngineContext& ctx, int tier,
-                       auto& step, auto& tap) {
+                       const BoardClocks& board_clocks, auto& step, auto& tap) {
     const auto wait_for = [&](auto ready) {
         for (int i = 0; i < 18000 && !ready(); ++i) step();
         check(ready());
@@ -83,9 +104,17 @@ bool play_championship(const std::filesystem::path& path, rd::EngineContext& ctx
         wait_for([&] { return world.results.page == 1; });
         const auto& driver = world.racers.front();
         check(driver.completed_laps == 3 && world.players.front().controller_kind == 0);
-        tap(SDL_SCANCODE_RETURN);
+        const auto schedule = board_clocks.find({round, retries});
+        const auto tap_board = [&](int index) {
+            // The recorded frame includes the key press. Queue it before
+            // the matching SDL tick so unfinished opponents can keep racing.
+            if (schedule != board_clocks.end())
+                wait_for([&] { return ctx.platform.last_frame_time_ms >= schedule->second[index] - 28; });
+            tap(SDL_SCANCODE_RETURN);
+        };
+        tap_board(0);
         check(world.results.page == 3);
-        tap(SDL_SCANCODE_RETURN);
+        tap_board(1);
         const bool qualified = world.qualified();
         check(world.results.page == (qualified ? 5 : 7));
         std::cout << (qualified ? "round " : "retry ") << round << ' ' << world.track.index << ' '
@@ -133,7 +162,7 @@ bool play_championship(const std::filesystem::path& path, rd::EngineContext& ctx
 // Run the menu, the normal race loop, and the results fade with SDL input
 // and presentation. Use the same fixed clock and computer driver as rd_headless.
 void live_race(const char* path, const char* assets, const char* recording, std::string_view route,
-               int car_steps = 0) {
+               int car_steps = 0, const char* board_clocks = nullptr) {
     const bool single = route == "single";
     const bool championship = route == "championship";
     const bool reload = route == "reload";
@@ -225,7 +254,7 @@ void live_race(const char* path, const char* assets, const char* recording, std:
     if (championship) {
         const int tier = ctx.menu.saved_settings().difficulty_tier;
         check(tier >= 0 && tier <= 3);
-        const bool won = play_championship(path, ctx, tier, step, tap);
+        const bool won = play_championship(path, ctx, tier, read_board_clocks(board_clocks), step, tap);
         engine.shutdown();
         rd::EngineContext restarted;
         restarted.services = ctx.services;
@@ -544,8 +573,9 @@ int main(int argc, char** argv) {
         live_race(argv[2], argv[3], argv[4], route);
     } else if (argc == 4 && std::string_view(argv[1]) == "--live-single-race") {
         live_race(argv[2], argv[3], nullptr, "single");
-    } else if ((argc == 4 || argc == 5) && std::string_view(argv[1]) == "--live-championship") {
-        live_race(argv[2], argv[3], nullptr, "championship", argc == 5 ? std::stoi(argv[4]) : 0);
+    } else if (argc >= 4 && argc <= 6 && std::string_view(argv[1]) == "--live-championship") {
+        live_race(argv[2], argv[3], nullptr, "championship", argc >= 5 ? std::stoi(argv[4]) : 0,
+                  argc == 6 ? argv[5] : nullptr);
     } else {
         test();
     }
