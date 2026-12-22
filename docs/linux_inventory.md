@@ -1169,8 +1169,18 @@ Require independent session comparisons before closing either phase.
 ## Surface, sprite and resource paths
 
 Linux binds the installed sprite callbacks to each engine’s store.
-The native tests cover individual operations. Compare clipping, transparent
-edges and font spacing again in complete pause and localized menu frames.
+The [sprite replay](../port/tests/replay_sprites.py) compares 336 Windows
+viewport configurations and restores, including fixed-point bounds, state
+queries, option, reserved and close calls. Linux uses the original C
+dispatch, clipping, sprite submission and transform code with native
+pointers and alignment-safe pixel access. The replay checks every byte
+of 552 direct and 240 transformed draws, including row padding, fractional
+positions, narrow spans and clipping. It also compares both triangle
+packets per transform before rasterization. This covers packed sprites
+and installed callbacks. Oversized standalone images, replacement callbacks
+and arbitrary floating-point inputs remain outside this comparison.
+Check font spacing and layout separately in localized full-screen captures.
+
 The [sprite atlas](../port/core/src/gfx/sprite_atlas.cpp) uses the original
 C table growth, image ID selection, cursor rewind and occupied-slot walk.
 Linux stores full native addresses and retains the old allocation if growth

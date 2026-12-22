@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <stdexcept>
 #include <array>
+#include <bit>
 #include <iostream>
 #include <rd/core/gfx/image_resources.hpp>
 #include <rd/core/gfx/resource_c.h>
@@ -958,6 +959,82 @@ static int dump_draw_list() {
     return 0;
 }
 
+static int dump_viewports() {
+    RdSpriteTarget target{};
+    RdSpriteState in{}, out{};
+    u8 pixel;
+    int restore, present;
+    while (std::cin >> restore >> present >> in.width >> in.height >> in.stride >> in.option
+                    >> in.clip_left >> in.clip_top >> in.clip_right >> in.clip_bottom) {
+        in.pixels = present ? &pixel : nullptr;
+        in.format = 99;
+        int result = restore ? rd_set_state(&target, &in) :
+            rd_configure(&target, in.pixels, in.stride, in.width, in.height, in.option);
+        std::cout << result << ' ';
+        if (!restore) std::cout << rd_set_clip(&target, in.clip_left, in.clip_top, in.clip_right, in.clip_bottom) << ' ';
+        std::cout << rd_get_state(&target, &out) << ' ';
+        for (auto v : {out.width, out.height, i32(out.option), out.clip_left, out.clip_top, out.clip_right,
+                       out.clip_bottom, out.stride, out.format, int(out.pixels == &pixel),
+                       target.clip_top_fixed, target.clip_bottom_integer, target.clip_top_integer,
+                       target.clip_right_integer, target.clip_left_integer, target.clip_bottom_fixed,
+                       target.row_stride, target.clip_left_fixed, target.clip_right_fixed,
+                       target.left_fixed, target.top_fixed, target.right_fixed, target.bottom_fixed,
+                       target.height, int(target.framebuffer == &pixel)})
+            std::cout << u32(v) << ' ';
+        std::cout << rd_option_dispatch(in.option) << ' ' << rd_reserved_dispatch(in.option) << ' '
+                  << rd_reserved_forward(in.option) << ' ' << rd_close_dispatch() << '\n';
+    }
+    return 0;
+}
+
+static int dump_sprites() {
+    alignas(65536) static u8 page[65536];
+    static u8 lookup[65536];
+    for (int i = 0; i < 65536; ++i) {
+        page[i] = u8(13 * i + 37 * (i >> 8));
+        lookup[i] = u8((i >> 8) * 7 + 3 * i);
+    }
+    RdSpriteStore store{};
+    RdSpriteWords image{};
+    uintptr_t records[] = {0, reinterpret_cast<uintptr_t>(&image)};
+    store.table = {2, 0, 2, records};
+    RdSpriteTarget target{};
+    RdSpriteHandle handle{1, 0, 0};
+    RdSpritePoint pos{};
+    Renderer2D renderer;
+    std::array<u8, 71 * 43> pixels{};
+    int w, h, u, v, clip, transformed;
+    u32 scale, angle;
+    while (std::cin >> w >> h >> u >> v >> handle.origin_x >> handle.origin_y
+                    >> pos.x >> pos.y >> clip >> transformed >> scale >> angle) {
+        for (size_t i = 0; i < pixels.size(); ++i) pixels[i] = u8(i * 47 + 3);
+        rd_configure(&target, pixels.data(), 71, 64, 43, 8);
+        renderer.configure(pixels.data(), 71, 64, 43, 8);
+        if (clip) {
+            rd_set_clip(&target, 7, 3, 57, 39);
+            renderer.set_clip(7, 3, 57, 39);
+        }
+        image.words[1] = w;
+        image.words[2] = h;
+        image.words[4] = reinterpret_cast<uintptr_t>(page + 256*v + u);
+        image.words[5] = 256;
+        const RdSpriteTransform effect{std::bit_cast<float>(scale), std::bit_cast<float>(angle)};
+        RdSpriteDraw draw{&store, &target, lookup, [](void* ctx, const RdSpriteTriangle* tri) {
+            if (tri->texture != page || tri->lookup != lookup) throw std::runtime_error("sprite pointers");
+            const u32 fields[] = {u32(tri->x0), u32(tri->y0), u32(tri->x1), u32(tri->y1), u32(tri->x2),
+                u32(tri->y2), tri->texture_u0, tri->texture_v0, tri->texture_u1, tri->texture_v1,
+                tri->texture_u2, tri->texture_v2};
+            std::cout.write(reinterpret_cast<const char*>(fields), sizeof(fields));
+            static_cast<Renderer2D*>(ctx)->rasterize_textured_triangle({
+                tri->x0, tri->y0, tri->x1, tri->y1, tri->x2, tri->y2, tri->texture_u0, tri->texture_v0,
+                tri->texture_u1, tri->texture_v1, tri->texture_u2, tri->texture_v2, tri->texture, tri->lookup});
+        }, &renderer, 0};
+        if (rd_draw_dispatch(&draw, &handle, &pos, transformed ? &effect : nullptr) != 1 || draw.standalone) return 1;
+        std::cout.write(reinterpret_cast<const char*>(pixels.data()), pixels.size());
+    }
+    return 0;
+}
+
 static int dump_descriptors() {
     RdSpriteStore store{};
     rd_sprites_init(&store);
@@ -1110,6 +1187,8 @@ static int dump_packing() {
 }
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--viewports") return dump_viewports();
+    if (argc == 2 && std::string_view(argv[1]) == "--sprites") return dump_sprites();
     if (argc == 2 && std::string_view(argv[1]) == "--descriptors") return dump_descriptors();
     if (argc == 2 && std::string_view(argv[1]) == "--handles") return dump_handles();
     if (argc == 2 && std::string_view(argv[1]) == "--packing") return dump_packing();

@@ -268,7 +268,7 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
         f'build menu_widgets.c: race_c {PORT_ROOT}/menu_widgets.py {PORT_ROOT.parent}/decomp/src/menu.c {PORT_ROOT.parent}/decomp/src/mem.c',
         'build obj/c__menu_widgets.o: cc menu_widgets.c',
         f'  cflags = $cflags -I{PORT_ROOT}/core/include',
-        f'build resource_draw.c: race_c {PORT_ROOT}/resource_draw.py {PORT_ROOT.parent}/decomp/src/renderer.c {PORT_ROOT.parent}/decomp/src/graphics_dispatch.c',
+        f'build resource_draw.c: race_c {PORT_ROOT}/resource_draw.py {PORT_ROOT.parent}/decomp/src/renderer.c {PORT_ROOT.parent}/decomp/src/graphics_dispatch.c | {PORT_ROOT.parent}/decomp/src/graphics_sprite.c',
         'build obj/c__resource_draw.o: cc resource_draw.c',
         f'  cflags = $cflags -I{PORT_ROOT}/core/include',
         f'build resource_projection.c: race_c {PORT_ROOT}/resource_projection.py {PORT_ROOT.parent}/decomp/src/graphics_resources.c {PORT_ROOT.parent}/decomp/src/graphics_sine.c {PORT_ROOT.parent}/decomp/src/math3d.c | {PORT_ROOT}/resource_queue.py',

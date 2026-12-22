@@ -19,25 +19,7 @@ struct SpriteTransform {
     f32 angle_radians = 0.0f;
 };
 
-struct SpriteCoefficients {
-    i32 cosine_0 = 0;
-    i32 sine_1 = 0;
-    i32 sine_2 = 0;
-    i32 cosine_3 = 0;
-};
-
-struct SpriteState {
-    i32 width = 0;
-    i32 height = 0;
-    u32 option = 0;
-    i32 clip_left = 0;
-    i32 clip_top = 0;
-    i32 clip_right = 0;
-    i32 clip_bottom = 0;
-    i32 stride = 0;
-    i32 format = 3;
-    u8* pixels = nullptr;
-};
+using SpriteState = RdSpriteState;
 
 struct TexturedTrianglePacket {
     i32 x0 = 0;
@@ -107,18 +89,6 @@ public:
     void rasterize_opaque_clipped_triangle(const TexturedTrianglePacket& packet) noexcept;
 
 private:
-    struct ViewportState {
-        i32 clip_top_fixed = 0;
-        i32 clip_bottom_integer = 0;
-        i32 clip_top_integer = 0;
-        i32 clip_right_integer = 0;
-        i32 clip_left_integer = 0;
-        i32 clip_bottom_fixed = 0;
-        i32 row_stride = 0;
-        i32 clip_left_fixed = 0;
-        i32 clip_right_fixed = 0;
-    };
-
     struct TriangleVertices {
         i32 x0 = 0, y0 = 0, x1 = 0, y1 = 0, x2 = 0, y2 = 0;
         u32 u0 = 0, v0 = 0, u1 = 0, v1 = 0, u2 = 0, v2 = 0;
@@ -159,17 +129,6 @@ private:
         u8 left_sample = 0;
     };
 
-    struct SpritePrepared {
-        i32 origin_x = 0;
-        i32 origin_y = 0;
-        u32 u0 = 0;
-        u32 v0 = 0;
-        u32 u1 = 0;
-        u32 v1 = 0;
-        const u8* texture_page = nullptr;
-        const u8* lookup_table = nullptr;
-    };
-
     void compute_triangle_gradients() noexcept;
     void clamp_edge_right(TriangleEdgePacket& edge) noexcept;
     void init_edge_steps(const TriangleEdgePacket& edge) noexcept;
@@ -192,24 +151,12 @@ private:
     void draw_opaque_clipped_span(i32 row_y, i32 dest_x, i32 count, u32 packed_uv,
                                   u32 integer_u) const noexcept;
 
-    void rasterize_sprite_untransformed(const SpritePrepared& prepared, Point2i pos) noexcept;
-    void rasterize_sprite_transformed(const SpritePrepared& prepared, Point2i pos,
-                                      const SpriteCoefficients& coeff) noexcept;
     void sort_and_compute_bounds(const TexturedTrianglePacket& packet,
                                  i32& min_x, i32& max_x) noexcept;
     void rasterize_composited_core(const TexturedTrianglePacket& packet, bool clipped) noexcept;
     void rasterize_opaque_core(const TexturedTrianglePacket& packet, bool clipped) noexcept;
 
-    u8* framebuffer_ = nullptr;
-    i32 sprite_stride_ = 0;
-    i32 sprite_width_ = 0;
-    i32 sprite_height_ = 0;
-    u32 sprite_option_ = 0;
-    i32 sprite_clip_left_ = 0;
-    i32 sprite_clip_top_ = 0;
-    i32 sprite_clip_right_ = 0;
-    i32 sprite_clip_bottom_ = 0;
-    ViewportState viewport_{};
+    RdSpriteTarget viewport_{};
     const u8* render_lookup_ = nullptr;
     i32 view_distance_ = 0;
 

@@ -76,74 +76,19 @@ inline u8 sample_lut(const u8* lookup_table, u8 texel, u8 bg) noexcept {
 } // namespace
 
 i32 Renderer2D::configure(u8* pixels, i32 stride, i32 width, i32 height, u32 option) noexcept {
-    framebuffer_ = pixels;
-    sprite_stride_ = stride;
-    sprite_width_ = width;
-    sprite_height_ = height;
-    sprite_option_ = option;
-
-    const i32 right_fixed = static_cast<i32>(static_cast<u32>(width) << 8);
-    const i32 bottom_fixed = static_cast<i32>(static_cast<u32>(height) << 8);
-
-    sprite_clip_left_ = 0;
-    sprite_clip_top_ = 0;
-    sprite_clip_right_ = width;
-    sprite_clip_bottom_ = height;
-
-    viewport_.clip_left_integer = 0;
-    viewport_.clip_top_integer = 0;
-    viewport_.clip_right_integer = width;
-    viewport_.clip_bottom_integer = height;
-    viewport_.clip_left_fixed = 0;
-    viewport_.clip_top_fixed = 0;
-    viewport_.clip_right_fixed = right_fixed;
-    viewport_.clip_bottom_fixed = bottom_fixed;
-    viewport_.row_stride = stride;
-    return 1;
+    return rd_configure(&viewport_, pixels, stride, width, height, option);
 }
 
 i32 Renderer2D::set_clip(i32 left, i32 top, i32 right, i32 bottom) noexcept {
-    if (left < 0 || top < 0 || right <= left || bottom <= top) {
-        return 0;
-    }
-    if (right > sprite_width_ || bottom > sprite_height_) {
-        return 0;
-    }
-
-    sprite_clip_left_ = left;
-    sprite_clip_top_ = top;
-    sprite_clip_right_ = right;
-    sprite_clip_bottom_ = bottom;
-
-    viewport_.clip_left_integer = left;
-    viewport_.clip_top_integer = top;
-    viewport_.clip_right_integer = right;
-    viewport_.clip_bottom_integer = bottom;
-    viewport_.clip_left_fixed = static_cast<i32>(static_cast<u32>(left) << 8);
-    viewport_.clip_top_fixed = static_cast<i32>(static_cast<u32>(top) << 8);
-    viewport_.clip_right_fixed = static_cast<i32>(static_cast<u32>(right) << 8);
-    viewport_.clip_bottom_fixed = static_cast<i32>(static_cast<u32>(bottom) << 8);
-    return 1;
+    return rd_set_clip(&viewport_, left, top, right, bottom);
 }
 
 i32 Renderer2D::get_state(SpriteState& out) const noexcept {
-    out.width = sprite_width_;
-    out.height = sprite_height_;
-    out.option = sprite_option_;
-    out.format = 3;
-    out.stride = sprite_stride_;
-    out.pixels = framebuffer_;
-    out.clip_left = sprite_clip_left_;
-    out.clip_top = sprite_clip_top_;
-    out.clip_right = sprite_clip_right_;
-    out.clip_bottom = sprite_clip_bottom_;
-    return 1;
+    return rd_get_state(&viewport_, &out);
 }
 
 i32 Renderer2D::set_state(const SpriteState& in) noexcept {
-    configure(in.pixels, in.stride, in.width, in.height, in.option);
-    set_clip(in.clip_left, in.clip_top, in.clip_right, in.clip_bottom);
-    return 1;
+    return rd_set_state(&viewport_, &in);
 }
 
 void Renderer2D::compute_triangle_gradients() noexcept {
@@ -484,13 +429,13 @@ void Renderer2D::set_span_state(SpanState& span, u32 grad_v, u32 grad_u,
 
 void Renderer2D::draw_composited_span(i32 row_y, i32 dest_x, i32 count, u32 packed_uv,
                                       u32 integer_u, const TriangleSpanEdgeRecord& left) noexcept {
-    if (framebuffer_ == nullptr || span_b_.texture_page == nullptr) {
+    if (viewport_.framebuffer == nullptr || span_b_.texture_page == nullptr) {
         return;
     }
     if (row_y < viewport_.clip_top_integer || row_y >= viewport_.clip_bottom_integer) {
         return;
     }
-    if (row_y < 0 || row_y >= sprite_height_) {
+    if (row_y < 0 || row_y >= viewport_.height) {
         return;
     }
 
@@ -499,14 +444,14 @@ void Renderer2D::draw_composited_span(i32 row_y, i32 dest_x, i32 count, u32 pack
     span_b_.left_sample = span_b_.texture_page[(static_cast<std::size_t>(left_v) << 8) | left_u];
 
     u16 uv_offset = static_cast<u16>(integer_u & 0xFFFFu);
-    u8* row_ptr = framebuffer_ + static_cast<std::ptrdiff_t>(row_y) * static_cast<std::ptrdiff_t>(viewport_.row_stride);
+    u8* row_ptr = viewport_.framebuffer + static_cast<std::ptrdiff_t>(row_y) * static_cast<std::ptrdiff_t>(viewport_.row_stride);
 
     i32 index = count - 1;
     while (index >= 0) {
         uv_offset = advance_span_uv(packed_uv, span_b_.packed_step, uv_offset, span_b_.byte_step);
         const i32 px = dest_x + index;
         if (px >= viewport_.clip_left_integer && px < viewport_.clip_right_integer &&
-            px >= 0 && px < sprite_width_) {
+            px >= 0 && px < viewport_.sprite.width) {
             const u8 texel = span_b_.texture_page[uv_offset];
             const u8 prev = row_ptr[px];
             row_ptr[px] = sample_lut(span_b_.lookup_table, texel, prev);
@@ -516,7 +461,7 @@ void Renderer2D::draw_composited_span(i32 row_y, i32 dest_x, i32 count, u32 pack
     if (index + 1 >= 0) {
         const i32 px = dest_x + index;
         if (px >= viewport_.clip_left_integer && px < viewport_.clip_right_integer &&
-            px >= 0 && px < sprite_width_) {
+            px >= 0 && px < viewport_.sprite.width) {
             const u8 prev = row_ptr[px];
             row_ptr[px] = sample_lut(span_b_.lookup_table, span_b_.left_sample, prev);
         }
@@ -525,24 +470,24 @@ void Renderer2D::draw_composited_span(i32 row_y, i32 dest_x, i32 count, u32 pack
 
 void Renderer2D::draw_composited_clipped_span(i32 row_y, i32 dest_x, i32 count, u32 packed_uv,
                                               u32 integer_u) const noexcept {
-    if (framebuffer_ == nullptr || span_b_.texture_page == nullptr) {
+    if (viewport_.framebuffer == nullptr || span_b_.texture_page == nullptr) {
         return;
     }
     if (row_y < viewport_.clip_top_integer || row_y >= viewport_.clip_bottom_integer) {
         return;
     }
-    if (row_y < 0 || row_y >= sprite_height_) {
+    if (row_y < 0 || row_y >= viewport_.height) {
         return;
     }
 
     u16 uv_offset = static_cast<u16>(integer_u & 0xFFFFu);
-    u8* row_ptr = framebuffer_ + static_cast<std::ptrdiff_t>(row_y) * static_cast<std::ptrdiff_t>(viewport_.row_stride);
+    u8* row_ptr = viewport_.framebuffer + static_cast<std::ptrdiff_t>(row_y) * static_cast<std::ptrdiff_t>(viewport_.row_stride);
 
     for (i32 index = count - 1; index >= 0; --index) {
         uv_offset = advance_span_uv(packed_uv, span_b_.packed_step, uv_offset, span_b_.byte_step);
         const i32 px = dest_x + index;
         if (px >= viewport_.clip_left_integer && px < viewport_.clip_right_integer &&
-            px >= 0 && px < sprite_width_) {
+            px >= 0 && px < viewport_.sprite.width) {
             const u8 texel = span_b_.texture_page[uv_offset];
             const u8 prev = row_ptr[px];
             row_ptr[px] = sample_lut(span_b_.lookup_table, texel, prev);
@@ -552,13 +497,13 @@ void Renderer2D::draw_composited_clipped_span(i32 row_y, i32 dest_x, i32 count, 
 
 void Renderer2D::draw_opaque_span(i32 row_y, i32 dest_x, i32 count, u32 packed_uv,
                                   u32 integer_u, const TriangleSpanEdgeRecord& left) noexcept {
-    if (framebuffer_ == nullptr || span_a_.texture_page == nullptr) {
+    if (viewport_.framebuffer == nullptr || span_a_.texture_page == nullptr) {
         return;
     }
     if (row_y < viewport_.clip_top_integer || row_y >= viewport_.clip_bottom_integer) {
         return;
     }
-    if (row_y < 0 || row_y >= sprite_height_) {
+    if (row_y < 0 || row_y >= viewport_.height) {
         return;
     }
 
@@ -567,14 +512,14 @@ void Renderer2D::draw_opaque_span(i32 row_y, i32 dest_x, i32 count, u32 packed_u
     span_a_.left_sample = span_a_.texture_page[(static_cast<std::size_t>(left_v) << 8) | left_u];
 
     u16 uv_offset = static_cast<u16>(integer_u & 0xFFFFu);
-    u8* row_ptr = framebuffer_ + static_cast<std::ptrdiff_t>(row_y) * static_cast<std::ptrdiff_t>(viewport_.row_stride);
+    u8* row_ptr = viewport_.framebuffer + static_cast<std::ptrdiff_t>(row_y) * static_cast<std::ptrdiff_t>(viewport_.row_stride);
 
     i32 index = count - 1;
     while (index >= 0) {
         uv_offset = advance_span_uv(packed_uv, span_a_.packed_step, uv_offset, span_a_.byte_step);
         const i32 px = dest_x + index;
         if (px >= viewport_.clip_left_integer && px < viewport_.clip_right_integer &&
-            px >= 0 && px < sprite_width_) {
+            px >= 0 && px < viewport_.sprite.width) {
             row_ptr[px] = span_a_.texture_page[uv_offset];
         }
         --index;
@@ -582,7 +527,7 @@ void Renderer2D::draw_opaque_span(i32 row_y, i32 dest_x, i32 count, u32 packed_u
     if (index + 1 >= 0) {
         const i32 px = dest_x + index;
         if (px >= viewport_.clip_left_integer && px < viewport_.clip_right_integer &&
-            px >= 0 && px < sprite_width_) {
+            px >= 0 && px < viewport_.sprite.width) {
             row_ptr[px] = span_a_.left_sample;
         }
     }
@@ -590,24 +535,24 @@ void Renderer2D::draw_opaque_span(i32 row_y, i32 dest_x, i32 count, u32 packed_u
 
 void Renderer2D::draw_opaque_clipped_span(i32 row_y, i32 dest_x, i32 count, u32 packed_uv,
                                           u32 integer_u) const noexcept {
-    if (framebuffer_ == nullptr || span_a_.texture_page == nullptr) {
+    if (viewport_.framebuffer == nullptr || span_a_.texture_page == nullptr) {
         return;
     }
     if (row_y < viewport_.clip_top_integer || row_y >= viewport_.clip_bottom_integer) {
         return;
     }
-    if (row_y < 0 || row_y >= sprite_height_) {
+    if (row_y < 0 || row_y >= viewport_.height) {
         return;
     }
 
     u16 uv_offset = static_cast<u16>(integer_u & 0xFFFFu);
-    u8* row_ptr = framebuffer_ + static_cast<std::ptrdiff_t>(row_y) * static_cast<std::ptrdiff_t>(viewport_.row_stride);
+    u8* row_ptr = viewport_.framebuffer + static_cast<std::ptrdiff_t>(row_y) * static_cast<std::ptrdiff_t>(viewport_.row_stride);
 
     for (i32 index = count - 1; index >= 0; --index) {
         uv_offset = advance_span_uv(packed_uv, span_a_.packed_step, uv_offset, span_a_.byte_step);
         const i32 px = dest_x + index;
         if (px >= viewport_.clip_left_integer && px < viewport_.clip_right_integer &&
-            px >= 0 && px < sprite_width_) {
+            px >= 0 && px < viewport_.sprite.width) {
             row_ptr[px] = span_a_.texture_page[uv_offset];
         }
     }
@@ -878,178 +823,55 @@ void Renderer2D::rasterize_opaque_clipped_triangle(const TexturedTrianglePacket&
     rasterize_opaque_core(packet, true);
 }
 
-void Renderer2D::rasterize_sprite_untransformed(const SpritePrepared& prepared, Point2i pos) noexcept {
-    if (framebuffer_ == nullptr || prepared.texture_page == nullptr) {
-        return;
-    }
-
-    i32 src_x = static_cast<i32>(prepared.u0 >> 8);
-    i32 src_y = static_cast<i32>(prepared.v0 >> 8);
-    i32 blit_w = static_cast<i32>(prepared.u1 >> 8) - src_x;
-    i32 blit_h = static_cast<i32>(prepared.v1 >> 8) - src_y;
-    i32 dst_x = static_cast<i32>(sar32(static_cast<u32>(pos.x) - static_cast<u32>(prepared.origin_x), 8));
-    i32 dst_y = static_cast<i32>(sar32(static_cast<u32>(pos.y) - static_cast<u32>(prepared.origin_y), 8));
-
-    if (blit_w <= 0 || blit_h <= 0) {
-        return;
-    }
-
-    if (dst_y < viewport_.clip_top_integer) {
-        const i32 delta = viewport_.clip_top_integer - dst_y;
-        blit_h -= delta;
-        if (blit_h <= 0) return;
-        src_y += delta;
-        dst_y = viewport_.clip_top_integer;
-    }
-    if (dst_y + blit_h > viewport_.clip_bottom_integer) {
-        const i32 delta = (dst_y + blit_h) - viewport_.clip_bottom_integer;
-        blit_h -= delta;
-        if (blit_h <= 0) return;
-    }
-    if (dst_x < viewport_.clip_left_integer) {
-        const i32 delta = viewport_.clip_left_integer - dst_x;
-        blit_w -= delta;
-        if (blit_w <= 0) return;
-        src_x += delta;
-        dst_x = viewport_.clip_left_integer;
-    }
-    if (dst_x + blit_w > viewport_.clip_right_integer) {
-        const i32 delta = (dst_x + blit_w) - viewport_.clip_right_integer;
-        blit_w -= delta;
-        if (blit_w <= 0) return;
-    }
-
-    // Pure alignment-safe byte loop replacing packed 32-bit stores (ARM & UBSan clean).
-    const u8* src_row = prepared.texture_page + static_cast<std::size_t>(src_y) * kSpriteAtlasPageSize + static_cast<std::size_t>(src_x);
-    u8* dst_row = framebuffer_ + static_cast<std::ptrdiff_t>(dst_y) * static_cast<std::ptrdiff_t>(viewport_.row_stride) + dst_x;
-    for (i32 r = 0; r < blit_h; ++r) {
-        for (i32 x = 0; x < blit_w; ++x) {
-            dst_row[x] = sample_lut(prepared.lookup_table, src_row[x], dst_row[x]);
-        }
-        src_row += kSpriteAtlasPageSize;
-        dst_row += viewport_.row_stride;
-    }
-}
-
-void Renderer2D::rasterize_sprite_transformed(const SpritePrepared& prepared, Point2i pos,
-                                              const SpriteCoefficients& coeff) noexcept {
-    // Matches Gfx_PrepareTransformedSprite (IGN_WIN.EXE @ 0x00468C70).
-    const u32 param_u0 = prepared.v0;
-    const u32 param_v0 = prepared.v1 - 16u;
-    const u32 param_u1 = prepared.u0;
-    const u32 param_v1 = prepared.u1 - 16u;
-
-    i32 c0x = static_cast<i32>(mul_shift16(-prepared.origin_x, coeff.cosine_0) +
-                               mul_shift16(-prepared.origin_y, coeff.sine_2));
-    i32 c0y = static_cast<i32>(mul_shift16(-prepared.origin_x, coeff.sine_1) +
-                               mul_shift16(-prepared.origin_y, coeff.cosine_3));
-
-    const i32 span_u = static_cast<i32>(prepared.u1 - 16u - prepared.u0);
-    i32 c1y = static_cast<i32>(mul_shift16(coeff.sine_1, span_u));
-    i32 c1x = static_cast<i32>(mul_shift16(coeff.cosine_0, span_u));
-
-    const i32 span_v = static_cast<i32>(prepared.v1 - 16u - prepared.v0);
-    const i32 dv_y = static_cast<i32>(mul_shift16(coeff.cosine_3, span_v));
-    i32 c2y = dv_y + c0y;
-    i32 c3y = c2y + c1y;
-    c1y += c0y;
-
-    const i32 dv_x = static_cast<i32>(mul_shift16(coeff.sine_2, span_v));
-    i32 c2x = dv_x + c0x;
-    i32 c3x = c2x + c1x;
-    c1x += c0x;
-
-    c0x += pos.x; c0y += pos.y;
-    c1x += pos.x; c1y += pos.y;
-    c2x += pos.x; c2y += pos.y;
-    c3x += pos.x; c3y += pos.y;
-
-    TexturedTrianglePacket tri{};
-    tri.x0 = c0x; tri.y0 = c0y;
-    tri.x1 = c1x; tri.y1 = c1y;
-    tri.x2 = c2x; tri.y2 = c2y;
-    tri.v0 = param_u0; tri.v1 = param_u0; tri.v2 = param_v0;
-    tri.u0 = param_u1; tri.u1 = param_v1; tri.u2 = param_u1;
-    tri.texture_page = prepared.texture_page;
-    tri.lookup_table = prepared.lookup_table;
-    rasterize_textured_triangle(tri);
-
-    tri.x0 = c1x; tri.y0 = c1y;
-    tri.x1 = c2x; tri.y1 = c2y;
-    tri.x2 = c3x; tri.y2 = c3y;
-    tri.v0 = param_u0; tri.v1 = param_v0; tri.v2 = param_v0;
-    tri.u0 = param_v1; tri.u1 = param_u1; tri.u2 = param_v1;
-    tri.texture_page = prepared.texture_page;
-    tri.lookup_table = prepared.lookup_table;
-    rasterize_textured_triangle(tri);
-}
-
 i32 Renderer2D::draw_sprite(const SpriteAtlas& atlas, SpriteHandleId handle,
                             Point2i pos_fixed, const SpriteTransform* transform) noexcept {
     const SpriteHandleRecord* rec = atlas.get_handle(handle);
     if (rec == nullptr || rec->image_id == 0) {
         return 1;
     }
-    const auto img = atlas.get_image(rec->image_id);
-    if (img.width <= 0 || img.height <= 0) {
-        return 1;
-    }
+    RdSpriteDraw draw{&atlas.store_, &viewport_, render_lookup_,
+        [](void* context, const RdSpriteTriangle* tri) {
+            static_cast<Renderer2D*>(context)->rasterize_textured_triangle({
+                tri->x0, tri->y0, tri->x1, tri->y1, tri->x2, tri->y2,
+                tri->texture_u0, tri->texture_v0, tri->texture_u1, tri->texture_v1,
+                tri->texture_u2, tri->texture_v2, tri->texture, tri->lookup});
+        }, this, 0};
+    const RdSpritePoint position{pos_fixed.x, pos_fixed.y};
+    RdSpriteTransform effect{};
+    if (transform) effect = {transform->scale, transform->angle_radians};
+    const auto result = rd_draw_dispatch(&draw, rec, &position, transform ? &effect : nullptr);
+    if (!draw.standalone) return result;
 
-    if (img.atlas_page == nullptr) {
-        // Fallback for oversized standalone sprites (untransformed clipped blit).
-        if (transform == nullptr && !img.standalone_pixels.empty() && framebuffer_ != nullptr) {
-            i32 dst_x = static_cast<i32>(sar32(static_cast<u32>(pos_fixed.x) - static_cast<u32>(rec->origin_x), 8));
-            i32 dst_y = static_cast<i32>(sar32(static_cast<u32>(pos_fixed.y) - static_cast<u32>(rec->origin_y), 8));
-            i32 src_x = 0, src_y = 0;
-            i32 w = img.width, h = img.height;
-            if (dst_y < viewport_.clip_top_integer) {
-                const i32 d = viewport_.clip_top_integer - dst_y;
-                h -= d; src_y += d; dst_y = viewport_.clip_top_integer;
-            }
-            if (dst_y + h > viewport_.clip_bottom_integer) h = viewport_.clip_bottom_integer - dst_y;
-            if (dst_x < viewport_.clip_left_integer) {
-                const i32 d = viewport_.clip_left_integer - dst_x;
-                w -= d; src_x += d; dst_x = viewport_.clip_left_integer;
-            }
-            if (dst_x + w > viewport_.clip_right_integer) w = viewport_.clip_right_integer - dst_x;
-            if (w > 0 && h > 0) {
-                const u8* srow = img.standalone_pixels.data() + static_cast<std::size_t>(src_y) * static_cast<std::size_t>(img.stride) + static_cast<std::size_t>(src_x);
-                u8* drow = framebuffer_ + static_cast<std::ptrdiff_t>(dst_y) * static_cast<std::ptrdiff_t>(viewport_.row_stride) + dst_x;
-                for (i32 r = 0; r < h; ++r) {
-                    for (i32 x = 0; x < w; ++x) {
-                        drow[x] = sample_lut(render_lookup_, srow[x], drow[x]);
-                    }
-                    srow += img.stride;
-                    drow += viewport_.row_stride;
+    const auto img = atlas.get_image(rec->image_id);
+    // Fallback for oversized standalone sprites (untransformed clipped blit).
+    if (transform == nullptr && !img.standalone_pixels.empty() && viewport_.framebuffer != nullptr) {
+        i32 dst_x = static_cast<i32>(sar32(static_cast<u32>(pos_fixed.x) - static_cast<u32>(rec->origin_x), 8));
+        i32 dst_y = static_cast<i32>(sar32(static_cast<u32>(pos_fixed.y) - static_cast<u32>(rec->origin_y), 8));
+        i32 src_x = 0, src_y = 0;
+        i32 w = img.width, h = img.height;
+        if (dst_y < viewport_.clip_top_integer) {
+            const i32 d = viewport_.clip_top_integer - dst_y;
+            h -= d; src_y += d; dst_y = viewport_.clip_top_integer;
+        }
+        if (dst_y + h > viewport_.clip_bottom_integer) h = viewport_.clip_bottom_integer - dst_y;
+        if (dst_x < viewport_.clip_left_integer) {
+            const i32 d = viewport_.clip_left_integer - dst_x;
+            w -= d; src_x += d; dst_x = viewport_.clip_left_integer;
+        }
+        if (dst_x + w > viewport_.clip_right_integer) w = viewport_.clip_right_integer - dst_x;
+        if (w > 0 && h > 0) {
+            const u8* srow = img.standalone_pixels.data() + static_cast<std::size_t>(src_y) * static_cast<std::size_t>(img.stride) + static_cast<std::size_t>(src_x);
+            u8* drow = viewport_.framebuffer + static_cast<std::ptrdiff_t>(dst_y) * static_cast<std::ptrdiff_t>(viewport_.row_stride) + dst_x;
+            for (i32 r = 0; r < h; ++r) {
+                for (i32 x = 0; x < w; ++x) {
+                    drow[x] = sample_lut(render_lookup_, srow[x], drow[x]);
                 }
+                srow += img.stride;
+                drow += viewport_.row_stride;
             }
         }
-        return 1;
     }
-
-    SpritePrepared prepared{};
-    prepared.origin_x = rec->origin_x;
-    prepared.origin_y = rec->origin_y;
-    prepared.u0 = static_cast<u32>(img.atlas_u) << 8;
-    prepared.v0 = static_cast<u32>(img.atlas_v) << 8;
-    prepared.u1 = prepared.u0 + (static_cast<u32>(img.width) << 8);
-    prepared.v1 = prepared.v0 + (static_cast<u32>(img.height) << 8);
-    prepared.texture_page = img.atlas_page;
-    prepared.lookup_table = render_lookup_;
-
-    if (transform != nullptr) {
-        // Matches Gfx_DrawSpriteNative (IGN_WIN.EXE @ 0x004571B0), preserving duplicate +sine.
-        constexpr f64 kFixedScale = 65536.0;
-        const i32 scale = static_cast<i32>(static_cast<i64>(static_cast<f64>(transform->scale) * kFixedScale));
-        const f64 angle = static_cast<f64>(transform->angle_radians);
-        const i32 cosine = static_cast<i32>(static_cast<i64>(std::cos(angle) * static_cast<f64>(scale)));
-        const i32 sine = static_cast<i32>(static_cast<i64>(std::sin(angle) * static_cast<f64>(scale)));
-        const SpriteCoefficients coeff{cosine, sine, sine, cosine};
-        rasterize_sprite_transformed(prepared, pos_fixed, coeff);
-    } else {
-        rasterize_sprite_untransformed(prepared, pos_fixed);
-    }
-    return 1;
+    return result;
 }
 
 } // namespace rd::gfx

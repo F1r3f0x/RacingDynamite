@@ -71,6 +71,7 @@ public:
     u32 free_handle_count() const noexcept { return store_.pool.cursor; }
 
 private:
+    friend class Renderer2D;
     void ensure_initialized();
     bool initialized_ = false;
     RdSpriteStore store_{};

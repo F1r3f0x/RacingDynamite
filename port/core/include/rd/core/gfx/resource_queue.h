@@ -4,6 +4,47 @@
 extern "C" {
 #endif
 
+typedef struct {
+    int32_t width, height;
+    uint32_t option;
+    int32_t clip_left, clip_top, clip_right, clip_bottom, stride, format;
+    uint8_t *pixels;
+} RdSpriteState;
+typedef struct {
+    int32_t clip_top_fixed, clip_bottom_integer, clip_top_integer, clip_right_integer;
+    int32_t clip_left_integer, clip_bottom_fixed, row_stride, clip_left_fixed, clip_right_fixed;
+    int32_t height;
+    uint8_t *framebuffer;
+    RdSpriteState sprite;
+    int32_t left_fixed, top_fixed, right_fixed, bottom_fixed;
+} RdSpriteTarget;
+int rd_configure(RdSpriteTarget *target, uint8_t *pixels, int stride, int width, int height, unsigned option);
+int rd_set_clip(RdSpriteTarget *target, int left, int top, int right, int bottom);
+int rd_get_state(const RdSpriteTarget *target, RdSpriteState *state);
+int rd_set_state(RdSpriteTarget *target, const RdSpriteState *state);
+int rd_close_dispatch(void);
+int rd_option_dispatch(unsigned option);
+int rd_reserved_dispatch(unsigned option);
+int rd_reserved_forward(unsigned option);
+
+typedef struct { int32_t x, y; } RdSpritePoint;
+typedef struct { float scale, angle_radians; } RdSpriteTransform;
+typedef struct {
+    int32_t x0, y0, x1, y1, x2, y2;
+    uint32_t texture_u0, texture_v0, texture_u1, texture_v1, texture_u2, texture_v2;
+    const uint8_t *texture, *lookup;
+} RdSpriteTriangle;
+typedef struct {
+    const RdSpriteStore *store;
+    const RdSpriteTarget *target;
+    const uint8_t *lookup;
+    void (*triangle)(void *, const RdSpriteTriangle *);
+    void *context;
+    int standalone;
+} RdSpriteDraw;
+int rd_draw_dispatch(RdSpriteDraw *draw, const RdSpriteHandle *handle,
+                     const RdSpritePoint *position, const RdSpriteTransform *transform);
+
 typedef struct { int32_t x, y, z; } RdScreenPoint;
 typedef struct {
     uint32_t width, height, u, v;

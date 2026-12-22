@@ -244,7 +244,7 @@ add_custom_command(OUTPUT resource_draw.c
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/resource_draw.py"
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/renderer.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/graphics_dispatch.c" "${CMAKE_CURRENT_BINARY_DIR}/resource_draw.c"
-    DEPENDS resource_draw.py ../decomp/src/renderer.c ../decomp/src/graphics_dispatch.c VERBATIM)
+    DEPENDS resource_draw.py ../decomp/src/graphics_sprite.c ../decomp/src/renderer.c ../decomp/src/graphics_dispatch.c VERBATIM)
 add_custom_command(OUTPUT resource_projection.c
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/resource_projection.py"
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/graphics_resources.c"

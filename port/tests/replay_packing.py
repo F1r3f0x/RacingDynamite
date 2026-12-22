@@ -120,8 +120,8 @@ def machine():
         cpu.mem_write(address, b'\xc3')
         cpu.hook_add(UC_HOOK_CODE, service, begin=address, end=address)
 
-    def run(address, arg=0, second=0):
-        cpu.mem_write(STACK, struct.pack('<III', STOP, arg, second))
+    def run(address, *args):
+        cpu.mem_write(STACK, struct.pack(f'<{len(args)+1}I', STOP, *(arg & 0xffffffff for arg in args)))
         cpu.reg_write(UC_X86_REG_ESP, STACK)
         cpu.emu_start(address, STOP, count=2000000)
         assert cpu.reg_read(UC_X86_REG_EIP) == STOP
