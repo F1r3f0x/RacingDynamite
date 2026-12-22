@@ -936,6 +936,25 @@ deletion and reuse steps. Linux exposes counted spans. The test serializes
 their ends as zero to compare with Windows. Mutating and freeing a copy
 must leave the next copy unchanged.
 
+The [standings adapter](../port/standings.py) shares the Windows progress
+sort, tied finish group reassignment, early grid fallback and signed ghost
+comparison. The [standings replay](../port/tests/replay_standings.py) checks
+560 scenarios with one to eight racers, including the quarter gate, signed score
+overflow and both sides of the 250-tick threshold. It compares ranks,
+finish groups, ghost results and the ordering counter reset. Linux maintains
+a separate cumulative tick count for traces.
+
+The [Pursue replay](../port/tests/replay_elimination.py) compares 2,592
+Windows decisions across local, host and client roles. It checks retirement,
+finish positions, camera and timer changes, both local shake counters,
+event ownership and message bytes in all six languages. The host publishes
+event 3 and the client waits for it. The [native exchange test](../port/tests/test_phase7_timing.cpp)
+passes the actual packets between two worlds with swapped driver slots,
+including repeated processing and an invalid index. The Canada run checks all
+five eliminations and all six final places. Race_UpdateElimination remains
+partial because Linux publishes wrecks and plays sound in separate steps.
+The replay does not verify their exact ordering during a network race.
+
 The [race message adapter](../port/race_notices.py) shares the five-slot
 insertion, expiry, blink and position calculations with Windows. Verification
 covers C strings up to 99 bytes and targets -1, 0 and 1. Linux rejects
@@ -1314,7 +1333,7 @@ pixel parity remain unverified.
 
 The [adapter](../port/race_packets.py) compiles Menu_SendRaceState,
 Menu_ReceiveRaceState and Game_ProcessNetworkHostEvents from the C sources.
-The [packet replay](../port/tests/replay_packets.py) compares 432 exchanges
+The [packet replay](../port/tests/replay_packets.py) compares 540 exchanges
 with the Windows executable. It checks every byte of each outgoing 198-byte
 message, receive order, complete racer and physics records, event fields,
 quit flags and notification arguments in all six languages. Verification

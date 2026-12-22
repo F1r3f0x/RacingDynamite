@@ -18,7 +18,7 @@ NAMES = 0x741000
 
 def cases():
     for mode, n, peers, language in product((3, 4), (2, 6, 8), (1, 3, 7), range(6)):
-        for event in (0, 100, 101, 102):
+        for event in (0, 3, 100, 101, 102):
             yield mode, peers, n-1, n, event, int(mode == 3), language
 
 
@@ -65,7 +65,7 @@ def main(binary):
         cars, bodies = rng.randbytes(n*STRIDE), rng.randbytes(n*VIEW)
         queue = deque()
         for j, player in enumerate((n+1, selected, 0, 1, 1)):
-            code = (0, 102, 100, 101, 102)[language % 5] if j >= 3 else 0
+            code = (0, 102, 100, 101, 102, 3)[language] if j >= 3 else 0
             queue.append(struct.pack('<IHHHH', 5, player, (0, 10, 65535)[j % 3], code, 1)
                          + rng.randbytes(186))
         source.extend((' '.join(map(str, (*case, len(queue))))+'\n').encode())

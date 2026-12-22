@@ -9,6 +9,17 @@ from replay_road import ROOT, STACK, STOP, pefile, load_target
 
 
 def cases():
+    # Signed progress comparisons after wrapping, negative road links and
+    # the exact quarter-gate and ghost thresholds.
+    for mode in range(4):
+        for clock in (249.999999, 250.0):
+            for progress in (-32768, -1, 0, 1, 32767):
+                for gate in (0, 1):
+                    yield [4, 180, mode, clock, 1, progress], [
+                        [3, -45, 0, gate, -1, 0, 0, 11],
+                        [2, 44, 0, 0, 2147483647, 0, 0, 12],
+                        [1, -2147483648, 2147483647, 1, -2147483648, 1, 1, 12],
+                        [0, 45, -1, 0, 0, 1, 1, 10]]
     rng = random.Random(440)
     for n in range(1, 9):
         for mode in range(4):
@@ -54,6 +65,7 @@ def main():
         word(0x527f6c, mode)
         word(0x553068, special)
         word(0x6035e0, 0)
+        word(0x5530e0, 99)
         cpu.mem_write(ghost+12, struct.pack('<h', progress))
         cpu.mem_write(0x5285d8, struct.pack('<d', clock))
         for i, (slot, node, lap, gate, ticks, done, group, time) in enumerate(drivers):
@@ -72,6 +84,7 @@ def main():
         cpu.emu_start(0x440c90, STOP, count=50000)
         assert cpu.reg_read(UC_X86_REG_EIP) == STOP
         result = [struct.unpack('<i', cpu.mem_read(0x6035e0, 4))[0]]
+        result.append(struct.unpack('<I', cpu.mem_read(0x5530e0, 4))[0])
         for i in range(n):
             result.extend(struct.unpack('<ii', cpu.mem_read(base+i*0x484c+0x39c, 8)))
         refs.append(result)

@@ -150,6 +150,10 @@ add_custom_command(OUTPUT finish_hud.c
         "${CMAKE_CURRENT_BINARY_DIR}/finish_hud.c"
     DEPENDS finish_hud.py ../decomp/src/race_player_hud.c ../decomp/src/race_viewport.c
         ../decomp/src/race.c ../decomp/src/race_state_reset.c VERBATIM)
+add_custom_command(OUTPUT standings.c
+    COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/standings.py"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race.c" "${CMAKE_CURRENT_BINARY_DIR}/standings.c"
+    DEPENDS standings.py ../decomp/src/race.c VERBATIM)
 add_custom_command(OUTPUT race_notices.c
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/race_notices.py"
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race.c" "${CMAKE_CURRENT_BINARY_DIR}/race_notices.c"
@@ -241,6 +245,7 @@ add_library(rd_core STATIC
     core/src/audio/sample_banks.cpp
     menu_transition.c
     hud_motion.c
+    standings.c
     race_notices.c
     hud_layout.c
     finish_hud.c

@@ -541,7 +541,7 @@ struct GroundQuery {
 struct RaceTiming {
     f64 physics_accumulator = 0;
     u32 physics_steps = 0;
-    u32 origin_ms = 0, rate_sum = 0, samples = 0, updates = 0;
+    u32 origin_ms = 0, rate_sum = 0, samples = 0, updates = 0, ordering_updates = 0;
     f64 seconds = 0, elapsed = 0, delta = 0, countdown = 0, finish = -1, track_best = 0;
     i32 skip = 0, trial_ticks = 0;
     bool active = false, merged_view = false, trial_limit = false;

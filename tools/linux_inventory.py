@@ -692,8 +692,8 @@ REVIEWS = {
     'Race_UpdateVehiclePowertrain': ('verified', 'port/powertrain.py', 'powertrain vehicles driving'),
     'Race_ResetRacerTiming': ('verified', 'race/timing.cpp', 'timing'),
     'Race_UpdateCountdown': ('partial', 'port/game_time.py', 'timing display_keys video_modes full_races'),
-    'Race_RecalculateStandings': ('partial', 'race/timing.cpp', 'standings'),
-    'Race_UpdateElimination': ('partial', 'race/timing.cpp', 'elimination progress'),
+    'Race_RecalculateStandings': ('verified', 'port/standings.py', 'standings timing test_phase7_timing.cpp'),
+    'Race_UpdateElimination': ('partial', 'port/standings.py', 'elimination progress packets test_phase7_timing.cpp'),
     'Race_IntegrateVerticalBody': ('verified', 'race/driving.cpp', 'vertical water contact_effects awards'),
     'Race_HandleVehicleLanding': ('verified', 'port/remote_motion.py', 'remote lobby'),
     'Race_ClampBodyAcceleration': ('verified', 'race/driving.cpp', 'lean vehicle_frames'),
@@ -836,6 +836,7 @@ def inventory():
     from port.remote_motion import FUNCTIONS as remote_motion
     from port.network_roster import FUNCTIONS as roster
     from port.menu_reset import FUNCTIONS as reset
+    from port.standings import FUNCTIONS as standings
     from port.race_notices import FUNCTIONS as race_notices
     from port.resource_draw import FUNCTIONS as resource_draw
     from port.resource_queue import FUNCTIONS as queue
@@ -866,7 +867,7 @@ def inventory():
                                'Race_UpdateVehicleVisualEffects', 'Race_UpdateVehicleObjects', 'Race_UpdateResultsUi', 'Race_DrawSpeedometer',
                                'Race_UpdateVehiclePhysics', 'Race_ResolveVehicleContacts',
                                'Race_RenderViewportFrame', 'Race_UpdateLeader', 'Race_ConfigureScreenResolution', 'Race_UpdateChaseCamera', 'Race_ResetState'},
-                              session, ready, packets, roster, remote_motion, matrices, raster_packets, texture_groups, reset, script, widgets, fonts, records, resources, projection, queue, resource_draw, race_notices, cd_transport, lightmap, keyboard, banks, clocks, transitions,
+                              session, ready, packets, roster, remote_motion, matrices, raster_packets, texture_groups, reset, script, widgets, fonts, records, resources, projection, queue, resource_draw, race_notices, standings, cd_transport, lightmap, keyboard, banks, clocks, transitions,
                               menu_panels, shade_c, cdp, ghost_capture, obstacle_math, particle_c, spline_c, weather_c, pause_c, transmission, turbo, voices, sound_requests)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)

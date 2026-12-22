@@ -1,4 +1,6 @@
 #include <bit>
+#include <algorithm>
+#include <deque>
 #include <rd/core/hal/game_time.h>
 #include <iomanip>
 #include <iostream>
@@ -130,6 +132,62 @@ void check_messages() {
     w.tick_notifications();
     check(w.notifications[0].elapsed_ticks == std::numeric_limits<i32>::min() && w.notifications[0].active);
 }
+// Exercise the normal host send and client receive paths with the local
+// driver's slot swapped. The client must never eliminate from local laps.
+void check_pursue_exchange() {
+    struct Wire final : hal::INetworkTransport {
+        std::deque<std::vector<u8>> sent, incoming;
+        void close_session() override {}
+        Setup setup_session() override { return Setup::host; }
+        void poll_players() override {}
+        bool active() const noexcept override { return true; }
+        bool send(u32, std::span<const u8> packet) override {
+            sent.emplace_back(packet.begin(), packet.end());
+            return true;
+        }
+        std::size_t receive(u32& peer, std::span<u8> dst) override {
+            if (incoming.empty()) return 0;
+            const auto size = incoming.front().size();
+            check(size <= dst.size());
+            std::ranges::copy(incoming.front(), dst.begin());
+            incoming.pop_front();
+            peer = 0;
+            return size;
+        }
+    };
+    for (int victim = 0; victim < 3; ++victim) {
+        RaceWorldState host, client;
+        for (auto* w : {&host, &client}) {
+            w->settings.game_mode = 3;
+            w->settings.multiplayer_mode = w == &host ? 3 : 4;
+            w->racers.resize(3);
+            w->physics.resize(3);
+            w->players.resize(3);
+            w->pursuit.remaining = 3;
+            for (auto& r : w->racers) r.completed_laps = 2;
+            w->racers[victim].completed_laps = 1;
+        }
+        check(client.update_elimination() == -1 && client.pursuit.remaining == 3);
+        check(host.update_elimination() == victim && host.packets.event == 3);
+        RdMenuSession session{};
+        session.mode = 3;
+        session.peers = session.connected[0] = 1;
+        session.racers = 3;
+        Wire wire;
+        host.exchange_race(session, wire);
+        check(host.packets.event == 0 && wire.sent.size() == 3);
+        wire.incoming.swap(wire.sent);
+        session.mode = 4;
+        session.selected = 1;
+        client.exchange_race(session, wire);
+        const int mapped = victim == 2 ? 2 : 1 - victim;
+        check(client.packets.event == 3 && client.packets.quitting == mapped);
+        check(client.update_elimination() == mapped && client.racers[mapped].eliminated);
+        check(client.update_elimination() == -1 && client.pursuit.remaining == 2);
+        client.packets.quitting = 8;
+        check(client.update_elimination() == -1 && client.pursuit.remaining == 2);
+    }
+}
 } // namespace
 int main(int argc, char** argv) {
     if (argc == 2 && std::string_view(argv[1]) == "--midpoint") {
@@ -218,6 +276,7 @@ int main(int argc, char** argv) {
         return 0;
     }
     check_messages();
+    check_pursue_exchange();
     if (argc == 2 && std::string_view(argv[1]) == "--notifications") {
         for (const int width : {320, 640, 800, 641}) {
             RaceWorldState w;
@@ -317,12 +376,20 @@ int main(int argc, char** argv) {
         return std::cin.eof() ? 0 : 1;
     }
     if (argc == 2 && std::string_view(argv[1]) == "--eliminate") {
-        int split, n;
+        int split, n, network, event, player, lang;
         double timer;
-        while (std::cin >> n >> split >> timer) {
+        while (std::cin >> n >> split >> timer >> network >> event >> player >> lang) {
             if (n < 2 || n > 8) return 1;
             RaceWorldState w;
             w.timing.finish = timer;
+            w.settings.multiplayer_mode = network;
+            w.packets.event = event;
+            w.packets.quitting = player;
+            w.settings.language_id = lang;
+            w.finish_hud.age[0] = 11;
+            w.finish_hud.age[1] = 22;
+            w.players.resize(n);
+            for (int j = 0; j < n; ++j) w.players[j].driver_name = {'P', char('0'+j)};
             w.settings.game_splitscreen = split;
             w.racers.resize(n);
             for (int i = 0; i < n; ++i) {
@@ -335,6 +402,13 @@ int main(int argc, char** argv) {
             std::cout << victim << ' ' << w.pursuit.remaining << ' ' << w.timing.finish;
             for (const auto& r : w.racers)
                 std::cout << ' ' << r.has_quit_or_finished << ' ' << r.finish_position << ' ' << r.wrecked;
+            std::cout << ' ' << w.results.angle << ' ' << w.results.debounce << ' ' << w.packets.event
+                      << ' ' << w.packets.quitting << ' ' << w.finish_hud.age[0] << ' ' << w.finish_hud.age[1];
+            for (const auto& slot : w.notifications) {
+                if (!slot.active) continue;
+                std::cout << ' ' << slot.duration_ticks << ' ' << slot.y_offset << ' ' << slot.target_player;
+                for (unsigned char c : std::string_view(slot.text)) std::cout << ' ' << int(c);
+            }
             std::cout << '\n';
         }
         return std::cin.eof() ? 0 : 1;
@@ -386,8 +460,9 @@ int main(int argc, char** argv) {
                       r.race_time_snapshot))
                     return 1;
             }
+            w.timing.ordering_updates = 99;
             w.update_standings(ghost ? &record : nullptr);
-            std::cout << w.ghost_result;
+            std::cout << w.ghost_result << ' ' << w.timing.ordering_updates;
             for (auto& r : w.racers)
                 std::cout << ' ' << r.current_standing_rank << ' ' << r.finish_position;
             std::cout << '\n';

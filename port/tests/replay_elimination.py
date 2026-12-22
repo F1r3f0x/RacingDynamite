@@ -1,4 +1,4 @@
-"""Compare local Pursue eliminations to Race_UpdateElimination."""
+"""Compare local and network Pursue eliminations to Race_UpdateElimination."""
 import itertools
 import json
 import os
@@ -19,20 +19,29 @@ def compare():
     oracle = EliminationOracle()
     vm = oracle.engine(None)
     inputs, expected = [], []
-    for laps in itertools.product(range(3), repeat=3):
+    roles = [(0, 0, 0), (3, 0, 0), (4, 0, 0), (4, 3, 0), (4, 3, 1), (4, 3, 2)]
+    for laps, (role, event, player) in itertools.product(itertools.product(range(3), repeat=3), roles):
         for split, retired, timer in itertools.product(range(2), (-1, 0, 1, 2), (-1, 5)):
             done = [int(i == retired) for i in range(3)]
             blocked = [int((len(inputs) + i) % 11 == 0) for i in range(3)]
             args = list(itertools.chain.from_iterable(zip(laps, done, blocked)))
-            inputs.append(' '.join(map(str, [3, split, timer, *args])))
+            lang = (len(inputs) // 2) % 6
+            inputs.append(' '.join(map(str, [3, split, timer, role, event, player, lang, *args])))
             result = oracle.observe(vm, True, scores=laps, done=done, blow=blocked, split=split,
-                                    rem_count=3-sum(done), timer=timer)
+                                    rem_count=3-sum(done), timer=timer, lang=lang,
+                                    net_state=role, net_event=event, quit_idx=player)
             final = result['final']
             victim = next((event[1] for event in result['accesses'] if event[0] == 'log'), -1)
             ref = [victim, final['rem'], struct.unpack('<d', bytes.fromhex(final['timer']))[0]]
             for i in range(3):
                 for offset in (0x528, 0x3a0, 0x354):
                     ref.append(struct.unpack('<i', vm.uc.mem_read(RACERS + i*18508 + offset, 4))[0])
+            ref.extend([final['cam'], final['debounce'], final['net_evt'], final['quit_idx']])
+            ref.extend(struct.unpack('<2I', bytes.fromhex(final['shake'])[:8]))
+            for action in result['accesses']:
+                if action[0] == 'notify':
+                    ref.extend(action[2:])
+                    ref.extend(action[1].encode('latin1'))
             expected.append(ref)
     proc = subprocess.run([BINARY.with_name('rd_timing_tests'), '--eliminate'],
                           input='\n'.join(inputs), check=True, capture_output=True, text=True)
