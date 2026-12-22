@@ -240,6 +240,15 @@ and nine unverified mappings. These counts include stubs and platform-specific
 helpers. They cannot estimate playability or the percentage of work left.
 The inventory now fails on a missing review or a nonexistent review path.
 
+The counts track function dispositions. A synchronized player path adds
+coverage to each function it exercises. A partial row changes to verified
+when its documented behavior has an equivalent native path and sufficient
+comparison evidence. For example, Canada Time Trial now matches both
+results exits and save files. Race_UpdateResultsUi still has open visual
+and mode branches, and Race_SaveGhostAndStandings still has open
+progression and file-error branches. The player-path evidence is recorded
+under [completion evidence](#completion-evidence).
+
 [Game_InitGame](../decomp/src/platform.c#L370) sets state 2 before resource
 loading. Game_InitState then sets state 1 even with no media, before the
 dispatcher can enter the CD prompt. Linux compiles that C initializer with
@@ -3740,6 +3749,16 @@ Other courses and composed results pixels remain open.
 [Retry comparison](../build/live-session/time-trial-synchronized-exit/retry-native/comparison.json)
 [SDL retry replay](../build/live-session/time-trial-synchronized-exit/replay_retry.py)
 [N exit regression](../build/live-session/time-trial-synchronized-exit/quit-regression/comparison.json)
+
+The two 320×200 recordings also have 51 complete indexed frames each,
+from the first results board through the final fade update. The SDL
+replay matches all 51 frames on Quit. On Play Again, it matches the board
+and 18 fade frames. The other 32 frames differ by 669 indexed pixels in
+total. Every differing pixel lies within columns 170–187 and rows 0–8
+of the flyby scene. The comparison samples the completed race viewport
+before teardown and covers indexed pixels.
+[Composed frames and pixel bounds](../build/live-session/time-trial-results-pixels/comparison.json)
+[Native capture probe](../build/live-session/time-trial-results-pixels/capture.gdb)
 
 ### Championship advancement
 
