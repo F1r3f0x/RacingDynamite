@@ -104,6 +104,7 @@ struct SrfFile {
 };
 
 bool load_srf_file(std::span<const u8> data, SrfFile& out);
+std::vector<u8> save_srf_file(const SrfFile& grid);
 
 struct PosKeyframe {
     i32 pos_x = 0, pos_y = 0, pos_z = 0;

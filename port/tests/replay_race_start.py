@@ -125,9 +125,19 @@ def main():
                 raise ValueError('unexpected race load tick')
             # Check loaded settings before AI setup changes the opponent models.
             race = rows[transition]['race_setup']
-            if rows[transition+1]['scalars']['g_gameRaceLoadStage'] != 2 or len(rows[transition+1]['racers']) != expected[0x153]:
+            stages = [r['scalars']['g_gameRaceLoadStage'] for r in rows[transition:transition+3]]
+            if stages != [2, 3, 0]:
+                raise ValueError(f'wrong Windows load stage sequence {stages}')
+            if len(rows[transition+1]['racers']) != expected[0x153]:
                 raise ValueError('vehicle setup did not finish')
-            if race['spline_sections'] != ROAD_STEPS[selected]:
+            stage2 = rows[transition+1]['race_setup']
+            ready = rows[transition+2]['race_setup']
+            if race['road_steps'] or stage2['road_steps'] != ROAD_STEPS[selected]:
+                raise ValueError('road sequence must be built in stage two')
+            for phase in (race, stage2):
+                if any(phase[key] for key in ('spline_sections', 'road_chunks', 'surface_cells')):
+                    raise ValueError('collision or spline data loaded before stage three')
+            if ready['spline_sections'] != ROAD_STEPS[selected]:
                 raise ValueError('missing spline sections')
             if race['scene_objects'] or rows[transition+1]['race_setup']['scene_objects'] <= 900 + 6 * expected[0x153]:
                 raise ValueError('unexpected scene construction stage or missing world objects')
@@ -149,10 +159,10 @@ def main():
             if split and all(a == b for a, b in hashes):
                 raise ValueError('duplicate split-screen view')
             players = race['players']
-            if (race['track'], race['name'], race['placements'], race['surface_cells']) != (
+            if (race['track'], race['name'], race['placements'], ready['surface_cells']) != (
                     selected, TRACKS[selected], PLACEMENTS[selected], 10201):
                 raise ValueError(race)
-            if len(players) != expected[0x153] or race['road_steps'] != ROAD_STEPS[selected] or not race['road_chunks']:
+            if len(players) != expected[0x153] or ready['road_steps'] != ROAD_STEPS[selected] or not ready['road_chunks']:
                 raise ValueError(race)
             for i, player in enumerate(players):
                 if player['car'] != expected[28 + 4*i] or player['controller'] != expected[0x15f + 4*i]:

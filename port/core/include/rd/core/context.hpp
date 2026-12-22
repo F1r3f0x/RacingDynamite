@@ -616,6 +616,7 @@ struct RaceWorldState {
         std::vector<u8> backdrop, scratch;
     } pause;
     RaceSounds sounds;
+    bool start_scenery_sounds(audio::AudioEngine& mixer);
     bool load_sounds(hal::IFileSystem& files, audio::AudioEngine& mixer);
     void update_car_audio(std::size_t index, audio::AudioEngine& mixer) const;
     void update_sounds(audio::AudioEngine& mixer);

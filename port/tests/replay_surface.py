@@ -48,6 +48,32 @@ def original(pe, base):
     return cpu, call, srf
 
 
+def save_grid(cpu, call, srf):
+    # Loading publishes the table bases. Set the builder's three write
+    # cursors to their ends before calling the standalone Windows saver.
+    nodes, a, b = struct.unpack_from('<3I', srf, 24)
+    for cursor, base, length in ((0x4c53ac, 0x4c53a8, 24*nodes),
+                                 (0x4c53bc, 0x4c53a4, 4*a), (0x4c53c4, 0x4c53c0, 4*b)):
+        start, = struct.unpack('<I', cpu.mem_read(base, 4))
+        cpu.mem_write(cursor, struct.pack('<I', start+length))
+    buffer = 0xd00000
+    cpu.mem_map(buffer, 0x200000)
+    cpu.mem_write(0x469400, bytes([0xb8]) + struct.pack('<I', buffer) + bytes([0xc3]))
+    cpu.mem_write(0x4693b0, bytes([0xc3]))
+    cpu.mem_write(0x457590, bytes([0xc3]))
+    writes = []
+
+    def write(machine, address, size, user):
+        sp = machine.reg_read(UC_X86_REG_ESP)
+        data, length = struct.unpack('<2I', machine.mem_read(sp+8, 8))
+        writes.append(bytes(machine.mem_read(data, length)))
+
+    cpu.hook_add(UC_HOOK_CODE, write, begin=0x457590, end=0x457590)
+    call(0x4127c0, 0, OBJECTS)
+    saved, = writes
+    return saved
+
+
 def queries(srf):
     _, _, _, _, cols, rows, count = struct.unpack_from('<7i', srf)
     start = 36 + cols*rows*12
@@ -74,6 +100,11 @@ def main():
     for index, name in enumerate(('CANADA', 'USA', 'CARIB', 'BRAZIL', 'AUSTRIA', 'ICELAND', 'JAPAN')):
         base = ROOT / 'build/port-assets/data/LEVELS' / name / name
         cpu, call, srf = original(pe, base)
+        saved = save_grid(cpu, call, srf)
+        actual = subprocess.check_output([binary, str(index), '--surface'], cwd=ROOT)
+        if saved != srf or saved != actual:
+            raise ValueError(f'{name} serialized grid differs')
+        print(f'{name} matched {len(saved)} loaded and saved grid bytes')
         visits = dict.fromkeys((0x446578, 0x4465e1, 0x413380), 0)
 
         def visit(machine, address, size, user):

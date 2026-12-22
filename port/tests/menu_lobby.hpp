@@ -131,7 +131,7 @@ void lobby_engines(bool sockets, bool quit_results) {
     host->tap(28);
     for (auto side : {host.get(), client.get()}) {
         for (int i = 0; i < 90 && !side->ctx.game.race_load_stage; ++i) side->tick();
-        CHECK(side->ctx.game.race_load_stage == 1);
+        CHECK(side->ctx.game.race_load_stage == 2);
         CHECK(side->ctx.world.track.index == 1 && side->ctx.world.players.size() == 6);
         const int local = side == host.get() ? 0 : 1;
         CHECK(side->ctx.world.players[local].car_model_id == 0);

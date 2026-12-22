@@ -36,14 +36,6 @@ bool RaceWorldState::load_sounds(hal::IFileSystem& files, audio::AudioEngine& mi
         !group("GENERAL/SOUND/DIV", 0, 4, 6) ||
         !group("LEVELS/" + std::string(track.name) + "/SOUND", 1, 0, 0))
         return false;
-    for (const auto& source : scene.doppler) {
-        u32 handle = 0;
-        if (source.placement >= 0) {
-            const auto& sample = sounds.environment(source.kind);
-            if (sample) handle = mixer.play(sample, {0, 11000, -1});
-        }
-        sounds.scenery_voices.push_back(handle);
-    }
     sounds.cars.resize(racers.size());
     for (std::size_t i = 0; i < racers.size(); ++i) {
         auto& car = sounds.cars[i];
@@ -53,6 +45,9 @@ bool RaceWorldState::load_sounds(hal::IFileSystem& files, audio::AudioEngine& mi
         std::vector<u8> bytes;
         if (!files.read_file(load_error, bytes) || !formats::load_engine_inf(bytes, car.curves))
             return false;
+    }
+    for (std::size_t i = 0; i < racers.size(); ++i) {
+        auto& car = sounds.cars[i];
         auto source = physics[i].rear_point;
         for (int k = 0; k < 2; ++k) {
             car.engine[k] = play_spatial(mixer, 2, int(i), k, -1, 65536, 5000, 0,
@@ -64,15 +59,30 @@ bool RaceWorldState::load_sounds(hal::IFileSystem& files, audio::AudioEngine& mi
             if (!car.road[k]) return false;
         }
     }
+    if (replay.opponent_pose()) {
+        sounds.ghost_voice = play_spatial(mixer, 0, 4, 4, -1, 0x5000, 22000, 0, 5000, 5000);
+        if (!sounds.ghost_voice) return false;
+    }
+    load_error.clear();
+    return true;
+}
+
+bool RaceWorldState::start_scenery_sounds(audio::AudioEngine& mixer) {
+    if (settings.sfx_volume <= 0) return true;
+    load_error = "scenery audio";
+    for (const auto& source : scene.doppler) {
+        u32 handle = 0;
+        if (source.placement >= 0) {
+            const auto& sample = sounds.environment(source.kind);
+            if (sample) handle = mixer.play(sample, {0, 11000, -1});
+        }
+        sounds.scenery_voices.push_back(handle);
+    }
     if (scene.weather.type == 1 || scene.weather.type == 3) {
         for (int i = 0; i <= settings.game_splitscreen; ++i) {
             sounds.weather[i] = play_spatial(mixer, 1, 0, scene.weather.sound_samples[i], -1, 0, 0, 0, 0, 0);
             if (!sounds.weather[i]) return false;
         }
-    }
-    if (replay.opponent_pose()) {
-        sounds.ghost_voice = play_spatial(mixer, 0, 4, 4, -1, 0x5000, 22000, 0, 5000, 5000);
-        if (!sounds.ghost_voice) return false;
     }
     load_error.clear();
     return true;

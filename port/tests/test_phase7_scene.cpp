@@ -16,7 +16,7 @@ namespace {
 void check(bool ok, std::source_location here = std::source_location::current()) {
     if (!ok) throw std::runtime_error("scene check failed at line " + std::to_string(here.line()));
 }
-enum class Output { none, frames, grid_frames, projection, poses, strikes, lightning, obstacles, checkpoints, sources, textures, skids, skid_audio, scene, rays, wheels, attachment, crush, hazards, footprints, smoke, shapes, landing, dirt, exhaust, contact, recovery, fragments, trails, pursuit, tumble, water };
+enum class Output { none, frames, grid_frames, projection, poses, strikes, lightning, obstacles, checkpoints, sources, textures, skids, skid_audio, scene, rays, surface, wheels, attachment, crush, hazards, footprints, smoke, shapes, landing, dirt, exhaust, contact, recovery, fragments, trails, pursuit, tumble, water };
 void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::none,
          int screen_width = 320, int screen_height = 200) {
     const bool dump = output == Output::scene;
@@ -76,6 +76,7 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
     gfx::LisaSystem lisa;
     hal::Palette256 palette{};
     check(w.setup_scene(fs, lisa, palette));
+    check(w.scene.bind_texture_groups(t));
     if (output == Output::grid_frames) {
         gfx::SpriteAtlas atlas;
         gfx::FontSystem fonts;
@@ -92,6 +93,17 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
             check(w.scene.vehicles[i].name.object.valid() == (i == 1 || i == 4));
     }
     check(fs.read_file(base + ".SRF", bytes) && formats::load_srf_file(bytes, t.surface));
+    if (output == Output::surface) {
+        auto saved = formats::save_srf_file(t.surface);
+        check(saved == bytes);
+        std::cout.write(reinterpret_cast<const char*>(saved.data()), saved.size());
+        t.surface.table1_indices.push_back(-1);
+        check(formats::save_srf_file(t.surface).empty());
+        t.surface.table1_indices.pop_back();
+        t.surface.cells.pop_back();
+        check(formats::save_srf_file(t.surface).empty());
+        return;
+    }
     if (output == Output::projection) {
         auto& scene = w.scene;
         int width, height;
@@ -276,7 +288,7 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
     if (output == Output::lightning) {
         audio::AudioEngine mixer;
         check(mixer.configure(44100, 6));
-        check(w.load_sounds(fs, mixer));
+        check(w.load_sounds(fs, mixer) && w.start_scenery_sounds(mixer));
         check(w.sounds.environment(1) && w.sounds.environment(2));
         auto& weather = w.scene.weather;
         const int views = 1 + w.settings.game_splitscreen;
@@ -404,7 +416,7 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
         audio::AudioEngine mixer;
         check(mixer.configure(44100, 6));
         w.settings.sfx_volume = 10;
-        check(w.load_sounds(fs, mixer));
+        check(w.load_sounds(fs, mixer) && w.start_scenery_sounds(mixer));
         check(w.sounds.scenery_voices.size() == w.scene.doppler.size());
         int live = 0;
         for (std::size_t i = 0; i < w.scene.doppler.size(); ++i) {
@@ -462,7 +474,7 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
         audio::AudioEngine mixer;
         check(mixer.configure(44100, 6));
         w.settings.sfx_volume = 10;
-        check(w.load_sounds(fs, mixer));
+        check(w.load_sounds(fs, mixer) && w.start_scenery_sounds(mixer));
         // Isolate the skid loop from engine, rolling and environment voices.
         check(mixer.configure(44100, 6));
         w.settings.tire_smoke_enabled = w.settings.skid_marks_enabled = 0;
@@ -1648,6 +1660,7 @@ int main(int argc, char** argv) {
         else if (mode == "--crush") run(fs, index, 1, Output::crush);
         else if (mode == "--attachment") run(fs, index, 1, Output::attachment);
         else if (mode == "--wheels") run(fs, index, 1, Output::wheels);
+        else if (mode == "--surface") run(fs, index, 1, Output::surface);
         else if (mode == "--rays") run(fs, index, 1, Output::rays);
         else run(fs, index, std::stoi(argv[2]), Output::scene);
     }

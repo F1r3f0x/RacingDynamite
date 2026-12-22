@@ -1748,10 +1748,24 @@ int main(int argc, char** argv) {
     }
     if (argc == 2 && std::string_view(argv[1]) == "--loading") {
         struct Frames : hal::IVideoOutput {
+            const RaceWorldState* race = nullptr;
+            int flip = 0;
             bool set_mode(u32, u32) override { return true; }
             void present(const hal::FrameView& view) override {
                 check(view.width == 320 && view.height == 200 && view.pixels.size() == 64000);
                 check(view.palette && view.pitch_bytes == 320);
+                constexpr int progress[] = {0, 0, 5, 12, 18, 25, 30, 34, 40, 46, 52, 60, 70,
+                                            75, 78, 81, 84, 90, 95, 100};
+                if (race && flip < int(std::size(progress))) {
+                    const int step = progress[flip];
+                    check(race->track.sequence.empty() == (step < 34));
+                    check(race->raster.transparency.empty() == (step < 40));
+                    check(race->racers.empty() == (step < 46));
+                    check(race->track.splines.empty() == (step < 75));
+                    check(race->track.surface.cells.empty() == (step < 100));
+                    check(!race->timing.active);
+                }
+                ++flip;
                 std::cout.write(reinterpret_cast<const char*>(view.palette->data()), 768);
                 std::cout.write(reinterpret_cast<const char*>(view.pixels.data()), view.pixels.size());
             }
@@ -1773,6 +1787,8 @@ int main(int argc, char** argv) {
         check(game.start_trial(formats::save_gst_ghost(ghost)));
         check(ctx.world.settings.language_id == unsigned(language));
         auto width = ctx.world.loading.label_width;
+        check(video.flip == 7);
+        video.race = &ctx.world;
         for (int i = 0; i < 2; ++i) {
             clock.advance();
             check(game.tick());
@@ -1868,7 +1884,7 @@ int main(int argc, char** argv) {
         for (int tick = 0; tick < (single ? 25000 : 19000); ++tick) {
             if (tick < int(taps.size()) * 2 && taps[tick / 2]) input.push_key({taps[tick / 2], tick % 2 == 0});
             check(game.tick());
-            if (ctx.game.race_load_stage == 1) ctx.world.players.at(0).controller_kind = 1;
+            if (ctx.game.race_load_stage == 2) ctx.world.players.at(0).controller_kind = 1;
             if (!single && (!saw_dust || !saw_dirt || !saw_burst)) {
                 const auto& scene = ctx.world.scene;
                 for (std::size_t i = 0; i < scene.particle_pool.size(); ++i) {

@@ -169,8 +169,6 @@ bool Engine::prepare_raster(bool refresh) {
             if (!tables.trophies[i]) return false;
         }
     }
-    tables.transparency.resize(65536);
-    gfx::generate_transparency_table(tables.transparency.data());
     return true;
 }
 

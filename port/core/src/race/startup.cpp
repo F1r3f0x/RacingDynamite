@@ -39,7 +39,7 @@ bool Engine::start_race(const formats::BtzSettings& s, bool viewer) {
             if (s.difficulty_tier == 3) std::swap(p.key_bindings[0], p.key_bindings[1]);
         }
     }
-    // Publish the roster and track together, after validating all five files.
+    // Race_LoadTrackAssets leaves spline and surface data for stage three.
     auto* fs = ctx_.services.vfs;
     const std::string name(track.name);
     const auto base = "LEVELS/" + name + "/" + name;
@@ -60,22 +60,10 @@ bool Engine::start_race(const formats::BtzSettings& s, bool viewer) {
             return fail(base + ".MSH");
     }
     draw_loading(world, 18);
-    if (!fs->read_file(base + ".TRI", bytes) || !formats::load_tri_file(bytes, track.road) ||
-        track.road.chunks.empty())
-        return fail(base + ".TRI");
-    if (!fs->read_file(base + ".SRF", bytes) || !formats::load_srf_file(bytes, track.surface))
-        return fail(base + ".SRF");
     draw_loading(world, 25);
     if (!fs->read_file(base + ".POS", bytes) ||
         !formats::load_pos_file(bytes, track.placements.object_count, track.animations))
         return fail(base + ".POS");
-    if (!track.build_road_sequence()) return fail(base + " road sequence");
-    if (!track.build_splines()) return fail(base + " splines");
-    for (auto& stream : track.animations.tracks) {
-        if (stream.frame_count <= 0 || stream.current_frame < 0 || stream.current_frame > stream.frame_count)
-            return fail(base + ".POS");
-        formats::prepare_pos_cyclic_deltas(stream);
-    }
     draw_loading(world, 30);
     world.animation_start = ctx_.platform.last_frame_time_ms;
     world.ai_random = ctx_.world.ai_random;
@@ -89,7 +77,96 @@ bool Engine::start_race(const formats::BtzSettings& s, bool viewer) {
     if (ctx_.game.menu_state) silence_output();
     ctx_.menu_samples.clear();
     ctx_.game.menu_state = 0;
-    ctx_.game.race_load_stage = 1;
+    // Game_StateDispatcher publishes the next stage number on return.
+    ctx_.game.race_load_stage = 2;
+    return true;
+}
+
+bool Engine::load_race_stage2() {
+    auto& w = ctx_.world;
+    auto* fs = ctx_.services.vfs;
+    if (!fs || !w.track.build_road_sequence()) {
+        w.load_error = std::string(w.track.name) + " road sequence";
+        return false;
+    }
+    draw_loading(w, 34);
+    w.raster.transparency.resize(65536);
+    gfx::generate_transparency_table(w.raster.transparency.data());
+    draw_loading(w, 40);
+    if (!w.setup_vehicles(*fs)) {
+        w.load_error = "CARS/CARS.PLC or CARS/CARS.MSH";
+        return false;
+    }
+    draw_loading(w, 46);
+    draw_loading(w, 52);
+    if (ctx_.services.audio && w.replay.ghost.records.empty() && !w.load_sounds(*fs, ctx_.mixer))
+        return false;
+    draw_loading(w, 60);
+    if (!w.setup_scene(*fs, ctx_.lisa, ctx_.primary_surface.palette)) return false;
+    const auto mode = w.settings.multiplayer_mode;
+    if ((mode == 3 || mode == 4) &&
+        !w.draw_driver_names(ctx_.lisa, ctx_.fonts, ctx_.sprites, ctx_.menu_graphics.lookup)) {
+        w.load_error = "multiplayer driver names";
+        return false;
+    }
+    draw_loading(w, 70);
+    ctx_.game.race_load_stage = 3;
+    return true;
+}
+
+bool Engine::load_race_stage3(bool viewer) {
+    auto& w = ctx_.world;
+    auto& track = w.track;
+    const auto name = std::string(track.name);
+    const auto base = "LEVELS/" + name + "/" + name;
+    auto* fs = ctx_.services.vfs;
+    std::vector<u8> bytes;
+    for (auto& stream : track.animations.tracks) {
+        if (stream.frame_count <= 0 || stream.current_frame < 0 || stream.current_frame > stream.frame_count) {
+            w.load_error = base + ".POS";
+            return false;
+        }
+        formats::prepare_pos_cyclic_deltas(stream);
+    }
+    if (!fs || !fs->read_file(base + ".TRI", bytes) || !formats::load_tri_file(bytes, track.road) ||
+        track.road.chunks.empty() || !track.build_splines()) {
+        w.load_error = base + ".TRI";
+        return false;
+    }
+    draw_loading(w, 75);
+    if (!viewer && ctx_.services.audio && !w.start_scenery_sounds(ctx_.mixer)) return false;
+    draw_loading(w, 78);
+    if (!viewer && !prepare_raster()) return false;
+    draw_loading(w, 81);
+    draw_loading(w, 84);
+    if (!w.scene.bind_texture_groups(track)) {
+        w.load_error = "track texture groups";
+        return false;
+    }
+    draw_loading(w, 90);
+    if (!w.replay.opponent.records.empty()) {
+        if (!w.replay.setup_opponent(ctx_.lisa, w.models.at(w.replay.opponent.car))) {
+            w.load_error = "ghost scene objects";
+            return false;
+        }
+        w.scene.object_count += w.replay.parts.size();
+    }
+    draw_loading(w, 95);
+    if (!fs->read_file(base + ".SRF", bytes) || !formats::load_srf_file(bytes, track.surface)) {
+        w.load_error = base + ".SRF";
+        return false;
+    }
+    draw_loading(w, 100);
+    if (viewer) return true;
+    w.loading = {};
+    if (!set_display_mode(w.settings.resolution_mode)) return false;
+    if (w.settings.multiplayer_mode != 3 && w.settings.multiplayer_mode != 4) {
+        start_race_music(true);
+        w.begin_countdown(ctx_.platform);
+    }
+    ctx_.game.race_load_stage = 0;
+    ctx_.game.in_race = 1;
+    ctx_.game.state_flag = 0;
     return true;
 }
 } // namespace rd

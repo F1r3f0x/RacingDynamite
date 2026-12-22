@@ -381,45 +381,12 @@ bool Engine::tick() {
         rd_menu_delta(i32(previous), &menu_time_);
         rd_preview_delta(i32(previous), &control_time_);
     }
-    if (ctx_.game.race_load_stage == 2 && ctx_.world.replay.ghost.records.empty()) {
-        draw_loading(ctx_.world, 75);
-        if (!prepare_raster()) return false;
-        draw_loading(ctx_.world, 78);
-        draw_loading(ctx_.world, 81);
-        if (ctx_.services.audio && !ctx_.world.load_sounds(*ctx_.services.vfs, ctx_.mixer)) return false;
-        if (ctx_.world.settings.multiplayer_mode != 3 && ctx_.world.settings.multiplayer_mode != 4) {
-            start_race_music(true);
-            ctx_.world.begin_countdown(ctx_.platform);
-        }
-        draw_loading(ctx_.world, 84);
-        draw_loading(ctx_.world, 90);
-        draw_loading(ctx_.world, 95);
-        draw_loading(ctx_.world, 100);
-        ctx_.world.loading = {};
-        if (!set_display_mode(ctx_.world.settings.resolution_mode)) return false;
-        ctx_.game.race_load_stage = 0;
-        ctx_.game.in_race = 1;
-        ctx_.game.state_flag = 0;
-    }
-    if (ctx_.game.race_load_stage == 1) {
-        draw_loading(ctx_.world, 34);
-        draw_loading(ctx_.world, 40);
-        if (!ctx_.services.vfs || !ctx_.world.setup_vehicles(*ctx_.services.vfs)) {
-            ctx_.world.load_error = "CARS/CARS.PLC or CARS/CARS.MSH";
-            return false;
-        }
-        draw_loading(ctx_.world, 46);
-        draw_loading(ctx_.world, 52);
-        draw_loading(ctx_.world, 60);
-        if (!ctx_.world.setup_scene(*ctx_.services.vfs, ctx_.lisa, ctx_.primary_surface.palette)) return false;
-        const auto mode = ctx_.world.settings.multiplayer_mode;
-        if ((mode == 3 || mode == 4) &&
-            !ctx_.world.draw_driver_names(ctx_.lisa, ctx_.fonts, ctx_.sprites, ctx_.menu_graphics.lookup)) {
-            ctx_.world.load_error = "multiplayer driver names";
-            return false;
-        }
-        draw_loading(ctx_.world, 70);
-        ctx_.game.race_load_stage = 2;
+    if (ctx_.game.race_load_stage == 3 && ctx_.world.replay.ghost.records.empty()) {
+        if (!load_race_stage3(false)) return false;
+    } else if (ctx_.game.race_load_stage == 2) {
+        if (!load_race_stage2()) return false;
+        // The standalone viewer samples its first wheels on this same tick.
+        if (!ctx_.world.replay.ghost.records.empty() && !load_race_stage3(true)) return false;
     }
     if (!ctx_.world.replay.ghost.records.empty() && !advance_replay()) return false;
     const auto multiplayer = ctx_.world.settings.multiplayer_mode;
@@ -556,7 +523,10 @@ bool Engine::tick() {
 }
 
 void Engine::mix_audio(std::span<i16> interleaved_stereo) {
-    if (ctx_.platform.race_paused) std::ranges::fill(interleaved_stereo, 0);
+    // The dispatcher initializes engine loops in stage two but only mixes
+    // them once loading is complete. Do not consume the first sample early.
+    if (ctx_.platform.race_paused || ctx_.game.race_load_stage)
+        std::ranges::fill(interleaved_stereo, 0);
     else ctx_.mixer.mix_frames(interleaved_stereo);
     auto* cd = ctx_.services.cd_audio;
     if (initialized_ && cd && cd->is_playing()) {

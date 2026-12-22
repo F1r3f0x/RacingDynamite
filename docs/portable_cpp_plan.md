@@ -545,10 +545,13 @@ all seven retail tracks and missing assets. The timing check uses the fixed
 clock and does not compare complete Windows frames.
 
 [Race startup](../port/core/src/race/startup.cpp) reads the applied settings
-in memory, builds the player list, and loads PLC, MSH, TRI, SRF and POS files
-before publishing `race_setup` in the trace. That frame shows the menu
-roster at loading stage 1. The next tick assigns opponents and initializes
-vehicles and scene objects at stage 2. Neither stage marks the race as running.
+in memory, builds the player list, and loads PLC, MSH and POS files.
+The trace reports the next stage. Stage one publishes 2 with the menu
+roster. Stage two constructs the road, vehicles, sound banks and scene,
+then publishes 3. Stage three prepares animation and TRI spline data,
+binds textures and the ghost, loads the SRF grid and switches display
+mode before starting the local countdown or waiting for network peers.
+It clears the stage number and marks the race as running.
 
 #### Track loading screen
 
@@ -558,7 +561,7 @@ It builds two versions of the loading label with MENUBKG.DAT and the system
 fonts. Each update restores the picture behind the label and shifts the
 boundary between its blue and red versions. The renderer presents the
 initial frame twice and then the original 18 progress values through 100.
-The portable loader groups these presentations around its own stages.
+The three stages end at 30, 70 and 100 percent.
 They consume no extra simulation ticks. Standalone GST playback skips
 the loading screen.
 
@@ -780,8 +783,8 @@ positive then negative Z order. It scores competing triangles by height,
 gives materials 40 through 79 lower priority and retains the last packet
 on a miss except for the material tag. The [ray comparison](../port/tests/replay_surface.py)
 runs the Windows loader at 0x412670 and the query at 0x412FC0 using the
-retail SRF files and recentered road meshes. All 24,259 sampled packets
-matched on seven tracks, including 14,663 queries with multiple candidates.
+retail SRF files and recentered road meshes. All 29,139 sampled packets
+matched on seven tracks, including 17,392 queries with multiple candidates.
 
 ```sh
 python ../run-build-scratch.py -- sh -ec 'python port/configure_ninja.py --cxx clang++ && ninja -C port/build-san rd_headless rd_ground_tests rd_scene_tests && port/build-san/rd_ground_tests && uv run --frozen python -B port/tests/replay_surface.py && uv run --frozen python -B port/tests/replay_ghost.py'

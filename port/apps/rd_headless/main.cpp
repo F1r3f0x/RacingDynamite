@@ -296,7 +296,7 @@ int main(int argc, char** argv) {
             if (h.end == t) change(h.scan, false);
         if (!engine.tick()) break;
         // Use the normal computer driver from roster publication through grid setup.
-        if (auto_drive && ctx.game.race_load_stage == 1) {
+        if (auto_drive && ctx.game.race_load_stage == 2) {
             ctx.world.players.at(0).controller_kind = 1;
             if (drive_both && ctx.world.settings.game_splitscreen)
                 ctx.world.players.at(1).controller_kind = 1;

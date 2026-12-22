@@ -48,8 +48,15 @@ translated triangle and object fields in race/ground.cpp.
 The [surface replay](../port/tests/replay_surface.py) checks all 16 output
 words for 29,139 queries across seven tracks, including 17,392 overlapping
 hits, edge probes and extreme vertical positions. It requires both Windows
-span routines and the height helper to run on each track. This covers queries
-on loaded retail grids. Grid generation and saving remain open.
+span routines and the height helper to run on each track.
+
+The replay also runs Menu_LoadSpatialGrid and Menu_SaveSpatialGrid in
+sequence, setting the three build cursors to the loaded table ends. All
+3,254,868 bytes of the seven retail grids match the Windows File_Write
+payloads and the input files. The [Linux codec](../port/core/src/formats/track_formats.cpp)
+keeps object and cell offsets and converts the two node lists to indices.
+The serializer returns bytes to its caller. There is no known retail save
+call site. Building new grids from meshes remains open.
 
 ## Finish camera and leader selection
 
@@ -716,6 +723,14 @@ and every subsequent frame and palette, 840 in total across the seven tracks
 and six languages. It also compares the complete two-strip layer. Verification
 covers the visible loading sequence. It excludes time spent in each stage,
 file failures and the first live race frame.
+
+The same test checks road, transparency, vehicle, spline and grid availability
+at each progress update from 34 through 100. The [startup replay](../port/tests/replay_race_start.py)
+checks the published stage sequence 2, 3, 0 across all tracks and four modes.
+The car loops start before scene setup. The mixer holds their cursors until
+loading finishes. The scenery voices start in stage three. The full stage
+entries remain partial because vehicle configuration and scenery construction
+still combine work performed by separate Windows calls.
 
 [Lisa_FindNearestRGB24](../decomp/src/lisa3d.c) is verified for the RGB cube
 built by its only game caller, Lisa_LoadOrCreateShadingTable. The

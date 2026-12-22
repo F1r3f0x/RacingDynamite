@@ -152,6 +152,52 @@ bool load_srf_file(std::span<const u8> data, SrfFile& out) {
     return true;
 }
 
+// Menu_SaveSpatialGrid derives counts from the live cursors. Linux retains
+// cell and object byte offsets, including unused offsets on empty cells.
+// Only the two node index tables need conversion back to byte offsets.
+std::vector<u8> save_srf_file(const SrfFile& grid) {
+    if (grid.grid_stride_x < 0 || grid.grid_stride_z < 0 ||
+        u64(grid.grid_stride_x) * grid.grid_stride_z != grid.cells.size())
+        return {};
+    const auto& nodes = grid.triangles;
+    const auto& a = grid.table1_indices;
+    const auto& b = grid.table2_indices;
+    constexpr u64 max_size = 0x7fffffff;
+    if (grid.cells.size() > max_size / 12 || nodes.size() > max_size / 24 ||
+        a.size() > max_size / 4 || b.size() > max_size / 4)
+        return {};
+    const auto size = 36ull + 12ull * grid.cells.size() + 24ull * nodes.size() +
+                      4ull * (a.size() + b.size());
+    if (size > max_size) return {};
+    std::vector<u8> bytes(size);
+    BinaryWriter writer(bytes);
+    for (auto word : {grid.grid_cells_x, grid.grid_cells_z, grid.cell_size_z, grid.cell_size_x,
+                      grid.grid_stride_x, grid.grid_stride_z, i32(nodes.size()), i32(a.size()), i32(b.size())})
+        writer.write_i32_le(word);
+    for (const auto& cell : grid.cells) {
+        writer.write_i32_le(cell.table2_offset);
+        writer.write_i32_le(cell.table1_offset);
+        writer.write_i16_le(cell.table1_count);
+        writer.write_i16_le(cell.table2_count);
+    }
+    for (const auto& node : nodes) {
+        writer.write_i32_le(node.x_base);
+        writer.write_i32_le(node.z_base);
+        writer.write_i32_le(node.slope1);
+        writer.write_i32_le(node.slope2);
+        writer.write_i16_le(node.flags_dz);
+        writer.write_i16_le(node.poly_offset);
+        writer.write_i32_le(node.v_ptr);
+    }
+    for (auto table : {&a, &b}) {
+        for (auto index : *table) {
+            if (std::size_t(index) >= nodes.size()) return {};
+            writer.write_i32_le(index * 24);
+        }
+    }
+    return bytes;
+}
+
 bool load_pos_file(std::span<const u8> data, u32 plc_object_count, PosFile& out) {
     out = PosFile{};
     if (static_cast<std::size_t>(plc_object_count) * 4u > data.size()) {

@@ -81,7 +81,7 @@ void live_driving() {
         if (tick < 8) source.push_key({28, tick % 2 == 0});
         source.set_axes(0, {tick >= 447 ? .5f : 0.f, 1, 0, tick >= 460 ? 2u : 0u});
         CHECK(game.tick());
-        if (ctx.game.race_load_stage == 1) w.players.at(0).input_device = 1;
+        if (ctx.game.race_load_stage == 2) w.players.at(0).input_device = 1;
         clock.advance();
     }
     CHECK(w.physics.at(0).speed > 10);
