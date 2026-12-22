@@ -1,7 +1,30 @@
-"""Compile the axle gates and rear skid voice branches with typed racer inputs."""
+"""Compile skid gates, smoke and rear skid voice branches with typed racer inputs."""
 from pathlib import Path
 import re
 import sys
+
+
+def smoke(text):
+    start = text.index('        double p_w =', text.index('#define EMIT_SKID_PARTICLE'))
+    stop = text.index('        Race_PublishSceneryParticle', start)
+    body = '\n'.join(line.removesuffix(' \\')[4:] for line in text[start:stop].splitlines()
+                     if not any(field in line for field in ('double p_w =', 'uint8_t *p_r =', '*p_s =')))
+    for offset, value in (('(pos_x_off)', 'x'), ('0x08', 'y'), ('(pos_z_off)', 'z')):
+        body = body.replace(f'*(double *)(p_r + {offset})', value)
+    body = body.replace('Random_GetUnitFloat()', 'rd_impact_random(seed)')
+    body = body.replace('(int32_t)g_raceSmokeFrames', '0')
+    # The original converts the x87 quotient to int before spilling to binary64.
+    body = body.replace('(g_skidSpeedThreshold / p_scale)',
+                        '((long double)g_skidSpeedThreshold / p_scale)')
+    return '''extern float rd_impact_random(uint32_t *seed);
+
+void rd_skid_smoke(double x, double y, double z, double p_angle, double p_w,
+                   uint32_t *seed, SceneryParticle *out)
+{
+    int32_t p_s[25] = {0};
+''' + body + '''
+    memcpy(out, p_s, sizeof(*out));
+}'''
 
 
 def generate(source):
@@ -42,17 +65,21 @@ def generate(source):
     body = body.replace('SoundVoice *voice = Audio_ResolveVoiceHandle(handle);',
                         'RdSkidSound *voice = valid ? &out : NULL;')
     assert 'handle' not in body and body.count('Race_PlaySpatialSound(') == 2
+    smoke_source = smoke(text)
     constants = '\n'.join('static ' + line for line in text.splitlines()
                           if line.startswith('const double g_skid') and
-                          line.split('=')[0].split()[-1] in body + slip + ''.join(gates))
+                          line.split('=')[0].split()[-1] in body + slip + ''.join(gates) + smoke_source)
     return f'''#include "skid_audio.h"
 #include <math.h>
 #include <stddef.h>
+#include <string.h>
 
 {constants}
 static const {table};
 {macros}
 typedef union {{ double d; uint32_t u[2]; }} Comparison;
+
+{smoke_source}
 
 int32_t rd_skid_material(int32_t mat)
 {{

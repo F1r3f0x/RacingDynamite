@@ -703,7 +703,7 @@ REVIEWS = {
     'Race_TransformFourPoints': ('verified', 'race/collisions.cpp', 'pairs walls test_phase7_dynamics.cpp'),
     'Race_UpdateWrongWayWarning': ('verified', 'port/race_notices.py', 'signs'),
     'Race_ResolveVehicleContacts': ('partial', 'race/ground.cpp', 'suspension contact driving remote lobby'),
-    'Race_UpdateVehicleEffects': ('partial', 'race/particles.cpp', 'skids skid_audio'),
+    'Race_UpdateVehicleEffects': ('partial', 'race/particles.cpp', 'skids skid_audio opening_clock'),
     'Race_DispatchVehicleEffects': ('verified', 'port/particle_c.py', 'publisher skids smoke dirt landing lobby'),
     'Race_SpawnEnvironmentalParticles': ('verified', 'port/particle_c.py', 'environment smoke'),
     'Race_SpawnScenerySourceParticles': ('verified', 'port/obstacle_math.py', 'hazards smoke'),
@@ -754,7 +754,7 @@ REVIEWS = {
     'Race_UpdateWreckParticleType7': ('partial', 'race/recovery.cpp', 'water'),
     'Race_SpawnWaterSplashParticles': ('verified', 'port/particle_c.py', 'water opening_clock'),
     'Race_UpdateMovingParticleType3': ('partial', 'race/recovery.cpp', 'recovery'),
-    'Race_LookupEasingSample': ('partial', 'race/recovery.cpp', 'recovery'),
+    'Race_LookupEasingSample': ('verified', 'port/vehicle_pose.py', 'recovery opening_clock'),
     'Race_UpdateFlyingPartParticleType5': ('verified', 'port/weather_c.py', 'fragments pair_effects recovery'),
     'Race_UpdateWreckParticle': ('partial', 'race/recovery.cpp', 'hazards recovery'),
     'Race_UpdateAttachedSpriteParticleType11': ('verified', 'port/weather_c.py', 'shapes recovery smoke'),
@@ -879,7 +879,8 @@ def inventory():
                                'Race_SelectHudLayout', 'Race_RebuildHudAssets', 'Race_InitGraphicsScene', 'Race_InitSceneAndCars',
                                'Race_UpdateVehicleVisualEffects', 'Race_UpdateVehicleObjects', 'Race_UpdateResultsUi', 'Race_DrawSpeedometer',
                                'Race_UpdateVehiclePhysics', 'Race_ResolveVehicleContacts',
-                               'Race_UpdateLeader', 'Race_ConfigureScreenResolution', 'Race_UpdateChaseCamera', 'Race_ResetState'},
+                               'Race_UpdateLeader', 'Race_ConfigureScreenResolution', 'Race_UpdateChaseCamera', 'Race_ResetState',
+                               'Race_LookupEasingSample'},
                               viewport, session, ready, packets, roster, remote_motion, matrices, scene_tail, raster_packets, mips, texture_groups, reset, script, widgets, fonts, records, resources, projection, queue, resource_draw, surface_ops, race_notices, standings, race_settings, spatial_query, pos_frames, texture_pages, hud_load, bitmap_hud, cd_transport, lightmap, keyboard, banks, clocks, transitions, menu_audio,
                               menu_panels, shade_c, cdp, ghost_capture, obstacle_math, particle_c, spline_c, weather_c, pause_c, transmission, turbo, voices, sound_requests, voice_pool, mixer_ops)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()

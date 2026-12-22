@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cmath>
 #include <rd/core/context.hpp>
+#include <rd/core/hal/vehicle_pose.h>
 
 namespace rd {
 namespace {
@@ -59,19 +60,15 @@ bool destination(const TrackData& t, int node, Destination& d) {
     return true;
 }
 
-// Race_LookupEasingSample at the 39 fractions used during recovery.
-constexpr int easing[] = {0,   1,   2,   3,   4,   6,   7,   9,   11,  13,  16,  19,  22,  27,
-                          31,  38,  47,  55,  65,  76,  87,  98,  108, 119, 131, 140, 151, 160,
-                          165, 171, 177, 181, 184, 187, 190, 192, 194, 196, 197, 199};
-
 bool link_car(gfx::LisaSystem& lisa, VehicleObjects& car, bool special, bool link) {
     auto change = [&](auto& object) {
         return link ? lisa.move_dynamic_object(object) : lisa.remove_object_from_cell(object);
     };
-    if (!change(car.body) || !change(car.shadow) || (special && !change(car.projection))) return false;
+    if (!change(car.body)) return false;
     for (auto& wheel : car.wheels)
         if (!change(wheel)) return false;
-    return true;
+    // Inserting at the cell head draws a restored shadow before the wheels.
+    return change(car.shadow) && (!special || change(car.projection));
 }
 } // namespace
 
@@ -214,7 +211,7 @@ bool RaceWorldState::advance_wreck(gfx::LisaSystem& lisa, RaceParticle& wreck) {
         if (!destination(track, r.road_section_index, d)) return false;
         const auto [x, y, z, yaw] = r.wreck_origin;
         const int step = age - 40;
-        const double ease = easing[step] * .005;
+        const double ease = rd_recovery_ease(step * .025);
         r.pos_x = x + ease * (d.point[0] - x);
         r.pos_z = z + ease * (d.point[2] - z);
         // The original multiplies the displacement by the step and then
@@ -287,6 +284,7 @@ bool RaceWorldState::reset_vehicle(gfx::LisaSystem& lisa, std::size_t index) {
     r.vel_x = r.vel_y = r.vel_z = r.previous_dx = r.previous_dz = 0;
     r.pitch = r.roll = r.body_pitch = r.body_roll = r.longitudinal_lean = r.lateral_lean = 0;
     r.yaw = d.yaw;
+    r.wheel_angle = 0;
     r.speed_metric = r.motion_heading = r.rear_slip_angle = 0;
     r.skidding = false;
     r.airborne = 1;
@@ -299,7 +297,8 @@ bool RaceWorldState::reset_vehicle(gfx::LisaSystem& lisa, std::size_t index) {
     auto& p = physics[index];
     p.rear_delta = p.front_delta = {};
     p.front_slip_angle = 0;
-    p.trails = {};
+    // The next skid seeds its corners using the last axle anchors.
+    for (auto& trail : p.trails) trail.active = false;
     p.pos_x = x * .04596;
     p.pos_z = z * .04596;
     p.angle = d.yaw;

@@ -282,7 +282,7 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
         f'build resource_c.c: race_c {PORT_ROOT}/resource_c.py {PORT_ROOT.parent}/decomp/src/graphics_resources.c {PORT_ROOT.parent}/decomp/src/graphics_id_list.c {PORT_ROOT.parent}/decomp/src/graphics_table_walk.c',
         'build obj/c__resource_c.o: cc resource_c.c',
         f'  cflags = $cflags -I{PORT_ROOT}/core/include',
-        f'build vehicle_pose.c: race_c {PORT_ROOT}/vehicle_pose.py {PORT_ROOT.parent}/decomp/src/race.c {PORT_ROOT.parent}/decomp/src/race_vehicle_setup.c | {PORT_ROOT.parent}/decomp/src/race_scene_init.c',
+        f'build vehicle_pose.c: race_c {PORT_ROOT}/vehicle_pose.py {PORT_ROOT.parent}/decomp/src/race.c {PORT_ROOT.parent}/decomp/src/race_vehicle_setup.c | {PORT_ROOT.parent}/decomp/src/race_scene_init.c {PORT_ROOT.parent}/decomp/src/race_easing.c',
         'build obj/c__vehicle_pose.o: cc vehicle_pose.c',
         f'  cflags = $cflags -I{PORT_ROOT}/core/include',
         f'build object_matrix.c: race_c {PORT_ROOT}/object_matrix.py {PORT_ROOT.parent}/decomp/src/lisa3d.c',

@@ -86,17 +86,16 @@ bool RaceWorldState::update_skids(gfx::LisaSystem& lisa, std::size_t index, audi
         if (trail.active && settings.tire_smoke_enabled == 1 && !suppress(surface) &&
             !suppress(hits[first + 1].hit.material)) {
             for (int side : {1, -1}) {
-                const auto angle = r.yaw + side * half_pi;
-                const auto scale = random_unit() * .4 + .2;
+                SceneryParticle packet{};
+                rd_skid_smoke(x, r.pos_y, z, r.yaw + side * half_pi, radius, &ai_random, &packet);
                 RaceParticle p;
-                p.position = {i32((x + std::cos(angle) * radius) * 1024), i32(r.pos_y * 1024),
-                              i32((z + std::sin(angle) * radius) * 1024)};
-                p.velocity = {i32(random_unit() * 2048), 1024, i32(random_unit() * 2048)};
-                p.drag = 512;
-                p.frame_step = i32(scale * 1024);
-                p.size = i32((random_unit() * 100 + 50) * 1024);
-                p.growth = i32((random_unit() * 4 + 4) * 1024);
-                p.lifetime = i32(8 / scale);
+                p.position = {packet.pos_x, packet.pos_y, packet.pos_z};
+                p.velocity = {packet.vel_x, packet.vel_y, packet.vel_z};
+                p.drag = packet.drag;
+                p.frame_step = packet.field_2c;
+                p.size = packet.rot_x;
+                p.growth = packet.rot_y;
+                p.lifetime = packet.field_58;
                 publish_particle(p);
             }
         }

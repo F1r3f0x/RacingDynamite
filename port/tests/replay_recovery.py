@@ -9,6 +9,36 @@ from replay_lean import ROOT, BIN
 sys.path.insert(0, str(ROOT/'tests'))
 from race_moving import run as moving
 from race_vehicle_wreck_full import run as tumble
+from unicorn.x86_const import (UC_X86_REG_EIP, UC_X86_REG_ESP, UC_X86_REG_FPCW, UC_X86_REG_FPTAG)
+
+
+def easing(oracle):
+    # Store the retail x87 return in binary64 just as the native caller does.
+    output = moving.STACK + 32
+    wrapper = moving.CANDIDATE
+    vm = oracle.mapped((), b'\xdd\x1d' + struct.pack('<I', output))
+    fractions = {0.0, 1.0}
+    for i in range(200):
+        edge = i / 200
+        fractions.update((edge, math.nextafter(edge, 1.0), (i + .5) / 200))
+        if i:
+            fractions.add(math.nextafter(edge, 0.0))
+    fractions.add(math.nextafter(1.0, 0.0))
+    cases = sorted(fractions)
+    payload = ''.join(f'{fraction!r}\n' for fraction in cases)
+    actual = subprocess.check_output([BIN/'rd_scene_tests', '--recovery-easing'], input=payload.encode())
+    assert len(actual) == 8 * len(cases)
+    for index, fraction in enumerate(cases):
+        vm.mem_write(moving.STACK, struct.pack('<Id', wrapper, fraction))
+        vm.reg_write(UC_X86_REG_ESP, moving.STACK)
+        vm.reg_write(UC_X86_REG_FPCW, 0x037f)
+        vm.reg_write(UC_X86_REG_FPTAG, 0xffff)
+        vm.emu_start(moving.EASE, wrapper + 6, count=1000)
+        assert vm.reg_read(UC_X86_REG_EIP) == wrapper + 6
+        expected = bytes(vm.mem_read(output, 8))
+        observed = actual[8*index:8*(index+1)]
+        assert expected == observed, (fraction, expected.hex(), observed.hex())
+    print(f'Matched {len(cases)} Windows recovery easing samples at table thresholds and interior points.')
 
 
 def rolling():
@@ -44,6 +74,7 @@ def rolling():
 
 def main():
     oracle = moving.Moving()
+    easing(oracle)
     vm = oracle.engine(None)
     rows = subprocess.check_output([BIN/'rd_scene_tests', '1', '--recovery'], text=True).splitlines()
     assert len(rows) == 82

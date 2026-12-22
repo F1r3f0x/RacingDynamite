@@ -1,4 +1,5 @@
 #include <rd/core/engine.hpp>
+#include <rd/core/hal/vehicle_pose.h>
 #include "../core/src/race/weather_c.h"
 #include "../core/src/race/skid_audio.h"
 #include "../core/src/race/shade_c.h"
@@ -537,12 +538,13 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
         body.rear_point = {25569.75, 25601.25};
         body.front_point = {25632.5, 25599.5};
         int active, distance;
+        u32 seed;
         while (std::cin >> hits[2].hit.material >> hits[3].hit.material >> hits[0].hit.material >>
                hits[1].hit.material >> r.rear_slip_angle >> body.front_slip_angle >> r.speed_metric >>
                r.skid_ticks >> active >> w.settings.tire_smoke_enabled >> w.settings.skid_marks_enabled >>
-               distance >> r.yaw >> r.roll) {
+               distance >> r.yaw >> r.roll >> seed) {
             s.skid_cursor = 699;
-            w.ai_random = 1;
+            w.ai_random = seed;
             s.particle_pool.fill({});
             body.trails = {};
             for (auto& trail : body.trails) {
@@ -1889,6 +1891,14 @@ int main(int argc, char** argv) {
             if (speed_token != "nan") std::cout << ' ' << footprint_scale(std::stod(speed_token));
             else std::cout << " nan";
             std::cout << '\n';
+        }
+        return std::cin.eof() ? 0 : 1;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--recovery-easing") {
+        double fraction;
+        while (std::cin >> fraction) {
+            const double value = rd_recovery_ease(fraction);
+            std::cout.write(reinterpret_cast<const char*>(&value), sizeof(value));
         }
         return std::cin.eof() ? 0 : 1;
     }

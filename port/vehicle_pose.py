@@ -82,7 +82,23 @@ void rd_name_mesh(uint32_t mesh[14], uint32_t index) {
 """ + fields.replace('                ', '    ') + "}\n"
 
 
+def recovery_easing(race, easing):
+    data = race[race.index('const volatile double g_raceEasingInputScale'):]
+    data = data[:data.index('\n};') + 3]
+    data = re.sub(r'^(const volatile double|int32_t) g_raceEasing',
+                  r'static \1 g_raceEasing', data, flags=re.M)
+    start = easing.index('double Race_LookupEasingSample(double fraction)')
+    body = easing[start:easing.index('\n}', start) + 2]
+    # The original x87 conversion truncates the extended product.
+    body = body.replace('Race_LookupEasingSample', 'rd_recovery_ease')
+    body = body.replace('(fraction * g_raceEasingInputScale)',
+                        '((long double)fraction * g_raceEasingInputScale)')
+    return f'\n{data}\n\n{body}\n'
+
+
 if __name__ == '__main__':
     source = Path(sys.argv[1])
-    Path(sys.argv[3]).write_text(generate(source.read_text(), Path(sys.argv[2]).read_text()) +
-                                 labels(source.with_name('race_scene_init.c').read_text()))
+    race = source.read_text()
+    Path(sys.argv[3]).write_text(generate(race, Path(sys.argv[2]).read_text()) +
+                                 labels(source.with_name('race_scene_init.c').read_text()) +
+                                 recovery_easing(race, source.with_name('race_easing.c').read_text()))

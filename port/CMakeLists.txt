@@ -71,7 +71,8 @@ add_custom_command(OUTPUT vehicle_pose.c
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race_vehicle_setup.c"
         "${CMAKE_CURRENT_BINARY_DIR}/vehicle_pose.c"
-    DEPENDS vehicle_pose.py ../decomp/src/race.c ../decomp/src/race_vehicle_setup.c ../decomp/src/race_scene_init.c VERBATIM)
+    DEPENDS vehicle_pose.py ../decomp/src/race.c ../decomp/src/race_vehicle_setup.c
+            ../decomp/src/race_scene_init.c ../decomp/src/race_easing.c VERBATIM)
 add_custom_command(OUTPUT object_matrix.c
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/object_matrix.py"
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/lisa3d.c" "${CMAKE_CURRENT_BINARY_DIR}/object_matrix.c"
