@@ -13,6 +13,8 @@ bool Engine::start_race(const formats::BtzSettings& s, bool viewer) {
     if (s.difficulty_tier < 0 || s.difficulty_tier > 3 || s.track_index < 0 || s.track_index >= 7)
         return fail("Invalid track selection");
     RaceWorldState world;
+    // Vehicle setup runs before the race configures its display.
+    world.scene.projection = last_race_projection_;
     world.settings = s;
     world.tall_cars = ctx_.menu.codes[0];
     world.wave_view = ctx_.menu.codes[3];

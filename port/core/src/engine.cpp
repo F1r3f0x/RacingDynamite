@@ -318,6 +318,7 @@ bool Engine::init() {
     ctx_.game = GameCoreState{};
     ctx_.lisa.free_engine_memory();
     ctx_.world = RaceWorldState{};
+    last_race_projection_ = {};
     best_trials_ = {};
     last_saved_track_ = -1;
     ctx_.menu = MenuState{};

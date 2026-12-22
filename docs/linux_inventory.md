@@ -1561,7 +1561,7 @@ after green.
 [Iceland comparison](../build/live-session/opening-course-ICELAND-baseline/comparison.json)
 [Japan comparison](../build/live-session/opening-course-JAPAN-baseline/comparison.json)
 
-The Caribbean scene now starts with the 25-cell square visibility scan
+The Caribbean scene now starts with the 25 × 25-cell visibility scan
 from Race_InitSceneAndCars. Its first 173 frames match Windows in both
 indexed pixels and projected vertices. The largest remaining frame
 difference fell from 1,516 pixels to 719. The scripted vehicle replay
@@ -1569,6 +1569,15 @@ also matches 1,056 moving-car frames and 96 six-car frames using this
 visibility mode.
 [Caribbean visibility replay](../build/live-session/opening-course-CARIB-visibility/comparison.json)
 [Caribbean vehicle frames](../build/live-session/opening-course-CARIB-vehicle-frames.log)
+
+On Iceland, the Windows render packets show that the model 7 attachment
+has zero sprite width and height in the first race. Vehicle setup copies
+the projection dimensions left by the previous race display setup.
+Linux now preserves that order. All 261 Iceland frames match in indexed
+pixels and projected vertices. Canada, the USA and Austria still match
+across their captured Single Race openings.
+[Iceland packet capture](../build/live-session/opening-course-ICELAND-packet-reference/frames.ndjson)
+[Iceland opening comparison](../build/live-session/opening-course-ICELAND-attachment/comparison.json)
 
 ## Surface, sprite and resource paths
 
@@ -2600,9 +2609,10 @@ animation and full post-finish trajectories still need comparison.
 The [lean replay](../port/tests/replay_lean.py) checks 432 body updates
 and all 140 bytes of the model 7 attachment across three resolutions.
 The C vertex calculations run at placement so network cars can use received
-lean. Scene setup and resolution changes update the final two sprite sizes.
-The [frame replay](../port/tests/replay_vehicle_frames.py) now refreshes
-the Windows projection on each mode change before drawing that car.
+lean. Setup copies the last race projection. The local network driving
+path refreshes the final two sprite sizes during Race_ClampBodyAcceleration.
+The [frame replay](../port/tests/replay_vehicle_frames.py) explicitly calls
+that routine after each display mode change before drawing model 7.
 
 ## Contact thresholds and sound timing
 

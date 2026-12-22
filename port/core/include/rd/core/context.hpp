@@ -468,6 +468,7 @@ struct RaceScene {
     RdRaceProjection projection = rd_race_projection(320, 200);
     std::vector<u8> flare_mesh;
     void set_projection(int width, int height);
+    void update_attachment_size(std::size_t racer);
     std::vector<gfx::LisaObjectDescriptor> skids, scenery_particles;
     std::size_t skid_cursor = 0;
     std::vector<u8> skid_geometry, particle_geometry;

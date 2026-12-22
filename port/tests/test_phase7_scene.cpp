@@ -195,6 +195,7 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
                         w.raster.width = display.width;
                         w.raster.height = display.height;
                         w.scene.set_projection(w.raster.width, w.raster.height);
+                        w.scene.update_attachment_size(0);
                         check(lisa.init_rasterizer_tables(w.raster.width, w.raster.height));
                         pixels.resize(w.raster.width * w.raster.height);
                         w.cameras.resize(2);
@@ -1418,6 +1419,7 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
                    r.yaw >> r.lateral_lean >> r.longitudinal_lean >> r.pitch >> r.roll >> r.body_pitch >> r.body_roll) {
                 s.set_projection(width, height);
                 r.damp_body();
+                s.update_attachment_size(0);
                 check(w.move_vehicle(lisa, 0));
                 emit();
             }

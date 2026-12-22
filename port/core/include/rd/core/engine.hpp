@@ -44,6 +44,7 @@ public:
 
 private:
     std::array<formats::GstGhost, 7> best_trials_{};
+    RdRaceProjection last_race_projection_{};
     int last_saved_track_ = -1;
     double menu_time_ = 0, control_time_ = 0;
     void finish_trial();

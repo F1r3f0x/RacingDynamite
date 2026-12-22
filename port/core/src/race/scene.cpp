@@ -184,7 +184,7 @@ struct Builder {
             if (id == 7) {
                 car.projection = pose;
                 car.projection_stream = scene.streams.size();
-                // Race_InitGraphicsScene uses the full display size for both split views.
+                // Race_SetupVehicles reads the projection from the last race display setup.
                 const int tip_width = scene.projection.width * 50;
                 const int tip_height = scene.projection.height * 50;
                 auto mesh = words({4,   4,   15, -10, 10, 15,     -25,    10,     15, -40, 10, 15,
@@ -222,16 +222,6 @@ struct Builder {
 
 void RaceScene::set_projection(int width, int height) {
     projection = rd_race_projection(width, height);
-    // Model 7 stores the projection at words 33 and 34 after the lean
-    // vertices. This stream always follows the body and four wheel meshes.
-    for (const auto& car : vehicles) {
-        if (!car.projection_stream) continue;
-        auto& mesh = streams.at(car.projection_stream);
-        if (mesh.size() != 35 * sizeof(i32)) continue;
-        BinaryWriter out(std::span<u8>(mesh).subspan(33 * sizeof(i32)));
-        out.write_i32_le(projection.width * 50);
-        out.write_i32_le(projection.height * 50);
-    }
     // The Windows flare mesh ends in two live Race_InitGraphicsScene globals.
     // Update the borrowed storage in place when the resolution changes.
     if (!flare_mesh.empty()) {
@@ -239,6 +229,16 @@ void RaceScene::set_projection(int width, int height) {
         out.write_i32_le(projection.flare_width);
         out.write_i32_le(projection.flare_height);
     }
+}
+
+void RaceScene::update_attachment_size(std::size_t racer) {
+    if (racer >= vehicles.size() || !vehicles[racer].projection_stream) return;
+    auto& mesh = streams.at(vehicles[racer].projection_stream);
+    if (mesh.size() != 35 * sizeof(i32)) return;
+    // Race_ClampBodyAcceleration refreshes the model 7 sprite size.
+    BinaryWriter out(std::span<u8>(mesh).subspan(33 * sizeof(i32)));
+    out.write_i32_le(projection.width * 50);
+    out.write_i32_le(projection.height * 50);
 }
 
 // Race_InitTrackModelGroups and Menu_AddItemGroup. Lisa borrows the MSH
@@ -378,6 +378,7 @@ bool RaceLoading::load_pages(hal::IFileSystem& fs, const std::string& track_file
 bool RaceWorldState::setup_scene(hal::IFileSystem& fs, gfx::LisaSystem& lisa, hal::Palette256& palette,
                                  hal::IFileSystem* texture_cache) {
     Builder b;
+    b.scene.projection = scene.projection;
     b.grid.init_engine_memory();
     b.grid.camera.zoom = settings.difficulty_tier < 3 ? 1 : -1;
     // Race_InitSceneAndCars uses a square visibility scan on CARIB.

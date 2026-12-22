@@ -415,7 +415,10 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, input::InputState& keys
             p.integrate(r.airborne != 0, r.grip > .4 ? 1. : 4.);
             const int volume = step_vertical(i, was_half == p.half_footprint ? previous_ground : r.ground_y);
             if (volume) play_collision(mixer, i, 3, volume);
-            if (networked) r.damp_body();
+            if (networked) {
+                r.damp_body();
+                scene.update_attachment_size(i);
+            }
             if (r.pos_y > r.ground_y + 30) r.airborne = 1;
         }
         update_standings(replay.opponent_pose());
