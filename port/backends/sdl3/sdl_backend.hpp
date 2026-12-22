@@ -30,6 +30,7 @@ class Backend final : public hal::IClock,
     u32 sample_rate() const noexcept override { return 44100; }
     void submit_pcm_s16(std::span<const i16> pcm) override;
     void discard_queued_audio() override;
+    bool audio_available() const { return stream_ != nullptr; }
     int queued_audio_bytes() const;
     void fill_audio(Engine& engine) override;
 

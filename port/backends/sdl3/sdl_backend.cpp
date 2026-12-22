@@ -47,15 +47,21 @@ bool Backend::open() {
     if (!SDL_CreateWindowAndRenderer("Racing Dynamite", 960, 720, SDL_WINDOW_RESIZABLE, &window_,
                                      &renderer_))
         return false;
+    // Audio_InitSoundSystem returns success with sound disabled on device failure.
+    if (!SDL_WasInit(SDL_INIT_AUDIO) && !SDL_InitSubSystem(SDL_INIT_AUDIO)) return true;
     const SDL_AudioSpec spec{SDL_AUDIO_S16, 2, int(sample_rate())};
     stream_ = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
-    return stream_ && SDL_ResumeAudioStreamDevice(stream_);
+    if (stream_ && !SDL_ResumeAudioStreamDevice(stream_)) {
+        SDL_DestroyAudioStream(stream_);
+        stream_ = nullptr;
+    }
+    return true;
 }
 
 hal::INetworkTransport::Setup Backend::network_dialog(std::string& endpoint, bool retry) {
     // SDL keeps the window and stream alive across the modal display change.
     // Preserve an already suspended device and discard the previous menu audio.
-    int initialized = SDL_AudioStreamDevicePaused(stream_) ? 0 : 1;
+    int initialized = stream_ && !SDL_AudioStreamDevicePaused(stream_) ? 1 : 0;
     const bool playing = initialized == 1;
     rd_suspend_sound(&initialized, 0, [](void* p) {
         require(SDL_PauseAudioStreamDevice(static_cast<SDL_AudioStream*>(p)));
@@ -341,7 +347,7 @@ hal::AnalogAxes Backend::axes(u32 index) const noexcept {
 }
 
 void Backend::submit_pcm_s16(std::span<const i16> pcm) {
-    require(SDL_PutAudioStreamData(stream_, pcm.data(), int(pcm.size_bytes())));
+    if (stream_) require(SDL_PutAudioStreamData(stream_, pcm.data(), int(pcm.size_bytes())));
 }
 
 void Backend::discard_queued_audio() {
@@ -349,10 +355,11 @@ void Backend::discard_queued_audio() {
 }
 
 int Backend::queued_audio_bytes() const {
-    return SDL_GetAudioStreamQueued(stream_);
+    return stream_ ? SDL_GetAudioStreamQueued(stream_) : 0;
 }
 
 void Backend::fill_audio(Engine& engine) {
+    if (!stream_) return;
     // Keep the mutable mixer and CD decoder on the simulation thread.
     const auto queued = queued_audio_bytes();
     require(queued >= 0);

@@ -178,6 +178,37 @@ struct CdOutput final : hal::IAudioOutput {
     void submit_pcm_s16(std::span<const i16>) override {}
 };
 
+void silent_race() {
+    if (!std::filesystem::is_directory("build/port-assets/data")) return;
+    headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
+    headless::FixedStepClock clock(16);
+    headless::HeadlessInputSource keys;
+    EngineContext ctx;
+    ctx.services.clock = &clock;
+    ctx.services.audio_device_failed = true;
+    ctx.services.input = &keys;
+    ctx.services.vfs = &files;
+    Engine engine(ctx);
+    CHECK(engine.init() && ctx.mixer.disabled());
+    std::array<i16, 256> pcm{};
+    for (int i = 0; i < 240 && !ctx.game.in_race; ++i) {
+        if (i < 8) keys.push_key({28, !(i & 1)});
+        CHECK(engine.tick());
+        clock.advance();
+        pcm.fill(999);
+        engine.mix_audio(pcm);
+        CHECK(std::ranges::all_of(pcm, [](auto sample) { return sample == 0; }));
+    }
+    CHECK(ctx.game.in_race && ctx.mixer.active_slots().empty());
+    engine.shutdown();
+    CdOutput output;
+    ctx.services.audio_device_failed = false;
+    ctx.services.audio = &output;
+    CHECK(engine.init() && !ctx.mixer.disabled() && engine.tick());
+    CHECK(ctx.mixer.tick_frames() == 441);
+    engine.shutdown();
+}
+
 void menu_lifetime() {
     if (!std::filesystem::is_directory("build/port-assets/data")) return;
     headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
@@ -705,6 +736,52 @@ int main(int argc, char** argv) {
         listener_cases();
         return 0;
     }
+    if (argc == 2 && std::string_view(argv[1]) == "--sound-system") {
+        struct Driver { int fail, locks; } driver{};
+        auto service = [](void* ctx, RdSoundOp op) -> i32 {
+            auto& d = *static_cast<Driver*>(ctx);
+            std::cout << int(op) << ' ';
+            if (op == RD_OUTPUT_LOCK) return d.locks-- > 0;
+            return d.fail != op;
+        };
+        int initial, disabled, rate;
+        RdSoundConfig config{};
+        while (std::cin >> initial >> disabled >> driver.fail >> driver.locks >> rate >>
+               config.latency_ticks >> config.channels >> config.max_voices) {
+            RdSoundState state{};
+            state.initialized = initial;
+            state.disabled = disabled;
+            std::ranges::fill(state.generations, -13);
+            auto start = rd_sound_init(&state, &config, rate, service, &driver);
+            auto mix = rd_sound_mix(&state, service, &driver);
+            auto initialized = state.initialized;
+            auto stop = rd_sound_shutdown(&state, service, &driver);
+            std::cout << start << ' ' << mix << ' ' << initialized << ' ' << stop << ' '
+                      << state.initialized << ' ' << state.disabled << ' ' << state.latency << ' '
+                      << state.channels << ' ' << state.voices << ' ' << state.mixer_channels << ' '
+                      << state.rate << ' ' << state.bits << ' ' << state.flags << ' ' << state.tick << ' '
+                      << state.output << ' ' << std::ranges::count(state.generations, 0) << '\n';
+        }
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--voice-cursor") {
+        u32 frequency, pos, frac, divisor, alias;
+        while (std::cin >> frequency >> pos >> frac >> divisor >> alias) {
+            auto high = rd_audio_mul_high(pos, frac);
+            auto step = rd_voice_cursor(frequency, &pos, alias ? &pos : &frac, divisor);
+            std::cout << high << ' ' << step << ' ' << pos << ' ' << frac << '\n';
+        }
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--volume-table") {
+        std::array<i16, 128 * 256> table{};
+        i32 step;
+        while (std::cin >> step) {
+            rd_volume_table(table.data(), step);
+            std::cout.write(reinterpret_cast<const char*>(table.data()), sizeof(table));
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--device") {
         int resume, initialized, disabled;
         while (std::cin >> resume >> initialized >> disabled) {
@@ -726,6 +803,7 @@ int main(int argc, char** argv) {
     }
     CHECK(argc == 1);
     bank_lifetime();
+    silent_race();
     menu_lifetime();
     adjust_loop();
     cd_playback();

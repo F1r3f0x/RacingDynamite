@@ -15,7 +15,7 @@ constexpr const char* directories[] = {"COOPER", "PORSCHE", "JEEP",  "COP",   "M
 bool RaceWorldState::load_sounds(hal::IFileSystem& files, audio::AudioEngine& mixer) {
     sounds = {};
     load_error = "race audio";
-    if (!mixer.configure(mixer.sample_rate(), 6) ||
+    if (!mixer.configure(mixer.sample_rate(), 6, true, 10) ||
         !mixer.set_master_volume(std::clamp(settings.sfx_volume, 0, 10) * 6550))
         return false;
     if (settings.sfx_volume <= 0) {

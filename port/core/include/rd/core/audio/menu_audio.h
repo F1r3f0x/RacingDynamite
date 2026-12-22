@@ -13,7 +13,7 @@ typedef struct RdMenuIO {
     int32_t mode, skip, width, height, depth, buffers, center;
     double zoom;
     int32_t initialized, enabled, preview_audio, volume;
-    struct { int32_t latency_ticks, channels; int16_t max_voices; } sound;
+    RdSoundConfig sound;
 } RdMenuIO;
 
 int32_t rd_menu_update_audio(RdMenuIO*);

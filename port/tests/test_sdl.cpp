@@ -267,6 +267,25 @@ void test() {
 
 int main(int argc, char** argv) {
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+    if (argc == 2 && std::string_view(argv[1]) == "--no-device") {
+        check(SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD));
+        {
+            rd::sdl::Backend backend;
+            check(backend.open() && !backend.audio_available());
+            check(backend.set_mode(320, 200));
+            rd::EngineContext ctx;
+            ctx.services.video = &backend;
+            ctx.services.audio_device_failed = true;
+            rd::Engine engine(ctx);
+            check(engine.init() && engine.tick() && ctx.mixer.disabled());
+            backend.fill_audio(engine);
+            backend.discard_queued_audio();
+            check(backend.queued_audio_bytes() == 0);
+            engine.shutdown();
+        }
+        SDL_Quit();
+        return 0;
+    }
     check(SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD));
     if (argc == 5 && std::string_view(argv[1]) == "--trial-profile")
         trial(argv[2], std::stod(argv[3]), std::stoi(argv[4]) != 0);

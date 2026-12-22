@@ -275,7 +275,7 @@ i32 Engine::menu_service(void* context, RdMenuService op, i32 a, i32 b) {
         c.services.audio->fill_audio(self);
         return 1;
     case RD_MENU_AUDIO_INIT:
-        return c.services.audio != nullptr;
+        return c.services.audio != nullptr || c.mixer.disabled();
     case RD_MENU_BANK:
         return c.services.vfs && c.menu_samples.load_bank(*c.services.vfs, "BALTAZAR/DATA/SOUND", a);
     case RD_MENU_VOLUME:
@@ -324,7 +324,7 @@ bool Engine::init() {
         return true;
     }
     const auto rate = ctx_.services.audio ? ctx_.services.audio->sample_rate() : 22050u;
-    if (!ctx_.mixer.configure(rate, 2)) return false;
+    if (!ctx_.mixer.configure(rate, 2, !ctx_.services.audio_device_failed)) return false;
     ctx_.platform = PlatformState{};
     ctx_.game = GameCoreState{};
     ctx_.lisa.free_engine_memory();
@@ -673,7 +673,7 @@ void Engine::shutdown() {
     const auto ops = subsystems(ctx_);
     rd_shutdown_subsystems(&ops);
     ctx_.sprites.shutdown();
-    ctx_.mixer = audio::AudioEngine{};
+    ctx_.mixer.shutdown();
     ctx_.menu_samples.clear();
     stop_cd();
     if (auto* cd = ctx_.services.cd_audio) cd->set_audio_enabled(true);

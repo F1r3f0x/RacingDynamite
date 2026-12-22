@@ -79,11 +79,15 @@ int run(int argc, char** argv) {
     rd::EngineContext ctx;
     ctx.services.clock = &backend;
     ctx.services.video = &backend;
-    ctx.services.audio = &backend;
+    if (backend.audio_available()) ctx.services.audio = &backend;
+    else {
+        ctx.services.audio_device_failed = true;
+        std::cerr << "Audio output unavailable. Continuing without sound.\n";
+    }
     ctx.services.input = &backend;
     ctx.services.vfs = &files;
     ctx.services.cd_audio = &cd;
-    ctx.services.automatic_music = true;
+    ctx.services.automatic_music = backend.audio_available();
     net.prompt = [&](std::string& address, bool retry) { return backend.network_dialog(address, retry); };
     ctx.services.network = &net;
     rd::Engine engine(ctx);
@@ -163,7 +167,7 @@ int main(int argc, char** argv) {
         // Prefer the tested software path. Respect explicit SDL driver choices.
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "x11,wayland");
         SDL_SetHint(SDL_HINT_RENDER_DRIVER, "software");
-        if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD))
+        if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD))
             throw std::runtime_error(SDL_GetError());
         result = run(argc, argv);
     } catch (const std::exception& error) {

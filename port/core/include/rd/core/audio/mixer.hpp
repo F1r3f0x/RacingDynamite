@@ -21,8 +21,11 @@ struct Voice : SoundRequest {
 
 class AudioEngine {
   public:
+    AudioEngine() { state_.initialized = -1; }
     // Reconfiguration clears all voices, handles and queued PCM.
-    bool configure(u32 sample_rate, u32 max_voices);
+    bool configure(u32 sample_rate, u32 max_voices, bool device_available = true, i32 latency_ticks = 5);
+    void shutdown();
+    bool disabled() const { return state_.disabled != 0; }
     // Samples must remain immutable while playing. Zero indicates a rejected request.
     u32 play(std::shared_ptr<const formats::SoundSampleData> sample, SoundRequest request = {});
     u32 submit(const SampleBanks& banks, const RdSoundRequest& request);
@@ -39,7 +42,10 @@ class AudioEngine {
 
   private:
     std::array<Voice, 256> voices_{};
-    std::array<i16, 256> generations_{};
+    RdSoundState state_{};
+    struct Service;
+    static i32 service(void*, RdSoundOp);
+    void render(std::span<i16> stereo);
     std::array<u8, 256> active_{}, free_{};
     u32 count_ = 0, rate_ = 0, limit_ = 0;
     i32 master_ = 65536;

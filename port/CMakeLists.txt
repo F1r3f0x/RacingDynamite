@@ -452,6 +452,8 @@ if(RD_BUILD_SDL3)
     target_link_libraries(rd_sdl_tests PRIVATE rd_backend_sdl3)
     target_link_options(rd_sdl_tests PRIVATE ${RD_LINK_FLAGS})
     add_test(NAME rd_sdl_tests COMMAND rd_sdl_tests)
+    add_test(NAME rd_sdl_no_device COMMAND rd_sdl_tests --no-device)
+    set_tests_properties(rd_sdl_no_device PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=rd_unavailable")
     set_tests_properties(rd_sdl_tests PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy")
 endif()
 

@@ -746,6 +746,7 @@ struct PlatformServices {
     hal::IClock* clock = nullptr;
     hal::INetworkTransport* network = nullptr;
     hal::IFileSystem* texture_cache = nullptr;
+    bool audio_device_failed = false;
 };
 
 struct MenuIntro {

@@ -70,7 +70,7 @@ bool Engine::leave_race(bool restart, bool advance) {
         case RD_Lisa_FreeEngineMemory: ctx.lisa.free_engine_memory(); break;
         case RD_Audio_ShutdownSoundSystem:
             engine.silence_output();
-            if (!ctx.mixer.configure(ctx.mixer.sample_rate(), 2)) return 0;
+            if (!ctx.mixer.configure(ctx.mixer.sample_rate(), 2, !ctx.services.audio_device_failed)) return 0;
             world.sounds = {};
             break;
         case RD_Race_SaveSettings:

@@ -278,6 +278,7 @@ from the active checkout.
 ```sh
 python ../run-build-scratch.py -- sh -ec 'python port/configure_ninja.py --cxx clang++ && ninja -C port/build-san rd_audio_tests && port/build-san/rd_audio_tests'
 python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_audio.py
+python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_sound_system.py
 ```
 
 The comparison calls the authenticated executable's volume table builder and

@@ -3,7 +3,9 @@ from pathlib import Path
 import sys
 
 FUNCTIONS = ('Audio_InitSoundRequest', 'Audio_SetMasterVolume', 'Audio_ResolveVoiceHandle',
-             'Audio_PlaySoundRequest', 'Audio_SuspendSound', 'Audio_ResumeSound')
+             'Audio_PlaySoundRequest', 'Audio_SuspendSound', 'Audio_ResumeSound',
+             'Audio_InitSoundSystem', 'Audio_ShutdownSoundSystem', 'Audio_MixCallback',
+             'Audio_BuildMixerVolumeTable', 'Audio_AdvanceVoiceCursor', 'Audio_MulHighU32')
 
 
 def generate(text):
@@ -34,6 +36,58 @@ int32_t rd_resume_sound(int32_t *initialized, int32_t g_soundDisabled,
                         RdDeviceAction resume, void *context) {{{body('Audio_ResumeSound')}
 }}
 #undef g_soundInitialized
+
+#include <stddef.h>
+#define g_soundInitialized state->initialized
+#define g_soundDisabled state->disabled
+#define g_dsLatencyTicks state->latency
+#define g_dsRequestedChannels state->channels
+#define g_mixerConfigChannels state->mixer_channels
+#define g_mixerConfigMaxVoices state->voices
+#define g_mixerConfigSampleRate state->rate
+#define g_mixerConfigBitsPerSample state->bits
+#define g_mixerConfigFlags state->flags
+#define g_mixerConfigSamplesPerTick state->tick
+#define g_mixerConfigOutputBufferBytes state->output
+#define g_voiceGenerationIds state->generations
+// Linux requests signed 16-bit stereo at the device rate.
+#define g_dsSampleRate rate
+#define g_dsBitsPerSample 16
+#define g_dsChannelFlags 1
+#define g_dsSamplesPerTick (rate / 100)
+#define g_dsBytesPerSampleFlag 1
+#define Audio_InitSampleBanks() (service(ctx, RD_BANKS_INIT) ? ctx : NULL)
+#undef Audio_InitDirectSound
+#define Audio_InitDirectSound() service(ctx, RD_DEVICE_OPEN)
+#define Audio_InitMixerBuffers() service(ctx, RD_BUFFERS_INIT)
+#define Audio_InitVoicePool(pool) service(ctx, RD_POOL_INIT)
+#define Audio_FreeAllSampleBanks() service(ctx, RD_BANKS_FREE)
+#undef Audio_ShutdownDirectSound
+#define Audio_ShutdownDirectSound() service(ctx, RD_DEVICE_CLOSE)
+#define Audio_FreeMixerBuffers() service(ctx, RD_BUFFERS_FREE)
+#define Audio_LockDirectSoundBuffer() (service(ctx, RD_OUTPUT_LOCK) ? ctx : NULL)
+#define Audio_MixPoolToOutput(lock,pool) service(ctx, RD_OUTPUT_MIX)
+#define Audio_UnlockDirectSoundBuffer() service(ctx, RD_OUTPUT_UNLOCK)
+typedef void SoundLockInfo;
+int32_t rd_sound_init(RdSoundState *state, const RdSoundConfig *cfg, int32_t rate,
+                      RdSoundService service, void *ctx) {{
+    void *g_soundSampleBanksPtr;
+{body('Audio_InitSoundSystem')}
+}}
+int32_t rd_sound_shutdown(RdSoundState *state, RdSoundService service, void *ctx) {{{body('Audio_ShutdownSoundSystem')}
+}}
+int32_t rd_sound_mix(RdSoundState *state, RdSoundService service, void *ctx) {{{body('Audio_MixCallback')}
+}}
+#undef g_soundInitialized
+#undef g_soundDisabled
+#undef g_voiceGenerationIds
+uint32_t rd_voice_cursor(uint32_t frequency, uint32_t *pos_int, uint32_t *pos_frac,
+                         uint32_t divisor) {{{body('Audio_AdvanceVoiceCursor').replace('unsigned __int64', 'unsigned long long')}
+}}
+uint32_t rd_audio_mul_high(uint32_t a, uint32_t b) {{{body('Audio_MulHighU32').replace('unsigned __int64', 'unsigned long long')}
+}}
+void rd_volume_table(int16_t *g_mixerVolumeTable, volatile int32_t step) {{{body('Audio_BuildMixerVolumeTable')}
+}}
 
 int32_t rd_init_request(RdSoundRequest *req) {{{body(FUNCTIONS[0])}
 }}

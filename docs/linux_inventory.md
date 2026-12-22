@@ -1553,6 +1553,33 @@ The [native tests](../port/tests/test_phase6_audio.cpp) exercise that lifetime
 and the retail samples. Allocation failures and final device output remain
 outside this comparison.
 
+### Audio startup and device failure
+
+The [audio adapter](../port/sound_requests.py) binds the C startup,
+mix callback and shutdown to engine-owned state. The [Windows sound
+comparison](../port/tests/replay_sound_system.py) checks 216 sequences,
+including sample bank, device and mixer initialization failures, repeated
+initialization and zero, one or four available output buffers. It compares
+service order, return values, configuration, generation reset and shutdown.
+The replay substitutes the device, bank, voice pool and buffer services.
+SDL keeps a stream across menu and race mixer changes. Each Linux pull
+supplies one contiguous output span. Driver timing, buffer allocation
+faults and DirectSound device internals are outside this comparison.
+
+Audio_InitSoundSystem returns 1 with sound disabled and the initialized
+flag still −1 when device opening fails. The menu's result-2 prompt is
+unreachable through that path. Linux continues without sound when SDL
+audio initialization, stream creation or resume fails. The SDL test uses
+an unavailable driver. The headless test follows the silent menu into a
+race, checks silence and empty voice slots and reinitializes with audio.
+The separate menu result-2 branch remains unimplemented.
+
+The [mixer](../port/core/src/audio/mixer.cpp) uses the original volume
+table, virtual voice cursor and high product for envelope lookup. The
+replay compares all 32,768 table entries for each voice limit from 2 to
+256 and 1,144 arithmetic cases including carries, wraparound and shared
+cursor words. The divisor must be nonzero.
+
 ### Menu and intro audio
 
 The [menu adapter](../port/menu_audio.py) compiles Menu_PlaySound,
@@ -1584,8 +1611,7 @@ The [engine test](../port/tests/test_phase6_audio.cpp) mutes and restores
 the intro, skips with a partially consumed mixer tick, and checks bank
 teardown and reinitialization. The [SDL test](../port/tests/test_sdl.cpp)
 checks that pending PCM leaves the queue. SDL shares one stream for music
-and effects. DirectSound buffer selection, physical device latency and the
-missing sound card prompt remain unverified.
+and effects. DirectSound buffer selection and physical device latency remain unverified.
 
 The [CD transport replay](../port/tests/replay_cd_transport.py) compares 191
 results with the Windows executable at the WinMM boundary. It covers packed

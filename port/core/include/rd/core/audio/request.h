@@ -5,6 +5,29 @@
 extern "C" {
 #endif
 
+typedef struct RdSoundConfig {
+    int32_t latency_ticks, channels;
+    int16_t max_voices;
+} RdSoundConfig;
+typedef struct RdSoundState {
+    int32_t initialized, disabled, latency, channels;
+    int16_t voices, mixer_channels;
+    int32_t rate, bits, flags, tick, output;
+    int16_t generations[256];
+} RdSoundState;
+typedef enum RdSoundOp {
+    RD_BANKS_INIT, RD_DEVICE_OPEN, RD_BUFFERS_INIT, RD_POOL_INIT,
+    RD_DEVICE_CLOSE, RD_BUFFERS_FREE, RD_BANKS_FREE,
+    RD_OUTPUT_LOCK, RD_OUTPUT_MIX, RD_OUTPUT_UNLOCK
+} RdSoundOp;
+typedef int32_t (*RdSoundService)(void*, RdSoundOp);
+int32_t rd_sound_init(RdSoundState*, const RdSoundConfig*, int32_t rate, RdSoundService, void*);
+int32_t rd_sound_shutdown(RdSoundState*, RdSoundService, void*);
+int32_t rd_sound_mix(RdSoundState*, RdSoundService, void*);
+uint32_t rd_voice_cursor(uint32_t frequency, uint32_t* pos_int, uint32_t* pos_frac, uint32_t divisor);
+uint32_t rd_audio_mul_high(uint32_t a, uint32_t b);
+void rd_volume_table(int16_t* table, int32_t step);
+
 typedef struct RdSoundRequest {
     int32_t bank_index, group_index, sample_index, loop_remaining;
     int32_t volume, frequency, priority_bias, retention_mode;

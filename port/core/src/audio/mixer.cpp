@@ -10,7 +10,7 @@ u64 step(u32 frequency, u32 rate) { return ((u64(frequency) << 32) / rate) & ~u6
 
 i32 priority(const Voice& v) {
     const auto& s = *v.sample;
-    const auto index = (u64(v.position_int) * s.chunk_reciprocal) >> 32;
+    const auto index = rd_audio_mul_high(v.position_int, s.chunk_reciprocal);
     // Near the end of a partial envelope chunk Windows reads the next
     // descriptor fields as bytes. Stop at the end of the descriptor.
     u32 energy = 0;
@@ -28,9 +28,7 @@ i32 priority(const Voice& v) {
 
 void advance_virtual(Voice& v, u32 divisor) {
     const auto& s = *v.sample;
-    const u64 pos = ((u64(v.position_int) << 32) | v.position_frac) + step(v.frequency << 8, divisor);
-    v.position_frac = u32(pos);
-    v.position_int = u32(pos >> 32);
+    rd_voice_cursor(v.frequency, &v.position_int, &v.position_frac, divisor);
     if (v.loop_remaining && v.position_int >= u32(s.loop_start + s.loop_length)) {
         const u32 wraps =
             std::min(u32(v.loop_remaining), (v.position_int - s.loop_start) / u32(s.loop_length));
@@ -41,25 +39,67 @@ void advance_virtual(Voice& v, u32 divisor) {
 }
 } // namespace
 
-bool AudioEngine::configure(u32 rate, u32 limit) {
-    if (rate < 100 || rate > 0x7fffff || limit < 2 || limit > 256) return false;
-    *this = AudioEngine{};
-    rate_ = rate;
-    limit_ = limit;
-    std::iota(free_.begin(), free_.end(), 0);
-    table_.resize(128 * 256);
-    for (u32 row = 0; row < 128; ++row) {
-        const u32 level = row * (0x20000 / limit);
-        for (u32 col = 0; col < 256; ++col)
-            table_[row * 256 + col] = i16(i32(level * u32(i8(col))) >> 16);
+struct AudioEngine::Service {
+    AudioEngine& engine;
+    bool device = true;
+    std::span<i16> output{};
+};
+
+i32 AudioEngine::service(void* context, RdSoundOp op) {
+    auto& call = *static_cast<Service*>(context);
+    auto& m = call.engine;
+    switch (op) {
+    case RD_DEVICE_OPEN: return call.device;
+    case RD_BUFFERS_INIT:
+        m.limit_ = m.state_.voices;
+        m.table_.resize(128 * 256);
+        rd_volume_table(m.table_.data(), 0x20000 / m.limit_);
+        m.buffer_.resize(2 * m.state_.tick);
+        m.cursor_ = m.buffer_.size();
+        break;
+    case RD_POOL_INIT:
+        std::iota(m.free_.begin(), m.free_.end(), 0);
+        m.count_ = 0;
+        m.master_ = 65536;
+        break;
+    case RD_BUFFERS_FREE:
+        m.table_.clear();
+        m.buffer_.clear();
+        m.cursor_ = 0;
+        break;
+    case RD_BANKS_FREE:
+        // The menu and race own the banks. Drop the mixer's sample references.
+        m.voices_ = {};
+        m.count_ = 0;
+        break;
+    case RD_BANKS_INIT:
+    case RD_DEVICE_CLOSE:
+        // The caller owns both the bank storage and the persistent SDL stream.
+        break;
+    case RD_OUTPUT_LOCK: return !call.output.empty();
+    case RD_OUTPUT_MIX: m.render(call.output); break;
+    case RD_OUTPUT_UNLOCK: call.output = {}; break;
     }
-    buffer_.resize(2 * (rate / 100));
-    cursor_ = buffer_.size();
-    return true;
+    return 1;
+}
+
+bool AudioEngine::configure(u32 rate, u32 limit, bool device_available, i32 latency_ticks) {
+    if (rate < 100 || rate > 0x7fffff || limit < 2 || limit > 256) return false;
+    shutdown();
+    rate_ = rate;
+    Service call{*this, device_available};
+    const RdSoundConfig cfg{latency_ticks, 100, i16(limit)};
+    return rd_sound_init(&state_, &cfg, rate, service, &call) == 1;
+}
+
+void AudioEngine::shutdown() {
+    Service call{*this};
+    rd_sound_shutdown(&state_, service, &call);
+    rate_ = 0;
 }
 
 u32 AudioEngine::play(std::shared_ptr<const formats::SoundSampleData> sample, SoundRequest request) {
-    if (!rate_ || !sample || count_ == 256 || sample->length <= 0 ||
+    if (!rate_ || disabled() || !sample || count_ == 256 || sample->length <= 0 ||
         u32(sample->length) > sample->pcm.size())
         return 0;
     if (request.loop_remaining && (sample->loop_start < 0 || sample->loop_length <= 0 ||
@@ -70,12 +110,12 @@ u32 AudioEngine::play(std::shared_ptr<const formats::SoundSampleData> sample, So
                                request.priority_bias, request.retention_mode};
     RdSoundRequest output{};
     // Publish the generation only after validating the host mixer stride.
-    auto generation = generations_[slot];
+    auto generation = state_.generations[slot];
     const auto handle = rd_voice_start(&input, sample->sample_rate, slot, &generation, &output);
     if (output.frequency <= 0 || u32(output.frequency) / rate_ >= 16) return 0;
     request = {output.volume, u32(output.frequency), output.loop_remaining, output.priority_bias,
                output.retention_mode};
-    generations_[slot] = generation;
+    state_.generations[slot] = generation;
     voices_[slot] = {request, std::move(sample)};
     std::move_backward(active_.begin(), active_.begin() + count_, active_.begin() + count_ + 1);
     active_[0] = u8(slot);
@@ -89,7 +129,7 @@ u32 AudioEngine::submit(const SampleBanks& banks, const RdSoundRequest& r) {
 }
 
 const Voice* AudioEngine::resolve(u32 handle) const {
-    const auto slot = rd_voice_slot(i32(handle), rate_ ? 1 : -1, 0, generations_.data());
+    const auto slot = rd_voice_slot(i32(handle), state_.initialized, state_.disabled, state_.generations);
     return slot >= 0 && voices_[slot].sample ? &voices_[slot] : nullptr;
 }
 
@@ -112,7 +152,7 @@ bool AudioEngine::stop(u32 handle) {
 }
 
 bool AudioEngine::set_master_volume(i32 volume) {
-    return rd_master_volume(&master_, volume, 0) != 0;
+    return rd_master_volume(&master_, volume, state_.disabled) != 0;
 }
 
 void AudioEngine::mix_voice(Voice& v, std::span<i16> mono) {
@@ -199,10 +239,15 @@ void AudioEngine::mix_tick() {
 }
 
 void AudioEngine::mix_frames(std::span<i16> stereo) {
-    if (!rate_ || stereo.size() % 2) {
+    if (!rate_ || disabled() || stereo.size() % 2) {
         std::fill(stereo.begin(), stereo.end(), 0);
         return;
     }
+    Service call{*this, true, stereo};
+    rd_sound_mix(&state_, service, &call);
+}
+
+void AudioEngine::render(std::span<i16> stereo) {
     while (!stereo.empty()) {
         if (cursor_ == buffer_.size()) mix_tick();
         const auto n = std::min(stereo.size(), buffer_.size() - cursor_);
