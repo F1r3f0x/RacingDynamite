@@ -143,7 +143,8 @@ void trial_results() {
 }
 
 void results(int tier = -1, int language = 0, int place = 1, bool split = false, bool layer = false,
-             int board = 0, int resolution = 0, bool joystick = false, const char* campaign = nullptr) {
+             int board = 0, int resolution = 0, bool joystick = false, const char* campaign = nullptr,
+             int opening_size = -1) {
     headless::FixedStepClock clock(16);
     headless::HeadlessInputSource input;
     headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
@@ -171,6 +172,10 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
         profile.difficulty_tier = tier;
         profile.menu_setting_player_count = tier;
         check(ctx.menu.load_settings(formats::save_btz_settings(profile)));
+    }
+    if (opening_size >= 0) {
+        check(opening_size <= 3);
+        ctx.menu.values[10][1] = 3 - opening_size;
     }
     auto ticks = [&](int count) {
         for (int i = 0; i < count; ++i) {
@@ -254,7 +259,10 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
             car.race_time_snapshot = 120 + car.finish_position;
         }
         w.timing.finish = 119;
-        ticks(4);
+        if (opening_size >= 0) {
+            check(w.settings.screen_size == opening_size);
+            for (int i = 0; i < 5 && !w.results.page; ++i) ticks(1);
+        } else ticks(4);
         check(w.results.page == 1);
     };
     auto output = [&] {
@@ -273,6 +281,22 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
             }
         }
     };
+    if (opening_size >= 0) {
+        finish(2);
+        for (int i = 0; i < 2; ++i) {
+            check(w.raster.view_count == (split && !i ? 2 : 1));
+            check(w.settings.screen_size == opening_size);
+            std::cout.put(char(w.results.reveal_width));
+            output();
+            if (!i) {
+                auto before = w.timing.updates;
+                for (int j = 0; j < 4 && w.timing.updates == before; ++j) ticks(1);
+                check(w.timing.updates == before + 1);
+            }
+        }
+        game.shutdown();
+        return;
+    }
     if (board == 9) {
         w.racers[0].finish_position = place;
         w.racers[0].has_quit_or_finished = 1;
@@ -1179,6 +1203,10 @@ int main(int argc, char** argv) {
             auto pixels = backdrop.pixels();
             std::cout.write(reinterpret_cast<const char*>(pixels.data()), pixels.size());
         }
+        return 0;
+    }
+    if (argc == 5 && std::string_view(argv[1]) == "--opening-board") {
+        results(0, 0, 1, std::stoi(argv[4]), true, 1, std::stoi(argv[2]), false, nullptr, std::stoi(argv[3]));
         return 0;
     }
     if ((argc == 4 || argc == 5) && (std::string_view(argv[1]) == "--retry" ||

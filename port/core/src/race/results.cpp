@@ -1,3 +1,4 @@
+#include "viewport.h"
 #include "shade_c.h"
 #include <rd/core/results_c.h>
 #include <algorithm>
@@ -34,12 +35,15 @@ void RaceWorldState::update_results() {
         results.fade = int(results.fade - timing.delta);
         return;
     }
-    if (timing.finish < 120 || racers.empty() || !racers[0].has_quit_or_finished ||
-        (settings.game_splitscreen && (racers.size() < 2 || !racers[1].has_quit_or_finished)))
+    // The Windows debug camera is inactive in ordinary races.
+    if (!rd_viewport_results(settings.game_splitscreen,
+                             racers.empty() ? 0 : racers[0].has_quit_or_finished,
+                             racers.size() < 2 ? 0 : racers[1].has_quit_or_finished,
+                             timing.finish, timing.trial_limit, 0))
         return;
     if (!results.page) results.page = 1;
     if (results.page == 7 && results.reject_phase < 1.57) results.reject_phase += .1;
-    if (results.page >= 6 || timing.trial_limit) return;
+    if (results.page >= 6) return;
     const int finished = std::ranges::count_if(racers, [](const auto& r) {
         return r.has_quit_or_finished == 1;
     });

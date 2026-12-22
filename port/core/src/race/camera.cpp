@@ -298,15 +298,13 @@ bool RaceWorldState::render_viewport(gfx::LisaSystem& lisa, std::size_t view, co
     return drawn;
 }
 
-bool Engine::render_grid() {
+bool Engine::render_grid(int screen_size) {
     auto& w = ctx_.world;
     auto& lisa = ctx_.lisa;
     auto& pixels = ctx_.primary_surface.pixels;
     auto& tables = w.raster;
     const bool split = w.settings.game_splitscreen && !w.timing.merged_view;
-    // Race_UpdateResultsUi expands a reduced race view to the full display.
-    // Keep the menu preference for the next race.
-    tables.set_viewports(w.results.page ? 0 : w.settings.screen_size, split);
+    tables.set_viewports(screen_size, split);
     w.update_view_zoom(lisa.camera);
     std::fill(pixels.begin(), pixels.end(), 0);
     lisa.camera.projection_mode = tables.draw_background(

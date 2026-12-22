@@ -228,7 +228,7 @@ bool Engine::init() {
     return true;
 }
 
-bool Engine::render_race_frame() {
+bool Engine::render_race_frame(bool expand_results) {
     auto& w = ctx_.world;
     if (w.raster.display_dirty) {
         if (!prepare_raster(true)) return false;
@@ -244,8 +244,22 @@ bool Engine::render_race_frame() {
     const double countdown = w.timing.countdown;
     const bool border = (!w.settings.screen_size || w.results.page) &&
                         (!w.settings.game_splitscreen || w.timing.merged_view);
-    if (!render_grid() || (countdown >= 0 && countdown < 100 && !wave(countdown)) ||
-        (w.results.page && !draw_results()) ||
+    const int size = w.results.page && !expand_results ? 0 : w.settings.screen_size;
+    if (!render_grid(size) || (countdown >= 0 && countdown < 100 && !wave(countdown))) {
+        w.load_error = "race viewport rendering";
+        return false;
+    }
+    if (expand_results) {
+        // Race_UpdateResultsUi rebuilds after the viewport passes. Its first
+        // board therefore composites onto a cleared surface for one update.
+        auto& surface = ctx_.primary_surface;
+        w.scene.weather.restore_resolution_palette(surface.palette, w.settings.game_splitscreen);
+        std::fill(surface.pixels.begin(), surface.pixels.end(), 0);
+        if (!prepare_raster(true)) return false;
+        w.raster.set_viewports(0, w.settings.game_splitscreen && !w.timing.merged_view);
+        w.timing.sample(ctx_.platform, w.settings.multiplayer_mode);
+    }
+    if ((w.results.page && !draw_results()) ||
         (border && !draw_screen_corners(w.raster.panel_lookup)) ||
         (w.results.exit != RaceWorldState::Results::none && !wave(w.results.fade))) {
         ctx_.world.load_error = "race frame rendering";
@@ -419,9 +433,10 @@ bool Engine::tick() {
             w.load_error = "particle update";
             return false;
         }
-        ctx_.world.update_results();
+        const bool reduced = !w.results.page && w.settings.screen_size != 0;
+        w.update_results();
         if (ctx_.world.publish_records()) ctx_.menu.sync_records(ctx_.world.settings);
-        if (!render_race_frame()) return false;
+        if (!render_race_frame(reduced && w.results.page)) return false;
         // A multiplayer pause leaves the race running behind the menu.
         if (ctx_.platform.race_paused) {
             w.pause.backdrop = ctx_.primary_surface.pixels;

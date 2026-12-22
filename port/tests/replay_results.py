@@ -10,7 +10,8 @@ import tempfile
 from replay_driving import BINARY, ROOT, DOWN, ENTER
 
 sys.path.insert(0, str(ROOT / 'tests'))
-from race_viewport_main.run import ViewportOracle
+from unicorn import UC_HOOK_CODE
+from race_viewport_main.run import ViewportOracle, ENTRY, RACERS, RACER_STRIDE
 from race_visual_effects.run import VisualEffectsOracle
 
 
@@ -33,18 +34,22 @@ def finish():
     oracle = ViewportOracle()
     vm = oracle.engine(None)
     inputs, expected = [], []
-    for timer, delta, done in product((-1, 0, .5, 108, 118, 119, 120, 121), (1, 1.152, 2, 10.8), (0, 1)):
-        result = oracle.observe(vm, True, delta=delta, timer=timer, r0_done=done)
-        inputs.append(f'{timer} {delta} {done} 0 0')
+    def second_driver(cpu, pc, size, user):
+        cpu.mem_write(RACERS + RACER_STRIDE + 0x528, other.to_bytes(4, 'little'))
+
+    vm.uc.hook_add(UC_HOOK_CODE, second_driver, begin=ENTRY, end=ENTRY)
+    for timer, delta, done, split, other, limit in product(
+            (-1, 0, .5, 108, 118, 119, 120, 121), (1, 1.152, 2, 10.8),
+            (0, 1, 2), (0, 1), (0, 1, 2), (0, 1)):
+        result = oracle.observe(vm, True, delta=delta, timer=timer, r0_done=done,
+                                n_racers=2, split=split, trial=limit)
+        inputs.append(f'{timer} {delta} {done} {split} {other} {limit}')
         expected.append((result['final']['timer'], int(('results',) in result['accesses'])))
-    for first, second in product((0, 1), repeat=2):
-        inputs.append(f'119 2 {first} 1 {second}')
-        expected.append((121, first and second))
     proc = subprocess.run([BINARY.with_name('rd_timing_tests'), '--finish'], input='\n'.join(inputs),
                           capture_output=True, check=True, text=True)
     for case, ref, line in zip(inputs, expected, proc.stdout.splitlines(), strict=True):
         assert tuple(map(float, line.split())) == ref, (case, ref, line)
-    print('Matched 64 Windows finish gates and checked both split-screen finish flags.')
+    print(f'Matched {len(inputs)} Windows finish gates including split and trial exits.')
 
 
 INPUT_DELAY = 86

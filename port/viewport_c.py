@@ -6,7 +6,14 @@ import sys
 def generate(source):
     text = source.read_text()
     constants = '\n'.join('static ' + line for line in text.splitlines()
-                          if line.startswith('const double g_viewportBlink'))
+                          if line.startswith(('const double g_viewportBlink', 'const double g_viewportFinishThreshold')))
+    # The second driver exists only in split-screen races. The debug camera
+    # flag is independent of the normal pause confirmation dialog.
+    start = text.index('        int32_t all_done = 0;')
+    gate = text[start:text.index('\n    }', start)]
+    gate = gate.replace('*(int32_t *)(rs + 0x528)', 'first')
+    gate = gate.replace('*(int32_t *)(rs + 0x4d74)', 'second')
+    gate = gate.replace('Race_UpdateResultsUi();', 'return 1;')
     # Both views use the same start-grid arrow cadence.
     start = text.index('if (g_RaceTimer_P2 >= g_viewportBlinkBegin')
     blink = text[start + 3:text.index(' {', start)]
@@ -34,6 +41,13 @@ def generate(source):
     return f'''#include "viewport.h"
 static const {colors}
 {constants}
+
+int rd_viewport_results(int g_IsSplitScreen, int first, int second, double g_RaceTimer,
+                        int g_raceTrialLimitFlag, int g_raceConfirmDialogActive)
+{{
+{gate}
+    return 0;
+}}
 
 int32_t rd_viewport_arrow(double g_RaceTimer_P2)
 {{

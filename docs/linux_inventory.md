@@ -399,6 +399,22 @@ ordered Windows shade calls, so overlapping writes are visible. The Linux
 renderer uses the C banner and row passes after composing the complete layer.
 [Results replay](../port/tests/replay_results.py) compares 144 reveal updates
 from the C visual effects routine and exercises both local Pursue exits.
+The [viewport adapter](../port/viewport_c.py) compiles the results condition
+from [race_viewport.c](../decomp/src/race_viewport.c). The replay checks
+1,152 cases with different timer values, deltas, trial limits and independent
+driver finish flags. Windows requires exactly 1 for each local finish flag.
+The debug camera stays inactive in this comparison.
+
+The [resize replay](../port/tests/replay_results_resize.py) checks the first
+two results frames for all 18 combinations of reduced size, resolution and
+solo or split play. [Results UI](../decomp/src/race_results_ui.c) expands
+a reduced view after rendering the race. [Linux](../port/core/src/engine.cpp)
+restores the palette, clears the frame and refreshes the raster tables
+before drawing the board. The first frame matches the Windows surface clear,
+shade calls and divider with Linux panel artwork and system corner sprites
+at Windows coordinates. The next frame matches a Linux full-size run.
+The test injects finishing positions and stubs device calls. It does not
+verify the complete Windows artwork layer or the following 3D scene.
 [Split awards](../port/tests/replay_split_awards.py) checks 16 badges and
 12 trophy positions. [Retry](../port/tests/replay_retry.py) compares the
 game-over sprite across 45 poses. [Awards](../port/tests/replay_awards.py)

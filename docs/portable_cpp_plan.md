@@ -1916,7 +1916,14 @@ rectangle coordinates to the portable layer and checks the resulting
 opaque pixels against the display. These checks exclude background-
 dependent shading and do not establish full Windows frame parity.
 
+The [resize comparison](../port/tests/replay_results_resize.py) checks
+the one-frame clear when a reduced viewport expands to show results.
+It replays the Windows shade routine on the Linux results layer, then
+checks the restored race view against a full-size Linux run. The player's
+screen-size preference survives both updates.
+
 ```sh
+python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_results_resize.py
 python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_boards.py
 ```
 

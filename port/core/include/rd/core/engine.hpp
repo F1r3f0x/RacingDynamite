@@ -58,8 +58,8 @@ private:
     bool leave_race(bool restart, bool advance = false);
     bool draw_results();
     bool prepare_raster(bool refresh = false);
-    bool render_race_frame();
-    bool render_grid();
+    bool render_race_frame(bool expand_results = false);
+    bool render_grid(int screen_size);
     bool advance_replay();
     bool prepare_menu();
     bool prepare_loading(RaceWorldState& world, const std::string& base);

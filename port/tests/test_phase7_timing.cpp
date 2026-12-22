@@ -252,15 +252,16 @@ int main(int argc, char** argv) {
         return 0;
     }
     if (argc == 2 && std::string_view(argv[1]) == "--finish") {
-        int done, split, other;
+        int done, split, other, limit;
         double timer, delta;
-        while (std::cin >> timer >> delta >> done >> split >> other) {
+        while (std::cin >> timer >> delta >> done >> split >> other >> limit) {
             RaceWorldState w;
             w.racers.resize(2);
             w.racers[0].has_quit_or_finished = done;
             w.racers[1].has_quit_or_finished = other;
             w.timing.delta = delta;
             w.timing.finish = timer;
+            w.timing.trial_limit = limit;
             w.settings.game_splitscreen = split;
             w.update_results();
             std::cout << std::setprecision(14) << w.timing.finish << ' ' << w.results.page << '\n';
