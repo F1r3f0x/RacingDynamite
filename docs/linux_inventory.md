@@ -1905,6 +1905,35 @@ seconds and exhausts its credits. Windows still qualifies in third in
 [Full attempt samples](../build/live-session/pro-yodel-qualifier-inputs/fallback-cup-frames.json)
 [Standing and records after the fallback change](../build/live-session/pro-yodel-qualifier-inputs/fallback-cup-results.json)
 
+The same-clock SDL replay after the crush steering fix matches the
+positions, velocities, yaw and random state across 500 consecutive
+frames from 94.444 through 108.416 seconds on the qualifying retry. All
+109 sampled AI control packets and 143 sampled slot 1 integrator outputs
+match. The first two lap times still agree. Linux finishes fifth in
+174.888 seconds and the original
+qualifies third in 174.832 seconds. The saved race and lap records match
+each build's results. Linux exhausts its credits at Yodel Peaks.
+
+All three starting profiles agree byte for byte. The qualifying retry
+matches every sampled position through 151.704 seconds. Slot 4 differs
+by 35.465 world units at the next sample at 152.712 seconds. The first
+retry still matches at 146.664 seconds and differs in slot 1 at 147.672.
+
+The opening-turn replay now observes the grid before its first physics
+half-step. The old fixed sample fell during the countdown, when contact
+integration can already move opponents. The replay passes all seven
+opening turns, three full laps for each Canada opponent, and all 296
+Windows control checks.
+
+[Synchronized SDL replay](../build/live-session/pro-yodel-late-qualifier/crush-steering-native.log)
+[Dense frame comparison](../build/live-session/pro-yodel-late-qualifier/crush-steering-frame-comparison.json)
+[AI control comparison](../build/live-session/pro-yodel-late-qualifier/crush-steering-ai-comparison.json)
+[Integrator comparison](../build/live-session/pro-yodel-late-qualifier/crush-steering-dynamics-comparison.json)
+[Standings and saved records](../build/live-session/pro-yodel-late-qualifier/crush-steering-cup-results.json)
+[Sparse attempt comparison](../build/live-session/pro-yodel-late-qualifier/crush-steering-sparse-comparison.json)
+[Next divergence windows](../build/live-session/pro-yodel-late-qualifier/crush-steering-next-boundaries.json)
+[Opening turns and full Canada race](../build/live-session/pro-yodel-late-qualifier/crush-steering-opening-replay-final.log)
+
 ### Synchronized Pro Yodel Peaks and recovery state
 
 The two builds started the first Yodel Peaks attempt with the same earned

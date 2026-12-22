@@ -72,7 +72,13 @@ def main():
     for track in range(7):
         taps = [ENTER, ENTER, DOWN, ENTER, RIGHT, ENTER] + [DOWN] * track + [ENTER]
         rows = run_car_route(taps, [], 900, tier=max(0, track - 4))
-        grid = rows[400]['racers'][1:]
+        # Contact integration already moves the cars during the countdown.
+        # Sample the placed grid before the first physics half-step.
+        grid_index = next(
+            i for i, row in enumerate(rows)
+            if 'race_clock' in row and len(row.get('racers', ())) == 6 and row['race_clock']['physics_steps'] == 0
+        )
+        grid = rows[grid_index]['racers'][1:]
         field = rows[-1]['racers'][1:]
         assert len(field) == len(grid) == 5
         for start, car in zip(grid, field):
@@ -80,7 +86,7 @@ def main():
             assert 10 <= abs(car['section']) <= 35, (track, car)
             assert math.dist(start['pos'], car['pos']) > 1000
             # A driver may turn and return to the starting heading by tick 899.
-            angles = [row['racers'][car['i']]['yaw'] for row in rows[400:]]
+            angles = [row['racers'][car['i']]['yaw'] for row in rows[grid_index:]]
             change = max(abs(math.remainder(yaw - start['yaw'], math.tau)) for yaw in angles)
             assert change > .01, (track, car, change)
     # Keep just the final line in memory for the three-lap Canada run.
