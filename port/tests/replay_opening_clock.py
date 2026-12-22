@@ -21,6 +21,9 @@ from windows_assets import IgnitionDisc
 from x11_test_keys import tap_key
 
 FRAME_SITE = 'Race_RenderViewportFrame'
+FRAME_RETURN_SITE = 'Race_RenderViewportFrame_return'
+# The normal race call at 0x4179cb returns here after drawing the viewport.
+FRAME_RETURN_VA = 0x4179d0
 RACE_CLOCK_SCALARS = (
     'g_nativeLastFrameTime:u32', 'g_gameInRace:i32', 'g_IsAttractDemoMode:i32',
     'g_NumRacers:i32', 'g_pGameRacerStates:ptr32', 'g_pVehicleConfigs:ptr32', 'g_CurrentTrackIndex:i32',
@@ -31,22 +34,25 @@ RACE_CLOCK_SCALARS = (
 
 
 def race_scalars(row):
-    if row and row['site'] == FRAME_SITE:
+    if row and row['site'] in (FRAME_SITE, FRAME_RETURN_SITE):
         state = row['scalars']
         if state['g_gameInRace'] and not state['g_IsAttractDemoMode'] and state['g_raceDeltaTime'] >= 1:
             return state
     return None
 
 
-def capture(out):
+def capture(out, *, pixels=False):
     out.mkdir(parents=True, exist_ok=False)
     original = ROOT / 'Ignition/Ignition/IGN_WIN.EXE'
     disc = IgnitionDisc(DEFAULT_DATA_DISC, target=original)
     exe = compile_win32_helper('tracer', TRACER_C, ['KERNEL32.LIB', 'USER32.LIB'])
     schema = load_schema(target='original')
-    lines = ['FULL_PRECISION', f'BP_ONCE Menu_Tick {schema.symbol_va("Menu_Tick"):x}',
-             f'BP {FRAME_SITE} {schema.symbol_va(FRAME_SITE):x}',
+    site, va = (FRAME_RETURN_SITE, FRAME_RETURN_VA) if pixels else (FRAME_SITE, schema.symbol_va(FRAME_SITE))
+    lines = ['FULL_PRECISION', f'BP_ONCE Menu_Tick {schema.symbol_va("Menu_Tick"):x}', f'BP {site} {va:x}',
              f'BP_ONCE Race_UpdateChaseCamera {schema.symbol_va("Race_UpdateChaseCamera"):x}']
+    if pixels:
+        addresses = ('g_gameSurfaceBuffer', 'g_gameWidth', 'g_gameHeight')
+        lines.append('PIXELS ' + ' '.join(f'{value:x}' for value in (va, *(schema.symbol_va(k) for k in addresses))))
     for spec in RACE_CLOCK_SCALARS:
         name, kind = spec.split(':')
         lines.append(f'SCALAR {name} {kind} {schema.symbol_va(name):x}')
@@ -73,6 +79,8 @@ def capture(out):
                         proc.wait()
             settings = next(p for p in game.iterdir() if p.name.casefold() == 'ign_win.btz')
             shutil.copyfile(settings, out / 'race-settings.btz')
+            if pixels:
+                shutil.move(game / 'viewport.pixels', out / 'windows.pixels')
     drive.update(image_sha256=hashlib.sha256(original.read_bytes()).hexdigest(), disc_sha256=disc.sha256,
                  tracer_sha256=hashlib.sha256(TRACER_C.encode()).hexdigest())
     (out / 'drive.json').write_text(json.dumps(drive, indent=2) + '\n')
@@ -121,13 +129,46 @@ def replay(folder, out, binary):
                                        for (s, _), throttle in zip(frames, controls, strict=True))
     (out / 'native-input.txt').write_text(schedule)
     native = out / 'native.ndjson'
+    command = [binary, '--opening-clock']
+    capture_path = folder / 'windows.pixels'
+    native_pixels = out / 'native.pixels'
+    if capture_path.is_file():
+        command.append(native_pixels)
     with native.open('w') as output:
-        subprocess.run([binary, '--opening-clock'], input=schedule, text=True, stdout=output, check=True)
+        subprocess.run(command, input=schedule, text=True, stdout=output, check=True)
     report = dict(reference=str(folder / 'frames.ndjson'), **compare(frames, native))
+    if capture_path.is_file():
+        report['pixels'] = compare_pixels(frames, capture_path, native_pixels)
     chase_entry = next((row for row in trace if row['site'] == 'Race_UpdateChaseCamera'), None)
     if chase_entry:
         report['chase_fpcw'] = f"0x{chase_entry['fpcw'] & 0xffff:04x}"
     return report
+
+
+def compare_pixels(frames, windows_pixels, native_pixels):
+    exact = 0
+    first = worst = None
+    with windows_pixels.open('rb') as windows, native_pixels.open('rb') as native:
+        for i, (state, row) in enumerate(frames):
+            meta = row['pixels']
+            width, height = meta['width'], meta['height']
+            assert (width, height) == (320, 200)
+            windows.seek(meta['offset'])
+            reference = windows.read(width * height)
+            actual = native.read(width * height)
+            assert len(reference) == len(actual) == width * height
+            different = sum(a != b for a, b in zip(reference, actual, strict=True))
+            if not different:
+                exact += 1
+                continue
+            difference = dict(frame=i, countdown=state['g_RaceTimer_P2'], time=state['g_raceTime'],
+                              different_pixels=different)
+            if first is None:
+                first = difference
+            if worst is None or different > worst['different_pixels']:
+                worst = difference
+        assert not native.read(1)
+    return dict(exact_frames=exact, frames=len(frames), first_difference=first, largest_difference=worst)
 
 
 def compare(frames, native):
@@ -179,13 +220,16 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('folder', type=Path, help='Directory for the frame and replay evidence')
     parser.add_argument('--capture', action='store_true', help='Obtain a fresh Windows reference in a private Wine prefix')
+    parser.add_argument('--pixels', action='store_true', help='Capture the final indexed frame of each Windows update')
     parser.add_argument('--out', type=Path, help='Store a new replay separately from the reference')
     parser.add_argument('--require-match', action='store_true', help='Fail if recorded step counts, positions or camera pose differ')
     parser.add_argument('--binary', type=Path, default=ROOT / 'port/build-san/rd_camera_tests')
     args = parser.parse_args()
     folder = args.folder.resolve()
+    if args.pixels and not args.capture:
+        parser.error('--pixels applies to a fresh --capture')
     if args.capture:
-        capture(folder)
+        capture(folder, pixels=args.pixels)
     out = args.out.resolve() if args.out else folder
     out.mkdir(parents=True, exist_ok=True)
     report = replay(folder, out, args.binary.resolve())

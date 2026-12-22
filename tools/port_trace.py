@@ -54,6 +54,8 @@ static DWORD g_phys_ptr_va = 0;
 static DWORD g_cam_ptr_va = 0;
 static DWORD g_ai_ptr_va = 0;
 static DWORD g_num_racers_va = 0;
+static DWORD g_pixels_site, g_pixels_va, g_width_va, g_height_va;
+static FILE *g_pixels_file;
 
 static void add_thread(DWORD tid, HANDLE handle) {
     if (g_thread_count < MAX_THREADS) {
@@ -110,6 +112,20 @@ static void apply_all_threads(void) {
 static int read_mem(HANDLE proc, DWORD va, void *out, DWORD sz) {
     DWORD got = 0;
     return ReadProcessMemory(proc, (LPCVOID)va, out, sz, &got) && got == sz;
+}
+
+static void dump_pixels(FILE *fp, HANDLE proc)
+{
+    static unsigned char bytes[800 * 600];
+    DWORD width, height, size;
+    long offset;
+    if (!read_mem(proc, g_width_va, &width, 4) || !read_mem(proc, g_height_va, &height, 4) ||
+        !width || width > 800 || !height || height > 600) return;
+    size = width * height;
+    if (!read_mem(proc, g_pixels_va, bytes, size)) return;
+    offset = ftell(g_pixels_file);
+    if (offset < 0 || fwrite(bytes, 1, size, g_pixels_file) != size) return;
+    fprintf(fp, ",\"pixels\":{\"offset\":%ld,\"width\":%lu,\"height\":%lu}", offset, width, height);
 }
 
 static void write_f64_json(FILE *fp, double v) {
@@ -211,6 +227,7 @@ static void dump_tick(FILE *fp, HANDLE proc, DWORD tick, DWORD bp_idx, DWORD ela
             fputc(']', fp);
         }
     }
+    if (g_pixels_file && g_bp_vas[bp_idx] == g_pixels_site) dump_pixels(fp, proc);
     fputs("}\n", fp);
     fflush(fp);
 }
@@ -232,6 +249,12 @@ static int parse_config(const char *path) {
             }
         } else if (strcmp(tag, "FULL_PRECISION") == 0) {
             g_full_precision = 1;
+        } else if (strcmp(tag, "PIXELS") == 0) {
+            if (sscanf(line + 6, "%lx %lx %lx %lx",
+                       &g_pixels_site, &g_pixels_va, &g_width_va, &g_height_va) != 4) {
+                fclose(fp);
+                return 0;
+            }
         } else if (strcmp(tag, "SCALAR") == 0 && g_scalar_count < MAX_SCALARS) {
             if (sscanf(line + 7, "%47s %15s %lx", name, kind_s, &va) == 3) {
                 strncpy(g_scalars[g_scalar_count].name, name, 47);
@@ -269,6 +292,13 @@ int main(int argc, char **argv) {
     if (!parse_config(argv[1])) return 11;
     out = fopen(argv[2], "w");
     if (!out) return 12;
+    if (g_pixels_site) {
+        g_pixels_file = fopen("viewport.pixels", "wb");
+        if (!g_pixels_file) {
+            fclose(out);
+            return 14;
+        }
+    }
     limit_ms = strtoul(argv[3], NULL, 10) * 1000;
     max_ticks = strtoul(argv[4], NULL, 10);
 
@@ -279,6 +309,7 @@ int main(int argc, char **argv) {
                         DEBUG_ONLY_THIS_PROCESS, NULL, NULL, &si, &pi)) {
         fprintf(stderr, "CreateProcess failed: %lu\n", (unsigned long)GetLastError());
         fclose(out);
+        if (g_pixels_file) fclose(g_pixels_file);
         return 13;
     }
 
@@ -356,6 +387,7 @@ int main(int argc, char **argv) {
         }
     }
     fclose(out);
+    if (g_pixels_file) fclose(g_pixels_file);
     CloseHandle(pi.hProcess);
     fprintf(stderr, "Recorded %lu tick(s)\n", (unsigned long)ticks);
     return 0;

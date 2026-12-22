@@ -1426,6 +1426,13 @@ viewport both recorded x87 control word `0x037f`.
 [Independent camera comparison](../build/live-session/paused-grid-camera/replay.log)
 [Matched chase comparison](../build/live-session/opening-camera-baseline/comparison.json)
 
+The post-viewport indexed framebuffer capture compares 261 opening-race
+frames at the same recorded timestamps. The baseline has 28 byte-exact
+frames. The first difference is 12 pixels at countdown 5.04, and the
+largest difference is 42 of 64,000 pixels at countdown 26.208. Physics
+step counts and chase poses still agree within trace precision.
+[Synchronized framebuffer baseline](../build/live-session/opening-indexed-baseline/comparison.json)
+
 ## Surface, sprite and resource paths
 
 Menu and loading frames pass through the first type-1 buffer before

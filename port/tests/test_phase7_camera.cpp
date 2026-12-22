@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <fstream>
 #include "headless_backend.hpp"
 #include <iomanip>
 #include <iostream>
@@ -727,7 +728,7 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
 } // namespace
 
 int main(int argc, char** argv) {
-    if (argc == 2 && std::string_view(argv[1]) == "--opening-clock") {
+    if ((argc == 2 || argc == 3) && std::string_view(argv[1]) == "--opening-clock") {
         // Start a fresh Championship on the normal menu and loading paths.
         headless::FixedStepClock clock(16);
         headless::HeadlessInputSource keys;
@@ -751,6 +752,11 @@ int main(int argc, char** argv) {
         check(origin >= clock.monotonic_ms());
         clock.set_ms(origin);
         check(game.tick() && ctx.world.timing.active && !ctx.world.timing.updates);
+        std::ofstream pixels;
+        if (argc == 3) {
+            pixels.open(argv[2], std::ios::binary);
+            check(bool(pixels));
+        }
         u32 time;
         bool accelerate, held = false;
         while (std::cin >> time >> accelerate) {
@@ -761,6 +767,11 @@ int main(int argc, char** argv) {
             const auto before = ctx.world.timing.updates;
             check(game.tick() && ctx.world.timing.updates == before + 1);
             std::cout << ctx.to_trace_json(before, "Race_RenderViewportFrame", time) << '\n';
+            if (pixels.is_open()) {
+                const auto& surface = ctx.primary_surface;
+                pixels.write(reinterpret_cast<const char*>(surface.pixels.data()), surface.pixels.size());
+                check(bool(pixels));
+            }
         }
         game.shutdown();
         return std::cin.eof() ? 0 : 2;

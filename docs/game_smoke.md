@@ -70,6 +70,12 @@ python ../run-build-scratch.py --private-wine -- uv run --frozen python port/tes
 python ../run-build-scratch.py -- uv run --frozen python port/tests/replay_opening_clock.py "$report_dir" --out "$replay_dir"
 ```
 
+Add `--pixels` to a fresh `--capture` to sample the original indexed
+framebuffer immediately after the viewport returns at `0x4179d0`. Keep
+`windows.pixels` alongside `frames.ndjson`. A replay of that reference
+also saves `native.pixels` and reports exact frames, the first differing
+frame and the largest pixel difference in `comparison.json`.
+
 To compare independently timed live launches, pass the synchronized
 reference to the SDL replay along with the Windows smoke report. The two
 Windows captures must have identical starting settings. The SDL replay
