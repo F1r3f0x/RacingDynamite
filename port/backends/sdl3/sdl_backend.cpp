@@ -43,8 +43,7 @@ bool Backend::open() {
     frequency_ = SDL_GetPerformanceFrequency();
     start_counter_ = SDL_GetPerformanceCounter();
     if (!SDL_CreateWindowAndRenderer("Racing Dynamite", 960, 720, SDL_WINDOW_RESIZABLE, &window_,
-                                     &renderer_) ||
-        !SDL_SetRenderLogicalPresentation(renderer_, 640, 480, SDL_LOGICAL_PRESENTATION_LETTERBOX))
+                                     &renderer_))
         return false;
     const SDL_AudioSpec spec{SDL_AUDIO_S16, 2, int(sample_rate())};
     stream_ = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
@@ -70,6 +69,7 @@ hal::INetworkTransport::Setup Backend::network_dialog(std::string& endpoint, boo
             require(SDL_RenderFillRect(renderer_, &rect));
         };
         auto text = [&](float x, float y, const char* s) { require(SDL_RenderDebugText(renderer_, x, y, s)); };
+        require(SDL_SetRenderLogicalPresentation(renderer_, 640, 480, SDL_LOGICAL_PRESENTATION_LETTERBOX));
         require(SDL_SetRenderScale(renderer_, 2, 2));
         color(12, 14, 21);
         require(SDL_RenderClear(renderer_));
@@ -103,6 +103,7 @@ hal::INetworkTransport::Setup Backend::network_dialog(std::string& endpoint, boo
         require(SDL_SetRenderScale(renderer_, 1, 1));
         color(0, 0, 0);
         require(SDL_RenderPresent(renderer_));
+        require(SDL_SetRenderLogicalPresentation(renderer_, 0, 0, SDL_LOGICAL_PRESENTATION_DISABLED));
     };
     for (;;) {
         paint();
@@ -180,8 +181,18 @@ void Backend::present(const hal::FrameView& frame) {
             row[x] = colors[frame.pixels[size_t(y) * frame.pitch_bytes + x]];
     }
     SDL_UnlockTexture(texture_);
+    // Choose a whole-pixel 4:3 rectangle in output pixels. Fractional
+    // logical viewports otherwise round the two edges independently.
+    int width, height;
+    require(SDL_GetRenderOutputSize(renderer_, &width, &height));
+    const int unit = std::min(width / 4, height / 3);
+    require(SDL_SetRenderDrawColor(renderer_, 0, 0, 0, 255));
     require(SDL_RenderClear(renderer_));
-    require(SDL_RenderTexture(renderer_, texture_, nullptr, nullptr));
+    if (unit > 0) {
+        const int w = unit * 4, h = unit * 3;
+        const SDL_FRect rect{float((width - w) / 2), float((height - h) / 2), float(w), float(h)};
+        require(SDL_RenderTexture(renderer_, texture_, nullptr, &rect));
+    }
     require(SDL_RenderPresent(renderer_));
 }
 

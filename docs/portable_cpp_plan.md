@@ -2065,15 +2065,25 @@ game on a private Xwayland display with the SDL software renderer. Run
 `python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_presentation.py`
 with xdotool and ImageMagick's import installed. The test pauses a trial,
 takes F12 captures at all three resolutions and checks the RGB window
-contents at 960×720, 960×600, 800×720 and 640×480, including black bars.
+contents at 960×720, 960×600, 800×720, 939×637, 701×707 and 640×480,
+including black bars.
 It checks the path from the indexed game frame to the window. Independent
 Windows comparisons are still needed for the original frame composition.
+
+The [language window replay](../port/tests/replay_sdl_flags.py) compares
+the four Windows selection images with the actual SDL software and OpenGL
+windows. Run
+`python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_sdl_flags.py`.
+The renderer centers the largest exact 4:3 rectangle with integer edges
+inside the available output pixels. This avoids fractional viewport offsets
+when a window is resized. The network dialog retains its 640×480 logical
+coordinates while it is on screen.
 
 [Spanish pause replay](../port/tests/replay_sdl_pause.py) uses the same
 display setup and a fresh profile. Run
 `python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_sdl_pause.py`.
 It selects Spanish, enters a six-car championship and compares the paused
-window with the F12 image at the same twelve size combinations. At each
+window with the F12 image at the same eighteen size combinations. At each
 resolution it captures three selections and both confirmation prompts.
 For every pixel it checks whether one frozen background index can produce
 all five captures through the Windows overlay layers and Canada shade table.

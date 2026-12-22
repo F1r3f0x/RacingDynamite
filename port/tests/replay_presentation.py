@@ -9,7 +9,7 @@ import time
 from replay_sdl import ROOT, display, UnixSocketMemBackend
 
 
-def expected(image, width, height):
+def expected(image, width, height, *, exact=False):
     w, h = struct.unpack_from('<HH', image, 12)
     assert len(image) == 786 + w * h
     colors = [image[i:i+3][::-1] for i in range(18, 786, 3)]
@@ -21,9 +21,14 @@ def expected(image, width, height):
     # SDL software advances from the first pixel center with 16.16
     # increments. The fractional truncation matters at 200 -> 768.
     sx, sy = (w << 16) // dw, (h << 16) // dh
-    columns = [(sx//2 + sx*x) >> 16 for x in range(dw)]
+    def samples(n, size, step):
+        if exact:
+            return [(2*x + 1)*n // (2*size) for x in range(size)]
+        return [(step//2 + step*x) >> 16 for x in range(size)]
+
+    columns, rows = samples(w, dw, sx), samples(h, dh, sy)
     for y in range(dh):
-        row = 786 + ((sy//2 + sy*y) >> 16) * w
+        row = 786 + rows[y] * w
         start = 3*((top + y)*width + left)
         pixels[start:start + 3*dw] = b''.join(colors[image[row + x]] for x in columns)
     return pixels
@@ -130,7 +135,7 @@ def session(args, env, profile, path, spanish, course):
                 image = capture()
                 assert struct.unpack_from('<HH', image, 12) == (w, h)
                 assert read(0x494990) == 1 and len(set(image[786:])) > 32
-                for width, height in [(960, 720), (960, 600), (800, 720), (640, 480)]:
+                for width, height in [(960, 720), (960, 600), (800, 720), (939, 637), (701, 707), (640, 480)]:
                     x('windowsize', '--sync', window, str(width), str(height))
                     time.sleep(.2)
                     verify_window(image, width, height)
@@ -140,7 +145,7 @@ def session(args, env, profile, path, spanish, course):
                         assert read(0x494990) == 1
                         verify_window(image, *size)
                     assert capture() == image
-                    print(f'Matched {w}x{h} paused frame at four window sizes and across fullscreen')
+                    print(f'Matched {w}x{h} paused frame at six window sizes and across fullscreen')
                 if course:
                     course(image)
                     break

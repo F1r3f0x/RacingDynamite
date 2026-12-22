@@ -16,6 +16,7 @@ class Backend final : public hal::IClock,
     ~Backend() override;
     bool open();
     bool begin_frame();
+    const char* renderer_name() const { return SDL_GetRendererName(renderer_); }
     hal::INetworkTransport::Setup network_dialog(std::string& endpoint, bool retry);
     u64 monotonic_ms() const noexcept override;
     u64 monotonic_ns() const noexcept override { return SDL_GetTicksNS(); }

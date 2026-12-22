@@ -35,7 +35,7 @@ REVIEWS = {
     'Network_DialogJoin': ('partial', 'port/backends/headless/tcp_transport.cpp', 'roster lobby network_sdl'),
     'WinMain': ('partial', 'port/apps/racing_dynamite/main.cpp', 'sdl focus'),
     'Game_PostClose': ('partial', 'port/apps/racing_dynamite/main.cpp', 'sdl focus'),
-    'Game_WindowProc': ('partial', 'port/backends/sdl3/sdl_backend.cpp', 'test_sdl.cpp sdl presentation sdl_pause focus'),
+    'Game_WindowProc': ('partial', 'port/backends/sdl3/sdl_backend.cpp', 'test_sdl.cpp sdl presentation sdl_pause sdl_flags focus'),
     'Game_GetTime': ('verified', 'port/game_time.py', 'game_time focus test_sdl.cpp sdl'),
     'Game_SetPalette': ('partial', 'port/backends/sdl3/sdl_backend.cpp', 'test_sdl.cpp sdl'),
     'Game_InitSubsystems': ('partial', 'engine.cpp', 'startup sdl'),

@@ -149,7 +149,8 @@ int run(int argc, char** argv) {
     if (limit)
         std::cout << "ticks=" << ticks << " menu=" << ctx.menu.active_page
                   << " intro_frames=" << intro_frames << " peak_speed=" << peak_speed
-                  << " race=" << ctx.game.in_race << " track=" << ctx.cd.current_track << '\n';
+                  << " renderer=" << backend.renderer_name() << " race=" << ctx.game.in_race
+                  << " track=" << ctx.cd.current_track << '\n';
     if (!ctx.menu.exit_requested) profile.store(engine);
     engine.shutdown();
     return 0;

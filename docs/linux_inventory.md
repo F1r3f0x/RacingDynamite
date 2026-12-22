@@ -609,7 +609,7 @@ below separate from whole-function credit.
 | 7 | Network play | Partial | backends/headless/tcp_transport.cpp | Compare sustained cross-machine driving and disconnect handling |
 | 8 | F12 screenshots | Partial | port/apps/racing_dynamite/main.cpp | screenshot and sdl --display-keys compare all bytes at three resolutions with the Windows writer. Linux saves in the profile directory and skips occupied names. |
 | 8 | Native profile and ghost restart | Partial | apps/racing_dynamite/main.cpp | profile checks edited name, seeded tier, original ghost and Windows file bytes after seeded finishes. It checks that tied and slower runs leave timestamps unchanged. profile_reset checks seven deletions, repeat reset, an unrelated file and restart. Earn records and ghosts through live driving |
-| 8 | Native window, input and audio | Partial | backends/sdl3 | presentation and sdl_pause check software SDL against F12 at 12 sizes for a ghost trial and a Spanish championship. Compare Windows source frames, accelerated presentation, controller handling and mixed output. See sdl, joystick, menu_joystick, music and sound. |
+| 8 | Native window, input and audio | Partial | backends/sdl3 | presentation and sdl_pause check software SDL against F12 at 18 resolution and window combinations for a ghost trial and a Spanish championship. sdl_flags compares Windows language frames on software and OpenGL. Compare hardware output, controller handling and mixed sound. See sdl, joystick, menu_joystick, music and sound. |
 
 ## Completion evidence
 
@@ -1164,7 +1164,7 @@ need independent comparison.
 ### SDL display shortcut
 
 Alt+Enter, including keypad Enter, switches desktop fullscreen on key
-release. SDL keeps the race resolution and logical 4:3 presentation.
+release. SDL keeps the race resolution and a centered 4:3 presentation.
 The backend suppresses the Enter press so the shortcut cannot confirm a
 menu or unpause a race. Losing keyboard focus cancels a pending shortcut.
 
@@ -1175,6 +1175,19 @@ the indexed race frame on entry and return at all three game resolutions.
 The Spanish route also compares the language page to the headless image
 before confirming. These checks do not cover accelerated drivers or physical
 monitor mode switching.
+
+The [SDL flags replay](../port/tests/replay_sdl_flags.py) compares live
+Xwayland RGB captures against Windows Menu_DrawPageFrame with the retail
+MENU.COL palette. It covers all four selectable flags at five window sizes
+on both SDL software and OpenGL. The test verifies the renderer name. It
+uses the software scaler's 16.16 sample steps and exact pixel centers on
+OpenGL, allowing either adjacent texel only at a midpoint.
+
+A 939×637 output previously disagreed with the centered 4:3 target at
+x=178, y=235. SDL now draws into an explicit 848×636 rectangle there.
+At 701×707 the target is 700×525. Odd leftover pixels go on the right or
+bottom. These checks use a Linux presentation policy for the original
+indexed image. They do not establish monitor scaling or physical GPU use.
 
 ### Game and race clocks
 

@@ -89,6 +89,11 @@ void test() {
         backend.poll();
     };
     refocus();
+    int count = 0;
+    auto** windows = SDL_GetWindows(&count);
+    check(windows && count == 1);
+    auto* window = windows[0];
+    SDL_free(windows);
     auto dialog = [&](std::initializer_list<SDL_Scancode> keys, std::string& address, bool retry) {
         for (auto key : keys) {
             SDL_Event choice{};
@@ -97,7 +102,14 @@ void test() {
             choice.key.down = true;
             check(SDL_PushEvent(&choice));
         }
-        return backend.network_dialog(address, retry);
+        const auto choice = backend.network_dialog(address, retry);
+        auto* renderer = SDL_GetRenderer(window);
+        SDL_RendererLogicalPresentation mode;
+        check(SDL_GetRenderLogicalPresentation(renderer, nullptr, nullptr, &mode));
+        check(mode == SDL_LOGICAL_PRESENTATION_DISABLED);
+        float x, y;
+        check(SDL_GetRenderScale(renderer, &x, &y) && x == 1 && y == 1);
+        return choice;
     };
     using Setup = rd::hal::INetworkTransport::Setup;
     std::string address = "127.0.0.1:31990";
@@ -121,11 +133,6 @@ void test() {
         backend.poll();
         check(!backend.pop_key_event(key));
     };
-    int count = 0;
-    auto** windows = SDL_GetWindows(&count);
-    check(windows && count == 1);
-    auto* window = windows[0];
-    SDL_free(windows);
     auto fullscreen = [&] {
         check(SDL_SyncWindow(window));
         backend.poll();
@@ -210,7 +217,7 @@ void test() {
 
     rd::hal::Palette256 palette{};
     palette[1] = {235, 73, 64};
-    for (auto [w, h] : {std::pair{320u, 200u}, std::pair{640u, 480u}}) {
+    for (auto [w, h] : {std::pair{320u, 200u}, std::pair{640u, 480u}, std::pair{800u, 600u}}) {
         std::vector<rd::u8> pixels((w + 8) * h, 1);
         backend.present({w, h, w + 8, pixels, &palette});
     }
