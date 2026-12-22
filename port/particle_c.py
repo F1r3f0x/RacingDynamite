@@ -1,0 +1,121 @@
+"""Bind the original wheel emitters and particle selection to the Linux race state."""
+from pathlib import Path
+import re
+import sys
+
+FUNCTIONS = ('Race_SpawnDirtParticles', 'Race_SpawnLandingPuffParticles',
+             'Race_SpawnTireSmokeParticles', 'Race_PublishSceneryParticle', 'Race_DispatchVehicleEffects')
+
+
+def selection(text):
+    start = text.index('    type = input->type;', text.index('uint32_t Race_PublishSceneryParticle('))
+    code = text[start:text.index('    /* Overlap feeds', start)]
+    code = '\n'.join(line for line in code.splitlines()
+                     if not line.strip().startswith(('offset = ', 'leader = ', '(void)now;')))
+    for address, value in [('leader', 'leader_x'), ('(leader + 16)', 'leader_z'),
+                           ('(g_pGameRacerStates + 0x484c)', 'second_x'),
+                           ('(g_pGameRacerStates + 0x485c)', 'second_z')]:
+        code = code.replace('*(const volatile double *)' + address, value)
+    code = code.replace('(uint32_t)(__int64)camera', 'camera_word(camera)').replace('input->type', 'kind')
+    code = code.replace('input->pos_x', 'px').replace('input->pos_z', 'pz')
+    code = re.sub(r'pool\[(slot|i)\]\.type', r'type_at(pool, \1)', code)
+    code = code.replace('g_raceConfirmDialogActive', 'prompt').replace('g_RaceTimer', 'timer')
+    code = code.replace('g_IsSplitScreen', 'split')
+    return """
+// Windows converts through a signed 64-bit integer and keeps the low word.
+// Invalid x87 conversions produce the integer indefinite, whose low word is zero.
+static uint32_t camera_word(double value)
+{
+    return value >= -0x1p63 && value < 0x1p63 ? (uint32_t)(long long)value : 0;
+}
+
+uint32_t rd_particle_slot(int32_t kind, int32_t px, int32_t pz, double leader_x, double leader_z,
+                          double second_x, double second_z, int split, double timer, int prompt,
+                          const void *pool, int (*type_at)(const void *, uint32_t))
+{
+    const int32_t *priorities = g_raceParticlePriorities;
+    uint32_t x, delta, slot, candidate, i, work = 0;
+    int32_t type, distance, incoming, priority, least;
+    double camera;
+    int visible;
+""" + code + """    return slot;
+}"""
+
+
+def emitter(text, name):
+    start = text.index('void ' + name + '(void)\n{')
+    body = text[text.index('{', start):text.index('\n}', start)+2]
+    # One fixed car and model throughout the call. Publication cannot change either.
+    body = '\n'.join(line for line in body.splitlines() if not line.strip().startswith((
+        'uint32_t offset =', 'offset = ', 'racer = ', 'uint8_t *racer =', 'const volatile uint8_t *racer =',
+        'uint32_t player, model;', 'uint32_t model, player;', 'uint8_t * volatile players;',
+        'players = ', 'player = ', 'model = ', 'if (early) player', 'if (!early) player')))
+    body = body.replace('        if (puff != 0) {\n        }\n', '')
+    body = body.replace('*(const volatile double *)racer', 'car->x')
+    body = body.replace('*(const volatile int32_t *)(racer + 0x150 + 4 * contact)', 'car->surface[contact]')
+    body = re.sub(r'\*\((?:const )?volatile int32_t \*\)\(racer \+ 0x360\)', 'car->dirt_contact', body)
+    body = body.replace('(const volatile double *)(racer + (puff < 2 ? 0x68 : 0x48))',
+                        '(puff < 2 ? car->front : car->rear)')
+    fields = {8: 'y', 16: 'z', 0x18: 'vx', 0x28: 'vz', 0x48: 'rear[0]', 0x50: 'rear[1]',
+              0xf8: 'yaw', 0x118: 'speed', 0x158: 'surface[2]', 0x15c: 'surface[3]',
+              0x270: 'airborne', 0x278: 'landing'}
+    body = re.sub(r'\*\(const volatile (?:double|int32_t) \*\)\(racer \+ (\w+)\)',
+                  lambda m: 'car->' + fields[int(m[1], 0)], body)
+    for axis in 'XZ':
+        body = body.replace('g_ghostWheelOffset' + axis + '[model]', 'car->wheel_' + axis.lower())
+    body = body.replace('g_pRaceWheelModelGeometry[model * 4u].unclassified_08', 'abs(car->wheel_z[0])')
+    body = body.replace('((volatile uint8_t *)g_raceDustSurfaceBytes)[surface]',
+                        '((uint32_t)rd_skid_material(30 + surface / 4) >> (8 * (surface % 4)) & 255u)')
+    body = body.replace('(int32_t)g_raceSmokeFrames', '0').replace('Random_GetUnitFloat()', 'rd_impact_random(seed)')
+    if name == 'Race_SpawnDirtParticles':
+        body = body.replace('volatile uint32_t *output = (volatile uint32_t *)&g_raceParticleScratch;',
+                            'uint32_t output[25] = {0};')
+        body = body.replace('g_raceForceDirtDebris', 'car->force_dirt')
+        body = body.replace('Race_PublishSceneryParticle((const SceneryParticle *)&g_raceParticleScratch);',
+                            'memcpy(&out[(*used)++], output, sizeof(output));')
+    else:
+        body = body.replace('&g_raceParticleScratch', '&out[*used]')
+        body = body.replace('Race_PublishSceneryParticle((const SceneryParticle *)dust);',
+                            '++*used; dust = &out[*used];')
+        body = body.replace('Race_PublishSceneryParticle((const SceneryParticle *)smoke);', '++*used;')
+    return f'static void {name}(RdWheelEffects *car, uint32_t *seed, SceneryParticle *out, int *used)\n' + body
+
+
+def generate(source):
+    text = source.read_text()
+    yield """#include "particle_c.h"
+#include "skid_audio.h"
+#include <stdlib.h>
+#include <math.h>
+#include <string.h>
+extern float rd_impact_random(uint32_t *seed);
+_Static_assert(sizeof(SceneryParticle) == 100, "particle words");"""
+    for line in text.splitlines():
+        if line.startswith('int32_t g_raceParticlePriorities['):
+            yield 'static const ' + line
+        if line.startswith(('const volatile double g_raceSmoke', 'const volatile double g_raceLanding',
+                            'const volatile double g_raceDirt', 'const volatile double g_raceParticleFarTime')):
+            yield 'static ' + line
+    yield selection(text)
+    for name in FUNCTIONS[:3]:
+        yield emitter(text, name)
+    start = text.index('void Race_DispatchVehicleEffects(void)\n{')
+    dispatch = text[text.index('    int32_t disabled =', start):text.index('\n}', start)]
+    for offset, field in [('354', 'wrecked'), ('358', 'submerged'), ('35c', 'rolling')]:
+        dispatch = dispatch.replace(f'*(const volatile int32_t *)(racer + 0x{offset}u)', f'car->{field}')
+    dispatch = dispatch.replace('Race_UpdateVehicleEffects();', 'if (!skids(ctx)) return -1;')
+    for name in FUNCTIONS[:3]:
+        dispatch = dispatch.replace(name + '();', name + '(car, seed, out, &used);')
+    yield """
+int rd_wheel_effects(RdWheelEffects *car, uint32_t *seed, SceneryParticle out[13],
+                     void *ctx, int (*skids)(void *))
+{
+    int used = 0;
+""" + dispatch + """
+    return used;
+}"""
+
+
+
+if __name__ == '__main__':
+    Path(sys.argv[2]).write_text('\n'.join(generate(Path(sys.argv[1]))) + '\n')

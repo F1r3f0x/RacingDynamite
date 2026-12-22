@@ -948,10 +948,11 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
             wheels[i].offset_z = std::array{9, -13, 4, -3}[i];
         }
         auto& hits = w.wheel_surfaces[0];
-        while (std::cin >> r.speed_metric >> r.airborne >> r.yaw >> w.ai_random >>
+        while (std::cin >> r.speed_metric >> r.airborne >> r.yaw >> w.ai_random >> w.force_dirt >>
                hits[0].hit.material >> hits[1].hit.material >> hits[2].hit.material >> hits[3].hit.material) {
+            r.dirt_contact = 99;
             w.wheel_particles(0);
-            std::cout << w.ai_random << '\n';
+            std::cout << w.ai_random << ' ' << r.dirt_contact << '\n';
             for (int age = 0; age < 60; ++age) {
                 check(w.advance_particles(lisa));
                 for (std::size_t i = 0; i < s.particle_pool.size(); ++i) {

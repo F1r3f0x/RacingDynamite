@@ -28,7 +28,7 @@ else()
 endif()
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
-foreach(unit spline_c obstacle_math weather_c pause_c shade_c viewport_c chase_camera race_joystick race_display ghost_capture skid_audio game_time keyboard)
+foreach(unit spline_c obstacle_math particle_c weather_c pause_c shade_c viewport_c chase_camera race_joystick race_display ghost_capture skid_audio game_time keyboard)
     set(owner race)
     set(extra_owner "")
     if(unit STREQUAL "spline_c")
@@ -247,6 +247,7 @@ add_library(rd_core STATIC
     keyboard.c
     spline_c.c
     obstacle_math.c
+    particle_c.c
     weather_c.c
     pause_c.c
     shade_c.c

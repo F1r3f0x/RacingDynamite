@@ -29,7 +29,7 @@ def main():
         count = 4 if landing == 1 and 0 <= tag < 40 and mask[tag] == 1 else 0
         # The fixture puts the selected wheel radius at model index 1.
         result = oracle.observe(vm, True, 'portable', surface=a, fallback=b, landing=landing,
-                                radius=radius, angle=angle, seed=seed, count=count,
+                                radius=radius, angle=angle, seed=seed, count=count, cw=0x27f,
                                 coords=(25610.25, 25596.5, 25587.5, 25608.25))
         expected = [radius, result['final']['seed']]
         for packet in oracle.packets:

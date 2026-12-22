@@ -8,7 +8,7 @@ from replay_lean import BIN, ROOT
 sys.path.insert(0, str(ROOT/'tests'))
 from race_particles import contract as mesh
 from port_harness_v2 import execute_reusable
-from tire_dirt.run import TireDirt
+from tire_dirt.run import TireDirt, CARS, STRIDE
 
 
 def playback(oracle, vm, packet):
@@ -29,6 +29,9 @@ def main():
     cases = [(5, 0, .25, 1, 6, 6, 6, 6), (60, 1, .5, 4, 16, 16, 16, 16),
              (15, 0, 0, 1, 6, 0, 0, 0), (5.01, 0, 2.2, 103, 5, 16, 26, 7),
              (91, 0, 5.1, 301, 26, 6, 16, 6), (32, 0, -.7, 2, -1, 8, 36, 26)]
+    cases = [(*row[:4], 0, *row[4:]) for row in cases]
+    cases += [(speed, 0, .25, speed, 0, 0, 0, 0, 16) for speed in range(30, 181, 15)]
+    cases += [(60, 0, .75, 712, force, 0, 0, 0, 0) for force in (-1, 1, 2)]
     data = ''.join(' '.join(map(str, row)) + '\n' for row in cases)
     rows = iter(subprocess.check_output([BIN/'rd_scene_tests', '0', '--dirt'],
                                        text=True, input=data).splitlines())
@@ -37,18 +40,19 @@ def main():
     oracle = mesh.ParticleOracle(8)
     vm = oracle.engine(None)
     total = 0
-    for speed, disabled, angle, seed, *tags in cases:
+    for speed, disabled, angle, seed, force, *tags in cases:
         result = source.observe(origin, True, 'portable', tags=tags, speed=speed,
-                                disabled=disabled, angle=angle, seed=seed,
+                                disabled=disabled, angle=angle, seed=seed, force=force, cw=0x27f,
                                 coords=(25010.25, -2.125, 25496.5))
-        assert int(next(rows)) == result['final']['seed']
+        contact, = struct.unpack('<i', origin.uc.mem_read(CARS + STRIDE + 0x360, 4))
+        assert list(map(int, next(rows).split())) == [result['final']['seed'], contact]
         trajectories = [list(playback(oracle, vm, packet)) for packet in source.packets]
         for age, step in enumerate(zip(*trajectories, strict=True)):
             for expected in step:
                 actual = list(map(int, next(rows).split()))
                 assert actual == expected, (tags, age, actual, expected)
                 total += 1
-    assert next(rows, None) is None and total == 960
+    assert next(rows, None) is None and total == 2760
     print(f'Matched {total} dirt updates including rotation, position, velocity and four point faces.')
 
 

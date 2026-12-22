@@ -1,0 +1,24 @@
+#pragma once
+#include <stdint.h>
+#include "../../../../decomp/include/scenery_particle.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct RdWheelEffects {
+    double x, y, z, vx, vz, yaw, speed;
+    double rear[2], front[2];
+    int32_t wrecked, submerged, rolling, force_dirt, dirt_contact;
+    int32_t airborne, landing, surface[4], wheel_x[4], wheel_z[4];
+} RdWheelEffects;
+
+// Four pairs of dirt particles, four landing puffs and one tire sprite.
+int rd_wheel_effects(RdWheelEffects *car, uint32_t *seed, SceneryParticle out[13],
+                     void *ctx, int (*skids)(void *));
+uint32_t rd_particle_slot(int32_t kind, int32_t x, int32_t z, double leader_x, double leader_z,
+                          double second_x, double second_z, int split, double timer, int prompt,
+                          const void *pool, int (*type_at)(const void *, uint32_t));
+#ifdef __cplusplus
+}
+#endif

@@ -2,6 +2,7 @@
 #include <rd/core/race/turbo.h>
 #include "skid_audio.h"
 #include "obstacle_math.h"
+#include "particle_c.h"
 #include <algorithm>
 #include <cmath>
 #include <rd/core/context.hpp>
@@ -11,39 +12,18 @@ namespace rd {
 // At capacity, replace the first particle with the lowest strictly lower priority.
 bool RaceWorldState::publish_particle(const RaceParticle& p) {
     if (racers.empty()) return false;
-    auto near = [&](const RacerState& r, int radius) {
-        return std::abs(p.position[0] / 1024 - i32(r.pos_x)) < radius &&
-               std::abs(p.position[2] / 1024 - i32(r.pos_z)) < radius;
+    const auto& leader = racers.at(results.leader);
+    const auto& second = racers.size() > 1 ? racers[1] : leader;
+    const auto type_at = [](const void* pool, u32 index) {
+        const auto& slot = static_cast<const RaceParticle*>(pool)[index];
+        return slot.lifetime ? int(slot.kind) : 0;
     };
-    using Kind = RaceParticle::Kind;
-    if ((p.kind == Kind::smoke || p.kind == Kind::dirt || p.kind == Kind::point) && timing.finish < 120 && !pause.prompt &&
-        !near(racers.at(results.leader), 3500) &&
-        !(settings.game_splitscreen && racers.size() > 1 && near(racers[1], 2500)))
-        return false;
-    for (auto& slot : scene.particle_pool)
-        if (!slot.lifetime) {
-            slot = p;
-            return true;
-        }
-    auto priority = [](const RaceParticle& particle) {
-        switch (particle.kind) {
-        case Kind::point:
-        case Kind::dirt: return 2;
-        case Kind::smoke: return 5;
-        case Kind::lightning:
-        case Kind::orbit:
-        case Kind::debris: return 10;
-        case Kind::flare: return 20;
-        case Kind::splash: return 50;
-        case Kind::water:
-        case Kind::tumble:
-        case Kind::wreck: return 90;
-        }
-        return 0;
-    };
-    auto& slot = *std::ranges::min_element(scene.particle_pool, {}, priority);
-    if (priority(slot) >= priority(p)) return false;
-    slot = p;
+    const auto slot = rd_particle_slot(int(p.kind), p.position[0], p.position[2], leader.pos_x,
+                                        leader.pos_z, second.pos_x, second.pos_z,
+                                        racers.size() > 1 ? settings.game_splitscreen : 0,
+                                        timing.finish, pause.prompt, scene.particle_pool.data(), type_at);
+    if (slot >= scene.particle_pool.size()) return false;
+    scene.particle_pool[slot] = p;
     return true;
 }
 
@@ -154,81 +134,58 @@ bool RaceWorldState::update_skids(gfx::LisaSystem& lisa, std::size_t index, audi
     return true;
 }
 
-void RaceWorldState::wheel_particles(std::size_t index) {
-    const auto& r = racers[index];
-    if (r.in_wreck() || index >= wheel_surfaces.size()) return;
-    const auto& wheels = wheel_surfaces[index];
-    if (!r.airborne && r.speed_metric > 5) {
-        const auto& model = models.at(players[index].car_model_id);
-        const auto c = std::cos(r.yaw), s = std::sin(r.yaw);
-        for (int wheel = 0; wheel < 4; ++wheel) {
-            const int tag = wheels[wheel].hit.material;
-            if (tag != 6 && tag != 16 && tag != 26) continue;
-            // Race_SpawnDirtParticles reads model offsets in reverse contact order.
-            const auto& part = model.wheels[3 - wheel];
-            const double dx = c * part.offset_x - s * part.offset_z;
-            const double dz = c * part.offset_z + s * part.offset_x;
-            // Keep the x87 product with the binary64 scale through truncation.
-            const auto rise = static_cast<long double>(r.speed_metric) * (1. / 15);
-            for (int n = 0; n < 2; ++n) {
-                RaceParticle dirt;
-                dirt.kind = RaceParticle::Kind::dirt;
-                dirt.position = {i32((r.pos_x + dx) * 1024), i32(r.pos_y * 1024),
-                                 i32((r.pos_z + dz) * 1024)};
-                dirt.velocity = {i32((random_unit() * 4 - 2 + r.vel_x * (1. / 3.5)) * 1024),
-                                 i32((rise + 1) * 1024),
-                                 i32((random_unit() * 4 - 2 + r.vel_z * (1. / 3.5)) * 1024)};
-                dirt.drag = 983;
-                dirt.gravity = -153;
-                dirt.size = 125952;
-                dirt.growth = -32;
-                dirt.lifetime = 60;
-                for (auto& step : dirt.spin)
-                    step = i32(random_unit() * 100);
-                publish_particle(dirt);
-            }
-        }
+bool RaceWorldState::wheel_particles(std::size_t index, gfx::LisaSystem* lisa, audio::AudioEngine* mixer) {
+    auto& r = racers[index];
+    if (index >= wheel_surfaces.size()) return true;
+    const auto& model = models.at(players[index].car_model_id);
+    const auto& body = physics.at(index);
+    RdWheelEffects car{r.pos_x, r.pos_y, r.pos_z, r.vel_x, r.vel_z, r.yaw, r.speed_metric,
+                       {body.rear_point[0], body.rear_point[1]}, {body.front_point[0], body.front_point[1]},
+                       r.wrecked, r.submerged, r.rolling, force_dirt, r.dirt_contact,
+                       r.airborne, r.landing_impact, {}, {}, {}};
+    for (int i = 0; i < 4; ++i) {
+        car.surface[i] = wheel_surfaces[index][i].hit.material;
+        car.wheel_x[i] = model.wheels[i].offset_x;
+        car.wheel_z[i] = model.wheels[i].offset_z;
     }
-    int material = wheels[2].hit.material;
-    if (material < 0 || material > 39) material = wheels[3].hit.material;
-    // Race_SpawnLandingPuffParticles runs before tire smoke. The surface
-    // table repeats the same three dusty materials in each of three banks.
-    if (r.landing_impact == 1 && material >= 0 && material < 30 &&
-        (material % 10 == 1 || material % 10 == 3 || material % 10 == 4)) {
-        const auto& model = models.at(players[index].car_model_id);
-        const double radius = std::abs(double(model.wheels[0].offset_z));
-        const auto angle = r.yaw + 1.5707963267949;
-        const auto dx = std::cos(angle) * radius, dz = std::sin(angle) * radius;
-        const auto& body = physics[index];
-        for (const auto& center : {body.front_point, body.rear_point}) {
-            for (int side : {1, -1}) {
-                RaceParticle dust;
-                dust.position = {i32((center[0] + side * dx) * 1024), i32(r.pos_y * 1024),
-                                 i32((center[1] + side * dz) * 1024)};
-                dust.velocity = {i32((random_unit() * 2 - 1) * 1024), -1024,
-                                 i32((random_unit() * 2 - 1) * 1024)};
-                dust.frame_step = 204;
-                dust.size = i32((random_unit() * 50 + 50) * 1024);
-                dust.growth = i32((random_unit() * 2 + 2) * 1024);
-                dust.lifetime = 40;
-                publish_particle(dust);
-            }
+    SceneryParticle packets[13]{};
+    struct Context {
+        RaceWorldState& world;
+        std::size_t index;
+        gfx::LisaSystem* lisa;
+        audio::AudioEngine* mixer;
+    } context{*this, index, lisa, mixer};
+    const auto skids = [](void* data) -> int {
+        auto& c = *static_cast<Context*>(data);
+        return !c.lisa || c.world.update_skids(*c.lisa, c.index, c.mixer);
+    };
+    const int count = rd_wheel_effects(&car, &ai_random, packets, &context, skids);
+    if (count < 0) return false;
+    r.dirt_contact = car.dirt_contact;
+    for (int i = 0; i < count; ++i) {
+        const auto& packet = packets[i];
+        RaceParticle p;
+        p.position = {packet.pos_x, packet.pos_y, packet.pos_z};
+        p.velocity = {packet.vel_x, packet.vel_y, packet.vel_z};
+        p.drag = packet.drag;
+        p.gravity = packet.gravity;
+        if (packet.type == 8) {
+            p.kind = RaceParticle::Kind::dirt;
+            p.size = packet.field_24;
+            p.growth = packet.field_28;
+            p.spin = {packet.field_3c, packet.field_40, packet.field_44};
+            p.lifetime = packet.field_4c;
+        } else {
+            p.texture = packet.field_24;
+            p.frame = packet.field_28;
+            p.frame_step = packet.field_2c;
+            p.size = packet.rot_x;
+            p.growth = packet.rot_y;
+            p.lifetime = packet.field_58;
         }
+        publish_particle(p);
     }
-    if (r.airborne || r.speed_metric <= 20 || (material != 4 && material != 14 && material != 24)) return;
-    const auto chance = r.speed_metric * r.speed_metric * .001;
-    if (random_unit() * 70 >= chance) return;
-    const auto& rear = physics[index].rear_point;
-    RaceParticle p;
-    p.position = {i32(rear[0] * 1024), i32(r.pos_y * 1024), i32(rear[1] * 1024)};
-    p.velocity[1] = i32((random_unit() * .5 - 1) * 1024);
-    p.drag = 1013;
-    p.frame = 2048;
-    p.frame_step = 61;
-    p.size = i32((random_unit() * 150 + 150) * 1024);
-    p.growth = i32((random_unit() * 2 + chance * .125) * 1024);
-    p.lifetime = 100;
-    publish_particle(p);
+    return true;
 }
 
 namespace {

@@ -704,15 +704,15 @@ REVIEWS = {
     'Race_UpdateWrongWayWarning': ('partial', 'race/hud.cpp', 'signs'),
     'Race_ResolveVehicleContacts': ('partial', 'race/ground.cpp', 'suspension contact driving remote lobby'),
     'Race_UpdateVehicleEffects': ('partial', 'race/particles.cpp', 'skids skid_audio'),
-    'Race_DispatchVehicleEffects': ('partial', 'race/driving.cpp', 'skids smoke dirt landing'),
+    'Race_DispatchVehicleEffects': ('verified', 'port/particle_c.py', 'publisher skids smoke dirt landing lobby'),
     'Race_SpawnEnvironmentalParticles': ('partial', 'race/particles.cpp', 'environment'),
     'Race_SpawnScenerySourceParticles': ('verified', 'port/obstacle_math.py', 'hazards smoke'),
-    'Race_SpawnDirtParticles': ('partial', 'race/particles.cpp', 'dirt'),
-    'Race_SpawnLandingPuffParticles': ('partial', 'race/particles.cpp', 'landing'),
-    'Race_SpawnTireSmokeParticles': ('partial', 'race/particles.cpp', 'smoke'),
+    'Race_SpawnDirtParticles': ('verified', 'port/particle_c.py', 'dirt publisher'),
+    'Race_SpawnLandingPuffParticles': ('verified', 'port/particle_c.py', 'landing publisher'),
+    'Race_SpawnTireSmokeParticles': ('verified', 'port/particle_c.py', 'publisher smoke skids'),
     'Race_UpdateSpriteParticleType1': ('partial', 'race/particles.cpp', 'smoke'),
     'Race_SpawnPeriodicExhaustParticles': ('verified', 'port/turbo.py', 'exhaust turbo'),
-    'Race_PublishSceneryParticle': ('partial', 'race/particles.cpp', 'smoke fragments environment'),
+    'Race_PublishSceneryParticle': ('verified', 'port/particle_c.py', 'publisher smoke fragments environment pair_effects'),
     'Race_UpdateSceneryParticles': ('partial', 'race/particles.cpp', 'smoke fragments environment'),
     'Race_UpdateWeatherGeometry': ('partial', 'race/weather.cpp', 'weather lightning smoke'),
     'Race_UpdateWeatherBounds': ('partial', 'race/scene.cpp', 'weather scene'),
@@ -825,6 +825,7 @@ def inventory():
     from port.weather_c import FUNCTIONS as weather_c
     from port.pause_c import FUNCTIONS as pause_c
     from port.obstacle_math import FUNCTIONS as obstacle_math
+    from port.particle_c import FUNCTIONS as particle_c
     from port.ghost_capture import FUNCTIONS as ghost_capture
     from port.menu_session import FUNCTIONS as session
     from port.menu_ready import FUNCTIONS as ready
@@ -860,7 +861,7 @@ def inventory():
                                'Race_UpdateVehiclePhysics', 'Race_ResolveVehicleContacts',
                                'Race_RenderViewportFrame', 'Race_ConfigureScreenResolution', 'Race_UpdateChaseCamera', 'Race_ResetState'},
                               session, ready, packets, roster, remote_motion, matrices, reset, script, widgets, fonts, records, resources, cd_transport, lightmap, keyboard, banks, clocks, transitions,
-                              menu_panels, shade_c, cdp, ghost_capture, obstacle_math, spline_c, weather_c, pause_c, transmission, turbo, voices, sound_requests)
+                              menu_panels, shade_c, cdp, ghost_capture, obstacle_math, particle_c, spline_c, weather_c, pause_c, transmission, turbo, voices, sound_requests)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)
     if sorted(C_OWNERS) != sorted(cmake_owners):

@@ -1169,12 +1169,12 @@ publishes the current position before applying velocity and growth.
 
 The [smoke comparison](../port/tests/replay_smoke.py) runs one example
 from each source through the Windows sprite routine at `0x42e2e0`.
-It compares 200 updates across the four lifetimes, including the particle
+It compares 600 updates across three resolutions and four lifetimes, including the particle
 state, object position and all 56 mesh bytes. The physics fixture restores
 the original random generator for the flattened car. Separate checks
 cover split-screen distance filtering, pool exhaustion, expiry and reuse.
-Two portable runs on the Canada grid check that adding one puff changes
-pixels near the car. This does not compare a full frame with Windows.
+At each resolution, two portable runs on the Canada grid check that adding
+one puff changes pixels near the car. This does not compare a full frame with Windows.
 
 A landing on surfaces 1, 3 or 4 in any of the first three material
 banks produces four puffs before the tire smoke check. Each starts at
@@ -1184,10 +1184,18 @@ puffs and 96 random generator states against Windows at `0x4338d0`.
 It covers all eleven models, all 40 primary and fallback surface codes,
 invalid contacts and the first landing update.
 
+[Particle selection and dispatch](../port/particle_c.py) reuse the original
+priority table, distance tests, wheel effects dispatcher and three emitters.
+[Publisher replay](../port/tests/replay_publisher.py) compares slot choices,
+smoke probability and the combined emission order against Windows. The
+skid callback runs before the emitters and the ghost advances after the
+last car.
+
 ```sh
 python ../run-build-scratch.py -- sh -ec '
   python port/configure_ninja.py --cxx clang++
-  ninja -C port/build-san rd_camera_tests rd_scene_tests
+  ninja -C port/build-san rd_camera_tests rd_scene_tests rd_dynamics_tests
+  uv run --frozen python -B port/tests/replay_publisher.py
   uv run --frozen python -B port/tests/replay_smoke.py
   uv run --frozen python -B port/tests/replay_landing.py
 '
@@ -1203,11 +1211,11 @@ binding resets the rotation while the scene object remains linked.
 
 The [dirt comparison](../port/tests/replay_dirt.py) passes the Windows
 wheel routine’s output at `0x4333e0` to the original type 8 update at
-`0x42ea60`. It compares 960 updates of 16 particles, including each
+`0x42ea60`. It compares 2,760 updates of 46 particles, including each
 104-byte mesh, position, rotation, velocity and expiry. It uses the same
 wheel offsets on both sides and checks the random state after each
-emission attempt. The speed-15 case needs an extended intermediate for
-the product with the binary64 vertical scale. Separate scene checks fill
+emission attempt. The speed-15 case tests the binary64 intermediate used
+at Windows startup precision. Separate scene checks fill
 all 200 slots, replace a rotating object with smoke, verify unlinking and
 check four projected pixels against the Canada shade table.
 

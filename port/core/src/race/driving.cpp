@@ -497,32 +497,30 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, input::InputState& keys
         if (settings.game_mode == 2 && timing.countdown == -1 && !racers.empty())
             replay.capture(racers.front(), i32(track.sequence.size()), timing.elapsed, timing.trial_limit);
     }
+    // Game_StateDispatcher completes each car before advancing the ghost.
+    for (std::size_t i = 0; i < racers.size(); ++i) {
+        auto& r = racers[i];
+        if (r.pos_y > 1800 && !reset_vehicle(lisa, i)) {
+            load_error = "vehicle height reset";
+            return false;
+        }
+        if (r.wrecked || r.submerged) {
+            r.speed_metric = 0;
+            auto& name = scene.vehicles[i].name;
+            if (name.runtime_state && !lisa.remove_object_from_cell(name)) return false;
+        } else if (!r.rolling || scene.vehicles[i].body.runtime_state) {
+            if (!move_vehicle(lisa, i)) return false;
+        }
+        if (!update_camera(i)) {
+            load_error = "chase camera road section";
+            return false;
+        }
+        if (!wheel_particles(i, &lisa, mixer)) return false;
+    }
     if (timing.countdown == -1 && !replay.opponent.records.empty() &&
         !replay.advance_opponent(lisa, timing.elapsed, timing.trial_limit)) {
         load_error = "invalid live ghost pose";
         return false;
-    }
-    // Local controls run later on the whole-tick clock in Game_StateDispatcher.
-    for (std::size_t i = 0; i < racers.size(); ++i) {
-        // Game_StateDispatcher hides the name for 0x354 (wreck) and
-        // 0x358 (water). A tumbling car at 0x35c still publishes its pose.
-        if (racers[i].wrecked || racers[i].submerged) {
-            racers[i].speed_metric = 0;
-            auto& name = scene.vehicles[i].name;
-            if (name.runtime_state && !lisa.remove_object_from_cell(name)) return false;
-        }
-        if (racers[i].wrecked || racers[i].submerged || racers[i].reset_to_road) continue;
-        if (racers[i].rolling) {
-            if (scene.vehicles[i].body.runtime_state && !move_vehicle(lisa, i)) return false;
-            continue;
-        }
-        if (racers[i].pos_y > 1800 && !reset_vehicle(lisa, i)) {
-            load_error = "vehicle height reset";
-            return false;
-        }
-        if (!move_vehicle(lisa, i)) return false;
-        if (!update_skids(lisa, i, mixer)) return false;
-        wheel_particles(i);
     }
     return true;
 }

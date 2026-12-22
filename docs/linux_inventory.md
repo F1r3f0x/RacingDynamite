@@ -122,7 +122,8 @@ stay out of the C++ system include path.
 | [font.c](../decomp/src/font.c) and [menu.c](../decomp/src/menu.c) | [Font system](../port/core/src/gfx/font_system.cpp) | [The adapter](../port/font_scan.py) extracts the slot lifecycle, LFT parser, menu spacing, width and aligned glyph loops. It uses bounded strings, preserves signed character offsets inside the slot array and passes 32-bit atlas IDs to the renderer. |
 | [input.c](../decomp/src/input.c) | [pause.cpp](../port/core/src/race/pause.cpp) | [The joystick adapter](../port/race_joystick.py) extracts the pause and retry branches. [Controller replay](../port/tests/replay_race_joystick.py) checks selection, latches, prompts, music mode, screen clearing and credit decisions. Linux handles CD playback and framebuffer storage. |
 | [race_viewport.c](../decomp/src/race_viewport.c) | [camera.cpp](../port/core/src/race/camera.cpp) and [engine.cpp](../port/core/src/engine.cpp) | [The adapter](../port/viewport_c.py) extracts parts of the viewport routine, replacing Windows memory offsets with named fields. [Video modes](../port/tests/replay_video_modes.py) compares the resulting projection, fills and divider with Windows. The full routine remains partial. |
-| [race.c](../decomp/src/race.c) | [particles.cpp](../port/core/src/race/particles.cpp) | [The generator](../port/obstacle_math.py) extracts the source loop body for one stable placement at a time. [Hazards](../port/tests/replay_hazards.py) checks 212 Windows cases including ignored kinds, timer wrap, 111 smoke sprites and 66 sparks. In 50 cases both particles must arrive in order. The comparison covers the fields used by Linux, clocks and random state. [Smoke](../port/tests/replay_smoke.py) follows sprite motion and mesh size for 600 steps. Pool replacement and the full scenery update remain partial. |
+| [race.c](../decomp/src/race.c) | [particle_c.py](../port/particle_c.py) and [particles.cpp](../port/core/src/race/particles.cpp) | [Publisher replay](../port/tests/replay_publisher.py) checks all eleven particle types across 300 visibility and slot decisions, 192 tire smoke cases and 48 combined dispatches. [Dirt](../port/tests/replay_dirt.py) compares 2,760 updates including the forced effects flag and last wheel contact. [Landing](../port/tests/replay_landing.py) checks 120 puffs across eleven car models. |
+| [race.c](../decomp/src/race.c) | [particles.cpp](../port/core/src/race/particles.cpp) | [The generator](../port/obstacle_math.py) extracts the source loop body for one stable placement at a time. [Hazards](../port/tests/replay_hazards.py) checks 212 Windows cases including ignored kinds, timer wrap, 111 smoke sprites and 66 sparks. In 50 cases both particles must arrive in order. The comparison covers the fields used by Linux, clocks and random state. [Smoke](../port/tests/replay_smoke.py) follows sprite motion and mesh size for 600 steps. The full scenery update remains partial. |
 | [race.c](../decomp/src/race.c) | [checkpoints.cpp](../port/core/src/race/checkpoints.cpp) | [obstacles](../port/tests/replay_obstacles.py) compares 592 impacts, 740 misses and subsequent flight against the original. [The build step](../port/obstacle_math.py) selects the contact, flight, bounce and marker code along with the polygon, sign, impulse and reflection bodies, using thread-local contact storage. The [direct replay](../port/tests/replay_collision_math.py) checks contact slots, centers and angles with both Clang and GCC on x86-64. |
 | [race.c](../decomp/src/race.c) | [collisions.cpp](../port/core/src/race/collisions.cpp) | [pair_effects](../port/tests/replay_pair_effects.py) checks 864 admitted fragments, random state and 594 sound requests in 378 cases across empty pools and pools filled with smoke or wrecks. The [adapter](../port/core/src/race/impact_adapter.h) presents two vehicles to the original emitter. Linux publishes the six packets in order. The emitter leaves the last five unused words of each packet untouched, so the comparison covers the first 20 words consumed by the flying part updater. |
 | [race_torque_builder.c](../decomp/src/race_torque_builder.c) | [vehicles.cpp](../port/core/src/race/vehicles.cpp) | [vehicles](../port/tests/replay_vehicles.py) compares 125,400 integer torque samples over 19 starting grids at each of two x87 precisions. This covers the shipped curves used by those grids. |
@@ -288,6 +289,25 @@ The chase camera runs after vehicle placement and before visual effects.
 The original C body angle calculations now run on each whole visual tick.
 [Lean replay](../port/tests/replay_lean.py) covers frames with zero, one
 and multiple updates, both with and without spin.
+
+[Driver updates](../port/core/src/race/driving.cpp) now process placement,
+camera and wheel effects for each car before advancing the ghost. The
+original vehicle effects dispatcher calls the Linux skid routine followed
+by the three C emitters. Wrecked, submerged and rolling cars skip all four.
+The combined test intercepts skid updates and pool insertion to inspect
+the order, random state and up to 13 packets. The skid routine itself
+remains partial. At the game's 53-bit startup precision the initial
+vertical dirt velocity at speed 15 is 2,048. The old fixture ran at
+extended precision and expected 2,047.
+
+Particle selection is verified for valid game types and the original
+200-slot priority table. The leader and second view use strict distances
+of 3,500 and 2,500 respectively. Only prompt value 1 overrides the distance
+check before the finish timer reaches 120. A full pool replaces the first
+lowest-priority entry only when the incoming priority is higher. Linux
+stores typed particles and copies the selected entry by value. The scope
+excludes overlapping Windows memory buffers, stale unused scratch words
+and changes to the active car during an emitter call.
 
 The [layout adapter](../port/hud_layout.py) extracts the display dimensions,
 camera scales and depth bias from Race_ConfigureScreenResolution and the

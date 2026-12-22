@@ -77,7 +77,7 @@ struct RacerState {
     f64 motion_heading = 0;
     i32 transform_timer = 0;
     i32 airborne = 0;
-    i32 landing_impact = 0;
+    i32 landing_impact = 0, dirt_contact = 0;
     bool reset_to_road = false;
     i32 gear = 0;
     i32 chassis_material = 0;
@@ -439,7 +439,8 @@ struct RaceWeather {
 };
 
 struct RaceParticle {
-    enum class Kind { smoke, dirt, wreck, tumble, water, splash, flare, debris, orbit, lightning, point };
+    // Windows particle tags index the original admission priority table.
+    enum class Kind { smoke = 1, point, wreck, flare, debris, lightning, water, dirt, splash, tumble, orbit };
     std::size_t racer = 0;
     Kind kind = Kind::smoke;
     std::array<i32, 3> rotation{}, spin{}; // Fixed point for dirt, descriptor angles for smoke.
@@ -675,7 +676,8 @@ struct RaceWorldState {
     bool reset_vehicle(gfx::LisaSystem& lisa, std::size_t index);
     bool advance_debris(gfx::LisaSystem& lisa, std::size_t slot);
     bool update_skids(gfx::LisaSystem& lisa, std::size_t index, audio::AudioEngine* mixer = nullptr);
-    void wheel_particles(std::size_t index);
+    bool wheel_particles(std::size_t index, gfx::LisaSystem* lisa = nullptr,
+                         audio::AudioEngine* mixer = nullptr);
     bool publish_particle(const RaceParticle& particle);
     int terrain_event(const gfx::LisaSystem& lisa, std::size_t index);
     void apply_terrain(std::size_t index, int event, bool remote = false);
@@ -694,6 +696,7 @@ struct RaceWorldState {
     void update_powertrain(std::size_t index, i32 throttle, bool remap, bool boost_enabled = true);
     void update_lap(std::size_t index, f64 seconds);
     GroundResult ray_result;
+    i32 force_dirt = 0;
     std::vector<std::array<WheelSurface, 4>> wheel_surfaces;
     bool raycast(const gfx::LisaSystem& lisa, i32 x, i32 y, i32 z);
     void resolve_suspension(std::size_t index, const std::array<WheelSurface, 4>& outer, bool remote);

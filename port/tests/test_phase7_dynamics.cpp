@@ -1,3 +1,4 @@
+#include "../core/src/race/particle_c.h"
 #include <rd/core/race/transmission.h>
 #include <iomanip>
 #include <iostream>
@@ -29,6 +30,87 @@ void dump_collision_voices(const RaceWorldState& w, const audio::AudioEngine& mi
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--dispatch") {
+        RdWheelEffects car{};
+        car.speed = 300;
+        car.surface[2] = 4;
+        car.landing = 1;
+        car.force_dirt = 1;
+        car.wheel_z[0] = 3;
+        u32 seed;
+        while (std::cin >> car.wrecked >> car.submerged >> car.rolling >> seed) {
+            SceneryParticle out[13]{};
+            int calls = 0;
+            auto skids = [](void* ctx) -> int { return ++*static_cast<int*>(ctx); };
+            int count = rd_wheel_effects(&car, &seed, out, &calls, skids);
+            std::cout << calls << ' ' << seed;
+            for (int i = 0; i < count; ++i) {
+                const auto& p = out[i];
+                std::cout << ' ' << p.type << ' ' << p.pos_x << ' ' << p.pos_z << ' '
+                          << p.vel_x << ' ' << p.vel_y << ' ' << p.vel_z << ' ' << p.field_2c;
+            }
+            std::cout << '\n';
+        }
+        return std::cin.eof() ? 0 : 1;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--publish") {
+        RaceWorldState w;
+        w.racers.resize(3);
+        w.results.leader = 2;
+        auto& leader = w.racers[2];
+        auto& second = w.racers[1];
+        int kind, split, free, fill, low;
+        RaceParticle p;
+        p.lifetime = 123;
+        while (std::cin >> kind >> p.position[0] >> p.position[2] >> leader.pos_x >> leader.pos_z >>
+               second.pos_x >> second.pos_z >> split >> w.timing.finish >> w.pause.prompt >>
+               free >> fill >> low) {
+            w.settings.game_splitscreen = split;
+            p.kind = RaceParticle::Kind(kind);
+            auto& pool = w.scene.particle_pool;
+            for (int i = 0; i < 200; ++i) {
+                pool[i].lifetime = i < free ? 42 : 0;
+                pool[i].kind = i == low || i == low + 1 ? RaceParticle::Kind::point : RaceParticle::Kind(fill);
+            }
+            bool accepted = w.publish_particle(p);
+            int result = -1;
+            for (int i = 0; i < 200; ++i) {
+                if (pool[i].lifetime != 123) continue;
+                if (result != -1 || pool[i].kind != p.kind || pool[i].position != p.position) return 1;
+                result = i;
+            }
+            if (accepted != (result >= 0)) return 1;
+            std::cout << result << '\n';
+        }
+        return std::cin.eof() ? 0 : 1;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--tire") {
+        RaceWorldState w;
+        w.players.resize(1);
+        w.racers.resize(1);
+        w.physics.resize(1);
+        w.wheel_surfaces.resize(1);
+        auto& r = w.racers[0];
+        auto& wheels = w.wheel_surfaces[0];
+        w.physics[0].rear_point = {-2.5, 3.125};
+        r.pos_y = 1.25;
+        while (std::cin >> wheels[2].hit.material >> wheels[3].hit.material >> r.speed_metric >>
+               r.airborne >> w.ai_random) {
+            w.scene.particle_pool.fill({});
+            w.wheel_particles(0);
+            std::cout << w.ai_random;
+            for (const auto& p : w.scene.particle_pool) {
+                if (!p.lifetime) break;
+                if (p.kind != RaceParticle::Kind::smoke) return 1;
+                for (auto v : p.position) std::cout << ' ' << v;
+                for (auto v : p.velocity) std::cout << ' ' << v;
+                std::cout << ' ' << p.drag << ' ' << p.gravity << ' ' << p.texture << ' ' << p.frame
+                          << ' ' << p.frame_step << ' ' << p.size << ' ' << p.growth << ' ' << p.lifetime;
+            }
+            std::cout << '\n';
+        }
+        return std::cin.eof() ? 0 : 1;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--steer") {
         RdSteering s{};
         int steer;

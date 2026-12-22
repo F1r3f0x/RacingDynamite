@@ -425,14 +425,6 @@ bool Engine::tick() {
     }
     if (advanced) {
         if (!ctx_.world.step_drivers(ctx_.lisa, ctx_.input, &ctx_.mixer)) return false;
-        // A network pause leaves the simulation running. A display-only
-        // redraw during a local pause must not advance the camera.
-        for (std::size_t i = 0; i < ctx_.world.racers.size(); ++i) {
-            if (!ctx_.world.update_camera(i)) {
-                ctx_.world.load_error = "chase camera road section";
-                return false;
-            }
-        }
         ctx_.world.animation_start = ctx_.world.timing.origin_ms;
         if (!ctx_.world.advance_scenery(ctx_.lisa, ctx_.platform.last_frame_time_ms)) {
             ctx_.world.load_error = "animated scenery";
