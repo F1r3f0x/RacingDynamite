@@ -2167,6 +2167,32 @@ their previous bytes.
 [CMake tests with SDL](../build/live-session/pro-yodel-final-lap/hazard-lightning-ctest.log)
 [Canada results frames](../build/live-session/pro-yodel-final-lap/canada-lightning-check.log)
 
+### Brazil spline inset precision
+
+Both Brazil runs start from the same saved grid. Across 61 frames the
+first pose difference is slot 4 at 125.888 seconds, after matching
+through half-step 9464. Each of the 123 dynamics calls matches given
+the original inputs. On half-step 9465 the steering input has already
+changed from `0.044` in Windows to `-0.004` in Linux. Neither a wall nor
+another car contacts the affected opponent in this window.
+
+At the preceding decision the retail controller accepts the six-section
+lookahead and requests throttle 51 and steering 11. The old Linux spline
+inset rounded the right endpoint of section 28 to Z 31081. The retail
+loader at control word `0x037f` truncates it to 31080. That is enough to
+change which side of the sightline the endpoint lies on. The port now
+keeps the trigonometric result, radius product and coordinate sum in
+extended precision through the integer conversion. All 17 native tests
+pass, and both Canada results frames retain their previous bytes.
+
+[Dense frame comparison](../build/live-session/pro-brazil-final-lap/frame-comparison.json)
+[Same-input dynamics](../build/live-session/pro-brazil-final-lap/dynamics-comparison.json)
+[Original AI decisions and spline nodes](../build/live-session/pro-brazil-final-lap/windows-ai/frames.ndjson)
+[Sightline comparison at the matching pose](../build/live-session/pro-brazil-final-lap/lookahead-boundary.json)
+[Spline and AI replays](../build/live-session/pro-brazil-final-lap/spline-ai-geometry-replay.log)
+[CMake tests with SDL](../build/live-session/pro-brazil-final-lap/spline-ctest.log)
+[Canada results frames](../build/live-session/pro-brazil-final-lap/canada-spline-check.log)
+
 ### Longer synchronized starts
 
 The replay holds acceleration for at least 8.5 seconds after green.
@@ -3342,12 +3368,11 @@ the center. The original pointer cursors are local to the calculation.
 
 All 5,516 searches match the original section, rail and signed node ID,
 including both directions, both rails and wraparound. Linux bounds searches
-on malformed all-marker loops. The loader matches both rails on all seven
-courses at the [original CRT startup precision](tracking/deviations.md)
-of 53 bits (0x027f). The alternate 0x037f experiment retains one-unit
-differences in some inset coordinates. The portable implementation targets
-the startup mode. Windows allocation failures and malformed files are
-outside this comparison.
+on malformed all-marker loops. The loader matches both rails across all
+1,365 sections at the extended precision observed during live races
+(`0x037f`). The 53-bit CRT startup precision (`0x027f`) is a control run
+and differs by one unit at 20 inset coordinates. The comparison covers
+the shipped files and successful allocations.
 
 The [C adapter](../port/spline_c.py) uses the difficulty branches and nine
 model fields from track_spline_load.c. The ninth value converts to integer

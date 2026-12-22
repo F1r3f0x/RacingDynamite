@@ -207,10 +207,11 @@ int rd_ai_speed_limit(int g_CurrentTrackIndex, int signed_sec, double speed, dou
     yield block(loader, '#define TRACK_ADD', '#define ROAD_AT')
     # Decode the byte offsets into array indices. The 75-byte Windows node
     # puts its first int32 at offset two and cannot be dereferenced as int32*.
+    # Keep the inset sum at x87 precision until its integer conversion.
     yield r'''
 #define WRITE_HEADING(offset,dy,dx) heading[((offset)-42)/4] = (float)atan2((double)(dy), (double)(dx))
 #define WRITE_INSET(out,coord,angle,fn) inset[((out)-26)/4] = (int32_t)( \
-    (double)coordinates[((coord)-2)/4] + fn((double)heading[((angle)-42)/4]) * g_trackSplineInsetRadius)
+    (long double)coordinates[((coord)-2)/4] + fn##l((long double)heading[((angle)-42)/4]) * g_trackSplineInsetRadius)
 '''
     yield block(loader, '#define COMPLETE_DIRECTIONS()', '\n\n')
     yield '''

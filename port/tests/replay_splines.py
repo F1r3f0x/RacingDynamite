@@ -165,11 +165,11 @@ def main():
             for i, (a, (b,)) in enumerate(zip(expected, struct.iter_unpack('75s', raw), strict=True)):
                 if a == b:
                     continue
-                # Extended x87 additions can truncate on the other side of an
-                # integer boundary. Only the four inset coordinates may differ.
+                # The live loader uses extended x87 precision. The control
+                # run with a 53-bit significand can differ at inset boundaries.
                 x = struct.unpack_from('<4i', a, 26)
                 y = struct.unpack_from('<4i', b, 26)
-                if (precision == 0x027f or a[:26] != b[:26] or a[42:] != b[42:]
+                if (precision == 0x037f or a[:26] != b[:26] or a[42:] != b[42:]
                         or any(abs(v-w) > 1 for v, w in zip(x, y))):
                     raise ValueError(f'{name} section/rail {divmod(i, 2)} differs at precision {precision:#x}')
                 changes += sum(v != w for v, w in zip(x, y))

@@ -5,7 +5,7 @@ import subprocess
 
 import pefile
 from unicorn import UC_HOOK_CODE
-from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_EBP, UC_X86_REG_EIP, UC_X86_REG_ESP
+from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_EBP, UC_X86_REG_EIP, UC_X86_REG_ESP, UC_X86_REG_FPCW
 from replay_road import ROOT, STACK, STOP, load_target
 from replay_splines import load_splines
 
@@ -13,7 +13,10 @@ from replay_splines import load_splines
 def course(pe, index, name):
     base = ROOT / 'build/port-assets/data/LEVELS' / name / name
     paths = [base.with_suffix(ext) for ext in ('.PLC', '.MSH', '.TRI')]
-    cpu, count, _, _, word = load_splines(pe, index, *(p.read_bytes() for p in paths), 0x027f)
+    cpu, count, _, _, word = load_splines(pe, index, *(p.read_bytes() for p in paths), 0x037f)
+    # Use live spline coordinates with the 53-bit controller arithmetic
+    # this fixture uses for the synthetic centerline and passing cases.
+    cpu.reg_write(UC_X86_REG_FPCW, 0x027f)
     table = word(0x63a024)
     car, player, camera, stats = 0x940000, 0x94a000, 0x94b000, 0x94c000
     for addr, value in [(0x552ffc, player), (0x563d54, camera), (0x63a018, stats)]:

@@ -28,7 +28,7 @@ def course(pe, index, name):
         vm.mem_map(0x900000, 0x100000)
         node, angle = struct.unpack_from('<id', links)
         xyz = struct.unpack_from('<3i', data, 8 + count*12 + node*20 + 8)
-        grid.setup_vehicle_memory(vm, (6, index % 4, 1, index, *xyz, angle), 0x027f)
+        grid.setup_vehicle_memory(vm, (6, index % 4, 1, index, *xyz, angle), 0x037f)
         for dest, source, length in ((CARS, grid.RACERS, 6*0x484c), (PLAYERS, grid.PLAYERS, 6*76),
                                      (PHYSICS, grid.PHYSICS, 6*464), (0x493960, 0x493960, 11*72)):
             cpu.mem_write(dest, bytes(vm.mem_read(source, length)))
@@ -36,7 +36,7 @@ def course(pe, index, name):
                             (0x6393ac, index % 4), (0x6192f0, 6)):
             cpu.mem_write(addr, struct.pack('<I', value))
 
-    cpu, count, _, _, word = load_splines(pe, index, *(p.read_bytes() for p in paths), 0x027f, prepare)
+    cpu, count, _, _, word = load_splines(pe, index, *(p.read_bytes() for p in paths), 0x037f, prepare)
     table, stats = word(0x63a024), word(0x63a018)
     controls, look = [], []
 
