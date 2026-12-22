@@ -293,12 +293,17 @@ def credits(source):
         start = source.index(first, source.index('int32_t Menu_Tick(void)'))
         block = source[source.rindex('\n', 0, start)+1:source.index(last, start)]
         for original, local in [('g_menuTimer850.value', '(*intro)'), ('g_menuTimer560.value', '(*frame)'),
-                                ('g_menuTimer598.value', '(*idle)'), ('g_menuStepDeltaTime.value', 'step'),
+                                ('g_menuTimer5a8.value', 'timer'), ('g_menuTimer598.value', '(*idle)'), ('g_menuStepDeltaTime.value', 'step'),
                                 ('g_menuPageRedrawRequired = 1;', 'flags |= RD_MENU_REDRAW;')]:
             block = block.replace(original, local)
         return indent(dedent(block.rstrip()), '        ')
 
     intro = timer_block('double t = g_menuTimer850.value +', 'Menu_UpdateAudio();')
+    opening = timer_block('double t = g_menuTimer5a8.value +', '\n            }')
+    wave = timer_block('double w = g_menuTimer5a8.value *', 'Menu_DrawTransitionWave(w);')
+    # At 0x40304f x87 compares the sum before rounding it into the timer.
+    opening = opening.replace('double t = timer +', 'long double t = (long double)timer +')
+    wave = wave.replace('timer *', '(long double)timer *')
     idle = timer_block('double t = g_menuTimer598.value +', '\n                }')
     start = source.index('        if (!Menu_LtOrUnord(g_menuTimer850.value, c[1])', source.index('int32_t Menu_Tick(void)'))
     fade = source[start:source.index(' else if (g_menuStartupTables.resources.flag_47dc48', start)]
@@ -342,6 +347,19 @@ RdMenuFade rd_menu_fade(double elapsed) {
 ''' + fade + '''
     }
     return (RdMenuFade){0};
+}
+double rd_menu_opening_step(double timer, double delta) {
+    const double *c = g_menuTickCoefficients;
+    for (int i = 0; timer != 0 && i <= (int)delta; ++i) {
+        double step = i == (int)delta ? delta - i : 1.0;
+''' + opening + '''
+    }
+    return timer;
+}
+double rd_menu_opening_progress(double timer) {
+    const double *c = g_menuTickCoefficients;
+''' + indent(dedent(wave), '    ') + '''
+    return w;
 }
 #undef Menu_LtOrUnord
 #undef Menu_LeOrUnord

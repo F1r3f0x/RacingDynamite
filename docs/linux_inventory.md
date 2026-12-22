@@ -29,10 +29,25 @@ compares all 324,000 bytes and all pixels in 273 menu and race frames at
 320×200, 640×480 and 800×600, including every integer step from 0 through
 40. Verification covers gradient contents and rasterization with valid
 buffers. Pool allocation, Menu_UpdateAudio and the calling timers are
-separate. In particular the Windows language confirmation path with
-load_settings cleared sets an opening timer at 0x004BE5A8. Its reachability
-after a race still needs comparison. The Linux --no-intro option also
-bypasses that timer.
+separate.
+
+On a local race exit Linux resets navigation to the language root and
+restarts the backdrop. As in Windows, a queued Enter confirms the saved
+language on the first control poll. The main menu opens on row zero with
+timer 0x004BE5A8 set to 0.01. Restarts and next rounds stay in the race.
+The Linux --no-intro switch on a fresh launch still skips the opening wave.
+
+The [clock replay](../port/tests/replay_menu_clock.py) checks the Enter edge
+from Windows Menu_Tick with load_settings cleared, then feeds it to the
+initialized Windows preview and language callback for all six languages.
+The native test checks the same page, depth, selection and timer, a black
+first frame and a visible menu after 50 steps of 16 ms. The replay compares
+56 timer updates and wave arguments (the latter rounded to six decimals).
+The [pause replay](../port/tests/replay_pause.py) follows a live quit
+through main menu, race mode, car choice and a new race. The Windows
+comparison substitutes file, audio and scene services. Linux keeps profile
+values in memory across the return, so an external edit of the settings
+file during a race remains outside this coverage.
 
 ## Foundation and asset handling
 

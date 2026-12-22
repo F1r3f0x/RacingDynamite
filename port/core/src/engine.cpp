@@ -378,6 +378,7 @@ bool Engine::tick() {
         const double frame_delta = std::max(0., rd_menu_delta(now, &menu_time_));
         const double control_delta = rd_preview_delta(now, &control_time_);
         menu.advance_preview(frame_delta);
+        menu.opening_timer = rd_menu_opening_step(menu.opening_timer, frame_delta);
         if (!ctx_.intro.elapsed)
             menu.idle_time = rd_menu_idle(menu.idle_time, frame_delta, menu.active_page);
         if (ctx_.intro.elapsed > 0) {
@@ -389,7 +390,11 @@ bool Engine::tick() {
             for (auto [slot, volume] : menu.sound_events)
                 play_menu_sound(slot, volume, 22000);
             if (page == 24 && menu.active_page == 23) {
-                if (ctx_.intro.requested) {
+                if (menu.returning_from_race) {
+                    menu.returning_from_race = false;
+                    menu.opening_timer = 0.01;
+                    ctx_.menu_samples.erase(0, 0, 3);
+                } else if (ctx_.intro.requested) {
                     if (!update_intro(0)) return false;
                 } else {
                     ctx_.menu_samples.erase(0, 0, 3);

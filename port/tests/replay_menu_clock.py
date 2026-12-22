@@ -75,6 +75,46 @@ def bounds(binary):
     print(f'Matched {len(rows)} Windows page shading decisions at credit and blink boundaries.')
 
 
+def return_path(oracle, vm, binary):
+    # Menu_InitConfiguration, initial preview, Enter injection, control poll
+    # and the real language callback. No file reads, audio, drawing or 3D init.
+    pe = pefile.PE(data=load_target(ROOT)[1])
+    for lang, root in enumerate(ROOTS):
+        cpu = machine(pe)
+        cpu.mem_write(0x4694b0, b'\xb8' + words(0xb40000) + b'\xc3')
+        for pc in (0x4576b0, 0x409ef0, 0x403d40, 0x411630, 0x409fb0, 0x411b40,
+                   0x458d80, 0x40ca60):
+            cpu.mem_write(pc, b'\x31\xc0\xc3')
+        cpu.mem_write(0x47dc68, words(0))
+        run(cpu, 0x404a60)
+        assert cpu.mem_read(STATE + 0x358, 4) == words(ROOTS[0])
+        cpu.mem_write(0x4bfb13, words(lang))
+        obs = oracle.observe(vm, True, page_slot=21, load_set=0, dt=.576)
+        edges = bytes.fromhex(obs['final']['ctrl'])
+        assert edges[28] == 1
+        target, = struct.unpack('<I', cpu.mem_read(STATE + 0x118, 4))
+        cpu.mem_write(target, edges)
+        run(cpu, 0x4109d0)
+        assert cpu.mem_read(STATE + 0x2d0, 8) == words(root - 24, 1)
+        assert cpu.mem_read(STATE + 0x104, 4) == words(0)
+        assert cpu.mem_read(0x4be60c, 4) == words(lang)
+        assert cpu.mem_read(0x4be5a8, 8) == struct.pack('<d', .01)
+    rows, expected = [], []
+    for timer in (0., .01, 5.75, 5.76, 10., 27.8, 28.224, 28.79):
+        for dt in (0., .036, .576, 1., 1.25, 2.5, 29.):
+            obs = oracle.observe(vm, True, page_slot=0, load_set=0, t5a8=timer, dt=dt)
+            remaining, = struct.unpack('<d', vm.uc.mem_read(0x4be5a8, 8))
+            waves = [w for name, *args in obs['accesses'] if name == 'wave' for w in args]
+            assert len(waves) == int(remaining != 0)
+            rows.append(f'{timer} {dt}')
+            expected.append((remaining, waves[0] if waves else -1.))
+    result = subprocess.check_output([binary, '--opening-wave'], input='\n'.join(rows)+'\n', text=True)
+    for row, want, line in zip(rows, expected, result.splitlines(), strict=True):
+        timer, wave = map(float, line.split())
+        assert (timer, round(wave, 6)) == want, (row, timer, wave, want)
+    print(f'Checked six Windows language returns and matched {len(rows)} opening wave ticks.')
+
+
 def main():
     oracle = Reference()
     vm = oracle.engine(None)
@@ -95,6 +135,7 @@ def main():
                          obs['final']['flags'][1], *(fades or [(0, 0, 0)])[0]])
         rows.append(f'{movie} {accumulator} {idle} {dt} {page}')
     binary = sys.argv[1] if len(sys.argv) > 1 else ROOT / 'port/build-san/rd_camera_tests'
+    return_path(oracle, vm, binary)
     bounds(binary)
     result = subprocess.check_output([binary, '--menu-clock'], input='\n'.join(rows)+'\n', text=True)
     for row, want, line in zip(rows, expected, result.splitlines(), strict=True):

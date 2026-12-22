@@ -303,6 +303,9 @@ bool Engine::draw_menu(double delta) {
             return false;
     }
     if (page != 24 && !draw_screen_corners(g.shade)) return false;
+    if (m.opening_timer && !gfx::draw_wave(pixels, 320, 200, g.shade, gfx::Wave::menu,
+                                           rd_menu_opening_progress(m.opening_timer)))
+        return false;
     if (m.pending_callback) {
         const double progress = std::max(0., (28.8 - m.transition_timers[m.pending_callback - 1]) * 1.7361111111111112 - 10.);
         if (!gfx::draw_wave(pixels, 320, 200, g.shade, gfx::Wave::menu, progress)) return false;

@@ -230,6 +230,9 @@ struct MenuState {
     // Indices into the first language's page array, including the shared root.
     i32 active_page = 24;
     double idle_time = 0;
+    double opening_timer = 0;
+    bool returning_from_race = false;
+    void reset_navigation();
     i32 selected_item = 0;
     i32 depth = 0;
     i32 callback = 0;

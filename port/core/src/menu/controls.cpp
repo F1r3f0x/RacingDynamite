@@ -49,6 +49,22 @@ void MenuState::save_preview() {
                     binding_key ? 3 : editing_name ? 1 : 0);
 }
 
+// Menu_InitConfiguration restores the saved choices, but resets the main
+// selection and Menu_InitVehiclePreview always starts at the language root.
+void MenuState::reset_navigation() {
+    active_page = previous_page = language;
+    selected_item = previous_selection = selections[main_menu] = 0;
+    depth = callback = pending_callback = control_delay = 0;
+    preview_timer = preview_direction = preview_slot = key_conflict = 0;
+    idle_time = opening_timer = 0;
+    transition_timers = {};
+    page_history = {language};
+    selection_history = {};
+    binding_key = editing_name = reset_back_ = false;
+    returning_from_race = true;
+    save_preview();
+}
+
 void MenuState::transition(bool forward) {
     selection_history[depth] = selected_item;
     selections[active_page] = selected_item;
@@ -222,6 +238,8 @@ void MenuState::poll_controls(input::InputState& input, hal::INetworkTransport* 
         // Reset and setup callbacks write scan 1 after that slot has been
         // consumed. Merge it with any physical Escape on the next poll.
         bool pressed = input.consume_menu_flag(static_cast<u8>(scan));
+        // Menu_Tick writes the Enter edge before Menu_UpdateVehiclePreview.
+        if (scan == 28 && returning_from_race && active_page == language) pressed = true;
         if (scan == 1 && reset_back_) {
             reset_back_ = false;
             pressed = true;

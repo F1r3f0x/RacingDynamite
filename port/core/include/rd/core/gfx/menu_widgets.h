@@ -25,6 +25,8 @@ RdMenuFade rd_menu_fade(double elapsed);
 enum { RD_MENU_DECODE = 1, RD_MENU_REDRAW = 2 };
 int rd_menu_step(double *intro, double *frame, double *idle, double step, int page);
 double rd_menu_idle(double timer, double delta, int page);
+double rd_menu_opening_step(double timer, double delta);
+double rd_menu_opening_progress(double timer);
 int rd_menu_credits(RdCredits *out, double timer, int language);
 typedef struct { int left, top, right, bottom; } RdMenuBounds;
 RdMenuBounds rd_menu_bounds(int page, int lang, double timer, int32_t now);

@@ -493,6 +493,8 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
     }
     ticks(120);
     check(ctx.game.menu_state && !ctx.game.in_race);
+    check(ctx.menu.active_page == 23 && ctx.menu.depth == 1 && ctx.menu.selected_item == 0);
+    check(!ctx.intro.elapsed && !ctx.menu.returning_from_race);
     verify_records();
     game.shutdown();
 }
@@ -673,6 +675,45 @@ int main(int argc, char** argv) {
         while (std::cin >> page >> timer >> now) {
             auto [l, t, r, b] = rd_menu_bounds(page, 0, timer, now);
             std::cout << l << ' ' << t << ' ' << r << ' ' << b << '\n';
+        }
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--opening-wave") {
+        for (int lang = 0; lang < 6; ++lang) {
+            headless::FixedStepClock clock(16);
+            headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
+            EngineContext ctx;
+            ctx.services.clock = &clock;
+            ctx.services.vfs = &files;
+            Engine game(ctx);
+            check(game.init());
+            auto& m = ctx.menu;
+            m.values[24][0] = lang;
+            m.active_page = 15;
+            m.depth = 5;
+            m.selections[23] = 3;
+            m.selected_item = m.selections[15] = 2;
+            m.idle_time = 1100;
+            m.reset_navigation();
+            check(game.tick());
+            check(m.active_page == 23 && m.selected_item == 0 && m.depth == 1);
+            check(m.values[24][0] == lang && m.selections[15] == 2 && !ctx.intro.elapsed);
+            check(!m.returning_from_race && m.opening_timer == .01);
+            const auto& pixels = ctx.primary_surface.pixels;
+            check(std::all_of(pixels.begin(), pixels.end(), [](u8 c) { return c == 0; }));
+            for (int frame = 1; frame <= 50; ++frame) {
+                clock.advance();
+                check(game.tick());
+                check((m.opening_timer != 0) == (frame < 50));
+            }
+            check(std::any_of(pixels.begin(), pixels.end(), [](u8 c) { return c != 0; }));
+            game.shutdown();
+        }
+        double timer, dt;
+        while (std::cin >> timer >> dt) {
+            timer = rd_menu_opening_step(timer, dt);
+            std::cout << std::setprecision(17) << timer << ' '
+                      << (timer ? rd_menu_opening_progress(timer) : -1.) << '\n';
         }
         return 0;
     }

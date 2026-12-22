@@ -56,7 +56,7 @@ def compare():
 
 
 def restart():
-    keys = [P, DOWN, ENTER, YES]*3 + [P, DOWN, ENTER, YES, ENTER]
+    keys = [P, DOWN, ENTER, YES]*4 + [ENTER]*3
     rows = run([ENTER]*4, holds(keys), 620)
     for i in range(3):
         row = rows[453 + 24*i]
@@ -67,6 +67,9 @@ def restart():
     assert rows[514]['pause']['prompt'] == 1
     assert rows[521]['scalars']['g_gameMenuState'] == 1
     assert 'race_setup' not in rows[521]
+    # Windows re-enters the main menu, then race mode and car selection.
+    assert [rows[i]["menu"]["page"] for i in (521, 527, 533)] == [23, 18, 17]
+    assert rows[521]["menu"]["selection"] == 0 and rows[521]["menu"]["depth"] == 1
     assert rows[-1]['pause']['credits'] == 3
     assert rows[-1]['race_setup'] == rows[429]['race_setup']
 
