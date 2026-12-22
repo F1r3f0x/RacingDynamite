@@ -1853,8 +1853,9 @@ The attempts used the computer driver and independent frame schedules.
 
 ### Pro Yodel Peaks retries with matching race clocks
 
-The current native Championship replay reproduces the earlier results with
-its default 28 ms clock. It places sixth, sixth, fifth and sixth at Yodel
+The native Championship replay before the wall edge-product change
+reproduces the earlier results with its default 28 ms clock. It places
+sixth, sixth, fifth and sixth at Yodel
 Peaks. Credits, records and the reloaded Pro profile pass the existing
 checks. The current report matches the previous report in full.
 [Current default-clock replay](../build/live-session/pro-yodel-qualification/retry-after-wall-angle.json)
@@ -1882,6 +1883,17 @@ difference open.
 [Places, lap times and saved results](../build/live-session/pro-yodel-qualification/synchronized-results.json)
 [Frame and starting-profile comparison](../build/live-session/pro-yodel-qualification/synchronized-frames-comparison.json)
 [Clock synchronization probe](../build/live-session/pro-yodel-qualification/capture-synchronized-retries.gdb)
+
+After the wall edge-product change, a new same-clock run matches all six
+finish positions and all player lap times on the first two attempts. On
+the first retry, all 1,110 densely sampled frames match position, velocity
+and yaw for all six racers. The third attempt still first diverges at
+75.544 seconds. Linux finishes fifth in 173.236 seconds on that attempt,
+compared with fourth in 173.992 seconds before the change and third in
+174.832 seconds on Windows. Linux returns to the menu after exhausting
+its credits. The saved profile and records checks pass.
+[Updated attempt results](../build/live-session/pro-yodel-retry-drift/product-results.json)
+[Updated dense frame comparison](../build/live-session/pro-yodel-retry-drift/product-dense-comparison.json)
 
 ### Synchronized Pro Yodel Peaks and recovery state
 
