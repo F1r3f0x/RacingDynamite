@@ -10,6 +10,55 @@
 
 namespace rd {
 namespace {
+RdSubsystems subsystems(EngineContext& ctx) {
+    return {
+        &ctx,
+        [](void* p) {
+            auto& surfaces = static_cast<EngineContext*>(p)->surfaces;
+            surfaces.surface_width = 640;
+            surfaces.surface_height = 480;
+            surfaces.surface_bit_depth = 8;
+            surfaces.backbuffer_count = 1;
+            return surfaces.init_records();
+        },
+        [](void* p) {
+            auto& c = *static_cast<EngineContext*>(p);
+            c.renderer_2d = {};
+            c.sprites.init();
+            return 1;
+        },
+        [](void* p) {
+            auto& c = *static_cast<EngineContext*>(p);
+            return c.surfaces.open(c.primary_surface, c.services.video);
+        },
+        [](void* p) {
+            auto& c = *static_cast<EngineContext*>(p);
+            return c.surfaces.rebuild(c.primary_surface, c.services.video);
+        },
+        [](void* p) {
+            auto& c = *static_cast<EngineContext*>(p);
+            c.primary_surface = {};
+            return c.surfaces.shutdown();
+        },
+        rd_sprite_open, rd_sprite_shutdown,
+        [](void* p) {
+            auto& c = *static_cast<EngineContext*>(p);
+            if (c.services.clock)
+                c.platform.last_frame_time_ms = static_cast<u32>(c.services.clock->monotonic_ms());
+            c.input = input::InputState{c.platform.last_frame_time_ms};
+            return 1;
+        },
+        [](void* p) {
+            static_cast<EngineContext*>(p)->input = input::InputState{};
+            return 1;
+        },
+        [](void* p, const unsigned char* rgb) {
+            auto& c = *static_cast<EngineContext*>(p);
+            return c.surfaces.set_palette(c.primary_surface, rgb);
+        }
+    };
+}
+
 RdCdTable cd_table(CdState& cd) {
     return {cd.track_count, cd.track_start_frames.data(), cd.track_lengths.data()};
 }
@@ -191,16 +240,23 @@ bool Engine::set_display_mode(i32 mode) {
     RdDisplayMode request{};
     // Game_SetDisplayResolution always returns zero. The error flag records failure.
     rd_set_resolution(mode, &request, [](void* data, const RdDisplayMode* display) -> i32 {
-        auto* video = static_cast<hal::IVideoOutput*>(data);
-        return !video || video->set_mode(display->width, display->height);
-    }, ctx_.services.video);
+        auto& ctx = *static_cast<EngineContext*>(data);
+        ctx.surfaces.surface_width = display->width;
+        ctx.surfaces.surface_height = display->height;
+        ctx.surfaces.surface_bit_depth = display->depth;
+        ctx.surfaces.backbuffer_count = display->buffers;
+        const auto ops = subsystems(ctx);
+        // Loading and weather choose the frame colors before the deferred
+        // rebuild. Upload them after the new surface creates its palette.
+        const auto colors = ctx.primary_surface.palette;
+        static_assert(sizeof(colors) == 768);
+        if (!rd_gfx_rebuild(&ops)) return 0;
+        return rd_gfx_set_palette(&ops, reinterpret_cast<const u8*>(&colors));
+    }, &ctx_);
     if (request.failed || !request.width) {
         ctx_.world.load_error = request.error;
         return false;
     }
-    auto& surface = ctx_.primary_surface;
-    surface.resize(request.width, request.height);
-    surface.bit_depth = request.depth;
     return true;
 }
 
@@ -220,11 +276,8 @@ bool Engine::init() {
     ctx_.intro = {};
     ctx_.menu_samples = {};
     ctx_.cd = CdState{};
-    if (!set_display_mode(1)) return false;
-    if (ctx_.services.clock) {
-        ctx_.platform.last_frame_time_ms = static_cast<u32>(ctx_.services.clock->monotonic_ms());
-    }
-    ctx_.input = input::InputState{ctx_.platform.last_frame_time_ms};
+    const auto ops = subsystems(ctx_);
+    if (!rd_init_subsystems(&ops, &ctx_.platform.native_initialized)) return false;
     // Mirror IGN_WIN.EXE startup sequence: enter init state, switch to 320x200x8, probe CD TOC.
     if (on_entry) on_entry("Game_ProcessFrame", 0x00412230);
     ctx_.platform.init_guard = 1;
@@ -537,7 +590,6 @@ void Engine::mix_audio(std::span<i16> interleaved_stereo) {
 
 void Engine::shutdown() {
     if (ctx_.services.network) ctx_.services.network->close_session();
-    ctx_.input = input::InputState{};
     ctx_.lisa.free_engine_memory();
     ctx_.world = RaceWorldState{};
     silence_output();
@@ -546,6 +598,8 @@ void Engine::shutdown() {
     ctx_.menu_graphics = {};
     ctx_.fonts.shutdown(ctx_.sprites);
     ctx_.fonts = {};
+    const auto ops = subsystems(ctx_);
+    rd_shutdown_subsystems(&ops);
     ctx_.sprites.shutdown();
     ctx_.mixer = audio::AudioEngine{};
     ctx_.menu_samples.clear();

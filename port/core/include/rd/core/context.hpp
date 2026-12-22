@@ -202,6 +202,7 @@ struct GamePlayerDescriptor {
 
 struct PlatformState {
     i32 native_stage = 0;
+    i32 native_initialized = 0;
     i32 init_guard = 0;
     i32 shutdown_guard = 0;
     u32 last_frame_time_ms = 0;

@@ -924,6 +924,8 @@ int main(int argc, char** argv) {
             check(std::ranges::all_of(palette, [](auto c) { return c.r == 255 && c.g == 255 && c.b == 255; }));
             press(78);
             check(ctx.primary_surface.width == 640);
+            check(ctx.surfaces.primary.width == 640 && ctx.surfaces.type1[0].height == 480);
+            check(ctx.surfaces.palette_created && !ctx.surfaces.type1[1].active);
             std::cout.write(reinterpret_cast<const char*>(palette.data()), sizeof(palette));
             weather.active[0] = false;
             press(74);
@@ -935,6 +937,8 @@ int main(int argc, char** argv) {
             check(!game.tick());
             check(w.load_error == "Cannot use this graphics mode.\n");
             check(video.width == 320 && ctx.primary_surface.width == 320);
+            check(!ctx.primary_surface.active && !ctx.surfaces.primary.active &&
+                  !ctx.surfaces.type1[0].active && !ctx.surfaces.palette_created);
             return 0;
         }
         if (std::string_view(argv[1]) == "--chase-live") {
@@ -1942,9 +1946,19 @@ int main(int argc, char** argv) {
             video.rejected_width = rejected;
             check(!game.init());
             check(video.requests == (rejected == 640 ? 1u : 2u));
+            check(ctx.platform.native_initialized == (rejected == 320));
+            check(!ctx.primary_surface.active && !ctx.surfaces.primary.active &&
+                  !ctx.surfaces.type1[0].active && !ctx.surfaces.palette_created);
+            if (rejected == 320) check(ctx.world.load_error == "Cannot use this graphics mode.\n");
             video.rejected_width = 0;
             check(game.init() && video.width == 320 && video.height == 200);
+            check(ctx.platform.native_initialized && ctx.primary_surface.active && !ctx.primary_surface.pitch_bytes);
+            check(ctx.surfaces.primary.active && ctx.surfaces.primary.width == 320);
+            check(ctx.surfaces.type1[0].active && ctx.surfaces.type1[0].height == 200);
+            check(!ctx.surfaces.type1[1].active && ctx.surfaces.palette_created);
             game.shutdown();
+            check(!ctx.primary_surface.active && !ctx.surfaces.primary.active &&
+                  !ctx.surfaces.type1[0].active && !ctx.surfaces.palette_created);
         }
         results();
         trial_results();

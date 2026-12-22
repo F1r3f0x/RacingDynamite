@@ -4,7 +4,9 @@ from textwrap import dedent, indent
 import re
 import sys
 
-FUNCTIONS = ('Game_SetDisplayResolution', 'Game_InitState', 'Game_GetTime', 'Timer_GetDeltaTime', 'Game_StateDispatcher', 'Race_StepPhysicsFrame',
+FUNCTIONS = ('Game_InitSubsystems', 'Game_ShutdownSubsystems', 'Gfx_SelectBackend',
+             'Gfx_Open', 'Gfx_Rebuild', 'Gfx_Shutdown', 'Gfx_SetPaletteNative', 'Gfx_SpriteOpenNative', 'Gfx_SpriteShutdownNative',
+             'Game_SetDisplayResolution', 'Game_InitState', 'Game_GetTime', 'Timer_GetDeltaTime', 'Game_StateDispatcher', 'Race_StepPhysicsFrame',
              'Race_UpdateCountdown', 'Race_UpdateLapTimes', 'Race_UpdateRacerMidpoint')
 
 
@@ -190,6 +192,47 @@ void rd_countdown(RdCountdown *state, uint32_t tick, int split, int mode, int si
 """ + body.replace('g_nativeLastFrameTime', 'tick')
 
 
+def subsystems(source):
+    dispatch = source.with_name('graphics_dispatch.c').read_text()
+    platform = source.read_text()
+
+    def bind(text, name, signature):
+        start = text.index('{', text.index(name + '('))
+        body = text[start:text.index('\n}', start)+2]
+        return signature + ' ' + body
+
+    # Replace only the Windows global callback cells and state addresses.
+    # Keep the original ordering, short circuits and return values.
+    return """
+#define Gfx_InstallSurfaceDispatch() ops->install_surface(ops->context)
+#define Gfx_InstallSpriteDispatch() ops->install_sprite(ops->context)
+#define g_surfaceOpen() ops->surface_open(ops->context)
+#define g_surfaceRebuild() ops->surface_rebuild(ops->context)
+#define g_surfaceShutdown() ops->surface_shutdown(ops->context)
+#define g_surfaceSetPalette(rgb) ops->set_palette(ops->context, rgb)
+#define g_spriteOpen() ops->sprite_open()
+#define g_spriteShutdown() ops->sprite_shutdown()
+#define Gfx_SelectBackend(id) rd_select_backend(ops, id)
+#define Gfx_Open() rd_gfx_open(ops)
+#define Gfx_Shutdown() rd_gfx_shutdown(ops)
+#define Input_InitNative() ops->input_init(ops->context)
+#define Input_ShutdownNative() ops->input_shutdown(ops->context)
+#define g_nativeInitialized (*initialized)
+""" + '\n'.join((
+        bind(dispatch, 'int Gfx_SpriteOpenNative', 'int rd_sprite_open(void)'),
+        bind(dispatch, 'int Gfx_SpriteShutdownNative', 'int rd_sprite_shutdown(void)'),
+        bind(dispatch, 'int Gfx_SelectBackend', 'int rd_select_backend(const RdSubsystems *ops, int backend)'),
+        bind(dispatch, 'int Gfx_Open', 'int rd_gfx_open(const RdSubsystems *ops)'),
+        bind(dispatch, 'int Gfx_Rebuild', 'int rd_gfx_rebuild(const RdSubsystems *ops)'),
+        bind(dispatch, 'int Gfx_Shutdown', 'int rd_gfx_shutdown(const RdSubsystems *ops)'),
+        bind(dispatch, 'int Gfx_SetPaletteNative',
+             'int rd_gfx_set_palette(const RdSubsystems *ops, const unsigned char *rgb)'),
+        bind(platform, 'int32_t Game_InitSubsystems',
+             'int32_t rd_init_subsystems(const RdSubsystems *ops, int32_t *initialized)'),
+        bind(platform, 'void Game_ShutdownSubsystems', 'void rd_shutdown_subsystems(const RdSubsystems *ops)'),
+    )) + '\n'
+
+
 def display(source):
     text = source.read_text()
     start = text.index('int32_t Game_SetDisplayResolution(void)')
@@ -271,7 +314,7 @@ static int32_t low_word(double value) {
 #define g_frameRateSampleCount clock->count
 #define g_racePauseElapsedMilliseconds clock->origin
 #define g_raceTime clock->seconds
-''' + timer + '\n' + motion(source) + host_ticks(source) + race_ticks(source) + ai_dispatch(source) + countdown(source) + display(source) + pos_ticks(source)
+''' + timer + '\n' + motion(source) + host_ticks(source) + race_ticks(source) + ai_dispatch(source) + countdown(source) + display(source) + pos_ticks(source) + subsystems(source)
 
 
 if __name__ == '__main__':

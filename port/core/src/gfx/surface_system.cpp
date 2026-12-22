@@ -40,6 +40,12 @@ i32 SurfaceSystem::allocate_banks(SurfaceState& ctx_primary, hal::IVideoOutput* 
     const u32 h = static_cast<u32>(surface_height);
     const u32 d = static_cast<u32>(surface_bit_depth);
 
+    // SetDisplayMode precedes primary and backbuffer creation. A rejected
+    // mode leaves the old banks inactive and publishes no new palette.
+    palette_created = false;
+    ctx_primary.active = ctx_primary.locked = ctx_primary.pitch_bytes = 0;
+    if (video && !video->set_mode(w, h)) return 0;
+
     primary.allocate_ram(w, h, d, 0);
     for (i32 i = 0; i < backbuffer_count; ++i) {
         type1[static_cast<std::size_t>(i)].allocate_ram(w, h, d, 1);
@@ -52,16 +58,11 @@ i32 SurfaceSystem::allocate_banks(SurfaceState& ctx_primary, hal::IVideoOutput* 
     palette_created = true;
 
     ctx_primary.resize(w, h);
-    ctx_primary.pitch_bytes = surface_width;
+    // The unlocked primary record has no pitch until the first lock.
     ctx_primary.bit_depth = surface_bit_depth;
     ctx_primary.storage_kind = 0;
     ctx_primary.palette = palette;
 
-    if (video != nullptr) {
-        if (!video->set_mode(w, h)) {
-            return 0;
-        }
-    }
     return 1;
 }
 

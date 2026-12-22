@@ -9,6 +9,28 @@ typedef struct {
     int32_t width, height, depth, buffers, failed;
     char error[32];
 } RdDisplayMode;
+/* Each engine supplies its own surface and input services. */
+typedef int32_t (*RdSubsystemCall)(void *);
+typedef struct {
+    void *context;
+    RdSubsystemCall install_surface, install_sprite;
+    RdSubsystemCall surface_open, surface_rebuild, surface_shutdown;
+    int (*sprite_open)(void);
+    int (*sprite_shutdown)(void);
+    RdSubsystemCall input_init, input_shutdown;
+    int (*set_palette)(void *, const unsigned char *);
+} RdSubsystems;
+
+int rd_sprite_open(void);
+int rd_sprite_shutdown(void);
+int rd_select_backend(const RdSubsystems *ops, int backend);
+int rd_gfx_open(const RdSubsystems *ops);
+int rd_gfx_rebuild(const RdSubsystems *ops);
+int rd_gfx_set_palette(const RdSubsystems *ops, const unsigned char *rgb);
+int rd_gfx_shutdown(const RdSubsystems *ops);
+int32_t rd_init_subsystems(const RdSubsystems *ops, int32_t *initialized);
+void rd_shutdown_subsystems(const RdSubsystems *ops);
+
 typedef int32_t (*RdRebuild)(void*, const RdDisplayMode*);
 int32_t rd_set_resolution(int32_t mode, RdDisplayMode *state, RdRebuild rebuild, void *context);
 

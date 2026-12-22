@@ -12,6 +12,39 @@ Test names resolve to `port/tests/replay_NAME.py`. Names ending in `.cpp`
 are native test files in `port/tests/`. A related test exercises the
 subsystem and may cover only a subset of each routine.
 
+## Graphics and input startup
+
+The [platform adapter](../port/game_time.py) compiles Game_InitSubsystems
+and Game_ShutdownSubsystems with the backend selector, graphics open,
+rebuild, palette and shutdown dispatchers and the two native sprite lifecycle
+functions from [graphics_dispatch.c](../decomp/src/graphics_dispatch.c).
+The [subsystem replay](../port/tests/replay_subsystems.py) compares 664
+cases against the Windows executable. It checks callback order, return
+values, palette pointer and initialization flag, including rejected backends,
+failed installation callbacks and nonzero negative results. Input
+shutdown still runs after graphics shutdown fails. The two native sprite
+functions also run directly without service substitutions.
+
+The [engine](../port/core/src/engine.cpp) opens the 640 × 480 surface
+before initializing input. Entering the menu rebuilds at 320 × 200.
+Subsequent resolution changes update the primary and backbuffer records.
+The [camera tests](../port/tests/test_phase7_camera.cpp) check failed
+opens and rebuilds, retry, shutdown and changes during a paused race.
+A rejected mode leaves the surface records inactive. SDL retains the
+last successful texture. The startup trace checks that pitch is zero
+on the unlocked primary record. After each successful rebuild the engine
+uploads the frame palette through Gfx_SetPaletteNative. The [display
+replay](../port/tests/replay_display_keys.py) checks 146 Windows weather
+and split-screen palettes and exercises paused resolution changes with rain.
+It also compares four resized Linux frames with the same modes selected
+before startup.
+
+Verification covers the nine dispatch and lifecycle routines. The
+Windows installers, DirectDraw services and physical input devices are
+outside the callback comparison. Linux uses per-engine services and
+owned buffers. The remaining surface and sprite operations still need
+their own comparisons.
+
 ## Menu scene lifetime
 
 Language selection draws on black. When the animated menu starts,

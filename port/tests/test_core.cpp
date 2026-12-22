@@ -7,11 +7,52 @@
 #include <iostream>
 #include <stdexcept>
 #include <rd/core/engine.hpp>
+#include <rd/core/hal/game_time.h>
 #include <rd/core/types.hpp>
 
 namespace {
 
 struct DummyTag {};
+
+int replay_subsystems() {
+    static std::array<int, 10> values;
+    static unsigned char colors[768];
+    static std::string calls;
+    static auto record = [](int slot) {
+        calls += char('A' + slot);
+        return values[slot];
+    };
+    const RdSubsystems ops{
+        nullptr, [](void*) { return record(0); }, [](void*) { return record(1); },
+        [](void*) { return record(2); }, [](void*) { return record(3); }, [](void*) { return record(4); },
+        [] { return record(5); }, [] { return record(6); },
+        [](void*) { return record(7); }, [](void*) { return record(8); },
+        [](void*, const unsigned char* data) {
+            if (data != colors) throw std::runtime_error("palette pointer changed");
+            return record(9);
+        }
+    };
+    int op, backend, initialized;
+    while (std::cin >> op >> backend >> initialized) {
+        for (int& v : values) if (!(std::cin >> v)) return 1;
+        calls.clear();
+        int result = 0;
+        switch (op) {
+        case 0: result = rd_select_backend(&ops, backend); break;
+        case 1: result = rd_gfx_open(&ops); break;
+        case 2: result = rd_gfx_rebuild(&ops); break;
+        case 3: result = rd_gfx_shutdown(&ops); break;
+        case 4: result = rd_init_subsystems(&ops, &initialized); break;
+        case 5: rd_shutdown_subsystems(&ops); break;
+        case 6: result = rd_sprite_open(); break;
+        case 7: result = rd_sprite_shutdown(); break;
+        case 8: result = rd_gfx_set_palette(&ops, colors); break;
+        default: return 1;
+        }
+        std::cout << result << ' ' << initialized << ' ' << calls << "-\n";
+    }
+    return 0;
+}
 
 void test_types_and_pool_handle() {
     static_assert(std::is_signed_v<char>);
@@ -190,6 +231,7 @@ void test_menu_navigation() {
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--subsystems") return replay_subsystems();
     if (argc == 3 && std::string_view(argv[1]) == "--media-changes") {
         rd::headless::TocCdAudio drive(argv[2]);
         rd::EngineContext ctx;

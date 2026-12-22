@@ -38,7 +38,7 @@ foreach(unit spline_c obstacle_math particle_c weather_c pause_c shade_c viewpor
         set(extra_owner ../decomp/src/menu.c)
     elseif(unit STREQUAL "game_time")
         set(owner platform)
-        set(extra_owner ../decomp/src/game_state.c ../decomp/src/race_collision_coordinator.c ../decomp/src/race_midpoint.c ../decomp/src/race_countdown.c ../decomp/src/race.c)
+        set(extra_owner ../decomp/src/graphics_dispatch.c ../decomp/src/game_state.c ../decomp/src/race_collision_coordinator.c ../decomp/src/race_midpoint.c ../decomp/src/race_countdown.c ../decomp/src/race.c)
     elseif(unit STREQUAL "skid_audio")
         set(owner race_vehicle_effects)
     elseif(unit STREQUAL "chase_camera")
