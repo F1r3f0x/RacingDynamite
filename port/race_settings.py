@@ -3,7 +3,23 @@ from pathlib import Path
 import re
 import sys
 
-FUNCTIONS = ('Race_SaveSettings',)
+FUNCTIONS = ('Race_SaveSettings', 'Race_Teardown')
+
+
+def teardown(source):
+    # Race_Teardown is a straight-line sequence. Bind each call to the
+    # engine instance and fold each full-buffer zero fill into its present.
+    body = source.split('void Race_Teardown(void)\n{', 1)[1].split('\n}', 1)[0]
+    body = body.replace('    memset(g_gameSurfaceBuffer, 0, sizeof(g_gameSurfaceBuffer));\n'
+                        '    Race_PresentScreenThunk();', '    Race_PresentScreenThunk();')
+    calls = []
+    for line in body.strip().splitlines():
+        name, args = re.fullmatch(r'(\w+)\((.*)\);', line.strip()).groups()
+        slot = -1
+        if name == 'Font_Unload':
+            slot = int(re.search(r'g_raceHudAssetHandles\[(\d+)\]', args)[1])
+        calls.append(f'    if (!invoke(context, RD_{name}, {slot})) return 0;')
+    return '\n'.join(calls)
 
 
 def generate(source):
@@ -16,6 +32,12 @@ def generate(source):
     body = body.replace('Random_GetUnitFloat()', 'draw(seed)').replace('g_raceNetworkState[0]', 'network')
     body = body.split('    *(volatile int32_t *)', 1)[0]
     return f"""#include <rd/core/race/race_settings.h>
+
+int rd_teardown(void *context, int (*invoke)(void *, RdTeardownOp, int))
+{{
+{teardown(source)}
+    return 1;
+}}
 
 void rd_save_race_settings(int32_t g_gameMode, int32_t g_NumRacers, int32_t network,
                            int32_t *order, uint32_t *seed, float (*draw)(uint32_t *),

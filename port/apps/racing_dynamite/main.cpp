@@ -126,13 +126,12 @@ int run(int argc, char** argv) {
             SDL_WaitEventTimeout(nullptr, debug ? 16 : 250);
             continue;
         }
-        const bool was_racing = ctx.game.in_race;
         if (!engine.tick()) {
             if (!backend.quit_requested() && !ctx.menu.exit_requested)
                 throw std::runtime_error("Frame failed " + ctx.world.load_error);
             break;
         }
-        if ((was_racing && !ctx.game.in_race) || ctx.menu.callback == 4 || ctx.menu.callback == 5)
+        if (ctx.menu.callback == 4 || ctx.menu.callback == 5)
             profile.store(engine, ctx.menu.callback == 5);
         backend.fill_audio(engine);
         if (debug) debug->poll(ctx);

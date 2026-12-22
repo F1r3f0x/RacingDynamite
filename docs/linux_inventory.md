@@ -23,8 +23,21 @@ The [championship test](../port/tests/test_phase7_camera.cpp) checks the
 advanced stage and order at fade-out and teardown, with the surface grid
 released between saves and reloaded on restart. Linux releases the grid's
 owned vectors in place of freeing one relocated Windows allocation.
-The complete teardown sequence remains partial, including presentation
-and the ordering of individual HUD releases.
+
+The same adapter reads the teardown sequence from race_teardown.c.
+The [teardown replay](../port/tests/replay_teardown.py) checks 23 calls,
+including nine instrument font slots, and both Windows buffer clears.
+It also exercises six live pause exits across three resolutions and both
+view counts. The profile callback runs once inside Race_SaveSettings and
+again after font and texture cleanup. Only the first write shuffles slots.
+Finishing through the results fade adds an earlier Race_SaveSettings call.
+
+Linux submits the palette with each cleared frame and releases the race
+raster tables, spline storage and texture groups through their owning
+containers. The championship test checks their lifetime across saves and
+reload. The comparison covers the orchestration and observable resource
+lifetime. DirectDraw handle internals, Windows allocation addresses and
+the leaked item pointer arrays are outside this comparison.
 
 ## Track surface queries
 

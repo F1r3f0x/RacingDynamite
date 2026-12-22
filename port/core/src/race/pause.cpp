@@ -41,27 +41,77 @@ bool Engine::leave_race(bool restart, bool advance) {
     }
     // Race_SaveGhostAndStandings saves after updating the grid at fade-out.
     // Race_Teardown saves again, including on direct pause-menu exits.
-    auto save = [&] {
+    if (w.results.fade <= 0) {
         if (!ctx_.menu.sync_race_settings(w)) return false;
         if (on_menu_settings_applied) on_menu_settings_applied();
-        return true;
-    };
-    if (w.results.fade <= 0 && !save()) return false;
+    }
     auto opponent = std::move(w.replay.opponent);
     const int credits = ctx_.game.championship_credits;
-    stop_cd();
-    w.track.surface = {};
-    for (const auto& group : w.instruments)
-        for (auto font : group)
-            if (font >= 0) ctx_.fonts.unload(ctx_.sprites, font);
-    ctx_.lisa.free_engine_memory();
+    if (!rd_teardown(this, [](void* data, RdTeardownOp op, int slot) -> int {
+        auto& engine = *static_cast<Engine*>(data);
+        auto& ctx = engine.ctx_;
+        auto& world = ctx.world;
+        switch (op) {
+        case RD_Gfx_SetPaletteNative:
+            // The palette travels with each FrameView.
+            break;
+        case RD_Race_PresentScreenThunk: {
+            auto& surface = ctx.primary_surface;
+            std::ranges::fill(surface.pixels, 0);
+            if (auto* video = ctx.services.video)
+                video->present({u32(surface.width), u32(surface.height), u32(surface.width),
+                                surface.pixels, &surface.palette});
+            break;
+        }
+        case RD_Audio_StopCD: engine.stop_cd(); break;
+        case RD_Menu_FreeSpatialGrid: world.track.surface = {}; break;
+        case RD_Race_ReleaseHudAssets: world.raster = {}; break;
+        case RD_Menu_FreeTrackSplineData: decltype(world.track.splines){}.swap(world.track.splines); break;
+        case RD_Lisa_FreeEngineMemory: ctx.lisa.free_engine_memory(); break;
+        case RD_Audio_ShutdownSoundSystem:
+            engine.silence_output();
+            if (!ctx.mixer.configure(ctx.mixer.sample_rate(), 2)) return 0;
+            world.sounds = {};
+            break;
+        case RD_Race_SaveSettings:
+            if (!ctx.menu.sync_race_settings(world)) return 0;
+            if (engine.on_menu_settings_applied) engine.on_menu_settings_applied();
+            break;
+        case RD_Mem_Free: world.loading = {}; break;
+        case RD_Font_Unload: {
+            // Slots 17..19, 23..25 and 26..28 are yellow, position and speed.
+            const int column = slot < 23 ? 0 : slot < 26 ? 1 : 2;
+            constexpr int base[] = {17, 23, 26};
+            auto& font = world.instruments.at(slot - base[column])[column];
+            if (font >= 0) ctx.fonts.unload(ctx.sprites, font);
+            font = -1;
+            break;
+        }
+        case RD_Menu_ClearItemGroupsAlt:
+            decltype(world.scene.texture_groups){}.swap(world.scene.texture_groups);
+            break;
+        case RD_File_Write:
+            if (engine.on_menu_settings_applied) engine.on_menu_settings_applied();
+            break;
+        case RD_Mem_DestroyPool: {
+            // Release the old track before the next allocation. Preserve the
+            // settings and the three globals read during restart in start_race.
+            RaceWorldState next;
+            next.settings = world.settings;
+            next.ai_random = world.ai_random;
+            next.model_passing = world.model_passing;
+            next.scene.texture_ticks = world.scene.texture_ticks;
+            world = std::move(next);
+            break;
+        }
+        }
+        return 1;
+    })) return false;
     ctx_.platform.race_paused = 0;
     ctx_.game.in_race = 0;
     ctx_.game.num_racers = 0;
-    if (!save()) return false;
     const auto next_settings = settings;
     if (!set_display_mode(0)) return false;
-    if (!ctx_.mixer.configure(ctx_.mixer.sample_rate(), 2)) return false;
     if (restart) {
         if (settings.multiplayer_mode == 3 || settings.multiplayer_mode == 4) {
             auto& session = ctx_.menu.session;

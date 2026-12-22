@@ -10,6 +10,7 @@
 #include <iomanip>
 #include <iostream>
 #include <rd/core/championship.h>
+#include <rd/core/race/race_settings.h>
 #include <rd/core/context.hpp>
 #include <rd/core/formats/images.hpp>
 #include <rd/core/engine.hpp>
@@ -247,6 +248,17 @@ void trial_results(bool dump = false) {
     check(!ctx.game.in_race && ctx.game.menu_state && game.export_trial() == first);
     game.shutdown();
 }
+
+struct ExitVideo : ModeOutput {
+    int clears = 0;
+    void present(const hal::FrameView& frame) override {
+        ModeOutput::present(frame);
+        if (!requests) {
+            check(frame.palette && std::ranges::all_of(frame.pixels, [](u8 pixel) { return !pixel; }));
+            ++clears;
+        }
+    }
+};
 
 void results(int tier = -1, int language = 0, int place = 1, bool split = false, bool layer = false,
              int board = 0, int resolution = 0, bool joystick = false, const char* campaign = nullptr,
@@ -622,18 +634,31 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
     check(w.results.page == 3 && w.results.angle == 1);
     press(28);
     check(w.results.page == 5 && w.results.angle == 2);
+    ExitVideo exit_video;
     int saves = 0;
     game.on_menu_settings_applied = [&] {
         formats::BtzSettings saved;
         check(formats::load_btz_settings(ctx.menu.export_settings(), saved));
         check(saved.track_index == 1 && saved.driver_order[0] == 5 && saved.driver_order[5] == 0);
         check(saved.screen_size == w.settings.screen_size && saved.resolution_mode == w.settings.resolution_mode);
-        check(w.track.surface.cells.empty() == (saves == 1));
+        if (!saves) {
+            exit_video.width = ctx.primary_surface.width;
+            exit_video.height = ctx.primary_surface.height;
+            ctx.services.video = &exit_video;
+        }
+        check(exit_video.clears == int(saves != 0));
+        check(w.track.surface.cells.empty() == (saves != 0));
+        check(w.track.splines.empty() == (saves != 0));
+        check(bool(w.raster.result_sprites) == (saves == 0));
+        for (const auto& group : w.instruments)
+            for (auto font : group) check((font < 0) == (saves == 2));
+        if (saves == 2) check(w.scene.texture_groups.empty());
         ++saves;
     };
     press(28);
     ticks(120);
-    check(saves == 2 && !w.track.surface.cells.empty());
+    ctx.services.video = nullptr;
+    check(saves == 3 && exit_video.clears == 2 && !w.track.surface.cells.empty());
     game.on_menu_settings_applied = {};
     check(w.track.index == 1 && w.results.scores[0] == 10 && w.results.scores[5] == 1);
     check(w.settings.driver_order[0] == 5 && w.settings.driver_order[5] == 0);
@@ -683,6 +708,13 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--teardown") {
+        check(rd_teardown(nullptr, [](void*, RdTeardownOp op, int slot) {
+            std::cout << int(op) << ' ' << slot << '\n';
+            return 1;
+        }));
+        return 0;
+    }
     if (argc == 3 && std::string_view(argv[1]) == "--finish-frame") {
         results(-1, 0, std::stoi(argv[2]), false, false, 9);
         return 0;
@@ -724,7 +756,8 @@ int main(int argc, char** argv) {
         }
         return 0;
     }
-    if (argc == 2 && (std::string_view(argv[1]) == "--hud-pixels" || std::string_view(argv[1]) == "--arrows" ||
+    if (argc == 2 && (std::string_view(argv[1]) == "--exit-live" ||
+                      std::string_view(argv[1]) == "--hud-pixels" || std::string_view(argv[1]) == "--arrows" ||
                       std::string_view(argv[1]) == "--rain-keys" ||
                       std::string_view(argv[1]) == "--chase-live")) {
         headless::FixedStepClock clock(16);
@@ -760,6 +793,31 @@ int main(int argc, char** argv) {
         auto& t = w.raster;
         check(w.timing.active && w.track.name == "CANADA" && t.view_count == 1 + split);
         check(w.settings.resolution_mode == mode && w.settings.screen_size == size);
+        if (std::string_view(argv[1]) == "--exit-live") {
+            for (int key : {25, 208, 208, 28}) press(key);
+            check(w.pause.prompt && ctx.platform.race_paused);
+            ExitVideo output;
+            output.width = video.width;
+            output.height = video.height;
+            ctx.services.video = &output;
+            struct Queue : TestOutput {
+                int discarded = 0;
+                void discard_queued_audio() override { ++discarded; }
+            } queue;
+            ctx.services.audio = &queue;
+            int writes = 0;
+            check(!ctx.lisa.sine.empty() && !w.track.splines.empty());
+            game.on_menu_settings_applied = [&] {
+                check(output.clears == 1 && queue.discarded == 1);
+                check(ctx.lisa.sine.empty() && w.track.splines.empty() && !t.result_sprites);
+                if (++writes == 2) check(w.scene.texture_groups.empty());
+            };
+            press(21);
+            check(writes == 2 && output.clears == 2 && output.requests);
+            check(!ctx.game.in_race && w.track.meshes.empty() && w.racers.empty());
+            game.shutdown();
+            return 0;
+        }
         if (std::string_view(argv[1]) == "--rain-keys") {
             press(25);
             check(ctx.platform.race_paused);
