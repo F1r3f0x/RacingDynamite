@@ -3760,6 +3760,19 @@ before teardown and covers indexed pixels.
 [Composed frames and pixel bounds](../build/live-session/time-trial-results-pixels/comparison.json)
 [Native capture probe](../build/live-session/time-trial-results-pixels/capture.gdb)
 
+At 640×480, a Brazil Time Trial matches all 51 indexed results and fade
+frames. The 1,431-byte BTZ and the 302,412-byte ghost containing 13,940
+poses match byte for byte. Both runs use the original race clocks and
+finish at 190.261 seconds. The original window missed N during the
+initial capture. The replay sets the original quit and fade flags on
+the next recorded frame after the board to exercise composition and
+save behavior. SDL sends N on that frame. This covers the resulting
+original viewport and save path. A natural 640×480 Windows key event,
+final display palette and other courses still need independent checks.
+[Brazil viewport and save comparison](../build/live-session/time-trial-results-pixels/brazil-native/comparison.json)
+[Synchronized Windows probe](../build/live-session/time-trial-results-pixels/capture_brazil_fixed.py)
+[Native tests](../build/live-session/time-trial-results-pixels/brazil-native/ctest.log)
+
 ### Championship advancement
 
 The Linux build reads the course sequence from race.c and compiles the

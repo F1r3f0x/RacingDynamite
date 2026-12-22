@@ -170,7 +170,7 @@ void live_race(const char* path, const char* assets, const char* recording, std:
     const bool retry = route == "retry-saved";
     const bool saved_route = route != "drive";
     std::ifstream trial_schedule;
-    rd::u32 retry_clock = 0, next_trial_clock = 0;
+    rd::u32 confirmation_clock = 0, next_trial_clock = 0;
     const auto read_trial_clock = [&] {
         next_trial_clock = 0;
         if (!(trial_schedule >> std::ws).eof()) check(bool(trial_schedule >> next_trial_clock));
@@ -179,8 +179,15 @@ void live_race(const char* path, const char* assets, const char* recording, std:
         check(route == "drive-saved" || retry);
         trial_schedule.open(trial_clocks);
         check(bool(trial_schedule));
-        // The retry clock is the frame where Windows accepted Y.
-        if (retry) check(bool(trial_schedule >> retry_clock) && retry_clock > 0);
+        // The optional confirmation clock specifies when Windows accepted
+        // the key. Without it, answer on the next frame after the board.
+        if (retry) {
+            check(bool(trial_schedule >> confirmation_clock) && confirmation_clock > 0);
+        } else if (trial_schedule.peek() == '#') {
+            std::string marker;
+            check(bool(trial_schedule >> marker >> confirmation_clock) &&
+                  marker == "#confirm" && confirmation_clock > 0);
+        }
         read_trial_clock();
     }
     rd::sdl::Backend backend;
@@ -196,6 +203,7 @@ void live_race(const char* path, const char* assets, const char* recording, std:
     rd::Engine engine(ctx);
     check(engine.init());
     profile.load(engine);
+    const int selected_track = ctx.menu.saved_settings().menu_setting_choice[6];
     ctx.intro.requested = false;
     engine.on_menu_settings_applied = [&] { profile.store(engine); };
 
@@ -315,23 +323,25 @@ void live_race(const char* path, const char* assets, const char* recording, std:
     for (int i = 0; i < 15000; ++i) {
         step();
         if (ctx.game.in_race) {
-            check(w.settings.game_mode == (single ? 1 : 2) && w.track.index == 0);
+            check(w.settings.game_mode == (single ? 1 : 2) && w.track.index == selected_track);
             if (reload && w.replay.captured.size() >= 128) break;
             if (w.results.page) break;
         }
     }
     check(ctx.game.in_race && !saved);
+    if (confirmation_clock) {
+        check(w.results.page == 1 && w.racers.front().completed_laps == 3);
+        while (next_trial_clock && next_trial_clock < confirmation_clock) step();
+        check(next_trial_clock == confirmation_clock);
+    }
     if (reload) {
-        const auto& best = engine.best_trials()[0];
+        const auto& best = engine.best_trials()[selected_track];
         const auto* pose = w.replay.opponent_pose();
         check(best.records.size() == rd::formats::kGstRecordCount && w.replay.captured.size() >= 128 && pose);
         check(rd::formats::save_gst_ghost(best) == rd::formats::save_gst_ghost(w.replay.opponent));
         check(pose == &w.replay.opponent.records[w.replay.captured.size()]);
         std::cout << "Reloaded saved trial as the moving ghost opponent.\n";
     } else if (retry) {
-        check(w.results.page == 1 && w.racers.front().completed_laps == 3);
-        while (next_trial_clock && next_trial_clock < retry_clock) step();
-        check(next_trial_clock == retry_clock);
         tap(SDL_SCANCODE_Y);
         for (int i = 0; i < 200 && ctx.game.in_race; ++i) step();
         check(saved && !ctx.game.in_race && ctx.game.race_load_stage && !next_trial_clock);
@@ -349,7 +359,8 @@ void live_race(const char* path, const char* assets, const char* recording, std:
         }
         check(!next_trial_clock && ctx.game.in_race && w.timing.countdown < 0 &&
               w.replay.opponent_pose() && w.replay.captured.size() >= 128);
-        check(rd::formats::save_gst_ghost(engine.best_trials()[0]) == rd::formats::save_gst_ghost(w.replay.opponent));
+        check(rd::formats::save_gst_ghost(engine.best_trials()[selected_track]) ==
+              rd::formats::save_gst_ghost(w.replay.opponent));
         engine.shutdown();
         return;
     } else {
