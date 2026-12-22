@@ -332,6 +332,7 @@ bool Engine::tick() {
         !ctx_.game.race_load_stage) {
         ctx_.game.main_state = 0;
         ctx_.game.menu_state = 1;
+        if (!present_menu_loading()) return false;
         if (ctx_.services.audio && ctx_.services.vfs) {
             ctx_.menu_samples.load_bank(*ctx_.services.vfs, "BALTAZAR/DATA/SOUND", 0);
             ctx_.mixer.set_master_volume(0xffff);

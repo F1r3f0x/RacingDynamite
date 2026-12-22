@@ -1616,8 +1616,9 @@ The test checks the frame counter at every update for all five intervals.
 The transition uses the menu clock
 and palette blends. The [palette replay](../port/tests/replay_intro_palettes.py)
 checks all 768 palette bytes on every update at those five intervals and
-compares the intro voice startup tick. Physical output latency and the
-loading-screen flips still need comparison. Truncated frame data stops
+compares the intro voice startup tick. The [menu loading replay](../port/tests/replay_menu_loading.py)
+checks the localized loading frames on entry and confirmation. Physical
+output latency still needs comparison. Truncated frame data stops
 decoding with an error.
 
 #### Indexed menu pages

@@ -24,13 +24,15 @@ bool Engine::update_intro(double delta) {
     };
     if (!v.elapsed) {
         v.requested = false;
-        if (!open()) return false;
+        if (!present_menu_loading() || !open()) return false;
         std::vector<u8> col;
         constexpr auto path = "BALTAZAR/DATA/MENU.COL";
         if (!fs->read_file(path, col) || !formats::load_col_palette(col, v.menu_palette)) return fail(path);
         v.elapsed = .01;
-        screen.palette = {};
         std::ranges::fill(screen.pixels, 0);
+        if (auto* video = ctx_.services.video)
+            video->present({320, 200, 320, screen.pixels, &v.menu_palette});
+        screen.palette = {};
         return true;
     }
     auto& t = v.elapsed;

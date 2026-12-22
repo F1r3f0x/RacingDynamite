@@ -46,6 +46,7 @@ private:
     int last_saved_track_ = -1;
     double menu_time_ = 0, control_time_ = 0;
     void finish_trial();
+    bool present_menu_loading();
     bool draw_menu(double delta);
     bool draw_screen_corners(std::span<const u8> lookup);
     bool draw_menu_models(double delta);

@@ -125,6 +125,31 @@ bool Engine::draw_screen_corners(std::span<const u8> lookup) {
     return true;
 }
 
+// Menu_InitMenuData and Menu_ProcessPageKey both flip the loading label
+// before doing more work. Keep the intermediate frame out of the tick clock.
+bool Engine::present_menu_loading() {
+    auto* video = ctx_.services.video;
+    if (!video || !ctx_.services.vfs) return true;
+    if (!prepare_menu()) return false;
+    auto& screen = ctx_.primary_surface;
+    auto& renderer = ctx_.renderer_2d;
+    const auto language = ctx_.menu.values[24][0];
+    if (unsigned(language) >= 6 || screen.width != 320 || screen.height != 200) return false;
+    screen.palette = ctx_.menu_graphics.palette;
+    std::ranges::fill(screen.pixels, 0);
+    if (!renderer.configure(screen.pixels.data(), 320, 320, 200, 8) || !renderer.set_clip(0, 0, 320, 200))
+        return false;
+    renderer.set_render_lookup(ctx_.menu_graphics.shade.data());
+    // The legacy language table starts 184 bytes into the 32-bit message table.
+    const auto* label = rd_menu_message(language, 46);
+    const int font = ctx_.fonts.system_fonts[7];
+    const int width = ctx_.fonts.get_text_width(label, font);
+    if (ctx_.fonts.draw_text(ctx_.sprites, renderer, label, font, 160 - width / 2, 94) != 1)
+        return false;
+    video->present({320, 200, 320, screen.pixels, &screen.palette});
+    return true;
+}
+
 bool Engine::draw_menu(double delta) {
     auto& g = ctx_.menu_graphics;
     if (!prepare_menu()) return false;

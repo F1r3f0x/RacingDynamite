@@ -131,6 +131,17 @@ exercise all-white bands, separate contexts and the zero divisor.
 
 ### Menu composition
 
+The [loading replay](../port/tests/replay_menu_loading.py) runs Windows
+Menu_InitMenuData up to its first Menu_FlipScreen with retail MENU.COL,
+MENU.TAB and SMALL.LFT. The language table begins at message 46. Both
+menu entry and intro confirmation display that language's text at y=94
+centered on x=160 using font 7. Linux then presents a cleared frame in
+the menu palette before starting the intro with the black palette.
+The test compares every indexed pixel and palette byte of the loading
+labels in six languages. It checks 30 Linux presentations including a
+change of language before confirmation. It does not time file reads or
+verify display hardware, the Windows audio pump or settings-file selection.
+
 The [menu adapter](../port/menu_widgets.py) extracts Menu_DrawSprite,
 Menu_DrawSpriteTransformed and the two preview scale calculations from
 menu.c. Linux registers flags, the logo and the car selection image in the
@@ -572,7 +583,7 @@ below separate from whole-function credit.
 | Phase | Player behavior | State | Portable code | Evidence and remaining check |
 |---|---|---|---|---|
 | 7 | Flags stay black until confirmation | Partial | menu/draw.cpp | pages checks a 160-tick wait and compares playback after immediate and delayed confirmation |
-| 7 | Movie decoding and menu scene playback | Partial | menu/intro.cpp, menu/backdrop.cpp | cdp, intro, backdrop, menu_clock, intro_palettes. Compare device output timing and loading screens |
+| 7 | Movie decoding and menu scene playback | Partial | menu/intro.cpp, menu/backdrop.cpp | cdp, intro, backdrop, menu_clock, intro_palettes. Compare device output timing and file-load duration |
 | 7 | Enter, C, Enter changes either default name to PLC and Escape cancels | Verified | menu/controls.cpp | menu compares both names to the original input routine |
 | 7 | Key editor and device selection | Partial | menu/controls.cpp | menu compares reserved keys and cross-player conflicts. Verify labels and physical calibration |
 | 7 | Course locks and car availability | Partial | menu/settings.cpp, menu/controls.cpp | widgets, pages, models, race_start, awards, split_awards. All seven titles remain visible. Locked rows use font 4 and navigation skips them. Injected finishes cover tier changes and settings reload. sdl_courses checks the last accessible single race after six native launches |

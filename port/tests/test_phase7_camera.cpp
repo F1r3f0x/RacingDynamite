@@ -1416,6 +1416,37 @@ int main(int argc, char** argv) {
         }
         return 1;
     }
+    if (argc == 2 && std::string_view(argv[1]) == "--menu-loading") {
+        struct Frames : hal::IVideoOutput {
+            bool set_mode(u32, u32) override { return true; }
+            void present(const hal::FrameView& view) override {
+                check(view.width == 320 && view.height == 200 && view.pitch_bytes == 320 && view.palette);
+                std::cout.write(reinterpret_cast<const char*>(view.palette->data()), 768);
+                std::cout.write(reinterpret_cast<const char*>(view.pixels.data()), 64000);
+            }
+        } video;
+        for (int language = 0; language < 6; ++language) {
+            headless::FixedStepClock clock(16);
+            headless::HeadlessInputSource keys;
+            headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
+            EngineContext ctx;
+            ctx.services.video = &video;
+            ctx.services.clock = &clock;
+            ctx.services.input = &keys;
+            ctx.services.vfs = &files;
+            Engine game(ctx);
+            check(game.init());
+            ctx.menu.values[24][0] = language;
+            ctx.intro.requested = true;
+            check(game.tick());
+            ctx.menu.values[24][0] = (language + 1) % 6;
+            keys.push_key({28, true});
+            clock.advance();
+            check(game.tick() && ctx.intro.elapsed > 0);
+            game.shutdown();
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--loading") {
         struct Frames : hal::IVideoOutput {
             bool set_mode(u32, u32) override { return true; }
