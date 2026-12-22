@@ -123,5 +123,40 @@ void rd_suspension(RdSuspension *s, int remote) {
     return body.replace('void rd_suspension', '\n'.join(tables)+'\n\nvoid rd_suspension')
 
 
+def tilt_precision(body):
+    # Preserve x87 extended-precision intermediates from IGN_WIN.EXE at FPCW 0x037f
+    # (0x425a6e..0x425b92 for grip/resistance and 0x425c09..0x425dda for tilt).
+    edits = {
+        '(model_grip * avg_grip) * style[s->tier]':
+            '((long double)model_grip * avg_grip) * style[s->tier]',
+        '(g_physicsAiGrip[ai_idx] * avg_grip) * base_grip':
+            '((long double)g_physicsAiGrip[ai_idx] * avg_grip) * base_grip',
+        '(g_physicsGroundGrip[mat2] +':
+            '((long double)g_physicsGroundGrip[mat2] +',
+        '(g_physicsGroundGrip[mat3] +':
+            '((long double)g_physicsGroundGrip[mat3] +',
+        'double span_x = fabs((s->x0 - s->x1) * s->scale) / denom;':
+            'long double span_x = fabsl(((long double)s->x0 - s->x1) * s->scale) / denom;',
+        'double span_z = fabs((s->z0 - s->z1)) / denom;':
+            'long double span_z = fabsl((long double)s->z0 - s->z1) / denom;',
+        'double sin_pitch = ((side_b * g_physicsHalf) - (side_a * g_physicsHalf)) / (span_x ? span_x : 1.0);':
+            'double sin_pitch = (((long double)side_b * g_physicsHalf) - ((long double)side_a * g_physicsHalf)) / (span_x ? span_x : 1.0L);',
+        'sin_roll = ((diag_a * g_physicsHalf) - (diag_b * g_physicsHalf)) / (span_z ? span_z : 1.0);':
+            'sin_roll = ((long double)(diag_a * g_physicsHalf) - (long double)(diag_b * g_physicsHalf)) / (span_z ? span_z : 1.0L);',
+        'target_pitch = asin(sin_pitch);':
+            'target_pitch = asinl(sin_pitch);',
+        'target_roll = asin(sin_roll * g_physicsAirTurnScale);':
+            'target_roll = asinl((long double)sin_roll * g_physicsAirTurnScale);',
+        'if (target_pitch - s->roll':
+            'if ((long double)target_pitch - s->roll',
+        'if (target_roll - s->pitch':
+            'if ((long double)target_roll - s->pitch',
+    }
+    for original, adapted in edits.items():
+        assert original in body, original
+        body = body.replace(original, adapted)
+    return body
+
+
 if __name__ == '__main__':
-    Path(sys.argv[-1]).write_text(generate(*(Path(p).read_text() for p in sys.argv[1:-1])))
+    Path(sys.argv[-1]).write_text(tilt_precision(generate(*(Path(p).read_text() for p in sys.argv[1:-1]))))

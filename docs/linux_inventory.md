@@ -1832,8 +1832,8 @@ logs show the first nonzero vertical difference moves from frame 9
 (0.280 s, half-step 20, slot 3) to frame 257 (1.652 s, half-step 520,
 slot 5), and the first horizontal difference moves from 5.068 s to
 6.356 s. Replaying that full capture now matches **1,836 of 2,878**
-indexed frames byte for byte (up from 1,732), keeps the first
-position difference above 0.0001 at 26.813 s, eliminates slot 0 in
+indexed frames byte for byte (up from 1,732), moves the first
+position difference above 0.0001 from 12.701 s to 26.813 s, eliminates slot 0 in
 sixth place at 59.013 s (Windows: 59.153 s), and opens results page 1
 3.332 s later on both builds. All 261 strict opening frames match in
 positions, pixels and projected vertices.
@@ -1857,6 +1857,29 @@ controlled Canada contact replay.
 [45-second replay](../build/live-session/pursue-velocity-root/final-45sec/comparison.json)
 [Results-pixels replay](../build/live-session/pursue-velocity-root/final-results-pixels/comparison.json)
 [Strict opening replay](../build/live-session/pursue-velocity-root/final-opening/comparison.json)
+
+### Suspension tilt and resistance precision
+
+Disassembly of `Race_UpdateVehiclePhysics` (`0x425a6e`–`0x425dda`)
+shows that grip averaging, resistance triple products and the
+pitch/roll solve keep extended precision at the race control word
+(`0x037f`). `port/suspension.py` now preserves those extended
+intermediates, keeping `side_a`/`side_b` halves and `span_x`/`span_z`
+in `long double`, spilling `sin_pitch` and `sin_roll` to binary64
+before clamping, and using `asinl` with the extended roll scale
+product.
+
+The [suspension replay](../port/tests/replay_suspension.py) now runs
+both `0x027f` and `0x037f`. At `0x037f`, all 2,112 remote cases match
+bitwise (previously 249 `resistance` mismatches) and all 2,112 local
+cases match bitwise on every algebraic field (previously 402
+`resistance` mismatches). The two tilt outputs agree within 1 ULP
+against Unicorn's emulated `fpatan` (`asin(1/44)` and `asin(0.6/44)`
+agree with 60-digit exact rounding). On the live 720-call countdown
+join (steps 1–120 of `build/live-session/integrator-countdown/capture/frames.ndjson`),
+the step-1 `pitch` (racer 1) and `roll` (racer 2) input differences
+are eliminated completely; the earliest remaining differences match
+the integrator's own same-input residuals.
 
 ### First elimination in a live Pursue race
 

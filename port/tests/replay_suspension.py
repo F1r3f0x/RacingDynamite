@@ -14,7 +14,7 @@ from race_physics_tick import run as local
 from race_vehicle_contacts import run as network
 
 
-def compare(remote):
+def compare(remote, fpcw=0x27f):
     owner = network if remote else local
     oracle = owner.ContactsOracle() if remote else owner.PhysicsTickOracle()
     vm = oracle.engine(None)
@@ -22,7 +22,7 @@ def compare(remote):
     pending = False
 
     def setup(cpu, addr, size, data):
-        cpu.reg_write(UC_X86_REG_FPCW, 0x27f)
+        cpu.reg_write(UC_X86_REG_FPCW, fpcw)
         cpu.mem_write(car+0x20, struct.pack('<d', 3))
         cpu.mem_write(car+0x108, struct.pack('<6d', 0, 0, speed, -4, 0, .01))
         cpu.mem_write(car+0x554, struct.pack('<i', spin))
@@ -85,11 +85,24 @@ def compare(remote):
                                     text=True, input='\n'.join(inputs)).splitlines()
     for row, line, ref in zip(inputs, lines, expected, strict=True):
         actual = list(map(float, line.split()))
-        assert all(math.isclose(a, b, abs_tol=1e-10, rel_tol=1e-12)
-                   for a, b in zip(actual, ref, strict=True)), (row, actual, ref)
-    print(f'Matched {len(lines)} Windows {"remote" if remote else "local"} suspension cases.')
+        if fpcw == 0x37f:
+            # All algebraic fields match bitwise at the race control word.
+            # Unicorn's emulated x87 fpatan can differ by 1 ULP on asin().
+            for idx, (a, b) in enumerate(zip(actual, ref, strict=True)):
+                if idx in (4, 5):
+                    qa = struct.unpack('<q', struct.pack('<d', a))[0]
+                    qb = struct.unpack('<q', struct.pack('<d', b))[0]
+                    assert abs(qa - qb) <= 1, (idx, row, a, b)
+                else:
+                    assert struct.pack('<d', a) == struct.pack('<d', b), (idx, row, a, b)
+        else:
+            assert all(math.isclose(a, b, abs_tol=1e-10, rel_tol=1e-12)
+                       for a, b in zip(actual, ref, strict=True)), (row, actual, ref)
+    label = 'algebraic bitwise + <=1 ULP asin, ' if fpcw == 0x37f else ''
+    print(f'Matched {len(lines)} Windows {"remote" if remote else "local"} suspension cases ({label}fpcw={fpcw:#x}).')
 
 
 if __name__ == '__main__':
-    compare(False)
-    compare(True)
+    for cw in (0x27f, 0x37f):
+        compare(False, cw)
+        compare(True, cw)
