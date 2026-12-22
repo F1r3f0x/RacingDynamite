@@ -937,13 +937,25 @@ deletion and reuse steps. Linux exposes counted spans. The test serializes
 their ends as zero to compare with Windows. Mutating and freeing a copy
 must leave the next copy unchanged.
 
-Publication and retrieval currently support format 3 triangles without
-extension chains. The Linux copy retains its own ownership pointers,
-rejects writes to reserved IDs and checks array capacities before copying.
-Other primitive kinds, arbitrary packed polygons, parameter chains and the
-Windows alias cases remain partial. Linux reports a missing image and keeps
-previously published resources in the import owner. Geometry-only parsing
-is available without a context.
+The [parameter replay](../port/tests/replay_parameter_copies.py) compares
+66 Windows chain walks and 180 copies through registration and retrieval.
+It checks individual lengths 1 through 64, untouched odd slots, termination,
+and chains of up to five records. It also compares camera scale and center
+recalculation for 12 angle and dimension pairs. Kind 3 transfers the old
+block to the caller and keeps the replacement in the registry. The test
+checks that address change twice for each case. Linux retains the original
+node bytes and uses separate native links, so releasing or changing the
+input leaves registered copies usable.
+
+Verification covers positive lengths with readable payloads, independent
+buffers and valid camera angles. The Windows fixture pads allocations for
+the [extra destination slots](ports/parameter-chains.md). Linux explicitly
+allocates those slots, releases the copied payloads with their descriptor
+and rejects short buffers and cyclic registrations. Publication supports
+kind 1 triangles and kinds 2 through 4. Kind 5 publication, arbitrary
+packed polygons, reserved-ID writes and Windows alias cases remain open.
+Linux reports a missing image and keeps previously published resources in
+the import owner. Geometry-only parsing is available without a context.
 
 The [resource color replay](../port/tests/replay_resource_colors.py) checks
 the [C adapter](../port/resource_c.py) against Windows at 0x463b00 through

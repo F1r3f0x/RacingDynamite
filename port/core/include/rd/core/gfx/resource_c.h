@@ -5,6 +5,20 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+// Preserve original node bytes separately from native traversal pointers.
+typedef struct RdParameterNode {
+    const uint8_t *data;
+    uint32_t bytes;
+    const struct RdParameterNode *next;
+} RdParameterNode;
+typedef struct {
+    RdParameterNode *nodes;
+    void **slots;
+} RdParameterCopies;
+// Fresh destination, two slots per node and one final null. Odd slots are untouched.
+int rd_copy_parameter_slots(const RdParameterNode *source, void **slots, size_t slot_count);
+void rd_free_parameter_slots(void **slots);
+
 // Built-in primitive IDs 0..7. Keep owned fields separate from editable
 // pointers so callers can release either the snapshot or the current fields.
 typedef struct {
@@ -13,25 +27,33 @@ typedef struct {
     void *owned_name, *owned_parameters, *owned_auxiliary[6];
     uint32_t opaque44[2], kind;
     void *parameters;
+    RdParameterCopies chain;
 } RdPrimitive;
 typedef struct {
     uint32_t count0;
     void *storage4, *storage8;
     uint32_t count12;
     void *storage16, *storage20, *storage24, *storage28;
-    void *opaque32;
+    const RdParameterNode *opaque32;
     // Native bounds. Preset UV storage has room for fewer triangles than indices.
     uint32_t vertex_capacity, triangle_capacity;
 } RdMeshParameters;
 typedef struct {
+    float angle0, angle4;
+    uint32_t opaque8, opaque12, opaque16, width20, height24, opaque28, opaque32, opaque36;
+    float scale40, scale44;
+    int32_t center48, center52;
+    const RdParameterNode *links56;
+} RdPrimitiveTwo;
+typedef struct {
     uint32_t words[8];
-    void *links;
+    const RdParameterNode *links;
 } RdPrimitiveThree;
 typedef struct {
     uint32_t words[9];
     uint8_t flag36;
     uint32_t opaque37;
-    void *opaque41;
+    const RdParameterNode *opaque41;
 } RdPrimitiveFour;
 typedef struct {
     uint32_t words[3];
@@ -68,11 +90,12 @@ typedef struct RdResourceTable {
     uintptr_t *records;
 } RdResourceTable;
 
-// Fresh table, built-in IDs 0..7, registered format 3 meshes from ID 8.
+// Fresh table, built-in IDs 0..7, registered kinds 1 through 4 from ID 8.
 // Inputs own their buffers. Copies must be released with rd_primitive_free_owned.
 void rd_line_init(RdResourceTable *table);
 void rd_line_destroy(RdResourceTable *table);
 int32_t rd_line_op(RdResourceTable *table, const RdPrimitive *descriptor, int32_t id);
+// For kind 3 the caller receives the old block and the record retains the new copy.
 int rd_line_copy(const RdResourceTable *table, RdPrimitive *out, int32_t id);
 
 int rd_table_grow(RdResourceTable *control);

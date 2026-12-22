@@ -580,7 +580,7 @@ static int dump_primitives() {
             } else if (d.kind == 2) {
                 dump_bytes(p, 16);
                 dump_bytes(p + 20, 36);
-                if (*reinterpret_cast<void**>(p + 56)) return 1;
+                if (static_cast<RdPrimitiveTwo*>(d.parameters)->links56) return 1;
             } else if (d.kind == 3) {
                 dump_bytes(p, 20);
                 dump_bytes(p + 28, 4);
@@ -699,7 +699,101 @@ static int dump_registered_meshes(const char* root) {
     return 0;
 }
 
+static int dump_parameter_copies() {
+    using rd::u8;
+    RdResourceTable lines{};
+    rd_line_init(&lines);
+    auto read = [](void* ptr, std::size_t size) {
+        return bool(std::cin.read(static_cast<char*>(ptr), size));
+    };
+    u8 kind, count;
+    while (read(&kind, 1)) {
+        if (!read(&count, 1) || kind > 4) return 1;
+        std::vector<RdParameterNode> nodes(count);
+        std::vector<std::vector<u8>> data(count);
+        for (unsigned i = 0; i < count; ++i) {
+            u8 size;
+            if (!read(&size, 1)) return 1;
+            data[i].resize(size);
+            if (!read(data[i].data(), size)) return 1;
+            nodes[i] = {data[i].data(), size, i+1 < count ? &nodes[i+1] : nullptr};
+        }
+        auto* head = count ? nodes.data() : nullptr;
+        if (!kind) {
+            std::vector<void*> slots(2*count+1, &lines);
+            if (!rd_copy_parameter_slots(head, slots.data(), slots.size())) return 1;
+            for (unsigned i = 0; i < count; ++i) {
+                if (slots[2*i+1] != &lines || slots[2*i] == nodes[i].data) return 1;
+                dump_bytes(slots[2*i], nodes[i].bytes);
+            }
+            if (slots.back()) return 1;
+            rd_free_parameter_slots(slots.data());
+            if (count && rd_copy_parameter_slots(head, slots.data(), 2*count)) return 1;
+            continue;
+        }
+        RdPrimitive d{};
+        if (!rd_primitive_default(&d, kind-1)) return 1;
+        if (kind == 1) {
+            static_cast<RdMeshParameters*>(d.parameters)->opaque32 = head;
+        } else if (kind == 2) {
+            if (!read(d.parameters, 56)) return 1;
+            static_cast<RdPrimitiveTwo*>(d.parameters)->links56 = head;
+        } else if (kind == 3) {
+            if (!read(d.parameters, 32)) return 1;
+            static_cast<RdPrimitiveThree*>(d.parameters)->links = head;
+        } else {
+            auto& q = *static_cast<RdPrimitiveFour*>(d.parameters);
+            if (!read(q.words, 36) || !read(&q.flag36, 1) || !read(&q.opaque37, 4)) return 1;
+            q.opaque41 = head;
+        }
+        if (rd_line_op(&lines, &d, 0) != 8) return 1;
+        if (head) {
+            nodes.back().next = head;
+            if (rd_line_op(&lines, &d, 8)) return 1;
+            nodes.back().next = nullptr;
+        }
+        rd_primitive_free_owned(&d);
+        for (auto& bytes : data) std::fill(bytes.begin(), bytes.end(), 0xdd);
+        auto* record = reinterpret_cast<RdPrimitive*>(lines.records[8]);
+        for (int pass = 0; pass < 2; ++pass) {
+            auto* original = record->parameters;
+            RdPrimitive copy{};
+            if (!rd_line_copy(&lines, &copy, 8) || copy.parameters == record->parameters ||
+                copy.parameters != copy.owned_parameters) return 1;
+            std::cout.put(copy.parameters == original);
+            std::cout.put(record->parameters != original);
+            const RdParameterNode* node;
+            if (kind == 1) {
+                node = static_cast<RdMeshParameters*>(copy.parameters)->opaque32;
+            } else if (kind == 2) {
+                dump_bytes(copy.parameters, 56);
+                node = static_cast<RdPrimitiveTwo*>(copy.parameters)->links56;
+            } else if (kind == 3) {
+                dump_bytes(copy.parameters, 32);
+                node = static_cast<RdPrimitiveThree*>(copy.parameters)->links;
+            } else {
+                auto& q = *static_cast<RdPrimitiveFour*>(copy.parameters);
+                dump_bytes(q.words, 36);
+                dump_bytes(&q.flag36, 1);
+                dump_bytes(&q.opaque37, 4);
+                node = q.opaque41;
+            }
+            for (unsigned i = 0; i < count; ++i) {
+                if (!node || node->data != copy.chain.slots[2*i] || node->bytes != nodes[i].bytes) return 1;
+                dump_bytes(node->data, node->bytes);
+                node = node->next;
+            }
+            if (node || (count && copy.chain.slots[2*count])) return 1;
+            rd_primitive_free_owned(&copy);
+        }
+        rd_line_op(&lines, nullptr, 8);
+    }
+    rd_line_destroy(&lines);
+    return 0;
+}
+
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--parameter-copies") return dump_parameter_copies();
     if (argc == 3 && std::string_view(argv[1]) == "--registered-meshes") return dump_registered_meshes(argv[2]);
     if (argc == 2 && std::string_view(argv[1]) == "--primitives") return dump_primitives();
     if (argc == 2 && std::string_view(argv[1]) == "--meshes") return dump_meshes();
