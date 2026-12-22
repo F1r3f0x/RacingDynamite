@@ -1337,7 +1337,7 @@ below separate from whole-function credit.
 | 7 | Network play | Partial | backends/headless/tcp_transport.cpp | Compare sustained cross-machine driving and disconnect handling |
 | 8 | Launch without music and recover playback | Partial | port/apps/racing_dynamite/main.cpp | sdl_media checks native startup without a TOC, insertion, track 7 playback state, removal, recovery, close and relaunch. Compare physical device output and poll timing. |
 | 8 | F12 screenshots | Partial | port/apps/racing_dynamite/main.cpp | screenshot and sdl --display-keys compare all bytes at three resolutions with the Windows writer. Linux saves in the profile directory and skips occupied names. |
-| 8 | Native profile and ghost restart | Partial | apps/racing_dynamite/main.cpp | profile checks edited name, seeded tier, retail ghost reload, ghost-save bytes and timestamps. Each build completes a Canada trial and loads the other build's ghost. profile_reset checks both confirmation choices, seven deletions and restart. Compare completed live trial retries and the remaining courses. |
+| 8 | Native profile and ghost restart | Partial | apps/racing_dynamite/main.cpp | sdl --high-resolution edits both names and starts two 800×600 races across a process restart. profile checks seeded tier, retail ghost reload, ghost-save bytes and timestamps. Each build completes a Canada trial and loads the other build's ghost. profile_reset checks both confirmation choices, seven deletions and restart. Compare completed live trial retries and the remaining courses. |
 | 8 | Native window, input and audio | Partial | backends/sdl3 | presentation and sdl_pause check software SDL against F12 at 18 resolution and window combinations for a ghost trial and a Spanish championship. sdl_flags compares Windows language frames on software and OpenGL. Compare hardware output, controller handling and mixed sound. See sdl, joystick, menu_joystick, music and sound. |
 
 ## Completion evidence
@@ -1348,6 +1348,35 @@ and palette before presentation, then compare the final window, audio and
 persisted files. Test exit and relaunch. Keep fresh, earned and fully unlocked
 profiles separate. AI completion and injected results are useful controls.
 Require independent session comparisons before closing either phase.
+
+### Fresh SDL profiles and video settings
+
+On private Xwayland, the live language page matches the Windows flag images
+with the black background at five window sizes on software and OpenGL.
+The SDL startup replay checks the language page before confirmation and
+samples the active intro after confirming. The same run edits both names
+with SDL keyboard events, saves 800×600 and returns from the race to the
+320×200 menu. A fresh process reopens that profile, starts at 800×600 and
+writes both edited names into the settings at race entry.
+[Live flags replay](../build/live-session/phase8-fresh-profile/sdl_flags.log)
+[Names and resolution across restart](../build/live-session/phase8-fresh-profile/sdl-full-intro-high-resolution.log)
+
+On the untouched profile, the upward course wrap stops at Yodel Peaks.
+A seeded novice second place keeps that limit. Seeded wins extend the wrap
+to Cape Thor and then Tokyo Bullet. These six SDL starts check the track
+palette and every saved settings byte at race entry. The live Championship
+progression cases below separately cover unlocks earned by completing cups.
+[Course selection replay](../build/live-session/phase8-fresh-profile/sdl_courses.log)
+
+The Spanish pause replay checks six window sizes at each game resolution
+and checks the pause and confirmation overlays on a fixed race scene.
+The headless video replay reloads the four combinations of mipmapping and
+perspective from disk at each resolution. Both toggles change the
+rendered pixels at the same simulated frame. It also checks solo and
+split-screen viewport layouts. Complete race and HUD composition against
+independent Windows captures and physical display behavior remain open.
+[Spanish pause window replay](../build/live-session/phase8-fresh-profile/sdl_pause.log)
+[Render and viewport replay](../build/live-session/phase8-fresh-profile/video_modes.log)
 
 ### Live default Championship start
 

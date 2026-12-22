@@ -177,11 +177,11 @@ def compare_opening(windows, native):
     assert original[-1]['rpm'] > 0 and port[-1]['rpm'] > 0
 
 
-def play(folder, screen, args, ghost=None):
+def play(folder, screen, args, ghost=None, *, reopen_profile=False):
     assert screen != os.environ.get('DISPLAY')
     env = dict(os.environ, DISPLAY=screen, SDL_VIDEO_DRIVER='x11', SDL_RENDER_DRIVER='software')
     path = folder / 'live.sock'
-    full = args.full_intro and not ghost
+    full = args.full_intro and not ghost and not reopen_profile
     display_keys = args.display_keys and not ghost
     high = (args.high_resolution or display_keys) and not ghost
     windows_smoke = args.windows_smoke if not ghost else None
@@ -197,6 +197,8 @@ def play(folder, screen, args, ghost=None):
         (folder / 'profile/IGN1.TGA').write_bytes(b'previous session')
     if high or expected_settings:
         command.extend(['--profile', folder / 'profile'])
+    if reopen_profile:
+        command.append('--no-intro')
     if ghost:
         command.extend(['--race-ghost', ghost])
     with subprocess.Popen(command, env=env, text=True, stdout=subprocess.PIPE) as process:
@@ -224,18 +226,24 @@ def play(folder, screen, args, ghost=None):
                 assert count == expected_count, (count, expected_count)
                 print(f'Windows and SDL both started the race after {count} literal Return presses.')
             elif not ghost:
+                startup = socket.snapshot()
+                assert startup['menu']['page'] == 24 and 'intro' not in startup, startup['menu']
                 x('key', '--delay', '100', 'Return')
                 time.sleep(2)
                 assert read(0x50e778 + 28) == 320
+                confirmed = socket.snapshot()
+                assert confirmed['menu']['page'] == 23, confirmed['menu']
+                assert ('intro' in confirmed) == (not reopen_profile), confirmed['menu']
                 if full:
                     time.sleep(36)
-                else:
+                elif not reopen_profile:
                     x('key', '--delay', '100', 'Return')
                     time.sleep(2)
-                # The completed intro starts the idle cards. Dismiss them before navigating.
-                x('key', '--delay', '100', 'Return')
-                time.sleep(.25)
-                if high:
+                if not reopen_profile:
+                    # Dismiss the idle cards before navigating the main menu.
+                    x('key', '--delay', '100', 'Return')
+                    time.sleep(.25)
+                if high and not reopen_profile:
                     # Edit both names with real SDL key events before choosing 800x600.
                     for key in ('Down', 'Down', 'Return', 'Down', 'Down', 'Down',
                                 'Return', 'Return', 'c', 'Return', 'Escape', 'Down',
@@ -341,6 +349,8 @@ def play(folder, screen, args, ghost=None):
                 expected = (2, 1) if display_keys else (0, 2)
                 assert struct.unpack_from('<ii', image, 0x107) == expected
                 assert image[108:112] == b'PLC\0' and image[228:232] == b'PLD\0'
+            if reopen_profile:
+                print('Fresh SDL process loaded both edited names and started the race at 800x600.')
             if display_keys:
                 from replay_screenshot import compare
                 profile = folder / 'profile'
@@ -391,5 +401,7 @@ if __name__ == '__main__':
         folder = Path(tmp)
         with display(folder, 'xwayland', literal_keys=bool(args.windows_smoke)) as screen:
             play(folder, screen, args)
+            if args.high_resolution and not args.display_keys:
+                play(folder, screen, args, reopen_profile=True)
             if not args.windows_smoke:
                 play(folder, screen, args, ROOT / 'build/ghosts/original/MOOSEJAW.GST')
