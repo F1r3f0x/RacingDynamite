@@ -146,7 +146,7 @@ REVIEWS = {
     'Input_ReinitializeNative': ('partial', 'port/keyboard.py', 'session test_phase6_input.cpp test_sdl.cpp'),
     'Input_ShutdownNative': ('partial', 'port/backends/sdl3/sdl_backend.cpp', 'test_sdl.cpp network_sdl'),
     'Input_ShutdownNativeEntry': ('partial', 'port/backends/sdl3/sdl_backend.cpp', 'test_sdl.cpp network_sdl'),
-    'Input_ProcessRaceHotkeys': ('partial', 'race/pause.cpp', 'pause results race_joystick retry display_keys sdl lobby confirmation'),
+    'Input_ProcessRaceHotkeys': ('partial', 'race/pause.cpp', 'pause results race_joystick retry championship_cup display_keys sdl lobby confirmation'),
     'Input_DispatchActiveControl': ('partial', 'input/input.cpp', 'input joystick test_phase6_input.cpp'),
     'Input_ApplyKeyboardVehicleControls': ('partial', 'input/input.cpp', 'input joystick test_phase6_input.cpp'),
     'Input_PollJoystickControls': ('partial', 'input/input.cpp', 'input joystick race_joystick test_phase6_input.cpp test_phase7_camera.cpp'),

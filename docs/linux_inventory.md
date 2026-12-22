@@ -1314,7 +1314,7 @@ below separate from whole-function credit.
 | 7 | Movie decoding and menu scene playback | Partial | menu/intro.cpp, menu/backdrop.cpp | cdp, intro, backdrop, menu_clock, intro_palettes. Compare device output timing and file-load duration |
 | 7 | Enter, C, Enter changes either default name to PLC and Escape cancels | Verified | menu/controls.cpp | menu compares both names to the original input routine |
 | 7 | Key editor and device selection | Partial | menu/controls.cpp | menu compares reserved keys and cross-player conflicts. Verify labels and physical calibration |
-| 7 | Course locks and car availability | Partial | menu/settings.cpp, menu/controls.cpp | widgets, pages, models, race_start, awards, split_awards. All seven titles remain visible. Locked rows use font 4 and navigation skips them. sdl_courses checks each seeded tier. A completed novice cup now checks the first earned unlock through a native profile reload. |
+| 7 | Course locks and car availability | Partial | menu/settings.cpp, menu/controls.cpp | widgets, pages, models, race_start, awards, split_awards. All seven titles remain visible. Locked rows use font 4 and navigation skips them. sdl_courses checks each seeded tier. Earned novice and Amateur wins check the first two unlocks through native profile reload. |
 | 7 | Restore defaults and clear ghost | Callbacks verified | menu/controls.cpp | Yes and No return to Settings. profile_reset checks both prompts through SDL. |
 | 7 | Display hotkeys during race and pause | Partial | race/pause.cpp, race/camera.cpp | display_keys compares 6,912 Windows cases, including the finish timer and held keys. sdl --display-keys checks live dimensions and saved preferences. display_keys compares 146 resolution palettes and paused solo and split hotkeys. Compare device timing. |
 | 7 | Resolution and viewport size | Partial | race/camera.cpp | video_modes checks all 24 HUD choices, dimensions and viewport edges at live Windows precision, plus 48 section visibility cases and 48 pixel comparisons of the sky strip, orbit fills and split divider. vehicle_frames compares one and six moving cars across all modes. Compare full races under live control |
@@ -1327,7 +1327,7 @@ below separate from whole-function credit.
 | 7 | Pause and retry controls | Partial | race/pause.cpp | results compares 2,688 Windows keyboard cases. race_joystick compares 2,116 polls and checks the live credit debit, retry countdown and fade. The live retry can still be changed to Quit before the fade. results_retry drives both Pursue keyboard exits in independent sessions. Compare physical controllers and the remaining race modes. |
 | 7 | Localized pause, HUD and results | Partial | race/pause.cpp, hud.cpp, results.cpp | pause_pixels verifies pause and both prompts on the same redrawn scene background. Compare full HUD and results text, palettes and live timing. |
 | 7 | Human driving, AI, collision and recovery | Partial | race/driving.cpp, ai.cpp, collisions.cpp | driving, ai, walls, pairs, recovery. Compare complete race trajectories |
-| 7 | Championship, Single Race, Pursue and Time Trial | Partial | race/results.cpp, replay.cpp | opening_clock covers normal menu entry and the first race frames in all four modes. A solo Canada Single Race and the five-race novice Championship check completion, records and quit. Sustained driving parity, higher Championship tiers and split-screen results still need live comparisons. |
+| 7 | Championship, Single Race, Pursue and Time Trial | Partial | race/results.cpp, replay.cpp | opening_clock covers normal menu entry and the first race frames in all four modes. Solo Canada Single Race and novice Championship check completion, records and quit. Amateur checks credits, retries, game over in both builds and an earned Pro unlock in SDL. Sustained driving parity and split-screen results still need live comparisons. |
 | 7 | Animated obstacles and reflected motion | Partial | race/checkpoints.cpp | checkpoints checks 1,188 marker emissions over two cycles and the disabled setting. obstacles compares 12,994 ticks at Windows startup precision with Linux terrain samples and controlled axle motion. It checks yaw rate, impact, flight, bounce and settling. It includes three headings, separation, the height cutoff, wrecked, submerged and rolling cars, retained impulse and random state. Compare live axle history, sound and terrain queries independently. |
 | 7 | Moving sound sources | Partial | race/sound.cpp | scenery_sound compares 2,240 volume results against Windows and checks 208 live loops across 14 course setups. The original updates volume only. Compare final mixed audio through an entire race. |
 | 7 | Crash damage and impact effects | Partial | race/collisions.cpp, race/recovery.cpp | pairs, fragments, recovery and water cover contact and recovery. pair_effects compares heavy impact debris and collision voice volumes, including the strict 15-unit threshold. contact_effects checks 960 landing and wall cases and 792 sound requests. strikes checks bolt contacts. Compare live contact timing. |
@@ -1759,6 +1759,42 @@ Higher tiers and split-screen progression still need completed comparisons.
 [Saved original profile](../build/live-session/full-championship/windows-records/race-settings.btz)
 [Saved native profile](../build/live-session/full-championship/native-verified/IGN_WIN.BTZ)
 [Cup and record comparison](../build/live-session/full-championship/comparison.json)
+
+### Amateur retries and earned Pro unlock
+
+Both builds started with the Windows profile earned by winning the novice
+cup and kept the starter car. The Amateur course order is Brazil,
+Caribbean, Canada, Austria, USA and Iceland. The driver must place in the
+top three to advance. Retrying after a lower finish consumes one credit,
+keeps the grid and carried points, and saves any new race and lap records.
+The replay checks those effects against each attempt's finish and the next
+saved profile.
+
+Windows advanced past Brazil, spent all three credits on Caribbean and
+returned to the menu with Amateur still selected. Linux retried Austria
+and USA once each, completed the six rounds and won a points tie at 42.
+The next native engine loaded its earned Pro profile, reported nine
+available cars, and could select all seven Single Race courses. The native
+app also loaded that profile on Xwayland, wrapped to Tokyo Bullet in the
+course menu and started the race. Its paused 320×200 frame matched the
+software SDL window at six sizes. The original controlled award
+comparisons cover the Pro unlock fields.
+
+In a second pair of runs, both builds selected the Mustang through the
+menu, spent all three credits and returned to the menu after Game Over.
+Windows advanced one round and Linux advanced three. The saved profiles
+kept the Amateur tier and the native reload still offered six courses and
+eight cars. These independent sessions used computer control after vehicle
+setup. A winning Amateur run in the original, completed Pro and Mirror
+cups, and split-screen progression need live comparisons.
+[Windows retry and game-over events](../build/live-session/full-championship/amateur-starter-gameover-windows/drive.json)
+[Native retry and award log](../build/live-session/full-championship/amateur-retries-native-0.log)
+[Native Pro profile](../build/live-session/full-championship/amateur-retries-native-0/IGN_WIN.BTZ)
+[Tokyo Bullet and window comparison](../build/live-session/full-championship/earned-pro-window.log)
+[Native pause screenshot](../build/live-session/full-championship/earned-pro-tokyo-bullet.tga)
+[Attempt, points and record comparison](../build/live-session/full-championship/amateur-retries-comparison.json)
+[Mustang Game Over comparison](../build/live-session/full-championship/amateur-gameover-comparison.json)
+[Original award and split-screen regression](../build/live-session/full-championship/amateur-awards-regression.log)
 
 ### Longer synchronized starts
 
