@@ -5,7 +5,7 @@
 
 namespace rd {
 // Menu_Tick takes whole 36 Hz steps followed by the fractional remainder.
-bool Engine::update_intro(double delta) {
+bool Engine::update_intro(double delta, double control_delta) {
     constexpr const char* clips[] = {"IGN1", "IGN2", "IGN3_0", "IGN3_1", "IGN3_2", "IGN3_3"};
     auto& v = ctx_.intro;
     auto& screen = ctx_.primary_surface;
@@ -38,16 +38,7 @@ bool Engine::update_intro(double delta) {
     auto& t = v.elapsed;
     hal::Palette256 white;
     white.fill({255, 255, 255});
-    bool skipped = false;
-    for (int scan : {1, 14, 28, 156, 200, 203, 205, 208}) {
-        if (ctx_.input.consume_press(scan) && t < 1278.) {
-            skipped = true;
-            t = 1278.;
-            screen.palette = white;
-            std::ranges::fill(screen.pixels, 0);
-        }
-    }
-    for (int i = 0; !skipped && i <= int(delta); ++i) {
+    for (int i = 0; i <= int(delta); ++i) {
         const double step = i == int(delta) ? delta - i : 1.;
         if (rd_menu_step(&t, &v.accumulator, &ctx_.menu.idle_time, step, ctx_.menu.active_page)
             & RD_MENU_DECODE) {
@@ -62,7 +53,7 @@ bool Engine::update_intro(double delta) {
                 t = 1278.;
         }
     }
-    const auto fade = rd_menu_fade(t, !v.started && !skipped);
+    const auto fade = rd_menu_fade(t, !v.started);
     if (fade.from != RD_FADE_NONE) {
         const hal::Palette256 black{};
         const hal::Palette256* palettes[] = {nullptr, &black, &white, &v.decoder.palette(), &v.menu_palette};
@@ -74,6 +65,16 @@ bool Engine::update_intro(double delta) {
         for (auto& handle : v.voices)
             handle = play_menu_sound(fade.sample, fade.volume, fade.rate);
     }
+    // Menu_Tick runs Menu_UpdateVehiclePreview after decoding and fading.
+    // Only the first qualifying flag resets the timer. Later flags in the
+    // same scan can already act on the underlying page.
+    const double before = t;
+    ctx_.menu.process_controls(ctx_.input, control_delta, ctx_.services.network, &t);
+    const bool skipped = t != before;
+    if (skipped) {
+        screen.palette = white;
+        std::ranges::fill(screen.pixels, 0);
+    }
     if (skipped || !t) {
         v.started = true; // An early skip cancels the pending startup on subsequent ticks.
         for (auto& handle : v.voices) {
@@ -83,6 +84,8 @@ bool Engine::update_intro(double delta) {
         silence_output();
         ctx_.menu_samples.erase(0, 0, 3);
     }
+    for (auto [slot, volume] : ctx_.menu.sound_events)
+        play_menu_sound(slot, volume, 22000);
     if (!t) {
         screen.palette = v.menu_palette;
         std::ranges::fill(screen.pixels, 0);

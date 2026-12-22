@@ -282,7 +282,8 @@ struct MenuState {
     formats::BtzSettings apply_settings();
     void tick_ready(hal::INetworkTransport& network);
     void tick_lobby(hal::INetworkTransport& network, bool closing = false);
-    void process_controls(input::InputState& input, double delta = 0, hal::INetworkTransport* network = nullptr);
+    void process_controls(input::InputState& input, double delta = 0,
+                          hal::INetworkTransport* network = nullptr, double* intro = nullptr);
 
 private:
     formats::BtzSettings settings_{};
@@ -290,7 +291,7 @@ private:
     bool reset_back_ = false;
     bool lobby_initialized_ = false;
     void save_preview();
-    void poll_controls(input::InputState& input, hal::INetworkTransport* network);
+    void poll_controls(input::InputState& input, hal::INetworkTransport* network, double* intro);
     void read_defaults(const SettingsImage& image);
     void configure_cars();
     void poll_codes(input::InputState& input);

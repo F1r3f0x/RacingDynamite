@@ -488,7 +488,7 @@ bool Engine::tick() {
         if (!ctx_.intro.elapsed)
             menu.idle_time = rd_menu_idle(menu.idle_time, frame_delta, menu.active_page);
         if (ctx_.intro.elapsed > 0) {
-            if (!update_intro(frame_delta)) return false;
+            if (!update_intro(frame_delta, control_delta)) return false;
         } else if (!menu.pending_callback) {
             const auto page = menu.active_page;
             if (ctx_.cd.track_count > 0) menu.cd_track_limit = std::min(25, ctx_.cd.track_count);

@@ -40,7 +40,7 @@ double rd_menu_opening_progress(double timer);
 int rd_menu_credits(RdCredits *out, double timer, int language);
 typedef struct { int left, top, right, bottom; } RdMenuBounds;
 RdMenuBounds rd_menu_bounds(int page, int lang, double timer, int32_t now);
-int rd_menu_wake(double *timer);
+int rd_menu_wake(double *timer, double *intro);
 
 typedef struct RdWidgetPage {
     int32_t language, page, selected, courses, championship;

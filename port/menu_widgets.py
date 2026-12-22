@@ -367,6 +367,23 @@ def credits(source):
 } resources = ''' + resources + ';'
     start = source.index('const double g_menuTickCoefficients[21] =')
     yield 'static ' + source[start:source.index('};', start)+2]
+    # Menu_ProcessPageKey uses a separate pair of thresholds from Menu_Tick.
+    thresholds = source.split('g_menuPageKeyTimers = {')[1].split('};')[0]
+    predicate = re.search(r'if \((.*g_menuPageKeyTimers.preview_time.*)\) {', source)[1]
+    predicate = predicate.replace('g_menuTimer850.value <=', '*intro <=')
+    predicate = predicate.replace('Menu_ReadKeyTimer(&g_menuTimer850.value)', '*intro')
+    predicate = predicate.replace('g_menuPageKeyTimers.preview_time', 'limits[1]')
+    yield '''int rd_menu_wake(double *timer, double *intro) {
+    static const double limits[] = {''' + thresholds + '''};
+    int active = *timer >= limits[0];
+    *timer = 0;
+    if (active) return 1;
+    if (intro && ''' + predicate + ''') {
+        *intro = g_menuTickCoefficients[2];
+        return 1;
+    }
+    return 0;
+}'''
     # Extract the timer math on both sides of the platform audio and video
     # calls. The engine consumes the decode request before the following step.
     def timer_block(first, last):
@@ -464,12 +481,6 @@ double rd_menu_idle(double timer, double delta, int page) {
     for (int i = 0; i <= (int)delta; ++i)
         rd_menu_step(&intro, &frame, &timer, i == (int)delta ? delta - i : 1.0, page);
     return timer;
-}
-
-int rd_menu_wake(double *timer) {
-    int active = *timer >= g_menuTickCoefficients[8];
-    *timer = 0;
-    return active;
 }
 
 int rd_menu_credits(RdCredits *out, double timer, int language) {

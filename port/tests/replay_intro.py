@@ -12,6 +12,7 @@ from unicorn.x86_const import UC_X86_REG_EIP, UC_X86_REG_ESP
 from replay_driving import ROOT, BINARY
 
 sys.path[:0] = [str(ROOT / 'tools'), str(ROOT / 'tests')]
+from menu_page_key.oracle import Oracle, PREVIEW
 from menu_cdp.contract import CdpOracle, FRAME, OPEN, PIXELS, STREAM
 from table_init.contract import STACK, STOP, words
 
@@ -84,6 +85,31 @@ def main(folder):
     assert any(pcm) and not any(pcm[:49*16*44100//1000*4])
     early, silent = playback(folder, 'early', '--ticks', '96', '--hold', '28', '12', '15')
     assert early[12]['intro']['pixels'] == 0 and not any(silent)
+    # Page 23 receives unbound keys too. An action of zero still consumes
+    # the first flag and silences both movie voices before ordinary navigation.
+    oracle = Oracle(ROOT)
+    for scan in (30, 57):
+        result = oracle.observe(None, dict(page=23, scan=scan, action=0, preview=86.4))
+        assert result['final']['result'] == 0x441
+        assert ['write', PREVIEW+4, 4, 0x4093f800] in result['accesses']
+        calls = [event[1] for event in result['accesses'] if event[0] == 'call']
+        assert calls == ['_Menu_UpdateCheatCodes', '_Gfx_SetPaletteNative',
+                         '_Audio_ResolveVoiceHandle', '_Audio_ResolveVoiceHandle', '_Audio_SilenceOutputThunk']
+        letter, audio = playback(folder, f'key{scan}', '--ticks', '260', '--hold', str(scan), '150', '154')
+        assert letter[149]['intro']['pixels'] and not letter[150]['intro']['pixels']
+        assert 'intro' not in letter[-1] and letter[-1]['menu']['page'] == 23
+        assert any(audio) and not any(audio[155 * 16 * 44100 // 1000 * 4:])
+    # Even with events supplied in reverse order, scan 30 skips and 208 moves down.
+    pair, _ = playback(folder, 'pair', '--ticks', '260', '--hold', '208', '150', '151',
+                       '--hold', '30', '150', '151')
+    assert pair[150]['menu']['selection'] == pair[-1]['menu']['selection'] == 1
+    # The skip lands exactly at the end of the key suppression interval.
+    tail = oracle.observe(None, dict(page=23, scan=208, action=1, preview=1278.))
+    assert tail['final']['result'] != 0x441 and not tail['final']['faults']
+    fade, _ = playback(folder, 'fade', '--ticks', '260', '--hold', '57', '150', '151',
+                       '--hold', '208', '151', '152')
+    assert fade[150]['menu']['selection'] == 0 and fade[151]['menu']['selection'] == 1
+    assert fade[-1]['menu']['selection'] == 1 and 'intro' not in fade[-1]
     short, interrupted = playback(folder, 'skip', '--ticks', '350',
                                   '--hold', '28', '150', '154', '--hold', '28', '300', '302',
                                   '--hold', '28', '325', '327')

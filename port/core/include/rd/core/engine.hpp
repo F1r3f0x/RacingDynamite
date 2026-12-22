@@ -52,7 +52,7 @@ private:
     bool draw_menu_models(double delta);
     void silence_output();
     u32 play_menu_sound(int slot, int volume, int frequency);
-    bool update_intro(double delta);
+    bool update_intro(double delta, double control_delta = 0);
     bool process_pause();
     bool draw_pause();
     bool leave_race(bool restart, bool advance = false);

@@ -1810,4 +1810,11 @@ tick's decoding and palette changes. This can clear an already decoded
 frame on a slow tick. The replay checks the startup tick and Windows request
 parameters. It does not measure sound reaching the speakers or SDL display
 latency. The [intro test](../port/tests/replay_intro.py) separately checks
-that skipping before startup leaves Linux audio silent.
+that skipping before startup leaves Linux audio silent. It runs the Windows
+page callback for A and Space with action zero, checking the timer reset,
+palette request and both voice lookups before silence. The Linux engine
+polls all 256 flags through the menu control loop after decoding and fading.
+The replay checks that the first flag skips the movie, Down in the same
+scan moves the selection once, and Down on the next tick also works during
+the fade. The Windows callback accepts navigation at exactly 1,278 units.
+These checks leave full transition rendering during the fade unverified.

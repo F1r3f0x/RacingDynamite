@@ -216,17 +216,19 @@ void MenuState::poll_codes(input::InputState& input) {
     available_cars = limits.count;
 }
 
-void MenuState::process_controls(input::InputState& input, double delta, hal::INetworkTransport* network) {
+void MenuState::process_controls(input::InputState& input, double delta, hal::INetworkTransport* network,
+                                 double* intro) {
     callback = 0;
     sound_events.clear();
     struct Poll {
         MenuState& menu;
         input::InputState& keys;
         hal::INetworkTransport* network;
-    } state{*this, input, network};
+        double* intro;
+    } state{*this, input, network, intro};
     rd_preview_controls(delta, &control_delay, [](void* ptr) {
         auto& s = *static_cast<Poll*>(ptr);
-        s.menu.poll_controls(s.keys, s.network);
+        s.menu.poll_controls(s.keys, s.network, s.intro);
     }, &state);
     if (active_page == 19 && session.pending) {
         selected_item = session.pending - 1;
@@ -236,7 +238,7 @@ void MenuState::process_controls(input::InputState& input, double delta, hal::IN
     save_preview();
 }
 
-void MenuState::poll_controls(input::InputState& input, hal::INetworkTransport* network) {
+void MenuState::poll_controls(input::InputState& input, hal::INetworkTransport* network, double* intro) {
     // g_menuResourceKeys maps scan codes to signed actions. Consume flags in scan order.
     for (i32 scan = 0; scan < 256; ++scan) {
         // Reset and setup callbacks write scan 1 after that slot has been
@@ -251,7 +253,7 @@ void MenuState::poll_controls(input::InputState& input, hal::INetworkTransport* 
         if (!pressed) continue;
         save_preview();
         poll_codes(input);
-        if (rd_menu_wake(&idle_time)) continue;
+        if (rd_menu_wake(&idle_time, intro)) continue;
         const bool enter = scan == 28 || scan == 156;
         const bool back = scan == 1 || (scan == 14 && !editing_name && !binding_key);
         const bool horizontal = scan == 203 || scan == 205;
