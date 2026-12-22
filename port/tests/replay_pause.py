@@ -96,25 +96,22 @@ def trial(folder):
 
 def prompt_frames(folder):
     # The Windows blit is always 320 by 34, offset 15 rows above centre.
-    # Compare each live dialog to the last frame before pausing.
+    # Both routes pause on the same tick and redraw the same race scene.
     for mode, (width, height) in enumerate(((320, 200), (640, 480), (800, 600))):
         taps = [ENTER, DOWN, DOWN, ENTER, DOWN, ENTER] + [RIGHT] * mode + [ESC, ESC, UP, UP] + [ENTER] * 3
         frames = []
-        for keys in ([], [P, DOWN, ENTER], [P, DOWN, DOWN, ENTER]):
+        for keys in ([P, DOWN, ENTER], [P, DOWN, DOWN, ENTER]):
             shot = folder / f'pause-{mode}-{len(keys)}.tga'
-            cmd = [BINARY, '--frame-out', shot, '--ticks', str(454 if keys else 430)]
+            cmd = [BINARY, '--frame-out', shot, '--ticks', '454']
             cmd += [s for k in taps for s in ('--tap', str(k))]
             cmd += [str(v) for event in holds(keys) for v in ('--hold', *event)]
             subprocess.run(cmd, check=True)
             pixels = shot.read_bytes()[786:]
             assert len(pixels) == width * height
-            if keys:
-                changed = [divmod(i, width) for i, (a, b) in enumerate(zip(pixels, frames[0])) if a != b]
-                top, left = height // 2 - 15, width // 2 - 160
-                assert {y for y, x in changed} == set(range(top, top + 34))
-                assert all(left <= x < left + 320 for y, x in changed)
             frames.append(pixels)
-        assert frames[1] != frames[2]
+        changed = [divmod(i, width) for i, (a, b) in enumerate(zip(*frames, strict=True)) if a != b]
+        top, left = height // 2 - 15, width // 2 - 160
+        assert changed and all(top <= y < top + 34 and left <= x < left + 320 for y, x in changed)
     print('Checked six centered restart and quit overlays at three resolutions.')
 
 

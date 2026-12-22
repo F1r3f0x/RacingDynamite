@@ -137,7 +137,7 @@ def sprite_machine(style, mini=False):
 def oracle(style):
     cpu, write, live = sprite_machine(style)
 
-    def render(w, h, lang, selection, prompt, music, credits):
+    def render(w, h, lang, selection, prompt, music, credits, *, background=None):
         for key, value in [('gameWidth', w), ('gameHeight', h), ('gameMode', 0),
                            ('raceNetworkState', 2), ('TimeTrialActive', 0), ('IsAttractDemoMode', 0),
                            ('PlayerCarChoice', 0), ('ChampionshipCredits', credits),
@@ -146,7 +146,10 @@ def oracle(style):
         write(0x639933, lang)
         write(0x601674, prompt)
         write(6526103, music)
-        cpu.mem_write(FRAME, (bytes(range(256))*((w*h+255)//256))[:w*h])
+        if background is None:
+            background = (bytes(range(256))*((w*h+255)//256))[:w*h]
+        assert len(background) == w*h
+        cpu.mem_write(FRAME, background)
         write(STACK, STOP)
         cpu.reg_write(UC_X86_REG_ESP, STACK)
         cpu.reg_write(UC_X86_REG_FPTAG, 0xffff)
@@ -169,11 +172,18 @@ def main():
         assert frames[:34] == bytes(v for pair in style for v in pair)
         offset = 34
         for case in cases:
-            expected = render(w, h, *case)
+            background = frames[offset:offset+w*h]
+            offset += w*h
+            expected = render(w, h, *case, background=background)
             actual = frames[offset:offset+len(expected)]
             if expected != actual:
                 i = next(i for i, (a, b) in enumerate(zip(actual, expected)) if a != b)
                 raise ValueError((w, h, case, i, divmod(i, 320), expected[i], actual[i]))
+            if case[2]:
+                changed = [divmod(i, w) for i, (before, after) in
+                           enumerate(zip(background, actual[32000:], strict=True)) if before != after]
+                top, left = h // 2 - 15, w // 2 - 160
+                assert changed and all(top <= y < top + 34 and left <= x < left + 320 for y, x in changed)
             offset += len(expected)
         assert offset == len(frames)
         print(f'Matched {len(cases)} pause layers and shaded {w}x{h} frames')

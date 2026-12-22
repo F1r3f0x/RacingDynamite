@@ -782,17 +782,26 @@ network mode, trial state, attract mode and results page.
 [Layout replay](../port/tests/replay_pause_layout.py) compares 1,332 layouts
 against the executable with deterministic font widths across six languages
 and three resolutions. [Pause replay](../port/tests/replay_pause.py) checks
-navigation, credit use and the bounds of both rendered prompts against the
-pre-pause frame.
+navigation, credit use and the region that changes between the two
+prompts on the same paused scene.
 
 [Pause pixels](../port/tests/replay_pause_pixels.py) runs the Windows font,
 sprite, panel and shade routines with the retail font data, credit icon and
-Canada palette lookup. The Linux comparison enters an actual race and seeds
-a repeating backdrop to exercise every destination index. All 108 cases
-compare the complete 320×100 temporary layer and the whole indexed screen,
-including pixels outside the shaded region. The test covers all six
-languages, three resolutions, both prompts and four pause selections. The
-test does not compare the underlying 3D scene or weather palette timing.
+Canada palette lookup. The Linux comparison enters an actual race and
+renders the scene while paused. It checks a new LISA scene pass and no
+physics steps on each paused dispatch, then supplies the rendered
+background to the Windows overlay. All 108 cases compare the complete
+320×100 temporary layer and the whole composited screen, including pixels
+outside the shaded region. The test covers all six languages, three
+resolutions, both prompts and four pause selections.
+
+The local [Windows dispatcher](../decomp/src/game_state.c) redraws the race
+viewport before composing the pause menu. Linux now follows that order
+and keeps the scene's rendering side effects during a pause. The paired
+live retest at countdowns 149.184 and 148.968 still differs at 4,547
+indexed pixels using the same track palette. Full 3D scene and weather
+palette timing remain open.
+[Live paused grid after redraw](../build/live-session/paired-paused-grid-redraw/replay.log)
 
 The [text replay](../port/tests/replay_text.py) compares widths, diagnostics,
 return values and ordered sprite handles and coordinates against both Windows
@@ -1261,7 +1270,7 @@ below separate from whole-function credit.
 | 7 | Wreck vibration and instrument clipping | Partial | race/hud.cpp, port/hud_motion.py | hud_motion compares 336 Windows anchor and seed combinations including independent dial motion, signed zero and pause. hud_pixels compares complete instrument overlays during seeded single-player and split-screen shake with pause and network flags. Compare live wreck sequences and full scene composition. |
 | 7 | Pursue progress bar and elimination flashes | Partial | race/camera.cpp, hud.cpp, particles.cpp, timing.cpp | progress compares 234 rendered strips using Windows sprite descriptors, draw calls and timer steps. It covers both player slots, all 25 sprites and three resolution modes. elimination checks trail emissions and a Canada race. Compare complete HUD frames during wrecks and finishes. |
 | 7 | Pause and retry controls | Partial | race/pause.cpp | results compares 2,688 Windows keyboard cases. race_joystick compares 2,116 polls and checks the live credit debit, retry countdown and fade. The live retry can still be changed to Quit before the fade. Compare physical controllers and independent full sessions. |
-| 7 | Localized pause, HUD and results | Partial | race/pause.cpp, hud.cpp, results.cpp | pause_pixels verifies pause and both prompts on a seeded background. Compare full HUD and results text, palettes and live timing. |
+| 7 | Localized pause, HUD and results | Partial | race/pause.cpp, hud.cpp, results.cpp | pause_pixels verifies pause and both prompts on the same redrawn scene background. Compare full HUD and results text, palettes and live timing. |
 | 7 | Human driving, AI, collision and recovery | Partial | race/driving.cpp, ai.cpp, collisions.cpp | driving, ai, walls, pairs, recovery. Compare complete race trajectories |
 | 7 | Championship, Single Race, Pursue and Time Trial | Partial | race/results.cpp, replay.cpp | full_races, elimination, awards, rival. Compare local solo and split sessions through results and retries |
 | 7 | Animated obstacles and reflected motion | Partial | race/checkpoints.cpp | checkpoints checks 1,188 marker emissions over two cycles and the disabled setting. obstacles compares 12,994 ticks at Windows startup precision with Linux terrain samples and controlled axle motion. It checks yaw rate, impact, flight, bounce and settling. It includes three headings, separation, the height cutoff, wrecked, submerged and rolling cars, retained impulse and random state. Compare live axle history, sound and terrain queries independently. |

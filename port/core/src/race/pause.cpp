@@ -340,8 +340,12 @@ bool Engine::process_pause() {
         }
         return true;
     }
-    if (w.raster.display_dirty && !render_race_frame()) return false;
-    if (p.backdrop.empty()) p.backdrop = ctx_.primary_surface.pixels;
+    // The local dispatcher renders a fresh viewport before composing the
+    // pause menu. Network pauses use the already running race viewport.
+    const bool local = network != 3 && network != 4;
+    const bool redraw = local || w.raster.display_dirty;
+    if (redraw && !render_race_frame()) return false;
+    if (redraw || p.backdrop.empty()) p.backdrop = ctx_.primary_surface.pixels;
     if (draw_pause()) return true;
     w.load_error = "pause overlay";
     return false;

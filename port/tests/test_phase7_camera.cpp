@@ -1219,13 +1219,17 @@ int main(int argc, char** argv) {
         w.settings.game_mode = 0;
         w.settings.multiplayer_mode = 2;
         ctx.platform.race_paused = 1;
-        w.pause.backdrop.resize(frame.pixels.size());
-        for (std::size_t i = 0; i < w.pause.backdrop.size(); ++i) w.pause.backdrop[i] = u8(i);
+        ctx.lisa.textures.touch_iteration = 10;
         while (std::cin >> w.settings.language_id >> w.pause.selection >> w.pause.prompt >>
                w.settings.cd_track_mode >> ctx.game.championship_credits) {
             ctx.cd.race_track = 7;
+            const auto passes = ctx.lisa.textures.touch_iteration;
+            const auto steps = w.timing.physics_steps;
             clock.advance();
             check(game.tick() && ctx.platform.race_paused);
+            check(w.timing.physics_steps == steps);
+            check(ctx.lisa.textures.touch_iteration == passes + 1);
+            std::cout.write(reinterpret_cast<const char*>(w.pause.backdrop.data()), w.pause.backdrop.size());
             std::cout.write(reinterpret_cast<const char*>(w.pause.scratch.data() + 0x25800), 32000);
             std::cout.write(reinterpret_cast<const char*>(frame.pixels.data()), frame.pixels.size());
         }
