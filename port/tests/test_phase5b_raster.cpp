@@ -210,7 +210,23 @@ void raster_bounds() {
 } // namespace
 
 int main(int argc, char** argv) {
-    if (argc == 2 && std::string_view(argv[1]) == "--points") {
+    if (argc == 2 && std::string_view(argv[1]) == "--emit") {
+        u32 header, xyz[6], payload[3], shade;
+        i16 material;
+        while (std::cin >> header >> material >> shade) {
+            for (auto& word : xyz) CHECK(std::cin >> word);
+            for (auto& word : payload) CHECK(std::cin >> word);
+            u32 packet[10];
+            std::ranges::fill(packet, 0xababababu);
+            i32 bucket = -1;
+            int bytes = rd_emit_primitive(header, material, xyz, payload, shade, packet, &bucket);
+            std::cout << bytes << ' ' << bucket;
+            for (auto word : packet) std::cout << ' ' << word;
+            std::cout << '\n';
+        }
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--primitives") {
         LisaSystem system;
         CHECK(system.init_rasterizer_bridge(320, 200));
         std::vector<u8> table(65536), shade(65536), frame(64000);
@@ -226,7 +242,9 @@ int main(int argc, char** argv) {
             std::vector<LisaRasterCommand> packets(count);
             for (auto& p : packets) {
                 CHECK(std::cin >> p.opcode >> p.vertices[0].x >> p.vertices[0].y >> p.payload >> p.shading_word);
-                if (p.opcode == 2) p.lookup = LisaLookup::active_shade;
+                if (p.opcode >= 11)
+                    CHECK(std::cin >> p.vertices[1].x >> p.vertices[1].y >> p.line_attributes[0] >> p.line_attributes[1]);
+                if (p.opcode == 2 || p.opcode == 13) p.lookup = LisaLookup::active_shade;
             }
             CHECK(system.execute_raster_commands(ctx, packets));
             std::cout.write(reinterpret_cast<const char*>(frame.data()), frame.size());

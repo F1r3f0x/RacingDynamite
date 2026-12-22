@@ -25,77 +25,6 @@ struct Endpoint {
     u32 shade;
 };
 
-// Clip one end and its shade together. The inclusive length and the signed
-// high half of a doubled delta reproduce Lisa_ClipRatio31 and Lisa_MulHi32.
-void trim(Endpoint& a, Endpoint& b, bool first, bool horizontal, i32 bound) {
-    auto& start = horizontal ? a.x : a.y;
-    auto& end = horizontal ? b.x : b.y;
-    auto& other0 = horizontal ? a.y : a.x;
-    auto& other1 = horizontal ? b.y : b.x;
-    const u32 denom = std::abs(end - start) + 1;
-    const u32 numer = std::abs((first ? end : start) - bound) + 1;
-    const i64 ratio = numer < denom ? (u64(numer) << 31) / denom : 0;
-    auto interpolate = [&](u32 lo, u32 hi) {
-        const u32 delta = u32((i64(i32((hi - lo) << 1)) * ratio) >> 32);
-        return first ? hi - delta : lo + delta;
-    };
-    (first ? other0 : other1) = i32(interpolate(other0, other1));
-    (first ? a.shade : b.shade) = interpolate(a.shade, b.shade);
-    (first ? start : end) = bound;
-}
-
-bool clip_line(Endpoint& a, Endpoint& b, LisaViewport clip) {
-    if (a.x > b.x) std::swap(a, b);
-    if (b.x < clip.left || a.x > clip.right) return false;
-    if (a.x < clip.left) trim(a, b, true, true, clip.left);
-    if (b.x > clip.right) trim(a, b, false, true, clip.right);
-    const bool descending = a.y > b.y;
-    const auto& low = descending ? b : a;
-    const auto& high = descending ? a : b;
-    if (low.y > clip.bottom || high.y < clip.top) return false;
-    if (high.y > clip.bottom) trim(a, b, descending, false, clip.bottom);
-    if (low.y < clip.top) trim(a, b, !descending, false, clip.top);
-    return true;
-}
-
-void draw_line(const LisaRasterTables& tables, const LisaRasterContext& ctx, const LisaRasterCommand& cmd,
-               std::span<const u8> page) {
-    auto endpoint = [&](int i) {
-        const auto& v = cmd.vertices[i];
-        return Endpoint{v.x >> 8, v.y >> 8, cmd.line_attributes[i]};
-    };
-    auto a = endpoint(0), b = endpoint(1);
-    if (!clip_line(a, b, ctx.clip)) return;
-    const i32 dx = b.x - a.x + 1, dy = std::abs(b.y - a.y) + 1;
-    const i32 major = std::max(dx, dy), minor = std::min(dx, dy);
-    const i32 vertical = b.y < a.y ? -tables.width : tables.width;
-    const i32 major_step = dx > dy ? 1 : vertical, minor_step = dx > dy ? vertical : 1;
-    const i32 run = major / minor;
-    const u32 fraction = (u32(major % minor) << 16) / minor;
-    const u16 shade_step = u16(i32(b.shade - a.shade) / major);
-    u16 shade = u16(a.shade);
-    i32 offset = tables.rows[a.y] + a.x;
-    const u32 color = (cmd.payload & 255) << 8;
-    u32 error = 0x7fff;
-    for (int row = 0; row < minor; ++row) {
-        error += fraction;
-        const int length = run + int(error >> 16);
-        error &= 65535;
-        for (int i = 0; i < length; ++i) {
-            auto& pixel = ctx.framebuffer[offset];
-            if (cmd.opcode == 13)
-                pixel = page[(shade & 0xff00) | pixel];
-            else if (cmd.opcode == 12)
-                pixel = page[color | (shade >> 8)];
-            else
-                pixel = page[color | u8(cmd.shading_word >> 8)];
-            shade = u16(shade + shade_step);
-            offset += major_step;
-        }
-        offset += minor_step;
-    }
-}
-
 struct Edge {
     u32 start, step;
     u32 shade = 0, shade_step = 0;
@@ -309,7 +238,14 @@ bool LisaSystem::draw_packet(const LisaRasterContext& ctx, const LisaRasterComma
     }
     case 11:
     case 12:
-    case 13: draw_line(raster_, ctx, cmd, page); return true;
+    case 13: {
+        const auto& b = cmd.vertices[1];
+        RdLineTarget target{ctx.framebuffer.data(), page.data(), raster_.rows.data(), raster_.width,
+                            ctx.clip.left, ctx.clip.top, ctx.clip.right, ctx.clip.bottom};
+        rd_raster_line(&target, cmd.opcode, v.x, v.y, b.x, b.y, cmd.payload, cmd.shading_word,
+                       cmd.line_attributes.data());
+        return true;
+    }
     case 15:
     case 16: draw_color_triangle(raster_, ctx, cmd, page); return true;
     case 19: draw_lookup_triangle(raster_, ctx, cmd, page); return true;

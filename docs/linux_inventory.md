@@ -721,6 +721,22 @@ For the other 512 it stops at triangle submission because the inputs exceed
 the rasterizer's normal coordinate range. The composited triangle routine
 remains partial.
 
+The same replay compares the five Windows point and line emitters on
+1,600 inputs. It checks rejection at the depth thresholds, packet length
+and contents, material bias at 100 and saturation at bucket 5,999.
+The Linux scene reader supplies validated vertices in polygon order.
+Linux owns the draw list and uses a shade table identifier in place of
+a 32-bit address. The comparison covers valid bucket indices. Windows
+writes below the array on an unbiased negative bucket while Linux
+retains its lower bound of zero.
+
+The three line handlers reuse the C clipping, interpolation and drawing
+loops. The replay compares all pixels in 384 Windows frames containing
+14,976 flat, shaded and lookup lines. Cases include reversed endpoints,
+one-pixel clips, overlapping lines and both horizontal and vertical edges.
+Lookup pages are resolved before the draw. The comparison uses 16-bit
+shade values and excludes aliasing between the frame and the lookup page.
+
 The version banner, memory touch and two zero stubs have
 no identified gameplay effect.
 

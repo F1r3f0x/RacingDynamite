@@ -4,11 +4,25 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+// Input vertices are in polygon order. Return the emitted byte count or
+// zero when culled. The caller owns the draw list and texture bindings.
+int rd_emit_primitive(uint32_t header, int16_t material, const uint32_t xyz[6],
+                      const uint32_t payload[3], uint32_t shade_page,
+                      uint32_t packet[10], int32_t *bucket);
 typedef struct {
     uint32_t x, y, u, v;
 } RdQuadCorner;
 void rd_quad_triangles(int32_t x, int32_t y, int32_t ox, int32_t oy, const int32_t uv[4],
                        int32_t ux, int32_t uy, int32_t vx, int32_t vy, RdQuadCorner corners[6]);
+typedef struct {
+    uint8_t *frame;
+    const uint8_t *page;
+    const int32_t *rows;
+    int32_t width, left, top, right, bottom;
+} RdLineTarget;
+void rd_raster_line(const RdLineTarget *target, uint32_t opcode,
+                    int32_t x0, int32_t y0, int32_t x1, int32_t y1,
+                    uint32_t color, uint32_t shading, const uint32_t attributes[2]);
 void rd_raster_point(uint8_t *frame, const uint8_t *page, const int32_t *rows,
                      int32_t left, int32_t top, int32_t right, int32_t bottom,
                      int32_t x, int32_t y, uint32_t color, uint32_t shade, int lookup);

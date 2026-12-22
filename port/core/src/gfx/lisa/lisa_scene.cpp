@@ -1,4 +1,5 @@
 #include "lisa_numeric.hpp"
+#include <rd/core/gfx/lisa/lisa_packets.h>
 #include <rd/core/gfx/lisa/lisa_grid.hpp>
 
 #include <algorithm>
@@ -59,14 +60,27 @@ bool LisaSystem::emit_primitive(LisaRasterCommand t, u32 header, i16 material, B
     switch (opcode) {
     case 1:
     case 2:
-        if (!reader.read_u32_le(t.payload)) return false;
-        if (a.depth <= 200) return true;
-        if (opcode == 2) {
-            t.opcode = 2;
-            t.lookup = LisaLookup::active_shade;
-        }
-        depth = i32(u32(a.depth) * 3) >> 4;
-        break;
+    case 11:
+    case 12:
+    case 13: {
+        u32 payload[3]{}, packet[10]{};
+        const int count = opcode == 13 ? 3 : 1;
+        for (int i = 0; i < count; ++i)
+            if (!reader.read_u32_le(payload[i])) return false;
+        const u32 xyz[] = {u32(a.x), u32(a.y), u32(a.depth), u32(b.x), u32(b.y), u32(b.depth)};
+        if (!rd_emit_primitive(header, material, xyz, payload, u32(LisaLookup::active_shade), packet, &depth))
+            return true;
+        t.opcode = packet[0];
+        t.payload = opcode == 1 ? packet[4] : opcode == 2 ? packet[3] : packet[7];
+        if (opcode == 2) t.lookup = LisaLookup(packet[4]);
+        if (opcode == 13) t.lookup = LisaLookup::active_shade;
+        t.shading_word = opcode == 1 ? packet[5] : packet[8];
+        t.line_attributes = {packet[8], packet[9]};
+        // The C emitter already applied the material bias and upper limit.
+        t.bucket = std::max(0, depth);
+        raster_packet_storage.push_back(t);
+        return true;
+    }
     case 7:
     case 8: {
         for (int i = 0; i < 4; ++i)
@@ -94,18 +108,6 @@ bool LisaSystem::emit_primitive(LisaRasterCommand t, u32 header, i16 material, B
         depth = lisa::trunc_word(a.depth * 2.8) >> 4;
         break;
     }
-    case 11:
-    case 12:
-    case 13:
-        if (opcode == 13) {
-            t.lookup = LisaLookup::active_shade;
-            for (auto& attr : t.line_attributes)
-                if (!reader.read_u32_le(attr)) return false;
-        }
-        if (!reader.read_u32_le(t.payload)) return false;
-        if (i32(u32(a.depth) + b.depth) <= 400) return true;
-        depth = i32(u32(a.depth) + u32(b.depth) * 2) >> 4;
-        break;
     case 15:
     case 16:
     case 20: {
