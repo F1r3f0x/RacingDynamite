@@ -22,20 +22,76 @@ static BOOL CALLBACK find_game(HWND h, LPARAM unused)
     return TRUE;
 }
 
+static int read_game(HANDLE process, DWORD address, void *buffer, DWORD size)
+{
+    DWORD copied;
+    return ReadProcessMemory(process, (const void *)address, buffer, size, &copied)
+        && copied == size;
+}
+
+static double car_double(const unsigned char *car, int offset)
+{
+    double value;
+    memcpy(&value, car + offset, sizeof(value));
+    return value;
+}
+
+static LONG car_word(const unsigned char *car, int offset)
+{
+    LONG value;
+    memcpy(&value, car + offset, sizeof(value));
+    return value;
+}
+
+static void sample_race(FILE *trace, HANDLE process, const DWORD *state, const DWORD *addresses)
+{
+    unsigned char cars[8][0x368];
+    DWORD base, track;
+    double countdown, seconds;
+    unsigned i, count = state[6];
+    if (!trace || !state[4] || state[5] || count < 1 || count > 8) return;
+    if (!read_game(process, addresses[0], &base, sizeof(base)) || !base ||
+        !read_game(process, addresses[1], &countdown, sizeof(countdown)) ||
+        !read_game(process, addresses[2], &seconds, sizeof(seconds)) ||
+        !read_game(process, addresses[3], &track, sizeof(track)))
+        return;
+    for (i = 0; i < count; ++i)
+        if (!read_game(process, base + i * 0x484c, cars[i], sizeof(cars[i]))) return;
+
+    fprintf(trace, "{\"time\":%lu,\"countdown\":%.17g,\"seconds\":%.17g,\"track\":%lu,\"racers\":[",
+            state[7], countdown, seconds, track);
+    for (i = 0; i < count; ++i) {
+        const unsigned char *car = cars[i];
+        fprintf(trace, "%s{\"pos\":[%.17g,%.17g,%.17g],\"vel\":[%.17g,%.17g,%.17g],"
+                       "\"yaw\":%.17g,\"gear\":%ld,\"rpm\":%.17g,\"section\":%ld}",
+                i ? "," : "", car_double(car, 0), car_double(car, 8), car_double(car, 16),
+                car_double(car, 24), car_double(car, 32), car_double(car, 40),
+                car_double(car, 0xf8), car_word(car, 0x27c), car_double(car, 0x288),
+                car_word(car, 0x364));
+    }
+    fputs("]}\n", trace);
+    fflush(trace);
+}
+
 int main(int argc, char **argv)
 {
     STARTUPINFOA startup;
     PROCESS_INFORMATION process;
     DWORD start, now, elapsed, limit, exit_code, count, reply;
-    DWORD addresses[8], values[8], previous[8];
+    DWORD addresses[8], race_addresses[4], values[8], previous[8];
     int i, ready, last_ready = -1;
     char command[] = "IGN_WIN.EXE";
-    FILE *trace;
-    if (argc != 10) return 10;
+    FILE *trace, *race_trace = NULL;
+    if (argc != 10 && argc != 14) return 10;
     limit = strtoul(argv[1], NULL, 10) * 1000;
     for (i = 0; i < 8; ++i) addresses[i] = strtoul(argv[i+2], NULL, 16);
     trace = fopen("states.txt", "w");
     if (!trace) return 11;
+    if (argc == 14) {
+        for (i = 0; i < 4; ++i) race_addresses[i] = strtoul(argv[i+10], NULL, 16);
+        race_trace = fopen("race-samples.ndjson", "w");
+        if (!race_trace) return 11;
+    }
     memset(&startup, 0, sizeof(startup));
     startup.cb = sizeof(startup);
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX);
@@ -57,6 +113,7 @@ int main(int argc, char **argv)
             if (WaitForSingleObject(process.hProcess, 3000) == WAIT_TIMEOUT)
                 TerminateProcess(process.hProcess, 124);
             WaitForSingleObject(process.hProcess, 3000);
+            if (race_trace) fclose(race_trace);
             CloseHandle(process.hProcess);
             return 0;
         }
@@ -75,6 +132,7 @@ int main(int argc, char **argv)
             for (i = 0; i < 8; ++i) fprintf(trace, " %lu", values[i]);
             fprintf(trace, "\n");
             fflush(trace);
+            if (ready) sample_race(race_trace, process.hProcess, values, race_addresses);
             memcpy(previous, values, sizeof(values));
             last_ready = ready;
         }

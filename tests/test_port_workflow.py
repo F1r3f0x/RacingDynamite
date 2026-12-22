@@ -161,6 +161,19 @@ class GameplayTests(unittest.TestCase):
                 self.assertEqual([call.args[1] for call in tap.call_args_list],
                                  ['Escape', 'Down', 'Down', 'Return', 'y'])
 
+    def test_start_acceleration_uses_the_frame_clock_across_the_race_clock_reset(self):
+        from port_smoke import start_acceleration
+
+        grid = dict(time=100, seconds=.1, countdown=4)
+        first_green = dict(time=5550, seconds=5.56, countdown=-1)
+        after_reset = dict(time=5590, seconds=.04, countdown=-1)
+        end = dict(time=7260, seconds=1.71, countdown=-1)
+        sample = iter((grid, first_green, after_reset, end)).__next__
+        with patch('port_smoke.held_key') as hold, patch('port_smoke.time.sleep'):
+            self.assertEqual(start_acceleration(':fixture', sample),
+                             dict(grid=grid, green=first_green, end=end))
+        hold.assert_called_once_with(':fixture', 'Up')
+
     def test_no_credit_for_early_clean_exit_or_stalled_window(self):
         self.assertFalse(evaluate(['sample 100 1 1 0 1 0 0 0 0 5', 'exit 110 0'])[0])
         self.assertFalse(evaluate(['sample 40 0 1 0 1 0 0 0 0 1', 'sample 90 0 1 0 1 0 0 0 0 2',

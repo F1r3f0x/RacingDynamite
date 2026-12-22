@@ -39,6 +39,23 @@ as completing a race. The runner keeps the input trace and the game's
 required by [race sound initialization](../decomp/src/race_sound_init.c).
 Only the disc autorun instruction file is excluded among the INF files.
 
+Use `--drive-start --through return` to hold Up from the countdown for
+1.7 seconds after the first observed green frame. This implies
+`--start-race` and adds `race-samples.ndjson` with the race clock and six
+racers' positions, velocities, gears, RPM, headings and track sections.
+Use the Windows report directory in the SDL replay to perform the same
+input sequence and measure the opening positions on the race clock.
+
+```sh
+python ../run-build-scratch.py --private-wine -- uv run --frozen python tools/port_smoke.py --disc "$disc" --cd-cue ../instaladores/IGNITION.CUE --original --through return --drive-start --seconds 36
+python ../run-build-scratch.py -- uv run --frozen python port/tests/replay_sdl.py --windows-smoke "$report_dir" --trajectory-out "$native_samples"
+```
+
+The Windows observer reads a running process across several reads. The
+SDL replay takes a single-frame snapshot. The comparison interpolates the
+positions and velocities between observations. Use these measurements to
+locate divergence for frame-level investigation.
+
 Start with the reference and repeat the same scenario on the qualified
 build. Choose the same track, vehicle and race type on each run. Use a
 single-player race and steer through the finish. After the results, return

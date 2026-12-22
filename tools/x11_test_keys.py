@@ -40,7 +40,8 @@ def clear_num_lock(screen):
         x11.XSync(connection, 0)
 
 
-def tap_key(screen, key, duration=0.16):
+@contextmanager
+def held_key(screen, key):
     xtest = c.CDLL('libXtst.so.6')
     xtest.XTestFakeKeyEvent.argtypes = [c.c_void_p, c.c_uint, c.c_int, c.c_ulong]
     xtest.XTestFakeKeyEvent.restype = c.c_int
@@ -59,6 +60,11 @@ def tap_key(screen, key, duration=0.16):
 
         send(True)
         try:
-            time.sleep(duration)
+            yield
         finally:
             send(False)
+
+
+def tap_key(screen, key, duration=0.16):
+    with held_key(screen, key):
+        time.sleep(duration)

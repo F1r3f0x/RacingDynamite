@@ -1311,6 +1311,21 @@ skipped intro. Full-race trajectories and captured audio remain open.
 [Windows literal route](../build/game-smoke/cf701741b557cf35945f7ce63a0abd8cc4d93ea7/380aacc7ae3c4af79ec3ab35d75fdcd4/result.json)
 [SDL literal route](../build/live-session/native-literal-route/replay-verified.log)
 
+The first paired live drive held Up from the countdown to 1.7 seconds
+after the first observed green on each build. The six-car starting grid
+position offsets at the sample nearest countdown 150 were 3.29–3.39 world
+units. After green, the player position separations at 0.1, 0.5, 1.0 and
+1.5 seconds were 0.85, 9.24, 15.72 and 14.28 world units. Both samples
+show the player in second gear and track section 2 at 1.5 seconds. Both
+sessions wrote the same 1,431 settings bytes and returned through Pause
+and Quit. The Windows observer and SDL snapshot have different sampling
+cadences. The position comparisons interpolate on the race clock, so
+the first simulation frame that diverges remains open.
+[Windows drive report](../build/game-smoke/68f5d6673dfb29277ad50ca91dab9a3ddad64c32/0b87ede03c844baf8c763650032f2aca/result.json)
+[Windows race samples](../build/game-smoke/68f5d6673dfb29277ad50ca91dab9a3ddad64c32/0b87ede03c844baf8c763650032f2aca/race-samples.ndjson)
+[SDL comparison log](../build/live-session/matched-acceleration/replay.log)
+[SDL race samples](../build/live-session/matched-acceleration/sdl.ndjson)
+
 ## Surface, sprite and resource paths
 
 Menu and loading frames pass through the first type-1 buffer before

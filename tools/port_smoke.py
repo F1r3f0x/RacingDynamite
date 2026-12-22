@@ -19,13 +19,15 @@ from port_evidence import artifact, find_receipt, read_receipt, verify_artifacts
 from port_records import ROOT
 from port_status import status
 from windows_assets import IgnitionDisc, relative_asset
-from x11_test_keys import clear_num_lock, tap_key
+from x11_test_keys import clear_num_lock, held_key, tap_key
 
 # Order matches the observer's eight DWORD columns. See platform.c and game_state.c.
 ORIGINAL = dict(g_nativeStage=0x493734, g_gameMainState=0x639394,
                 g_gameMenuState=0x563C3C, g_gameRaceLoadStage=0x553290,
                 g_gameInRace=0x525E5C, g_IsAttractDemoMode=0x5DAFF0,
                 g_NumRacers=0x6192F0, g_nativeLastFrameTime=0x49373C)
+RACE_SAMPLES = dict(g_pGameRacerStates=0x5daffc, g_RaceTimer_P2=0x552e48,
+                    g_raceTime=0x553090, g_CurrentTrackIndex=0x552fc4)
 STEPS = ('startup', 'menu', 'load', 'race', 'return')
 DISC_SHA256 = 'c807b05a06b8e0ec2b4efc72e07d98e31db62b79d60c51e186b968bb8d3fc179'
 
@@ -157,9 +159,57 @@ def select_defaults(process, trace, log, env):
                 next_press = now + 1.8
 
 
-def quit_race(process, trace, log, env):
+
+START_DRIVE_MS = 1700
+
+
+def read_race_sample(path):
+    if not path.is_file():
+        return None
+    with path.open('rb') as stream:
+        stream.seek(max(0, path.stat().st_size - 8192))
+        lines = stream.read().split(b'\n')
+    # A sample can still be in flight when the reader reaches its end.
+    return json.loads(lines[-2]) if len(lines) >= 2 and lines[-2].startswith(b'{') else None
+
+
+def start_acceleration(screen, sample, record=None):
+    """Hold Up during the countdown through a measured interval after green."""
+    deadline = time.monotonic() + 12
+    while time.monotonic() < deadline:
+        grid = sample()
+        if grid and 0 < grid['countdown'] < 200:
+            if record is not None:
+                record(grid)
+            break
+        time.sleep(.03)
+    else:
+        raise RuntimeError('The race did not publish a grid sample before green')
+
+    green = None
+    previous = grid['time']
+    with held_key(screen, 'Up'):
+        while time.monotonic() < deadline:
+            row = sample()
+            if row and row['time'] != previous:
+                previous = row['time']
+                if record is not None:
+                    record(row)
+                if row['countdown'] < 0:
+                    if green is None:
+                        green = row
+                    # g_raceTime resets just after the first green frame.
+                    # The frame timestamp still advances across the reset.
+                    elapsed = (row['time'] - green['time']) & 0xffffffff
+                    if elapsed >= START_DRIVE_MS:
+                        return dict(grid=grid, green=green, end=row)
+            time.sleep(.03)
+    raise RuntimeError('The race did not finish the acceleration interval')
+
+
+def quit_race(process, trace, log, env, delay=6):
     """Exercise the English pause/quit path only while the test race is active."""
-    time.sleep(6)
+    time.sleep(delay)
     with log.open('a') as stream:
         for key in ('Escape', 'Down', 'Down', 'Return', 'y'):
             if process.poll() is not None or not trace.is_file():
@@ -296,8 +346,12 @@ def observe(out, game, addresses, args, screen, report=None):
                         if settings.name.casefold() == 'ign_win.btz' and settings.is_file():
                             shutil.copyfile(settings, out/'race-settings.btz')
                             break
+                    if args.drive_start:
+                        drive = start_acceleration(screen, lambda: read_race_sample(game/'race-samples.ndjson'))
+                        if report is not None:
+                            report['drive_start'] = drive
                     if args.through == 'return':
-                        quit_race(process, game/'states.txt', out/'inputs.log', env)
+                        quit_race(process, game/'states.txt', out/'inputs.log', env, delay=0 if args.drive_start else 6)
                 if process.wait(timeout=seconds+60):
                     raise subprocess.CalledProcessError(process.returncode, command)
             finally:
@@ -313,8 +367,9 @@ def observe(out, game, addresses, args, screen, report=None):
         for log in game.glob('*'):
             if log.name.lower() == 'default.fil':
                 shutil.copyfile(log, out/'Default.fil')
-        if (game/'states.txt').exists():
-            shutil.copyfile(game/'states.txt', out/'states.txt')
+        for filename in ('states.txt', 'race-samples.ndjson'):
+            if (game/filename).is_file():
+                shutil.copyfile(game/filename, out/filename)
 
 
 def main():
@@ -329,9 +384,11 @@ def main():
                      default='xwayland' if os.environ.get('WAYLAND_DISPLAY') else 'wine')
     cli.add_argument('--start-race', action='store_true',
                      help='Drive the default menus with literal keys on nested Xwayland')
+    cli.add_argument('--drive-start', action='store_true', help='Hold Up through the start and record the opening trajectory')
     cli.add_argument('--summary-json', type=Path,
                      help='Optional path to write a compact milestone summary JSON')
     args = cli.parse_args()
+    args.start_race |= args.drive_start
     if args.start_race and (args.display != 'xwayland' or args.through not in ('load', 'race', 'return')):
         cli.error('--start-race requires --through load, race or return and nested Xwayland')
     if args.trace_display and args.seconds > 30:
@@ -347,7 +404,8 @@ def main():
         cli.error('Finish requires a human gameplay and audio observation in a terminal')
     original = Path(os.environ.get('IGNITION_ORIGINAL', ROOT/'Ignition/Ignition/IGN_WIN.EXE'))
     disc = IgnitionDisc(args.disc, target=original)
-    image, addresses = original, ORIGINAL
+    observed = ORIGINAL | RACE_SAMPLES if args.drive_start else ORIGINAL
+    image, addresses = original, observed
     tree = subprocess.check_output(['git', 'rev-parse', 'HEAD^{tree}'], cwd=ROOT, text=True).strip()
     if not args.original:
         from vendor_runtime import game_map
@@ -359,7 +417,7 @@ def main():
         link = json.loads(Path(receipt['production_link']).read_bytes())
         image = artifact(receipt, link['image'])
         symbols = game_map(image.with_name('link.map').read_text())
-        addresses = {name: symbols['_'+name]['address'] for name in ORIGINAL}
+        addresses = {name: symbols['_'+name]['address'] for name in observed}
     out = ROOT/'build/game-smoke'/tree/uuid.uuid4().hex
     out.mkdir(parents=True)
     print('Gameplay report directory', out, flush=True)
