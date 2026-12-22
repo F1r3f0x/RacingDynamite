@@ -1,6 +1,8 @@
 #include <rd/core/formats/menu_3d_formats.hpp>
 
 #include <cstring>
+#include <memory>
+#include <rd/core/gfx/resource_c.h>
 #include <rd/core/foundation/chunk_reader.hpp>
 #include <sstream>
 
@@ -77,59 +79,54 @@ bool parse_text_mesh(std::string_view text, f32 coord_scale, ImportedMesh& out) 
 bool parse_legacy_binary_mesh_f3(std::span<const u8> data, std::vector<ImportedMesh>& out) {
     out.clear();
     BinaryReader br(data);
-    while (br.remaining() >= 4u) {
-        i32 vcount = 0;
-        if (!br.read_i32_le(vcount)) break;
-        if (vcount < 0 || vcount >= 50000) return true;
+    i32 instances;
+    if (!br.read_i32_le(instances) || instances < 0) return false;
+    for (i32 n = 0; n < instances; ++n) {
+        i32 vertices, faces;
+        if (!br.read_i32_le(vertices) || !br.read_i32_le(faces)) return false;
+        if (vertices >= 50000) return true; // Windows keeps earlier instances.
+        if (vertices < 0 || faces < 0 || std::size_t(vertices) > br.remaining() / 20 ||
+            std::size_t(faces) > (br.remaining() - std::size_t(vertices) * 20) / 13) return false;
+
+        RdPrimitive primitive{};
+        if (!rd_mesh_template(&primitive, vertices, faces)) return false;
+        std::unique_ptr<RdPrimitive, decltype(&rd_primitive_free_owned)> owner(&primitive, rd_primitive_free_owned);
+        auto* params = static_cast<RdMeshParameters*>(primitive.parameters);
+        auto* points = static_cast<const float*>(params->storage4);
+        auto* corners = static_cast<const float*>(params->storage20);
+        auto* triangles = static_cast<const u32*>(params->storage16);
+        std::vector<i32> uv(std::size_t(vertices) * 2);
         ImportedMesh mesh{};
-        mesh.vertices.resize(static_cast<std::size_t>(vcount));
-        for (auto& v : mesh.vertices) {
-            i32 x = 0, y = 0, z = 0;
-            f32 u = 0.0f, vv = 0.0f;
-            if (!br.read_i32_le(x) || !br.read_i32_le(y) || !br.read_i32_le(z) ||
-                !br.read_f32_le(u) || !br.read_f32_le(vv)) {
-                return false;
-            }
-            // Asymmetric UV scaling from RVA 0x62110.
-            const i32 ui = static_cast<i32>(u * 65535.0f);
-            const i32 vi = static_cast<i32>((1.0f - vv) * 65535.0f);
-            v.x = static_cast<f32>(x);
-            v.y = static_cast<f32>(y);
-            v.z = static_cast<f32>(z);
-            v.u = static_cast<f32>(ui) * (1.0f / 65536.0f);
-            v.v = static_cast<f32>(vi) * (1.0f / 65536.0f);
+        mesh.vertices.reserve(vertices);
+        for (i32 i = 0; i < vertices; ++i) {
+            i32 xyz[3];
+            float texture[2];
+            if (!br.read_i32_le(xyz[0]) || !br.read_i32_le(xyz[1]) || !br.read_i32_le(xyz[2]) ||
+                !br.read_f32_le(texture[0]) || !br.read_f32_le(texture[1]) ||
+                !rd_mesh_vertex(params, i, xyz, texture, uv.data())) return false;
+            mesh.vertices.push_back({points[3*i], points[3*i+1], points[3*i+2],
+                                     uv[2*i] / 65536.f, uv[2*i+1] / 65536.f});
         }
-        i32 fcount = 0;
-        if (br.remaining() >= 4u && br.read_i32_le(fcount) && fcount >= 0 && fcount < 50000) {
-            for (i32 fi = 0; fi < fcount; ++fi) {
-                ImportedFace face{};
-                if (!br.read_u32_le(face.i0) || !br.read_u32_le(face.i1) || !br.read_u32_le(face.i2)) {
-                    break;
-                }
-                std::string mat;
-                u8 ch = 0;
-                while (br.read_u8(ch) && ch != 0) {
-                    mat.push_back(static_cast<char>(ch));
-                }
-                face.material = std::move(mat);
-                if (face.i0 < mesh.vertices.size()) {
-                    face.u0 = mesh.vertices[face.i0].u;
-                    face.v0 = mesh.vertices[face.i0].v;
-                }
-                if (face.i1 < mesh.vertices.size()) {
-                    face.u1 = mesh.vertices[face.i1].u;
-                    face.v1 = mesh.vertices[face.i1].v;
-                }
-                if (face.i2 < mesh.vertices.size()) {
-                    face.u2 = mesh.vertices[face.i2].u;
-                    face.v2 = mesh.vertices[face.i2].v;
-                }
-                mesh.faces.push_back(std::move(face));
+        mesh.faces.reserve(faces);
+        for (i32 i = 0; i < faces; ++i) {
+            u32 indices[3];
+            for (auto& index : indices)
+                if (!br.read_u32_le(index) || index >= u32(vertices)) return false;
+            rd_mesh_face(params, i, indices, uv.data());
+            const auto* f = triangles + 4*i;
+            const auto* t = corners + 6*i;
+            ImportedFace face{f[1], f[2], f[3], t[0], t[1], t[2], t[3], t[4], t[5], {}};
+            for (;;) {
+                u8 ch;
+                if (!br.read_u8(ch)) return false;
+                if (!ch) break;
+                face.material.push_back(char(ch));
             }
+            mesh.faces.push_back(std::move(face));
         }
         out.push_back(std::move(mesh));
     }
-    return !out.empty();
+    return true;
 }
 
 namespace {

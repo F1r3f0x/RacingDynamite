@@ -4,6 +4,7 @@
 #include <bit>
 #include <cassert>
 #include <cmath>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
@@ -11,6 +12,7 @@
 #include <iterator>
 #include <limits>
 #include <rd/core/context.hpp>
+#include <rd/core/gfx/resource_c.h>
 #include <rd/core/formats/audio_formats.hpp>
 #include <rd/core/formats/cdp_video.hpp>
 #include <rd/core/formats/fonts.hpp>
@@ -219,15 +221,20 @@ void test_synthetic_formats() {
     assert(tm.vertices.size() == 3 && tm.vertices[1].x == 2.0f && tm.faces.size() == 1);
 
     // Format 3 legacy binary mesh (1 vertex, 0 faces).
-    std::vector<rd::u8> f3(28, 0);
+    std::vector<rd::u8> f3(32, 0);
     rd::BinaryWriter f3w(f3);
     f3w.write_i32_le(1);
+    f3w.write_i32_le(1);
+    f3w.write_i32_le(0);
     f3w.write_i32_le(10); f3w.write_i32_le(20); f3w.write_i32_le(30);
     f3w.write_f32_le(0.5f); f3w.write_f32_le(0.25f);
-    f3w.write_i32_le(0);
     std::vector<rd::formats::ImportedMesh> f3m;
     assert(rd::formats::parse_legacy_binary_mesh_f3(f3, f3m));
     assert(f3m.size() == 1 && f3m[0].vertices.size() == 1);
+
+    assert(f3m[0].vertices[0].x == 10 && f3m[0].vertices[0].u == 32767.f / 65536.f);
+    for (std::size_t i = 0; i < f3.size(); ++i)
+        assert(!rd::formats::parse_legacy_binary_mesh_f3(std::span(f3).first(i), f3m));
 
     // Minimal .3DS with 0xA300 texture rewrite to .TGA.
     std::vector<rd::u8> ds;
@@ -539,7 +546,92 @@ void dump_cdp_oracle(const char* path) {
 
 } // namespace
 
+static void dump_bytes(const void *ptr, std::size_t bytes) {
+    if (bytes) std::cout.write(static_cast<const char*>(ptr), bytes);
+}
+
+static int dump_primitives() {
+    for (unsigned bytes : {0u, 1u, 36u, 65536u}) {
+        auto* memory = rd_primitive_alloc(bytes);
+        if (bool(memory) != bool(bytes)) return 1;
+        if (bytes) std::memset(memory, 0xcc, bytes);
+        rd_primitive_free(memory);
+    }
+    for (int id : {-1, 0, 1, 2, 3, 4, 5, 6, 7, 8}) {
+        for (bool owned : {true, false}) {
+            RdPrimitive d{};
+            if (!rd_primitive_default(&d, id) || d.name || d.owned_name || !d.parameters ||
+                d.owned_parameters != d.parameters) return 1;
+            dump_bytes(&d.scalar_bits, 4);
+            dump_bytes(&d.flags, 4);
+            dump_bytes(&d.kind, 4);
+            auto* p = static_cast<unsigned char*>(d.parameters);
+            if (d.kind == 1) {
+                auto& m = *static_cast<RdMeshParameters*>(d.parameters);
+                void* buffers[] = {m.storage4, m.storage8, m.storage16, m.storage20, m.storage24, m.storage28};
+                for (int i = 0; i < 6; ++i)
+                    if (d.owned_auxiliary[i] != buffers[i] || bool(buffers[i]) != bool(m.count0)) return 1;
+                if (m.opaque32) return 1;
+                dump_bytes(&m.count0, 4);
+                dump_bytes(&m.count12, 4);
+                dump_bytes(m.storage16, 16 * m.count12);
+                dump_bytes(m.storage28, 4 * m.count12);
+            } else if (d.kind == 2) {
+                dump_bytes(p, 16);
+                dump_bytes(p + 20, 36);
+                if (*reinterpret_cast<void**>(p + 56)) return 1;
+            } else if (d.kind == 3) {
+                dump_bytes(p, 20);
+                dump_bytes(p + 28, 4);
+                if (static_cast<RdPrimitiveThree*>(d.parameters)->links) return 1;
+            } else if (d.kind == 4) {
+                auto& f = *static_cast<RdPrimitiveFour*>(d.parameters);
+                dump_bytes(f.words, 36);
+                dump_bytes(&f.flag36, 1);
+                dump_bytes(&f.opaque37, 4);
+                if (f.opaque41) return 1;
+            } else {
+                auto& f = *static_cast<RdPrimitiveFive*>(d.parameters);
+                dump_bytes(f.words, 12);
+                if (f.owned || f.current || d.owned_auxiliary[0]) return 1;
+            }
+            (owned ? d.owned_name : d.name) = rd_primitive_alloc(4);
+            if (d.kind == 5) {
+                auto& f = *static_cast<RdPrimitiveFive*>(d.parameters);
+                (owned ? d.owned_auxiliary[0] : f.current) = rd_primitive_alloc(4);
+            }
+            if (owned) rd_primitive_free_owned(&d);
+            else rd_primitive_free_current(&d);
+        }
+    }
+    return 0;
+}
+
+static int dump_meshes() {
+    const std::vector<rd::u8> bytes(std::istreambuf_iterator<char>{std::cin}, {});
+    std::vector<rd::formats::ImportedMesh> meshes;
+    if (!rd::formats::parse_legacy_binary_mesh_f3(bytes, meshes)) return 2;
+    for (const auto& mesh : meshes) {
+        const rd::u32 sizes[] = {rd::u32(mesh.vertices.size()), rd::u32(mesh.faces.size())};
+        dump_bytes(sizes, sizeof(sizes));
+        for (const auto& v : mesh.vertices) {
+            const float point[] = {v.x, v.y, v.z};
+            dump_bytes(point, sizeof(point));
+        }
+        for (const auto& f : mesh.faces) {
+            const rd::u32 indices[] = {3, f.i0, f.i1, f.i2};
+            const float texture[] = {f.u0, f.v0, f.u1, f.v1, f.u2, f.v2};
+            dump_bytes(indices, sizeof(indices));
+            dump_bytes(texture, sizeof(texture));
+            dump_bytes(f.material.c_str(), f.material.size() + 1);
+        }
+    }
+    return 0;
+}
+
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--primitives") return dump_primitives();
+    if (argc == 2 && std::string_view(argv[1]) == "--meshes") return dump_meshes();
     if (argc == 2 && std::string_view(argv[1]) == "--cdp-stream") {
         const std::vector<rd::u8> bytes(std::istreambuf_iterator<char>{std::cin}, {});
         rd::formats::CdpDecoder dec;

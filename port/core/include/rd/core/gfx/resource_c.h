@@ -5,6 +5,48 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+// Built-in primitive IDs 0..7. Keep owned fields separate from editable
+// pointers so callers can release either the snapshot or the current fields.
+typedef struct {
+    void *name;
+    uint32_t scalar_bits, flags;
+    void *owned_name, *owned_parameters, *owned_auxiliary[6];
+    uint32_t opaque44[2], kind;
+    void *parameters;
+} RdPrimitive;
+typedef struct {
+    uint32_t count0;
+    void *storage4, *storage8;
+    uint32_t count12;
+    void *storage16, *storage20, *storage24, *storage28;
+    void *opaque32;
+} RdMeshParameters;
+typedef struct {
+    uint32_t words[8];
+    void *links;
+} RdPrimitiveThree;
+typedef struct {
+    uint32_t words[9];
+    uint8_t flag36;
+    uint32_t opaque37;
+    void *opaque41;
+} RdPrimitiveFour;
+typedef struct {
+    uint32_t words[3];
+    void *current, *owned;
+} RdPrimitiveFive;
+void *rd_primitive_alloc(uint32_t size);
+void rd_primitive_free(void *pointer);
+int rd_primitive_default(RdPrimitive *descriptor, int32_t id);
+void rd_primitive_free_owned(RdPrimitive *descriptor);
+void rd_primitive_free_current(RdPrimitive *descriptor);
+int rd_mesh_template(RdPrimitive *descriptor, int32_t vertices, int32_t faces);
+// After rd_mesh_template, supply a validated vertex or face index,
+// in-range triangle corners and a buffer of two UV words per vertex.
+int rd_mesh_vertex(RdMeshParameters *mesh, int32_t i, const int32_t xyz[3], const float texture[2],
+                   int32_t *uv);
+void rd_mesh_face(RdMeshParameters *mesh, int32_t i, const uint32_t indices[3], const int32_t *uv);
+
 // Zero-initialize in place. The center points into the owning span.
 typedef struct {
     int32_t span[599];

@@ -2,7 +2,11 @@
 from pathlib import Path
 import sys
 
-FUNCTIONS = ('Gfx_ConvertRgb24To565', 'Gfx_InitResourceSquares', 'Gfx_FindNearestResourceColor',
+FUNCTIONS = ('Gfx_InitPrimitiveKind1', 'Gfx_InitPrimitiveKind2', 'Gfx_InitPrimitiveKind3',
+             'Gfx_InitPrimitiveKind4', 'Gfx_InitPrimitiveKind5', 'Gfx_InitPrimitiveKind1Capacity',
+             'Gfx_CopyPrimitiveDescriptor', 'Gfx_FreePrimitiveCurrentFields', 'Gfx_FreePrimitiveOwnedFields',
+             'Gfx_LoadLegacyBinaryMesh', 'Gfx_AllocBytes', 'Gfx_FreeBytes',
+             'Gfx_ConvertRgb24To565', 'Gfx_InitResourceSquares', 'Gfx_FindNearestResourceColor',
              'Gfx_BuildResourceColorCube', 'Gfx_LoadFileBuffer', 'Gfx_LoadLegacyImageResource', 'Gfx_LoadTgaImageResource',
              'Gfx_HashResourceName', 'Gfx_InitResourceLists', 'Gfx_AppendResourceId',
              'Gfx_FreeResourceLists', 'Gfx_InitPairStorageControl', 'Gfx_InsertNamePair',
@@ -13,6 +17,104 @@ FUNCTIONS = ('Gfx_ConvertRgb24To565', 'Gfx_InitResourceSquares', 'Gfx_FindNeares
              'Gfx_InitNamedPrimitiveDefault', 'Gfx_CopyAllocatedString', 'Gfx_CopyPrimitiveParameters',
              'Gfx_CopyNamedPrimitiveDefault', 'Gfx_CopyNamedPrimitiveDescriptor',
              'Gfx_FreeNamedPrimitiveDescriptor', 'Gfx_NamedPrimitiveOpNative')
+
+
+def primitives(text, body):
+    yield '#include <math.h>'
+    yield 'void *rd_primitive_alloc(uint32_t size) {' + body('AllocBytes') + '\n}'
+    yield 'void rd_primitive_free(void *pointer) {' + body('FreeBytes') + '\n}'
+    for line in text.splitlines():
+        if line.startswith(('const float g_primitiveProjection', 'const double g_primitiveProjection',
+                            'extern const float g_binaryMesh')):
+            yield 'static ' + line.removeprefix('extern ')
+    start = text.index('typedef struct GfxPrimitiveKind2Parameters')
+    yield text[start:text.index('} GfxPrimitiveKind2Parameters;', start) + len('} GfxPrimitiveKind2Parameters;')]
+
+    def adapt(code):
+        return (code.replace('GfxPrimitiveDescriptorView', 'RdPrimitive')
+                .replace('GfxPrimitiveKind1Parameters', 'RdMeshParameters')
+                .replace('GfxPrimitiveKind4Parameters', 'RdPrimitiveFour')
+                .replace('Gfx_AllocBytes', 'rd_primitive_alloc').replace('Gfx_FreeBytes', 'rd_primitive_free'))
+
+    for selection, suffix in [('owned', 'OwnedFields'), ('current', 'CurrentFields')]:
+        free = adapt(body('FreePrimitive' + suffix))
+        free = free.replace('(void *)((volatile uint32_t *)view->parameters)[3]',
+                            '((volatile RdPrimitiveFive *)view->parameters)->current')
+        yield f'void rd_primitive_free_{selection}(RdPrimitive *descriptor) {{' + free + '\n}'
+
+    for kind in ('1', '2', '3', '4', '5', '1Capacity'):
+        code = adapt(body('InitPrimitiveKind' + kind))
+        if kind in ('1', '5'):
+            # These routines zero every 32-bit slot including pointer fields.
+            # Use typed zeroes for the widened structures.
+            layout = 'RdMeshParameters' if kind == '1' else 'RdPrimitiveFive'
+            code = code.replace('volatile uint32_t *parameters;', f'volatile {layout} *parameters;')
+            code = code[:code.index('    parameters =')] + f"""
+    parameters = rd_primitive_alloc(sizeof(*parameters));
+    if (!parameters) return 0;
+    *parameters = ({layout}){{0}};
+""" + code[code.index('    name = view->name;'):]
+            code = code.replace('(void *)((volatile uint32_t *)view->parameters)[4]', 'parameters->owned')
+        else:
+            alloc = next(line for line in code.splitlines() if 'parameters = ' in line and 'rd_primitive_alloc' in line)
+            size = 'sizeof(RdPrimitiveThree)' if kind == '3' else 'sizeof(*parameters)'
+            if kind == '3':
+                code = code.replace('volatile uint32_t *parameters;', 'volatile RdPrimitiveThree *parameters;')
+                code = code.replace('parameters[8] = 0;', 'parameters->links = NULL;')
+                code = code.replace('parameters[', 'parameters->words[')
+            code = code.replace(alloc, f'    parameters = rd_primitive_alloc({size});\n    if (!parameters) return 0;')
+        if kind == '1Capacity':
+            code = code.replace('    cursor = (volatile uint32_t *)parameters->storage16;', """
+    if (!parameters->storage4 || !parameters->storage8 || !parameters->storage16 ||
+        !parameters->storage20 || !parameters->storage24 || !parameters->storage28) {
+        view->parameters = (void *)parameters;
+        rd_primitive_free_current(descriptor);
+        view->parameters = NULL;
+        return 0;
+    }
+    cursor = (volatile uint32_t *)parameters->storage16;""")
+        extra = ', int32_t count' if kind == '1Capacity' else ''
+        yield f'static int Gfx_InitPrimitiveKind{kind}(RdPrimitive *descriptor{extra}) {{' + code + '\n    return 1;\n}'
+
+    copy = body('CopyPrimitiveDescriptor')
+    default = copy[copy.index('        if (id == 0)'):copy.index('        return;')]
+    yield """int rd_primitive_default(RdPrimitive *descriptor, int32_t id) {
+    if (id < 0 || id > 7) id = 0;
+""" + default.replace('Gfx_Init', 'return Gfx_Init') + '}'
+
+    load = body('LoadLegacyBinaryMesh')
+    select = load[load.index('        template_id ='):load.index('        Gfx_CopyPrimitiveDescriptor')]
+    yield """int rd_mesh_template(RdPrimitive *descriptor, int32_t vertices, int32_t faces) {
+    int32_t template_id;
+    if (vertices < 0 || vertices >= 50000 || faces < 0) return 0;
+""" + select + """
+    // Each face needs six floats in storage20. Reject oversized records
+    // before writing past the original preset allocation.
+    if (!rd_primitive_default(descriptor, template_id)) return 0;
+    RdMeshParameters *mesh = descriptor->parameters;
+    if ((uint32_t)faces > mesh->count12 * 2u / 3u) {
+        rd_primitive_free_owned(descriptor);
+        return 0;
+    }
+    mesh->count0 = vertices;
+    mesh->count12 = faces;
+    return 1;
+}"""
+    vertex = load[load.index('            int32_t x = xyz'):load.index('            cursor += 20;')]
+    vertex = vertex.replace('g_math3dUnitAndZero[0]', '1.0f').replace('uv[i][', 'uv[2*i+')
+    # The x87 register retains the product through conversion to an integer.
+    vertex = vertex.replace('texture[0] *', '(double)texture[0] *').replace('unit - texture[1]', '(double)unit - texture[1]')
+    yield """int rd_mesh_vertex(RdMeshParameters *mesh, int32_t i, const int32_t xyz[3], const float texture[2],
+                   int32_t *uv) {
+    if (!(fabs((double)texture[0] * g_binaryMeshEncodeUv) < 2147483648.0) ||
+        !(fabs((1.0 - texture[1]) * g_binaryMeshEncodeUv) < 2147483648.0)) return 0;
+""" + vertex + """    return 1;
+}"""
+    face = load[load.index('            uint32_t index[3];'):load.index('            material = Gfx_FindNamedResource')]
+    face = face.replace('            int32_t material;', '').replace('            cursor += 12;', '')
+    face = face.replace('uv[index[corner]]', 'uv + 2u * index[corner]')
+    yield """void rd_mesh_face(RdMeshParameters *mesh, int32_t i, const uint32_t indices[3], const int32_t *uv) {
+""" + face + '}'
 
 
 def color_resources(body):
@@ -253,6 +355,7 @@ def generate(source, ids, walk):
 #include <stdlib.h>
 #include <string.h>
 
+{chr(10).join(primitives(text, body))}
 {color_resources(body)}
 
 int rd_table_grow(RdResourceTable *control) {{

@@ -898,9 +898,34 @@ then compares both ID lists across the 50- and 100-entry boundaries.
 The file service, allocator and registration callbacks are supplied by the
 test. Linux rejects truncated pixel data and paths exceeding the Windows
 buffer, and releases empty files. The live menu shares path construction
-but retains its PIC decoder. The legacy mesh loader sign-extends each byte
+but retains its PIC decoder. The legacy image loader sign-extends each byte
 of the dimensions independently. Indexed TGA pixel offsets use the total
 palette bit count divided by eight.
+
+The [format 3 reader](../port/core/src/formats/menu_3d_formats.cpp) reads
+an instance count followed by each mesh's vertex and face counts, then its
+vertices and variable-length material records. The former Linux fixture had
+the face count after the vertices and omitted the instance count. The
+[primitive replay](../port/tests/replay_primitives.py) now runs the original
+Windows reader and compares five meshes with 3, 49, 50, 4,999 and 5,000
+vertices. It checks every position, triangle index, corner UV and material
+name. The [C adapter](../port/resource_c.py) uses the original template
+selection and fixed-point UV calculations. Linux rejects invalid indices,
+truncated strings, unrepresentable UV values and faces that exceed the
+preset UV buffer. A vertex count of 50,000 ends import with earlier meshes
+intact.
+
+The same replay checks 20 combinations of descriptor selection and cleanup,
+including both out-of-range defaults. Verification covers the initialized
+fields of all five built-in types, both disposal paths for independent
+allocations, malloc and free with null and ordinary inputs, and all initialized
+triangle and material slots for capacities 100, 10,000 and 100,000. Addresses
+are native width. The replay replaces the Windows CRT heap, verifies its
+allocation sizes and checks for leaks. Linux checks allocation failures.
+Descriptor copies from registered IDs above seven, primitive publication,
+and material lookup and image loading during mesh import remain open.
+The replay intercepts those registry calls. The live menu and race renderers
+use Lisa assets independently of this importer.
 
 The [resource color replay](../port/tests/replay_resource_colors.py) checks
 the [C adapter](../port/resource_c.py) against Windows at 0x463b00 through
