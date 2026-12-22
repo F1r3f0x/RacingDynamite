@@ -130,7 +130,6 @@ bool Engine::leave_race(bool restart, bool advance) {
         }
         w = {};
         ctx_.menu.reset_navigation();
-        ctx_.menu_graphics.backdrop.reset();
         ctx_.game.main_state = 1;
         ctx_.game.state_flag = 1;
         ctx_.input = input::InputState(ctx_.platform.last_frame_time_ms);

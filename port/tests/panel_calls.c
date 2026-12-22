@@ -19,6 +19,7 @@ static void checked_free(void *node) {
 int main(void) {
     unsigned char tile[1024], pixels[4096];
     init_colors();
+    assert(fwrite(g_menuCharRemapTable, 1, 256, stdout) == 256);
     for (size_t i = 0; i < sizeof(tile); ++i) tile[i] = (unsigned char)i;
     surface_bytes = sizeof(pixels);
     g_menuDrawSurface = pixels;

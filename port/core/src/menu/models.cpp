@@ -2,50 +2,72 @@
 #include <rd/core/engine.hpp>
 
 namespace rd {
-namespace {
-bool prepare_models(EngineContext& ctx) {
+bool Engine::prepare_menu_scene() {
+    auto& graphics = ctx_.menu_graphics;
+    if (graphics.backdrop && graphics.models) return true;
+    auto backdrop = std::make_unique<gfx::MenuBackdrop>();
+    ctx_.world.load_error = "menu backdrop";
+    if (!backdrop->load(*ctx_.services.vfs)) return false;
+
     auto models = std::make_unique<MenuModels>();
     auto& g = *models;
     auto& scene = g.scene;
     scene.init_engine_memory();
     if (!scene.init_spatial_grid(2000, 2000, 11) || !scene.init_rasterizer_bridge(320, 200)) return false;
-    scene.camera.target_position = {1000, 1000, 1000};
-    scene.camera.render_pass_options[1] = 0;
-    // The menu retains Lisa_InitEngineMemory defaults. The race viewport
-    // calculation would change the depth bias from 44 to 24 at 320x200.
     auto read = [&](std::string name, std::vector<u8>& out) {
-        ctx.world.load_error = "BALTAZAR/DATA/" + name;
-        return ctx.services.vfs->read_file(ctx.world.load_error, out);
+        ctx_.world.load_error = "BALTAZAR/DATA/" + name;
+        return ctx_.services.vfs->read_file(ctx_.world.load_error, out);
     };
     std::vector<u8> bytes;
     formats::PlcFile placements;
-    if (!read("MENUCAR.TEX", bytes) || !scene.textures.generate_mipmaps(0, bytes, 0) ||
-        !read("MENUCAR.PLC", bytes) || !formats::load_plc_file(bytes, placements) ||
-        placements.objects.size() != g.cars.size() || !read("MENUCAR.MSH", g.meshes))
+    if (!read("MENUCAR.PLC", bytes) || !formats::load_plc_file(bytes, placements) ||
+        placements.objects.size() != g.cars.size() || !read("MENUCAR.MSH", g.meshes) ||
+        !read("MENUCAR.TEX", bytes) || !scene.textures.generate_mipmaps(0, bytes, 0))
         return false;
     g.transparency.resize(65536);
     gfx::generate_transparency_table(g.transparency.data());
-    std::array<bool, 11> used{};
-    for (auto& p : placements.objects) {
+    RdPreviewSetup setup{};
+    rd_preview_setup(&setup, 320);
+    auto& camera = scene.camera;
+    std::copy_n(setup.position, 3, camera.position.begin());
+    std::copy_n(setup.target, 3, camera.target_position.begin());
+    camera.target_roll = setup.roll;
+    camera.screen_center_x = setup.screen_center_x;
+    camera.zoom = setup.zoom;
+    camera.render_pass_options[1] = 0;
+    ctx_.world.load_error = "BALTAZAR/DATA/MENUCAR.MSH";
+    for (std::size_t i = 0; i < g.cars.size(); ++i) {
+        const auto& p = placements.objects[i];
         formats::MshSubmesh mesh;
-        if (p.model_type < 0 || p.model_type >= 11 || used[p.model_type] || p.submesh_offset < 0 ||
-            !formats::parse_msh_submesh(g.meshes, p.submesh_offset, mesh))
+        if (p.submesh_offset < 0 || !formats::parse_msh_submesh(g.meshes, p.submesh_offset, mesh))
             return false;
-        used[p.model_type] = true;
-        auto& car = g.cars[p.model_type];
-        car.position = {1000, 1000, 1000};
+        g.ids[i] = p.model_type;
+        auto& car = g.cars[i];
+        std::copy_n(setup.cars[i], 3, car.position.begin());
+        std::copy_n(setup.cars[i] + 3, 3, car.parameter.begin());
         auto data = std::span(g.meshes).subspan(std::size_t(p.submesh_offset) * 4);
         if (!scene.create_dynamic_object(car, {data, 0, 0, 0, 0xffff})) return false;
     }
-    ctx.menu_graphics.models = std::move(models);
+    graphics.backdrop = std::move(backdrop);
+    graphics.models = std::move(models);
+    ctx_.world.load_error.clear();
     return true;
 }
-} // namespace
+
+void Engine::release_menu_scene() {
+    auto& g = ctx_.menu_graphics;
+    g.models.reset();
+    g.backdrop.reset();
+    if (g.preview) ctx_.sprites.handle_op(nullptr, g.preview);
+    g.preview = 0;
+    g.preview_image = -1;
+    g.preview_scale = 1;
+}
 
 // Windows keeps projection centered and moves the framebuffer base. Moving
 // the camera center instead changes fixed-point rounding on triangle edges.
 bool Engine::draw_menu_models(double delta) {
-    if (!ctx_.menu_graphics.models && !prepare_models(ctx_)) return false;
+    if (!ctx_.menu_graphics.models) return false;
     auto& g = *ctx_.menu_graphics.models;
     auto& m = ctx_.menu;
     auto& scene = g.scene;
@@ -61,7 +83,7 @@ bool Engine::draw_menu_models(double delta) {
     if (pixels.size() < area) return false;
     for (int i = 0; i < g.pass_count; ++i) {
         const auto& pass = g.passes[i];
-        auto& car = g.cars[pass.model];
+        auto& car = g.car(pass.model);
         camera.position[0] = 1000;
         const auto offset = rd_preview_pose(&pass, &car.parameter[1], &camera.position[1], &camera.position[2]);
         if (offset >= area || !scene.update_object_spatial_grid(car)) return false;

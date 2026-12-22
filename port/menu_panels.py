@@ -2,7 +2,7 @@
 from pathlib import Path
 import sys
 
-FUNCTIONS = ('Menu_FreeBackgroundNodes', 'Menu_ClearBackgroundNodes',
+FUNCTIONS = ('Menu_InitBackground', 'Menu_FreeBackgroundNodes', 'Menu_ClearBackgroundNodes',
              'Menu_AddBackgroundNode', 'Menu_DrawGlyph', 'Menu_FillSpan', 'Menu_DrawBackgroundNode', 'Menu_DrawBackground')
 
 

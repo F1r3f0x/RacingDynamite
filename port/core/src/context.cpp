@@ -93,7 +93,7 @@ std::string EngineContext::to_trace_json(u64 tick, std::string_view site, u64 el
         for (int i = 0; i < models.pass_count; ++i) {
             if (i) os << ',';
             const auto& pass = models.passes[i];
-            os << '[' << pass.model << ',' << models.cars[pass.model].parameter[1] << ','
+            os << '[' << pass.model << ',' << models.car(pass.model).parameter[1] << ','
                << pass.rotation << ',';
             write_f64(os, pass.distance);
             os << ',' << pass.x << ',' << pass.y << ']';

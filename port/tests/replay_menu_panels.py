@@ -9,6 +9,7 @@ import sys
 from unicorn import UC_HOOK_CODE
 from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_EIP, UC_X86_REG_ESP
 from replay_driving import ROOT, BINARY
+from replay_lisa import init_scene, run
 
 sys.path.insert(0, str(ROOT / 'tests'))
 from menu_node.contract import BACKGROUND, BUFFER, HEAD, MAP, PAGE, SRC, DST, NodeOracle, execute, words
@@ -82,6 +83,8 @@ def panel_calls(oracle, remap, cases):
     vm.mem_map(PAGE, 0x12000)
     vm.mem_write(MAP, bytes(remap))
     vm.mem_write(SRC, bytes(range(256))*4)
+    assert output[:256] == remap
+    output = output[256:]
     assert len(output) == 4096 * len(runs)
     for i, row in enumerate(runs):
         kind, a, b, c, d = row
@@ -101,11 +104,44 @@ def panel_calls(oracle, remap, cases):
     print(f'Matched {len(runs)} Windows panel fills and tiles. Checked {len(cases)} node lists.')
 
 
+def background(tiles):
+    cpu, _ = init_scene()
+    freed = []
+
+    def service(vm, pc, size, data):
+        sp = vm.reg_read(UC_X86_REG_ESP)
+        arg = read_word(vm, sp + 4)
+        if pc == 0x469390:
+            assert bytes(vm.mem_read(arg, 12)).lower() == b'menubkg.dat\0'
+        elif pc == 0x469170:
+            assert read_word(vm, sp + 8) == 37720 and read_word(vm, sp + 12) == 1
+            if source:
+                vm.mem_write(arg, source[:37720])
+        elif pc == FREE:
+            freed.append(arg)
+        vm.reg_write(UC_X86_REG_EAX, 1)
+
+    for pc in (0x469390, 0x469170, 0x469100, FREE):
+        cpu.mem_write(pc, b'\xc3')
+        cpu.hook_add(UC_HOOK_CODE, service, begin=pc, end=pc)
+    cases = [b'', tiles[:1], tiles[:17361], tiles[:-1], tiles, tiles + b'extra']
+    data = b''.join(words(len(chunk)) + chunk for chunk in cases)
+    output = subprocess.check_output([BINARY.with_name('rd_camera_tests'), '--panel-init'], input=data)
+    assert len(output) == len(cases) * 37720
+    for i, source in enumerate(cases):
+        run(cpu, 0x401000)
+        assert read_word(cpu, HEAD) == 0 and read_word(cpu, TAIL) == HEAD
+        addr = read_word(cpu, BUFFER)
+        assert cpu.mem_read(addr, 37720) == output[i * 37720:(i + 1) * 37720]
+        run(cpu, 0x401840)
+        assert len(freed) == i + 1 and freed[-1] == addr
+    print(f'Matched {len(cases)} Windows panel file reads and releases')
+    return bytes(cpu.mem_read(MAP, 256))
+
+
 def main():
     tiles = (ROOT / 'build/port-assets/data/MENUBKG.DAT').read_bytes()
-    remap = bytearray(range(256))
-    for old, new in zip(bytes.fromhex('c1 c3 c4 d5 d6 fd c0 c2'), bytes.fromhex('f5 bd be b4 bb bc bd f4')):
-        remap[old] = new
+    remap = background(tiles)
     oracle = NodeOracle(ROOT)
     cases = []
     for left, right in product([-20, -14, -13, -1, 0, 1, 13, 14, 20], [-18, -16, -15, -1, 0, 1, 15, 16, 18]):

@@ -541,6 +541,12 @@ void Engine::shutdown() {
     ctx_.lisa.free_engine_memory();
     ctx_.world = RaceWorldState{};
     silence_output();
+    release_menu_scene();
+    ctx_.renderer_2d = {};
+    ctx_.menu_graphics = {};
+    ctx_.fonts.shutdown(ctx_.sprites);
+    ctx_.fonts = {};
+    ctx_.sprites.shutdown();
     ctx_.mixer = audio::AudioEngine{};
     ctx_.menu_samples.clear();
     stop_cd();

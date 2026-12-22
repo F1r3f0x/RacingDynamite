@@ -12,6 +12,35 @@ Test names resolve to `port/tests/replay_NAME.py`. Names ending in `.cpp`
 are native test files in `port/tests/`. A related test exercises the
 subsystem and may cover only a subset of each routine.
 
+## Menu scene lifetime
+
+Language selection draws on black. When the animated menu starts,
+[scene setup](../port/core/src/menu/models.cpp) loads the backdrop and car
+assets together. The [C adapter](../port/menu_preview.py) extracts the
+initial camera, descriptor poses and first matching car lookup from
+`menu.c`. The placement file determines descriptor order. An unknown
+car ID uses the first descriptor.
+
+The [scene replay](../port/tests/replay_menu_scene.py) runs the Windows
+model allocation thunk and scene initializer with retail files. It checks
+the 11-slot allocation, camera, mesh offsets, computed radii, poses and
+13 lookup results across three Linux engine lifecycles. It substitutes
+file and allocation services and skips the Windows backdrop, mip and
+raster calls. Separate [backdrop](../port/tests/replay_backdrop.py) and
+[menu frame](../port/tests/replay_menu_frames.py) comparisons cover the
+1,124-frame loop and 880 complete menu frames. This covers working retail
+assets at the 320 × 200 menu resolution. Linux owns the descriptors in
+the scene and allocates them when the scene loads. CRT startup order and
+allocation failures are outside the comparison.
+
+Starting a race releases the animated background, model rotations,
+scene sampling counter and preview sprite. Panel artwork stays available
+for loading, pause and results. Engine shutdown releases the panel data,
+fonts and sprite atlas. The [panel replay](../port/tests/replay_menu_panels.py)
+compares six successful file opens, from empty to oversized, with the
+Windows fixed-size read and free. It checks all 256 remap entries and
+202 complete panel layers. A missing file still reports a load error.
+
 ## Lisa spatial grid and object lifetime
 
 The [grid replay](../port/tests/replay_grid.py) compares 7,680 operations

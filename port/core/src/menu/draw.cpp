@@ -53,7 +53,9 @@ bool load_menu(EngineContext& ctx) {
     if (!read("MENU.TAB") || data.size() != 65536) return false;
     g.shade = std::move(data);
     ctx.world.load_error = "MENUBKG.DAT";
-    if (!fs.read_file(ctx.world.load_error, g.panel_tiles) || g.panel_tiles.size() != 37720) return false;
+    if (!fs.read_file(ctx.world.load_error, g.panel_tiles)) return false;
+    // The original reads one fixed-size record into zero-initialized storage.
+    g.panel_tiles.resize(37720, 0);
     g.panel_layer.resize(320 * 200);
     // The system font lookup maps each row to its foreground index.
     g.lookup.resize(65536);
@@ -162,12 +164,8 @@ bool Engine::draw_menu(double delta) {
     if (page == 24) {
         std::ranges::fill(pixels, 0);
     } else {
+        if (!prepare_menu_scene()) return false;
         ctx_.world.load_error = "menu backdrop";
-        if (!g.backdrop) {
-            auto backdrop = std::make_unique<gfx::MenuBackdrop>();
-            if (!backdrop->load(*ctx_.services.vfs)) return false;
-            g.backdrop = std::move(backdrop);
-        }
         if (!g.backdrop->advance(delta, g.shade)) return false;
         std::ranges::copy(g.backdrop->pixels(), pixels.begin());
     }

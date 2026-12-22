@@ -12,9 +12,22 @@ bool MenuBackdrop::load(hal::IFileSystem& files) {
     packets_.clear();
     raster_.textures.sheets.clear();
     if (!files.read_file(root + "DEFAULT.PSQ", bytes) || !formats::load_psq_file(bytes, sequences_) ||
-        !files.read_file(root + "TEST.PFM", data_) ||
-        !files.read_file("LEVELS/CANADA/CANADA.SHD", shade_) || shade_.size() != 65536)
+        !files.read_file(root + "TEST.PFM", data_))
         return false;
+
+    // Menu_LoadTexturePages pads each bank separately, with a 16-page cap.
+    u32 slot = 0;
+    for (auto name : {"CANADA", "CARS", "DIVSPR", "LIGHT", "SMOKE", "DARKSMOK", "BOOM", "EXSMOKE"}) {
+        if (!files.read_file(root + "TEXTURES/" + name + ".TEX", bytes) || bytes.empty()) return false;
+        const auto pages = rd_script_page_count(i32(std::min<size_t>(bytes.size(), 0x7fffffff)));
+        bytes.resize(pages * 65536u);
+        for (size_t i = 0; i < bytes.size(); i += 65536)
+            if (!raster_.textures.generate_mipmaps(slot++, std::span(bytes).subspan(i, 65536), 0))
+                return false;
+    }
+    if (!files.read_file("LEVELS/CANADA/CANADA.SHD", shade_) || shade_.size() != 65536) return false;
+    transparent_.resize(65536);
+    rd_script_blend(transparent_.data());
 
     BinaryReader input(data_);
     std::span<const u8> points;
@@ -59,18 +72,6 @@ bool MenuBackdrop::load(hal::IFileSystem& files) {
             size_t(s.start_frame) + s.frame_count > frames_.size())
             return false;
 
-    // Menu_LoadTexturePages pads each bank separately, with a 16-page cap.
-    u32 slot = 0;
-    for (auto name : {"CANADA", "CARS", "DIVSPR", "LIGHT", "SMOKE", "DARKSMOK", "BOOM", "EXSMOKE"}) {
-        if (!files.read_file(root + "TEXTURES/" + name + ".TEX", bytes) || bytes.empty()) return false;
-        const auto pages = rd_script_page_count(i32(std::min<size_t>(bytes.size(), 0x7fffffff)));
-        bytes.resize(pages * 65536u);
-        for (size_t i = 0; i < bytes.size(); i += 65536)
-            if (!raster_.textures.generate_mipmaps(slot++, std::span(bytes).subspan(i, 65536), 0))
-                return false;
-    }
-    transparent_.resize(65536);
-    rd_script_blend(transparent_.data());
     sequence_ = offset_ = 0;
     phase_ = 0;
     pixels_.assign(320 * 200, 0);

@@ -1,5 +1,7 @@
 """Reuse the menu clocks, controller input, input delay and car preview passes from menu.c."""
 from pathlib import Path
+import re
+import struct
 import sys
 
 
@@ -40,6 +42,26 @@ def generate(source):
     coefficients = text.index('const double g_menuCarCameraCoefficients[3] =')
     constants = text[coefficients:text.index(';', coefficients)+1]
     model = text.index('int32_t Menu_DrawCarModel(int32_t car_id')
+    # The scene creates eleven descriptors in PLC order. DrawCarModel
+    # searches those same placements by ID, falling back to slot zero.
+    search = text[text.index('    for (index = 0; index < 11;', model):text.index('    model_offset =', model)]
+    search = search[:search.index('        placement =')] + search[search.index('        if (placement->model_id'):]
+    search = search.replace('placement->model_id', 'ids[index]')
+    scene = text.split('void Menu_InitSceneResources(void)', 1)[1].split('\n}', 1)[0]
+    setup = []
+    for field, high in re.findall(r'camera->(position\[.\]|zoom)\.words.high = (0x[0-9a-f]+);', scene):
+        value, = struct.unpack('<d', struct.pack('<II', 0, int(high, 16)))
+        setup.append(f'    out->{field} = {value};')
+    assert len(setup) == 4
+    for field in ('target_position[0]', 'target_position[1]', 'target_position[2]', 'target_roll', 'screen_center_x'):
+        expr = scene.split('g_menuCameraObject)->' + field + ' = ', 1)[1].split(';', 1)[0]
+        setup.append('    out->' + field.replace('target_position', 'target').replace('target_roll', 'roll')
+                     + ' = ' + expr + ';')
+    cars = scene[scene.index('    for (i = 0; i < 11;'):scene.index('        placement =')]
+    for i, field in enumerate(('position_x', 'position_y', 'position_z', 'parameter_x', 'parameter_y', 'parameter_z')):
+        cars = cars.replace('((volatile LisaObjectDescriptor *)g_menuModelObjects)[i].' + field,
+                            f'out->cars[i][{i}]')
+    setup = '\n'.join(setup)
     offset = text[text.index('    row_offset =', model):text.index('    frame_address =', model)]
     pose = text[text.index('    negative_y_scale =', model):text.index('    Lisa_UpdateObjectSpatialGrid(descriptor);', model)]
     pose = '\n'.join(line for line in pose.splitlines() if not line.strip().startswith(
@@ -54,6 +76,17 @@ typedef union {{
     double value;
     struct {{ uint32_t low, high; }} words;
 }} MenuStoredDouble;
+
+void rd_preview_setup(RdPreviewSetup *out, int32_t width) {{
+    int i;
+{setup}
+{cars}    }}
+}}
+
+int32_t rd_preview_slot(const int32_t ids[11], int32_t car_id) {{
+    int32_t index;
+{search}    return index;
+}}
 
 #define g_menuVehiclePreviewTime (*clock)
 double rd_preview_delta(int32_t g_nativeLastFrameTime, double *clock)

@@ -761,7 +761,10 @@ struct MenuModels {
     std::array<u8, 320 * 200> raster_target{};
     int pass_count = 0;
     std::vector<u8> meshes, transparency;
+    std::array<i32, 11> ids{};
     std::array<gfx::LisaObjectDescriptor, 11> cars{};
+    auto& car(i32 id) { return cars[rd_preview_slot(ids.data(), id)]; }
+    const auto& car(i32 id) const { return cars[rd_preview_slot(ids.data(), id)]; }
     gfx::LisaSystem scene;
 };
 

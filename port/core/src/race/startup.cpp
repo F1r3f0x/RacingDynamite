@@ -87,6 +87,7 @@ bool Engine::start_race(const formats::BtzSettings& s, bool viewer) {
     ctx_.game.num_racers = s.num_racers;
     ctx_.game.championship_credits = 3;
     if (ctx_.game.menu_state) silence_output();
+    release_menu_scene();
     ctx_.menu_samples.clear();
     ctx_.game.menu_state = 0;
     // Game_StateDispatcher publishes the next stage number on return.

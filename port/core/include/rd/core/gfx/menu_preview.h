@@ -10,6 +10,13 @@ typedef struct {
     int32_t x, y;
 } RdPreviewCar;
 
+typedef struct {
+    double position[3], zoom;
+    int32_t target[3], roll, screen_center_x;
+    int32_t cars[11][6];
+} RdPreviewSetup;
+void rd_preview_setup(RdPreviewSetup *scene, int32_t width);
+int32_t rd_preview_slot(const int32_t ids[11], int32_t car_id);
 uint32_t rd_preview_pose(const RdPreviewCar *pass, int32_t *angle, double *camera_y, double *camera_z);
 double rd_menu_delta(int32_t now, double *clock);
 double rd_preview_delta(int32_t now, double *clock);

@@ -708,6 +708,93 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--panel-init") {
+        struct Files final : hal::IFileSystem {
+            headless::PosixCaseInsensitiveVfs assets{"build/port-assets/data"};
+            std::vector<u8> tiles;
+            bool exists(std::string_view path) const override { return assets.exists(path); }
+            bool read_file(std::string_view path, std::vector<u8>& out) const override {
+                if (path != "MENUBKG.DAT") return assets.read_file(path, out);
+                out = tiles;
+                return true;
+            }
+            bool write_user_file(std::string_view, std::span<const u8>) override { return false; }
+            std::vector<std::string> list_dir(std::string_view dir) const override { return assets.list_dir(dir); }
+        } files;
+        headless::FixedStepClock clock(16);
+        EngineContext ctx;
+        ctx.services.clock = &clock;
+        ctx.services.vfs = &files;
+        Engine game(ctx);
+        u32 size;
+        while (std::cin.read(reinterpret_cast<char*>(&size), sizeof(size))) {
+            check(size <= 65536);
+            files.tiles.resize(size);
+            check(bool(std::cin.read(reinterpret_cast<char*>(files.tiles.data()), size)));
+            check(game.init());
+            ctx.menu.active_page = 24;
+            clock.advance();
+            check(game.tick());
+            const auto& loaded = ctx.menu_graphics.panel_tiles;
+            check(loaded.size() == 37720);
+            std::cout.write(reinterpret_cast<const char*>(loaded.data()), loaded.size());
+            game.shutdown();
+            check(loaded.empty() && !loaded.capacity());
+        }
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--menu-scene") {
+        headless::FixedStepClock clock(16);
+        headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
+        EngineContext ctx;
+        ctx.services.clock = &clock;
+        ctx.services.vfs = &files;
+        Engine game(ctx);
+        auto& g = ctx.menu_graphics;
+        auto tick = [&](int page) {
+            ctx.menu.active_page = page;
+            clock.advance();
+            check(game.tick() && ctx.menu.active_page == page);
+        };
+        for (int cycle = 0; cycle < 3; ++cycle) {
+            clock.set_ms(0);
+            check(game.init());
+            tick(24);
+            check(!g.models && !g.backdrop && g.panel_tiles.size() == 37720);
+            check(ctx.primary_surface.pixels.front() == 0);
+            tick(23);
+            check(g.models && g.backdrop);
+            const auto& m = *g.models;
+            const auto& c = m.scene.camera;
+            check(m.scene.textures.touch_iteration == 1);
+            for (auto v : c.position) std::cout << v << ' ';
+            for (auto v : c.target_position) std::cout << v << ' ';
+            std::cout << c.target_roll << ' ' << c.screen_center_x << ' ' << c.zoom << '\n';
+            for (auto& d : m.cars) {
+                const auto& b = m.scene.spatial_objects.at(d.object.value).binding;
+                std::cout << d.object.value << ' ' << (b.mesh.data() - m.meshes.data()) << ' ' << b.radius;
+                for (auto v : d.position) std::cout << ' ' << v;
+                for (auto v : d.parameter) std::cout << ' ' << v;
+                std::cout << ' ' << d.runtime_state << '\n';
+            }
+            for (int i = -1; i <= 11; ++i) std::cout << m.car(i).object.value << ' ';
+            std::cout << '\n';
+            ctx.menu.sync_unlocks(ctx.menu.saved_settings());
+            tick(16);
+            check(g.preview && m.scene.textures.touch_iteration > 1);
+            if (cycle == 1) {
+                formats::GstGhost ghost;
+                ghost.records.resize(formats::kGstRecordCount);
+                check(game.start_trial(formats::save_gst_ghost(ghost)));
+                check(!g.models && !g.backdrop && !g.preview && g.preview_image == -1);
+                check(g.ready && !g.panel_tiles.empty());
+            }
+            game.shutdown();
+            check(!g.ready && !g.models && !g.backdrop && g.panel_tiles.empty());
+            check(!ctx.sprites.page_count() && !ctx.fonts.initialized);
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--teardown") {
         check(rd_teardown(nullptr, [](void*, RdTeardownOp op, int slot) {
             std::cout << int(op) << ' ' << slot << '\n';
@@ -1174,11 +1261,11 @@ int main(int argc, char** argv) {
                     scene.camera.position = {1000., double(int(240 / d + 1000)), double(int(-460 / d + 1000))};
                     scene.camera.screen_center_x = 160;
                     scene.camera.screen_center_y = 100;
-                    scene.visible_objects.assign(1, g.cars[pass.model].object);
+                    scene.visible_objects.assign(1, g.car(pass.model).object);
                     scene.camera.visible_object_count = 1;
                     check(scene.render_scene({0, 0, 319, 199}));
                     std::cout << pass.model << ' ' << pass.x << ' ' << pass.y << ' '
-                              << g.cars[pass.model].parameter[1] << ' ' << int(scene.camera.position[1])
+                              << g.car(pass.model).parameter[1] << ' ' << int(scene.camera.position[1])
                               << ' ' << int(scene.camera.position[2]) << ' ' << scene.draw_commands.size() << '\n';
                     for (auto index : scene.draw_commands) {
                         const auto& packet = scene.raster_packet_storage.at(index);
