@@ -453,6 +453,16 @@ Require independent session comparisons before closing either phase.
 The surface and sprite methods replace much of the Windows dispatch table.
 The native tests cover individual operations. Compare clipping, transparent
 edges and font spacing again in complete pause and localized menu frames.
+The [sprite atlas](../port/core/src/gfx/sprite_atlas.cpp) uses the original
+C table growth, image ID selection, cursor rewind and occupied-slot walk.
+Linux stores full native addresses and retains the old allocation if growth
+fails. [Table replay](../port/tests/replay_tables.py) compares 2,041 image
+operations and 10,205 walks with Windows, including three growth steps,
+sparse deletions, overwrites, cursor reuse and out-of-range IDs. The
+Windows replay substitutes allocation, name copying and pixel packing.
+The secondary, line and named walkers match with supplied tables. Their
+registries still need integration, so those three remain partial.
+
 The [resource replay](../port/tests/replay_resources.py) compares 109 file
 requests through the Windows path builder and image loaders. It captures
 105 sprite payloads and their kind-1 parameter records at registration,

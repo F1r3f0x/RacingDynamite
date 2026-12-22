@@ -6,15 +6,40 @@ FUNCTIONS = ('Gfx_LoadFileBuffer', 'Gfx_LoadLegacyImageResource', 'Gfx_LoadTgaIm
              'Gfx_HashResourceName', 'Gfx_InitResourceLists', 'Gfx_AppendResourceId',
              'Gfx_FreeResourceLists', 'Gfx_InitPairStorageControl', 'Gfx_InsertNamePair',
              'Gfx_GrowNamePairs', 'Gfx_ShrinkNamePairs', 'Gfx_RemoveNamePair',
-             'Gfx_FindNamePair', 'Gfx_FindNamedResource')
+             'Gfx_FindNamePair', 'Gfx_FindNamedResource', 'Gfx_GrowPointerTable', 'Gfx_NextOccupiedResourceId',
+             'Gfx_NextSecondaryResourceId', 'Gfx_NextLineResourceId', 'Gfx_NextNamedResourceId',
+             'Gfx_NextImageResourceId', 'Gfx_SpriteImageOpNative')
 
 
-def generate(source, ids):
-    text = source.read_text()
+def generate(source, ids, walk):
+    text = source.read_text() + "\n" + walk.read_text()
 
     def body(name):
         start = text.index('{', text.index('@original Gfx_' + name + ' ('))
         return text[start+1:text.index('\n}', start)]
+
+    # Only pointer cells widen. Index arithmetic and the signed limit stay 32-bit.
+    growth = body('GrowPointerTable').replace('GfxPointerTable', 'RdResourceTable')
+    growth = growth.replace('uint32_t *', 'uintptr_t *').replace('sizeof(uint32_t)', 'sizeof(uintptr_t)')
+    growth = growth.replace('volatile uint32_t value', 'volatile uintptr_t value')
+    growth = growth.replace('    /* Publish first, even if malloc fails. Both loop bounds can then change. */',
+                            '    if (capacity > 0x7fffffffu - INCREMENT || (size_t)capacity + INCREMENT > (size_t)-1 / sizeof(uintptr_t)) return 0;')
+    growth = growth.replace('    for (index = 0;', '    if (!table->records) { table->records = old; return 0; }\n    for (index = 0;')
+    traversal = body('NextOccupiedResourceId').replace('uint32_t *', 'uintptr_t *')
+    forwards = []
+    for kind in ('Secondary', 'Line', 'Named', 'Image'):
+        forward = body('Next' + kind + 'ResourceId').replace('&g_native'+kind+'Control', 'control')
+        forwards.append('int32_t rd_next_' + kind.lower() + '(int32_t current, const RdResourceTable *control) {' +
+                        forward.replace('Gfx_NextOccupiedResourceId', 'rd_next_occupied') + '\n}')
+    # Sprite strings and atlas leaves are owned by C++. Reuse the C slot selector.
+    image = body('SpriteImageOpNative')
+    select = image[image.index('    if (descriptor'):image.index('    slot =')]
+    select += image[image.index('    if (!descriptor)'):image.index('        Gfx_FreeBytes(g_nativeImageRecords')]
+    select = select.replace('descriptor', 'present').replace('g_nativeNextImageId', 'table->cursor')
+    select = select.replace('g_nativeImageCapacity', 'table->capacity').replace('g_nativeImageRecords', 'table->records')
+    select = select.replace('GfxSpriteDescriptor *volatile *records', 'const uintptr_t *records')
+    select = select.replace('Gfx_GrowPointerTable((GfxPointerTable *)&g_nativeImageControl);',
+                            'if (!rd_table_grow(table)) return 0;')
 
     def layout(name):
         code = body(name)
@@ -55,6 +80,20 @@ def generate(source, ids):
     return f'''#include <rd/core/gfx/resource_c.h>
 #include <stdlib.h>
 #include <string.h>
+
+int rd_table_grow(RdResourceTable *control) {{
+{growth}
+    return 1;
+}}
+int32_t rd_next_occupied(int32_t current, const RdResourceTable *control) {{
+{traversal}
+}}
+{chr(10).join(forwards)}
+int32_t rd_image_slot(RdResourceTable *table, int present, int32_t image_id) {{
+{select}
+    }}
+    return image_id;
+}}
 
 int rd_resource_path(char path[256], const char *prefix, const char *filename) {{
     size_t n = strlen(filename);
@@ -131,4 +170,4 @@ int rd_resource_append(void **records, int32_t *count, uint32_t id) {{
 
 
 if __name__ == '__main__':
-    Path(sys.argv[3]).write_text(generate(Path(sys.argv[1]), Path(sys.argv[2])))
+    Path(sys.argv[4]).write_text(generate(*map(Path, sys.argv[1:4])))

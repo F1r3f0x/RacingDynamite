@@ -7,7 +7,6 @@
 namespace rd::gfx {
 
 namespace {
-constexpr std::size_t kTableGrowStep = 1000;
 constexpr i32 kInitialColorDist = 0x7F000000;
 
 template <typename Node>
@@ -59,8 +58,6 @@ void SpriteAtlas::init() {
 
     default_image_ = {};
     default_image_.name = "default";
-    next_image_id_ = 1;
-    images_.clear();
     buckets_.fill(nullptr);
     pages_ = nullptr;
 
@@ -73,10 +70,10 @@ void SpriteAtlas::init() {
 }
 
 void SpriteAtlas::shutdown() {
-    for (auto& img : images_) {
-        img.reset();
-    }
-    images_.clear();
+    for (i32 id = rd_next_image(0, &images_); id >= 0; id = rd_next_image(id, &images_))
+        delete reinterpret_cast<SpriteImageEntry*>(images_.records[id]);
+    std::free(images_.records);
+    images_ = {1, 0, 0, nullptr};
 
     for (std::size_t i = 0; i < kSpritePackingBucketCount; ++i) {
         PackingBucket* b = buckets_[i];
@@ -108,12 +105,7 @@ void SpriteAtlas::shutdown() {
     }
     pages_ = nullptr;
     free_cursor_ = 0;
-    next_image_id_ = 1;
     initialized_ = false;
-}
-
-void SpriteAtlas::grow_image_table() {
-    images_.resize(images_.size() + kTableGrowStep);
 }
 
 SpriteAtlas::PackingPage* SpriteAtlas::add_page() {
@@ -355,35 +347,19 @@ void SpriteAtlas::release_packing(SpriteImageEntry& entry) {
 i32 SpriteAtlas::image_op(const SpriteDesc* desc, i32 image_id) {
     ensure_initialized();
 
-    if (desc != nullptr && image_id == 0) {
-        while (static_cast<std::size_t>(next_image_id_) >= images_.size()) {
-            grow_image_table();
-        }
-        image_id = next_image_id_;
-        i32 next = image_id + 1;
-        while (static_cast<std::size_t>(next) < images_.size() && images_[static_cast<std::size_t>(next)] != nullptr) {
-            ++next;
-        }
-        next_image_id_ = next;
-    } else if (image_id <= 0 || static_cast<std::size_t>(image_id) >= images_.size()) {
+    image_id = rd_image_slot(&images_, desc != nullptr, image_id);
+    if (!image_id) return 0;
+    auto& address = images_.records[image_id];
+    auto* slot = reinterpret_cast<SpriteImageEntry*>(address);
+    if (slot) release_packing(*slot);
+    if (!desc) {
+        delete slot;
+        address = 0;
         return 0;
     }
-
-    auto& slot = images_[static_cast<std::size_t>(image_id)];
-    if (slot != nullptr) {
-        release_packing(*slot);
-    }
-
-    if (desc == nullptr) {
-        if (next_image_id_ > image_id) {
-            next_image_id_ = image_id;
-        }
-        slot.reset();
-        return 0;
-    }
-
-    if (slot == nullptr) {
-        slot = std::make_unique<SpriteImageEntry>();
+    if (!slot) {
+        slot = new SpriteImageEntry();
+        address = reinterpret_cast<uintptr_t>(slot);
     }
     slot->name = (desc->name != nullptr) ? desc->name : "";
     slot->width = desc->width;
@@ -442,11 +418,11 @@ const SpriteHandleRecord* SpriteAtlas::get_handle(SpriteHandleId handle) const n
 }
 
 const SpriteImageEntry* SpriteAtlas::get_image(i32 image_id) const noexcept {
-    if (!initialized_ || image_id <= 0 || static_cast<std::size_t>(image_id) >= images_.size()) {
+    if (!initialized_ || image_id <= 0 || image_id >= images_.capacity) {
         return &default_image_;
     }
-    const auto& ptr = images_[static_cast<std::size_t>(image_id)];
-    return (ptr != nullptr) ? ptr.get() : &default_image_;
+    auto* ptr = reinterpret_cast<const SpriteImageEntry*>(images_.records[image_id]);
+    return ptr ? ptr : &default_image_;
 }
 
 std::size_t SpriteAtlas::page_count() const noexcept {

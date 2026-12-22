@@ -640,6 +640,34 @@ int dump_color() {
 
 } // namespace
 
+static int dump_tables() {
+    RdResourceTable table{1, 0, 0, nullptr};
+    rd::gfx::SpriteAtlas atlas;
+    const rd::u8 pixel = 42;
+    rd::gfx::SpriteDesc desc{"slot", 1, 1, 0, &pixel, 1};
+    int present, requested, current;
+    while (std::cin >> present >> requested >> current) {
+        const auto old_capacity = table.capacity;
+        const auto id = rd_image_slot(&table, present, requested);
+        if (old_capacity != table.capacity) {
+            if (table.capacity != old_capacity + 1000) return 1;
+            for (int i = old_capacity; i < table.capacity; ++i)
+                if (table.records[i]) return 1;
+        }
+        // A nonzero address with an empty low word must survive growth on LP64.
+        if (id) table.records[id] = present ? (uintptr_t(1) << (sizeof(uintptr_t)*8-1)) + id-1 : 0;
+        const auto result = atlas.image_op(present ? &desc : nullptr, requested);
+        if (result != (present ? id : 0) || atlas.next_image_id() != int(table.cursor)) return 1;
+        if (id && (atlas.get_image(id)->width == 1) != bool(present)) return 1;
+        std::cout << result << ' ' << table.cursor << ' ' << table.capacity;
+        for (auto next : {rd_next_secondary, rd_next_line, rd_next_named, rd_next_image, rd_next_occupied})
+            std::cout << ' ' << next(current, &table);
+        std::cout << '\n';
+    }
+    std::free(table.records);
+    return 0;
+}
+
 static int dump_pairs() {
     RdNamePairs table{};
     std::string op, hex;
@@ -786,6 +814,7 @@ static int dump_text() {
 int main(int argc, char** argv) {
     if (argc == 2 && std::string_view(argv[1]) == "--text") return dump_text();
     if (argc == 2 && std::string_view(argv[1]) == "--fonts") return dump_fonts();
+    if (argc == 2 && std::string_view(argv[1]) == "--tables") return dump_tables();
     if (argc == 2 && std::string_view(argv[1]) == "--pairs") return dump_pairs();
     if (argc == 3 && std::string_view(argv[1]) == "--resources") return dump_resources(argv[2]);
     if (argc == 2 && std::string_view(argv[1]) == "--color") return dump_color();

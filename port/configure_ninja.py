@@ -237,7 +237,7 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
         f'build menu_widgets.c: race_c {PORT_ROOT}/menu_widgets.py {PORT_ROOT.parent}/decomp/src/menu.c {PORT_ROOT.parent}/decomp/src/mem.c',
         'build obj/c__menu_widgets.o: cc menu_widgets.c',
         f'  cflags = $cflags -I{PORT_ROOT}/core/include',
-        f'build resource_c.c: race_c {PORT_ROOT}/resource_c.py {PORT_ROOT.parent}/decomp/src/graphics_resources.c {PORT_ROOT.parent}/decomp/src/graphics_id_list.c',
+        f'build resource_c.c: race_c {PORT_ROOT}/resource_c.py {PORT_ROOT.parent}/decomp/src/graphics_resources.c {PORT_ROOT.parent}/decomp/src/graphics_id_list.c {PORT_ROOT.parent}/decomp/src/graphics_table_walk.c',
         'build obj/c__resource_c.o: cc resource_c.c',
         f'  cflags = $cflags -I{PORT_ROOT}/core/include',
         f'build remote_motion.c: race_c {PORT_ROOT}/remote_motion.py {PORT_ROOT.parent}/decomp/src/race.c {PORT_ROOT.parent}/decomp/include/race_dynamics_leaves.h',

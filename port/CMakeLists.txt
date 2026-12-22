@@ -137,8 +137,9 @@ add_custom_command(OUTPUT menu_widgets.c
 add_custom_command(OUTPUT resource_c.c
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/resource_c.py"
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/graphics_resources.c"
-        "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/graphics_id_list.c" "${CMAKE_CURRENT_BINARY_DIR}/resource_c.c"
-    DEPENDS resource_c.py ../decomp/src/graphics_resources.c ../decomp/src/graphics_id_list.c VERBATIM)
+        "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/graphics_id_list.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/graphics_table_walk.c" "${CMAKE_CURRENT_BINARY_DIR}/resource_c.c"
+    DEPENDS resource_c.py ../decomp/src/graphics_resources.c ../decomp/src/graphics_id_list.c ../decomp/src/graphics_table_walk.c VERBATIM)
 add_custom_command(OUTPUT cd_transport.c
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/cd_transport.py"
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/audio.c" "${CMAKE_CURRENT_BINARY_DIR}/cd_transport.c"

@@ -69,7 +69,7 @@ public:
 
     std::size_t page_count() const noexcept;
     std::size_t non_empty_bucket_count() const noexcept;
-    i32 next_image_id() const noexcept { return next_image_id_; }
+    i32 next_image_id() const noexcept { return i32(images_.cursor); }
     u32 free_handle_count() const noexcept { return free_cursor_; }
 
 private:
@@ -103,7 +103,6 @@ private:
     };
 
     void ensure_initialized();
-    void grow_image_table();
     PackingPage* add_page();
     PackingBucket* add_bucket(i32 height, PackingPage* first_page);
     void assign_packing(SpriteImageEntry& entry, const SpriteDesc& src);
@@ -114,8 +113,7 @@ private:
     std::array<SpriteHandleRecord, kSpriteHandleCount> handles_{};
     u32 free_cursor_ = 0;
 
-    i32 next_image_id_ = 1;
-    std::vector<std::unique_ptr<SpriteImageEntry>> images_;
+    RdResourceTable images_{1, 0, 0, nullptr};
     SpriteImageEntry default_image_{};
 
     PackingPage* pages_ = nullptr;

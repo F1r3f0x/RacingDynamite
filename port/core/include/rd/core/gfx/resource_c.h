@@ -5,6 +5,21 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+// Keep the original signed capacity and 32-bit cursor, with full host addresses.
+typedef struct RdResourceTable {
+    uint32_t cursor, high_water;
+    int32_t capacity;
+    uintptr_t *records;
+} RdResourceTable;
+
+int rd_table_grow(RdResourceTable *control);
+int32_t rd_next_occupied(int32_t current, const RdResourceTable *control);
+int32_t rd_next_secondary(int32_t current, const RdResourceTable *control);
+int32_t rd_next_line(int32_t current, const RdResourceTable *control);
+int32_t rd_next_named(int32_t current, const RdResourceTable *control);
+int32_t rd_next_image(int32_t current, const RdResourceTable *control);
+int32_t rd_image_slot(RdResourceTable *table, int present, int32_t image_id);
+
 typedef struct RdNamePairs {
     uint32_t opaque_prefix[2];
     uint32_t limit;
