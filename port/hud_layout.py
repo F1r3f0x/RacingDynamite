@@ -4,6 +4,56 @@ import re
 import sys
 
 
+def display_setup(race):
+    # Use the hardware-independent part of Race_ConfigureScreenResolution.
+    # Windows stores the depth bias as the upper word of a double.
+    configure = race.split('int32_t Race_ConfigureScreenResolution(void)', 1)[1].split('Race_RestorePalette();', 1)[0]
+    def expression(name):
+        return re.search(r'^ +'+re.escape(name)+r' = (.+);$', configure, re.M)[1]
+    scale_x = expression('config->distance58')
+    scale_y = expression('config->distance5c')
+    bias = expression('config->value60.words.high')
+    start = race.index('ScreenScaleFactor g_viewportScreenScaleTable')
+    table = race[start:race.index('};', start)+2]
+    # The game sets every driver's rectangle, then replaces the second
+    # rectangle in split mode. Linux only stores the two displayed views.
+    init = race.split('void Race_InitGraphicsScene(void)', 1)[1]
+    sizes = init[init.index('    scale = &'):init.index('    projection = (int32_t)(width * g_raceSceneFactors[1]')]
+    sizes = sizes.replace('    height = *game_height;\n', '').replace('    width = *game_width;\n', '')
+    sizes = sizes.replace('g_ScreenSizeSetting', 'size')
+    start = init.index('    if (split && g_SplitScreenMode != 1)')
+    views = init[start:init.index('    split = g_IsSplitScreen &&', start)]
+    views = views.replace('split && g_SplitScreenMode != 1', 'split')
+    views = views.replace('*(volatile int32_t *)&g_NumRacers', 'count')
+    views = views.replace('(volatile RacePlayerViewport *)g_pGamePlayers', 'views')
+    views = views.replace('*game_width', 'width').replace('*game_height', 'height')
+    # All players use the same resolution. No per-driver config copy is needed.
+    views = '\n'.join(line for line in views.splitlines() if 'configs' not in line)
+    return f'''
+RdRaceDisplay rd_race_display(int mode) {{
+    if ((unsigned)mode >= 3) return (RdRaceDisplay){{0}};
+    int width = {expression('width')}, height = {expression('height')};
+    int distance = {expression('distance')};
+    unsigned long long bits = (unsigned long long)({bias}) << 32;
+    double depth;
+    memcpy(&depth, &bits, sizeof(depth));
+    return (RdRaceDisplay){{width, height, {scale_x}, {scale_y}, (int)depth}};
+}}
+typedef struct {{ double x, y; }} ScreenScaleFactor;
+static const {table}
+int rd_player_views(RdPlayerView views[2], int width, int height, int size, int split) {{
+    if ((unsigned)size >= 4 || (unsigned)split > 1) return 0;
+    const ScreenScaleFactor *scale;
+    RdPlayerView *player;
+    int count = 1 + split, i, projection, g_CameraViewportWidth, g_CameraViewportHeight;
+    int half_w, half_h, half_vw, half_vh, three_quarters_w, quarter_w;
+{sizes}
+{views}
+    return count;
+}}
+'''
+
+
 def generate(race, scene, hud):
     # Race_InitGraphicsScene uses the full surface, even for split views.
     factors = next(line for line in race.splitlines() if line.startswith('const volatile double g_raceSceneFactors'))
@@ -46,8 +96,9 @@ def generate(race, scene, hud):
 #include <rd/core/gfx/menu_records.h>
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 '''+'\n'.join(tables)+'''
-static '''+factors+'''
+static '''+factors+display_setup(race)+'''
 RdRaceProjection rd_race_projection(int width, int height) {
     int32_t projection, g_raceProjectionWidth, g_raceProjectionHeight;
     int32_t g_raceProjectionScaleX, g_raceProjectionScaleY;

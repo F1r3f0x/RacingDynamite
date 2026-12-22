@@ -115,6 +115,7 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
             lisa.camera.render_pass_options[0] = 0;
             lisa.camera.zoom = 1;
         }
+        int last_mode = -1;
         auto& car = w.scene.vehicles[0];
         auto& r = w.racers[0];
         w.timing.active = true;
@@ -129,8 +130,30 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
                 auto& c = lisa.camera;
                 check(bool(std::cin >> c.position[0] >> c.position[1] >> c.position[2] >>
                            c.rotation[0] >> c.rotation[1] >> c.rotation[2] >> c.render_pass_options[8]));
+                int mode = -1, size = 0, split = 0, view = 0;
+                check(bool(std::cin >> mode >> size >> split >> view));
+                check(mode >= last_mode && mode < 3 && unsigned(size) < 4 && unsigned(split) <= 1 &&
+                      view >= 0 && view <= split);
+                gfx::LisaViewport clip{0, 0, 319, 199};
+                if (mode >= 0) {
+                    if (mode != last_mode) {
+                        const auto display = rd_race_display(mode);
+                        w.settings.resolution_mode = mode;
+                        w.raster.width = display.width;
+                        w.raster.height = display.height;
+                        w.scene.set_projection(w.raster.width, w.raster.height);
+                        check(lisa.init_rasterizer_tables(w.raster.width, w.raster.height));
+                        pixels.resize(w.raster.width * w.raster.height);
+                        w.cameras.resize(2);
+                        last_mode = mode;
+                    }
+                    w.raster.set_viewports(size, split);
+                    w.cameras[view].region = 0;
+                    w.configure_viewport(lisa, view);
+                    clip = w.raster.viewports[view];
+                }
                 std::fill(pixels.begin(), pixels.end(), 0);
-                gfx::LisaRasterContext frame{pixels, {0, 0, 319, 199}, table, shade, shade, transparent};
+                gfx::LisaRasterContext frame{pixels, clip, table, shade, shade, transparent};
                 check(lisa.render_scene(frame.clip) && lisa.execute_raster_commands(frame));
                 std::cout << c.candidate_count << ' ' << lisa.draw_commands.size();
                 for (auto h : lisa.visible_objects) std::cout << ' ' << h.value;

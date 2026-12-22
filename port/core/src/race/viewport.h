@@ -1,14 +1,9 @@
 #pragma once
-#include <stdint.h>
+#include <rd/core/gfx/hud_layout.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-// The right and bottom bounds in the Windows player records are exclusive.
-typedef struct {
-    int32_t left, top, right, bottom;
-} RdPlayerView;
 
 int32_t rd_viewport_arrow(double countdown);
 int32_t rd_viewport_background(uint8_t *pixels, int32_t width, int32_t height,

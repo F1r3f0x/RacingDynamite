@@ -9,6 +9,9 @@ from replay_lisa import ROOT, run, words
 from replay_road import reference
 from replay_scene import scene
 from replay_vehicle_pose import bind_vehicle, update_vehicle
+from replay_video_modes import SceneOracle, rectangles
+from race_palette.contract import ResolutionOracle, SOURCE, WIDTH, HEIGHT
+from race_viewport.scene import SCALE_X, SCALE_Y
 
 GRID, MESH, CARS, SPRITES = 0x1900000, 0x1910000, 0x1a00000, 0x1b00000
 CONTEXT = 0x498730
@@ -33,7 +36,24 @@ def track(pe, index):
     return data[8+32*count:], placements
 
 
-def compare(binary, index, model, meshes, placements):
+def displays():
+    resolution, scene_setup = ResolutionOracle(ROOT), SceneOracle(ROOT)
+    modes = {-1: (320, 200, (253, 207, 24), None, {(0, 0): [(0, 0, 320, 200)]})}
+    for mode in range(3):
+        result = resolution.observe(None, mode, 'full', control=0x27f)
+        writes = {e[1]: e[3] for e in result['accesses'] if e[0] == 'w'}
+        width, height = writes[WIDTH], writes[HEIGHT]
+        bias, = struct.unpack('<d', words(writes[SOURCE+96], writes[SOURCE+100]))
+        camera = writes[SOURCE+88], writes[SOURCE+92], int(bias)
+        result = scene_setup.observe(None, 'retail', width=width, height=height, control=0x27f)
+        writes = {e[1]: e[3] for e in result['accesses'] if e[0] == 'w'}
+        views = {(size, split): rectangles(scene_setup, width, height, split, size)
+                 for size in range(4) for split in range(2)}
+        modes[mode] = width, height, camera, words(writes[SCALE_X], writes[SCALE_Y]), views
+    return modes
+
+
+def compare(binary, index, model, meshes, placements, modes):
     cpu, camera = lisa.init_scene()
     cpu.mem_map(GRID, 0x300000)
 
@@ -67,23 +87,42 @@ def compare(binary, index, model, meshes, placements):
     cpu.mem_write(0x63b5f0, words(lisa.SHADE))
     cpu.mem_write(0x63c5b4, words(lisa.TRANSPARENT))
     commands = word(0x63c5bc)
-    cpu.mem_write(CONTEXT, words(commands, lisa.FRAME, lisa.FRAME, lisa.TABLE, 0, 0, 319, 199))
-    cpu.mem_write(camera+128, words(253, 207, 24))
-    cpu.mem_write(camera+156, words(160, 100, 0))
     rows = []
-    for i in range(12):
-        x, y, z = placements[i*5][1][5:8]
-        row = (x+i*2.5, y-12, z+i*3, y, (i-6)/128, i/2, (i%5-2)/64, i-5, 8-i, i*5-30)
-        for perspective in range(2):
-            rows.append((*row, x, y+85, z-210, 200, 0, 0, perspective))
+    for mode in modes:
+        for i in range(12):
+            x, y, z = placements[i*5][1][5:8]
+            row = (x+i*2.5, y-12, z+i*3, y, (i-6)/128, i/2, (i%5-2)/64, i-5, 8-i, i*5-30)
+            size, side = (0, 0) if mode < 0 else divmod((i+model+index) % 12, 3)
+            for perspective in range(2):
+                rows.append((*row, x, y+85, z-210, 200, 0, 0, perspective,
+                             mode, size, int(side != 0), int(side == 2)))
     data = f'{model}\n'+''.join(' '.join(map(str, row))+'\n' for row in rows)
     output = subprocess.check_output([binary, str(index), '--vehicle-frames'], input=data.encode())
     stream = io.BytesIO(output)
+    last_mode = None
+    # Use the original surface. The small standalone Lisa test buffer
+    # ends at the lookup tables after 64 KiB.
+    frame = 0x563db0
     for row in rows:
+        mode, size, split, view = row[-4:]
+        width, height, projection, flare, views = modes[mode]
+        if mode != last_mode:
+            cpu.reg_write(lisa.UC_X86_REG_EAX, width)
+            cpu.reg_write(lisa.UC_X86_REG_EBX, height)
+            cpu.reg_write(lisa.UC_X86_REG_ESI, 0)
+            run(cpu, 0x44f070)
+            cpu.mem_write(camera+128, words(*projection))
+            if flare:
+                cpu.mem_write(SCALE_X, flare)
+            last_mode = mode
+        left, top, right, bottom = views[size, split][view]
+        cpu.mem_write(CONTEXT, words(commands, frame, frame, lisa.TABLE, left, top, right-1, bottom-1))
+        center = width//2 if not split else width//4 * (1 if view else 3)
+        cpu.mem_write(camera+156, words(center, height//2, 0))
         update_vehicle(cpu, row[:10])
         cpu.mem_write(camera, struct.pack('<7d', *row[10:16], 1))
-        cpu.mem_write(camera+56, words(0, 1, 1, 1, 1, 1, 1, 1, row[-1]))
-        cpu.mem_write(lisa.FRAME, bytes(64000))
+        cpu.mem_write(camera+56, words(0, 1, 1, 1, 1, 1, 1, 1, row[16]))
+        cpu.mem_write(frame, bytes(width*height))
         run(cpu, 0x4466d0)
         candidates, count, *visible = map(int, stream.readline().split())
         expected = [ids[word(word(0x63c5cc)+4*i)] for i in range(word(camera+96))]
@@ -98,9 +137,9 @@ def compare(binary, index, model, meshes, placements):
                    for p in pointers[:-1] if word(p) in (17, 18, 20, 21, 22)), (model, row)
         run(cpu, 0x40c720, CONTEXT)
         assert cpu.reg_read(lisa.UC_X86_REG_EAX) == 0
-        actual, ref = stream.read(64000), cpu.mem_read(lisa.FRAME, 64000)
+        actual, ref = stream.read(width*height), cpu.mem_read(frame, width*height)
         if actual != ref:
-            diff = [(j%320, j//320, a, b) for j, (a,b) in enumerate(zip(actual,ref,strict=True)) if a != b]
+            diff = [(j%width, j//width, a, b) for j, (a,b) in enumerate(zip(actual,ref,strict=True)) if a != b]
             raise AssertionError((index, model, row, len(diff), diff[:10]))
     assert not stream.read()
     return len(rows)
@@ -108,9 +147,10 @@ def compare(binary, index, model, meshes, placements):
 
 def main(binary):
     pe = lisa.pefile.PE(data=lisa.load_target(ROOT)[1])
+    modes = displays()
     for index, name in enumerate(TRACKS):
         assets = track(pe, index)
-        total = sum(compare(binary, index, model, *assets) for model in range(11))
+        total = sum(compare(binary, index, model, *assets, modes) for model in range(11))
         print(f'{name} matched {total} moving vehicle frames.')
 
 

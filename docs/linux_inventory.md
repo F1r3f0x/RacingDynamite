@@ -229,11 +229,21 @@ suppressed updates.
 road, placement, vehicle setup, spatial update, scene and raster routines.
 The two sides use the same scripted poses and cameras at 12 road positions
 per track with perspective off and on. All 11 cars on all seven tracks
-give 1,848 comparisons of candidate counts, ordered visible objects,
-command counts and indexed 320×200 frames. Each frame must include every
-vehicle part in the visible list and a car texture command. The comparison
-uses low detail, one car, no weather or HUD, and the initial flare mesh.
-It does not verify live physics, camera motion or higher resolutions.
+give 7,392 comparisons of candidate counts, ordered visible objects,
+command counts and indexed pixels. Each frame must include every vehicle
+part in the visible list and a car texture command. The original 1,848
+frames use the default 320×200 Lisa camera. Another 5,544 use Windows
+race settings across 320×200, 640×480 and 800×600. Each resolution
+covers all four screen sizes in solo mode and both split-screen passes.
+The comparison uses one car at low detail and isolates each pass before
+the HUD, weather and split divider. Live physics, automatic camera motion
+and simultaneous vehicles still require comparison.
+
+The [layout adapter](../port/hud_layout.py) extracts the display dimensions,
+camera scales and depth bias from Race_ConfigureScreenResolution and the
+player rectangle calculations from Race_InitGraphicsScene. Only the two
+displayed slots are needed. The split gutter shortens both rectangles by
+one pixel. Projection centers stay at the screen quarters.
 
 The [animation clock](../port/menu_preview.py) uses Menu_GetDeltaTime from
 menu.c. The [clock replay](../port/tests/replay_preview_clock.py) checks
@@ -547,7 +557,7 @@ below separate from whole-function credit.
 | 7 | Course locks and car availability | Partial | menu/settings.cpp, menu/controls.cpp | widgets, pages, models, race_start, awards, split_awards. All seven titles remain visible. Locked rows use font 4 and navigation skips them. Injected finishes cover tier changes and settings reload. sdl_courses checks the last accessible single race after six native launches |
 | 7 | Restore defaults and clear ghost | Callbacks verified | menu/controls.cpp | Yes and No return to Settings. profile_reset checks both prompts through SDL. |
 | 7 | Display hotkeys during race and pause | Partial | race/pause.cpp, race/camera.cpp | display_keys compares 6,912 Windows cases, including the finish timer and held keys. sdl --display-keys checks live dimensions and saved preferences. Compare rain palette restoration and timing. |
-| 7 | Resolution and viewport size | Partial | race/camera.cpp | video_modes checks all 24 HUD choices, dimensions and viewport edges at Windows startup precision (53 bits), plus 48 section visibility cases and 48 pixel comparisons of the sky strip, orbit fills and split divider. Compare full scenes with moving vehicles |
+| 7 | Resolution and viewport size | Partial | race/camera.cpp | video_modes checks all 24 HUD choices, dimensions and viewport edges at Windows startup precision (53 bits), plus 48 section visibility cases and 48 pixel comparisons of the sky strip, orbit fills and split divider. vehicle_frames compares the track and a moving car across all modes. Compare live races with multiple cars |
 | 7 | Perspective and mipmapping | Partial | race/scene.cpp | video_modes changes both switches through the menu, checks the saved fields and reloads all four combinations at each resolution. Frame 400 differs in all four cases. lisa checks 896,000 Windows raster pixels from Linux commands. Compare original command selection at matching poses. |
 | 7 | Track smoke, spurs and drops | Partial | race/particles.cpp | environment compares 1,296 source cases with Windows, including 336 emitted packets. Compare on-track visibility and animation |
 | 7 | Menu sound | Partial | engine.cpp | sound and intro check selection, movement, rejection and silent language input. Compare timing against original output |

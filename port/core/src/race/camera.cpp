@@ -101,20 +101,20 @@ bool RaceRasterTables::load_progress_sprites() {
 bool Engine::prepare_raster(bool refresh) {
     auto& w = ctx_.world;
     auto& tables = w.raster;
-    constexpr int widths[] = {320, 640, 800}, heights[] = {200, 480, 600};
     const int mode = w.settings.resolution_mode;
-    if (mode < 0 || mode > 2 || w.settings.screen_size < 0 || w.settings.screen_size > 3)
+    const auto display = rd_race_display(mode);
+    if (!display.width || w.settings.screen_size < 0 || w.settings.screen_size > 3)
         return false;
     const auto name = std::string(w.track.name);
     const auto base = "LEVELS/" + name + "/" + name;
     if ((!refresh && (!ctx_.services.vfs->read_file(base + ".TAB", tables.table) ||
                       !ctx_.services.vfs->read_file(base + ".SHD", tables.shade))) ||
-        !ctx_.lisa.init_rasterizer_tables(widths[mode], heights[mode])) {
+        !ctx_.lisa.init_rasterizer_tables(display.width, display.height)) {
         w.load_error = base + " raster tables";
         return false;
     }
-    tables.width = widths[mode];
-    tables.height = heights[mode];
+    tables.width = display.width;
+    tables.height = display.height;
     w.scene.set_projection(tables.width, tables.height);
     if (w.replay.ghost.records.empty()) {
         // Race_InitScene publishes a layout for each mode, size and split flag.
@@ -301,14 +301,11 @@ void RaceWorldState::update_view_zoom(gfx::LisaCamera& camera) {
 // Race_InitGraphicsScene stores exclusive right and bottom bounds. Lisa
 // takes inclusive endpoints. The projection centers ignore the split gutter.
 void RaceRasterTables::set_viewports(int size, bool split) {
-    constexpr double scales[] = {1., .8, .6, .5};
-    const int half = int(width * scales[size] * (split ? .5 : 1.)) / 2;
-    const int vertical = size == 3 ? int(height * .83) / 2 : height / 2;
-    view_count = split ? 2 : 1;
+    RdPlayerView views[2]{};
+    view_count = rd_player_views(views, width, height, size, split);
     for (int i = 0; i < view_count; ++i) {
-        const int center = split ? (i ? 1 : 3) * (width / 4) : width / 2;
-        viewports[i] = {center - half + (split && !i), height / 2 - vertical,
-                        center + half - 1 - (split && i), height / 2 + vertical - 1};
+        const auto& v = views[i];
+        viewports[i] = {v.left, v.top, v.right - 1, v.bottom - 1};
     }
 }
 
@@ -329,13 +326,12 @@ int RaceRasterTables::draw_background(std::span<u8> pixels, int track, int secti
 
 void RaceWorldState::configure_viewport(gfx::LisaSystem& lisa, std::size_t view) const {
     const bool split = raster.view_count == 2;
-    const auto mode = settings.resolution_mode;
-    constexpr int distance[] = {164, 425, 550};
+    const auto display = rd_race_display(settings.resolution_mode);
     auto& camera = lisa.camera;
     camera.render_pass_options[0] = 0;
-    camera.projection_scale_x = mode ? distance[mode] : 200;
-    camera.projection_scale_y = distance[mode];
-    camera.depth_bias = mode ? 10 : 25;
+    camera.projection_scale_x = display.scale_x;
+    camera.projection_scale_y = display.scale_y;
+    camera.depth_bias = display.depth_bias;
     camera.screen_center_x = split ? (view ? 1 : 3) * (raster.width / 4) : raster.width / 2;
     camera.screen_center_y = raster.height / 2;
     // The finish flyby clears only the primary view's section filter.

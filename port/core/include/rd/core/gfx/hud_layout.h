@@ -4,6 +4,17 @@
 extern "C" {
 #endif
 
+// The right and bottom bounds in the Windows player records are exclusive.
+typedef struct {
+    int32_t left, top, right, bottom;
+} RdPlayerView;
+
+typedef struct {
+    int32_t width, height, scale_x, scale_y, depth_bias;
+} RdRaceDisplay;
+RdRaceDisplay rd_race_display(int mode);
+int rd_player_views(RdPlayerView views[2], int width, int height, int size, int split);
+
 typedef struct {
     int32_t width, height, flare_width, flare_height;
 } RdRaceProjection;
