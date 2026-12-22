@@ -1,8 +1,10 @@
-"""Share the Windows object rotation and matrix conversion between both projection modes."""
+"""Share Windows camera, visibility and object matrix code between projection modes."""
 from pathlib import Path
+import re
 import sys
 
-FUNCTIONS = ('Lisa_BuildVisibilityMatrix', 'Lisa_TransformVertices', 'Lisa_TransformVerticesPanorama',
+FUNCTIONS = ('Lisa_SetCameraViewport', 'Lisa_UpdateCameraOrientation',
+             'Lisa_BuildVisibilityMatrix', 'Lisa_TransformVertices', 'Lisa_TransformVerticesPanorama',
              'Lisa_TransformObjectVertices', 'Lisa_TransformObjectVerticesPanorama')
 
 
@@ -65,7 +67,65 @@ void rd_visibility_matrix(const double rotation[3], int32_t matrix[9]) {
 void rd_object_matrix(uint16_t angles[3], const float *g_lisaSineBacking,
                       const float camera[9], int32_t output[9]) {
     const float *g_lisaCosineBacking = g_lisaSineBacking + 900;
-''' + declarations + steps + '}\n'
+''' + declarations + steps + '}\n' + camera_code(source)
+
+
+def camera_code(source):
+    numeric = source[source.index('typedef struct LisaProjectionNumeric'):
+                     source.index('typedef char LisaProjectionNumericLayout')]
+    numeric = numeric.replace('#pragma pack(pop)', '').replace('volatile const', 'static volatile const')
+    viewport = source.split('int Lisa_SetCameraViewport(int32_t width, int32_t height)', 1)[1]
+    viewport = viewport[viewport.index('{'):viewport.index('    return 0;')]
+    viewport = viewport.replace('s_lisaCameraViewportFactors', 'g_lisaProjectionNumeric.viewport')
+    viewport = viewport.replace('s_lisaCameraCenterFactor', 'g_lisaProjectionNumeric.center')
+    viewport = viewport.replace('__int64', 'long long')
+    for i, field in enumerate(('projection_scale_x', 'projection_scale_y', 'depth_bias',
+                               'screen_center_x', 'screen_center_y')):
+        viewport = viewport.replace('camera->' + field, f'out[{i}]')
+    constants = source[source.index('const double g_lisaOrientationToTenths'):
+                       source.index('/* @original Lisa_UpdateCameraOrientation')]
+    orientation = source.split('int32_t Lisa_UpdateCameraOrientation(void)', 1)[1]
+    orientation = orientation[orientation.index('    double dx'):orientation.index('    return 0;')]
+    # Replace the pair of x86 word stores with a single endian-independent assignment.
+    orientation = orientation.replace('camera->', '').replace('.value', '').replace('.words[1]', '')
+    orientation = '\n'.join(line for line in orientation.splitlines() if '.words[0]' not in line)
+    for angle in (900, 1800, 2700):
+        orientation = orientation.replace(f'HIGH_{angle}', str(angle))
+    # The x87 conversion returns a 64-bit integer. Only the low word survives.
+    orientation = re.sub(r'int32_t ([xyz]) = \(int32_t\)([^;]+);',
+                         r'int32_t \1 = camera_word(\2);', orientation)
+    tables = source.split('volatile int32_t g_lisaVisibilityRowTemplate[46]', 1)[1]
+    tables = tables[:tables.index('};', tables.index('g_lisaVisibilityOffsets')) + 2]
+    tables = tables.replace('volatile int32_t g_lisaVisibilityOffsets', 'static const int32_t offsets')
+    predicate = source.split('        /* Keep the low 32 bits before each arithmetic shift', 1)[1]
+    predicate = predicate[predicate.index('        depth ='):predicate.index('        camera->visible_object_count++')]
+    predicate = predicate.replace('continue;', 'return 0;').replace(' / depth;', ' / (long long)depth;')
+    predicate = predicate.replace('        horizontal =', '        if (!depth) return 0;\n        horizontal =')
+    return (numeric + 'void rd_camera_viewport(int32_t width, int32_t height, int32_t out[5])\n'
+            + viewport.replace('    volatile LisaCamera *camera = g_lisaCamera;\n', '') + '}\n'
+            + constants.replace('const double', 'static const double') + """
+static int32_t camera_word(double value) {
+    if (!(value >= -0x1p63 && value < 0x1p63)) return 0;
+    return (int32_t)(long long)value;
+}
+void rd_camera_orientation(double rotation[3], const double position[3],
+                           const int32_t target_position[3], int32_t target_roll) {
+""" + orientation + """
+}
+const int32_t rd_scan_rows[46]""" + tables + """
+const int32_t *rd_scan_offset(int32_t pitch, int32_t yaw) {
+    uint32_t index = (uint32_t)pitch * 36u + (uint32_t)yaw;
+    if (index >= 1296)
+        index = ((pitch % 36 + 36) % 36) * 36 + (yaw % 36 + 36) % 36;
+    return offsets + 2 * index;
+}
+int rd_camera_visible(const int32_t matrix[9], uint32_t x, uint32_t y, uint32_t z,
+                      int32_t radius, int32_t bias, int32_t center_x, int32_t center_y,
+                      uint32_t scale_x, uint32_t scale_y, int32_t left, int32_t right,
+                      int32_t top, int32_t bottom) {
+        int32_t depth, horizontal, vertical;
+        uint32_t center, extent;
+""" + predicate + "        return 1;\n}\n")
 
 
 if __name__ == '__main__':

@@ -12,6 +12,26 @@ Test names resolve to `port/tests/replay_NAME.py`. Names ending in `.cpp`
 are native test files in `port/tests/`. A related test exercises the
 subsystem and may cover only a subset of each routine.
 
+## Lisa camera and visibility
+
+The [matrix adapter](../port/object_matrix.py) extracts the Windows viewport
+calibration, target orientation, visibility tables and perspective rejection
+test from `lisa3d.c`. The [Linux collector](../port/core/src/gfx/lisa/lisa_camera.cpp)
+walks grid handles in place of Windows pointers. It bounds grid accesses,
+wraps angles outside the lookup table and rejects zero-depth divisions.
+
+The [camera replay](../port/tests/replay_lisa_camera.py) checks all five
+viewport outputs and all three angles against Windows in 1,029 cases.
+These include fractional displacements, coincident targets, retained yaw,
+and signed word limits. Windows negates an integer before converting to
+double, which affects pitch at the negative limit.
+
+Another 3,888 comparisons cover all 36 × 36 pitch and yaw buckets in
+orthographic, perspective template and square scans. They compare candidate
+counts and ordered object IDs in a 40 × 40 grid with region filters, stale
+heads and stale children. The separate frustum routine `Lisa_CullObjects`
+and the full race viewport routine remain partial.
+
 ## Animated scenery
 
 The [POS adapter](../port/pos_frames.py) uses the preparation and playback

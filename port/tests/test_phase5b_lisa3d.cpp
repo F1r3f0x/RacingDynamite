@@ -674,6 +674,50 @@ void retail_tracks(std::ofstream& replay) {
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--scan") {
+        LisaSystem s;
+        CHECK(s.init_spatial_grid(40 * 256, 40 * 256, 3200));
+        for (int i = 0; i < 3200; ++i) {
+            LisaObjectDescriptor d;
+            d.position = {(i / 2 % 40) * 256, i % 101 - 50, (i / 80) * 256};
+            CHECK(s.create_dynamic_object(d, {.radius = u16(i % 89), .option_c = u16(i % 3)}));
+            CHECK(s.move_dynamic_object(d));
+            if (i % 37 == 0) s.spatial_objects[i].self = {};
+        }
+        s.set_camera_viewport(320, 200);
+        s.raster_clip_right_bound = 320 << 8;
+        s.raster_clip_bottom_bound = 200 << 8;
+        auto& c = s.camera;
+        c.position = {5120, 0, 5120};
+        int mode;
+        while (std::cin >> c.rotation[0] >> c.rotation[1] >> mode >> s.visibility_region) {
+            c.projection_mode = std::max(0, mode);
+            if (mode < 0) s.collect_orthographic_visible_objects();
+            else s.collect_visible_objects();
+            std::cout << c.candidate_count;
+            for (auto h : s.visible_objects) std::cout << ' ' << h.value;
+            std::cout << '\n';
+        }
+        CHECK(std::cin.eof() && std::cout.good());
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--camera") {
+        LisaSystem s;
+        auto& c = s.camera;
+        i32 w, h;
+        while (std::cin >> w >> h >> c.position[0] >> c.position[1] >> c.position[2]
+                        >> c.target_position[0] >> c.target_position[1] >> c.target_position[2]
+                        >> c.target_roll >> c.rotation[1]) {
+            s.set_camera_viewport(w, h);
+            s.update_camera_orientation();
+            std::cout << c.projection_scale_x << ' ' << c.projection_scale_y << ' ' << c.depth_bias
+                      << ' ' << c.screen_center_x << ' ' << c.screen_center_y;
+            for (auto angle : c.rotation) std::cout << ' ' << i32(angle);
+            std::cout << '\n';
+        }
+        CHECK(std::cin.eof() && std::cout.good());
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--visibility-matrix") {
         double rotation[3];
         i32 matrix[9];

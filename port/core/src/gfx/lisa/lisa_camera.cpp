@@ -6,64 +6,22 @@
 #include <cmath>
 
 namespace rd::gfx {
-namespace {
 using lisa::radians;
 using lisa::trunc_word;
 
-// First quadrant of g_lisaVisibilityOffsets. Pitch reflects at 180 degrees,
-// and the Z component is the X component at the complementary yaw.
-i32 offset(i32 pitch, i32 yaw) {
-    constexpr i8 offsets[10][10] = {{0, 1, 2, 4, 5, 6, 7, 7, 8, 8}, {0, 1, 2, 4, 5, 6, 7, 7, 8, 8},
-                                    {0, 1, 2, 3, 5, 6, 6, 7, 7, 7}, {0, 1, 2, 3, 4, 5, 6, 6, 7, 7},
-                                    {0, 1, 2, 3, 4, 4, 5, 6, 6, 6}, {0, 0, 1, 2, 3, 4, 4, 5, 5, 5},
-                                    {0, 0, 1, 2, 2, 3, 3, 3, 4, 4}, {0, 0, 0, 1, 1, 2, 2, 2, 2, 2},
-                                    {0, 0, 0, 0, 0, 1, 1, 1, 1, 1}, {}};
-    pitch = std::abs(pitch % 36);
-    pitch = std::min(pitch, 36 - pitch);
-    yaw = (yaw % 36 + 36) % 36;
-    const int sign = (pitch > 9) == (yaw > 18) ? 1 : -1;
-    yaw %= 18;
-    return sign * offsets[std::min(pitch, 18 - pitch)][std::min(yaw, 18 - yaw)];
-}
-} // namespace
-
 void LisaSystem::set_camera_viewport(i32 width, i32 height) {
-    const f64 scaled = width * 0.003125;
-    camera.projection_scale_x = trunc_word(scaled * 253);
-    camera.projection_scale_y = trunc_word(height * 0.005 * 207.45999999999998);
-    camera.depth_bias = trunc_word((scaled + height * 0.004166666666666667) * 0.3333333333333333 * 40);
-    camera.screen_center_x = width / 2;
-    camera.screen_center_y = height / 2;
+    i32 out[5];
+    rd_camera_viewport(width, height, out);
+    camera.projection_scale_x = out[0];
+    camera.projection_scale_y = out[1];
+    camera.depth_bias = out[2];
+    camera.screen_center_x = out[3];
+    camera.screen_center_y = out[4];
 }
 
 void LisaSystem::update_camera_orientation() {
-    auto& c = camera;
-    const f64 dx = c.target_position[0] - c.position[0], dz = c.target_position[2] - c.position[2];
-    const i32 x = trunc_word(dx), y = trunc_word(c.position[1] - c.target_position[1]), z = trunc_word(dz);
-    const f32 distance = f32(std::sqrt(dz * dz + dx * dx));
-    auto angle = [](f64 ratio, i32 base) {
-        return trunc_word(std::atan2(ratio, 1.0) * 572.957795130822 + base);
-    };
-    if (!y)
-        c.rotation[0] = 0;
-    else if (!distance)
-        c.rotation[0] = y < 0 ? 2700 : 900;
-    else if (y > 0)
-        c.rotation[0] = angle(f64(y) / distance, 0);
-    else
-        c.rotation[0] = angle(distance / -f64(y), 2700);
-
-    // Coincident horizontal coordinates retain the previous yaw.
-    if (x && z) {
-        if ((x > 0) == (z > 0))
-            c.rotation[1] = angle(f64(x) / z, x > 0 ? 0 : 1800);
-        else
-            c.rotation[1] = angle(-f64(z) / x, x > 0 ? 900 : 2700);
-    } else if (z)
-        c.rotation[1] = z > 0 ? 0 : 1800;
-    else if (x)
-        c.rotation[1] = x > 0 ? 900 : 2700;
-    c.rotation[2] = c.target_roll;
+    rd_camera_orientation(camera.rotation.data(), camera.position.data(),
+                          camera.target_position.data(), camera.target_roll);
 }
 
 void LisaSystem::collect_candidates(i32 side) {
@@ -94,16 +52,12 @@ void LisaSystem::collect_candidates(i32 side) {
             scan(x, row, side);
     } else {
         const i32 pitch = trunc_word(camera.rotation[0] * 0.01);
-        const i32 yaw = trunc_word(camera.rotation[1] * 0.01) % 36;
-        x += offset(pitch, yaw) - 3; // -4 and a pre-increment before the first read
-        z += offset(pitch, 9 - yaw) - 10;
-        constexpr i32 rows[][2] = {{8, -10},  {12, -13}, {14, -15}, {16, -17}, {18, -18},
-                                   {18, -19}, {20, -20}, {19, -19}, {19, -19}, {19, -19},
-                                   {19, -19}, {19, -19}, {19, -19}, {19, -18}, {17, -17},
-                                   {16, -15}, {14, -13}, {12, -11}, {10, -8},  {2, 0}};
-        for (auto [width, step] : rows) {
-            scan(x, z++, width);
-            x += width + step;
+        const auto* offset = rd_scan_offset(pitch, trunc_word(camera.rotation[1] * 0.01));
+        x += offset[0] + rd_scan_rows[2] + 1;
+        z += offset[1] + rd_scan_rows[1];
+        for (int row = 3; rd_scan_rows[row] != -5000; row += 2) {
+            scan(x, z++, rd_scan_rows[row]);
+            x += rd_scan_rows[row] + rd_scan_rows[row + 1];
         }
     }
     camera.candidate_count = camera.visible_object_count = i32(visible_objects.size());
@@ -118,30 +72,12 @@ void LisaSystem::collect_visible_objects() {
     rd_visibility_matrix(c.rotation.data(), matrix.data());
     std::erase_if(visible_objects, [&](LisaHandle h) {
         const auto& obj = spatial_objects[h.value];
-        auto dot = [&](int row) {
-            u32 sum = 0;
-            for (int j = 0; j < 3; ++j)
-                sum += u32(trunc_word(obj.position[j] - c.position[j])) * matrix[row * 3 + j];
-            return i32(sum) >> 15;
-        };
-        const i32 radius = i16(obj.binding.radius);
-        i32 depth = i32(u32(dot(2)) + c.depth_bias);
-        if (i32(u32(depth) + radius) < 0) return true;
-        depth = std::max(depth, c.depth_bias);
-        if (!depth) return true;
-        auto project = [&](i32 value, i32 scale) {
-            return u32(i64(i32(u32(value) * (0u - scale))) / depth);
-        };
-        u32 center = c.screen_center_x + project(dot(0), c.projection_scale_x);
-        u32 extent = 2u - project(radius, c.projection_scale_x);
-        // Both horizontal misses are required by Lisa_CollectVisibleObjects.
-        if (i32(center + extent) < (raster_clip_left_fixed >> 8) &&
-            i32(center - extent) > (raster_clip_right_bound >> 8))
-            return true;
-        center = c.screen_center_y + project(dot(1), c.projection_scale_y);
-        extent = 2u - project(radius, c.projection_scale_y);
-        return i32(center + extent) <= (raster_clip_top_bound >> 8) ||
-               i32(center - extent) >= (raster_clip_bottom_bound >> 8);
+        auto delta = [&](int j) { return u32(trunc_word(obj.position[j] - c.position[j])); };
+        return !rd_camera_visible(matrix.data(), delta(0), delta(1), delta(2), i16(obj.binding.radius),
+                                  c.depth_bias, c.screen_center_x, c.screen_center_y,
+                                  0u - c.projection_scale_x, 0u - c.projection_scale_y,
+                                  raster_clip_left_fixed >> 8, raster_clip_right_bound >> 8,
+                                  raster_clip_top_bound >> 8, raster_clip_bottom_bound >> 8);
     });
     camera.visible_object_count = i32(visible_objects.size());
 }
