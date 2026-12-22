@@ -10,6 +10,12 @@ void rd_track_centroid(const void *vertices, int32_t vertex_count, const void *t
 void rd_spline_directions(const int32_t start[3], const int32_t end[3],
                           const int32_t next_start[3], const int32_t next_end[3],
                           float heading[8], int32_t inset[4]);
+typedef struct {
+    int32_t player[2]; // model, controller kind
+    int32_t adjustment;
+    char name[16];
+} RdOpponent;
+int rd_setup_opponents(RdOpponent *rows, int count, int style, double passing[11]);
 void rd_spline_tuning(int model, int tier, double values[8]);
 
 extern const int16_t g_aiLookaheadOffsets[6];

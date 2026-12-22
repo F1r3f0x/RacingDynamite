@@ -9,6 +9,8 @@ typedef struct RdVehiclePose {
 typedef struct RdPartPose {
     int32_t position[3], rotation[3];
 } RdPartPose;
+double rd_grid_position(int count, int32_t slot, int32_t x, int32_t y, int32_t z,
+                        double angle, double pos[3]);
 void rd_vehicle_pose(const RdVehiclePose *car, const int32_t bounds[4], RdPartPose *body,
                      RdPartPose *wheel, RdPartPose *shadow, int32_t output[12]);
 #ifdef __cplusplus

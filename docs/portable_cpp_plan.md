@@ -613,13 +613,26 @@ python ../run-build-scratch.py -- sh -ec 'python port/configure_ninja.py --cxx c
 The [vehicle replay](../port/tests/replay_vehicles.py) runs Windows vehicle
 setup and [camera initialization](../decomp/src/race.c#L2746) with simulated
 allocation and driver name formatting. It uses seven retail road origins and
-four additional grids. Each x87 precision setting (53-bit and extended)
-covers 57 racers and 72,600 torque samples. The comparison checks body
+four additional grids plus eight solo runs with different saved grid slots. Each x87 precision setting (53-bit and extended)
+covers 65 racers and 125,400 torque samples. The comparison checks body
 vertices, translated wheels, torque samples, opponent choices and rank
 adjustments, grid positions, selected physics values and initial camera
 coordinates. Integer values must match exactly. The absolute floating-point
 tolerance is 1e-9. The fixtures use standard body heights and reversed grid
 order. The headless trace uses the order from the applied settings.
+
+The [vehicle adapter](../port/vehicle_pose.py) extracts the original C grid
+placement from [race_vehicle_setup.c](../decomp/src/race_vehicle_setup.c).
+The [grid replay](../port/tests/replay_vehicles.py) checks all eight saved
+slots with one driver. The slot affects the initial rank, but only multi-car
+grids use it for longitudinal and lateral offsets.
+
+The [opponent replay](../port/tests/replay_opponents.py) compares 1,112
+consecutive grids with Windows. The Linux adapter runs the C model selection
+and rank logic, including repeated searches for an unreserved replacement.
+The style override changes the sixth tuning parameter by model before the
+spline loader copies its table. That change survives later races in the
+same engine even if a local or network driver selects the model.
 
 #### Offline scene construction
 
@@ -1314,6 +1327,7 @@ python ../run-build-scratch.py -- sh -ec '
   uv run --frozen python -B port/tests/replay_coordinator.py
   uv run --frozen python -B port/tests/replay_ai.py
   uv run --frozen python -B port/tests/replay_ai_courses.py
+  uv run --frozen python -B port/tests/replay_ai_field.py
 '
 ```
 
@@ -1352,6 +1366,13 @@ marker. Linux computes the equivalent bytes from the marker order in the
 zeroed buffer. Retail surface tags outside the grip table contribute
 effectively zero grip at the subtraction step. Linux handles these cases
 without indexing outside the table.
+
+The [field replay](../port/tests/replay_ai_field.py) uses actual grid and
+spline tuning with six cars. Each of five computer drivers keeps its own
+state and shares one random stream as they progress through every main
+section. All 6,825 decisions and the seed after each one match Windows
+on scripted positions. This isolates the controller from physics and
+other random draws.
 
 Live checks cover the five opponents through the opening turns on all
 seven tracks. They measure the largest angular deviation from the grid

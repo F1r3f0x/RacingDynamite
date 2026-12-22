@@ -33,7 +33,7 @@ foreach(unit spline_c obstacle_math weather_c pause_c shade_c viewport_c chase_c
     set(extra_owner "")
     if(unit STREQUAL "spline_c")
         set(owner track_spline_load)
-        set(extra_owner ../decomp/src/menu.c ../decomp/src/race_ai_control.c ../decomp/include/race_ai_control.h)
+        set(extra_owner ../decomp/src/menu.c ../decomp/src/race_ai_setup.c ../decomp/src/race_ai_control.c ../decomp/include/race_ai_control.h)
     elseif(unit STREQUAL "obstacle_math")
         set(extra_owner ../decomp/src/menu.c)
     elseif(unit STREQUAL "game_time")

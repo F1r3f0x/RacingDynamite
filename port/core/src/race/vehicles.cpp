@@ -1,3 +1,4 @@
+#include <rd/core/hal/vehicle_pose.h>
 #include "spline_c.h"
 #include <rd/core/race/turbo.h>
 #include <rd/core/race/transmission.h>
@@ -17,36 +18,22 @@ void build_curve(const i32 (&p)[8], std::array<i16, 200>& output) {
 }
 
 bool assign_opponents(RaceWorldState& w) {
-    constexpr i32 preferred[][10] = {
-        {1, 3, 5, 0, 2, 6, 9, 4, 7, 8}, {6, 1, 4, 8, 7, 3, 9, 0, 5, 2}, {9, 6, 1, 3, 5, 4, 7, 0, 8, 2}};
-    constexpr i32 adjustment[][11] = {{0, -8, -3, -6, -9, -6, -4, -7, -13, -7, -16},
-                                      {0, -1, 3, 1, -3, -2, 5, -3, -5, 0, -5},
-                                      {0, 6, 8, 7, 7, 6, 8, 5, 2, 7, 0},
-                                      {0, 9, 10, 9, 10, 8, 12, 7, 7, 10, 4}};
-    constexpr i32 rank[] = {8, 3, 10, 5, 4, 6, 2, 7, 9, 1, 0};
-    constexpr const char* tags[] = {"COO", "BAN", "VAC", "ENF", "RED", "BUS",
-                                    "MON", "BUG", "SMO", "VEG", "IGN"};
-    const auto style = w.settings.difficulty_tier;
-    if (style < 0 || style > 3) return false;
-    const auto& choices = preferred[std::min(2, style)];
-    std::array<bool, 11> reserved{};
-    for (const auto& p : w.players) {
+    std::array<RdOpponent, 8> rows{};
+    for (std::size_t i = 0; i < w.players.size(); ++i) {
+        const auto& p = w.players[i];
         if (p.car_model_id < 0 || p.car_model_id >= 11) return false;
-        if (p.controller_kind == 0 || p.controller_kind == 2) reserved[p.car_model_id] = true;
+        rows[i].player[0] = p.car_model_id;
+        rows[i].player[1] = p.controller_kind;
+        std::copy(p.driver_name.begin(), p.driver_name.end(), rows[i].name);
     }
-    i32 primary = 0, alternate = 5;
+    if (!rd_setup_opponents(rows.data(), int(w.players.size()), w.settings.difficulty_tier,
+                            w.model_passing.data()))
+        return false;
     for (std::size_t i = 0; i < w.players.size(); ++i) {
         auto& p = w.players[i];
-        if (p.controller_kind != 1) continue;
-        auto model = choices[primary++];
-        while (reserved[model]) {
-            if (alternate >= 10) return false;
-            model = choices[alternate++];
-        }
-        p.car_model_id = model;
-        std::copy_n(tags[model], 4, p.driver_name.begin());
-        w.ai_stats[i].rank_adjustment = adjustment[style][rank[model]];
-        w.ai_stats[i].tuning_params[5] = style * 0.19 + 0.4;
+        p.car_model_id = rows[i].player[0];
+        std::copy_n(rows[i].name, p.driver_name.size(), p.driver_name.begin());
+        w.ai_stats[i].rank_adjustment = rows[i].adjustment;
     }
     return true;
 }
@@ -111,9 +98,11 @@ bool RaceWorldState::setup_vehicles(hal::IFileSystem& fs) {
     setup.settings = settings;
     setup.tall_cars = tall_cars;
     setup.players = players;
+    setup.model_passing = model_passing;
     setup.ai_stats.resize(players.size());
     if (!assign_opponents(setup) || !load_models(setup, fs)) return false;
     players = std::move(setup.players);
+    model_passing = setup.model_passing;
     ai_stats = std::move(setup.ai_stats);
     models = std::move(setup.models);
     racers.assign(players.size(), {});
@@ -122,27 +111,26 @@ bool RaceWorldState::setup_vehicles(hal::IFileSystem& fs) {
     constexpr i32 mass[] = {500, 570, 750, 570, 600, 1000, 1000, 500, 1000, 600, 500};
     constexpr f64 scale = 0.04596;
     const auto& origin = track.placements.objects[start.placement];
-    const auto angle = start.angle - 1.5707963267949;
-    const auto heading = normalize_angle_radians(angle);
-    const auto c = std::cos(angle), s = std::sin(angle);
-    const auto ch = std::cos(heading), sh = std::sin(heading);
     for (std::size_t i = 0; i < players.size(); ++i) {
         auto& r = racers[i];
         const auto slot = settings.driver_order[i];
-        const auto along = -200.0 - 180.0 * (slot / 2);
-        const auto across = players.size() == 1 ? 0.0 : (slot % 2 ? -60.0 : 60.0);
+        double pos[3];
+        const auto angle = rd_grid_position(static_cast<int>(players.size()), slot,
+                                            origin.pos_x, origin.pos_y, origin.pos_z, start.angle, pos);
+        const auto heading = normalize_angle_radians(angle);
+        const auto ch = std::cos(heading), sh = std::sin(heading);
         if (i) {
             auto& stats = ai_stats[i];
             double values[8];
             rd_spline_tuning(players[i].car_model_id, settings.difficulty_tier, values);
-            // Opponent style overrides the sixth parameter during roster assignment.
-            std::copy_n(values, players[i].controller_kind == 1 ? 5 : 6, stats.tuning_params);
+            values[5] = model_passing[players[i].car_model_id];
+            std::copy_n(values, 6, stats.tuning_params);
             stats.curve_influence = values[6];
             stats.slope_influence = values[7];
         }
-        r.pos_x = (c * along - s * across) + (25600.0 + origin.pos_x);
-        r.pos_z = (s * along + c * across) + (25600.0 + origin.pos_z);
-        r.pos_y = (players.size() == 1 ? 40. : 30.) - origin.pos_y;
+        r.pos_x = pos[0];
+        r.pos_y = pos[1];
+        r.pos_z = pos[2];
         r.ground_y = r.pos_y;
         r.yaw = heading;
         r.gear = 1;
@@ -172,7 +160,8 @@ bool RaceWorldState::setup_vehicles(hal::IFileSystem& fs) {
         camera.cam_pos[1] = r.pos_y;
         camera.cam_pos[2] = r.pos_z - 200 * sh;
     }
-    ai_random = u32(i16(i32(racers.front().pos_x)));
+    const auto seed_x = std::trunc(racers.front().pos_x);
+    ai_random = seed_x >= -2147483648. && seed_x < 2147483648. ? u32(i16(i32(seed_x))) : 0u;
     return true;
 }
 

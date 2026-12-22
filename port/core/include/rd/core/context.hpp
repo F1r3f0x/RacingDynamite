@@ -727,6 +727,8 @@ struct RaceWorldState {
     std::vector<RacerState> racers;
     std::vector<RacerPhysics> physics;
     std::vector<ChaseCameraConfig> cameras;
+    // The original tuning table survives roster and race changes.
+    std::array<double, 11> model_passing{};
     std::vector<RacerAiStats> ai_stats;
     std::vector<GamePlayerDescriptor> players;
 };

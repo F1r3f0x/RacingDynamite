@@ -26,7 +26,7 @@ def windows(pe, case, precision, tall=False):
 
 
 def setup_vehicle_memory(cpu, case, precision, tall=False):
-    count, style, locals_count, model, x, y, z, angle = case
+    count, style, locals_count, model, x, y, z, angle, *slot = case
 
     def read(addr, fmt='i'):
         return struct.unpack('<' + fmt, cpu.mem_read(addr, struct.calcsize('<' + fmt)))[0]
@@ -42,7 +42,7 @@ def setup_vehicle_memory(cpu, case, precision, tall=False):
     cpu.mem_write(MESH, (DATA / 'CARS/CARS.MSH').read_bytes())
     put(PLACEMENTS, 1, 0, 0, x, y, z)
     cpu.mem_write(ROAD, struct.pack('<id', 0, angle))
-    put(0x4972b0, *reversed(range(count)))
+    put(0x4972b0, *(slot or reversed(range(count))))
     for i in range(count):
         put(PLAYERS + 76*i, i if i else model, int(i >= locals_count))
 
@@ -109,7 +109,8 @@ def main():
         cases.append((6, i % 4, 1 + i % 2, i, *xyz, angle))
     cases.extend([(1, 0, 1, 7, 0, 0, 0, 0.0), (2, 1, 2, 8, 30, 12, -20, 1.0),
                   (6, 2, 1, 9, 0, -50, 20, 3.2), (6, 3, 2, 10, -1, 2, 3, 6.1)])
-    script = ''.join(' '.join(map(str, case)) + '\n' for case in cases)
+    cases.extend((1, 0, 1, 7, -30000, 0, 500, 1.2, slot) for slot in range(8))
+    script = ''.join(' '.join(map(str, (*case[:8], case[8] if len(case) > 8 else case[0]-1))) + '\n' for case in cases)
     result = subprocess.check_output([args.binary, '--tall' if args.tall else '--dump'], text=True, input=script)
     for precision in (0x027f, 0x037f):
         expected = (row for case in cases for row in windows(pe, case, precision, args.tall))

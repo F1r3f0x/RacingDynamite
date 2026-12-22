@@ -1,4 +1,5 @@
 #include "headless_backend.hpp"
+#include <bit>
 #include <filesystem>
 #include <iomanip>
 #include <iostream>
@@ -62,12 +63,39 @@ void dump(const RaceWorldState& w) {
 int main(int argc, char** argv) {
     const std::filesystem::path root = "build/port-assets/data";
     headless::PosixCaseInsensitiveVfs fs(root);
+    if (argc == 2 && std::string_view(argv[1]) == "--rosters") {
+        int count, style;
+        auto race = fixture(1, 0, 1, 0, 0, 0, 0, 0);
+        while (std::cin >> count >> style) {
+            check(count >= 1 && count <= 8);
+            race.players.resize(count);
+            race.settings.difficulty_tier = style;
+            for (auto& player : race.players) {
+                check(bool(std::cin >> player.car_model_id >> player.controller_kind));
+                player.driver_name.fill('X');
+            }
+            check(race.setup_vehicles(fs));
+            for (std::size_t i = 0; i < race.players.size(); ++i) {
+                const auto& player = race.players[i];
+                const auto& stats = race.ai_stats[i];
+                std::cout << player.car_model_id << ' ' << stats.rank_adjustment;
+                for (auto c : player.driver_name) std::cout << ' ' << int(c);
+                for (auto value : stats.tuning_params) std::cout << ' ' << std::bit_cast<u64>(value);
+                std::cout << ' ' << std::bit_cast<u64>(stats.curve_influence)
+                          << ' ' << std::bit_cast<u64>(stats.slope_influence) << '\n';
+            }
+            for (auto value : race.model_passing) std::cout << std::bit_cast<u64>(value) << ' ';
+            std::cout << '\n';
+        }
+        return 0;
+    }
     if (argc == 2 && (std::string_view(argv[1]) == "--dump" || std::string_view(argv[1]) == "--tall")) {
-        int count, style, locals, model, x, y, z;
+        int count, style, locals, model, x, y, z, slot;
         double angle;
-        while (std::cin >> count >> style >> locals >> model >> x >> y >> z >> angle) {
+        while (std::cin >> count >> style >> locals >> model >> x >> y >> z >> angle >> slot) {
             check(count >= 1 && count <= 8);
             auto w = fixture(count, style, locals, model, x, y, z, angle);
+            w.settings.driver_order[0] = slot;
             w.tall_cars = std::string_view(argv[1]) == "--tall";
             check(w.setup_vehicles(fs));
             dump(w);
@@ -76,12 +104,20 @@ int main(int argc, char** argv) {
     }
     auto w = fixture(6, 0, 1, 1, 0, 0, 0, 1.5707963267949);
     headless::PosixCaseInsensitiveVfs absent({});
-    check(!w.setup_vehicles(absent) && w.racers.empty());
+    check(!w.setup_vehicles(absent) && w.racers.empty() && !w.model_passing[6]);
     if (!std::filesystem::exists(root)) return 0;
     check(w.setup_vehicles(fs));
     check(w.players[1].car_model_id == 6 && std::string_view(w.players[1].driver_name.data()) == "MON");
     check(w.racers[0].pos_x == 25040 && w.racers[0].pos_z == 25540);
     check(w.racers[1].pos_z == 25660 && w.physics[1].mass == 1000);
+    // A second race reuses the model table, but another engine starts
+    // from the retail defaults even when both games are alive.
+    auto fresh = fixture(2, 1, 2, 0, 0, 0, 0, 0.);
+    fresh.players[1].car_model_id = 6;
+    w.players = fresh.players;
+    w.settings = fresh.settings;
+    check(w.setup_vehicles(fs) && fresh.setup_vehicles(fs));
+    check(w.ai_stats[1].tuning_params[5] == .4 && fresh.ai_stats[1].tuning_params[5] == .5);
     for (auto& m : w.models) {
         for (auto v : m.body.vertices)
             check(v.y <= 0);

@@ -124,7 +124,7 @@ stay out of the C++ system include path.
 | [race_viewport.c](../decomp/src/race_viewport.c) | [camera.cpp](../port/core/src/race/camera.cpp) and [engine.cpp](../port/core/src/engine.cpp) | [The adapter](../port/viewport_c.py) extracts parts of the viewport routine, replacing Windows memory offsets with named fields. [Video modes](../port/tests/replay_video_modes.py) compares the resulting projection, fills and divider with Windows. The full routine remains partial. |
 | [race.c](../decomp/src/race.c) | [checkpoints.cpp](../port/core/src/race/checkpoints.cpp) | [obstacles](../port/tests/replay_obstacles.py) compares 444 impacts, 444 misses and subsequent flight against the original. [The build step](../port/obstacle_math.py) selects the polygon, sign, impulse and reflection bodies, using thread-local contact storage. The [direct replay](../port/tests/replay_collision_math.py) checks contact slots, centers and angles with both Clang and GCC on x86-64. |
 | [race.c](../decomp/src/race.c) | [collisions.cpp](../port/core/src/race/collisions.cpp) | [pair_effects](../port/tests/replay_pair_effects.py) checks 864 admitted fragments, random state and 594 sound requests in 378 cases across empty pools and pools filled with smoke or wrecks. The [adapter](../port/core/src/race/impact_adapter.h) presents two vehicles to the original emitter. Linux publishes the six packets in order. The emitter leaves the last five unused words of each packet untouched, so the comparison covers the first 20 words consumed by the flying part updater. |
-| [race_torque_builder.c](../decomp/src/race_torque_builder.c) | [vehicles.cpp](../port/core/src/race/vehicles.cpp) | [vehicles](../port/tests/replay_vehicles.py) compares 72,600 integer torque samples over 11 starting grids at each of two x87 precisions. This covers the shipped curves used by those grids. |
+| [race_torque_builder.c](../decomp/src/race_torque_builder.c) | [vehicles.cpp](../port/core/src/race/vehicles.cpp) | [vehicles](../port/tests/replay_vehicles.py) compares 125,400 integer torque samples over 19 starting grids at each of two x87 precisions. This covers the shipped curves used by those grids. |
 | [scalar_math.c](../decomp/src/scalar_math.c) | [scalar_math.cpp](../port/core/src/math/scalar_math.cpp) | [math](../port/tests/replay_math.py) compares all five routines for 259 finite inputs. The native wrapper retains a guard against nonpositive ranges. The [sign adapter](../port/core/include/rd/core/math/sign.h) also preserves the Windows unordered comparison. The game uses the C routines in race setup, driving, collisions, HUD and ghost capture. |
 | [vector_math.c](../decomp/src/vector_math.c) | [vec3.cpp](../port/core/src/math/vec3.cpp) | The same comparison covers all 12 vector routines, including zero length and the return pointer from addition. These are library and lightmap paths. Live rendering coverage remains open. |
 | [color.c](../decomp/src/color.c) | [color.cpp](../port/core/src/gfx/color.cpp) | [color](../port/tests/replay_color.py) compares 605,648 output bytes using the menu palette and its reverse, including all 65,536 entries of a blend table. [intro](../port/tests/replay_intro.py) exercises the native movie fades. |
@@ -1013,6 +1013,31 @@ checks the resulting geometry at startup precision and eight base tuning
 values per model and difficulty. It does not compare the complete racer
 stats buffer, allocation failures or random state after a race restart.
 
+The [vehicle adapter](../port/vehicle_pose.py) extracts the original C grid
+placement from [race_vehicle_setup.c](../decomp/src/race_vehicle_setup.c).
+The [grid replay](../port/tests/replay_vehicles.py) checks all eight saved
+slots with one driver. The slot affects the initial rank, but only multi-car
+grids use it for longitudinal and lateral offsets.
+
+The [opponent replay](../port/tests/replay_opponents.py) runs Windows
+Race_SetupAiOpponents and the tuning copy in Race_LoadTrackSplines in
+sequence. The Linux [adapter](../port/spline_c.py) compiles the selection,
+replacement search, names and rank adjustments from
+[race_ai_setup.c](../decomp/src/race_ai_setup.c). All 1,112 rosters
+and 6,548 drivers match for models, all 16 name bytes, rank adjustments,
+eight tuning values and the eleven model-specific passing values.
+Local and network reservations include duplicates and interleaved AI slots.
+The model table survives races within one engine. Independent engines and
+failed loads keep their own values. Linux rejects invalid roster sizes,
+tiers and models before publishing the grid.
+
+The [field replay](../port/tests/replay_ai_field.py) runs the Windows grid
+setup and spline loader, then advances five controllers through the main
+rail on each course. It checks the initial seed, 6,825 successive decisions,
+and the state after each call, including 105 fork draws from the executable's
+CRT. It uses scripted car poses and retains each driver's stats between
+sections. Weather, collisions and particle draws are outside this replay.
+
 The [AI replay](../port/tests/replay_ai.py) checks the shared C fork decisions
 and speed limits through controller outputs. The 191 cases at startup precision
 include braking thresholds. The 105 cases repeated at extended precision omit
@@ -1338,7 +1363,7 @@ the remaining action branches need separate coverage.
 
 Curve setup and RPM calculation share the 12 parameter sets extracted from
 race.c, including the alternate driver row. The [vehicle replay](../port/tests/replay_vehicles.py)
-compares 72,600 integer samples from the C curve builder for 11 grids at
+compares 125,400 integer samples from the C curve builder for 19 grids at
 each of two x87 precision settings. This covers the game's curve inputs.
 
 ## Engine force and steering

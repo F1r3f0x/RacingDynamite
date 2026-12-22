@@ -1,7 +1,29 @@
-"""Extract the live body, wheel and projected shadow poses from Race_UpdateVehicleObjects."""
+"""Extract starting grid positions and the live body, wheel and projected shadow poses from Race_UpdateVehicleObjects."""
 from pathlib import Path
 import re
 import sys
+
+
+def grid_position(setup):
+    # Keep the original 32-bit world offsets and distinct solo placement.
+    offsets = setup[setup.index('        ix=(int32_t)((uint32_t)placement[3]'):]
+    offsets = offsets[:offsets.index('        road=')]
+    grid = setup[setup.index('        cosine=cos(angle_argument);'):]
+    grid = grid[:grid.index('        R32(0x568)')]
+    constants = re.findall(r'^const double g_raceSetup(?:HalfPi|GridDistance)=[^;]+;', setup, re.M)
+    return '\n'.join(['#include <math.h>', *('static '+c for c in constants), '''
+double rd_grid_position(int count, int32_t slot, int32_t x, int32_t y, int32_t z,
+                        double angle, double pos[3]) {
+    const int32_t placement[] = {0,0,0,x,y,z};
+    const double angle_argument = angle - g_raceSetupHalfPi;
+    int32_t ix, iy, iz, grid_row, longitudinal, lateral;
+    double world_x, world_y, world_z, cosine, sine, position_x, position_z;
+''', (offsets+grid).replace('g_NumRacers', 'count').replace('g_raceFallbackOrder[model]', 'slot'),
+    '''    pos[0] = position_x;
+    pos[1] = world_y;
+    pos[2] = position_z;
+    return angle_argument;
+}'''])
 
 
 def generate(source, setup):
@@ -45,7 +67,7 @@ def generate(source, setup):
             lines.append('    '+dest+' = '+(value if expr == 'value' else expr)+';')
     if len(written) != 18 or sum('output[' in line for line in lines) != 9:
         raise ValueError('Unexpected vehicle pose layout')
-    return '\n'.join(lines+['}', ''])
+    return '\n'.join(lines+['}', grid_position(setup), ''])
 
 
 if __name__ == '__main__':

@@ -8,7 +8,7 @@ from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_EIP, UC_X86_REG_ESP, UC
 from replay_road import ROOT, STACK, STOP, load_target, reference
 
 
-def load_splines(pe, index, plc, msh, tri, precision):
+def load_splines(pe, index, plc, msh, tri, precision, prepare=None):
     data, links = reference(pe, plc, msh)
     count, = struct.unpack_from('<I', plc)
     steps, = struct.unpack_from('<I', data, 4)
@@ -38,7 +38,9 @@ def load_splines(pe, index, plc, msh, tri, precision):
             machine.mem_write(word(sp+8), tri[:word(sp+12)])
         machine.reg_write(UC_X86_REG_EAX, result)
 
-    for address in (0x4694d0, 0x457420, 0x4692c0, 0x4693b0, 0x469400, 0x4695c0):
+    if prepare:
+        prepare(cpu, data, links, count)
+    for address in (0x457420, 0x4692c0, 0x4693b0, 0x469400, 0x4695c0):
         cpu.mem_write(address, b'\xc3')
         cpu.hook_add(UC_HOOK_CODE, service, begin=address, end=address)
     centers = []

@@ -2,7 +2,7 @@
 from pathlib import Path
 import sys
 
-FUNCTIONS = ('Menu_ComputeTrackCentroid', 'Menu_FindTrackSplineNode', 'Race_LoadTrackSplines', 'Race_UpdateAiController')
+FUNCTIONS = ('Menu_ComputeTrackCentroid', 'Menu_FindTrackSplineNode', 'Race_LoadTrackSplines', 'Race_UpdateAiController', 'Race_SetupAiOpponents')
 
 
 def generate(source):
@@ -86,6 +86,36 @@ void rd_spline_tuning(int model, int tier, double values[8])
     if (tier == 1) values[0] *= g_trackSplineDifficultyScaleA;
     if (tier == 2 || tier == 3) values[0] *= g_trackSplineDifficultyScaleB;
 }'''
+    setup = source.with_name('race_ai_setup.c').read_text()
+    tables = block(setup, 'int32_t g_raceAiPreferredModels', 'typedef char RaceAiCode4')
+    for line in tables.splitlines():
+        if line.startswith('#pragma'):
+            continue
+        if line.startswith(('int32_t ', 'char ')):
+            line = 'static const ' + line
+        if line.startswith('const double '):
+            line = 'static ' + line
+        yield line
+    # Native rows replace byte offsets into two Windows allocations. Keep the
+    # mutable sixth tuning value per model, separate from the shared defaults.
+    body = setup[setup.index('    int32_t occupied'):setup.rindex('}')]
+    body = body.replace('(volatile int32_t *)(g_pGamePlayers + i * 0x4c)', 'rows[i].player')
+    body = body.replace('(volatile int32_t *)(g_pGameRacerStates + i * 0x484c + 0x524)', '&rows[i].adjustment')
+    body = body.replace('sprintf((char *)player + 0x3c, g_logStringFormat, g_raceAiModelCodes[player[0]])',
+                        'memcpy(rows[i].name, g_raceAiModelCodes[player[0]], 4)')
+    body = body.replace('g_trackSplineModelTuning[player[0]].values[5].value', 'passing[player[0]]')
+    body = body.replace('model = preferences[alternate++];',
+                        'if (alternate >= 10) return 0;\n                model = preferences[alternate++];')
+    yield """
+int rd_setup_opponents(RdOpponent *rows, int g_NumRacers, int g_raceTrackStyle, double passing[11])
+{
+    if (g_NumRacers < 0 || g_NumRacers > 8 || g_raceTrackStyle < 0 || g_raceTrackStyle > 3)
+        return 0;
+    for (int k = 0; k < 11; ++k)
+        if (!passing[k]) passing[k] = g_trackSplineModelTuning[k].values[5].value;
+"""
+    yield body
+    yield '    return 1;\n}'
     ai = source.with_name('race_ai_control.c').read_text()
     views = (source.parent.parent / 'include/race_ai_control.h').read_text()
     yield block(views, 'typedef struct RaceAiDecisionPoint', '#pragma pack(pop)')

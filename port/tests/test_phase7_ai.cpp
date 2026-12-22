@@ -1,12 +1,24 @@
+#include "headless_backend.hpp"
 #include <cmath>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <rd/core/context.hpp>
 using namespace rd;
+void report(const RacerAiStats& a, u32 seed, bool details) {
+    const auto& c = a.controls;
+    std::cout << std::setprecision(17) << a.last_throttle << ' ' << a.segment_lateral_progress << ' '
+              << a.stuck_recovery_ticks << ' ' << a.selected_fork_rail << ' ' << a.decision_point_mode
+              << ' ' << a.prev_section_index << ' ' << a.fork_random_roll << ' ' << a.smoothed_steering
+              << ' ' << c.throttle << ' ' << c.brake << ' ' << c.steering << ' ' << c.action;
+    if (details) std::cout << ' ' << seed << ' ' << a.sight_lookahead;
+    std::cout << '\n';
+}
+
 int main(int argc, char** argv) {
     RaceWorldState w;
-    const bool course = argc == 5;
+    const bool field = argc == 6 && std::string_view(argv[5]) == "--field";
+    const bool course = argc == 5 || field;
     if (course) {
         auto read = [](const char* path) {
             std::ifstream file(path, std::ios::binary);
@@ -18,6 +30,34 @@ int main(int argc, char** argv) {
         w.track.meshes = read(argv[2]);
         if (!w.track.build_road_sequence() || !formats::load_tri_file(read(argv[3]), w.track.road) ||
             !w.track.build_splines()) return 6;
+    }
+    if (field) {
+        headless::PosixCaseInsensitiveVfs fs("build/port-assets/data");
+        w.settings.difficulty_tier = w.track.index % 4;
+        w.players.resize(6);
+        for (int i = 0; i < 6; ++i) {
+            w.players[i].car_model_id = i ? i : w.track.index;
+            w.players[i].controller_kind = i != 0;
+            w.settings.driver_order[i] = 5 - i;
+        }
+        if (!w.setup_vehicles(fs)) return 8;
+        std::cout << w.ai_random << '\n';
+        int section;
+        while (std::cin >> section) {
+            for (int i = 0; i < 6; ++i) {
+                auto& r = w.racers[i];
+                auto& p = w.physics[i];
+                r.road_section_index = section;
+                if (!(std::cin >> r.pos_x >> r.pos_z >> r.yaw >> r.motion_heading >> p.speed)) return 9;
+                r.speed_metric = p.speed * 3.6;
+                p.front_point = p.rear_point = {r.pos_x, r.pos_z};
+            }
+            for (int i = 1; i < 6; ++i) {
+                if (!w.decide_ai(i)) return 10;
+                report(w.ai_stats[i], w.ai_random, true);
+            }
+        }
+        return 0;
     }
     int id = 0, sec = 10, prev = 10, model = 0, tier = 0, n = 1, ticks = 0, timer = 0, split = 0,
         second = 0;
@@ -94,11 +134,6 @@ int main(int argc, char** argv) {
             if (w.decide_ai(0)) return 4;
             break;
         }
-        std::cout << std::setprecision(17) << a.last_throttle << ' ' << a.segment_lateral_progress << ' '
-                  << a.stuck_recovery_ticks << ' ' << a.selected_fork_rail << ' ' << a.decision_point_mode
-                  << ' ' << a.prev_section_index << ' ' << a.fork_random_roll << ' ' << a.smoothed_steering
-                  << ' ' << c.throttle << ' ' << c.brake << ' ' << c.steering << ' ' << c.action;
-        if (course) std::cout << ' ' << w.ai_random << ' ' << a.sight_lookahead;
-        std::cout << '\n';
+        report(a, w.ai_random, course);
     } while (argc > 1);
 }
