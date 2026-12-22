@@ -1,4 +1,4 @@
-"""Compare the viewport finish gate and exercise both local Pursue exits."""
+"""Compare the results controls, viewport finish gate and local Pursue exits."""
 from itertools import product
 import json
 import os
@@ -13,6 +13,48 @@ sys.path.insert(0, str(ROOT / 'tests'))
 from unicorn import UC_HOOK_CODE
 from race_viewport_main.run import ViewportOracle, ENTRY, RACERS, RACER_STRIDE
 from race_visual_effects.run import VisualEffectsOracle
+
+
+
+def hotkeys():
+    from race_hotkeys.run import Hotkeys, SITES, FIELDS, DATA, CALLS, read_word
+
+    oracle = Hotkeys()
+    vm = oracle.engine(None)
+    scans = (28, 156, 200, 208)
+    # Compare a press and multi-key order on the retry page. Test the
+    # other page transitions across qualification, split and limit flags.
+    cases = [(7, offer, selection, mode, 0, credits, timer, 0, 0, 3, last, 3, 4, mask)
+             for offer, selection, mode, credits, timer, last, mask in
+             product((0, 1), (0, 1), (0, 2), (0, 1), (0, 8), (0, 28, 200, 208), range(16))]
+    cases.extend((page, offer, 0, mode, split, 3, 0, limit, prompt, 3, 0, 3, rank, mask)
+                 for page, offer, mode, split, limit, prompt, rank, mask in
+                 product((1, 3, 5, 7, 8), (0, 1), (0, 2), (0, 1), (0, 1), (0, 2), (3, 4), (1, 2)))
+    rows = []
+    expected = []
+    for case in cases:
+        page, offer, selection, mode, split, credits, timer, limit, prompt, camera, last, count, rank, mask = case
+        keys = [key for bit, key in enumerate(scans) if mask & (1 << bit)]
+        obs = oracle.observe(vm, SITES[0], keys, choice=page, result=offer, reset=selection, mode=mode,
+                             split=split, credits=credits, trial=timer, limit=limit, prompt=prompt,
+                             camera=camera, last=last, count=count, group=rank)
+        state = [read_word(vm.uc, FIELDS[name]) for name in
+                 ('choice', 'reset', 'credits', 'trial', 'limit')]
+        state += [read_word(vm.uc, DATA['_g_raceExitRequested']), read_word(vm.uc, FIELDS['camera']),
+                  read_word(vm.uc, FIELDS['last'])]
+        state.extend(read_word(vm.uc, DATA[name]) for name in
+                     ('_g_resetRacePosition', '_g_resetTurbo', '_g_raceActiveRacerCount'))
+        state.append(int(('call', CALLS['_Race_RecalculateStandings'], None) in obs['accesses']))
+        expected.append(tuple(state))
+        # The Windows fixture leaves the second player's finish group zero.
+        rows.append(' '.join(map(str, (*case[:-1], 0, mask))))
+
+    output = subprocess.check_output([BINARY.with_name('rd_input_tests'), '--results-keys'],
+                                     input='\n'.join(rows), text=True)
+    for case, ref, line in zip(cases, expected, output.splitlines(), strict=True):
+        got = tuple(map(int, line.split()))
+        assert got == ref, (case, ref, got)
+    print(f'Matched {len(cases)} Windows championship results input cases.')
 
 
 def reveal():
@@ -85,6 +127,7 @@ def live(folder, key=None, press=None):
 
 
 if __name__ == '__main__':
+    hotkeys()
     reveal()
     finish()
     with tempfile.TemporaryDirectory(dir=os.environ['RACING_BUILD_SCRATCH']) as tmp:

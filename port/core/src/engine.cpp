@@ -377,9 +377,10 @@ bool Engine::render_race_frame(bool expand_results) {
         w.raster.set_viewports(0, w.settings.game_splitscreen && !w.timing.merged_view);
         w.timing.sample(ctx_.platform, w.settings.multiplayer_mode);
     }
-    if ((w.results.page && !draw_results()) ||
+    const bool fading = w.results_fading();
+    if ((w.results.page && !fading && !draw_results()) ||
         (border && !draw_screen_corners(w.raster.panel_lookup)) ||
-        (w.results.exit != RaceWorldState::Results::none && !wave(w.results.fade))) {
+        (fading && !wave(w.results.fade))) {
         ctx_.world.load_error = "race frame rendering";
         return false;
     }

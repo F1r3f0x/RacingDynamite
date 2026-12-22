@@ -1,5 +1,6 @@
 #include "viewport.h"
 #include "shade_c.h"
+#include "race_display.h"
 #include <rd/core/results_c.h>
 #include <algorithm>
 #include <cmath>
@@ -30,7 +31,7 @@ void RaceWorldState::update_results() {
                       !racers.empty() && racers[0].has_quit_or_finished == 1,
                       racers.size() > 1 && racers[1].has_quit_or_finished == 1);
     if (timing.finish >= 0 && timing.finish < 120) timing.finish += timing.delta;
-    if (results.exit != Results::none) {
+    if (results_fading()) {
         results.fade = int(results.fade - timing.delta);
         return;
     }
@@ -114,55 +115,66 @@ void RaceWorldState::finalize_championship() {
                        &settings.menu_setting_player_count, &settings.menu_setting_player_mode);
 }
 
-void RaceWorldState::accept_results(int credits) {
-    switch (results.page) {
-    case 1:
-        results.cycle_camera();
-        results.page = 3;
-        break;
-    case 3:
-        if (!qualified()) {
-            results.page = 7;
-            break;
-        }
-        results.cycle_camera();
+bool RaceWorldState::results_fading() const {
+    return results.exit != Results::none &&
+           (results.exit != Results::retry || !timing.trial_ticks || timing.trial_limit);
+}
+
+void RaceWorldState::accept_results(i32& credits, int prompt) {
+    const int current = results.page;
+    RdResultsKeys input{
+        .page = current, .limit = timing.trial_limit, .mode = settings.game_mode, .prompt = prompt,
+        .credits = credits, .offer = (current == 5 && !last_track()) || (current == 7 && !qualified()),
+        .selection = results.selection, .request = results.exit == Results::retry,
+        .retry_ticks = timing.trial_ticks, .split = settings.game_splitscreen, .camera = results.angle,
+        .cleared = 0, .revealed = results.revealed, .width = results.reveal_width,
+        .active = 0, .count = int(racers.size()), .settle = 0, .paused = 0, .last = 0, .saw = 0,
+    };
+    rd_results_enter(&input, racers[0].finish_position, racers.size() > 1 ? racers[1].finish_position : 8);
+    credits = input.credits;
+    timing.trial_ticks = input.retry_ticks;
+    timing.trial_limit = input.limit;
+    results.angle = input.camera;
+    results.revealed = input.revealed;
+    results.reveal_width = input.width;
+    if (input.settle) {
         update_standings();
-        for (auto& r : racers)
-            if (!r.has_quit_or_finished) {
-                r.has_quit_or_finished = 1;
-                r.finish_position = r.current_standing_rank;
-            }
-        results.revealed = int(racers.size()) - 1;
-        results.reveal_width = 319;
-        results.page = 5;
-        break;
-    case 5:
-        if (!last_track()) {
-            results.exit = Results::advance;
-            break;
+        for (auto& r : racers) {
+            if (r.has_quit_or_finished) continue;
+            r.has_quit_or_finished = 1;
+            r.finish_position = r.current_standing_rank;
         }
-        // The qualified championship transition sets the same 0x604
-        // flag consumed by body motion, camera, powertrain and recovery.
+    }
+
+    // Windows requests the even page in the input pass and draws the
+    // following odd page in the same frame.
+    switch (input.page) {
+    case 2: results.page = 3; break;
+    case 4: results.page = 5; break;
+    case 6:
+    case 8:
+        if (input.page == current) break;
         if (qualified()) {
             results.leader = 0;
             racers[0].follow_finished = true;
             if (settings.game_splitscreen && racers.size() > 1) racers[1].follow_finished = true;
             finish_hud.frames[0] = finish_hud.frames[1] = 0;
             for (int i = 0; i < 6; ++i)
-                finish_hud.timers[i] = finish_hud.timers[10 + i] = 100;
+                finish_hud.timers[i] = finish_hud.timers[i + 10] = 100;
         }
-        if (settings.game_splitscreen)
+        if (input.page == 8)
             results.page = 8;
         else {
-            finalize_championship();
+            if (qualified()) finalize_championship();
             results.page = 7;
         }
         break;
-    case 7:
-        results.exit = (!qualified() && credits > 0 && !results.selection) ? Results::retry : Results::quit;
-        break;
-    case 8: results.exit = Results::quit; break;
     }
+
+    if (input.limit)
+        results.exit = input.request ? (current == 5 ? Results::advance : Results::retry) : Results::quit;
+    else if (input.retry_ticks && input.request)
+        results.exit = Results::retry;
 }
 
 bool Engine::draw_results() {
@@ -296,8 +308,8 @@ bool Engine::draw_results() {
     if (result.page == 7 && !w.qualified()) {
         const int credits = ctx_.game.championship_credits;
         auto& atlas = *w.raster.result_sprites;
-        // A confirmed retry spends the credit immediately but keeps this
-        // panel through the fade, even when the final icon disappears.
+        // A confirmed retry spends the credit immediately. Keep the
+        // prompt visible during the retry countdown.
         if (credits <= 0 && result.exit == RaceWorldState::Results::none && !w.timing.trial_limit) {
             const int y = int((std::sin(result.reject_phase) * screen_height * .6 - 51) * 256);
             renderer.draw_sprite(atlas, w.raster.game_over, {(pitch / 2 - 76) * 256, y});

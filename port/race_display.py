@@ -1,6 +1,52 @@
-"""Share the display shortcuts from Input_ProcessRaceHotkeys."""
+"""Share display and results controls from Input_ProcessRaceHotkeys."""
 from pathlib import Path
 import sys
+
+
+
+def results(text):
+    start = text.index('    else if (g_PlayerCarChoice == 8)')
+    end = text.index('\n  }\n', start)
+    enter = text[start:end].replace('    else if', '    if', 1)
+    first = enter.index('        Race_RecalculateStandings();')
+    last = enter.index('\n      }\n      else', first)
+    # The engine applies the standings pass and forced finishes to its
+    # live racer array after consuming the page request.
+    enter = enter[:first] + '        state->settle = 1;' + enter[last:]
+    for expression, field in [
+        ('((volatile RaceStandingFields *)(void *)g_pGameRacerStates)->finish_order_group', 'first'),
+        ('((volatile RaceStandingFields *)(void *)(g_pGameRacerStates + 0x484c))->finish_order_group', 'second'),
+        ('*camera', 'state->camera'),
+    ]:
+        enter = enter.replace(expression, field)
+    start = text.index('after_pause_navigation:') + len('after_pause_navigation:\n')
+    navigate = text[start:text.index('  if (g_racePausePending != 1)', start)]
+    fields = {
+        'PlayerCarChoice': 'page', 'raceTrialLimitFlag': 'limit', 'gameMode': 'mode',
+        'ConfirmationPromptType': 'prompt', 'ChampionshipCredits': 'credits',
+        'raceResultsSelection': 'offer', 'resultsCreditSpendDelay': 'selection',
+        'raceExitRequested': 'request', 'TimeTrialActive': 'retry_ticks',
+        'IsSplitScreen': 'split', 'raceCountdownClearedFlag': 'cleared',
+        'resetRacePosition': 'revealed', 'resetTurbo': 'width',
+        'raceActiveRacerCount': 'active', 'NumRacers': 'count',
+        'racePaused': 'paused',
+    }
+    # The earlier functions already bind some of these names.
+    macros = '\n'.join(f'#undef g_{name}\n#define g_{name} state->{field}' for name, field in fields.items())
+    return f'''
+{macros}
+
+void rd_results_enter(RdResultsKeys *state, int32_t first, int32_t second)
+{{
+{enter}
+}}
+
+void rd_results_choose(RdResultsKeys *state, const uint8_t keys[256])
+{{
+    int held;
+{navigate}
+}}
+'''
 
 
 def generate(source):
@@ -50,7 +96,7 @@ void rd_confirmation(RdConfirmation *state, const uint8_t keys[256])
 {
     const int g_raceActivePhase = 4;
     int held;
-''' + text[answers:finish] + '\n}\n'
+''' + text[answers:finish] + '\n}\n' + results(text)
 
 
 if __name__ == '__main__':

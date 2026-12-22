@@ -1251,7 +1251,7 @@ below separate from whole-function credit.
 | 7 | Skid and tire smoke switches | Partial | race/particles.cpp | skids checks 164 paired-axle cases. skid_audio checks 336 voice decisions. Compare live trajectories and rendered marks |
 | 7 | Wreck vibration and instrument clipping | Partial | race/hud.cpp, port/hud_motion.py | hud_motion compares 336 Windows anchor and seed combinations including independent dial motion, signed zero and pause. hud_pixels compares complete instrument overlays during seeded single-player and split-screen shake with pause and network flags. Compare live wreck sequences and full scene composition. |
 | 7 | Pursue progress bar and elimination flashes | Partial | race/camera.cpp, hud.cpp, particles.cpp, timing.cpp | progress compares 234 rendered strips using Windows sprite descriptors, draw calls and timer steps. It covers both player slots, all 25 sprites and three resolution modes. elimination checks trail emissions and a Canada race. Compare complete HUD frames during wrecks and finishes. |
-| 7 | Pause and retry controls | Partial | race/pause.cpp | race_joystick compares Windows polls and checks a live retry, including the debit during the fade. Compare physical controllers and split-screen results timing. |
+| 7 | Pause and retry controls | Partial | race/pause.cpp | results compares 2,688 Windows keyboard cases. race_joystick compares 2,116 polls and checks the live credit debit, retry countdown and fade. The live retry can still be changed to Quit before the fade. Compare physical controllers and independent full sessions. |
 | 7 | Localized pause, HUD and results | Partial | race/pause.cpp, hud.cpp, results.cpp | pause_pixels verifies pause and both prompts on a seeded background. Compare full HUD and results text, palettes and live timing. |
 | 7 | Human driving, AI, collision and recovery | Partial | race/driving.cpp, ai.cpp, collisions.cpp | driving, ai, walls, pairs, recovery. Compare complete race trajectories |
 | 7 | Championship, Single Race, Pursue and Time Trial | Partial | race/results.cpp, replay.cpp | full_races, elimination, awards, rival. Compare local solo and split sessions through results and retries |
@@ -1260,7 +1260,7 @@ below separate from whole-function credit.
 | 7 | Crash damage and impact effects | Partial | race/collisions.cpp, race/recovery.cpp | pairs, fragments, recovery and water cover contact and recovery. pair_effects compares heavy impact debris and collision voice volumes, including the strict 15-unit threshold. contact_effects checks 960 landing and wall cases and 792 sound requests. strikes checks bolt contacts. Compare live contact timing. |
 | 7 | Race messages | Partial | race/hud.cpp | The [notification replay](../port/tests/replay_notifications.py) compares 604 insertion results and text draws and 328 full queue snapshots. The [HUD replay](../port/tests/replay_hud_pixels.py) compares visible messages in all 24 layouts. Live network event ordering remains open. |
 | 7 | Alternate views and telemetry | Partial | race/camera.cpp | views and flyby cover view selection and leaders. The [intro camera](ports/transition-wave.md#intro-camera) has no established game caller. raster_packets checks the mirror routine separately. Live mirror and telemetry callers remain unknown. bitmap_hud checks coordinate and telemetry draws. |
-| 7 | Time trial recording | Partial | race/replay.cpp | capture verifies each field of a 134-sample run. profile drives a three-lap Canada trial and compares the complete saved GST with the Windows save routine fed the 12,221 live poses. Compare independent Windows and Linux driving trajectories. |
+| 7 | Time trial recording | Partial | race/replay.cpp | capture verifies each field of a 134-sample run. profile drives a three-lap Canada trial and compares the complete saved GST with the Windows save routine fed the 12,105 live poses. Compare independent Windows and Linux driving trajectories. |
 | 7 | Network play | Partial | backends/headless/tcp_transport.cpp | Compare sustained cross-machine driving and disconnect handling |
 | 8 | Launch without music and recover playback | Partial | port/apps/racing_dynamite/main.cpp | sdl_media checks native startup without a TOC, insertion, track 7 playback state, removal, recovery, close and relaunch. Compare physical device output and poll timing. |
 | 8 | F12 screenshots | Partial | port/apps/racing_dynamite/main.cpp | screenshot and sdl --display-keys compare all bytes at three resolutions with the Windows writer. Linux saves in the profile directory and skips occupied names. |
@@ -2327,6 +2327,19 @@ physics step sees landing counter 1, it plays sample 9 before incrementing
 the counter. The wall pass can then play sample 3 and clears the shared
 impact field. These checks compare voice requests before mixing. Live timing
 and final speaker output still require comparison.
+
+### Results controls and retry timing
+
+Linux uses the existing C results key decisions for page changes, credit
+spend and retry selection. The results replay compares 2,688 keyboard cases
+against Windows. It covers simultaneous arrows, both Enter keys, held-key
+latches, qualifying and non-qualifying finishes, split-screen and blocked
+retry states. The controller replay compares 2,116 Windows polls. Live tests
+drive the results pages, confirm the immediate debit, and keep the board
+visible until the original countdown exceeds 20. They check that choosing
+Quit during the countdown cancels the retry. Once the fade starts the
+results board and trial capture stop. [Results replay](../port/tests/replay_results.py)
+[Controller replay](../port/tests/replay_race_joystick.py)
 
 ### Time-trial ghost save
 

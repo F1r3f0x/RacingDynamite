@@ -594,6 +594,33 @@ int main(int argc, char** argv) {
         }
         return 0;
     }
+    if (argc == 2 && std::string_view(argv[1]) == "--results-keys") {
+        int first, second, mask;
+        RdResultsKeys state{};
+        while (std::cin >> state.page >> state.offer >> state.selection >> state.mode >> state.split >>
+               state.credits >> state.retry_ticks >> state.limit >> state.prompt >> state.camera >>
+               state.last >> state.count >> first >> second >> mask) {
+            state.request = state.cleared = state.revealed = state.width = state.active = state.settle = state.saw = 0;
+            u8 keys[256]{};
+            for (int key : {28, 156, 200, 208}) {
+                keys[key] = mask & 1;
+                mask >>= 1;
+            }
+            if (keys[28] || keys[156]) {
+                state.saw = 1;
+                if (state.last != 28) {
+                    state.last = 28;
+                    rd_results_enter(&state, first, second);
+                }
+            }
+            rd_results_choose(&state, keys);
+            std::cout << state.page << ' ' << state.selection << ' ' << state.credits << ' '
+                      << state.retry_ticks << ' ' << state.limit << ' ' << state.request << ' ' << state.camera << ' '
+                      << (state.saw ? state.last : 0) << ' ' << state.revealed << ' ' << state.width << ' '
+                      << state.active << ' ' << state.settle << '\n';
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--race-joystick") {
         RdRaceJoystick state{};
         static_assert(sizeof(state) == 24 * sizeof(i32));

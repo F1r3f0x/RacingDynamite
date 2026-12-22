@@ -144,7 +144,7 @@ bool Engine::process_pause() {
     auto& paused = ctx_.platform.race_paused;
     auto& result = w.results;
     using Results = RaceWorldState::Results;
-    if (result.exit != Results::none) return true;
+    if (w.results_fading()) return true;
     const auto language = std::min(5u, w.settings.language_id);
     auto held = [&](int key) { return ctx_.input.key(key).held; };
     // Race_UpdateResultsUi leaves the client's confirmation pending flag clear.
@@ -190,25 +190,23 @@ bool Engine::process_pause() {
         bool first = edge(1);
         if (p.prompt)
             p.prompt = 0;
-        else if (play_again)
+        else if (play_again) {
+            w.timing.trial_limit = 1;
             result.exit = Results::quit;
-        else if (first)
+        } else if (first)
             toggle();
     }
     bool enter = (held(28) || held(156)) && edge(28);
-    if (!paused && result.page && !w.settings.game_mode) {
-        if (enter) {
-            const bool final = result.page == 5 && w.last_track() && !w.settings.game_splitscreen;
-            w.accept_results(ctx_.game.championship_credits);
-            if (result.exit == Results::retry) --ctx_.game.championship_credits;
-            if (final) {
-                ctx_.menu.sync_unlocks(w.settings);
-                if (ctx_.services.automatic_music && w.settings.cd_music_enabled) play_cd_track(8);
-            }
+    const int result_page = result.page;
+    if (!paused && result_page && !w.settings.game_mode && enter) {
+        w.accept_results(ctx_.game.championship_credits, p.prompt);
+        if (result_page == 5 && result.page == 7) {
+            ctx_.menu.sync_unlocks(w.settings);
+            if (ctx_.services.automatic_music && w.settings.cd_music_enabled) play_cd_track(8);
         }
-        if (result.page == 7 && (held(200) || held(208)) && edge(held(200) ? 200 : 208))
-            result.selection ^= 1;
     }
+    // Run after pause navigation, in the Windows scan order. A request to
+    // construct the retry page does not make its shortcuts active yet.
     if (held(15) && edge(15) && !w.timing.trial_limit) result.cycle_camera();
     if (held(41) && edge(41)) result.visible = !result.visible;
     if (enter && paused) {
@@ -239,6 +237,21 @@ bool Engine::process_pause() {
             }
         }
     }
+    RdResultsKeys choice{};
+    choice.page = result_page == result.page ? result.page : 0;
+    choice.paused = paused;
+    choice.mode = settings.game_mode;
+    choice.limit = w.timing.trial_limit;
+    choice.prompt = p.prompt;
+    choice.selection = result.selection;
+    choice.last = p.last;
+    choice.saw = saw;
+    keys[200] = held(200);
+    keys[208] = held(208);
+    rd_results_choose(&choice, keys);
+    result.selection = choice.selection;
+    p.last = choice.last;
+    saw = choice.saw;
     for (int scan : {21, 36, 31, 24, 49}) keys[scan] = held(scan);
     RdConfirmation answer{
         .last = p.last, .saw = saw, .pending = p.prompt || play_again, .prompt = p.prompt,
@@ -259,8 +272,11 @@ bool Engine::process_pause() {
         p.backdrop.clear();
         return true;
     }
-    if (answer.limit) result.exit = answer.request == 1 ? Results::retry : Results::quit;
-    if (result.exit != Results::none) return true;
+    if (answer.limit) {
+        w.timing.trial_limit = 1;
+        result.exit = answer.request == 1 ? Results::retry : Results::quit;
+    }
+    if (w.results_fading()) return true;
     if (answer.exit_flag || answer.demo) return leave_race(answer.request == 1);
     // The paused dispatcher polls player one after the hotkeys. Active
     // control dispatch can also reach the retry screen through player two,
@@ -271,7 +287,7 @@ bool Engine::process_pause() {
                              : retry_page && std::ranges::any_of(w.players, [](const auto& player) {
                                    return player.controller_kind == 0 && player.input_device > 0;
                                });
-    if (poll && result.exit == Results::none) {
+    if (poll) {
         const auto stick = ctx_.input.joystick(0);
         RdRaceJoystick state{
             .paused = paused, .selection = p.selection, .prompt = p.prompt, .last = p.last,
@@ -307,8 +323,10 @@ bool Engine::process_pause() {
         result.selection = state.choice;
         if (state.restart) {
             ctx_.game.championship_credits = state.credits;
+            w.timing.trial_ticks = state.trial;
             result.exit = Results::retry;
         } else if (state.limit && !w.timing.trial_limit) {
+            w.timing.trial_limit = state.limit;
             result.exit = Results::quit;
         }
         // The C poll can request a results exit while a pause row is

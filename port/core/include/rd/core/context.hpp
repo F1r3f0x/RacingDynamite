@@ -621,7 +621,8 @@ struct RaceWorldState {
     int points(std::size_t index) const;
     int championship_place(std::size_t driver) const;
     void finalize_championship();
-    void accept_results(int credits);
+    void accept_results(i32& credits, int prompt = 0);
+    bool results_fading() const;
     struct Pause {
         i32 selection = 0, prompt = 0, last = 0;
         i32 previous_x = 0, previous_y = 0;

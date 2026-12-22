@@ -514,9 +514,18 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
                     if (before[y * 320 + x] != after[y * 320 + x])
                         check(x >= 90 && y >= 88 && y < 113);
         }
+        const bool quit_during_retry = place == 3 && language == 0;
+        if (quit_during_retry) {
+            check(w.timing.trial_ticks > 0 && !w.timing.trial_limit);
+            press(208);
+            press(28);
+            check(w.results.exit == RaceWorldState::Results::quit && w.timing.trial_limit);
+        }
         ticks(120);
-        if (place) check(ctx.game.in_race && ctx.game.championship_credits == place - 1);
-        else check(!ctx.game.in_race && ctx.game.menu_state);
+        if (place && !quit_during_retry)
+            check(ctx.game.in_race && ctx.game.championship_credits == place - 1);
+        else
+            check(!ctx.game.in_race && ctx.game.menu_state);
         game.shutdown();
         return;
     }
@@ -679,7 +688,15 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
         stick(0, 0, true);
         stick(0, 0);
     } else press(28);
-    check(w.results.fade > 0 && ctx.game.championship_credits == 2);
+    check(w.results.fade == 100 && ctx.game.championship_credits == 2);
+    check(w.timing.trial_ticks > 0 && w.timing.trial_ticks <= 20 && !w.timing.trial_limit);
+    while (w.timing.trial_ticks < 20) {
+        ticks(1);
+        check(w.results.fade == 100 && ctx.game.championship_credits == 2);
+    }
+    // The race clock can skip a present tick between countdown updates.
+    for (int i = 0; i < 4 && !w.timing.trial_limit; ++i) ticks(1);
+    check(w.timing.trial_ticks == 21 && w.timing.trial_limit && w.results.fade == int(100 - w.timing.delta));
     ticks(120);
     check(w.track.index == 1 && w.results.scores[0] == 10 && ctx.game.championship_credits == 2);
     finish(6);
@@ -1725,7 +1742,8 @@ int main(int argc, char** argv) {
             w.racers.resize(2);
             w.racers[0].finish_position = a;
             w.racers[1].finish_position = b;
-            w.accept_results(3);
+            i32 credits = 3;
+            w.accept_results(credits);
             std::cout << w.settings.difficulty_tier << ' ' << w.settings.menu_setting_player_count << ' '
                       << w.settings.menu_setting_player_mode << ' ' << w.championship_place(0);
             for (int i = 0; i < 2; ++i)
