@@ -240,6 +240,11 @@ add_custom_command(OUTPUT menu_widgets.c
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/menu.c" "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/mem.c"
         "${CMAKE_CURRENT_BINARY_DIR}/menu_widgets.c"
     DEPENDS menu_widgets.py ../decomp/src/menu.c ../decomp/src/mem.c VERBATIM)
+add_custom_command(OUTPUT surface_ops.cpp
+    COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/surface_ops.py"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/surface.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/graphics_dispatch.c" "${CMAKE_CURRENT_BINARY_DIR}/surface_ops.cpp"
+    DEPENDS surface_ops.py ../decomp/src/surface.c ../decomp/src/graphics_dispatch.c VERBATIM)
 add_custom_command(OUTPUT resource_draw.c
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/resource_draw.py"
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/renderer.c"
@@ -270,6 +275,7 @@ set_source_files_properties(core/src/audio/sample_banks.cpp PROPERTIES
 add_library(rd_core STATIC
     sample_banks.inc
     cd_transport.c
+    surface_ops.cpp
     resource_draw.c
     resource_projection.c
     resource_c.c

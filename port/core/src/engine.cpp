@@ -554,9 +554,11 @@ bool Engine::tick() {
             ctx_.mixer.set_master_volume(menu.values[11][1] * 6553);
         if (!menu.exit_requested && !ctx_.game.race_load_stage)
             update_menu_music(frame_delta);
-        if (ctx_.services.vfs && !ctx_.intro.elapsed && !menu.exit_requested && !ctx_.game.race_load_stage &&
-            !draw_menu(frame_delta))
-            return false;
+        if (ctx_.services.vfs && !ctx_.intro.elapsed && !menu.exit_requested && !ctx_.game.race_load_stage) {
+            if (!draw_menu(frame_delta)) return false;
+            if (ctx_.world.loading.top.empty())
+                return ctx_.surfaces.flip_menu(ctx_.primary_surface, ctx_.services.video);
+        }
         if (menu.exit_requested) {
             ctx_.platform.native_stage = 2;
             ctx_.game.menu_state = 0;

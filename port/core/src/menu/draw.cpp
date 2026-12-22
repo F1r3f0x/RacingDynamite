@@ -148,8 +148,7 @@ bool Engine::present_menu_loading() {
     const int width = ctx_.fonts.get_text_width(label, font);
     if (ctx_.fonts.draw_text(ctx_.sprites, renderer, label, font, 160 - width / 2, 94) != 1)
         return false;
-    video->present({320, 200, 320, screen.pixels, &screen.palette});
-    return true;
+    return ctx_.surfaces.flip_menu(screen, video);
 }
 
 bool Engine::draw_menu(double delta) {

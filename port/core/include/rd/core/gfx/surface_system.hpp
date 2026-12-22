@@ -89,6 +89,7 @@ struct SurfaceSystem {
     i32 copy_pixels(const u8* pixels, i32 stride, i32 sx, i32 sy, i32 w, i32 h,
                     GfxSurfaceBuffer& dst, i32 dx, i32 dy) noexcept;
     i32 set_palette(SurfaceState& ctx_primary, const u8* rgb_768) noexcept;
+    bool flip_menu(SurfaceState& frame, hal::IVideoOutput* video);
     i32 present(SurfaceState& ctx_primary, hal::IVideoOutput* video, GfxSurfaceBuffer& surf);
 
 private:

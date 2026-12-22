@@ -1168,6 +1168,24 @@ Require independent session comparisons before closing either phase.
 
 ## Surface, sprite and resource paths
 
+Menu and loading frames pass through the first type-1 buffer before
+presentation. [Surface operations](../port/surface_ops.py) compile the
+original C bodies as C++ with resident RAM in place of DirectDraw calls.
+The [surface replay](../port/tests/replay_surface_ops.py) compares 968
+Windows cases with a resident DirectDraw test double. It checks configuration,
+inactive surfaces, mode switches, retained pointer slots on unlock, return
+values and complete destination bytes for aligned and unaligned copies.
+The verified scope covers installed dispatchers, successful driver services,
+positive pitches and valid rectangles. Linux clips out-of-bounds patches,
+guards empty or sub-word spans and uses alignment-safe word transfers.
+Lost surfaces and driver errors are outside this comparison.
+
+The clear dispatcher matches. The native clear remains partial because
+Windows indexes DWORDs with a byte pitch. The replay compares four Windows
+lanes per logical cell to the one byte stored by the indexed Linux backend.
+Menu_FlipScreen remains partial pending the original audio service order
+and presentation lifecycle.
+
 Linux binds the installed sprite callbacks to each engine’s store.
 The [sprite replay](../port/tests/replay_sprites.py) compares 336 Windows
 viewport configurations and restores, including fixed-point bounds, state

@@ -16,18 +16,6 @@ i32 SurfaceSystem::init_records() noexcept {
     return 1;
 }
 
-i32 SurfaceSystem::configure(u32, u32, u32, u32) noexcept {
-    return 2;
-}
-
-i32 SurfaceSystem::configure_surface(u32, u32, u32, u32, u32) noexcept {
-    return 2;
-}
-
-i32 SurfaceSystem::reserved() noexcept {
-    return 2;
-}
-
 i32 SurfaceSystem::allocate_banks(SurfaceState& ctx_primary, hal::IVideoOutput* video) {
     if (backbuffer_count < 0 || backbuffer_count >= static_cast<i32>(type1.size()) ||
         surface_width <= 0 || surface_height <= 0 || surface_bit_depth <= 0) {
@@ -82,63 +70,6 @@ i32 SurfaceSystem::shutdown() noexcept {
 i32 SurfaceSystem::restore() noexcept {
     // Pure-RAM surfaces are never lost.
     return 1;
-}
-
-i32 SurfaceSystem::lock(GfxSurfaceBuffer& surf, i32 mode) noexcept {
-    if (surf.active == 0) {
-        return 0;
-    }
-    if (surf.locked == 1 && surf.lock_mode == mode) {
-        return 1;
-    }
-    if (mode < 1 || mode > 3) {
-        return 0;
-    }
-
-    u8* base = surf.storage.data();
-    surf.read_pixels = (mode == 3) ? nullptr : base;
-    surf.write_pixels = (mode == 1) ? nullptr : base;
-    surf.pitch_bytes = static_cast<i32>(surf.width);
-    surf.lock_mode = mode;
-    surf.locked = 1;
-    return 1;
-}
-
-i32 SurfaceSystem::unlock(GfxSurfaceBuffer& surf) noexcept {
-    if (surf.active == 0) {
-        return 0;
-    }
-    if (surf.locked == 0) {
-        return 1;
-    }
-    surf.locked = 0;
-    surf.lock_mode = 0;
-    surf.read_pixels = nullptr;
-    surf.write_pixels = nullptr;
-    return 1;
-}
-
-i32 SurfaceSystem::clear(GfxSurfaceBuffer& surf) noexcept {
-    if (surf.active == 0) {
-        return 0;
-    }
-    const i32 old_mode = surf.lock_mode;
-    if (old_mode == 1 && unlock(surf) == 0) {
-        return 0;
-    }
-    if ((old_mode == 0 || old_mode == 1) && lock(surf, 3) == 0) {
-        return 0;
-    }
-
-    std::fill(surf.storage.begin(), surf.storage.end(), static_cast<u8>(0));
-
-    if (surf.lock_mode == old_mode) {
-        return 1;
-    }
-    if (unlock(surf) == 0) {
-        return 0;
-    }
-    return (old_mode == 0) ? 1 : lock(surf, old_mode);
 }
 
 i32 SurfaceSystem::blit(GfxSurfaceBuffer& src, i32 sx, i32 sy, i32 w, i32 h,
@@ -197,59 +128,6 @@ i32 SurfaceSystem::blit(GfxSurfaceBuffer& src, i32 sx, i32 sy, i32 w, i32 h,
     return 1;
 }
 
-i32 SurfaceSystem::copy_pixels(const u8* pixels, i32 stride, i32 sx, i32 sy, i32 w, i32 h,
-                               GfxSurfaceBuffer& dst, i32 dx, i32 dy) noexcept {
-    if (dst.active == 0 || pixels == nullptr) {
-        return 0;
-    }
-    const i32 old_mode = dst.lock_mode;
-    if (old_mode == 1 && unlock(dst) == 0) {
-        return 0;
-    }
-    if ((old_mode == 0 || old_mode == 1) && lock(dst, 3) == 0) {
-        return 0;
-    }
-
-    i32 csx = sx;
-    i32 csy = sy;
-    i32 cdx = dx;
-    i32 cdy = dy;
-    i32 cw = w;
-    i32 ch = h;
-
-    if (cdx < 0) {
-        csx -= cdx;
-        cw += cdx;
-        cdx = 0;
-    }
-    if (cdy < 0) {
-        csy -= cdy;
-        ch += cdy;
-        cdy = 0;
-    }
-    const i32 dw = static_cast<i32>(dst.width);
-    const i32 dh = static_cast<i32>(dst.height);
-    if (cdx + cw > dw) cw = dw - cdx;
-    if (cdy + ch > dh) ch = dh - cdy;
-
-    if (cw > 0 && ch > 0 && stride > 0) {
-        const i32 pitch = dst.pitch_bytes;
-        for (i32 row = 0; row < ch; ++row) {
-            const u8* srow = pixels + static_cast<std::ptrdiff_t>(csy + row) * static_cast<std::ptrdiff_t>(stride) + csx;
-            u8* drow = dst.write_pixels + static_cast<std::size_t>(cdy + row) * static_cast<std::size_t>(pitch) + static_cast<std::size_t>(cdx);
-            std::memmove(drow, srow, static_cast<std::size_t>(cw));
-        }
-    }
-
-    if (dst.lock_mode == old_mode) {
-        return 1;
-    }
-    if (unlock(dst) == 0) {
-        return 0;
-    }
-    return (old_mode == 0) ? 1 : lock(dst, old_mode);
-}
-
 i32 SurfaceSystem::set_palette(SurfaceState& ctx_primary, const u8* rgb_768) noexcept {
     if (!palette_created || rgb_768 == nullptr) {
         return 0;
@@ -261,6 +139,16 @@ i32 SurfaceSystem::set_palette(SurfaceState& ctx_primary, const u8* rgb_768) noe
     }
     ctx_primary.palette = palette;
     return 1;
+}
+
+bool SurfaceSystem::flip_menu(SurfaceState& frame, hal::IVideoOutput* video) {
+    auto& back = type1[0];
+    if (frame.width != i32(back.width) || frame.height != i32(back.height) ||
+        frame.pixels.size() != back.storage.size()) return false;
+    if (!copy_pixels(frame.pixels.data(), frame.width, 0, 0, frame.width, frame.height, back, 0, 0))
+        return false;
+    palette = frame.palette;
+    return present(frame, video, back) == 1;
 }
 
 i32 SurfaceSystem::present(SurfaceState& ctx_primary, hal::IVideoOutput* video, GfxSurfaceBuffer& surf) {

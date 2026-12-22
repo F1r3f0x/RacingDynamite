@@ -233,28 +233,28 @@ REVIEWS = {
     'Gfx_InstallSurfaceDispatch': ('missing', 'gfx/surface_system.cpp', ''),
     'Gfx_SelectBackend': ('verified', 'port/game_time.py', 'subsystems test_phase7_camera.cpp'),
     'Gfx_InitSurfaceRecords': ('partial', 'gfx/surface_system.cpp', 'test_phase5_gfx.cpp'),
-    'Gfx_SurfaceConfigureDispatch': ('partial', 'gfx/surface_system.cpp', 'test_phase5_gfx.cpp'),
+    'Gfx_SurfaceConfigureDispatch': ('verified', 'port/surface_ops.py', 'surface_ops test_phase5_gfx.cpp'),
     'Gfx_SurfaceBlitDispatch': ('partial', 'gfx/surface_system.cpp', 'test_phase5_gfx.cpp'),
-    'Gfx_SurfaceCopyPixelsDispatch': ('partial', 'gfx/surface_system.cpp', 'test_phase5_gfx.cpp'),
-    'Gfx_SurfaceLockDispatch': ('partial', 'gfx/surface_system.cpp', 'test_phase5_gfx.cpp'),
-    'Gfx_SurfaceUnlockDispatch': ('partial', 'gfx/surface_system.cpp', 'test_phase5_gfx.cpp'),
+    'Gfx_SurfaceCopyPixelsDispatch': ('verified', 'port/surface_ops.py', 'surface_ops test_phase5_gfx.cpp'),
+    'Gfx_SurfaceLockDispatch': ('verified', 'port/surface_ops.py', 'surface_ops test_phase5_gfx.cpp'),
+    'Gfx_SurfaceUnlockDispatch': ('verified', 'port/surface_ops.py', 'surface_ops test_phase5_gfx.cpp'),
     'Gfx_SurfaceRestoreDispatch': ('partial', 'gfx/surface_system.cpp', 'test_phase5_gfx.cpp'),
-    'Gfx_SurfaceConfigureSurfaceDispatch': ('partial', 'gfx/surface_system.cpp', 'test_phase5_gfx.cpp'),
-    'Gfx_SurfaceConfigureNative': ('partial', 'gfx/surface_system.cpp', 'test_phase5_gfx.cpp'),
+    'Gfx_SurfaceConfigureSurfaceDispatch': ('verified', 'port/surface_ops.py', 'surface_ops test_phase5_gfx.cpp'),
+    'Gfx_SurfaceConfigureNative': ('verified', 'port/surface_ops.py', 'surface_ops test_phase5_gfx.cpp'),
     'Gfx_SurfaceOpenNative': ('partial', 'gfx/surface_system.cpp', 'test_phase5_gfx.cpp test_phase7_camera.cpp display_keys'),
     'Gfx_SurfaceRebuildNative': ('partial', 'gfx/surface_system.cpp', 'test_phase5_gfx.cpp test_phase7_camera.cpp display_keys'),
     'Gfx_SurfaceShutdownNative': ('partial', 'gfx/surface_system.cpp', 'test_phase5_gfx.cpp test_phase7_camera.cpp display_keys'),
-    'Gfx_SurfaceConfigureSurfaceNative': ('partial', 'gfx/surface_system.cpp', 'test_phase5_gfx.cpp'),
+    'Gfx_SurfaceConfigureSurfaceNative': ('verified', 'port/surface_ops.py', 'surface_ops test_phase5_gfx.cpp'),
     'Gfx_SurfaceBlitNative': ('partial', 'gfx/surface_system.cpp', 'test_phase5_gfx.cpp'),
-    'Gfx_SurfaceCopyPixelsNative': ('partial', 'gfx/surface_system.cpp', 'test_phase5_gfx.cpp'),
-    'Gfx_SurfaceClearNative': ('partial', 'gfx/surface_system.cpp', 'test_phase5_gfx.cpp'),
+    'Gfx_SurfaceCopyPixelsNative': ('verified', 'port/surface_ops.py', 'surface_ops test_phase5_gfx.cpp'),
+    'Gfx_SurfaceClearNative': ('partial', 'port/surface_ops.py', 'surface_ops test_phase5_gfx.cpp'),
     'Gfx_SurfacePresentNative': ('partial', 'gfx/surface_system.cpp', 'test_phase5_gfx.cpp'),
-    'Gfx_SurfaceReservedNative': ('partial', 'gfx/surface_system.cpp', 'test_phase5_gfx.cpp'),
-    'Gfx_SurfaceLockNative': ('partial', 'gfx/surface_system.cpp', 'test_phase5_gfx.cpp'),
-    'Gfx_SurfaceUnlockNative': ('partial', 'gfx/surface_system.cpp', 'test_phase5_gfx.cpp'),
+    'Gfx_SurfaceReservedNative': ('verified', 'port/surface_ops.py', 'surface_ops test_phase5_gfx.cpp'),
+    'Gfx_SurfaceLockNative': ('verified', 'port/surface_ops.py', 'surface_ops test_phase5_gfx.cpp'),
+    'Gfx_SurfaceUnlockNative': ('verified', 'port/surface_ops.py', 'surface_ops test_phase5_gfx.cpp'),
     'Gfx_SurfaceSetPaletteNative': ('partial', 'gfx/surface_system.cpp', 'test_phase5_gfx.cpp'),
     'Gfx_SurfaceRestoreNative': ('partial', 'gfx/surface_system.cpp', 'test_phase5_gfx.cpp'),
-    'Gfx_ClearSurfaceNative': ('partial', 'gfx/surface_system.cpp', 'test_phase5_gfx.cpp'),
+    'Gfx_ClearSurfaceNative': ('verified', 'port/surface_ops.py', 'surface_ops test_phase5_gfx.cpp'),
     'Gfx_Open': ('verified', 'port/game_time.py', 'subsystems test_phase7_camera.cpp'),
     'Gfx_Rebuild': ('verified', 'port/game_time.py', 'subsystems test_phase7_camera.cpp game_time display_keys'),
     'Gfx_Shutdown': ('verified', 'port/game_time.py', 'subsystems test_phase7_camera.cpp'),
@@ -846,6 +846,7 @@ def inventory():
     from port.race_settings import FUNCTIONS as race_settings
     from port.standings import FUNCTIONS as standings
     from port.race_notices import FUNCTIONS as race_notices
+    from port.surface_ops import FUNCTIONS as surface_ops
     from port.resource_draw import FUNCTIONS as resource_draw
     from port.resource_queue import FUNCTIONS as queue
     from port.resource_projection import FUNCTIONS as projection
@@ -875,7 +876,7 @@ def inventory():
                                'Race_UpdateVehicleVisualEffects', 'Race_UpdateVehicleObjects', 'Race_UpdateResultsUi', 'Race_DrawSpeedometer',
                                'Race_UpdateVehiclePhysics', 'Race_ResolveVehicleContacts',
                                'Race_RenderViewportFrame', 'Race_UpdateLeader', 'Race_ConfigureScreenResolution', 'Race_UpdateChaseCamera', 'Race_ResetState'},
-                              session, ready, packets, roster, remote_motion, matrices, scene_tail, raster_packets, mips, texture_groups, reset, script, widgets, fonts, records, resources, projection, queue, resource_draw, race_notices, standings, race_settings, spatial_query, pos_frames, texture_pages, hud_load, bitmap_hud, cd_transport, lightmap, keyboard, banks, clocks, transitions,
+                              session, ready, packets, roster, remote_motion, matrices, scene_tail, raster_packets, mips, texture_groups, reset, script, widgets, fonts, records, resources, projection, queue, resource_draw, surface_ops, race_notices, standings, race_settings, spatial_query, pos_frames, texture_pages, hud_load, bitmap_hud, cd_transport, lightmap, keyboard, banks, clocks, transitions,
                               menu_panels, shade_c, cdp, ghost_capture, obstacle_math, particle_c, spline_c, weather_c, pause_c, transmission, turbo, voices, sound_requests)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)

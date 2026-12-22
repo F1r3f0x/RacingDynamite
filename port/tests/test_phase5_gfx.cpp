@@ -253,6 +253,11 @@ void test_surface_system(const std::filesystem::path& data_root) {
     assert(back.storage[11 * 320 + 11] == 42);
     assert(back.storage[12 * 320 + 11] == 0);
 
+    // Sub-word spans must not touch the alignment bytes on either side.
+    assert(ctx.surfaces.copy_pixels(patch.data(), 16, 0, 0, 1, 1, back, 17, 0) == 1);
+    assert(!back.storage[16] && back.storage[17] == 42 && !back.storage[18]);
+    assert(ctx.surfaces.copy_pixels(patch.data(), 16, 0, 0, 160, 0, back, 0, 0) == 1);
+
     // Overlapping self-blit downward/rightward.
     assert(ctx.surfaces.blit(back, 0, 0, 12, 12, back, 4, 4) == 1);
     assert(back.storage[15 * 320 + 15] == 42);
@@ -277,6 +282,13 @@ void test_surface_system(const std::filesystem::path& data_root) {
     // Direct primary present returns 0 (matching Gfx_SurfacePresentNative) yet still notifies video.
     assert(ctx.surfaces.present(ctx.primary_surface, &video, ctx.surfaces.primary) == 0);
     assert(video.present_count == 2);
+
+    ctx.primary_surface.pixels.back() = 177;
+    ctx.primary_surface.palette[177] = {9, 11, 13};
+    assert(ctx.surfaces.flip_menu(ctx.primary_surface, &video));
+    assert(video.present_count == 3 && video.palette[177].g == 11);
+    assert(video.pixels.back() == 177 && video.pixels == back.storage);
+    assert(ctx.surfaces.primary.storage == back.storage && back.storage == ctx.primary_surface.pixels);
 
     // Rebuild to 640x480 and shutdown.
     ctx.surfaces.surface_width = 640;
@@ -959,6 +971,32 @@ static int dump_draw_list() {
     return 0;
 }
 
+static int dump_surfaces() {
+    SurfaceSystem banks;
+    auto& back = banks.type1[0];
+    alignas(4) std::array<u8, 336 * 10> input{};
+    for (size_t i = 0; i < input.size(); ++i) input[i] = u8(19 * i + (i >> 8));
+    int active, prior, op, pitch, stride, sx, dx, width;
+    while (std::cin >> active >> prior >> op >> pitch >> stride >> sx >> dx >> width) {
+        back.allocate_ram(pitch, 9, 8, 1);
+        std::ranges::fill(back.storage, 0xd3);
+        if (prior) banks.lock(back, prior);
+        back.active = active;
+        int result;
+        if (op == 5) result = banks.unlock(back);
+        else if (op == 6) result = banks.copy_pixels(input.data(), stride, sx, 1, width, 6, back, dx, 2);
+        else if (op == 7) result = banks.clear(back);
+        else result = banks.lock(back, op);
+        const u32 state[] = {u32(banks.configure(1, 2, 3, 4)), u32(banks.configure_surface(5, 6, 7, 8, 9)),
+            u32(banks.reserved()), u32(result), u32(back.active), back.restore_marker, back.locked,
+            u32(back.lock_mode), back.read_pixels == back.storage.data(), back.write_pixels == back.storage.data(),
+            u32(back.pitch_bytes)};
+        std::cout.write(reinterpret_cast<const char*>(state), sizeof(state));
+        std::cout.write(reinterpret_cast<const char*>(back.storage.data()), back.storage.size());
+    }
+    return 0;
+}
+
 static int dump_viewports() {
     RdSpriteTarget target{};
     RdSpriteState in{}, out{};
@@ -1187,6 +1225,7 @@ static int dump_packing() {
 }
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--surfaces") return dump_surfaces();
     if (argc == 2 && std::string_view(argv[1]) == "--viewports") return dump_viewports();
     if (argc == 2 && std::string_view(argv[1]) == "--sprites") return dump_sprites();
     if (argc == 2 && std::string_view(argv[1]) == "--descriptors") return dump_descriptors();
