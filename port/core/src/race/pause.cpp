@@ -79,14 +79,25 @@ bool Engine::process_pause() {
     using Results = RaceWorldState::Results;
     if (result.exit != Results::none) return true;
     const auto language = std::min(5u, w.settings.language_id);
-    if (result.page && !paused && w.settings.game_mode != 0) {
-        if (ctx_.input.key(yes[language]).held)
-            result.exit = Results::retry;
-        else if (ctx_.input.key(49).held || ctx_.input.key(1).held)
-            result.exit = Results::quit;
+    auto held = [&](int key) { return ctx_.input.key(key).held; };
+    // Race_UpdateResultsUi leaves the client's confirmation pending flag clear.
+    const auto network = w.settings.multiplayer_mode;
+    if (result.page && !paused && w.settings.game_mode != 0 && network != 4) {
+        const bool retry = held(yes[language]);
+        const bool quit = held(49) && p.last != 49;
+        if (network == 3 && (retry || quit)) {
+            // The packet exchange advances these counters until both peers
+            // leave. A held key must not reset an outstanding countdown.
+            if (!w.packets.host_quit && !w.packets.host_restart) {
+                w.packets.event = quit ? 100 : 101;
+                (quit ? w.packets.host_quit : w.packets.host_restart) = 1;
+            }
+            return true;
+        }
+        if (quit || held(1)) result.exit = Results::quit;
+        else if (retry) result.exit = Results::retry;
         if (result.exit != Results::none) return true;
     }
-    auto held = [&](int key) { return ctx_.input.key(key).held; };
     bool saw = false;
     auto edge = [&](int key) {
         saw = true;

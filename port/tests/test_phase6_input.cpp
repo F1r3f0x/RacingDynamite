@@ -485,8 +485,9 @@ int main(int argc, char** argv) {
     }
     if (argc == 2 && std::string_view(argv[1]) == "--lobby") {
         paired_lobby();
-        lobby_engines();
-        lobby_engines(true);
+        for (bool sockets : {false, true})
+            for (bool quit_results : {false, true})
+                lobby_engines(sockets, quit_results);
         lobby_replay();
         return 0;
     }

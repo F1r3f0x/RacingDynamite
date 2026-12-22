@@ -1015,7 +1015,12 @@ callback and the stable slot merge from Network_PollPlayers. The
 polls including reordering, duplicate IDs and inactive slots. It checks
 seven simultaneous loopback clients, directed and any-peer receives,
 connection loss, cleanup and reopening. The paired engine test repeats
-the race exchange and restart over loopback. Run `replay_roster.py`,
+the race exchange and restart over loopback. After injecting a local finish
+on each side, it checks that the waiting client ignores both answers,
+a host restart reloads both races and a held host quit reaches both peers
+through the C packet exchange. These checks cover in-memory and loopback
+sessions. Simultaneous answers and exact Windows countdown timing remain
+unverified. Run `replay_roster.py`,
 `replay_session.py`, `replay_lobby.py`, `replay_ready.py` and
 `replay_packets.py` with rd_input_tests built.
 

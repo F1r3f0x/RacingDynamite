@@ -146,7 +146,7 @@ REVIEWS = {
     'Input_ReinitializeNative': ('missing', 'input/input.cpp', ''),
     'Input_ShutdownNative': ('missing', 'input/input.cpp', ''),
     'Input_ShutdownNativeEntry': ('missing', 'input/input.cpp', ''),
-    'Input_ProcessRaceHotkeys': ('partial', 'race/pause.cpp', 'pause race_joystick retry display_keys sdl'),
+    'Input_ProcessRaceHotkeys': ('partial', 'race/pause.cpp', 'pause race_joystick retry display_keys sdl lobby'),
     'Input_DispatchActiveControl': ('partial', 'input/input.cpp', 'input joystick test_phase6_input.cpp'),
     'Input_ApplyKeyboardVehicleControls': ('partial', 'input/input.cpp', 'input joystick test_phase6_input.cpp'),
     'Input_PollJoystickControls': ('partial', 'input/input.cpp', 'input joystick race_joystick test_phase6_input.cpp test_phase7_camera.cpp'),

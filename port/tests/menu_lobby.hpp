@@ -72,7 +72,7 @@ void paired_lobby() {
     CHECK(a.session.stage == 2 && b.session.stage == 2 && b.pending_callback == 2);
 }
 
-void lobby_engines(bool sockets = false) {
+void lobby_engines(bool sockets, bool quit_results) {
     using namespace rd;
     using namespace rd::headless;
     struct Side {
@@ -207,16 +207,53 @@ void lobby_engines(bool sockets = false) {
     CHECK(a.timing.updates > updates && host->ctx.platform.race_paused);
     a.pause.prompt = 2;
     host->tap(21);
-    bool host_reload = false, client_reload = false;
-    for (int i = 0; i < 220; ++i) {
+    auto await_reload = [&] {
+        bool host_reload = false, client_reload = false;
+        for (int i = 0; i < 220; ++i) {
+            host->tick();
+            client->tick();
+            host_reload |= host->ctx.menu.session.stage == 2;
+            client_reload |= client->ctx.menu.session.stage == 2;
+            if (host_reload && client_reload && a.timing.active && b.timing.active) break;
+        }
+        CHECK(host_reload && client_reload && a.timing.active && b.timing.active);
+        CHECK(!a.packets.host_restart && !b.packets.host_restart);
+    };
+    await_reload();
+    for (auto world : {&a, &b}) {
+        world->racers[0].has_quit_or_finished = 1;
+        world->racers[0].finish_position = 1;
+        world->timing.finish = 119;
+    }
+    for (int i = 0; i < 10 && (!a.results.page || !b.results.page); ++i) {
         host->tick();
         client->tick();
-        host_reload |= host->ctx.menu.session.stage == 2;
-        client_reload |= client->ctx.menu.session.stage == 2;
-        if (host_reload && client_reload && a.timing.active && b.timing.active) break;
     }
-    CHECK(host_reload && client_reload && a.timing.active && b.timing.active);
-    CHECK(!a.packets.host_restart && !b.packets.host_restart);
+    CHECK(a.results.page && b.results.page);
+    for (u8 scan : {21, 49}) {
+        client->tap(scan);
+        CHECK(b.results.page && !b.results.exit && !b.packets.host_restart && !b.packets.host_quit);
+    }
+    if (quit_results) {
+        host->keys.push_key({49, true});
+        host->tick();
+        CHECK(a.packets.host_quit && !a.results.exit);
+        bool received = false;
+        for (int i = 0; i < 220 && (host->ctx.game.in_race || client->ctx.game.in_race); ++i) {
+            if (host->ctx.game.in_race) host->tick();
+            if (client->ctx.game.in_race) client->tick();
+            received |= b.packets.host_quit != 0;
+        }
+        CHECK(received);
+        CHECK(!host->ctx.game.in_race);
+        CHECK(!client->ctx.game.in_race);
+        client->engine.shutdown();
+        host->engine.shutdown();
+        return;
+    }
+    host->tap(21);
+    CHECK(a.packets.host_restart && !a.results.exit);
+    await_reload();
     client->ctx.platform.race_paused = 1;
     b.pause.prompt = 1;
     client->tap(21);
