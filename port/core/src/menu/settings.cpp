@@ -120,10 +120,9 @@ formats::BtzSettings MenuState::apply_settings() {
     return settings_;
 }
 
-void MenuState::tick_lobby(hal::INetworkTransport& network, bool closing) {
-    if (active_page != 14 || !network.active() || (session.mode != 3 && session.mode != 4)) return;
+namespace {
     using Transport = hal::INetworkTransport;
-    static const RdLobbyOps ops{
+    const RdLobbyOps ops{
         [](void* ctx, u32* connected) {
             auto& transport = *static_cast<Transport*>(ctx);
             transport.poll_players();
@@ -142,6 +141,14 @@ void MenuState::tick_lobby(hal::INetworkTransport& network, bool closing) {
             return size <= capacity ? u32(size) : 0u;
         }
     };
+} // namespace
+
+void MenuState::tick_ready(hal::INetworkTransport& network) {
+    rd_menu_ready(&session, &ops, &network);
+}
+
+void MenuState::tick_lobby(hal::INetworkTransport& network, bool closing) {
+    if (active_page != 14 || !network.active() || (session.mode != 3 && session.mode != 4)) return;
     if (!lobby_initialized_) {
         apply_settings();
         lobby_initialized_ = true;

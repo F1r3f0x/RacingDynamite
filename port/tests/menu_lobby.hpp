@@ -125,7 +125,76 @@ void lobby_engines() {
         const int local = side == host.get() ? 0 : 1;
         CHECK(side->ctx.world.players[local].car_model_id == 0);
         CHECK(side->ctx.world.players[1-local].car_model_id == 3);
+    }
+    auto wait = [](Side& side, int phase) {
+        CHECK(side.ctx.game.in_race && side.ctx.menu.session.stage == phase);
+        CHECK(!side.ctx.world.timing.active);
+    };
+    for (int i = 0; i < 12; ++i) host->tick();
+    wait(*host, 2);
+    CHECK(std::ranges::any_of(host->ctx.primary_surface.pixels, [](auto p) { return p != 0; }));
+    for (int i = 0; i < 15 && host->link.queue.empty(); ++i) client->tick();
+    wait(*client, 2);
+    host->tick();
+    wait(*host, 3);
+    CHECK(!host->ctx.menu.session.active[0]);
+    client->tick();
+    wait(*client, 3);
+    CHECK(client->ctx.menu.session.retry == 2);
+    for (int i = 0; i < 12; ++i) host->tick();
+    wait(*host, 3);
+    for (int i = 0; i < 9; ++i) client->tick();
+    wait(*client, 3);
+    for (auto side : {host.get(), client.get()}) {
+        side->tick();
+        CHECK(side->ctx.menu.session.stage == 4 && side->ctx.world.timing.active);
+        for (int i = 0; i < 5; ++i) side->tick();
         side->engine.shutdown();
+    }
+}
+
+void ready_replay() {
+    using namespace rd;
+    struct Packet { i32 peer; u32 marker, size; };
+    struct Trace {
+        std::deque<Packet> packets;
+    };
+    const RdLobbyOps ops{
+        nullptr,
+        [](void*, i32 peer, const void* data, u32 bytes) {
+            u32 marker;
+            CHECK(bytes == sizeof(marker));
+            std::memcpy(&marker, data, bytes);
+            std::cout << "S" << peer << "/" << marker << " ";
+        },
+        [](void* ctx, i32* peer, void* data, u32 capacity) {
+            CHECK(capacity == 1024);
+            std::cout << "R" << *peer << " ";
+            auto& queue = static_cast<Trace*>(ctx)->packets;
+            if (queue.empty()) return 0u;
+            auto packet = queue.front();
+            queue.pop_front();
+            *peer = packet.peer;
+            std::memcpy(data, &packet.marker, sizeof(packet.marker));
+            return packet.size;
+        }
+    };
+    RdMenuSession s{};
+    while (std::cin >> s.stage) {
+        Trace t;
+        CHECK(std::cin >> s.mode >> s.peers >> s.retry >> s.host);
+        for (auto& v : s.connected) CHECK(std::cin >> v);
+        for (auto& v : s.active) CHECK(std::cin >> v);
+        int count;
+        CHECK(std::cin >> count);
+        while (count-- > 0) {
+            auto& p = t.packets.emplace_back();
+            CHECK(std::cin >> p.peer >> p.marker >> p.size);
+        }
+        rd_menu_ready(&s, &ops, &t);
+        std::cout << s.stage << " " << u32(s.retry);
+        for (auto v : s.active) std::cout << " " << v;
+        std::cout << '\n';
     }
 }
 

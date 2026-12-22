@@ -678,10 +678,24 @@ drives two menus through an in-memory transport to the first loading stage
 of the USA track and checks both car mappings. This covers the index swap
 through its packet caller. The lobby and transition remain partial.
 
+The [readiness adapter](../port/menu_ready.py) compiles both Windows
+readiness checks and their shared helpers. The [replay](../port/tests/replay_ready.py)
+compares 634 Windows cases for stable rosters of up to seven remote peers,
+including packet order, ready flags, phase changes and retry counter wrap.
+Verification covers four-byte messages and empty receives. Linux ignores
+invalid sender slots and malformed messages. Private packet scratch and
+roster changes inside callbacks are outside this comparison.
+
+The paired test continues through track loading. The host waits while the
+client is delayed. The engine draws a localized waiting message, starts
+music after load readiness and starts the countdown after start readiness.
+The test checks both stages and clocks. Audio output and waiting screen
+pixel parity remain unverified.
+
 Both applications still use NullNetworkTransport and cancel setup. The
 native setup dialog, external transport, lobby graphics, disconnects,
-load and start barriers, synchronized driving and cross-machine play are
-open. Run `replay_session.py` and `replay_lobby.py` with rd_input_tests
+synchronized driving and cross-machine play are
+open. Run `replay_session.py`, `replay_lobby.py` and `replay_ready.py` with rd_input_tests
 built. The lobby test accepts an optional path to that executable.
 
 Some Windows routines prefixed with Menu run during races. In particular,

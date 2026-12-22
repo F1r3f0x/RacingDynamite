@@ -264,6 +264,39 @@ u32 Engine::play_menu_sound(int slot, int volume, int frequency) {
     return handle < 0 ? 0 : u32(handle);
 }
 
+bool Engine::wait_for_peers() {
+    auto* link = ctx_.services.network;
+    auto& menu = ctx_.menu;
+    if (!link || !link->active() || menu.session.stage < 2) {
+        ctx_.world.load_error = "Multiplayer session unavailable";
+        return false;
+    }
+    if (menu.session.stage == 2) {
+        auto& frame = ctx_.primary_surface;
+        auto& renderer = ctx_.renderer_2d;
+        const int w = frame.width, h = frame.height;
+        std::ranges::fill(frame.pixels, 0);
+        if (!renderer.configure(frame.pixels.data(), w, w, h, 8) || !renderer.set_clip(0, 0, w, h))
+            return false;
+        renderer.set_render_lookup(ctx_.world.raster.panel_lookup.data());
+        int x, y;
+        const auto* text = rd_waiting_label(ctx_.world.settings.language_id, w, h, &x, &y);
+        const int id = ctx_.fonts.system_fonts[7];
+        ctx_.fonts.fonts[id].alignment = 1;
+        auto result = ctx_.fonts.draw_text(ctx_.sprites, renderer, text, id, x, y);
+        ctx_.fonts.fonts[id].alignment = 0;
+        if (result != 1) return false;
+        menu.tick_ready(*link);
+        if (menu.session.stage == 3) start_race_music();
+    }
+    // Windows checks the next barrier on the same frame as the load reply.
+    if (menu.session.stage == 3) {
+        menu.tick_ready(*link);
+        if (menu.session.stage == 4) ctx_.world.begin_countdown(ctx_.platform);
+    }
+    return true;
+}
+
 bool Engine::tick() {
     if (!initialized_ && !init()) {
         return false;
@@ -306,8 +339,10 @@ bool Engine::tick() {
         draw_loading(ctx_.world, 78);
         draw_loading(ctx_.world, 81);
         if (ctx_.services.audio && !ctx_.world.load_sounds(*ctx_.services.vfs, ctx_.mixer)) return false;
-        start_race_music();
-        ctx_.world.begin_countdown(ctx_.platform);
+        if (ctx_.world.settings.multiplayer_mode != 3 && ctx_.world.settings.multiplayer_mode != 4) {
+            start_race_music();
+            ctx_.world.begin_countdown(ctx_.platform);
+        }
         draw_loading(ctx_.world, 84);
         draw_loading(ctx_.world, 90);
         draw_loading(ctx_.world, 95);
@@ -335,9 +370,12 @@ bool Engine::tick() {
         ctx_.game.race_load_stage = 2;
     }
     if (!ctx_.world.replay.ghost.records.empty() && !advance_replay()) return false;
-    if (ctx_.world.timing.active && !process_pause()) return false;
-    if (ctx_.world.timing.active) poll_race_music(ctx_.platform.last_frame_time_ms - previous);
-    if (ctx_.world.timing.active && ctx_.world.advance_clock(ctx_.platform)) {
+    const bool waiting = ctx_.game.in_race && !ctx_.world.timing.active &&
+                         (ctx_.world.settings.multiplayer_mode == 3 || ctx_.world.settings.multiplayer_mode == 4);
+    if (waiting && !wait_for_peers()) return false;
+    if (!waiting && ctx_.world.timing.active && !process_pause()) return false;
+    if (!waiting && ctx_.world.timing.active) poll_race_music(ctx_.platform.last_frame_time_ms - previous);
+    if (!waiting && ctx_.world.timing.active && ctx_.world.advance_clock(ctx_.platform)) {
         if (!ctx_.world.step_drivers(ctx_.lisa, ctx_.input, &ctx_.mixer)) return false;
         ctx_.world.animation_start = ctx_.world.timing.origin_ms;
         if (!ctx_.world.advance_scenery(ctx_.lisa, ctx_.platform.last_frame_time_ms)) {

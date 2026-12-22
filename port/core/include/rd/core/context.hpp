@@ -276,6 +276,7 @@ struct MenuState {
     SettingsImage export_settings() const;
     void prepare_names();
     formats::BtzSettings apply_settings();
+    void tick_ready(hal::INetworkTransport& network);
     void tick_lobby(hal::INetworkTransport& network, bool closing = false);
     void process_controls(input::InputState& input, double delta = 0, hal::INetworkTransport* network = nullptr);
 

@@ -51,6 +51,12 @@ foreach(unit menu_preview menu_reset menu_panels menu_audio menu_session menu_sc
             "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/menu.c" "${CMAKE_CURRENT_BINARY_DIR}/${unit}.c"
         DEPENDS ${unit}.py ../decomp/src/menu.c VERBATIM)
 endforeach()
+add_custom_command(OUTPUT menu_ready.c
+    COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/menu_ready.py"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/menu.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/game_state.c"
+        "${CMAKE_CURRENT_BINARY_DIR}/menu_ready.c"
+    DEPENDS menu_ready.py ../decomp/src/menu.c ../decomp/src/game_state.c VERBATIM)
 add_custom_command(OUTPUT lightmap_c.c
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/lightmap_c.py"
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/math3d.c" "${CMAKE_CURRENT_BINARY_DIR}/lightmap_c.c"
@@ -144,6 +150,7 @@ add_library(rd_core STATIC
     menu_panels.c
     menu_audio.c
     menu_session.c
+    menu_ready.c
     menu_script.c
     keyboard.c
     obstacle_math.c

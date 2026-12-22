@@ -25,6 +25,8 @@ typedef struct RdLobbyOps {
     void (*send)(void *, int32_t peer, const void *packet, uint32_t size);
     uint32_t (*receive)(void *, int32_t *peer, void *packet, uint32_t capacity);
 } RdLobbyOps;
+void rd_menu_ready(RdMenuSession *session, const RdLobbyOps *ops, void *context);
+const char *rd_waiting_label(unsigned language, int width, int height, int *x, int *y);
 int rd_menu_exchange(RdMenuSession *session, uint8_t image[1431], int sync,
                      const RdLobbyOps *ops, void *context);
 

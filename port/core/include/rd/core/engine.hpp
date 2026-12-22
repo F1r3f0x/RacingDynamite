@@ -68,6 +68,7 @@ private:
     void update_menu_music(double delta);
     void select_race_music();
     void start_race_music();
+    bool wait_for_peers();
     void poll_race_music(u32 delta_ms);
     EngineContext& ctx_;
     bool initialized_ = false;

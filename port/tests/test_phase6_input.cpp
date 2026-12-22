@@ -446,6 +446,10 @@ void notice_frame() {
 } // namespace
 #include "menu_lobby.hpp"
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--ready") {
+        ready_replay();
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--lobby") {
         paired_lobby();
         lobby_engines();
