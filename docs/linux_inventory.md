@@ -1806,6 +1806,25 @@ comparisons.
 [Settings saved by the original at Pro startup](../build/live-session/full-championship/earned-pro-start-windows/race-settings.btz)
 [Original award and split-screen regression](../build/live-session/full-championship/amateur-awards-regression.log)
 
+### First Pro progression comparison
+
+Both builds started from the same native-earned Pro profile with car 0.
+The original placed sixth on the first two Yodel Peaks attempts, then
+qualified third. It advanced through five courses before Game Over at
+Snake Island. Linux finished sixth, sixth, fifth and sixth at Yodel Peaks
+and exhausted its credits there. Both saved their own race and lap records,
+preserved the entry grid and carried points through retries, and retained
+Pro at Game Over. The native reload still offered seven courses and nine
+cars.
+
+The attempts used the computer driver and independent frame schedules.
+Compare the original third Yodel Peaks attempt and native retry at the same
+initial state and timestamps to locate the first driving difference before
+changing Championship progression logic.
+[Original Pro events](../build/live-session/full-championship/pro-windows/drive.json)
+[Native Pro results and reload](../build/live-session/full-championship/pro-native.log)
+[Pro attempts, standings and records](../build/live-session/full-championship/pro-first-comparison.json)
+
 ### Longer synchronized starts
 
 The replay holds acceleration for at least 8.5 seconds after green.
