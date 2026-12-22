@@ -80,6 +80,7 @@ bool Engine::start_race(const formats::BtzSettings& s, bool viewer) {
     world.animation_start = ctx_.platform.last_frame_time_ms;
     world.ai_random = ctx_.world.ai_random;
     world.model_passing = ctx_.world.model_passing;
+    world.scene.texture_ticks = ctx_.world.scene.texture_ticks;
     ctx_.world = std::move(world);
     // Race_LoadSavedSettings chooses music before vehicle setup reseeds the generator.
     if (!viewer) select_race_music();

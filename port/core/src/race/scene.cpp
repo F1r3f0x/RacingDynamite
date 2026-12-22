@@ -1,6 +1,8 @@
+#include "particle_c.h"
 #include <algorithm>
 #include <rd/core/hal/vehicle_pose.h>
 #include <rd/core/context.hpp>
+#include <rd/core/race/texture_groups.h>
 #include <rd/core/formats/palette_lut.hpp>
 
 namespace rd {
@@ -241,85 +243,72 @@ void RaceScene::set_projection(int width, int height) {
 // bytes, so keep byte offsets into that same stream across scene moves.
 bool RaceScene::bind_texture_groups(const TrackData& track) {
     texture_groups.clear();
-    texture_ticks = 0;
     const auto& objects = track.placements.objects;
     if (objects.size() != placements.size() || std::size_t(track.index) >= 7) return false;
     const std::span<const u8> bytes(track.meshes);
-    auto scan = [&](const formats::PlcObject& object, auto visit) {
+    if (bytes.size() > 0xffffffffu) return false;
+    auto scan = [&](const formats::PlcObject& object, RdPolygonRun& run) {
         BinaryReader reader(bytes);
-        u32 vertices, polygons;
-        if (!reader.seek(std::size_t(object.submesh_offset) * 4) ||
-            !reader.read_u32_le(vertices) || !reader.read_u32_le(polygons) ||
+        u32 vertices;
+        i32 polygons;
+        if (std::size_t(object.submesh_offset) > bytes.size() / 4 ||
+            !reader.seek(std::size_t(object.submesh_offset) * 4) ||
+            !reader.read_u32_le(vertices) || !reader.read_i32_le(polygons) ||
             vertices > reader.remaining() / 12 || !reader.skip(vertices * 12)) return false;
-        for (u32 i = 0; i < polygons; ++i) {
-            const auto pos = reader.tell();
-            if (!reader.remaining()) return false;
-            if (bytes[pos] < 17 || bytes[pos] == 20) break;
-            if (!reader.skip(44)) return false;
-            visit(pos);
-        }
+        run.first = u32(reader.tell());
+        const i32 count = rd_group_count(bytes.data(), u32(bytes.size()), run.first, polygons);
+        if (count < 0) return false;
+        run.count = u32(count);
         return true;
     };
-    auto word = [&](std::size_t at) { return detail::read_le_raw<u32>(bytes.data() + at); };
+
+    // Match the filter-zero catalog order in world_objects. Repeated
+    // placements of the same mesh still contribute separate list entries.
+    std::vector<RdPolygonRun> catalog;
+    for (int pass = 0; pass < 2; ++pass) {
+        for (std::size_t i = 0; i < objects.size(); ++i) {
+            if (!placements[i].object || (objects[i].model_type >= 100) != bool(pass)) continue;
+            RdPolygonRun run;
+            if (!scan(objects[i], run)) return false;
+            if (run.count) catalog.push_back(run);
+        }
+    }
     for (const auto& marker : objects) {
         if (marker.model_type != 250) continue;
+        RdPolygonRun run;
+        if (!scan(marker, run)) return false;
+        if (!run.count) continue;
         TextureGroup group;
-        if (!scan(marker, [&](std::size_t at) {
-            group.frames.push_back({word(at + 16) & 0xffffc000u, word(at + 20) & 0xffffc000u,
-                                    word(at + 40) & 0xffff0000u, {}});
-        })) return false;
-        if (group.frames.empty()) continue;
-        for (auto it = group.frames.begin(); it != group.frames.end(); ++it) {
-            auto& frame = *it;
-            // Duplicate cells still take a turn in the cycle. Only the first
-            // occurrence owns a list of triangles.
-            const auto same = [&](const TextureFrame& other) {
-                return frame.layer == other.layer && frame.x == other.x && frame.y == other.y;
-            };
-            if (std::any_of(group.frames.begin(), it, same)) continue;
-            auto inside = [](u32 value, u32 origin) {
-                return i32(value) >= i32(origin) && i32(value) <= i32(origin + 0x4000u);
-            };
-            auto collect = [&](std::size_t at) {
-                if (word(at + 40) != frame.layer) return;
-                for (int v = 0; v < 3; ++v)
-                    if (!inside(word(at + 16 + 8 * v), frame.x) ||
-                        !inside(word(at + 20 + 8 * v), frame.y)) return;
-                frame.triangles.push_back(at);
-            };
-            for (std::size_t i = 0; i < objects.size(); ++i)
-                if (placements[i].object && !scan(objects[i], collect)) return false;
+        group.coords.resize(2 * run.count);
+        group.layers.resize(run.count);
+        rd_group_cells(bytes.data(), run, group.coords.data(), group.layers.data());
+        for (u32 i = 0; i < run.count; ++i) {
+            if (!rd_group_duplicate(group.coords.data(), group.layers.data(), i)) {
+                const auto* xy = group.coords.data() + 2 * i;
+                const i32 layer = i32(group.layers[i]);
+                auto pos = group.items.size();
+                auto end = pos;
+                for (auto mesh : catalog)
+                    end += rd_group_matches(bytes.data(), mesh, xy, layer, nullptr);
+                group.items.resize(end + 1);
+                for (auto mesh : catalog)
+                    pos += rd_group_matches(bytes.data(), mesh, xy, layer, group.items.data() + pos);
+                if (pos != end) return false;
+            } else {
+                group.items.push_back(0);
+            }
         }
         texture_groups.push_back(std::move(group));
     }
     return true;
 }
 
-// Menu_UpdateItemGroups applies a relative delta to each live triangle.
-// Preserve unsigned wrap and any earlier changes to overlapping groups.
 void RaceScene::tick_textures(TrackData& track) {
-    constexpr int periods[] = {6, 20, 2, 4, 12, 9, 12};
-    if (texture_groups.empty() || ++texture_ticks < periods[track.index]) return;
-    texture_ticks = 0;
-    auto add = [&](std::size_t at, u32 delta) {
-        auto* p = track.meshes.data() + at;
-        detail::write_le_raw(p, detail::read_le_raw<u32>(p) + delta);
-    };
-    for (auto& group : texture_groups) {
-        const auto n = group.frames.size();
-        for (std::size_t j = 0; j < n; ++j) {
-            const auto& from = group.frames[(group.current + j) % n];
-            const auto& to = group.frames[(group.current + j + 1) % n];
-            for (const auto at : group.frames[j].triangles) {
-                add(at + 40, to.layer - from.layer);
-                for (int v = 0; v < 3; ++v) {
-                    add(at + 16 + v * 8, to.x - from.x);
-                    add(at + 20 + v * 8, to.y - from.y);
-                }
-            }
-        }
-        group.current = (group.current + 1) % n;
-    }
+    if (!rd_texture_tick(track.index, &texture_ticks)) return;
+    for (auto& group : texture_groups)
+        rd_group_update(track.meshes.data(), u32(track.meshes.size()), i32(group.layers.size()),
+                        group.coords.data(), group.layers.data(), group.items.data(),
+                        &group.previous, &group.current);
 }
 
 bool RaceWorldState::draw_driver_names(gfx::LisaSystem& lisa, gfx::FontSystem& fonts,
@@ -384,6 +373,7 @@ bool RaceWorldState::setup_scene(hal::IFileSystem& fs, gfx::LisaSystem& lisa, ha
         b.scene.object_count += replay.parts.size();
     }
     lisa = std::move(b.grid);
+    b.scene.texture_ticks = scene.texture_ticks;
     scene = std::move(b.scene);
     scene.weather.clear_palette = colors;
     palette = colors;

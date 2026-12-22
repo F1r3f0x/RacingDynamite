@@ -61,15 +61,15 @@ REVIEWS = {
     'Menu_FillSpan': ('verified', 'port/menu_panels.py', 'menu_panels loading'),
     'Menu_DrawGlyph': ('verified', 'port/menu_panels.py', 'menu_panels loading'),
     'Menu_FreeBackground': ('partial', 'gfx/menu_panel.cpp', 'menu_panels'),
-    'Menu_ClearItemGroups': ('partial', 'race/scene.cpp', 'textures'),
+    'Menu_ClearItemGroups': ('verified', 'race/scene.cpp', 'textures test_phase7_scene.cpp'),
     'Menu_ClearItemGroupsAlt': ('partial', 'race/scene.cpp', 'textures'),
-    'Menu_AddItemGroup': ('partial', 'race/scene.cpp', 'textures'),
-    'Menu_CountGroupItems': ('partial', 'race/scene.cpp', 'textures'),
-    'Menu_UpdateItemGroups': ('partial', 'race/scene.cpp', 'textures'),
-    'Menu_CollectMatchingTriangles': ('partial', 'race/scene.cpp', 'textures'),
-    'Menu_CountMatchingTriangles': ('partial', 'race/scene.cpp', 'textures'),
-    'Menu_TestTriangleInBounds': ('partial', 'race/scene.cpp', 'textures'),
-    'Menu_TestPointInBounds': ('partial', 'race/scene.cpp', 'textures'),
+    'Menu_AddItemGroup': ('verified', 'port/texture_groups.py', 'textures test_phase7_scene.cpp'),
+    'Menu_CountGroupItems': ('verified', 'port/texture_groups.py', 'textures test_phase7_scene.cpp'),
+    'Menu_UpdateItemGroups': ('verified', 'port/texture_groups.py', 'textures test_phase7_scene.cpp'),
+    'Menu_CollectMatchingTriangles': ('verified', 'port/texture_groups.py', 'textures test_phase7_scene.cpp'),
+    'Menu_CountMatchingTriangles': ('verified', 'port/texture_groups.py', 'textures test_phase7_scene.cpp'),
+    'Menu_TestTriangleInBounds': ('verified', 'port/texture_groups.py', 'textures test_phase7_scene.cpp'),
+    'Menu_TestPointInBounds': ('verified', 'port/texture_groups.py', 'textures test_phase7_scene.cpp'),
     'Menu_InitModelDataThunk': ('partial', 'menu/models.cpp', 'models'),
     'Menu_InitModelData': ('partial', 'menu/models.cpp', 'models'),
     'Menu_InitVehiclePreview': ('partial', 'menu/models.cpp', 'models car_frames menu_clock'),
@@ -713,7 +713,7 @@ REVIEWS = {
     'Race_UpdateSpriteParticleType1': ('verified', 'port/weather_c.py', 'shapes smoke lightning exhaust'),
     'Race_SpawnPeriodicExhaustParticles': ('verified', 'port/turbo.py', 'exhaust turbo'),
     'Race_PublishSceneryParticle': ('verified', 'port/particle_c.py', 'publisher smoke fragments environment pair_effects'),
-    'Race_UpdateSceneryParticles': ('partial', 'race/particles.cpp', 'smoke fragments environment'),
+    'Race_UpdateSceneryParticles': ('partial', 'race/particles.cpp', 'smoke fragments environment textures'),
     'Race_UpdateWeatherGeometry': ('partial', 'race/weather.cpp', 'weather lightning smoke'),
     'Race_UpdateWeatherBounds': ('partial', 'race/scene.cpp', 'weather scene'),
     'Race_ResetVehicleToRoad': ('partial', 'race/recovery.cpp', 'recovery'),
@@ -805,7 +805,7 @@ REVIEWS = {
     'Race_SceneReset': ('partial', 'race/camera.cpp', 'scene views'),
     'Race_RestorePalette': ('partial', 'race/scene.cpp', 'scene weather display_keys'),
     'Race_FadePalette': ('verified', 'race/weather.cpp', 'weather lightning display_keys'),
-    'Race_InitTrackModelGroups': ('partial', 'race/scene.cpp', 'textures'),
+    'Race_InitTrackModelGroups': ('verified', 'race/scene.cpp', 'textures test_phase7_scene.cpp'),
     'Race_ResetVehicleMesh': ('partial', 'race/replay.cpp', 'lean pairs'),
     'Race_DrawPauseMenu': ('verified', 'race/pause.cpp', 'pause pause_layout pause_pixels sdl_pause'),
     'Race_ConfigureScreenResolution': ('partial', 'race/camera.cpp', 'video_modes display_keys results_resize sdl smoke vehicle_frames'),
@@ -826,6 +826,7 @@ def inventory():
     from port.pause_c import FUNCTIONS as pause_c
     from port.obstacle_math import FUNCTIONS as obstacle_math
     from port.particle_c import FUNCTIONS as particle_c
+    from port.texture_groups import FUNCTIONS as texture_groups
     from port.ghost_capture import FUNCTIONS as ghost_capture
     from port.menu_session import FUNCTIONS as session
     from port.menu_ready import FUNCTIONS as ready
@@ -861,7 +862,7 @@ def inventory():
                                'Race_UpdateVehicleVisualEffects', 'Race_UpdateVehicleObjects', 'Race_UpdateResultsUi', 'Race_DrawSpeedometer',
                                'Race_UpdateVehiclePhysics', 'Race_ResolveVehicleContacts',
                                'Race_RenderViewportFrame', 'Race_ConfigureScreenResolution', 'Race_UpdateChaseCamera', 'Race_ResetState'},
-                              session, ready, packets, roster, remote_motion, matrices, raster_packets, reset, script, widgets, fonts, records, resources, cd_transport, lightmap, keyboard, banks, clocks, transitions,
+                              session, ready, packets, roster, remote_motion, matrices, raster_packets, texture_groups, reset, script, widgets, fonts, records, resources, cd_transport, lightmap, keyboard, banks, clocks, transitions,
                               menu_panels, shade_c, cdp, ghost_capture, obstacle_math, particle_c, spline_c, weather_c, pause_c, transmission, turbo, voices, sound_requests)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)

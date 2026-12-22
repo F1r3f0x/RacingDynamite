@@ -1238,14 +1238,26 @@ Windows provider enumeration, capabilities, system codes, session browser,
 DirectPlay compatibility and cross-machine validation
 remain open. The seven-client test exercises transport capacity only.
 
-Some Windows routines prefixed with Menu run during races. In particular,
-track placements register triangle groups and the race updates texture layers
-and coordinates. Linux now updates the same mesh buffers Lisa reads. The
-[texture replay](../port/tests/replay_textures.py) compares the entire track
-mesh after each of 180 scenery ticks per course at both detail settings.
-Across all 14 runs, 735,570 changed words matched. The replay uses the
-Windows scene catalog filtered to track meshes. Compare the resulting pixels
-in a moving race and check timing across restarts.
+The [track texture adapter](../port/texture_groups.py) compiles the menu
+routines that find and update animated track polygons. The native scene
+walks placement markers of type 250 and searches the filter-zero track
+catalog in object creation order, road first. It validates mesh runs and
+stores byte offsets in place of Windows pointers. Repeated markers keep
+their position in the sequence but only the first owns a triangle list.
+Rebinding clears the vectors and resets group indices. The original
+scenery clock from race.c keeps its remainder, even on tracks with no
+groups. The Linux world carries this clock across scene replacement.
+
+The [texture replay](../port/tests/replay_textures.py) compares initial
+coordinates, layers and ordered lists for 42 groups on the seven courses
+at both detail settings. It checks the timer, group indices and entire
+track mesh after each of 202 ticks per run, including a rebuild before
+tick 182. All 819,946 changed words matched. Native tests cover duplicate
+cells, inclusive bounds, period crossings, a full cycle and truncated
+records. The comparison covers track meshes, normal allocation and the
+observable group reset. Linux releases all list storage, including the
+array Windows leaks. The separate teardown callback, a complete race
+restart through the menu and the final moving race pixels remain open.
 
 The [spline adapter](../port/spline_c.py) shares the track center calculation
 and rail search from menu.c with the Linux [road builder](../port/core/src/race/road.cpp).

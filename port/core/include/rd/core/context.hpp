@@ -454,16 +454,13 @@ struct RaceParticle {
 };
 
 struct RaceScene {
-    struct TextureFrame {
-        u32 x, y, layer;
-        std::vector<std::size_t> triangles;
-    };
     struct TextureGroup {
-        std::vector<TextureFrame> frames;
-        std::size_t current = 0;
+        // One zero-terminated list of mesh byte offsets per layer.
+        std::vector<u32> coords, layers, items;
+        u32 previous = 0, current = 1;
     };
     std::vector<TextureGroup> texture_groups;
-    int texture_ticks = 0;
+    f32 texture_ticks = 0;
     bool bind_texture_groups(const TrackData& track);
     void tick_textures(TrackData& track);
     std::array<RaceParticle, 200> particle_pool{};

@@ -429,11 +429,25 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
         return;
     }
     if (output == Output::textures) {
+        const auto& groups = w.scene.texture_groups;
+        std::cout << groups.size() << '\n';
+        for (const auto& group : groups) {
+            std::cout << group.layers.size() << ' ' << group.current << ' ' << group.previous;
+            for (auto value : group.coords) std::cout << ' ' << value;
+            for (auto value : group.layers) std::cout << ' ' << value;
+            for (auto value : group.items) std::cout << ' ' << value;
+            std::cout << '\n';
+        }
         // Compare against the initial mesh through a full cycle of
         // the longest marker in the shipped data. Emit only changed words.
         auto previous = t.meshes;
-        for (int tick = 1; tick <= 180; ++tick) {
+        for (int tick = 1; tick <= 202; ++tick) {
+            if (tick == 182) check(w.scene.bind_texture_groups(t));
             w.scene.tick_textures(t);
+            std::cout << tick << ' ' << w.scene.texture_ticks;
+            for (const auto& group : groups)
+                std::cout << ' ' << group.current << ' ' << group.previous;
+            std::cout << '\n';
             if (previous == t.meshes) continue;
             for (std::size_t at = 0; at < t.meshes.size(); at += 4) {
                 const auto value = detail::read_le_raw<u32>(t.meshes.data() + at);
@@ -1416,8 +1430,48 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
     t.name = "MISSING";
     check(!w.setup_scene(fs, lisa, palette) && s.object_count == old && lisa.spatial_objects.at(0).linked);
 }
+void texture_group_bounds() {
+    TrackData track;
+    track.index = 0;
+    RaceScene scene;
+    scene.placements.resize(1);
+    scene.placements[0].object.value = 0;
+    track.placements.objects.push_back({0, 250});
+    track.meshes.resize(8 + 44 * 4);
+    BinaryWriter writer(track.meshes);
+    check(writer.write_i32_le(0) && writer.write_i32_le(4));
+    // Two markers for the first cell, one for the next layer, then a
+    // non-group opcode. Both bounds of the first cell are inclusive.
+    for (int i : {0, 0, 1, 2}) {
+        int x = i * 0x4000;
+        for (int v : {i == 2 ? 20 : 17, 0, 1, 2, x, 0, x + 0x4000, 0, x, 0x4000, i * 65536})
+            check(writer.write_i32_le(v));
+    }
+    check(scene.bind_texture_groups(track));
+    check(scene.texture_groups.size() == 1);
+    const auto& group = scene.texture_groups.front();
+    check(group.layers.size() == 3 && group.items == std::vector<u32>{8, 52, 0, 0, 96, 0});
+    const auto original = track.meshes;
+    scene.texture_ticks = 17;
+    scene.tick_textures(track);
+    check(scene.texture_ticks == 0 && group.current == 2 && group.previous == 1);
+    check(detail::read_le_raw<u32>(track.meshes.data() + 96 + 40) == 0);
+    for (int i = 0; i < 12; ++i) scene.tick_textures(track);
+    check(track.meshes == original);
+    track.meshes.resize(8 + 44 * 3 - 1);
+    check(!scene.bind_texture_groups(track));
+    check(scene.texture_groups.empty());
+    track.placements.objects[0].submesh_offset = -1;
+    check(!scene.bind_texture_groups(track));
+    track.placements.objects[0].submesh_offset = 0;
+    track.meshes[8] = 16;
+    check(scene.bind_texture_groups(track) && scene.texture_groups.empty());
+    scene.tick_textures(track);
+    check(scene.texture_ticks == 1);
+}
 } // namespace
 int main(int argc, char** argv) {
+    if (argc == 1) texture_group_bounds();
     const std::filesystem::path root = "build/port-assets/data";
     headless::PosixCaseInsensitiveVfs fs(root);
     if (argc == 2 && std::string_view(argv[1]) == "--shade") {

@@ -6,6 +6,8 @@
 extern "C" {
 #endif
 
+int rd_texture_tick(int32_t track, float *timer);
+
 typedef struct RdWheelEffects {
     double x, y, z, vx, vz, yaw, speed;
     double rear[2], front[2];

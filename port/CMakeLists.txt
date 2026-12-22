@@ -54,7 +54,7 @@ foreach(unit spline_c obstacle_math particle_c weather_c pause_c shade_c viewpor
         DEPENDS ${unit}.py ../decomp/src/${owner}.c ${extra_owner} VERBATIM)
     set_source_files_properties(${unit}.c PROPERTIES INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/core/src/race")
 endforeach()
-foreach(unit menu_preview menu_reset menu_panels menu_audio menu_session menu_script)
+foreach(unit menu_preview menu_reset menu_panels menu_audio menu_session menu_script texture_groups)
     add_custom_command(OUTPUT ${unit}.c
         COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/${unit}.py"
             "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/menu.c" "${CMAKE_CURRENT_BINARY_DIR}/${unit}.c"
@@ -249,6 +249,7 @@ add_library(rd_core STATIC
     lisa_raster.c
     vehicle_pose.c
     menu_script.c
+    texture_groups.c
     keyboard.c
     spline_c.c
     obstacle_math.c

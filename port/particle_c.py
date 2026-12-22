@@ -4,7 +4,8 @@ import re
 import sys
 
 FUNCTIONS = ('Race_SpawnDirtParticles', 'Race_SpawnLandingPuffParticles',
-             'Race_SpawnTireSmokeParticles', 'Race_PublishSceneryParticle', 'Race_DispatchVehicleEffects')
+             'Race_SpawnTireSmokeParticles', 'Race_PublishSceneryParticle', 'Race_DispatchVehicleEffects',
+             'Race_UpdateSceneryParticles')
 
 
 def selection(text):
@@ -96,6 +97,24 @@ _Static_assert(sizeof(SceneryParticle) == 100, "particle words");"""
         if line.startswith(('const volatile double g_raceSmoke', 'const volatile double g_raceLanding',
                             'const volatile double g_raceDirt', 'const volatile double g_raceParticleFarTime')):
             yield 'static ' + line
+    # Advance the clock even on tracks with no registered groups.
+    intervals = next(line for line in text.splitlines() if line.startswith('int32_t g_racePathIntervals['))
+    start = text.index('    next_timer = g_racePathTimer;')
+    timer = text[start:text.index('    if (g_raceCheckpointCount', start)]
+    timer = timer.replace('Menu_UpdateItemGroups();', 'advance = 1;')
+    timer = timer.replace('g_CurrentTrackIndex', 'track').replace('g_racePathTimerStep', '1.0f')
+    timer = timer.replace('g_racePathTimer', '(*timer)')
+    yield 'static const ' + intervals + """
+int rd_texture_tick(int32_t track, float *timer)
+{
+    int32_t period_value;
+    float next_timer, interval;
+    int advance = 0;
+    if ((uint32_t)track >= 7u) return 0;
+""" + timer + """
+    return advance;
+}
+"""
     yield selection(text)
     for name in FUNCTIONS[:3]:
         yield emitter(text, name)
