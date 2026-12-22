@@ -99,6 +99,8 @@ int32_t rd_init_state(void *engine, RdStartupStep probe, RdStartupStep tracks,
 uint32_t rd_game_time(RdGameClock *clock, int active, int available, long long start,
                       long long counter, long long frequency, uint32_t fallback);
 double rd_timer_delta(RdRaceClock *clock, uint32_t tick, int32_t paused, int32_t mode);
+// Zero means the sample is due or the saved timestamp cannot predict a wakeup.
+uint32_t rd_race_timer_wait_ms(uint32_t tick, double accumulator);
 
 #ifdef __cplusplus
 }

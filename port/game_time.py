@@ -292,6 +292,7 @@ def generate(source):
                           'int32_t g_racePaused, int32_t g_MultiplayerMode)')
     assert 'accumulator_words' not in timer and 'low_word(' in timer and 'long double difference' in timer
     return '''#include <rd/core/hal/game_time.h>
+#include <math.h>
 
 typedef volatile int32_t GameCdLengthStateView[4];
 #define Audio_CheckCDMediaPresent() probe(engine)
@@ -330,7 +331,18 @@ static int32_t low_word(long double value) {
 #define g_frameRateSampleCount clock->count
 #define g_racePauseElapsedMilliseconds clock->origin
 #define g_raceTime clock->seconds
-''' + timer + '\n' + motion(source) + host_ticks(source) + race_ticks(source) + ai_dispatch(source) + countdown(source) + display(source) + pos_ticks(source) + subsystems(source)
+''' + timer + '''
+
+uint32_t rd_race_timer_wait_ms(uint32_t tick, double accumulator)
+{
+    const long double scale = g_timerDeltaFactors.units_per_tick;
+    const long double scaled = (long double)(int32_t)tick * scale;
+    const long double remaining = g_timerDeltaFactors.minimum_sample - (scaled - accumulator);
+    // A race clock spanning the Windows signed tick wrap still needs polling.
+    if (!(remaining > 0 && remaining <= g_timerDeltaFactors.units_per_second)) return 0;
+    return (uint32_t)ceill(remaining / scale);
+}
+''' + motion(source) + host_ticks(source) + race_ticks(source) + ai_dispatch(source) + countdown(source) + display(source) + pos_ticks(source) + subsystems(source)
 
 
 if __name__ == '__main__':

@@ -1371,6 +1371,16 @@ after green. The SDL samples advanced in 32–33 ms intervals.
 [Corrected frame comparison](../build/live-session/opening-clock-after/comparison.json)
 [Independently timed SDL replay](../build/live-session/extended-timer-sdl/replay.log)
 
+SDL now wakes early when the existing race timer can accept its next
+sample before the normal 16 ms polling interval. The final millisecond
+uses the same active clock that supplies the game timer. In the live
+software-renderer run, 191 observed countdown intervals and all 59
+post-green intervals were 28 ms. The session saved the same 1,431 settings
+bytes and returned through Pause and Quit. Host scheduling can still
+delay a wakeup.
+[Live deadline replay](../build/live-session/race-deadline-final-ms/replay.log)
+[SDL precise delay](https://wiki.libsdl.org/SDL3/SDL_DelayPrecise)
+
 ## Surface, sprite and resource paths
 
 Menu and loading frames pass through the first type-1 buffer before

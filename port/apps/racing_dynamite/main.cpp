@@ -122,6 +122,7 @@ int run(int argc, char** argv) {
     unsigned ticks = 0;
     int intro_frames = 0;
     double peak_speed = 0;
+    constexpr rd::u32 poll_interval_ms = 16;
     while (!limit || ticks < limit) {
         const auto start = SDL_GetTicksNS();
         if (!backend.begin_frame()) {
@@ -147,8 +148,29 @@ int run(int argc, char** argv) {
                 peak_speed = std::max(peak_speed, std::abs(ctx.world.physics[0].speed));
         }
         ++ticks;
+        // Poll input and fill audio at least as often as in the menu. Wake
+        // sooner when the race timer can accept its next millisecond sample.
+        if (ctx.world.timing.active) {
+            const auto& platform = ctx.platform;
+            const auto due = rd_race_timer_wait_ms(platform.last_frame_time_ms,
+                                                   platform.timer_frame_delta_accumulator);
+            if (due && due < poll_interval_ms) {
+                // The engine samples the clock after pumping SDL events.
+                // Use that clock for the final millisecond of the wait.
+                const auto elapsed_since_frame_ms = [&] {
+                    const auto now = static_cast<rd::u32>(backend.monotonic_ms());
+                    return now - platform.last_frame_time_ms;
+                };
+                const auto spent = elapsed_since_frame_ms();
+                if (spent < due - 1)
+                    SDL_DelayPrecise(rd::u64(due - spent - 1) * SDL_NS_PER_MS);
+                while (elapsed_since_frame_ms() < due) SDL_DelayPrecise(100000);
+                continue;
+            }
+        }
         const auto elapsed = SDL_GetTicksNS() - start;
-        if (elapsed < 16000000) SDL_DelayNS(16000000 - elapsed);
+        constexpr auto poll_interval_ns = poll_interval_ms * SDL_NS_PER_MS;
+        if (elapsed < poll_interval_ns) SDL_DelayNS(poll_interval_ns - elapsed);
     }
     if (limit)
         std::cout << "ticks=" << ticks << " menu=" << ctx.menu.active_page

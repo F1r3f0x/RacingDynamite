@@ -555,6 +555,20 @@ int main(int argc, char** argv) {
         }
         return std::cin.eof() ? 0 : 1;
     }
+    // The timer rejects 27 ms and accepts 28 ms, including the ordinary
+    // unsigned rollover from the final negative signed tick back to zero.
+    for (u32 tick : {1000u, 0xfffffff0u}) {
+        RdRaceClock clock{};
+        const double accumulator = static_cast<double>(i32(tick)) * .036;
+        clock.accumulator = accumulator;
+        check(rd_race_timer_wait_ms(tick, accumulator) == 28);
+        check(rd_race_timer_wait_ms(tick + 16, accumulator) == 12);
+        check(rd_race_timer_wait_ms(tick + 27, accumulator) == 1);
+        check(rd_timer_delta(&clock, tick + 27, 0, 2) < 1 && clock.accumulator == accumulator);
+        check(rd_race_timer_wait_ms(tick + 28, accumulator) == 0);
+        check(rd_timer_delta(&clock, tick + 28, 0, 2) >= 1 && clock.accumulator != accumulator);
+    }
+    check(rd_race_timer_wait_ms(0x80000000u, static_cast<double>(0x7fffffffu) * .036) == 0);
     RaceWorldState w;
     check(w.export_trial().empty());
     w.players.emplace_back();
