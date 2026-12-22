@@ -4,7 +4,7 @@ from textwrap import dedent, indent
 import re
 import sys
 
-FUNCTIONS = ('Game_InitState', 'Game_GetTime', 'Timer_GetDeltaTime', 'Game_StateDispatcher', 'Race_StepPhysicsFrame',
+FUNCTIONS = ('Game_SetDisplayResolution', 'Game_InitState', 'Game_GetTime', 'Timer_GetDeltaTime', 'Game_StateDispatcher', 'Race_StepPhysicsFrame',
              'Race_UpdateCountdown', 'Race_UpdateLapTimes', 'Race_UpdateRacerMidpoint')
 
 
@@ -171,6 +171,27 @@ void rd_countdown(RdCountdown *state, uint32_t tick, int split, int mode, int si
 """ + body.replace('g_nativeLastFrameTime', 'tick')
 
 
+def display(source):
+    text = source.read_text()
+    start = text.index('int32_t Game_SetDisplayResolution(void)')
+    body = text[text.index('{', start):text.index('\n}', start)+2]
+    message = next(line for line in source.with_name('race.c').read_text().splitlines()
+                   if line.startswith('char g_graphicsModeErrorText['))
+    return '''
+#include <stdio.h>
+#define g_nativeSurfaceWidth state->width
+#define g_nativeSurfaceHeight state->height
+#define g_nativeSurfaceBitDepth state->depth
+#define g_nativeBackbufferCount state->buffers
+#define g_gameGraphicsInitErrorFlag state->failed
+#define g_gameErrorMessage state->error
+#define Gfx_Rebuild() rebuild(context, state)
+static const ''' + message + '''
+int32_t rd_set_resolution(int32_t g_gameResolutionMode, RdDisplayMode *state,
+                          RdRebuild rebuild, void *context)
+''' + body + '\n'
+
+
 def generate(source):
     text = source.read_text()
     start = text.index('int32_t Game_InitState(void) {')
@@ -231,7 +252,7 @@ static int32_t low_word(double value) {
 #define g_frameRateSampleCount clock->count
 #define g_racePauseElapsedMilliseconds clock->origin
 #define g_raceTime clock->seconds
-''' + timer + '\n' + motion(source) + host_ticks(source) + race_ticks(source) + ai_dispatch(source) + countdown(source)
+''' + timer + '\n' + motion(source) + host_ticks(source) + race_ticks(source) + ai_dispatch(source) + countdown(source) + display(source)
 
 
 if __name__ == '__main__':

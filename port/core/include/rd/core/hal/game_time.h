@@ -6,6 +6,13 @@ extern "C" {
 #endif
 
 typedef struct {
+    int32_t width, height, depth, buffers, failed;
+    char error[32];
+} RdDisplayMode;
+typedef int32_t (*RdRebuild)(void*, const RdDisplayMode*);
+int32_t rd_set_resolution(int32_t mode, RdDisplayMode *state, RdRebuild rebuild, void *context);
+
+typedef struct {
     uint32_t last, accumulated;
 } RdGameClock;
 

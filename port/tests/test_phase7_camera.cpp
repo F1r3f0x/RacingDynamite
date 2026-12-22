@@ -21,6 +21,22 @@
 
 using namespace rd;
 namespace {
+struct ModeOutput : hal::IVideoOutput {
+    u32 width = 0, height = 0, rejected_width = 0, requests = 0;
+    bool set_mode(u32 w, u32 h) override {
+        ++requests;
+        if (w == rejected_width) return false;
+        width = w;
+        height = h;
+        return true;
+    }
+    void present(const hal::FrameView& frame) override {
+        if (width != frame.width || height != frame.height || width != frame.pitch_bytes ||
+            frame.pixels.size() != width * height)
+            throw std::runtime_error("frame outside configured video mode");
+    }
+};
+
 struct TestOutput : hal::IAudioOutput {
     u32 sample_rate() const noexcept override { return 22050; }
     void submit_pcm_s16(std::span<const i16>) override {}
@@ -635,8 +651,11 @@ int main(int argc, char** argv) {
         ctx.services.clock = &clock;
         ctx.services.input = &input;
         ctx.services.vfs = &files;
+        ModeOutput video;
+        ctx.services.video = &video;
         Engine game(ctx);
         check(game.init());
+        check(video.requests == 2 && video.width == 320 && video.height == 200);
         int mode, size, split;
         check(bool(std::cin >> mode >> size >> split));
         auto tick = [&] { check(game.tick()); clock.advance(); };
@@ -670,7 +689,9 @@ int main(int argc, char** argv) {
                 weather.advance(std::span(w.racers).first(1 + split), weather.tick + 3, -1,
                                 w.ai_random, palette, 320, 200);
             palette.fill({255, 255, 255});
+            const auto requests = video.requests;
             press(12);
+            check(video.requests == requests);
             check(w.settings.screen_size == 1);
             check(std::ranges::all_of(palette, [](auto c) { return c.r == 255 && c.g == 255 && c.b == 255; }));
             press(78);
@@ -679,7 +700,13 @@ int main(int argc, char** argv) {
             weather.active[0] = false;
             press(74);
             check(ctx.primary_surface.width == 320 && ctx.platform.race_paused);
+            check(video.requests == requests + 2);
             std::cout.write(reinterpret_cast<const char*>(palette.data()), sizeof(palette));
+            video.rejected_width = 640;
+            input.push_key({78, true});
+            check(!game.tick());
+            check(w.load_error == "Cannot use this graphics mode.\n");
+            check(video.width == 320 && ctx.primary_surface.width == 320);
             return 0;
         }
         if (std::string_view(argv[1]) == "--chase-live") {
@@ -1637,6 +1664,18 @@ int main(int argc, char** argv) {
         return 0;
     }
     if (argc == 1) {
+        for (u32 rejected : {640u, 320u}) {
+            EngineContext ctx;
+            ModeOutput video;
+            ctx.services.video = &video;
+            Engine game(ctx);
+            video.rejected_width = rejected;
+            check(!game.init());
+            check(video.requests == (rejected == 640 ? 1u : 2u));
+            video.rejected_width = 0;
+            check(game.init() && video.width == 320 && video.height == 200);
+            game.shutdown();
+        }
         results();
         trial_results();
     }

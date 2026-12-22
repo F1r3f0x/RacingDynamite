@@ -36,7 +36,7 @@ bool Engine::leave_race(bool restart, bool advance) {
     ctx_.menu.values[10][0] = settings.resolution_mode;
     ctx_.menu.values[10][1] = 3 - settings.screen_size;
     ctx_.menu.values[11][2] = settings.cd_track_mode;
-    ctx_.primary_surface.resize(320, 200);
+    if (!set_display_mode(0)) return false;
     if (!ctx_.mixer.configure(ctx_.mixer.sample_rate(), 2)) return false;
     if (restart) {
         if (settings.multiplayer_mode == 3 || settings.multiplayer_mode == 4) {

@@ -309,6 +309,16 @@ stores typed particles and copies the selected entry by value. The scope
 excludes overlapping Windows memory buffers, stale unused scratch words
 and changes to the active car during an emitter call.
 
+The [platform adapter](../port/game_time.py) compiles Game_SetDisplayResolution
+and the original graphics error string. The [platform replay](../port/tests/replay_game_time.py)
+checks 30 Windows combinations of mode, rebuild return and prior error flag.
+It compares the return value, rebuild count, dimensions, depth, backbuffer
+count, error flag and message. The engine requests a mode at startup, race
+entry, resolution changes and return to the loading or menu screen. The
+[camera tests](../port/tests/test_phase7_camera.cpp) reject unannounced
+frame sizes and exercise failed startup and paused mode changes.
+The original driver and device timing remain outside this comparison.
+
 The [layout adapter](../port/hud_layout.py) extracts the display dimensions,
 camera scales and depth bias from Race_ConfigureScreenResolution and the
 player rectangle calculations from Race_InitGraphicsScene. Only the two
@@ -557,6 +567,16 @@ background value at each translucent pixel. It also checks the restored
 screen after cancelling. Live 3D rendering remains a separate comparison.
 
 ### Effect sizes across display modes
+
+The [platform adapter](../port/game_time.py) compiles Game_SetDisplayResolution
+and the original graphics error string. The [platform replay](../port/tests/replay_game_time.py)
+checks 30 Windows combinations of mode, rebuild return and prior error flag.
+It compares the return value, rebuild count, dimensions, depth, backbuffer
+count, error flag and message. The engine requests a mode at startup, race
+entry, resolution changes and return to the loading or menu screen. The
+[camera tests](../port/tests/test_phase7_camera.cpp) reject unannounced
+frame sizes and exercise failed startup and paused mode changes.
+The original driver and device timing remain outside this comparison.
 
 The [layout adapter](../port/hud_layout.py) extracts the two projection
 factors and flare dimensions from Race_InitGraphicsScene. They depend on

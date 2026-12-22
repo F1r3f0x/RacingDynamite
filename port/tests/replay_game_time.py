@@ -46,6 +46,31 @@ def main():
         assert cpu.reg_read(UC_X86_REG_EIP) == STOP
         assert cpu.reg_read(UC_X86_REG_ESP) == STACK + 4
 
+    rebuild, sprintf = 0x456be0, 0x4695c0
+    def display_service(vm, address, size, data):
+        nonlocal calls, message
+        if address == rebuild:
+            calls += 1
+            vm.reg_write(UC_X86_REG_EAX, success)
+        else:
+            source = read(vm.reg_read(UC_X86_REG_ESP) + 8)
+            message = bytes(vm.mem_read(source, 32)).split(b'\0')[0].ljust(32, b'\0')
+
+    for pc in (rebuild, sprintf):
+        cpu.mem_write(pc, b'\xc3')
+        cpu.hook_add(UC_HOOK_CODE, display_service, begin=pc, end=pc)
+    cases, expected = [], []
+    for mode, success, prior in product((-1, 0, 1, 2, 3), (0, 1, 7), (0, 9)):
+        calls, message = 0, bytes(32)
+        put(0x552fc0, mode, 'i')
+        put(0x54f970, prior)
+        cpu.mem_write(0x4ba6e0, struct.pack('<4I', 11, 12, 13, 14))
+        call(0x418500)
+        cases.append((mode, success, prior))
+        expected.append([cpu.reg_read(UC_X86_REG_EAX), calls,
+                         *struct.unpack('<4I', cpu.mem_read(0x4ba6e0, 16)), read(0x54f970), *message])
+    compare('--display-mode', cases, expected)
+
     cpu.mem_map(0x960000, 0x30000)
     put(0x5daffc, 0x960000)
     rng = random.Random(427)

@@ -187,6 +187,23 @@ void Engine::poll_race_music(u32 delta_ms) {
     }
 }
 
+bool Engine::set_display_mode(i32 mode) {
+    RdDisplayMode request{};
+    // Game_SetDisplayResolution always returns zero. The error flag records failure.
+    rd_set_resolution(mode, &request, [](void* data, const RdDisplayMode* display) -> i32 {
+        auto* video = static_cast<hal::IVideoOutput*>(data);
+        return !video || video->set_mode(display->width, display->height);
+    }, ctx_.services.video);
+    if (request.failed || !request.width) {
+        ctx_.world.load_error = request.error;
+        return false;
+    }
+    auto& surface = ctx_.primary_surface;
+    surface.resize(request.width, request.height);
+    surface.bit_depth = request.depth;
+    return true;
+}
+
 bool Engine::init() {
     if (initialized_) {
         return true;
@@ -203,10 +220,7 @@ bool Engine::init() {
     ctx_.intro = {};
     ctx_.menu_samples = {};
     ctx_.cd = CdState{};
-    ctx_.primary_surface.resize(640, 480);
-    if (ctx_.services.video) {
-        ctx_.services.video->set_mode(640, 480);
-    }
+    if (!set_display_mode(1)) return false;
     if (ctx_.services.clock) {
         ctx_.platform.last_frame_time_ms = static_cast<u32>(ctx_.services.clock->monotonic_ms());
     }
@@ -215,10 +229,7 @@ bool Engine::init() {
     if (on_entry) on_entry("Game_ProcessFrame", 0x00412230);
     ctx_.platform.init_guard = 1;
     ctx_.game.main_state = 2;
-    ctx_.primary_surface.resize(320, 200);
-    if (ctx_.services.video) {
-        ctx_.services.video->set_mode(320, 200);
-    }
+    if (!set_display_mode(0)) return false;
     rd_init_state(this, [](void* p) { static_cast<Engine*>(p)->check_cd_media_present(); },
                   [](void* p) { static_cast<Engine*>(p)->init_cd_tracks(); },
                   &ctx_.cd.media_present, ctx_.cd.track_lengths.data(), &ctx_.world.camera_shake,
@@ -232,7 +243,12 @@ bool Engine::render_race_frame(bool expand_results) {
     auto& w = ctx_.world;
     if (w.raster.display_dirty) {
         if (!prepare_raster(true)) return false;
-        ctx_.primary_surface.resize(w.raster.width, w.raster.height);
+        const auto& surface = ctx_.primary_surface;
+        if (surface.width != w.raster.width || surface.height != w.raster.height) {
+            if (!set_display_mode(w.settings.resolution_mode)) return false;
+        } else {
+            std::ranges::fill(ctx_.primary_surface.pixels, 0);
+        }
         w.pause.backdrop.clear();
         w.raster.display_dirty = false;
     }
@@ -380,9 +396,7 @@ bool Engine::tick() {
         draw_loading(ctx_.world, 95);
         draw_loading(ctx_.world, 100);
         ctx_.world.loading = {};
-        const auto& raster = ctx_.world.raster;
-        if (ctx_.primary_surface.width != raster.width || ctx_.primary_surface.height != raster.height)
-            ctx_.primary_surface.resize(raster.width, raster.height);
+        if (!set_display_mode(ctx_.world.settings.resolution_mode)) return false;
         ctx_.game.race_load_stage = 0;
         ctx_.game.in_race = 1;
         ctx_.game.state_flag = 0;

@@ -61,6 +61,7 @@ private:
     bool render_race_frame(bool expand_results = false);
     bool render_grid(int screen_size);
     bool advance_replay();
+    bool set_display_mode(i32 mode);
     bool prepare_menu();
     bool prepare_loading(RaceWorldState& world, const std::string& base);
     void draw_loading(RaceWorldState& world, int progress);

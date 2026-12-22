@@ -163,6 +163,25 @@ int main(int argc, char** argv) {
         }
         return 0;
     }
+    if (argc == 2 && std::string_view(argv[1]) == "--display-mode") {
+        int mode, success, prior;
+        while (std::cin >> mode >> success >> prior) {
+            RdDisplayMode state{11, 12, 13, 14, prior, {}};
+            struct Calls { int result, count; } calls{success, 0};
+            auto rebuild = [](void* data, const RdDisplayMode* s) -> i32 {
+                auto& calls = *static_cast<Calls*>(data);
+                check(s->depth == 8 && s->buffers == 1);
+                ++calls.count;
+                return calls.result;
+            };
+            auto result = rd_set_resolution(mode, &state, rebuild, &calls);
+            std::cout << result << ' ' << calls.count << ' ' << state.width << ' ' << state.height
+                      << ' ' << state.depth << ' ' << state.buffers << ' ' << state.failed;
+            for (unsigned char byte : state.error) std::cout << ' ' << int(byte);
+            std::cout << '\n';
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--game-time") {
         RdGameClock clock{};
         int active, available;
