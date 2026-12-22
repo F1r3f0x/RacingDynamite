@@ -1562,7 +1562,7 @@ unlinks stopped voices except those with retention mode 1. Linux drops
 the corresponding sample references and preserves free stack order.
 Audio_ProcessVoiceList counts stopped retained voices against the audible
 limit and advances virtual cursors through all loop wraps. The audible
-mix kernel and the device conversion still have separate partial reviews.
+mix kernel and device conversion have separate reviews below.
 
 The [Windows mixer replay](../port/tests/replay_audio.py) checks PCM and
 ordered voice state across 48 ticks at three rates. Four additional ticks
@@ -1580,6 +1580,41 @@ exchanges when all challengers are nonpositive and a negative audible
 score would cause Windows to reuse a stale index. Envelope reads beyond
 the sample descriptor return zero. The replay excludes corrupted links,
 invalid indices and reads outside the descriptor.
+
+### Software mixing and output
+
+The [kernel adapter](../port/mixer_ops.py) builds Audio_MixVoiceIntoBuffer,
+Audio_MixVoiceKernel, Audio_MixVoiceChunk and Audio_MixSampleRow from
+[audio_voice_mixer.c](../decomp/src/audio_voice_mixer.c). Scratch state is
+local to each voice call. Gain indexes are relative to the start of the
+volume table. Packed additions read and write two halfwords so a carry
+can cross from the first sample into the second even after an odd loop
+length. The last unpaired sample uses a single halfword.
+
+The [Windows comparison](../port/tests/replay_mixer.py) calls the original
+entry at 0x465dd0 for 120 combinations of output rate, frequency, gain
+and looping. It compares one tick of samples and the final integer and
+fractional positions, frequency and loop counter. Audio_MixVoiceKernel
+remains partial. Linux bounds large division results by the requested
+frame count and consumes an overshot loop as an empty chunk. Windows
+can fault or use an invalid count. The [native short-loop test](../port/tests/test_phase6_audio.cpp)
+checks one Linux tick at 160,000 Hz over a one-byte loop.
+
+Audio_ClearMixerScratchBuffers preserves clean channels and clears each
+dirty one independently. Audio_ConvertScratchToOutput handles signed and
+unsigned 8-bit and 16-bit mono and stereo. The same comparison checks
+448 cases covering all eight flag combinations, offsets, odd lengths,
+empty ranges and unaligned destinations with guard bytes. It compares
+the result, destination, all three scratch channels and their flags.
+The tests use disjoint storage and fixed format fields.
+
+The [pool adapter](../port/voice_pool.py) runs Audio_MixPoolToOutput
+once per tick. Short pulls convert the requested frames and queue the
+rest using the second range. The [pool replay](../port/tests/replay_audio.py)
+splits each of 48 ticks after frame 73 and also exercises contiguous
+full-pool ticks. Linux uses signed 16-bit stereo for game output. Host
+allocation and release, device scheduling and physical playback remain
+outside the software mixer comparisons.
 
 ### Audio startup and device failure
 

@@ -278,6 +278,7 @@ from the active checkout.
 ```sh
 python ../run-build-scratch.py -- sh -ec 'python port/configure_ninja.py --cxx clang++ && ninja -C port/build-san rd_audio_tests && port/build-san/rd_audio_tests'
 python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_audio.py
+python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_mixer.py
 python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_sound_system.py
 ```
 
@@ -290,9 +291,10 @@ for limits on priority overflow and native links. The separate retail check play
 at unity pitch and checks gain and channel duplication. The portable mixer
 rejects invalid loops and steps of 16 or more source bytes per frame. It
 keeps generation bits separate from the slot and bounds priority lookups
-to the sample descriptor. The Windows comparison covers ordinary handles
-and five simultaneous voices. Hardware playback, game sound requests
-and input still need integration.
+to the sample descriptor. The [mixer comparison](linux_inventory.md#software-mixing-and-output)
+covers all eight PCM formats, separate channel flags and the original
+kernel with odd and even loop lengths. Device timing and physical
+playback need independent checks.
 
 #### CD playback and verification
 

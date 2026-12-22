@@ -4,10 +4,6 @@
 #include <algorithm>
 
 namespace rd::audio {
-namespace {
-u64 step(u32 frequency, u32 rate) { return ((u64(frequency) << 32) / rate) & ~u64(15); }
-} // namespace
-
 struct AudioEngine::Service {
     AudioEngine& engine;
     bool device = true;
@@ -23,6 +19,9 @@ i32 AudioEngine::service(void* context, RdSoundOp op) {
         m.limit_ = m.state_.voices;
         m.table_.resize(128 * 256);
         rd_volume_table(m.table_.data(), 0x20000 / m.limit_);
+        m.scratch_.frames = m.state_.tick;
+        m.scratch_.data.resize(3 * m.state_.tick);
+        m.scratch_.clean = {};
         m.buffer_.resize(2 * m.state_.tick);
         m.cursor_ = m.buffer_.size();
         break;
@@ -30,6 +29,7 @@ i32 AudioEngine::service(void* context, RdSoundOp op) {
         m.init_pool();
         break;
     case RD_BUFFERS_FREE:
+        m.scratch_ = {};
         m.table_.clear();
         m.buffer_.clear();
         m.cursor_ = 0;
@@ -122,56 +122,6 @@ bool AudioEngine::set_master_volume(i32 volume) {
     return rd_master_volume(&master_, volume, state_.disabled) != 0;
 }
 
-void AudioEngine::mix_voice(Voice& v, std::span<i16> mono) {
-    const auto& s = *v.sample;
-    const u64 stride = step(v.frequency, rate_);
-    const u32 row = (u32(std::min(v.volume, 65535)) * master_) >> 25;
-    const auto* gain = table_.data() + row * 256;
-    u64 pos = (u64(v.position_int) << 32) | v.position_frac;
-    while (!mono.empty()) {
-        const u32 end = v.loop_remaining ? s.loop_start + s.loop_length : s.length;
-        const u64 boundary = u64(end) << 32;
-        // Round the distance up to a whole number of output samples. Pairing
-        // restarts at every loop boundary, including odd-length chunks.
-        const auto distance = pos < boundary ? boundary - pos : 0;
-        const auto count = std::min<u64>(mono.size(), distance / stride + (distance % stride != 0));
-        auto next = [&] {
-            const auto value = gain[s.pcm[pos >> 32]];
-            pos += stride;
-            return u16(value);
-        };
-        std::size_t i = 0;
-        for (; i + 1 < count; i += 2) {
-            // A single packed addition carries from the low word to the high word.
-            const u32 low = u32(u16(mono[i])) + next();
-            mono[i] = i16(low);
-            mono[i + 1] = i16(u32(u16(mono[i + 1])) + next() + (low >> 16));
-        }
-        if (i < count) mono[i] = i16(u16(mono[i]) + next());
-        mono = mono.subspan(count);
-        if (pos < boundary) break;
-        if (!v.loop_remaining) {
-            v.frequency = 0;
-            break;
-        }
-        pos -= u64(s.loop_length) << 32;
-        v.loop_remaining = i32(u32(v.loop_remaining) - 1);
-    }
-    v.position_int = u32(pos >> 32);
-    v.position_frac = u32(pos);
-}
-
-void AudioEngine::mix_tick() {
-    auto mono = std::span(buffer_).first(tick_frames());
-    process_pool(mono);
-    // ProcessVoiceList writes only the common channel. Expand backwards in place.
-    for (auto i = tick_frames(); i > 0; --i) {
-        const auto value = mono[i - 1];
-        buffer_[2 * i - 2] = buffer_[2 * i - 1] = value;
-    }
-    cursor_ = 0;
-}
-
 void AudioEngine::mix_frames(std::span<i16> stereo) {
     if (!rate_ || disabled() || stereo.size() % 2) {
         std::fill(stereo.begin(), stereo.end(), 0);
@@ -183,7 +133,7 @@ void AudioEngine::mix_frames(std::span<i16> stereo) {
 
 void AudioEngine::render(std::span<i16> stereo) {
     while (!stereo.empty()) {
-        if (cursor_ == buffer_.size()) mix_tick();
+        if (cursor_ == buffer_.size()) mix_tick(u32(std::min(stereo.size(), buffer_.size()) / 2));
         const auto n = std::min(stereo.size(), buffer_.size() - cursor_);
         std::copy_n(buffer_.begin() + cursor_, n, stereo.begin());
         cursor_ += n;

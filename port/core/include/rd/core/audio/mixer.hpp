@@ -16,8 +16,17 @@ struct SoundRequest {
 
 struct Voice : SoundRequest {
     std::shared_ptr<const formats::SoundSampleData> sample;
-    Voice* next_active = nullptr; // Valid only inside process_pool.
+    Voice* next_active = nullptr; // Valid only inside mix_tick.
     u32 position_int = 0, position_frac = 0;
+};
+
+struct MixerScratch {
+    std::vector<i16> data;
+    i32 frames = 0;
+    std::array<i32, 3> clean{};
+    void clear();
+    // The caller supplies space for count frames in the selected PCM format.
+    int convert(void* dst, u32 count, u32 offset, int bits = 16, int stereo = 1, int is_signed = 1) const;
 };
 
 class AudioEngine {
@@ -50,11 +59,11 @@ class AudioEngine {
     std::array<u8, 256> active_{}, free_{};
     u32 count_ = 0, rate_ = 0, limit_ = 0;
     i32 master_ = 65536;
+    MixerScratch scratch_;
     std::vector<i16> table_, buffer_;
     std::size_t cursor_ = 0;
     void init_pool();
-    void process_pool(std::span<i16> mono);
-    void mix_tick();
-    void mix_voice(Voice&, std::span<i16> mono);
+    void mix_tick(u32 first);
+    void mix_voice(Voice&, std::span<i16> mono, i32 master);
 };
 } // namespace rd::audio

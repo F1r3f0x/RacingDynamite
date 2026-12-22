@@ -84,7 +84,9 @@ u32 ticks(u32 rate, u32 limit, bool print) {
     };
     for (int tick = 0; tick < 16; ++tick) {
         if (tick == 2) CHECK(mixer.set_master_volume(48325));
-        mixer.mix_frames(pcm);
+        // Match the Windows device lock split after frame 73.
+        mixer.mix_frames(std::span(pcm).first(146));
+        mixer.mix_frames(std::span(pcm).subspan(146));
         for (auto n : pcm)
             emit(n);
         for (u32 slot : mixer.active_slots()) {
@@ -99,6 +101,21 @@ u32 ticks(u32 rate, u32 limit, bool print) {
         if (print) std::cout << '\n';
     }
     return hash;
+}
+
+void short_loop_overrun() {
+    AudioEngine engine;
+    CHECK(engine.configure(11025, 2));
+    auto sample = std::make_shared<Sample>();
+    sample->length = sample->loop_length = 1;
+    sample->pcm = {23};
+    auto handle = engine.play(sample, {.frequency = 160000, .loop_remaining = -1});
+    CHECK(handle);
+    std::array<i16, 220> pcm{};
+    engine.mix_frames(pcm);
+    CHECK(pcm.front() != 0);
+    CHECK(std::ranges::all_of(pcm, [&](i16 value) { return value == pcm.front(); }));
+    CHECK(engine.resolve(handle)->loop_remaining < -110);
 }
 
 void fragmented_output() {
@@ -754,6 +771,50 @@ int main(int argc, char** argv) {
         bank_sequence();
         return 0;
     }
+    if (argc == 2 && std::string_view(argv[1]) == "--channels") {
+        int mask, bits, stereo, sign, count, offset;
+        while (std::cin >> mask >> bits >> stereo >> sign >> count >> offset) {
+            MixerScratch scratch;
+            scratch.frames = 19;
+            for (int i = 0; i < 57; ++i) scratch.data.push_back(i16(i * 9719 + 32768));
+            for (int i = 0; i < 3; ++i) scratch.clean[i] = (mask >> i) & 1;
+            std::array<u8, 80> dst;
+            dst.fill(0xa5);
+            std::cout << scratch.convert(dst.data() + 1, count, offset, bits, stereo, sign);
+            scratch.clear();
+            for (auto byte : dst) std::cout << ' ' << int(byte);
+            for (auto flag : scratch.clean) std::cout << ' ' << flag;
+            for (auto sample : scratch.data) std::cout << ' ' << sample;
+            std::cout << '\n';
+        }
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--kernel") {
+        u32 rate, frequency;
+        i32 volume, master, start, length, loops;
+        while (std::cin >> rate >> frequency >> volume >> master >> start >> length >> loops) {
+            AudioEngine engine;
+            CHECK(engine.configure(rate, 2) && engine.set_master_volume(master));
+            auto sample = std::make_shared<Sample>();
+            sample->length = 613;
+            sample->loop_start = start;
+            sample->loop_length = length;
+            for (int i = 0; i < 613; ++i) sample->pcm.push_back(u8(i * 73 + 203));
+            auto handle = engine.play(sample, {volume, frequency, loops});
+            std::vector<i16> pcm(engine.tick_frames() * 2);
+            engine.mix_frames(pcm);
+            const auto* v = engine.resolve(handle);
+            CHECK(v);
+            std::cout << v->position_int << ' ' << v->position_frac << ' ' << v->frequency << ' '
+                      << u32(v->loop_remaining);
+            for (u32 i = 0; i < pcm.size(); i += 2) {
+                CHECK(pcm[i] == pcm[i + 1]);
+                std::cout << ' ' << pcm[i];
+            }
+            std::cout << '\n';
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--pool-pressure") {
         pool_pressure();
         return 0;
@@ -849,6 +910,7 @@ int main(int argc, char** argv) {
     CHECK(ticks(44100, 3, false) == 3504599854u);
     CHECK(ticks(48000, 8, false) == 2281770309u);
     lifecycle();
+    short_loop_overrun();
     fragmented_output();
     retail_samples();
     std::cout << "Audio mixer tests passed\n";

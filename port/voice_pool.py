@@ -3,7 +3,7 @@ from pathlib import Path
 import sys
 
 FUNCTIONS = ('Audio_InitVoicePool', 'Audio_ReclaimFinishedVoices',
-             'Audio_SortVoicesByPriority', 'Audio_ProcessVoiceList')
+             'Audio_SortVoicesByPriority', 'Audio_ProcessVoiceList', 'Audio_MixPoolToOutput')
 
 
 def generate(source):
@@ -12,7 +12,10 @@ def generate(source):
         end = source.index('\n}', start)
         return source[start:end + 2].replace('SoundVoice', 'Voice')
 
-    init, reclaim, sort, process = map(body, FUNCTIONS)
+    init, reclaim, sort, process, output = map(body, FUNCTIONS)
+    output = output.replace('Audio_SortVoicesByPriority(pool)', 'Audio_SortVoicesByPriority(pool, g_mixerMaxVoices)')
+    output = output.replace('Audio_ClearMixerScratchBuffers()', 'scratch_.clear()')
+    output = output.replace('Audio_ConvertScratchToOutput', 'scratch_.convert')
     # Keep native pointers and scores in separate arrays. At capacity the
     # x86 sentinel aliases score zero, but a later score is never a valid link.
     sort = sort[:sort.index('    AudioVoicePriorityWorkspace')] + '''
@@ -30,7 +33,8 @@ def generate(source):
     sort = sort.replace('if (maximum <= minimum)', 'if (maximum == 0 || maximum <= minimum)')
     process = process.replace('volatile ', '').replace('Audio_AdvanceVoiceCursor', 'rd_voice_cursor')
     process = process.replace('voice->position_int >=', 'int32_t(voice->position_int) >=')
-    process = process[:process.index('                int32_t count')] + '''                mix_voice(*voice, mono);
+    process = process[:process.index('                int32_t count')] + '''                mix_voice(*voice, mono, g_mixerMasterVolume);
+                scratch_.clean[0] = 0;
 ''' + process[process.index('            }\n        }'):]
     return '''
 #include <rd/core/audio/mixer.hpp>
@@ -73,7 +77,17 @@ void AudioEngine::init_pool() {
         free_[i] = u8(pool.free_stack[i] - pool.voices);
 }
 
-void AudioEngine::process_pool(std::span<i16> mono) {
+void AudioEngine::mix_tick(u32 first) {
+    struct Lock {
+        i16 *ptr1, *ptr2;
+        u32 samples1, samples2;
+    };
+    // Queue the second range for the next pull without advancing voices twice.
+    auto* dst = buffer_.data();
+    Lock lock{dst, first < tick_frames() ? dst + 2 * first : nullptr, first, tick_frames() - first};
+    auto mono = std::span(scratch_.data).first(tick_frames());
+    i32 g_mixerMasterVolume;
+
     // Only materialize links during a tick. Between calls the engine can move.
     Pool pool;
     pool.voices = voices_.data();
@@ -84,18 +98,19 @@ void AudioEngine::process_pool(std::span<i16> mono) {
         v.next_active = pool.active_head;
         pool.active_head = &v;
     }
-    Audio_ReclaimFinishedVoices(&pool);
+    pool.master_volume = master_;
+    const auto g_mixerMaxVoices = i32(limit_);
+    const auto g_mixerStepDivisor = (rate_ << 8) / tick_frames();
+    auto Audio_ProcessVoiceList = [&](Voice* head) ''' + process.replace(
+        'voice->sample;', 'voice->sample.get();') + ''';
+    auto Audio_MixPoolToOutput = [&](const Lock* lock_info, Pool* pool) ''' + output + ''';
+    if (!Audio_MixPoolToOutput(&lock, &pool))
+        std::fill(buffer_.begin(), buffer_.end(), 0);
+    cursor_ = 0;
     for (int i = 256 - int(count_); i < pool.free_count; ++i) {
         free_[i] = u8(pool.free_stack[i] - pool.voices);
         *pool.free_stack[i] = {};
     }
-    const auto g_mixerMaxVoices = i32(limit_);
-    const auto g_mixerStepDivisor = (rate_ << 8) / tick_frames();
-    Audio_SortVoicesByPriority(&pool, g_mixerMaxVoices);
-    std::fill(mono.begin(), mono.end(), 0);
-    auto Audio_ProcessVoiceList = [&](Voice* head) ''' + process.replace(
-        'voice->sample;', 'voice->sample.get();') + ''';
-    Audio_ProcessVoiceList(pool.active_head);
     count_ = 0;
     for (auto* v = pool.active_head; v;) {
         active_[count_++] = u8(v - pool.voices);
