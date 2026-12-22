@@ -25,6 +25,26 @@ def prepare_names(cpu):
     assert cpu.reg_read(UC_X86_REG_EIP) == 0x40a003
 
 
+
+def confirmation_choices(cpu, values, active=24):
+    # Execute the three off-page stores in the real frame routine.
+    pages = [0x901000 + i*32 for i in range(3)]
+    cpu.mem_write(0x4be7c0, struct.pack('<3I', *pages))
+    cpu.mem_write(0x4c5320, struct.pack('<I', pages[active] if active < 3 else 0x902000))
+    for addr, value in zip(pages, values, strict=True):
+        cpu.mem_write(addr + 20, struct.pack('<i', value))
+    cpu.emu_start(0x40a080, 0x40a0c1, count=20)
+    assert cpu.reg_read(UC_X86_REG_EIP) == 0x40a0c1
+    return [struct.unpack('<i', cpu.mem_read(addr + 20, 4))[0] for addr in pages]
+
+
+def draw_confirmations(cpu, settings, active=24):
+    updated = bytearray(settings)
+    choices = struct.unpack_from('<3i', updated, 0x55f)
+    struct.pack_into('<3i', updated, 0x55f, *confirmation_choices(cpu, choices, active))
+    return updated
+
+
 def reference(pe, data=None, *, drawn=False):
     cpu = Uc(UC_ARCH_X86, UC_MODE_32)
     cpu.mem_map(pe.OPTIONAL_HEADER.ImageBase, pe.OPTIONAL_HEADER.SizeOfImage)
@@ -47,6 +67,7 @@ def reference(pe, data=None, *, drawn=False):
         raise ValueError('configuration did not return')
     if drawn:
         prepare_names(cpu)
+        return draw_confirmations(cpu, cpu.mem_read(SETTINGS, 1431))
     return cpu.mem_read(SETTINGS, 1431)
 
 

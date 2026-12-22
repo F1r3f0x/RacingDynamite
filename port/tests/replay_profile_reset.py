@@ -7,7 +7,8 @@ import time
 
 from replay_reset import ROOT, BUILD, RESTORE, seed, oracle, compare, pefile, load_target
 from replay_sdl import display
-from replay_settings import reference
+from replay_settings import draw_confirmations, reference
+from replay_race_start import apply_machine
 
 
 def check(folder, screen):
@@ -56,6 +57,7 @@ def check(folder, screen):
             before = reference(pe, initial, drawn=True)
             before[0x507] = 2
             before[0x50b] = 5
+            before[0x563] = 0  # The active restore confirmation is on Yes.
             expected = oracle(pe)(RESTORE, before, 6)[0]
             compare(expected, settings.read_bytes())
             intact()
@@ -71,6 +73,7 @@ def check(folder, screen):
         finally:
             if process.poll() is None:
                 process.terminate()
+    expected = draw_confirmations(apply_machine(pe), expected)
     expected[0x50b] = 6
     compare(expected, settings.read_bytes())
     subprocess.run([*args, '3'], env=dict(env, SDL_VIDEO_DRIVER='dummy'), check=True)

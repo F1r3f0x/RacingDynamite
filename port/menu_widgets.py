@@ -305,6 +305,7 @@ typedef struct { const WidgetRow *rows; int32_t count; } WidgetPage;
     yield from tables(text)
     yield bounds(text)
     yield frame_layers(text)
+    yield confirmation_defaults(text)
     # The Linux renderer queues the captions and draws them after the panel
     # layer. All these page records have null picture pointers. Flags and
     # vehicle previews are handled separately by Menu_DrawPageFrame.
@@ -444,6 +445,19 @@ static RdMenuSprite request(uint32_t handle, const Point2D *pos, const GfxSprite
                             'return rd_menu_sprite(handle,')
         yield indent(dedent(code), '        ')
         yield '    } else {' if 'Track' in timer else '    }\n}'
+
+
+
+def confirmation_defaults(source):
+    frame = source[source.index('void Menu_DrawPageFrame(void)\n{'):]
+    start = frame.index('    if ((uint32_t)(uintptr_t)g_menuItemPointers[22] != page')
+    block = frame[start:frame.index('    tracks =', start)]
+    ids = dict(re.findall(r'g_menuItemPointers\[(\d+)\] = .*?first.pages\[(\d+)\];', source))
+    block = re.sub(r'\(uint32_t\)\(uintptr_t\)g_menuItemPointers\[(\d+)\]',
+                   lambda match: ids[match[1]], block)
+    block = re.sub(r'\(\(volatile MenuItem \*\)g_menuItemPointers\[(\d+)\]\)->selected_index',
+                   lambda match: f'selections[{ids[match[1]]}]', block)
+    return 'void rd_menu_confirm_defaults(int page, int32_t *selections) {\n' + block + '}\n'
 
 
 def frame_layers(source):

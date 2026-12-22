@@ -183,6 +183,7 @@ bool Engine::present_menu_loading() {
 bool Engine::draw_menu(double delta) {
     auto& m = ctx_.menu;
     const auto page = m.active_page;
+    rd_menu_confirm_defaults(page, m.selections.data());
     const auto intro = ctx_.intro.elapsed;
     auto& g = ctx_.menu_graphics;
     const auto layers = rd_menu_layers(page, intro);

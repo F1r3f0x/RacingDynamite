@@ -381,6 +381,15 @@ sprite atlas. Page sprites use the MENU.TAB lookup. The intermediate text
 layer uses the foreground index lookup and the C Race_ShadeBlit composites
 it onto the frame.
 
+Menu_DrawPageFrame resets the three confirmation selections to No when a
+different page is drawn. Linux now runs that C rule at draw time so the
+selections are already correct when the settings file is written. An active
+confirmation keeps its selection. A live default Championship launch exposed
+the three different words. The settings and race-start replays now use the
+original stores when checking the full saved image.
+[Settings replay](../port/tests/replay_settings.py)
+[Race-start replay](../port/tests/replay_race_start.py)
+
 The [frame replay](../port/tests/replay_menu_frames.py) compares 240 sprite
 dispatches with the Windows routines, including negative coordinates,
 32-bit wrap, scale and rotation. Verification of these two wrappers ends at

@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 
 from replay_presentation import ROOT, display, play
-from replay_race_start import compare, load_target, pefile, reference, windows_apply
+from replay_race_start import apply_machine, compare, confirmation_choices, load_target, pefile, reference, windows_apply
 
 
 def palette(name):
@@ -42,6 +42,7 @@ def campaign(folder, screen):
         before = settings.read_bytes() if settings.exists() else reference(pe)
         choices = list(struct.unpack_from('<25i', before, 0x507))
         choices[0], choices[3], choices[6] = 0, 1, tracks.index(expected)
+        choices[22:] = confirmation_choices(apply_machine(pe), choices[22:])
         unlocked, bonus = struct.unpack_from('<II', before, 0x587)
         locked = (10, 9, 6, 1)[:4-unlocked-bonus]
         wanted = windows_apply(pe, before, choices, [i for i in range(11) if i not in locked])

@@ -62,8 +62,6 @@ void MenuState::transition(bool forward) {
         previous_page = active_page;
         page_history[++depth] = dest;
         active_page = dest;
-        // Menu_DrawPageFrame resets each confirmation to No while off-page.
-        if (dest <= 2) selections[dest] = 1;
     }
     previous_selection = selected_item = selections[active_page];
     if (active_page == 15) motion.track_dirty = 1;

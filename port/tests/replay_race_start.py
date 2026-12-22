@@ -10,7 +10,7 @@ import tempfile
 
 from menu_timing import car_route, key_args
 
-from replay_settings import ROOT, SETTINGS, STACK, STOP, load_target, pefile, reference, compare
+from replay_settings import ROOT, SETTINGS, STACK, STOP, load_target, pefile, reference, compare, confirmation_choices
 from unicorn import Uc, UC_ARCH_X86, UC_MODE_32
 from unicorn.x86_const import UC_X86_REG_EIP, UC_X86_REG_ESP
 
@@ -108,9 +108,11 @@ def main():
             rows = [json.loads(line) for line in trace.read_text().splitlines()]
             choices = list(struct.unpack_from('<25i', start, 0x507))
             choices[0], choices[3], choices[6] = int(split), mode, track
+            choices[22:] = confirmation_choices(apply_machine(pe), choices[22:])
             start[64], start[68] = 1, 2 if split else 0
             if index == 11:
                 choices[0] = 4
+                choices[22] = 0  # Yes remains selected on the active quit confirmation.
                 start[64] = 0
             cars = [car for car in range(11) if car not in (10, 9, 6, 1)[:4-start[0x587]]]
             expected = windows_apply(pe, start, choices, cars)

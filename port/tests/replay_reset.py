@@ -12,7 +12,8 @@ from unicorn import Uc, UC_ARCH_X86, UC_MODE_32, UC_HOOK_CODE
 from unicorn.x86_const import UC_X86_REG_EIP, UC_X86_REG_ESP
 
 from replay_menu import ENTER, DOWN, UP, key_args, words
-from replay_settings import ROOT, SETTINGS, STACK, STOP, load_target, reference, compare
+from replay_settings import draw_confirmations, ROOT, SETTINGS, STACK, STOP, load_target, reference, compare
+from replay_race_start import apply_machine
 
 BUILD = ROOT / 'port/build-san'
 DEFAULTS, RESTORE, CLEAR, DELETE = 0x40c810, 0x404740, 0x404790, 0x457660
@@ -102,7 +103,8 @@ def main():
                 menus = [json.loads(line)['menu'] for line in trace.read_text().splitlines()]
                 assert menus[-1]['page'] == 22, menus[-1]
                 assert any(m['callback'] == choice - 1 for m in menus) == accept
-                compare(run(fn, before, 6)[0] if accept else before, after)
+                expected = run(fn, before, 6)[0] if accept else before
+                compare(draw_confirmations(apply_machine(pe), expected), after)
     print('320 Windows reset comparisons and four live confirmation routes passed')
 
 
