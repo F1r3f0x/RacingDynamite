@@ -3722,12 +3722,24 @@ and lap records after N, changing 58 bytes of the settings file. With
 the same guard, the 1,431-byte BTZ and 302,412-byte GST match Windows
 byte for byte. The ghost contains 11,050 poses and reloads as a moving
 opponent in a fresh SDL session. This replay covers Canada at 320×200
-with dummy SDL video and audio drivers. The Y restart, other courses
-and composed results pixels remain open.
+with dummy SDL video and audio drivers.
 [Completed exit and byte comparison](../build/live-session/time-trial-synchronized-exit/comparison.json)
 [Clock extraction](../build/live-session/time-trial-synchronized-exit/clock.py)
 [Fresh SDL ghost reload](../build/live-session/time-trial-synchronized-exit/candidate/reload.log)
 [Native tests](../build/live-session/time-trial-synchronized-exit/candidate/ctest.log)
+
+The independent Canada Y recording finishes in 144.581 seconds and saves
+10,652 ghost poses. The SDL replay accepts Y on the same frame, runs all
+50 fade updates and starts the next Time Trial on the recorded clock.
+Both saved files match byte for byte. All 263 restarted frames match the
+race clock, ghost capture cursor and local car's position, velocity and
+yaw at the precision of the native trace. Linux draws the just-saved
+ghost in 65 of those frames and traces 64 distinct ghost positions.
+Other courses and composed results pixels remain open.
+[Original retry capture](../build/live-session/time-trial-synchronized-exit/windows-retry/drive.json)
+[Retry comparison](../build/live-session/time-trial-synchronized-exit/retry-native/comparison.json)
+[SDL retry replay](../build/live-session/time-trial-synchronized-exit/replay_retry.py)
+[N exit regression](../build/live-session/time-trial-synchronized-exit/quit-regression/comparison.json)
 
 ### Championship advancement
 

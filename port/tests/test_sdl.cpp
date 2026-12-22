@@ -162,16 +162,26 @@ bool play_championship(const std::filesystem::path& path, rd::EngineContext& ctx
 // Run the menu, the normal race loop, and the results fade with SDL input
 // and presentation. Use the same fixed clock and computer driver as rd_headless.
 void live_race(const char* path, const char* assets, const char* recording, std::string_view route,
-               int car_steps = 0, const char* board_clocks = nullptr, const char* trial_clocks = nullptr) {
+               int car_steps = 0, const char* board_clocks = nullptr, const char* trial_clocks = nullptr,
+               const char* restart_clocks = nullptr) {
     const bool single = route == "single";
     const bool championship = route == "championship";
     const bool reload = route == "reload";
+    const bool retry = route == "retry-saved";
     const bool saved_route = route != "drive";
     std::ifstream trial_schedule;
+    rd::u32 retry_clock = 0, next_trial_clock = 0;
+    const auto read_trial_clock = [&] {
+        next_trial_clock = 0;
+        if (!(trial_schedule >> std::ws).eof()) check(bool(trial_schedule >> next_trial_clock));
+    };
     if (trial_clocks) {
-        check(route == "drive-saved");
+        check(route == "drive-saved" || retry);
         trial_schedule.open(trial_clocks);
         check(bool(trial_schedule));
+        // The retry clock is the frame where Windows accepted Y.
+        if (retry) check(bool(trial_schedule >> retry_clock) && retry_clock > 0);
+        read_trial_clock();
     }
     rd::sdl::Backend backend;
     check(backend.open());
@@ -212,10 +222,9 @@ void live_race(const char* path, const char* assets, const char* recording, std:
     auto step = [&] {
         if (trial_clocks && (replaying_trial || ctx.game.race_load_stage == 3)) {
             replaying_trial = true;
-            rd::u32 recorded_clock;
-            check(bool(trial_schedule >> recorded_clock));
-            check(recorded_clock > ctx.platform.last_frame_time_ms);
-            clock.set_ms(recorded_clock);
+            check(next_trial_clock > ctx.platform.last_frame_time_ms);
+            clock.set_ms(next_trial_clock);
+            read_trial_clock();
         }
         const bool was_racing = ctx.game.in_race;
         const int fade = ctx.world.results.fade;
@@ -224,7 +233,7 @@ void live_race(const char* path, const char* assets, const char* recording, std:
         if (drive_saved) {
             // Match the Windows capture's controller switch after vehicle
             // setup, keeping the original human driver's car and name.
-            if (ctx.world.timing.active && ctx.world.timing.updates)
+            if (!saved && ctx.world.timing.active && ctx.world.timing.updates)
                 ctx.world.players.at(0).controller_kind = ctx.world.results.page ? 0 : 1;
         } else if (ctx.game.race_load_stage == 2) {
             ctx.world.players.at(0).controller_kind = 1;
@@ -319,6 +328,30 @@ void live_race(const char* path, const char* assets, const char* recording, std:
         check(rd::formats::save_gst_ghost(best) == rd::formats::save_gst_ghost(w.replay.opponent));
         check(pose == &w.replay.opponent.records[w.replay.captured.size()]);
         std::cout << "Reloaded saved trial as the moving ghost opponent.\n";
+    } else if (retry) {
+        check(w.results.page == 1 && w.racers.front().completed_laps == 3);
+        while (next_trial_clock && next_trial_clock < retry_clock) step();
+        check(next_trial_clock == retry_clock);
+        tap(SDL_SCANCODE_Y);
+        for (int i = 0; i < 200 && ctx.game.in_race; ++i) step();
+        check(saved && !ctx.game.in_race && ctx.game.race_load_stage && !next_trial_clock);
+        std::cout << "retry " << ctx.platform.last_frame_time_ms << ' ' << fade_updates << '\n';
+
+        trial_schedule.close();
+        trial_schedule.open(restart_clocks);
+        check(bool(trial_schedule));
+        read_trial_clock();
+        replaying_trial = false;
+        for (int i = 0; i < 1000 && next_trial_clock; ++i) {
+            step();
+            if (w.timing.updates)
+                std::cout << ctx.to_trace_json(w.timing.updates, "retry", ctx.platform.last_frame_time_ms) << '\n';
+        }
+        check(!next_trial_clock && ctx.game.in_race && w.timing.countdown < 0 &&
+              w.replay.opponent_pose() && w.replay.captured.size() >= 128);
+        check(rd::formats::save_gst_ghost(engine.best_trials()[0]) == rd::formats::save_gst_ghost(w.replay.opponent));
+        engine.shutdown();
+        return;
     } else {
         check(w.results.page == 1 && w.racers.front().completed_laps == 3);
         if (single) {
@@ -337,7 +370,7 @@ void live_race(const char* path, const char* assets, const char* recording, std:
     if (trial_clocks) {
         // The original capture stops after the return to menu, before any
         // settings written during application shutdown.
-        check((trial_schedule >> std::ws).eof());
+        check(!next_trial_clock);
         std::cout << "menu " << ctx.platform.last_frame_time_ms << ' ' << fade_updates << '\n';
     } else if (!single) {
         profile.store(engine);
@@ -588,10 +621,11 @@ int main(int argc, char** argv) {
     check(SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD));
     if (argc == 5 && std::string_view(argv[1]) == "--trial-profile") {
         trial(argv[2], std::stod(argv[3]), std::stoi(argv[4]) != 0);
-    } else if ((argc == 6 || argc == 7) && std::string_view(argv[1]) == "--live-trial") {
+    } else if (argc >= 6 && argc <= 8 && std::string_view(argv[1]) == "--live-trial") {
         const std::string_view route(argv[5]);
-        check(route == "drive" || route == "drive-saved" || route == "reload");
-        live_race(argv[2], argv[3], argv[4], route, 0, nullptr, argc == 7 ? argv[6] : nullptr);
+        check(argc == 8 ? route == "retry-saved" : route == "drive" || route == "drive-saved" || route == "reload");
+        live_race(argv[2], argv[3], argv[4], route, 0, nullptr, argc >= 7 ? argv[6] : nullptr,
+                  argc == 8 ? argv[7] : nullptr);
     } else if (argc == 4 && std::string_view(argv[1]) == "--live-single-race") {
         live_race(argv[2], argv[3], nullptr, "single");
     } else if (argc >= 4 && argc <= 6 && std::string_view(argv[1]) == "--live-championship") {
