@@ -519,18 +519,9 @@ bool Engine::tick() {
     if (advanced) {
         if (!ctx_.world.step_drivers(ctx_.lisa, ctx_.input, &ctx_.mixer)) return false;
         auto& w = ctx_.world;
-        auto& weather = w.scene.weather;
-        const auto locals = std::span(w.racers).first(1 + w.settings.game_splitscreen);
-        weather.advance(locals, w.timing.elapsed, w.timing.finish, w.ai_random,
-                        ctx_.primary_surface.palette, w.scene.projection.width, w.scene.projection.height, &w);
-        for (const auto& object : weather.objects)
-            if (!ctx_.lisa.update_object_spatial_grid(object)) {
-                w.load_error = "weather grid";
-                return false;
-            }
         if (ctx_.services.audio) ctx_.world.update_sounds(ctx_.mixer);
         if (!w.update_emitters(ctx_.lisa, &ctx_.mixer, &ctx_.primary_surface.palette, &ctx_.input)) {
-            w.load_error = "particle update";
+            if (w.load_error.empty()) w.load_error = "particle update";
             return false;
         }
         w.animation_start = w.timing.origin_ms;

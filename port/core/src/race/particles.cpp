@@ -555,6 +555,22 @@ bool RaceWorldState::update_emitters(gfx::LisaSystem& lisa, audio::AudioEngine* 
                 emit_water_spray(w, racer);
                 if (r.eliminated) r.elimination_frame = rd_progress_step(r.elimination_frame);
             }
+            // The visual tick runs once per completed unit of the scenery
+            // accumulator. Weather uses the shared random stream before
+            // each scenery update, including frames with two visual ticks.
+            if (c.palette) {
+                auto& weather = w.scene.weather;
+                const auto locals = std::span(w.racers).first(1 + w.settings.game_splitscreen);
+                weather.advance(locals, w.timing.elapsed, w.timing.finish, w.ai_random,
+                                *c.palette, w.scene.projection.width, w.scene.projection.height, &w);
+                for (const auto& object : weather.objects) {
+                    if (!c.lisa.update_object_spatial_grid(object)) {
+                        w.load_error = "weather grid";
+                        return false;
+                    }
+                }
+                if (c.mixer) w.update_weather_audio(*c.mixer);
+            }
             w.advance_results_animation();
             break;
         case RD_TICK_LOCAL:

@@ -1712,8 +1712,27 @@ void pos_bounds() {
     check(!w.advance_scenery(lisa, 84));
 }
 
+void weather_visual_ticks() {
+    RaceWorldState world;
+    world.racers.resize(1);
+    gfx::LisaSystem lisa;
+    hal::Palette256 palette{};
+    auto& weather = world.scene.weather;
+    weather.type = 3;
+    weather.active[0] = true;
+
+    // The wind voice ramp advances only on completed visual ticks.
+    world.timing.delta = .75;
+    check(world.update_emitters(lisa, nullptr, &palette));
+    check(weather.views[0].volume == 0);
+    world.timing.delta = 1.5;
+    check(world.update_emitters(lisa, nullptr, &palette));
+    check(weather.views[0].volume == 5000);
+}
+
 } // namespace
 int main(int argc, char** argv) {
+    if (argc == 1) weather_visual_ticks();
     if (argc == 2 && std::string_view(argv[1]) == "--water-spray") {
         RdWaterSpray car{10, 5, 20, 0, 0, {1., 2., 3., 4.}, {.5, .6, .7, .8}, 0, 0, 0, {}, {}};
         while (std::cin >> car.speed >> car.yaw >> car.controller >> car.airborne >> car.ticks) {

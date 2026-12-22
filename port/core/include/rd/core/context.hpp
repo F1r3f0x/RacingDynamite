@@ -651,6 +651,7 @@ struct RaceWorldState {
     bool load_sounds(hal::IFileSystem& files, audio::AudioEngine& mixer);
     void update_car_audio(std::size_t index, audio::AudioEngine& mixer) const;
     void update_sounds(audio::AudioEngine& mixer);
+    void update_weather_audio(audio::AudioEngine& mixer) const;
     void update_scenery_volumes(audio::AudioEngine& mixer) const;
     formats::GstGhost record_trial() const;
     bool beats_ghost(i32 best_centiseconds) const;

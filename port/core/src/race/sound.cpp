@@ -228,6 +228,17 @@ void RaceWorldState::update_sounds(audio::AudioEngine& mixer) {
         // Wrecked drivers skip control dispatch. Silence their existing loops.
         if (r.in_wreck()) update_car_audio(i, mixer);
     }
+    int phase = timing.countdown >= 150                          ? 2
+                : timing.countdown >= 100                        ? 1
+                : timing.countdown == -1 && timing.elapsed < 250 ? 3
+                                                                 : 0;
+    if (phase == sounds.beep + 1) {
+        effect(0, 4, phase == 3, 65536);
+        sounds.beep = phase;
+    }
+}
+
+void RaceWorldState::update_weather_audio(audio::AudioEngine& mixer) const {
     for (int i = 0; i <= settings.game_splitscreen; ++i) {
         const auto& view = scene.weather.views[i];
         if (const auto* voice = mixer.resolve(sounds.weather[i]))
@@ -237,14 +248,6 @@ void RaceWorldState::update_sounds(audio::AudioEngine& mixer) {
             if (view.thunder) play_spatial(mixer, 1, 0, 1, 0, 65536, 0, 0, int(rear[0]), int(rear[1]));
             if (view.lightning) play_spatial(mixer, 1, 0, 2, 0, 65536, 0, 0, int(rear[0]), int(rear[1]));
         }
-    }
-    int phase = timing.countdown >= 150                          ? 2
-                : timing.countdown >= 100                        ? 1
-                : timing.countdown == -1 && timing.elapsed < 250 ? 3
-                                                                 : 0;
-    if (phase == sounds.beep + 1) {
-        effect(0, 4, phase == 3, 65536);
-        sounds.beep = phase;
     }
 }
 } // namespace rd

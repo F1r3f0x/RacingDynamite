@@ -955,6 +955,18 @@ face count from zero through 100. The fade verdict covers the game's finite
 inputs and distinct, aligned buffers. It excludes invalid pointers, aliasing
 and changes to the floating-point control word. Palette restoration still
 has a separate raster context binding to review.
+
+Weather geometry and sound now advance inside each visual tick, before
+the corresponding scenery tick consumes the shared random stream. A
+rendered frame can contain two visual ticks. In the synchronized Canada
+Single Race, the frame at 14.206 seconds used to consume 61 random draws
+on Linux and 58 on Windows. The mismatch changed the lift given to two
+checkpoints struck at 21.878 seconds. One of them then struck the
+third racer early. With weather on the visual clock, the random seeds
+and checkpoint states agree across the 547 sampled frames from 10.006 to
+25.294 seconds, comparing checkpoint coordinates to 0.000001.
+[Original and native checkpoint comparison](../build/live-session/full-single-race/step-diagnostics/checkpoint-comparison-weather.json)
+
 [Lightning replay](../port/tests/replay_lightning.py) compares 28 decisions
 and 600 ticks against the original, including the bolt, eight sparks, four
 smoke sprites, poses, mesh bytes, random state and palette. It includes
@@ -1693,13 +1705,14 @@ preserved. Native SDL runs with dummy video and audio drivers.
 [SDL replay results](../build/live-session/full-single-race/native-sdl-final.log)
 
 A separate native replay uses the 5,551 original frame timestamps
-through the first Windows results page. The clocks and physics step
-counts agree. The first racer position difference above 0.0001 is in
-slot 2 at 25.042 seconds, slot 5 is the first to cross a lap boundary
-on different frames, and the Linux board appears at 145.834 seconds
-while Windows is still in the finish sequence. These are open driving
-and results parity gaps for Single Race.
-[Synchronized Single Race comparison](../build/live-session/full-single-race/synchronized-comparison.json)
+through the first Windows results page. After correcting the weather
+cadence, both builds agree on the clock, physics step counts, lap counters
+and when the board opens. The first racer position difference above
+0.0001 moves from slot 2 at 25.042 seconds to slot 0 at 112.542 seconds,
+where Windows records a height eight units above Linux. The full race
+still needs driving and rendered-frame comparisons beyond this point.
+[Before the weather change](../build/live-session/full-single-race/synchronized-comparison.json)
+[After the weather change](../build/live-session/full-single-race/step-diagnostics/synchronized-comparison-weather.json)
 
 ### Longer synchronized starts
 
