@@ -237,7 +237,13 @@ void lobby_engines(bool sockets, bool quit_results) {
     if (quit_results) {
         host->keys.push_key({49, true});
         host->tick();
-        CHECK(a.packets.host_quit && !a.results.exit);
+        CHECK(a.packets.host_quit == 1 && a.packets.event == 100 && !a.results.exit);
+        for (int i = 0; i < 5; ++i) {
+            client->tick();
+            host->tick();
+            CHECK(a.packets.host_quit == 1 && !a.results.exit);
+        }
+        host->keys.push_key({49, false});
         bool received = false;
         for (int i = 0; i < 220 && (host->ctx.game.in_race || client->ctx.game.in_race); ++i) {
             if (host->ctx.game.in_race) host->tick();

@@ -9,9 +9,6 @@
 #include <rd/core/formats/images.hpp>
 
 namespace rd {
-namespace {
-constexpr int yes[] = {21, 36, 31, 31, 36, 24};
-} // namespace
 
 bool Engine::leave_race(bool restart, bool advance) {
     auto& w = ctx_.world;
@@ -82,22 +79,7 @@ bool Engine::process_pause() {
     auto held = [&](int key) { return ctx_.input.key(key).held; };
     // Race_UpdateResultsUi leaves the client's confirmation pending flag clear.
     const auto network = w.settings.multiplayer_mode;
-    if (result.page && !paused && w.settings.game_mode != 0 && network != 4) {
-        const bool retry = held(yes[language]);
-        const bool quit = held(49) && p.last != 49;
-        if (network == 3 && (retry || quit)) {
-            // The packet exchange advances these counters until both peers
-            // leave. A held key must not reset an outstanding countdown.
-            if (!w.packets.host_quit && !w.packets.host_restart) {
-                w.packets.event = quit ? 100 : 101;
-                (quit ? w.packets.host_quit : w.packets.host_restart) = 1;
-            }
-            return true;
-        }
-        if (quit || held(1)) result.exit = Results::quit;
-        else if (retry) result.exit = Results::retry;
-        if (result.exit != Results::none) return true;
-    }
+    const bool play_again = result.page && !paused && w.settings.game_mode != 0 && network != 4;
     bool saw = false;
     auto edge = [&](int key) {
         saw = true;
@@ -138,6 +120,8 @@ bool Engine::process_pause() {
         bool first = edge(1);
         if (p.prompt)
             p.prompt = 0;
+        else if (play_again)
+            result.exit = Results::quit;
         else if (first)
             toggle();
     }
@@ -185,19 +169,29 @@ bool Engine::process_pause() {
             }
         }
     }
-    if (p.prompt && held(yes[language])) {
-        if (p.prompt == 2 && !w.settings.game_mode) --ctx_.game.championship_credits;
-        if (settings.multiplayer_mode == 3 || settings.multiplayer_mode == 4) {
-            w.packets.event = p.prompt == 2 ? 101 : settings.multiplayer_mode == 3 ? 100 : 102;
-            w.packets.quitting = 0;
-            p.prompt = paused = 0;
-            p.backdrop.clear();
-            return true;
-        }
-        return leave_race(p.prompt == 2);
+    for (int scan : {21, 36, 31, 24, 49}) keys[scan] = held(scan);
+    RdConfirmation answer{
+        .last = p.last, .saw = saw, .pending = p.prompt || play_again, .prompt = p.prompt,
+        .language = int(language), .mode = settings.game_mode, .network = network,
+        .credits = ctx_.game.championship_credits,
+        .event = 0, .quitting = 0, .quit = 0, .restart = 0, .request = 0, .limit = 0, .exit_flag = 0, .demo = 0,
+    };
+    rd_confirmation(&answer, keys);
+    p.last = answer.last;
+    p.prompt = answer.prompt;
+    ctx_.game.championship_credits = answer.credits;
+    if (answer.event) {
+        w.packets.event = answer.event;
+        w.packets.quitting = answer.quitting;
+        if (answer.quit) w.packets.host_quit = answer.quit;
+        if (answer.restart) w.packets.host_restart = answer.restart;
+        p.prompt = paused = 0;
+        p.backdrop.clear();
+        return true;
     }
-    if (p.prompt && held(49)) p.prompt = 0;
-    if (!saw) p.last = 0;
+    if (answer.limit) result.exit = answer.request == 1 ? Results::retry : Results::quit;
+    if (result.exit != Results::none) return true;
+    if (answer.exit_flag || answer.demo) return leave_race(answer.request == 1);
     // The paused dispatcher polls player one after the hotkeys. Active
     // control dispatch can also reach the retry screen through player two,
     // but both branches in Input_PollJoystickControls sample device zero.

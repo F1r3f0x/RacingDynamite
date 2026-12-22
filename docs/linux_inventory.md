@@ -1017,10 +1017,22 @@ seven simultaneous loopback clients, directed and any-peer receives,
 connection loss, cleanup and reopening. The paired engine test repeats
 the race exchange and restart over loopback. After injecting a local finish
 on each side, it checks that the waiting client ignores both answers,
-a host restart reloads both races and a held host quit reaches both peers
-through the C packet exchange. These checks cover in-memory and loopback
-sessions. Simultaneous answers and exact Windows countdown timing remain
-unverified. Run `replay_roster.py`,
+a host restart reloads both races and holding then releasing host quit
+returns both peers to the menu. These checks cover in-memory and loopback
+sessions.
+
+The [confirmation replay](../port/tests/replay_confirmation.py) checks
+2,592 key combinations against Input_ProcessRaceHotkeys across six languages,
+including simultaneous answers and a latched N. Linux compiles the C
+confirmation branch for both the results and pause menus. It also compiles
+the host counters from Game_StateDispatcher. The replay compares 392
+updates against the Windows block at 0x41747a, including fractional deltas
+and both counters crossing 30 together. In that case the restart wins.
+The engine exchanges packets before reading new network decisions. A held
+answer resets its counter to one on each poll. Exact input sampling during
+multiple physics steps in a single frame remains open.
+
+Run `replay_confirmation.py`, `replay_roster.py`,
 `replay_session.py`, `replay_lobby.py`, `replay_ready.py` and
 `replay_packets.py` with rd_input_tests built.
 

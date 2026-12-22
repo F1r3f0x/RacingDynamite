@@ -28,6 +28,9 @@ typedef struct {
 } RdCountdown;
 
 typedef double (*RdRestartClock)(void *);
+// -1 keeps racing, 0 quits and 1 restarts.
+int rd_host_ticks(int32_t *quit, int32_t *restart, double delta);
+
 void rd_countdown(RdCountdown *state, uint32_t tick, int split, int mode, int size,
                   RdLapClock *rows, double seconds, RdRestartClock restart, void *context);
 

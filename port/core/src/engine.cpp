@@ -402,16 +402,22 @@ bool Engine::tick() {
         ctx_.game.race_load_stage = 2;
     }
     if (!ctx_.world.replay.ghost.records.empty() && !advance_replay()) return false;
-    const bool waiting = ctx_.game.in_race && !ctx_.world.timing.active &&
-                         (ctx_.world.settings.multiplayer_mode == 3 || ctx_.world.settings.multiplayer_mode == 4);
+    const auto multiplayer = ctx_.world.settings.multiplayer_mode;
+    const bool network = multiplayer == 3 || multiplayer == 4;
+    const bool waiting = ctx_.game.in_race && !ctx_.world.timing.active && network;
     if (waiting && !wait_for_peers()) return false;
-    if (!waiting && ctx_.world.timing.active && !process_pause()) return false;
-    if (!waiting && ctx_.world.timing.active) poll_race_music(ctx_.platform.last_frame_time_ms - previous);
-    if (!waiting && ctx_.world.timing.active &&
-        ctx_.world.advance_clock(ctx_.platform, ctx_.primary_surface.palette)) {
-        if (ctx_.menu.session.stage == 4 && ctx_.services.network &&
-            (ctx_.world.settings.multiplayer_mode == 3 || ctx_.world.settings.multiplayer_mode == 4))
+    if (!waiting && ctx_.world.timing.active && !network && !process_pause()) return false;
+    const bool running = !waiting && ctx_.world.timing.active;
+    if (running) poll_race_music(ctx_.platform.last_frame_time_ms - previous);
+    const bool advanced = running && ctx_.world.advance_clock(ctx_.platform, ctx_.primary_surface.palette);
+    // In Game_StateDispatcher a network pause does not stop the clock.
+    // Advance outstanding decisions and send packets before reading new ones.
+    if (running && network) {
+        if (advanced && ctx_.menu.session.stage == 4 && ctx_.services.network)
             ctx_.world.exchange_race(ctx_.menu.session, *ctx_.services.network);
+        if (!process_pause()) return false;
+    }
+    if (advanced) {
         if (!ctx_.world.step_drivers(ctx_.lisa, ctx_.input, &ctx_.mixer)) return false;
         ctx_.world.animation_start = ctx_.world.timing.origin_ms;
         if (!ctx_.world.advance_scenery(ctx_.lisa, ctx_.platform.last_frame_time_ms)) {

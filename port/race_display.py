@@ -7,6 +7,8 @@ def generate(source):
     text = source.read_text()
     start = text.index('  held = Input_ReadHeldNative(0x58);', text.index('void Input_ProcessRaceHotkeys(void)'))
     end = text.index('  held = Input_ReadHeldNative(1);', start)
+    answers = text.index('  if (g_racePausePending != 1)', end)
+    finish = text.index('\n}', answers)
     # Accumulate the original requests in order. Linux applies the resulting
     # layout once before drawing, including when multiple keys were held.
     return '''#include "race_display.h"
@@ -27,7 +29,28 @@ void rd_display_keys(RdDisplayKeys *state, const uint8_t keys[256], double g_Rac
     const double g_inputHotkeyTimer = -1.0;
     double timer;
     int held;
-''' + text[start:end] + '}\n'
+''' + text[start:end] + '''}
+
+#define g_racePausePending state->pending
+#define g_ConfirmationPromptType state->prompt
+#define g_gameLanguageId state->language
+#define g_gameMode state->mode
+#define g_MultiplayerMode state->network
+#define g_ChampionshipCredits state->credits
+#define g_gameNetworkEventCode state->event
+#define g_gameQuittingPlayerIndex state->quitting
+#define g_gameHostQuitFlag state->quit
+#define g_gameHostRestartFlag state->restart
+#define g_raceExitRequested state->request
+#define g_raceTrialLimitFlag state->limit
+#define g_raceExitFlag state->exit_flag
+#define g_IsAttractDemoMode state->demo
+
+void rd_confirmation(RdConfirmation *state, const uint8_t keys[256])
+{
+    const int g_raceActivePhase = 4;
+    int held;
+''' + text[answers:finish] + '\n}\n'
 
 
 if __name__ == '__main__':

@@ -1,4 +1,5 @@
 #include "../core/src/race/race_display.h"
+#include <rd/core/hal/game_time.h>
 #include "../core/src/race/race_joystick.h"
 #include "headless_backend.hpp"
 #include <algorithm>
@@ -536,6 +537,26 @@ int main(int argc, char** argv) {
     }
     if (argc == 2 && std::string_view(argv[1]) == "--captures") {
         captures();
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--confirmation") {
+        RdConfirmation s{};
+        static_assert(sizeof(s) == 16 * sizeof(i32));
+        u8 keys[256]{};
+        while (std::cin.read(reinterpret_cast<char*>(&s), sizeof s)) {
+            if (!std::cin.read(reinterpret_cast<char*>(keys), sizeof keys)) return 1;
+            rd_confirmation(&s, keys);
+            std::cout.write(reinterpret_cast<const char*>(&s), sizeof s);
+        }
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--host-ticks") {
+        int quit, restart;
+        double delta;
+        while (std::cin >> quit >> restart >> delta) {
+            const int action = rd_host_ticks(&quit, &restart, delta);
+            std::cout << quit << ' ' << restart << ' ' << action << '\n';
+        }
         return 0;
     }
     if (argc == 2 && std::string_view(argv[1]) == "--display-keys") {

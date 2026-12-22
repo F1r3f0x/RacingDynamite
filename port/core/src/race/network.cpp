@@ -1,3 +1,4 @@
+#include <rd/core/hal/game_time.h>
 #include <rd/core/context.hpp>
 #include <cstring>
 
@@ -63,11 +64,8 @@ void RaceWorldState::exchange_race(const RdMenuSession& session, hal::INetworkTr
     network_physics.resize(n * physics_stride);
     packets.count = i32(n);
     packets.menu_setting_difficulty = settings.language_id;
-    auto advance = [&](int& counter, Results::Exit action) {
-        if (counter > 0 && (counter = i32(counter + timing.delta)) > 30) results.exit = action;
-    };
-    advance(packets.host_quit, Results::quit);
-    advance(packets.host_restart, Results::retry);
+    const int action = rd_host_ticks(&packets.host_quit, &packets.host_restart, timing.delta);
+    if (action >= 0) results.exit = action ? Results::retry : Results::quit;
     for (std::size_t i = 0; i < n; ++i) {
         auto* car = network_racers.data() + i * racer_stride;
         transfer(car, network_physics.data() + i * physics_stride, racers[i], physics[i], false);

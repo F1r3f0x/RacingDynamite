@@ -7,6 +7,22 @@ FUNCTIONS = ('Game_InitState', 'Game_GetTime', 'Timer_GetDeltaTime', 'Game_State
              'Race_UpdateCountdown', 'Race_UpdateLapTimes')
 
 
+def host_ticks(source):
+    text = source.with_name('game_state.c').read_text()
+    start = text.index('                int32_t quit_time')
+    end = text.index('            if (g_MultiplayerMode != 2)', start)
+    body = text[start:end].replace('g_gameHostQuitFlag', '(*quit)').replace('g_gameHostRestartFlag', '(*restart)')
+    return """
+int rd_host_ticks(int32_t *quit, int32_t *restart, double g_raceDeltaTime)
+{
+    int g_raceExitFlag = 0, g_raceExitRequested = 0;
+    {
+""" + indent(dedent(body).rstrip(), '    ') + """
+    return g_raceExitFlag ? g_raceExitRequested : -1;
+}
+"""
+
+
 def race_ticks(source):
     text = source.with_name('game_state.c').read_text()
     start = text.index('            if ((g_subTickAccumulator +=')
@@ -170,7 +186,7 @@ static int32_t low_word(double value) {
 #define g_frameRateSampleCount clock->count
 #define g_racePauseElapsedMilliseconds clock->origin
 #define g_raceTime clock->seconds
-''' + timer + '\n' + race_ticks(source) + ai_dispatch(source) + countdown(source)
+''' + timer + '\n' + host_ticks(source) + race_ticks(source) + ai_dispatch(source) + countdown(source)
 
 
 if __name__ == '__main__':
