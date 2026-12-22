@@ -1,3 +1,4 @@
+#include <rd/core/gfx/menu_widgets.h>
 #include "settings.hpp"
 #include <rd/core/input/menu_reset.h>
 #include <algorithm>
@@ -228,6 +229,7 @@ void MenuState::poll_controls(input::InputState& input, hal::INetworkTransport* 
         if (!pressed) continue;
         save_preview();
         poll_codes(input);
+        if (rd_menu_wake(&idle_time)) continue;
         const bool enter = scan == 28 || scan == 156;
         const bool back = scan == 1 || (scan == 14 && !editing_name && !binding_key);
         const bool horizontal = scan == 203 || scan == 205;

@@ -28,7 +28,7 @@ def styles():
     return [struct.unpack_from('<ii', data, i * 1600 + 12) for i in range(10)] + [(0, 1)] * 7
 
 
-def sprite_machine(style):
+def sprite_machine(style, mini=False):
     pe = pefile.PE(data=load_target(ROOT)[1])
     cpu = Uc(UC_ARCH_X86, UC_MODE_32)
     base = pe.OPTIONAL_HEADER.ImageBase
@@ -74,8 +74,12 @@ def sprite_machine(style):
         next_id = ident
         return handle
 
-    for slot, name in enumerate(('RED_DARK', 'RED_LITE', 'BLUEDARK', 'BLUELITE', 'RED_GREY')):
-        font = (DATA / f'BALTAZAR/DATA/{name}.LFT').read_bytes()
+    fonts = {i: DATA / f'BALTAZAR/DATA/{name}.LFT' for i, name in enumerate(
+        ('RED_DARK', 'RED_LITE', 'BLUEDARK', 'BLUELITE', 'RED_GREY'))}
+    if mini:
+        fonts[6] = DATA / 'FONTS/MINI.LFT'
+    for slot, path in fonts.items():
+        font = path.read_bytes()
         addr = FONTS + 1600*slot
         write(addr, 1, 0, 0, *style[slot])
         cpu.mem_write(addr + 24, font[6:12])
@@ -84,7 +88,9 @@ def sprite_machine(style):
         for i, offset in enumerate(struct.unpack_from('<224i', font, 12)):
             if offset == -1:
                 continue
-            width, = struct.unpack_from('<H', font, 1676 + 2*i)
+            width, = struct.unpack_from('<h', font, 1676 + 2*i)
+            if width <= 0:
+                continue
             handle = sprite(width, height, width, font[2124+offset:])
             cpu.mem_write(addr + 30 + i, b'\1')
             write(addr + 256 + 4*i, handle)

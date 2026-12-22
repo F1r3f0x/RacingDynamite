@@ -89,6 +89,7 @@ bool Engine::update_intro(double delta) {
         if (t >= 1335.6) {
             screen.palette = v.menu_palette;
             std::ranges::fill(screen.pixels, 0);
+            ctx_.menu.idle_time = 1079.9;
             v = {};
         }
     }

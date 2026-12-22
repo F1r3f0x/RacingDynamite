@@ -162,9 +162,9 @@ def transitions(folder):
             scene = bytearray(stream[(ticks-2)*64000:(ticks-1)*64000])
             timer = 1+step*27 if step < 15 else 0
             if track:
-                # To the right of all five labels the panel shade uses texel zero.
+                # To the right of all seven labels the panel shade uses texel zero.
                 shade = (ROOT / 'build/port-assets/data/BALTAZAR/DATA/MENU.TAB').read_bytes()
-                for y in range(59, 159):
+                for y in range(59, 197):
                     for x in range(280, 319):
                         scene[y*320+x] = shade[scene[y*320+x]]
                 slot = 1 if 0 < timer < 200 else 2

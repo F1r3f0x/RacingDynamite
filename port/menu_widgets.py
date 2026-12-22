@@ -94,6 +94,7 @@ def generate(source, memory):
 '''
     yield declaration('MenuKeyOptionLabels g_menuKeyOptionLabels =')
     yield declaration('MenuExtraTextStorage g_menuExtraTextStorage =')
+    yield from credits(text)
     yield re.search(r'MenuAudioChoiceLabels g_menuAudioChoiceLabels = .*?;', memory.read_text())[0]
     yield 'static ' + declaration('char g_menuResourceTextPool[3912] =')
     yield 'static ' + declaration('unsigned char g_menuKeyNameText[1732] =')
@@ -210,6 +211,62 @@ static void element(Target *target, const MenuWidgetVisual *visual) {
     memcpy(output->editor_text, input->draft, sizeof(input->draft));
     const int32_t length_in = (int32_t)strlen(output->editor_text);
 ''' + walk + '\n}'
+
+
+def credits(source):
+    start = source.index('volatile MenuTextBacking g_menuTextResources = {{')
+    resources = source[source.index('{{', start)+1:source.index('}};', start)+1]
+    yield '''static const struct {
+    const char *messages[6][50];
+    const char *credit_names[18];
+    int16_t credits[16][4];
+} resources = ''' + resources + ';'
+    start = source.index('const double g_menuTickCoefficients[21] =')
+    yield 'static ' + source[start:source.index('};', start)+2]
+    start = source.index('double t = g_menuTimer598.value +')
+    step = source[start:source.index('                    if (!Menu_LtOrUnord(g_menuTimer598', start)]
+    step = step.replace('g_menuTimer598.value', 'timer').replace('g_menuStepDeltaTime.value', 'step')
+    step = step.replace('!Menu_LtOrUnord(t, c[7])', 't >= c[7]')
+    yield '''
+const char *rd_menu_message(int language, int index) {
+    return resources.messages[language][index];
+}
+
+double rd_menu_idle(double timer, double delta, int page) {
+    const double *c = g_menuTickCoefficients;
+    if (page == 24 || page == 14) return timer;
+    while (delta > 0) {
+        double step = delta > 1.0 ? 1.0 : delta;
+        delta -= step;
+        ''' + step.strip().replace('                    ', '        ') + '''
+    }
+    return timer;
+}
+
+int rd_menu_wake(double *timer) {
+    int active = *timer >= g_menuTickCoefficients[8];
+    *timer = 0;
+    return active;
+}
+
+int rd_menu_credits(RdCredits *out, double timer, int language, int32_t now) {
+    if (timer < g_menuTickCoefficients[8]) return 0;
+    int credit = (int)(timer - g_menuTickCoefficients[8]) / 168;
+    // The redraw condition stops after card 15 until the timer wraps.
+    if (credit > 15) credit = 15;
+    const int16_t *card = resources.credits[credit];
+    int title = card[0];
+    out->sprite = title == -2 ? 1 : title == -3 ? 2 : 0;
+    out->heading = title >= 0 ? resources.messages[language][title] : NULL;
+    for (int index = 0; index < 3; ++index) {
+        title = card[3-index];
+        out->names[index] = title >= 0 ? resources.credit_names[title] : NULL;
+    }
+    out->prompt = resources.messages[language][1];
+    out->bottom = now % 809 < 500 ? 199 : 191;
+    return 1;
+}
+'''
 
 
 if __name__ == '__main__':

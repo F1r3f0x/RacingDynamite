@@ -229,6 +229,7 @@ struct MenuState {
     i32 numeric_cache = 0;
     // Indices into the first language's page array, including the shared root.
     i32 active_page = 24;
+    double idle_time = 0;
     i32 selected_item = 0;
     i32 depth = 0;
     i32 callback = 0;
@@ -742,6 +743,7 @@ struct MenuGraphics {
     hal::Palette256 palette{};
     std::vector<u8> flags, logo, cars, tracks, selection, lookup, shade, panel_tiles, panel_layer;
     std::array<gfx::SpriteHandleId, 4> corners{};
+    std::array<gfx::SpriteHandleId, 2> credit_logos{};
     gfx::SpriteHandleId preview = 0;
     int preview_image = -1;
     float preview_scale = 1;

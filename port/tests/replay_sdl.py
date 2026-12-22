@@ -56,6 +56,9 @@ def play(folder, screen, ghost=None):
                 else:
                     x('key', '--delay', '100', 'Return')
                     time.sleep(2)
+                # The completed intro starts the idle cards. Dismiss them before navigating.
+                x('key', '--delay', '100', 'Return')
+                time.sleep(.25)
                 if high:
                     # Edit both names with real SDL key events before choosing 800x600.
                     for key in ('Down', 'Down', 'Return', 'Down', 'Down', 'Down',

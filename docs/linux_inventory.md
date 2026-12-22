@@ -134,7 +134,7 @@ and the polling loop of Menu_UpdateVehiclePreview. The clock replay
 compares the binary64 result and next timestamp, remaining delay and number
 of polls with Windows for 819 cases. It also exercises released and held
 presses. The key conflict replaces both binding columns until the message
-expires. Full model pixels, credits, network pages and complete translated
+expires. Full model pixels, network pages and complete translated
 frames remain open.
 
 The [C adapter](../port/menu_preview.py) also uses Menu_SaveVehiclePreviewState.
@@ -523,6 +523,25 @@ semantics and partial WinMM status failures remain outside this comparison.
 
 ## Menu and track helpers
 
+The [menu adapter](../port/menu_widgets.py) reads all six localized message
+tables and the credit names and cards from menu.c. This also supplies the
+key conflict, calibration instructions, car prompts and confirmation questions.
+Menu_Tick advances the idle timer at 36 units per second, except during the
+intro, language selection and network lobby. At 1,080 units the credits
+start. Cards advance every 168 units. The last card remains until the timer
+wraps at 3,780. Finishing the movie sets the timer to 1,079.9, including
+after a skip. The next key during credits dismisses them without navigating.
+
+The [credits replay](../port/tests/replay_credits.py) compares 96 full
+320×200 text and panel layers with Windows. It checks both system sprites
+and the prompt blink against the menu shade table over the current backdrop
+in columns 20–299 below row 67. It checks three Windows key results and
+exercises the idle threshold, wrap, dismissal and subsequent navigation
+in the Linux engine. The [intro replay](../port/tests/replay_intro.py)
+checks the silent dismissal after a skip. Timing at the exact transition
+frame, including the strict shade comparison at 1,080 and fractional steps
+left over at movie completion, still needs comparison with a full Windows tick.
+
 The [records adapter](../port/menu_records.py) packs the 14 default entries
 from menu.c into the settings image. It draws the five rows after the page
 headings, with the third system font centered on each column. Both C clocks
@@ -550,7 +569,7 @@ key bindings, name editing and CD tracks. It checks panel positions only at
 native menu resolution. The Windows frame routine keeps the course shade
 rectangle at (0, 59) through (319, 197) for all three unlock counts. The pages
 replay checks which rendered rows change and where navigation wraps. Picture
-widgets, credits and the entire composed frame still need separate comparison.
+widgets and the entire composed frame still need separate comparison.
 
 Menu panels use the original linked list for each drawing batch. The Windows
 comparison runs the add, draw and clear routines with only CRT allocation

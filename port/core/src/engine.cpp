@@ -1,3 +1,4 @@
+#include <rd/core/gfx/menu_widgets.h>
 #include "race/viewport.h"
 #include <rd/core/engine.hpp>
 #include <rd/core/audio/menu_audio.h>
@@ -377,6 +378,8 @@ bool Engine::tick() {
         const double frame_delta = std::max(0., rd_menu_delta(now, &menu_time_));
         const double control_delta = rd_preview_delta(now, &control_time_);
         menu.advance_preview(frame_delta);
+        if (!ctx_.intro.elapsed)
+            menu.idle_time = rd_menu_idle(menu.idle_time, frame_delta, menu.active_page);
         if (ctx_.intro.elapsed > 0) {
             if (!update_intro(frame_delta)) return false;
         } else if (!menu.pending_callback) {

@@ -4,6 +4,16 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+typedef struct {
+    const char *heading, *names[3], *prompt;
+    int sprite, bottom;
+} RdCredits;
+
+const char *rd_menu_message(int language, int index);
+double rd_menu_idle(double timer, double delta, int page);
+int rd_menu_credits(RdCredits *out, double timer, int language, int32_t now);
+int rd_menu_wake(double *timer);
+
 typedef struct RdWidgetPage {
     int32_t language, page, selected, courses, championship;
     int32_t width, height, scale, center, time, editing;

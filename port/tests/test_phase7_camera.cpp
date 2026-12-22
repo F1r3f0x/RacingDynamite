@@ -612,6 +612,59 @@ int main(int argc, char** argv) {
         }
         return std::cin.eof() ? 0 : 1;
     }
+    if (argc == 2 && std::string_view(argv[1]) == "--credits") {
+        headless::FixedStepClock clock(16);
+        headless::HeadlessInputSource source;
+        headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
+        EngineContext ctx;
+        ctx.services.clock = &clock;
+        ctx.services.vfs = &files;
+        ctx.services.input = &source;
+        Engine game(ctx);
+        check(game.init());
+        auto& m = ctx.menu;
+        check(rd_menu_idle(0, 1100, 24) == 0 && rd_menu_idle(0, 1100, 14) == 0);
+        check(rd_menu_idle(3779.5, 1.25, 23) == 1080.25);
+        source.push_key({28, true});
+        check(game.tick() && m.active_page == 23);
+        source.push_key({28, false});
+        clock.advance();
+        check(game.tick());
+        for (int lang = 0; lang < 6; ++lang) {
+            m.values[24][0] = lang;
+            for (int card = 0; card < 16; ++card) {
+                m.idle_time = 1080 + 168*card;
+                clock.advance();
+                check(game.tick());
+                auto& g = ctx.menu_graphics;
+                auto background = g.backdrop->pixels();
+                for (auto data : {g.panel_layer.data(), ctx.primary_surface.pixels.data()})
+                    std::cout.write(reinterpret_cast<const char*>(data), 64000);
+                std::cout.write(reinterpret_cast<const char*>(background.data()), 64000);
+            }
+        }
+        source.push_key({208, true});
+        clock.advance();
+        check(game.tick() && !m.idle_time && m.active_page == 23 && !m.selected_item);
+        source.push_key({208, false});
+        clock.advance();
+        check(game.tick());
+        source.push_key({208, true});
+        clock.advance();
+        check(game.tick() && m.selected_item == 1);
+        source.push_key({208, false});
+        const auto start = clock.monotonic_ms();
+        for (int step = 1; step <= 101; ++step) {
+            clock.set_ms(start + step*300);
+            check(game.tick());
+            if (step == 99) check(m.idle_time < 1080);
+        }
+        check(m.idle_time > 1080 && m.idle_time < 1091);
+        RdCredits card{};
+        check(rd_menu_credits(&card, m.idle_time, 0, 499) && card.bottom == 199);
+        check(rd_menu_credits(&card, m.idle_time, 0, 500) && card.bottom == 191);
+        return 0;
+    }
     if (argc == 3 && std::string_view(argv[1]) == "--intro-step") {
         headless::FixedStepClock clock(std::stoi(argv[2]));
         headless::HeadlessInputSource source;

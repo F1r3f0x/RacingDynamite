@@ -1,7 +1,6 @@
 #include <rd/core/gfx/menu_records.h>
 #include <rd/core/gfx/menu_widgets.h>
 #include <rd/core/gfx/image_resources.hpp>
-#include "labels.hpp"
 #include "../race/shade_c.h"
 #include <algorithm>
 #include <cmath>
@@ -62,6 +61,15 @@ bool load_menu(EngineContext& ctx) {
     if (!fs.read_file(ctx.world.load_error, data) || !formats::load_pic_image(data, system) ||
         system.width != 256 || system.height < 80)
         return false;
+    // Menu_InitAssets addresses these two sprites from the start of the PIC file.
+    if (data.size() < 0x1354e + 106 * 256) return false;
+    const gfx::SpriteDesc logos[] = {
+        {nullptr, 253, 58, 0, data.data() + 0xfb4e, 256, 0x7e80, 0x1d00},
+        {nullptr, 126, 106, 0, data.data() + 0x1354e, 256, 0x3f00, 0x3500}};
+    for (std::size_t i = 0; i < g.credit_logos.size(); ++i) {
+        g.credit_logos[i] = ctx.sprites.handle_op(&logos[i], 0);
+        if (!g.credit_logos[i]) return false;
+    }
     for (std::size_t i = 0; i < g.corners.size(); ++i) {
         gfx::SpriteDesc tile{nullptr, 20, 20, 0, system.pixels.data() + i * 20 * 256 + 236, 256};
         g.corners[i] = ctx.sprites.handle_op(&tile, 0);
@@ -161,13 +169,27 @@ bool Engine::draw_menu(double delta) {
         return true;
     };
     const int lang = m.values[24][0];
-    const auto& messages = menu_data::messages[lang];
+    RdCredits credits{};
+    const bool idle = rd_menu_credits(&credits, m.idle_time, lang, i32(ctx_.platform.last_frame_time_ms));
     if (page != 24 && page != 7 && page != 8 && page != 21 && page != 14)
         blit(g.logo, 173, 57, 0, 75, 2);
     // Menu_DrawPageFrame uses half-open rectangles, including empty layer pixels.
     int left = 0, top = 0, right = 319, bottom = 0;
     const auto& settings = m.saved_settings();
-    if (page == 24) {
+    if (idle) {
+        if (credits.sprite)
+            renderer.draw_sprite(ctx_.sprites, g.credit_logos[credits.sprite - 1], {160*256, 125*256});
+        if (credits.heading) draw(24, 74, 1, credits.heading);
+        for (int i = 0; i < 3; ++i) {
+            if (auto name = credits.names[i]) {
+                int width = ctx_.fonts.get_text_width(name, ctx_.fonts.system_fonts[3]);
+                panels.push_back({283 - width, (123 + i*19)/19, width, 123%19 - 12, 1});
+                captions.push_back({296 - width, 123 + i*19, ctx_.fonts.system_fonts[3], name});
+            }
+        }
+        int id = ctx_.fonts.system_fonts[6];
+        captions.push_back({160 - ctx_.fonts.get_text_width(credits.prompt, id)/2, 191, id, credits.prompt});
+    } else if (page == 24) {
         int x = 26;
         for (int i : {0, 2, 3, 4}) {
             blit(g.flags, 61, 53, i + (i == lang ? 6 : 0), x, 74);
@@ -179,7 +201,7 @@ bool Engine::draw_menu(double delta) {
         blit(g.selection, 255, 74, 0, 32, 122);
         if (!draw_menu_models(delta)) return false;
         if (m.selections[23] == 1 && !m.selections[20] &&
-            !draw(-1, 192, 6, messages.cars[17 - page]))
+            !draw(-1, 192, 6, rd_menu_message(lang, 5 + 17 - page)))
             return false;
     } else if (page == 19) {
         if (!draw(65, 72, m.selected_item == 0, "HOST") || !draw(65, 91, m.selected_item == 1, "JOIN"))
@@ -187,9 +209,9 @@ bool Engine::draw_menu(double delta) {
     } else if (page == 14) {
         if (!draw(-1, 90, 3, "NETWORK GAME")) return false;
     } else if (page >= 3 && page <= 6) {
-        auto lines = page < 5 ? messages.joystick : messages.pedals;
+        const int first = page < 5 ? 30 : 40;
         for (int i = 0; i < (page < 5 ? 4 : 5); ++i)
-            if (!draw(-1, 70 + i * 19, 3, lines[i])) return false;
+            if (!draw(-1, 70 + i * 19, 3, rd_menu_message(lang, first + i))) return false;
     } else {
         RdWidgetPage input{};
         input.language = lang;
@@ -220,13 +242,13 @@ bool Engine::draw_menu(double delta) {
             panels.push_back({line.x - 13, line.y / 19, width, line.y % 19 - 12, line.secondary});
             captions.push_back({line.x, line.y, ctx_.fonts.system_fonts[line.font], line.text});
         }
-        if (page <= 2 && !draw(-1, 70, 3, messages.questions[page])) return false;
+        if (page <= 2 && !draw(-1, 70, 3, rd_menu_message(lang, 47 + page))) return false;
     }
-    if (m.key_conflict) {
+    if (!idle && m.key_conflict) {
         // The conflict replaces the whole bindings page until its timer clears.
         captions.clear();
         panels.clear();
-        if (!draw(-1, 90, 1, messages.conflict)) return false;
+        if (!draw(-1, 90, 1, rd_menu_message(lang, 0))) return false;
     }
     if (!captions.empty()) {
         auto& layer = g.panel_layer;
@@ -238,7 +260,11 @@ bool Engine::draw_menu(double delta) {
         for (const auto& line : captions)
             if (ctx_.fonts.draw_text(ctx_.sprites, renderer, line.text, line.id, line.x, line.y) != 1)
                 return false;
-        if (page == 21) {
+        if (idle) {
+            left = 10;
+            top = 68;
+            bottom = credits.bottom;
+        } else if (page == 21) {
             const auto& scores = settings.track_records[m.values[21][0]][m.values[21][1]];
             RdRecordLayer records{};
             static_assert(sizeof(scores.names) == 20);
@@ -275,7 +301,7 @@ bool Engine::draw_menu(double delta) {
         Race_ShadeBlit(layer.data(), left, top, right, bottom, pixels.data(), left, top,
                        g.shade.data(), 320, 320);
     }
-    if (page == 15) {
+    if (!idle && page == 15) {
         constexpr int order[] = {1, 2, 3, 6, 4, 0, 5};
         if (!renderer.configure(pixels.data(), 320, 320, 200, 8) || !renderer.set_clip(0, 0, 320, 200) ||
             !preview(order[m.preview_timer ? m.preview_slot : m.selected_item]))
