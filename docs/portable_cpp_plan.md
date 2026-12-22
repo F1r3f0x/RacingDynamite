@@ -2268,8 +2268,11 @@ Use `--no-intro` to omit the six CDP clips, `--race-ghost FILE` to start a
 live GST trial or `--ticks N` to stop after a bounded run. For live inspection
 pass `--debug-socket PATH` with an unused path in a private directory, then
 run `uv run --frozen python tools/port_memscan.py --socket PATH snapshot --racers 0`.
-The socket exposes the existing scalar and surface fields. Separate reads
-can span frames. The portable racer objects have no Windows memory layout.
+The address-based reads can span frames. For an atomic view of the native
+menu, intro, race and surface state, use
+`uv run --frozen python tools/port_memscan.py --socket PATH native-snapshot`.
+It returns the native trace schema. Use `elapsed_ms` for the frame clock.
+The native racer fields use the portable layout.
 
 The [native replay](../port/tests/replay_sdl.py) needs Wayland, Xwayland,
 xrandr, xdotool, audio output and the original MOOSEJAW.GST. It sends keys

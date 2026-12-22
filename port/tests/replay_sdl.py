@@ -1,4 +1,5 @@
 """Drive only a dedicated nested X server, using the native SDL executable."""
+import argparse
 import os
 from pathlib import Path
 import struct
@@ -13,22 +14,24 @@ from port_smoke import display
 from port_memscan import UnixSocketMemBackend
 
 
-def play(folder, screen, ghost=None):
+def play(folder, screen, args, ghost=None):
     assert screen != os.environ.get('DISPLAY')
     env = dict(os.environ, DISPLAY=screen, SDL_VIDEO_DRIVER='x11', SDL_RENDER_DRIVER='software')
     path = folder / 'live.sock'
-    full = '--full-intro' in sys.argv and not ghost
-    args = [ROOT / 'port/build-san/racing_dynamite', '--debug-socket', path, '--ticks', '3600' if full else '1500']
-    display_keys = '--display-keys' in sys.argv and not ghost
-    high = ('--high-resolution' in sys.argv or display_keys) and not ghost
+    full = args.full_intro and not ghost
+    display_keys = args.display_keys and not ghost
+    high = (args.high_resolution or display_keys) and not ghost
+    expected_settings = args.race_settings if not ghost else None
+    command = [ROOT / 'port/build-san/racing_dynamite', '--debug-socket', path,
+               '--ticks', '3600' if full else '1500']
     if display_keys:
         (folder / 'profile').mkdir()
         (folder / 'profile/IGN1.TGA').write_bytes(b'previous session')
-    if high:
-        args.extend(['--profile', folder / 'profile'])
+    if high or expected_settings:
+        command.extend(['--profile', folder / 'profile'])
     if ghost:
-        args.extend(['--race-ghost', ghost])
-    with subprocess.Popen(args, env=env, text=True, stdout=subprocess.PIPE) as process:
+        command.extend(['--race-ghost', ghost])
+    with subprocess.Popen(command, env=env, text=True, stdout=subprocess.PIPE) as process:
         def x(*args):
             return subprocess.check_output(['xdotool', *args], env=env, text=True, timeout=4).strip()
 
@@ -79,13 +82,22 @@ def play(folder, screen, ghost=None):
                 return read(0x50e778 + 28), read(0x50e778 + 32)
 
             assert dimensions() == ((800, 600) if high else (320, 200)), dimensions()
+            if expected_settings:
+                from replay_settings import compare
+                compare(expected_settings.read_bytes(), (folder / 'profile/IGN_WIN.BTZ').read_bytes())
+                print('Matched all 1,431 saved settings bytes with the Windows race start.')
             if high:
                 # Menu_Tick saves the players and video mode before race loading.
                 applied = (folder / 'profile/IGN_WIN.BTZ').read_bytes()
                 assert len(applied) == 1431
                 assert struct.unpack_from('<ii', applied, 0x107) == (0, 2)
                 assert applied[108:112] == b'PLC\0' and applied[228:232] == b'PLD\0'
-            assert read(0x6192f0) == (1 if ghost else 6)
+            snapshot = socket.snapshot()
+            assert snapshot['scalars']['g_gameInRace'] == 1
+            assert snapshot['scalars']['g_NumRacers'] == (1 if ghost else 6)
+            assert len(snapshot['racers']) == snapshot['scalars']['g_NumRacers']
+            surface = snapshot['surface']
+            assert (surface['width'], surface['height']) == dimensions()
             assert read(0x50ef60) and 2 <= read(0x50ef5c) <= 8
             start = read(0x49373c)
             x('keydown', 'Up')
@@ -143,8 +155,14 @@ def play(folder, screen, ghost=None):
 
 
 if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--full-intro', action='store_true')
+    parser.add_argument('--high-resolution', action='store_true')
+    parser.add_argument('--display-keys', action='store_true')
+    parser.add_argument('--race-settings', type=Path, help='Compare the settings saved by the Windows race start')
+    args = parser.parse_args()
     with tempfile.TemporaryDirectory(dir=os.environ['RACING_BUILD_SCRATCH']) as tmp:
         folder = Path(tmp)
         with display(folder, 'xwayland') as screen:
-            play(folder, screen)
-            play(folder, screen, ROOT / 'build/ghosts/original/MOOSEJAW.GST')
+            play(folder, screen, args)
+            play(folder, screen, args, ROOT / 'build/ghosts/original/MOOSEJAW.GST')

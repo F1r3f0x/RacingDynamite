@@ -396,7 +396,7 @@ def _replace_symlink(link_path, target_path):
     link_path.symlink_to(str(target_path))
 
 
-def setup_wine_cd(cue_path, prefix, *, dev_index=0, drive='d', fallback_dir=None):
+def setup_wine_cd(cue_path, prefix, *, dev_index=0, drive='d', fallback_dir=None, env=None):
     """Load cue_path in CDEmu and bind <drive>: / <drive>:: in an isolated Wine prefix."""
     compiler_prefix = (ROOT.parent / 'runtime/wine-msvc420').resolve()
     prefix = Path(prefix).resolve()
@@ -410,9 +410,9 @@ def setup_wine_cd(cue_path, prefix, *, dev_index=0, drive='d', fallback_dir=None
     mount_point = _ensure_mounted(dev_path, fallback_dir=fallback_dir)
     prefix.mkdir(parents=True, exist_ok=True)
     dosdevices = prefix / 'dosdevices'
+    env = dict(os.environ if env is None else env, WINEPREFIX=str(prefix), WINEDEBUG='-all')
+    env.pop('WAYLAND_DISPLAY', None)
     if not dosdevices.is_dir():
-        env = dict(os.environ, WINEPREFIX=str(prefix), WINEDEBUG='-all')
-        env.pop('WAYLAND_DISPLAY', None)
         subprocess.run(['wineboot', '-u'], env=env, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         dosdevices.mkdir(parents=True, exist_ok=True)
 
@@ -420,8 +420,6 @@ def setup_wine_cd(cue_path, prefix, *, dev_index=0, drive='d', fallback_dir=None
     if mount_point is not None:
         _replace_symlink(dosdevices / f'{drive}:', mount_point)
 
-    env = dict(os.environ, WINEPREFIX=str(prefix), WINEDEBUG='-all')
-    env.pop('WAYLAND_DISPLAY', None)
     subprocess.run(
         ['wine', 'reg', 'add', r'HKLM\Software\Wine\Drives', '/v', f'{drive}:', '/t', 'REG_SZ', '/d', 'cdrom', '/f'],
         env=env, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,

@@ -20,6 +20,12 @@ python ../run-build-scratch.py --private-wine -- uv run --frozen python tools/po
 python ../run-build-scratch.py --private-wine -- uv run --frozen python tools/port_smoke.py --disc "$disc" --through finish --seconds 1200
 ```
 
+Pass `--cd-cue ../instaladores/IGNITION.CUE` to bind the CDEmu disc to
+the private Wine prefix. With `--start-race`, the runner retains the
+settings written at the end of menu selection as `race-settings.btz`.
+Use that file as the argument to `port/tests/replay_sdl.py --race-settings`
+to compare it with the default Championship start in the native app.
+
 For a repeatable race start, `--start-race` uses xdotool to press Return on
 the private Xwayland server while the menu is active. It stops at menu exit
 or after eight attempts. With `--through return` it also exercises the

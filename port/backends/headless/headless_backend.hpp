@@ -166,7 +166,7 @@ private:
     void write_shadow_val(u32 va, const void* src, std::size_t len);
 
     std::filesystem::path socket_path_;
-    std::string reply(const std::string& line);
+    std::string reply(const std::string& line, const EngineContext& ctx);
     int listen_fd_ = -1, client_ = -1;
     std::string incoming_, outgoing_;
     size_t sent_ = 0;

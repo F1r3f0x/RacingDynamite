@@ -1285,6 +1285,27 @@ persisted files. Test exit and relaunch. Keep fresh, earned and fully unlocked
 profiles separate. AI completion and injected results are useful controls.
 Require independent session comparisons before closing either phase.
 
+### Live default Championship start
+
+The authenticated Windows executable ran from a fresh profile on private
+Xwayland with the CDEmu disc bound to Wine. It started a six-car Championship
+and returned through Pause and Quit. The native SDL app started the same
+default race from a fresh profile and also returned to the menu. After
+correcting the three confirmation defaults, all 1,431 bytes written at the
+start of the race agreed. The native debug socket now supplies a single-frame
+snapshot of the menu, intro, surface and racer state for these checks.
+[Windows report](../build/game-smoke/dc97dabcc16c5c3beac117e02f0369f095f67df3/cc9ac94f03f04fa989848250de4584aa/result.json)
+[Native replay log](../build/live-session/native-matched/replay.log)
+
+The earlier matched-route traces still differ during the intro. In the
+sampled Windows run, the intro skipped just after releasing the first Return.
+Linux continued playing until a later press and then dismissed the idle
+display on another press. The runs establish the saved settings and return
+route. Intro input timing, full-race trajectories and captured audio
+comparison remain open.
+[Windows intro trace](../build/live-session/windows-intro-cd/menu.ndjson)
+[Native intro trace](../build/live-session/native-intro-cd/trace.ndjson)
+
 ## Surface, sprite and resource paths
 
 Menu and loading frames pass through the first type-1 buffer before

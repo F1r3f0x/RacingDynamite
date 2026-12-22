@@ -244,6 +244,12 @@ def observe(out, game, addresses, args, screen, report=None):
     env.pop('WAYLAND_DISPLAY', None)
     env['DISPLAY'] = screen
     env['LIBGL_ALWAYS_SOFTWARE'] = '1'
+    if args.cd_cue is not None:
+        from port_cd import setup_wine_cd
+        cd = setup_wine_cd(args.cd_cue, os.environ['WINEPREFIX'], fallback_dir=game, env=env)
+        if report is not None:
+            report['cd'] = {key: value for key, value in cd.items() if key != 'prefix'}
+
     def run(command, log, cwd=out, timeout=120):
         with (out/log).open('wb') as stream:
             subprocess.run(command, env=env, cwd=cwd, stdout=stream, stderr=subprocess.STDOUT,
@@ -284,6 +290,10 @@ def observe(out, game, addresses, args, screen, report=None):
                     if backend != 'xwayland' or screen == os.environ.get('DISPLAY'):
                         raise ValueError('Test inputs require a separate Xwayland display')
                     select_defaults(process, game/'states.txt', out/'inputs.log', env)
+                    for settings in game.iterdir():
+                        if settings.name.casefold() == 'ign_win.btz':
+                            shutil.copyfile(settings, out/'race-settings.btz')
+                            break
                     if args.through == 'return':
                         quit_race(process, game/'states.txt', out/'inputs.log', env)
                 if process.wait(timeout=seconds+60):
@@ -308,6 +318,7 @@ def observe(out, game, addresses, args, screen, report=None):
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--disc', type=Path, required=True)
+    cli.add_argument('--cd-cue', type=Path, help='Bind the CDEmu disc to the private Wine prefix')
     cli.add_argument('--original', action='store_true', help='Run the authenticated reference as a control')
     cli.add_argument('--through', choices=STEPS + ('finish',), default='startup')
     cli.add_argument('--seconds', type=int, default=30)

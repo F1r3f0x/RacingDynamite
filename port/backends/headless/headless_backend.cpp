@@ -264,7 +264,9 @@ void DebugSocketServer::sync_shadow(const EngineContext& ctx) {
     put_i32(kSurfVa + 0x28u, ctx.primary_surface.storage_kind);
 }
 
-std::string DebugSocketServer::reply(const std::string& line) {
+std::string DebugSocketServer::reply(const std::string& line, const EngineContext& ctx) {
+    if (line == "SNAPSHOT")
+        return "OK " + ctx.to_trace_json(0, "DebugSocket", ctx.platform.last_frame_time_ms) + "\n";
     if (line == "QUIT") return "BYE\n";
     if (line == "SCAN_REGIONS") {
         std::ostringstream os;
@@ -293,7 +295,7 @@ bool DebugSocketServer::serve_one(const EngineContext& ctx) {
             line += ch;
             continue;
         }
-        if (!send_all(client, reply(line)) || line == "QUIT") break;
+        if (!send_all(client, reply(line, ctx)) || line == "QUIT") break;
         line.clear();
     }
     ::close(client);
@@ -334,7 +336,7 @@ void DebugSocketServer::poll(const EngineContext& ctx) {
             auto line = incoming_.substr(0, end);
             incoming_.erase(0, end + 1);
             if (!line.empty() && line.back() == '\r') line.pop_back();
-            outgoing_ += reply(line);
+            outgoing_ += reply(line, ctx);
             if (line == "QUIT") {
                 quitting_ = true;
                 break;

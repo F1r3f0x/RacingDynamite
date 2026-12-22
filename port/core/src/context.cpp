@@ -67,6 +67,7 @@ std::string EngineContext::to_trace_json(u64 tick, std::string_view site, u64 el
        << ",\"selection\":" << menu.selected_item
        << ",\"depth\":" << menu.depth
        << ",\"value\":" << menu.values.at(menu.active_page).at(menu.selected_item)
+       << ",\"idle_time\":" << menu.idle_time
        << ",\"control_delay\":" << menu.control_delay
        << ",\"callback\":" << menu.callback
        << ",\"exit_requested\":" << menu.exit_requested
@@ -106,6 +107,7 @@ std::string EngineContext::to_trace_json(u64 tick, std::string_view site, u64 el
         for (auto c : primary_surface.palette)
             palette = ((palette * 31 + c.r) * 31 + c.g) * 31 + c.b;
         os << ",\"intro\":{\"clip\":" << intro.clip << ",\"frame\":" << intro.frame
+           << ",\"elapsed\":" << intro.elapsed
            << ",\"final_frame_hash\":" << intro.final_frame_hash
            << ",\"pixels\":" << pixels << ",\"palette\":" << palette << '}';
     }

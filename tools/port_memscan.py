@@ -246,6 +246,15 @@ class UnixSocketMemBackend:
             raise IOError(f'Socket READ failed: {resp}')
         return bytes.fromhex(resp[3:])
 
+    def snapshot(self):
+        """Get one native engine snapshot from the frame serving the request."""
+        self.wfile.write('SNAPSHOT\n')
+        self.wfile.flush()
+        resp = self.rfile.readline().strip()
+        if not resp.startswith('OK '):
+            raise IOError(f'Socket SNAPSHOT failed: {resp}')
+        return json.loads(resp[3:])
+
     def regions(self):
         self.wfile.write('SCAN_REGIONS\n')
         self.wfile.flush()
@@ -388,6 +397,7 @@ def main():
     cli.add_argument('--socket', type=Path, default=None, help='Unix socket for future C++ port/core backend')
 
     sub = cli.add_subparsers(dest='cmd', required=True)
+    sub.add_parser('native-snapshot', help='Read the native engine state for one frame via --socket')
 
     p_lookup = sub.add_parser('lookup', help='Search symbol names or resolve a VA/expression')
     p_lookup.add_argument('query')
@@ -409,6 +419,15 @@ def main():
     p_scan.add_argument('--limit', type=int, default=30)
 
     args = cli.parse_args()
+    if args.cmd == 'native-snapshot':
+        if args.socket is None:
+            cli.error('native-snapshot requires --socket')
+        backend = UnixSocketMemBackend(args.socket)
+        try:
+            print(json.dumps(backend.snapshot(), indent=2))
+        finally:
+            backend.close()
+        return 0
     schema = load_schema(target=args.target)
 
     if args.cmd == 'lookup':
