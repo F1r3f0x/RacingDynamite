@@ -1933,10 +1933,10 @@ The two contact points and their center agree exactly in the failing query.
 The angle passed to the response differs by one binary64 step. Feeding the
 existing response identical inputs matches the original on all five sampled
 racer 2 contacts. Evaluating the wall angle with `atan2l` before storing it
-as binary64 makes all 81 calls match and keeps the 338 held reference calls
-exact with Clang and GCC. A separate clock schedule still reproduces a
-small difference in one of 306 calls, so Race_FindSegmentQuadContacts stays
-partial.
+as binary64 made all 81 calls match and kept the 338 reference calls
+exact with Clang and GCC. At that point, one of 306 calls from a separate
+clock schedule still differed. The edge-product change below closes that
+case.
 [Response boundary comparison](../build/live-session/pro-yodel-upstream/response-boundary.json)
 [Exact wall queries after the change](../build/live-session/pro-yodel-upstream/wall-angle-atan2l.json)
 [Compiler replay check](../build/live-session/pro-yodel-upstream/wall-angle-compiler-check.log)
@@ -1967,6 +1967,36 @@ python ../run-build-scratch.py -- sh -ec '
     --computer-driver < "$proof/first-input.txt"
 '
 ```
+
+### Wall edge products on the Pro retries
+
+The dense replay joins 2,218 frames across the two Yodel Peaks retries.
+The repeated Windows runs have identical racer positions on all 473
+overlapping observations. With the previous Linux adapter, the first
+retry's slot 4 yaw differs at 61.320 seconds. On the second retry, slot 2
+first differs in Z velocity and position at 75.544 seconds.
+[Dense retry comparison](../build/live-session/pro-yodel-retry-drift/dense-comparison.json)
+
+At 61.320 seconds the wall query passes one contact coordinate one binary64
+step away from the Windows value, changing the angle sent to the collision
+response. The response matches in four calls with identical inputs, and
+the integrator matches in all 145 same-input calls sampled from this retry.
+The original stores each edge product after extended-precision
+evaluation. Doing the same in the native adapter closes the difference
+in the 32-call retry sample and the remaining one in the 306-call capture.
+Clang and GCC also preserve the exact results for the 81- and 338-call
+reference samples. The wall finder is verified for those 757 queries.
+The collision and dynamics regressions and all 17 native CMake tests pass.
+Both Canada results frames remain byte-identical.
+[Contact points and response inputs](../build/live-session/pro-yodel-retry-drift/response-boundary.json)
+[Identical-input integrator replay](../build/live-session/pro-yodel-retry-drift/dynamics-comparison.json)
+[Retry wall queries](../build/live-session/pro-yodel-retry-drift/product-32.json)
+[Independent-clock wall queries](../build/live-session/pro-yodel-retry-drift/product-306.json)
+[Reference wall queries at 104 seconds](../build/live-session/pro-yodel-retry-drift/product-81.json)
+[Reference wall queries at 134–154 seconds](../build/live-session/pro-yodel-retry-drift/product-338.json)
+[Collision and dynamics regressions](../build/live-session/pro-yodel-retry-drift/product-regressions.log)
+[Native CMake tests](../build/live-session/pro-yodel-retry-drift/product-ctest.log)
+[Canada results frames](../build/live-session/pro-yodel-retry-drift/canada-product-check.log)
 
 ### Longer synchronized starts
 
@@ -3280,10 +3310,10 @@ from [vehicle setup](../decomp/src/race_vehicle_setup.c).
 
 These comparisons allow 1e-9 absolute error or relative error of 1e-12
 for dynamics and 1e-11 for contacts. The six routines pass these bounded
-cases. The wall finder remains partial because a query from a separate
-Yodel Peaks clock schedule reproduces a difference on identical inputs.
-The physics coordinator also remains partial. The comparisons supply the
-bodies and edges and leave contact timing and sustained trajectories open.
+cases. The wall finder also matches the 757 same-input queries above
+exactly. The physics coordinator remains partial. The comparisons supply
+the bodies and edges and leave contact timing and sustained trajectories
+open.
 
 ## Wheel contacts and suspension
 

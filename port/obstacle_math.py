@@ -96,6 +96,11 @@ def generate(source):
                          else ('x1', 'z1', 'ax', 'az'))
             body = contact_precision(body, endpoints)
         if name == 'Race_FindSegmentQuadContacts':
+            # The edge products use extended precision before each binary64 spill.
+            for product in ('dz2 * dx1', 'dx2 * dz1'):
+                before = f'= {product};'
+                assert body.count(before) == 1
+                body = body.replace(before, f'= (long double){product};')
             # Evaluate the angle in extended precision before the binary64 store.
             angle = 'angle = atan2(dz, dx);'
             assert body.count(angle) == 1
