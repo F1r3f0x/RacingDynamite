@@ -25,13 +25,12 @@ formats::GstGhost RaceWorldState::record_trial() const {
     formats::GstGhost recording;
     recording.car = i16(players.front().car_model_id);
     recording.track = i16(track.index);
-    recording.centiseconds = i16(i64(racers.front().race_time_snapshot * 100));
+    recording.centiseconds = rd_ghost_centiseconds(racers.front().race_time_snapshot);
     std::copy_n(players.front().driver_name.begin(), 3, recording.name.begin());
     recording.records = replay.captured;
     // The save routine fills only the six pose words. Unused progress stays zero.
-    auto tail = recording.records.back();
-    tail.progress = 0;
-    recording.records.resize(formats::kGstRecordCount, tail);
+    recording.records.resize(formats::kGstRecordCount);
+    rd_ghost_fill_tail(recording.records.data(), i32(replay.captured.size()));
     return recording;
 }
 
@@ -43,9 +42,9 @@ std::vector<u8> RaceWorldState::export_trial() const {
 
 bool RaceWorldState::beats_ghost(i32 best_centiseconds) const {
     // Race_CaptureGhostFrame disables saving when the write cursor wraps.
-    return settings.game_mode == 2 && settings.ghost_car_enabled && !replay.captured.empty() &&
-           replay.captured.size() < formats::kGstRecordCount && racers.size() == 1 &&
-           racers.front().has_quit_or_finished && best_centiseconds * 0.01 > racers.front().race_time_snapshot;
+    if (replay.captured.empty() || racers.size() != 1 || !racers.front().has_quit_or_finished) return false;
+    const bool disabled = !settings.ghost_car_enabled || replay.captured.size() >= formats::kGstRecordCount;
+    return rd_ghost_is_best(settings.game_mode, disabled, best_centiseconds, racers.front().race_time_snapshot);
 }
 
 void Engine::finish_trial() {

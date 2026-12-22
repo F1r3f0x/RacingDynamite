@@ -206,6 +206,7 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
         lines += [
             f'build {unit}.c: race_c {PORT_ROOT}/{unit}.py {PORT_ROOT.parent}/decomp/src/{source}.c'
             + (f' | {PORT_ROOT.parent}/decomp/src/race.c' if unit == 'viewport_c' else '')
+            + (f' {PORT_ROOT.parent}/decomp/src/race_ghost_save.c' if unit == 'ghost_capture' else '')
             + (f' | {PORT_ROOT.parent}/decomp/src/menu.c' if unit in ('obstacle_math', 'spline_c') else '')
             + (f' {PORT_ROOT.parent}/decomp/src/race_ai_setup.c {PORT_ROOT.parent}/decomp/src/race_ai_control.c {PORT_ROOT.parent}/decomp/include/race_ai_control.h'
                if unit == 'spline_c' else '')

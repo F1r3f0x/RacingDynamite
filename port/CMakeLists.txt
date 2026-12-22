@@ -31,7 +31,10 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter)
 foreach(unit spline_c obstacle_math particle_c weather_c pause_c shade_c viewport_c chase_camera race_joystick race_display ghost_capture skid_audio game_time keyboard)
     set(owner race)
     set(extra_owner "")
-    if(unit STREQUAL "spline_c")
+    set(extra_input "")
+    if(unit STREQUAL "ghost_capture")
+        set(extra_input "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race_ghost_save.c")
+    elseif(unit STREQUAL "spline_c")
         set(owner track_spline_load)
         set(extra_owner ../decomp/src/menu.c ../decomp/src/race_ai_setup.c ../decomp/src/race_ai_control.c ../decomp/include/race_ai_control.h)
     elseif(unit STREQUAL "obstacle_math")
@@ -51,8 +54,8 @@ foreach(unit spline_c obstacle_math particle_c weather_c pause_c shade_c viewpor
     endif()
     add_custom_command(OUTPUT ${unit}.c
         COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/${unit}.py"
-            "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/${owner}.c" "${CMAKE_CURRENT_BINARY_DIR}/${unit}.c"
-        DEPENDS ${unit}.py ../decomp/src/${owner}.c ${extra_owner} VERBATIM)
+            "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/${owner}.c" ${extra_input} "${CMAKE_CURRENT_BINARY_DIR}/${unit}.c"
+        DEPENDS ${unit}.py ../decomp/src/${owner}.c ${extra_owner} ${extra_input} VERBATIM)
     set_source_files_properties(${unit}.c PROPERTIES INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/core/src/race")
 endforeach()
 foreach(unit menu_preview menu_reset menu_panels menu_audio menu_session menu_script texture_groups)

@@ -2328,6 +2328,19 @@ the counter. The wall pass can then play sample 3 and clears the shared
 impact field. These checks compare voice requests before mixing. Live timing
 and final speaker output still require comparison.
 
+### Time-trial ghost save
+
+The Linux trial recorder compiles the original capture routine and the
+save routine's best-time comparison, centisecond conversion and pose fill
+from the existing C source. The application supplies the recorded poses and
+writes the resulting GST through the profile writer. The capture replay
+compares all seven words of 512 records and checks the cursor and disabled
+flag in 48 cases. The save replay compares the write decisions and complete
+file bytes in eight cases, including a tie, a full capture buffer and an
+excluded race mode. [Capture adapter](../port/ghost_capture.py)
+[Capture replay](../port/tests/replay_capture.py)
+[Save replay](../port/tests/replay_save_trial.py)
+
 ### Championship advancement
 
 The Linux build reads the course sequence from race.c and compiles the
