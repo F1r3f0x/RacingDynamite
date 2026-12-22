@@ -781,8 +781,9 @@ controlled Windows finish records a zero-width first draw followed by
 Canada Pursue replay, moving the reveal to that clock removes all 41
 pixel differences on the first results frame. With the camera reset
 correction, 381 of 449 results frames and 2,809 of all 2,878 frames
-match byte for byte. The remaining differences affect 760 indexed
-pixels in 69 frames.
+matched byte for byte. That replay still differed by 760 indexed pixels
+in 69 frames. The [later recovery fixes](#canada-pursue-indexed-playback-and-results)
+close those differences.
 [Original reveal clock](../build/live-session/results-composition/windows-board-clock/summary.json)
 [Composition comparison](../build/live-session/results-composition/pursue-final/comparison.json)
 [Remaining pixel differences](../build/live-session/results-composition/pursue-final/remaining-pixel-differences.json)
@@ -1395,6 +1396,7 @@ with SDL keyboard events, saves 800×600 and returns from the race to the
 writes both edited names into the settings at race entry.
 [Live flags replay](../build/live-session/phase8-fresh-profile/sdl_flags.log)
 [Names and resolution across restart](../build/live-session/phase8-fresh-profile/sdl-full-intro-high-resolution.log)
+[Fresh SDL regression after recovery changes](../build/live-session/pursue-render-divergence/sdl-fresh-regression.log)
 
 On the untouched profile, the upward course wrap stops at Yodel Peaks.
 A seeded novice second place keeps that limit. Seeded wins extend the wrap
@@ -2604,11 +2606,49 @@ opening also matches all 260 rendered camera poses within trace tolerance.
 
 A third capture includes indexed pixels and the results page number. The
 first results page opens at 62.485 seconds on Windows and 62.793 seconds on
-Linux. Both open 3.332 seconds after their respective eliminations. Of the
-2,878 synchronized frames, 1,732 match byte for byte. Both builds show page
-1 for 438 paired frames and each pair differs. The pixel comparison covers
-both the results panel and the moving race view behind it.
+Linux in the original comparison. Both open 3.332 seconds after their
+respective eliminations. Initially 1,732 of the 2,878 synchronized frames
+match byte for byte. Both builds show page 1 for 438 paired frames and
+each pair differs. The pixel comparison covers both the results panel and
+the moving race view behind it.
 [Live Pursue results and framebuffer comparison](../build/live-session/mode-pursue-CANADA-results-pixels/comparison-final.json)
+
+### Canada Pursue indexed playback and results
+
+The current native replay matches all 2,878 indexed frames of the solo
+320×200 Windows capture, including all 449 on the first results page.
+The replay starts from the recorded profile, uses the original clocks
+and throttle schedule, and covers the first elimination and results.
+The independent windowed reference and both instrumented Windows captures
+agree on all 90 sampled framebuffers. Linux also matches the complete
+projected vertex lists in those 90 frames without substituting camera data.
+
+The frame at 51.817 seconds had one extra smoke sprite in Linux because
+its lifetime rounded up to 40. Later differences came from the ordering
+of relinked wreck parts, stale front-wheel steering, and losing the saved
+skid anchors at road reset. The earlier comparison matched 2,809 frames.
+[Earlier frame comparison](../build/live-session/time-trial-render-divergence/pursue-regression/comparison.json) ·
+[Current solo frame comparison](../build/live-session/pursue-render-divergence/native-skid-recovery/comparison.json) ·
+[Windows capture agreement](../build/live-session/pursue-render-divergence/retail-capture-comparison.json) ·
+[Projected vertices](../build/live-session/pursue-render-divergence/native-verified/comparison.json)
+
+In the separate Y and N replays, both engines take 50 updates to fade.
+Y reloads each engine's saved grid and reaches green. N returns to the menu.
+The split-screen opening matches all 260 indexed frames and both
+projected viewports, plus 63 sampled AI decisions.
+
+A fresh 90-second Windows split-screen drive holds accelerate for both
+local players. Its native replay matches the half-step schedule and
+keeps racer and camera positions within 0.0001 world units through all
+3,413 frames. Both runs keep six racers active throughout. Of the 3,413
+indexed frames, 3,385 match. The first difference is 25 pixels in the
+lower viewport at 83.765 seconds. A split-screen results run, active
+palette samples, final display output and mixed audio remain open.
+[Y retry](../build/live-session/pursue-render-divergence/retry/comparison.json) ·
+[N quit](../build/live-session/pursue-render-divergence/quit/comparison.json) ·
+[Split-screen opening](../build/live-session/pursue-render-divergence/split-opening/comparison.json) ·
+[Split-screen drive](../build/live-session/pursue-render-divergence/native-split-full/comparison.json) ·
+[Native CTest](../build/live-session/pursue-render-divergence/final-ctest.log)
 
 ## Surface, sprite and resource paths
 
@@ -3809,8 +3849,10 @@ and shared random state. Both Time Trial saves remain byte-identical,
 and all 263 restarted frames still match at the precision of the
 native trace. The indexed comparison samples the completed race
 viewport before teardown. Exact camera substitution in the earlier
-fixture left all 669 differences intact. The independent Canada Pursue
-regression remains at 2,809 matching frames out of 2,878.
+fixture left all 669 differences intact. The Canada Pursue regression
+at this revision matched 2,809 of 2,878 frames. The later
+[Pursue replay](#canada-pursue-indexed-playback-and-results) matches every
+indexed frame in that capture.
 [Previous pixel bounds](../build/live-session/time-trial-results-pixels/comparison.json)
 [Original random call trace](../build/live-session/time-trial-render-divergence/windows-rng-fixed/frames.ndjson)
 [Environmental particle comparison](../build/live-session/time-trial-render-divergence/aligned-particles/particle-comparison.json)
