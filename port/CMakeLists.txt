@@ -30,7 +30,10 @@ endif()
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 foreach(unit obstacle_math weather_c pause_c shade_c viewport_c chase_camera race_joystick race_display ghost_capture skid_audio game_time keyboard)
     set(owner race)
-    if(unit STREQUAL "game_time")
+    set(extra_owner "")
+    if(unit STREQUAL "obstacle_math")
+        set(extra_owner ../decomp/src/menu.c)
+    elseif(unit STREQUAL "game_time")
         set(owner platform)
     elseif(unit STREQUAL "skid_audio")
         set(owner race_vehicle_effects)
@@ -44,7 +47,7 @@ foreach(unit obstacle_math weather_c pause_c shade_c viewport_c chase_camera rac
     add_custom_command(OUTPUT ${unit}.c
         COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/${unit}.py"
             "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/${owner}.c" "${CMAKE_CURRENT_BINARY_DIR}/${unit}.c"
-        DEPENDS ${unit}.py ../decomp/src/${owner}.c VERBATIM)
+        DEPENDS ${unit}.py ../decomp/src/${owner}.c ${extra_owner} VERBATIM)
     set_source_files_properties(${unit}.c PROPERTIES INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/core/src/race")
 endforeach()
 foreach(unit menu_preview menu_reset menu_panels menu_audio menu_session menu_script)

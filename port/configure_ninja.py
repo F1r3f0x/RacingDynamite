@@ -204,7 +204,8 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
     for unit in ('obstacle_math', 'weather_c', 'pause_c', 'shade_c', 'viewport_c', 'chase_camera', 'race_joystick', 'race_display', 'ghost_capture', 'skid_audio', 'game_time', 'keyboard'):
         source = {'keyboard': 'input', 'game_time': 'platform', 'skid_audio': 'race_vehicle_effects', 'viewport_c': 'race_viewport', 'chase_camera': 'race_chase_camera', 'race_joystick': 'input', 'race_display': 'input'}.get(unit, 'race')
         lines += [
-            f'build {unit}.c: race_c {PORT_ROOT}/{unit}.py {PORT_ROOT.parent}/decomp/src/{source}.c',
+            f'build {unit}.c: race_c {PORT_ROOT}/{unit}.py {PORT_ROOT.parent}/decomp/src/{source}.c'
+            + (f' | {PORT_ROOT.parent}/decomp/src/menu.c' if unit == 'obstacle_math' else ''),
             f'build obj/c__{unit}.o: cc {unit}.c',
             f'  cflags = $cflags -I{PORT_ROOT}/core/src/race -I{PORT_ROOT}/core/include',
         ]

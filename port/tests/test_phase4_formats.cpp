@@ -143,7 +143,7 @@ void test_math() {
     assert(rd::sign_double(5.0) == 1.0);
     assert(rd::sign_double(0.0) == 0.0);
     assert(rd::sign_double(-3.0) == -1.0);
-    assert(rd::sign_double(std::numeric_limits<rd::f64>::quiet_NaN()) == -2.0);
+    assert(rd::sign_double(std::numeric_limits<rd::f64>::quiet_NaN()) == 1.0);
     assert(rd::sign_int(-9) == -1 && rd::sign_int(0) == 0 && rd::sign_int(7) == 1);
     assert(std::abs(rd::normalize_angle_degrees(-30.0) - 330.0) < 1e-12);
     assert(std::abs(rd::normalize_angle_radians(-0.5) - (rd::kRadiansPeriod - 0.5)) < 1e-12);

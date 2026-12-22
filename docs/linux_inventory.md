@@ -122,10 +122,10 @@ stay out of the C++ system include path.
 | [font.c](../decomp/src/font.c) and [menu.c](../decomp/src/menu.c) | [Font system](../port/core/src/gfx/font_system.cpp) | [The adapter](../port/font_scan.py) extracts the slot lifecycle, LFT parser, menu spacing, width and aligned glyph loops. It uses bounded strings, preserves signed character offsets inside the slot array and passes 32-bit atlas IDs to the renderer. |
 | [input.c](../decomp/src/input.c) | [pause.cpp](../port/core/src/race/pause.cpp) | [The joystick adapter](../port/race_joystick.py) extracts the pause and retry branches. [Controller replay](../port/tests/replay_race_joystick.py) checks selection, latches, prompts, music mode, screen clearing and credit decisions. Linux handles CD playback and framebuffer storage. |
 | [race_viewport.c](../decomp/src/race_viewport.c) | [camera.cpp](../port/core/src/race/camera.cpp) and [engine.cpp](../port/core/src/engine.cpp) | [The adapter](../port/viewport_c.py) extracts parts of the viewport routine, replacing Windows memory offsets with named fields. [Video modes](../port/tests/replay_video_modes.py) compares the resulting projection, fills and divider with Windows. The full routine remains partial. |
-| [race.c](../decomp/src/race.c) | [checkpoints.cpp](../port/core/src/race/checkpoints.cpp) | [obstacles](../port/tests/replay_obstacles.py) compares 444 impacts, 444 misses and subsequent flight against the original. [The build step](../port/obstacle_math.py) selects the polygon, sign, impulse and reflection bodies, using thread-local contact storage. Clang evaluates polygon expressions in double precision. The comparison uses Clang on x86-64. |
+| [race.c](../decomp/src/race.c) | [checkpoints.cpp](../port/core/src/race/checkpoints.cpp) | [obstacles](../port/tests/replay_obstacles.py) compares 444 impacts, 444 misses and subsequent flight against the original. [The build step](../port/obstacle_math.py) selects the polygon, sign, impulse and reflection bodies, using thread-local contact storage. The [direct replay](../port/tests/replay_collision_math.py) checks contact slots, centers and angles with both Clang and GCC on x86-64. |
 | [race.c](../decomp/src/race.c) | [collisions.cpp](../port/core/src/race/collisions.cpp) | [pair_effects](../port/tests/replay_pair_effects.py) checks 864 admitted fragments, random state and 594 sound requests in 378 cases across empty pools and pools filled with smoke or wrecks. The [adapter](../port/core/src/race/impact_adapter.h) presents two vehicles to the original emitter. Linux publishes the six packets in order. The emitter leaves the last five unused words of each packet untouched, so the comparison covers the first 20 words consumed by the flying part updater. |
 | [race_torque_builder.c](../decomp/src/race_torque_builder.c) | [vehicles.cpp](../port/core/src/race/vehicles.cpp) | [vehicles](../port/tests/replay_vehicles.py) compares 72,600 integer torque samples over 11 starting grids at each of two x87 precisions. This covers the shipped curves used by those grids. |
-| [scalar_math.c](../decomp/src/scalar_math.c) | [scalar_math.cpp](../port/core/src/math/scalar_math.cpp) | [math](../port/tests/replay_math.py) compares all five routines for 259 finite inputs. The native wrapper retains a guard against nonpositive ranges. The game uses the C routines in race setup, driving, collisions, HUD and ghost capture. |
+| [scalar_math.c](../decomp/src/scalar_math.c) | [scalar_math.cpp](../port/core/src/math/scalar_math.cpp) | [math](../port/tests/replay_math.py) compares all five routines for 259 finite inputs. The native wrapper retains a guard against nonpositive ranges. The [sign adapter](../port/core/include/rd/core/math/sign.h) also preserves the Windows unordered comparison. The game uses the C routines in race setup, driving, collisions, HUD and ghost capture. |
 | [vector_math.c](../decomp/src/vector_math.c) | [vec3.cpp](../port/core/src/math/vec3.cpp) | The same comparison covers all 12 vector routines, including zero length and the return pointer from addition. These are library and lightmap paths. Live rendering coverage remains open. |
 | [color.c](../decomp/src/color.c) | [color.cpp](../port/core/src/gfx/color.cpp) | [color](../port/tests/replay_color.py) compares 605,648 output bytes using the menu palette and its reverse, including all 65,536 entries of a blend table. [intro](../port/tests/replay_intro.py) exercises the native movie fades. |
 | [random.c](../decomp/src/random.c) | [random.cpp](../port/core/src/foundation/random.cpp) | [Foundation tests](../port/tests/test_phase4_formats.cpp) interleave two callers for 4,096 draws. The C function owns the 14-bit mask and scaling. Linux supplies the 15-bit CRT generator and exposes the range diagnostic to the caller. |
@@ -1030,6 +1030,36 @@ live split-screen races and after returning to the menu. No consumer for
 flags four and six (zero-based) was identified in the reconstructed C.
 
 ## Vehicle dynamics and contact geometry
+
+[Collision math](../port/tests/replay_collision_math.py) runs the original
+Windows entry points at the game’s 53-bit precision. The native test includes
+the generated C to read its private contact arrays. Clang and GCC agree with
+Windows for these cases on Linux x86-64.
+
+* The four sign functions match 640 sets of raw input words, including
+  signed zeros, subnormals, infinities and both NaN signs. Vehicle contacts
+  now call Menu_SignDouble from menu.c. This returns −1 for unordered
+  comparisons. Math_SignDouble returns +1 because the Windows comparison
+  tests x87 C0 alone. The portable C fallback of −2 was wrong for that case.
+  Race_CollisionFloatSignBits uses the float sign bit for nonzero words.
+* Race_FindPolygonEdgeContacts matches all 1,286 return values, centers,
+  angles and sixteen contact coordinates per case. The two sums accumulate
+  in double precision, then round to float before division. Rounding on
+  every addition changed 44 X and 60 Z center words in the first 518 cases.
+* Race_ReflectVelocityOnNormal matches 512 complete velocity and normal
+  packets. Race_SolveCollisionImpulse matches both 52-byte bodies and the
+  return code in 512 cases with fractional masses, inertia and spin.
+
+These comparisons cover the numerical outputs for valid storage. They do
+not compare exception flags, unmasked floating-point traps or the timing
+of contacts in a full race. To repeat with both compilers, run
+
+```sh
+python ../run-build-scratch.py -- sh -ec '
+  for compiler in clang gcc; do
+    CC=$compiler uv run --frozen python -B port/tests/replay_collision_math.py
+  done'
+```
 
 The [C extraction](../port/obstacle_math.py) compiles the motion integrator,
 four-corner transform, pair and wall contact finders and both impulse responses

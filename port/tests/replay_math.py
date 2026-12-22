@@ -11,7 +11,7 @@ from replay_road import ROOT, STACK, STOP, load_target, pefile
 A, B, C, OUT, RESULT = range(0x920000, 0x920500, 0x100)
 
 
-def reference():
+def machine():
     pe = pefile.PE(data=load_target(ROOT)[1])
     cpu = Uc(UC_ARCH_X86, UC_MODE_32)
     cpu.mem_map(pe.OPTIONAL_HEADER.ImageBase, pe.OPTIONAL_HEADER.SizeOfImage)
@@ -31,6 +31,12 @@ def reference():
         if fp:
             return struct.unpack('<d', cpu.mem_read(RESULT, 8))[0]
         return cpu.reg_read(UC_X86_REG_EAX)
+
+    return cpu, invoke
+
+
+def reference():
+    cpu, invoke = machine()
 
     def compare_case(integer, scale, *coords):
         cpu.mem_write(A, struct.pack('<3d', *coords[:3]))
