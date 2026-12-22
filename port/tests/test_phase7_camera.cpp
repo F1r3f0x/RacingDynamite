@@ -1186,7 +1186,8 @@ int main(int argc, char** argv) {
         }
         return 0;
     }
-    if (argc == 2 && std::string_view(argv[1]) == "--menu-frames") {
+    const bool fade_pages = argc == 2 && std::string_view(argv[1]) == "--fade-pages";
+    if (fade_pages || (argc == 2 && std::string_view(argv[1]) == "--menu-frames")) {
         headless::FixedStepClock clock(16);
         headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
         EngineContext ctx;
@@ -1246,12 +1247,17 @@ int main(int argc, char** argv) {
             menu.binding_key = variant == 3;
             menu.championship_enabled = variant != 4;
             if (menu.editing_name) std::copy_n("ABZ", 4, menu.draft_name.data());
-            menu.idle_time = idle;
+            menu.idle_time = fade_pages ? 0 : idle;
+            if (fade_pages) {
+                ctx.intro.elapsed = idle;
+                ctx.intro.started = true;
+            }
             clock.advance();
             check(game.tick() && menu.active_page == page);
             auto image = menu.export_settings();
             std::cout.write(reinterpret_cast<const char*>(image.data()), image.size());
-            std::cout.write(reinterpret_cast<const char*>(&menu.idle_time), sizeof(menu.idle_time));
+            const auto timer = fade_pages ? ctx.intro.elapsed : menu.idle_time;
+            std::cout.write(reinterpret_cast<const char*>(&timer), sizeof(timer));
             std::cout.write(reinterpret_cast<const char*>(ctx.primary_surface.pixels.data()), 64000);
             if (page != 24) {
                 auto background = ctx.menu_graphics.backdrop->pixels();
@@ -1291,8 +1297,9 @@ int main(int argc, char** argv) {
     if (argc == 2 && std::string_view(argv[1]) == "--menu-bounds") {
         int page, now;
         double timer;
-        while (std::cin >> page >> timer >> now) {
-            auto [l, t, r, b] = rd_menu_bounds(page, 0, timer, now);
+        double intro;
+        while (std::cin >> page >> timer >> now >> intro) {
+            auto [l, t, r, b] = rd_menu_bounds(page, 0, timer, now, intro);
             std::cout << l << ' ' << t << ' ' << r << ' ' << b << '\n';
         }
         return 0;
@@ -1340,14 +1347,15 @@ int main(int argc, char** argv) {
         double intro, frame, idle, delta;
         int page;
         while (std::cin >> intro >> frame >> idle >> delta >> page) {
-            int decodes = 0, redraw = 0;
+            int decodes = 0, redraw = 0, releases = 0;
             for (int i = 0; i <= int(delta); ++i) {
                 int flags = rd_menu_step(&intro, &frame, &idle, i == int(delta) ? delta-i : 1., page);
                 decodes += !!(flags & RD_MENU_DECODE);
                 redraw |= !!(flags & RD_MENU_REDRAW);
+                releases += !!(flags & RD_MENU_RELEASE_CONTROLS);
             }
             std::cout << std::setprecision(17) << intro << ' ' << frame << ' ' << idle << ' '
-                      << decodes << ' ' << redraw;
+                      << decodes << ' ' << redraw << ' ' << releases;
             const auto fade = rd_menu_fade(intro, 1);
             std::cout << ' ' << fade.from << ' ' << fade.to << ' ' << fade.factor
                       << ' ' << fade.start << ' ' << fade.sample << ' ' << fade.volume << ' ' << fade.rate << '\n';
@@ -1402,11 +1410,12 @@ int main(int argc, char** argv) {
             if (step == 99) check(m.idle_time < 1080);
         }
         check(m.idle_time > 1080 && m.idle_time < 1091);
-        check(rd_menu_bounds(23, 0, m.idle_time, 499).bottom == 199);
-        check(rd_menu_bounds(23, 0, m.idle_time, 500).bottom == 191);
+        check(rd_menu_bounds(23, 0, m.idle_time, 499, 0).bottom == 199);
+        check(rd_menu_bounds(23, 0, m.idle_time, 500, 0).bottom == 191);
         return 0;
     }
-    if (argc == 3 && (std::string_view(argv[1]) == "--intro-return" ||
+    const bool navigation = argc == 3 && std::string_view(argv[1]) == "--intro-route";
+    if (argc == 3 && (navigation || std::string_view(argv[1]) == "--intro-return" ||
                       std::string_view(argv[1]) == "--intro-skip" ||
                       std::string_view(argv[1]) == "--intro-step" ||
                       std::string_view(argv[1]) == "--intro-palettes")) {
@@ -1426,13 +1435,22 @@ int main(int argc, char** argv) {
         source.push_key({28, true});
         check(game.tick() && ctx.intro.elapsed > 0);
         source.push_key({28, false});
-        const bool skip = std::string_view(argv[1]) == "--intro-skip";
+        const bool skip = navigation || std::string_view(argv[1]) == "--intro-skip";
+        std::array<u8, 128> events{};
+        if (navigation) {
+            int at, scan;
+            while (std::cin >> at >> scan) events.at(at) = u8(scan);
+        }
         const bool frames = skip || std::string_view(argv[1]) == "--intro-return";
         int tick = 0;
         while (ctx.intro.elapsed) {
             ++tick;
             if (skip && tick == 7) source.push_key({30, true});
             if (skip && tick == 8) source.push_key({30, false});
+            if (navigation) {
+                if (events.at(tick-1)) source.push_key({events[tick-1], false});
+                if (events.at(tick)) source.push_key({events[tick], true});
+            }
             const bool was_started = ctx.intro.started;
             clock.advance();
             check(game.tick());
@@ -1443,8 +1461,10 @@ int main(int argc, char** argv) {
                     check(!g.backdrop);
                     continue;
                 }
-                check(g.backdrop && ctx.menu.active_page == 23);
+                check(g.backdrop && (navigation || ctx.menu.active_page == 23));
                 gfx::MenuBackdropTrace::word(tick);
+                gfx::MenuBackdropTrace::word(ctx.menu.active_page);
+                gfx::MenuBackdropTrace::word(ctx.menu.selected_item);
                 const double info[] = {ctx.intro.elapsed, gfx::MenuBackdropTrace::phase(*g.backdrop)};
                 std::cout.write(reinterpret_cast<const char*>(info), sizeof(info));
                 gfx::MenuBackdropTrace::bytes(ctx.menu.export_settings());

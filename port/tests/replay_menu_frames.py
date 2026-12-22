@@ -69,13 +69,12 @@ def reference(cars=None, script=None):
 
     if cars:
         cars.install(cpu, sprite, write)
+    # The previous language screen left the sprite target and lookup
+    # configured. During playback the background routine returns early.
+    run(cpu, 0x456cc0, FRAME, 320, 320, 200, 8)
+    write(0x63f2d8, SHADE)
     if script:
         from unicorn import UC_HOOK_CODE
-
-        # The previous language screen left the sprite target and lookup
-        # configured. During playback the background routine returns early.
-        run(cpu, 0x456cc0, FRAME, 320, 320, 200, 8)
-        write(0x63f2d8, SHADE)
 
         def advance(cpu, *_):
             cpu.mem_write(BG, script())
@@ -124,8 +123,8 @@ def reference(cars=None, script=None):
             write(0x4be728, 1)
         if page in (16, 17):
             cars.prepare(addr, struct.unpack_from("<i", profile, 64 + 4*(17-page))[0], variant)
+        cpu.mem_write(0x4be850, struct.pack('<d', intro))
         if script:
-            cpu.mem_write(0x4be850, struct.pack('<d', intro))
             cpu.mem_write(0x4beb40, struct.pack('<d', delta))
         cpu.mem_write(BG, background)
         run(cpu, 0x409fb0)

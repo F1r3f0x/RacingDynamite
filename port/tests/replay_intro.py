@@ -111,6 +111,14 @@ def main(folder):
                        '--hold', '208', '151', '152')
     assert fade[150]['menu']['selection'] == 0 and fade[151]['menu']['selection'] == 1
     assert fade[-1]['menu']['selection'] == 1 and 'intro' not in fade[-1]
+    # Navigate to a car and then a track while the fade is still active.
+    route = [(9, 28, 18, 0), (13, 208, 18, 1), (17, 28, 17, 0), (24, 28, 15, 0),
+             (31, 208, 15, 1), (40, 1, 17, 0), (60, 1, 18, 1), (68, 1, 23, 0)]
+    args = [arg for tick, key, _, _ in route for arg in ('--hold', str(key), str(tick), str(tick+1))]
+    driving, _ = playback(folder, 'driving', '--ticks', '115', '--hold', '30', '7', '8', *args)
+    for tick, _, page, selected in route:
+        row = driving[tick]
+        assert 'intro' in row and (row['menu']['page'], row['menu']['selection']) == (page, selected)
     short, interrupted = playback(folder, 'skip', '--ticks', '350',
                                   '--hold', '28', '150', '154', '--hold', '28', '300', '302',
                                   '--hold', '28', '325', '327')

@@ -38,8 +38,9 @@ bool Engine::update_intro(double delta, double control_delta) {
     white.fill({255, 255, 255});
     for (int i = 0; i <= int(delta); ++i) {
         const double step = i == int(delta) ? delta - i : 1.;
-        if (rd_menu_step(&t, &v.accumulator, &ctx_.menu.idle_time, step, ctx_.menu.active_page)
-            & RD_MENU_DECODE) {
+        const int flags = rd_menu_step(&t, &v.accumulator, &ctx_.menu.idle_time, step, ctx_.menu.active_page);
+        if (flags & RD_MENU_RELEASE_CONTROLS) rd_set_view_distance(&ctx_.menu.control_delay, 0);
+        if (flags & RD_MENU_DECODE) {
             rd_menu_update_audio(&menu_io_);
             int more = v.decoder.decode_next_frame(screen.pixels);
             if (more < 0) return fail(clips[v.clip]);

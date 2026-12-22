@@ -495,10 +495,14 @@ def bounds(source):
     rects = rects.replace('    page = g_menuPageRuntime.saved_current_page;\n', '')
     rects = re.sub(r'\(uint32_t\)\(uintptr_t\)g_menuItemPointers\[(\d+)\]', lambda m: ids[m[1]], rects)
     rects = re.sub('goto frame_(shade_call|load_shade);', 'goto done;', rects)
-    return '''RdMenuBounds rd_menu_bounds(int page, int lang, double timer, int32_t g_nativeLastFrameTime) {
+    # Special rectangles bypass the normal widget fade check.
+    gate = source[source.index('    if (((high & 0x7fffffffu) | low) != 0 && !(g_menuTimer850.value', end):]
+    gate = gate[:gate.index('    resolution =')].replace('((high & 0x7fffffffu) | low) != 0', 'intro != 0')
+    gate = gate.replace('g_menuTimer850.value', 'intro').replace('goto frame_shade_done;', 'return (RdMenuBounds){0};')
+    return '''RdMenuBounds rd_menu_bounds(int page, int lang, double timer, int32_t g_nativeLastFrameTime, double intro) {
     int left, top, right, bottom, remainder;
     const WidgetPage *data = &pages[lang][page];
-''' + rects + '''
+''' + rects + gate + '''
     if (!data->count) return (RdMenuBounds){0};
     left = 0;
     top = 100 + data->rows[0].visuals->y - 4;
@@ -548,6 +552,8 @@ def credits(source):
         return indent(dedent(block.rstrip()), '        ')
 
     intro = timer_block('double t = g_menuTimer850.value +', 'Menu_UpdateAudio();')
+    release = timer_block('if (!Menu_LeOrUnord(g_menuTimer850.value, c[4]))', '\n\n')
+    release = release.replace('Gfx_SetViewDistance(0);', 'flags |= RD_MENU_RELEASE_CONTROLS;')
     opening = timer_block('double t = g_menuTimer5a8.value +', '\n            }')
     wave = timer_block('double w = g_menuTimer5a8.value *', 'Menu_DrawTransitionWave(w);')
     # At 0x40304f x87 compares the sum before rounding it into the timer.
@@ -594,6 +600,7 @@ int rd_menu_step(double *intro, double *frame, double *idle, double step, int pa
                 flags |= RD_MENU_DECODE;
             }
         }
+''' + release + '''
         if (*intro >= c[5]) {
             *intro = 0;
             *idle = c[6];

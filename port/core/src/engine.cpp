@@ -610,8 +610,7 @@ bool Engine::tick() {
             menu.tick_lobby(*ctx_.services.network);
         if (!menu.exit_requested && !ctx_.game.race_load_stage) {
             // Menu_DrawPageFrame writes a Right edge for the next control poll.
-            if (!ctx_.intro.elapsed && rd_menu_track_limit(ctx_.cd.track_count, menu.values[11][2],
-                                                           &menu.cd_track_limit))
+            if (rd_menu_track_limit(ctx_.cd.track_count, menu.values[11][2], &menu.cd_track_limit))
                 menu.pending_track_right = true;
             rd_menu_poll_audio(&menu_io_);
             if (ctx_.services.vfs) {

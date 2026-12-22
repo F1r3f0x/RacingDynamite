@@ -28,7 +28,7 @@ def cases():
         for n in range(271):
             yield start + n / 9.375, 0., 0., 0., 23
     for dt in (0., .01, .576, 1., 1.188, 3.6, 10.8):
-        for movie in (.01, 28., 28.8, 57., 1249., 1277., 1278., 1306.8, 1334., 1335., 1335.59):
+        for movie in (.01, 28., 28.8, 57., 1249., 1277., 1278., 1306.8, 1312.56, 1312.5600000000002, 1334., 1335., 1335.59):
             for accumulator in (0., 2.15):
                 yield movie, accumulator, 0., dt, 23
         for page in (14, 23, 24):
@@ -52,15 +52,19 @@ def bounds(binary):
 
     rows, expected = [], []
     for page in range(25):
-        for timer, now in ((1080., 499), (1080.01, 499), (1080.01, 500), (1248., 809)):
+        for timer, now, intro in ((1080., 499, 0.), (1080.01, 499, 0.), (1080.01, 500, 0.),
+                                  (1248., 809, 0.), (1080., 499, 1278.), (1080., 499, 1306.79),
+                                  (1080., 499, 1306.8)):
+            cpu.mem_write(0x4be850, struct.pack('<d', intro))
             for offset in (0x358, 0x2d0):
                 cpu.mem_write(STATE+offset, words(ROOTS[0] - (24-page)*24))
             cpu.mem_write(0x4be58c, words(0))
             cpu.mem_write(0x4be598, struct.pack('<d', timer))
             cpu.mem_write(0x49373c, words(now))
-            rows.append(f'{page} {timer} {now}')
-            if timer == 1080 and page in (16, 17, 19, 24):
-                # No visual, so the original returns without a shade call.
+            rows.append(f'{page} {timer} {now} {intro}')
+            if timer == 1080 and (page in (16, 17, 19, 24) or
+                                  (0 < intro < 1306.8 and page not in (*range(7), 14, 21))):
+                # Ordinary widgets wait for the fade threshold. Some pages have no visual.
                 hook = cpu.hook_add(UC_HOOK_CODE, unexpected_shade, begin=0x446240, end=0x446240)
                 run(cpu, 0x409fb0)
                 cpu.hook_del(hook)
@@ -135,7 +139,8 @@ def main():
         assert not sounds or (len(sounds) == 2 and sounds[0] == sounds[1] and sounds[0][0] == 0)
         audio = [1, *sounds[0][1:]] if sounds else [0] * 4
         expected.append([*clocks, sum(e[0] == 'cdp_dec' for e in obs['accesses']),
-                         obs['final']['flags'][1], *(fades or [(0, 0, 0)])[0], *audio])
+                         obs['final']['flags'][1], sum(e[0] == 'view_dist' for e in obs['accesses']),
+                         *(fades or [(0, 0, 0)])[0], *audio])
         rows.append(f'{movie} {accumulator} {idle} {dt} {page}')
     binary = sys.argv[1] if len(sys.argv) > 1 else ROOT / 'port/build-san/rd_camera_tests'
     return_path(oracle, vm, binary)

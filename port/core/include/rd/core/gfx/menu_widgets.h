@@ -48,14 +48,14 @@ const char *rd_menu_message(int language, int index);
 enum { RD_FADE_NONE, RD_FADE_BLACK, RD_FADE_WHITE, RD_FADE_MOVIE, RD_FADE_MENU };
 typedef struct { int from, to, factor, start, sample, volume, rate; } RdMenuFade;
 RdMenuFade rd_menu_fade(double elapsed, int pending);
-enum { RD_MENU_DECODE = 1, RD_MENU_REDRAW = 2 };
+enum { RD_MENU_DECODE = 1, RD_MENU_REDRAW = 2, RD_MENU_RELEASE_CONTROLS = 4 };
 int rd_menu_step(double *intro, double *frame, double *idle, double step, int page);
 double rd_menu_idle(double timer, double delta, int page);
 double rd_menu_opening_step(double timer, double delta);
 double rd_menu_opening_progress(double timer);
 int rd_menu_credits(RdCredits *out, double timer, int language);
 typedef struct { int left, top, right, bottom; } RdMenuBounds;
-RdMenuBounds rd_menu_bounds(int page, int lang, double timer, int32_t now);
+RdMenuBounds rd_menu_bounds(int page, int lang, double timer, int32_t now, double intro);
 void rd_menu_actions(uint8_t keys[256], int page, int editing, const uint8_t bindings[8]);
 /* -1 conflict, 0 reserved, 1 assigned */
 int rd_menu_bind(uint8_t own[8], const uint8_t other[8], int value, uint8_t scan);

@@ -284,6 +284,20 @@ void menu_track_change() {
     keys.push_key({205, true});
     tick();
     CHECK(menu.values[11][2] == -1 && !menu.pending_track_right);
+    // The frame callback still limits the track during the return fade.
+    // Input remains delayed through 1312.56. The next tick releases the
+    // queued Right even with several control steps left on the counter.
+    ctx.intro.started = true;
+    ctx.intro.elapsed = 1311.5;
+    menu.control_delay = 400;
+    menu.values[11][2] = 9;
+    ctx.cd.track_count = 4;
+    keys.push_key({205, false});
+    tick();
+    CHECK(menu.cd_track_limit == 4 && menu.pending_track_right && menu.control_delay > 0);
+    tick();
+    CHECK(ctx.intro.elapsed > 1312.56 && !menu.control_delay);
+    CHECK(menu.values[11][2] == -1 && !menu.pending_track_right);
     engine.shutdown();
 }
 

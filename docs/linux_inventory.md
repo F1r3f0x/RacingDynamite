@@ -1802,13 +1802,13 @@ checks the silent dismissal after a skip.
 
 The [menu clock replay](../port/tests/replay_menu_clock.py) runs the
 Windows Menu_Tick with sampled deltas and stubbed device, decoder, palette
-and presentation calls. Across 1,406 ticks it compares all three timers,
-decode counts, redraw flags, palette pairs and blend factors. The simulation
+and presentation calls. Across 1,434 ticks it compares all three timers,
+decode counts, redraw flags, control releases, palette pairs and blend factors. The simulation
 step that ends the movie also advances the idle clock. Later steps in the
 same tick keep advancing it, including the final fractional step.
 
-The replay checks 100 shading decisions in Menu_DrawPageFrame across all
-25 page IDs. At exactly 1,080 units the credit layer uses the current
+The replay checks 175 shading decisions in Menu_DrawPageFrame across all
+25 page IDs, including both sides of the intro fade threshold. At exactly 1,080 units the credit layer uses the current
 page's shade rectangle, which can be empty. Only after 1,080 does the
 credit rectangle apply, with the prompt visible for the first 500 ms of
 each 809 ms interval. Linux still draws the local session selector on
@@ -2681,8 +2681,24 @@ playback and after a key skip. It invokes the Windows script renderer from
 the Windows page callback, comparing the script remainder, background
 and displayed image separately. The page replay takes the live elapsed
 time as input. The palette replay below checks the clock independently.
-Menu_Tick and both page routines remain partial. This comparison covers
-the return to the main menu and excludes switching pages during the fade.
+Another 100 frames cover live navigation through settings, records and
+quit confirmation after a skip. The intro replay also drives the car and
+track selectors with key presses during the fade.
+
+The [page replay](../port/tests/replay_fade_pages.py) checks 768 frames
+at four points during the fade across all six languages. It supplies the
+same backdrop to Windows and Linux and checks the complete image, including
+528 car poses, stationary and moving previews, the records layer, lobby
+rosters and confirmation rectangles. These rectangles can be shaded before
+the ordinary widget threshold. The Windows page corresponding to the local
+session selector has no visuals and is excluded from this image comparison.
+
+Menu_Tick clears the input delay on each step strictly after 1312.56.
+The [audio test](../port/tests/test_phase6_audio.cpp) checks that the
+track selector can queue Right during the fade and the next control poll
+consumes it after this release. Menu_Tick and both page routines remain
+partial. The tests supply device services and do not establish equivalence
+for arbitrary input sequences, page caching or network events.
 
 ## Color tables and intro fades
 

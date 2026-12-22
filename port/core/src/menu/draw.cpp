@@ -209,21 +209,8 @@ bool Engine::draw_menu(double delta) {
     renderer.set_render_lookup(g.shade.data());
     if (layers & RD_MENU_LOGO) dispatch(ctx_, rd_menu_sprite(g.logo, 75, 2));
     const int lang = m.values[24][0];
-    auto [left, top, right, bottom] = rd_menu_bounds(page, lang, m.idle_time, i32(ctx_.platform.last_frame_time_ms));
-    if (intro) {
-        rd_menu_update_audio(&menu_io_);
-        if (layers & RD_MENU_CORNERS) {
-            // Menu_DrawPageBackground clears the layer until the fade ends.
-            // Even a zero source index remaps some backdrop colors in MENU.TAB.
-            std::ranges::fill(g.panel_layer, 0);
-            if (bottom > top)
-                Race_ShadeBlit(g.panel_layer.data(), left, top, right, bottom, pixels.data(), left, top,
-                               g.shade.data(), 320, 320);
-            if (!draw_screen_corners(g.shade)) return false;
-        }
-        ctx_.world.load_error.clear();
-        return true;
-    }
+    auto [left, top, right, bottom] = rd_menu_bounds(
+        page, lang, m.idle_time, i32(ctx_.platform.last_frame_time_ms), intro);
     auto preview = [&](int slot) {
         const bool track = page == 15;
         const auto art = rd_menu_image(track, slot);
@@ -298,7 +285,7 @@ bool Engine::draw_menu(double delta) {
         if (m.selections[23] == 1 && !m.selections[20] &&
             !draw(-1, 192, 6, rd_menu_message(lang, 5 + 17 - page)))
             return false;
-    } else if (page == 19) {
+    } else if (!intro && page == 19) {
         if (!draw(65, 72, m.selected_item == 0, "HOST") || !draw(65, 91, m.selected_item == 1, "JOIN"))
             return false;
     } else if (page == 14) {
@@ -312,11 +299,12 @@ bool Engine::draw_menu(double delta) {
             draw(-1, 174, 1, rd_menu_message(lang, session.mode == 4 ? 11 : session.peers ? 10 : 12));
         else if (session.stage == 1 && session.mode == 4)
             draw(-1, 174, 1, rd_menu_message(lang, 12));
-    } else if (page >= 3 && page <= 6) {
+    } else if (!intro && page >= 3 && page <= 6) {
         const int first = page < 5 ? 30 : 40;
         for (int i = 0; i < (page < 5 ? 4 : 5); ++i)
             if (!draw(-1, 70 + i * 19, 3, rd_menu_message(lang, first + i))) return false;
-    } else {
+    } else if (!intro) {
+        // Menu_DrawPageBackground suppresses widgets while the movie fades.
         RdWidgetPage input{};
         input.fonts = ctx_.fonts.system_fonts.data();
         input.lookup = g.lookup.data();
@@ -348,7 +336,7 @@ bool Engine::draw_menu(double delta) {
         }
         if (page <= 2 && !draw(-1, 70, 3, rd_menu_message(lang, 47 + page))) return false;
     }
-    if (!idle && m.motion.conflict) {
+    if (!intro && !idle && m.motion.conflict) {
         // The conflict replaces the whole bindings page until its timer clears.
         captions.clear();
         panels.clear();
@@ -362,7 +350,8 @@ bool Engine::draw_menu(double delta) {
         Race_ShadeBlit(g.panel_layer.data(), left, top, right, bottom, pixels.data(), left, top,
                        g.shade.data(), 320, 320);
     g.lobby_layer = lobby;
-    if (!captions.empty()) {
+    // Even a zero source index remaps some backdrop colors in MENU.TAB.
+    if (!captions.empty() || (intro && bottom > top)) {
         auto& layer = g.panel_layer;
         std::ranges::fill(layer, 0);
         if (!gfx::draw_menu_panels(layer, 320, g.panel_tiles, panels) ||
