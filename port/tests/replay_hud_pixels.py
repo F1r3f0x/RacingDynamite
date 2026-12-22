@@ -101,7 +101,7 @@ def reference(pe, style, mode, layout, width, height, views):
 
     cpu.mem_write(0x4695c0, b'\xc3')
     cpu.hook_add(UC_HOOK_CODE, formatter, begin=0x4695c0, end=0x4695c0)
-    # No sound output or queued messages in this fixture.
+    # Silence countdown sound while retaining notification draws.
     cpu.mem_write(0x43e710, b'\xc3')
     for addr, val in ((0x54f9d4, layout), (0x55306c, len(views)-1), (0x6192f0, 2),
                       (0x553770, text), (0x527f6c, 1), (0x552fc0, mode), (0x63c5bc, 0x930000),
@@ -125,15 +125,20 @@ def reference(pe, style, mode, layout, width, height, views):
 
     cpu.hook_add(UC_HOOK_CODE, capture, begin=0x441250, end=0x441250)
 
-    def render(player, laps, gear, flash, rpm, angle, speed, charge, countdown, sign, scene):
+    def render(player, laps, gear, flash, rpm, angle, speed, charge, countdown, sign,
+               shake, paused, network, seed, level, active, scene):
         racer = RACERS+player*0x484c
         write(racer+0x5f8, 0)
         write(ROAD+1024+8, sign)
         write(racer+0x374, laps)
         write(racer+0x39c, 2)
         write(racer+0x27c, gear)
-        write(racer+0x540, flash)
-        cpu.mem_write(racer+0x280, struct.pack('<3d', gear*4, rpm, angle))
+        write(racer+0x53c, active, flash)
+        write(0x494990, paused)
+        write(0x552f10, network)
+        write(0x4bb08c, seed)
+        cpu.mem_write(CONFIGS+200*player+0x38, struct.pack('<d', shake))
+        cpu.mem_write(racer+0x280, struct.pack('<3d', level, rpm, angle))
         cpu.mem_write(racer+0x3a4, struct.pack('<6d', 51.25, 11.5, 0., 13.25, 14.5, 12.))
         cpu.mem_write(racer+0x534, struct.pack('<d', charge))
         cpu.mem_write(CAMS+464*player+0x98, struct.pack('<d', speed))
@@ -142,7 +147,8 @@ def reference(pe, style, mode, layout, width, height, views):
         run(cpu, 0x43ef30, player, 0)
         pixels = bytes(cpu.mem_read(FRAME, width*height))
         assert len(before_messages) == 1 and before_messages.pop() != pixels, (mode, views, player)
-        return pixels
+        state = cpu.mem_read(0x4bb08c, 4) + cpu.mem_read(racer+0x540, 4) + cpu.mem_read(racer+0x280, 8)
+        return state, pixels
 
     return render
 
@@ -161,14 +167,28 @@ def main(binary):
                 for player in range(1+split) for i, timer in enumerate((-1, -1, -1, -1, 75, 120, 170))]
         rows.extend((player, 2, 1, 1, 90, 115, 47, 33, -1, sign)
                     for player in range(1+split) for sign in (1, 8, 16))
+        rows = [(*row, 0, 0, 2, 1, row[2]*4, 0) for row in rows]
+        # Check the 270-degree stop and a speed truncation boundary together.
+        rows.extend((player, 2, 2, 6, 120, 254, 3/3.6, 100, 120, 8, 25, 0, 2, 1, 7.75, 0)
+                    for player in range(1+split))
+        # Shake shifts the dial independently. Include both signs, locked
+        # pause, network play, and gear changes through the clamp points.
+        for player in range(1+split):
+            for i, shake in enumerate((.01, 24.99, 25., 127.5, 500., 500., 127.5, 25., -0.)):
+                rows.append((player, 2, i%3, i%2, 85, 115, 47, (0, 19.99, 20, 99.99, 100)[i%5],
+                             -1, 8, shake, (0, 0, 0, 0, 0, 1, 1, 2, 0)[i], 2 if i != 6 else 3,
+                             (1, 30000, 841, 123456)[i%4], (7.5, 3.75, 1.5)[i%3], i%2))
         data = f'{mode} {size} {split}\n'+''.join(' '.join(map(str, row))+'\n' for row in rows)
         raw = subprocess.check_output([binary, '--hud-pixels'], input=data.encode())
         step = width*height
         track, raw = raw[:step], raw[step:]
-        assert len(raw) == len(rows)*step and any(track)
+        stride = step+16
+        assert len(raw) == len(rows)*stride and any(track)
         for i, row in enumerate(rows):
-            expected = render(*row, track)
-            actual = raw[i*step:(i+1)*step]
+            state, expected = render(*row, track)
+            start = i*stride
+            assert raw[start:start+16] == state, (mode, size, split, row, state.hex(), raw[start:start+16].hex())
+            actual = raw[start+16:start+stride]
             if actual != expected:
                 diff = [(j%width, j//width, a, b) for j,(a,b) in enumerate(zip(actual,expected)) if a != b]
                 raise AssertionError((mode, size, split, row, len(diff), diff[:6], diff[-4:]))

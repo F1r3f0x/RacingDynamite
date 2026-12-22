@@ -1049,14 +1049,13 @@ int main(int argc, char** argv) {
             r.lap_elapsed = 11.5;
             r.splits = {13.25, 14.5, 12.};
             r.gear = gear;
-            r.gear_frame = gear * 4;
+            check(bool(std::cin >> w.cameras[player].height_offset >> ctx.platform.race_paused
+                                >> w.settings.multiplayer_mode >> w.ai_random >> r.gear_frame >> r.turbo_active));
             r.turbo_flash = flash;
-            r.turbo_active = 0;
             r.turbo_charge = charge;
             r.rpm = rpm;
             r.needle_angle = angle;
             w.physics[player].speed = speed;
-            w.cameras[player].height_offset = 0;
             r.road_section_index = r.previous_section = 1;
             r.sign_flash = r.wrong_way_timer = 0;
             const auto segment = w.track.sequence.at(1).forward.placement;
@@ -1068,6 +1067,9 @@ int main(int argc, char** argv) {
             }
             gfx::LisaRasterContext frame{pixels, t.viewports[player], t.table, t.shade, t.panel_lookup, t.transparency};
             check(game.draw_hud(player, frame));
+            gfx::MenuBackdropTrace::word(w.ai_random);
+            gfx::MenuBackdropTrace::word(r.turbo_flash);
+            std::cout.write(reinterpret_cast<const char*>(&r.gear_frame), sizeof(r.gear_frame));
             std::cout.write(reinterpret_cast<const char*>(pixels.data()), pixels.size());
         }
         check(std::cin.eof() && std::cout.good());
@@ -2295,7 +2297,7 @@ int main(int argc, char** argv) {
         int paused, network;
         while (std::cin >> car.gear >> car.gear_frame >> car.turbo_active >> car.turbo_charge >>
                car.turbo_flash >> delta >> countdown >> elapsed >> paused >> network) {
-            car.update_panels(delta, countdown, elapsed, paused && network == 2);
+            car.update_panels(delta, countdown, elapsed, paused, network);
             std::cout << std::setprecision(17) << car.gear_frame << ' ' << car.turbo_flash << ' '
                       << car.turbo_icon << ' ' << car.start_panel << '\n';
         }

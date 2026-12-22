@@ -15,10 +15,10 @@ def main():
     vm = hud.engine(None)
     inputs, expected = [], []
     rng = random.Random(71)
-    for i in range(720):
+    for i in range(816):
         gear = rng.randrange(3)
         level = rng.random() * 8
-        mode = rng.randrange(3)
+        mode = rng.randrange(3) if i < 720 else -1
         energy = rng.choice([0., 19.99, 20., 72., 99.99, 100., 100.2])
         flash = rng.randrange(15)
         dt = rng.choice([1., 1.152, 3., 10.8])
@@ -31,7 +31,7 @@ def main():
         result = hud.observe(vm, True, pwr_tgt=gear, pwr_lvl=level, warn_state=mode, power=energy,
                              paused=paused, net=network, warn_timer=flash, dt=dt, timer_p2=start, elapsed=elapsed)
         draws = [e[1] for e in result['accesses'] if e[0] == 'draw']
-        icon, = [h - 1015 for h in draws if h in (1015, 1016)]
+        icon = next((h - 1015 for h in draws if h in (1015, 1016)), -1)
         panel = next((h - 1029 for h in draws if 1029 <= h <= 1032), -1)
         frame, = [h - 1005 for h in draws if 1005 <= h <= 1013]
         expected.append((result['final']['pwr_lvl'], result['final']['warn_timer'], icon, panel, frame))

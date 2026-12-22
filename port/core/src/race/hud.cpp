@@ -2,7 +2,6 @@
 #include <rd/core/gfx/menu_records.h>
 #include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <rd/core/engine.hpp>
 #include <rd/core/foundation/random.hpp>
 #include <rd/core/math/scalar_math.hpp>
@@ -80,23 +79,13 @@ void RaceWorldState::update_sign(std::size_t index) {
     r.sign_tile = settings.difficulty_tier == 3 ? mirrored[tile] : tile;
 }
 
-void RacerState::update_panels(f64 delta, f64 countdown, f64 elapsed, bool freeze_flash) {
-    const double target = gear * 4;
-    gear_frame = std::clamp(target, gear_frame - delta * .5, gear_frame + delta * .5);
-    if (turbo_active || turbo_charge < 20) {
-        if (!freeze_flash && ++turbo_flash > 1) turbo_flash = 0;
-        turbo_icon = turbo_flash;
-    } else if (turbo_charge >= 100) {
-        if (!freeze_flash && ++turbo_flash > 14) turbo_flash = 0;
-        turbo_icon = turbo_flash < 7;
-    } else {
-        turbo_icon = 0;
-    }
-    start_panel = -1;
-    if (countdown >= 50 && countdown < 200)
-        start_panel = int(countdown / 50) - 1;
-    else if (countdown == -1 && elapsed < 250)
-        start_panel = 3;
+void RacerState::update_panels(f64 delta, f64 countdown, f64 elapsed, i32 paused, i32 network) {
+    const auto panels = rd_hud_panels(gear, gear_frame, turbo_active, turbo_charge, turbo_flash,
+                                      delta, countdown, elapsed, paused, network);
+    gear_frame = panels.level;
+    turbo_flash = panels.flash;
+    turbo_icon = panels.icon;
+    start_panel = panels.start;
 }
 
 namespace {
@@ -185,7 +174,7 @@ std::string RacerState::clock_text(f64 seconds) {
 
 std::string RacerState::speed_text(f64 speed) {
     char text[16];
-    std::snprintf(text, sizeof(text), "%03d", int(std::abs(static_cast<long double>(speed) * 3.6)));
+    rd_hud_speed(text, speed);
     return text;
 }
 
@@ -261,19 +250,19 @@ bool Engine::draw_hud(std::size_t index, const gfx::LisaRasterContext& frame) {
         return false;
 
     r.update_panels(w.timing.delta, w.timing.countdown, w.timing.elapsed,
-                    ctx_.platform.race_paused && w.settings.multiplayer_mode == 2);
+                    ctx_.platform.race_paused, w.settings.multiplayer_mode);
     w.raster.draw_gear(pixels, clip, bounds, r);
-    constexpr double divisors[] = {4.2, 2.1, 1.0};
-    const int base = bottom + coords[18];
-    const int top = int(base - r.turbo_charge / divisors[w.raster.layout]);
-    auto point = [&](int dx, int y) { return gfx::LisaVertex{(right + dx) * 256, y * 256, 0}; };
+    uint32_t packets[24];
+    rd_hud_bar(packets, coords, t.layout, right, bottom, r.turbo_charge);
     std::array<gfx::LisaRasterCommand, 2> bar{};
-    for (auto& cmd : bar) {
-        cmd.opcode = 15;
-        cmd.payload = 215;
+    for (std::size_t i = 0; i < bar.size(); ++i) {
+        const auto* packet = packets + 12 * i;
+        auto& cmd = bar[i];
+        cmd.opcode = packet[0];
+        cmd.payload = packet[10];
+        for (int j = 0; j < 3; ++j)
+            cmd.vertices[j] = {i32(packet[1 + 3*j]), i32(packet[2 + 3*j]), 0};
     }
-    bar[0].vertices = {point(coords[17], base), point(coords[17], top), point(coords[19], base)};
-    bar[1].vertices = {point(coords[19], base), point(coords[17], top), point(coords[19], top)};
     if (!ctx_.lisa.execute_raster_commands(instruments, bar)) return false;
     w.update_sign(index);
     w.raster.draw_panels(pixels, clip, bounds, r);

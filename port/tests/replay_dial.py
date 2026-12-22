@@ -20,6 +20,7 @@ def main():
 
     def compact(address, data):
         if address == HUD:
+            vm.uc.reg_write(UC_X86_REG_FPCW, 0x27f)
             data = struct.pack('<16i', 24, 4, -27, -13, -37, -41, -32, -27,
                                -19, -24, -16, 1, 12, -12, -70, -12)
         write(address, data)
@@ -35,6 +36,8 @@ def main():
     for i in range(300):
         rpm, angle = rng.random()*140, rng.random()*270
         speed = rng.choice([0, -25, 60, 30.5, rng.uniform(-80, 80)])
+        if i < 32:
+            speed = (i-16) / 3.6
         seconds = rng.choice([0, .29, 59.99, 60, 120, 179.125, 6000, rng.random()*600])
         inputs.append(f'{rpm} {angle} {speed} {seconds}')
         result = speedometer.observe(vm, True, raw_speed=rpm, cur_angle=angle, cam_speed=speed)

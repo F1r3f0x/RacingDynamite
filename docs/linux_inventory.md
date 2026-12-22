@@ -668,18 +668,25 @@ sequences against Windows. During countdown the total and first lap rows
 show dashes. Later rows still show available splits. The replay substitutes
 whole seconds for the Windows time formatter. The [dial replay](../port/tests/replay_dial.py)
 checks conversion separately. Layout verification covers normal settings.
-The [instrument replay](../port/tests/replay_hud_pixels.py) compares all
-pixels after Windows and Linux draw the instruments in those 24 layouts.
-It checks 252 patterned backgrounds covering every palette index and 108
-road sign cases over moving Canada race scenes. Both renderers start from
-the same Linux scene, so this checks composition only. The sprite pixels,
-needle and power bar use the track's PAN table, including source index zero.
-Together with the [motion replay](../port/tests/replay_hud_motion.py) and
-dial tests this covers the speedometer's placement, smoothing, needle,
-digits and palette handling. The [panel replay](../port/tests/replay_panels.py)
-checks 720 updates including the warning timer freeze in paused mode 2.
-Asset allocation and the full HUD draw remain partial. The comparison
-supplies Windows sprite descriptors and skips sound and notification calls.
+The HUD uses the reconstructed C for camera shake, needle geometry and
+speed digits, gear movement, turbo warnings, power bar packets and countdown
+panel selection. The instrument replay compares 720 complete overlays across
+24 layouts, including patterned backgrounds and rendered Canada race scenes.
+It checks camera shake for each player, pause and network flags, the 270°
+needle stop, and the final random seed, gear level and warning timer. Both
+renderers receive the same background and Windows sprite descriptors. The
+test checks composition, including the PAN table lookup and visible
+notifications. It silences countdown sound. [Instrument replay](../port/tests/replay_hud_pixels.py)
+
+The motion replay checks 336 instrument position and random seed cases at the
+game's 53-bit startup precision. The dial replay also checks that precision
+for geometry and speed readouts, with separate coverage for the clock
+formatter. The panel replay checks 816 updates, including the warning timer
+freeze in paused mode 2 and negative warning states. Asset allocation, live
+wreck sequences and the full HUD draw remain partial.
+[Motion replay](../port/tests/replay_hud_motion.py)
+[Dial replay](../port/tests/replay_dial.py)
+[Panel replay](../port/tests/replay_panels.py)
 
 ### Race results at native resolution
 
@@ -1242,7 +1249,7 @@ below separate from whole-function credit.
 | 7 | Track smoke, spurs and drops | Partial | race/particles.cpp | environment compares 1,296 source cases with Windows, including 336 emitted packets. Compare on-track visibility and animation |
 | 7 | Menu sound | Partial | engine.cpp | sound and intro check selection, movement, rejection and silent language input. Compare timing against original output |
 | 7 | Skid and tire smoke switches | Partial | race/particles.cpp | skids checks 164 paired-axle cases. skid_audio checks 336 voice decisions. Compare live trajectories and rendered marks |
-| 7 | Wreck vibration and instrument clipping | Partial | race/hud.cpp, port/hud_motion.py | hud_motion compares 336 Windows anchor and seed combinations including independent dial motion, signed zero and pause. dial checks geometry and clocks. test_phase7_camera.cpp checks the four clip corners. Compare complete wreck frames in split-screen. |
+| 7 | Wreck vibration and instrument clipping | Partial | race/hud.cpp, port/hud_motion.py | hud_motion compares 336 Windows anchor and seed combinations including independent dial motion, signed zero and pause. hud_pixels compares complete instrument overlays during seeded single-player and split-screen shake with pause and network flags. Compare live wreck sequences and full scene composition. |
 | 7 | Pursue progress bar and elimination flashes | Partial | race/camera.cpp, hud.cpp, particles.cpp, timing.cpp | progress compares 234 rendered strips using Windows sprite descriptors, draw calls and timer steps. It covers both player slots, all 25 sprites and three resolution modes. elimination checks trail emissions and a Canada race. Compare complete HUD frames during wrecks and finishes. |
 | 7 | Pause and retry controls | Partial | race/pause.cpp | race_joystick compares Windows polls and checks a live retry, including the debit during the fade. Compare physical controllers and split-screen results timing. |
 | 7 | Localized pause, HUD and results | Partial | race/pause.cpp, hud.cpp, results.cpp | pause_pixels verifies pause and both prompts on a seeded background. Compare full HUD and results text, palettes and live timing. |
@@ -1458,7 +1465,7 @@ longer messages and invalid targets. The replay checks all 600 slot bytes
 after each tick, including expiry and reuse. An asymmetric 641-pixel-wide
 fixture checks that targeted messages use actual player bounds and the
 first player's bottom edge. The renderer clips each message to the active
-view. All 360 instrument frames include three messages and require visible
+view. All 720 instrument frames include three messages and require visible
 pixel changes during the original notification call. They cover the mini
 and small fonts with A and B glyphs over patterned and race backgrounds.
 The [sign replay](../port/tests/replay_signs.py) compares 360 direction
