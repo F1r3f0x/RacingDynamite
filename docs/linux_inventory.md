@@ -1314,7 +1314,7 @@ below separate from whole-function credit.
 | 7 | Movie decoding and menu scene playback | Partial | menu/intro.cpp, menu/backdrop.cpp | cdp, intro, backdrop, menu_clock, intro_palettes. Compare device output timing and file-load duration |
 | 7 | Enter, C, Enter changes either default name to PLC and Escape cancels | Verified | menu/controls.cpp | menu compares both names to the original input routine |
 | 7 | Key editor and device selection | Partial | menu/controls.cpp | menu compares reserved keys and cross-player conflicts. Verify labels and physical calibration |
-| 7 | Course locks and car availability | Partial | menu/settings.cpp, menu/controls.cpp | widgets, pages, models, race_start, awards, split_awards. All seven titles remain visible. Locked rows use font 4 and navigation skips them. Injected finishes cover tier changes and settings reload. sdl_courses checks the last accessible single race after six native launches |
+| 7 | Course locks and car availability | Partial | menu/settings.cpp, menu/controls.cpp | widgets, pages, models, race_start, awards, split_awards. All seven titles remain visible. Locked rows use font 4 and navigation skips them. sdl_courses checks each seeded tier. A completed novice cup now checks the first earned unlock through a native profile reload. |
 | 7 | Restore defaults and clear ghost | Callbacks verified | menu/controls.cpp | Yes and No return to Settings. profile_reset checks both prompts through SDL. |
 | 7 | Display hotkeys during race and pause | Partial | race/pause.cpp, race/camera.cpp | display_keys compares 6,912 Windows cases, including the finish timer and held keys. sdl --display-keys checks live dimensions and saved preferences. display_keys compares 146 resolution palettes and paused solo and split hotkeys. Compare device timing. |
 | 7 | Resolution and viewport size | Partial | race/camera.cpp | video_modes checks all 24 HUD choices, dimensions and viewport edges at live Windows precision, plus 48 section visibility cases and 48 pixel comparisons of the sky strip, orbit fills and split divider. vehicle_frames compares one and six moving cars across all modes. Compare full races under live control |
@@ -1327,7 +1327,7 @@ below separate from whole-function credit.
 | 7 | Pause and retry controls | Partial | race/pause.cpp | results compares 2,688 Windows keyboard cases. race_joystick compares 2,116 polls and checks the live credit debit, retry countdown and fade. The live retry can still be changed to Quit before the fade. results_retry drives both Pursue keyboard exits in independent sessions. Compare physical controllers and the remaining race modes. |
 | 7 | Localized pause, HUD and results | Partial | race/pause.cpp, hud.cpp, results.cpp | pause_pixels verifies pause and both prompts on the same redrawn scene background. Compare full HUD and results text, palettes and live timing. |
 | 7 | Human driving, AI, collision and recovery | Partial | race/driving.cpp, ai.cpp, collisions.cpp | driving, ai, walls, pairs, recovery. Compare complete race trajectories |
-| 7 | Championship, Single Race, Pursue and Time Trial | Partial | race/results.cpp, replay.cpp | opening_clock covers normal menu entry, race setup and the first frames in all four modes. full_races, elimination, awards and rival cover later behavior in isolation. A complete solo Canada Single Race checks results, saved records and quit. Sustained driving, Championship progression and split-screen results still need live comparisons. |
+| 7 | Championship, Single Race, Pursue and Time Trial | Partial | race/results.cpp, replay.cpp | opening_clock covers normal menu entry and the first race frames in all four modes. A solo Canada Single Race and the five-race novice Championship check completion, records and quit. Sustained driving parity, higher Championship tiers and split-screen results still need live comparisons. |
 | 7 | Animated obstacles and reflected motion | Partial | race/checkpoints.cpp | checkpoints checks 1,188 marker emissions over two cycles and the disabled setting. obstacles compares 12,994 ticks at Windows startup precision with Linux terrain samples and controlled axle motion. It checks yaw rate, impact, flight, bounce and settling. It includes three headings, separation, the height cutoff, wrecked, submerged and rolling cars, retained impulse and random state. Compare live axle history, sound and terrain queries independently. |
 | 7 | Moving sound sources | Partial | race/sound.cpp | scenery_sound compares 2,240 volume results against Windows and checks 208 live loops across 14 course setups. The original updates volume only. Compare final mixed audio through an entire race. |
 | 7 | Crash damage and impact effects | Partial | race/collisions.cpp, race/recovery.cpp | pairs, fragments, recovery and water cover contact and recovery. pair_effects compares heavy impact debris and collision voice volumes, including the strict 15-unit threshold. contact_effects checks 960 landing and wall cases and 792 sound requests. strikes checks bolt contacts. Compare live contact timing. |
@@ -1732,6 +1732,33 @@ distance is 0.000001188. The first position above 0.0001 is slot 4 at
 116.882 seconds. The replay covers Canada with both builds' computer
 drivers and the recorded Windows frame schedule.
 [Full-precision Single Race comparison](../build/live-session/full-single-race/step-diagnostics/single-race-finish-comparison.json)
+
+### Completed novice Championship
+
+The original Windows game and the native SDL fixture each started from the
+same Championship profile with car 0 and name `PL1`. The fixtures selected
+computer control after each race setup and restored keyboard control at the
+first results page. Both builds completed all three laps on each of the five
+novice courses, won each race, kept all three credits and won the cup with
+50 points. Confirming the results boards advanced the races and accepting the
+award returned to the menu.
+
+The [cup replay](../port/tests/replay_championship_cup.py) checks each run's
+points and next starting grid for all six drivers. It compares each course's
+saved race and lap records to the times from that session and checks that
+other courses' records stay intact each round. Both profiles saved the
+Amateur tier and one earned unlock. A fresh native engine loaded the saved
+profile, confirmed the language screen, reported eight available cars and
+reached the sixth Single Race course. Navigation still skipped the seventh.
+
+The races were completed independently and the lap times and opponent
+finishing order differ. Native SDL used dummy video and audio drivers.
+Higher tiers and split-screen progression still need completed comparisons.
+[Windows race and award events](../build/live-session/full-championship/windows-records/drive.json)
+[Original Championship standings trace](../build/live-session/full-championship/windows-records/frames.ndjson)
+[Saved original profile](../build/live-session/full-championship/windows-records/race-settings.btz)
+[Saved native profile](../build/live-session/full-championship/native-verified/IGN_WIN.BTZ)
+[Cup and record comparison](../build/live-session/full-championship/comparison.json)
 
 ### Longer synchronized starts
 

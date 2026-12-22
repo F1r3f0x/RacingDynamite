@@ -53,12 +53,14 @@ def read_native(profile):
                 laps=[float(first), float(second), float(third)], fade_updates=int(fade))
 
 
-def check_records(start, saved, result):
+def check_records(start, saved, result, track=0):
     assert len(start) == len(saved) == 1431
     name = start[0x6c:0x70]
     assert name == b'PL1\0'
     names_and_times = struct.Struct('<4s4s4s4s4s5d')
-    for base, added in ((0x1bf, [result['total']]), (0x1fb, result['laps'])):
+    race_table = 0x1bf + track * 120
+    lap_table = race_table + 60
+    for base, added in ((race_table, [result['total']]), (lap_table, result['laps'])):
         before = names_and_times.unpack_from(start, base)
         after = names_and_times.unpack_from(saved, base)
         previous = list(zip(before[5:], before[:5], strict=True))
@@ -66,7 +68,8 @@ def check_records(start, saved, result):
         assert after[:5] == tuple(row[1] for row in expected), (base, expected, after)
         assert all(math.isclose(t, row[0], abs_tol=1e-12, rel_tol=0)
                    for t, row in zip(after[5:], expected, strict=True)), (base, expected, after)
-    assert saved[0x237:0x507] == start[0x237:0x507]
+    assert saved[0x1bf:race_table] == start[0x1bf:race_table]
+    assert saved[lap_table + 60:0x507] == start[lap_table + 60:0x507]
 
 
 def compare(capture, profile):
