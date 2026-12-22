@@ -95,8 +95,7 @@ struct LisaSystem {
     bool mirrored_ = false;
     bool buckets_pending_ = false;
     bool emit_primitive(LisaRasterCommand, u32 header, i16 material, BinaryReader&);
-    bool triangle_visible(const LisaRasterCommand&, int shift) const;
-    bool emit_textured_triangle(LisaRasterCommand, u32 header, i16 material, bool adaptive);
+    bool emit_textured_triangle(LisaRasterCommand, u32 flags, i16 material);
     i32 width_ = 0, height_ = 0, columns_ = 0;
     std::vector<LisaHandle> cells_;
     std::size_t next_slot_ = 0;

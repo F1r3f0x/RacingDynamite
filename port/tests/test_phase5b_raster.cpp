@@ -210,6 +210,33 @@ void raster_bounds() {
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--opaque") {
+        i32 bias, mode, batch, reset, op, material, expanded, xyz[9], uv[6];
+        u32 offset;
+        RdSceneView view{};
+        while (std::cin >> bias >> mode >> batch >> reset >> op >> material >> expanded >>
+               view.left >> view.top >> view.right >> view.bottom >> view.orientation) {
+            for (auto& word : xyz) CHECK(std::cin >> word);
+            for (auto& word : uv) CHECK(std::cin >> word);
+            CHECK(std::cin >> offset);
+            auto h = rd_select_handlers(bias, mode, batch, reset);
+            std::cout << h.normal << ' ' << h.extended << ' ' << h.quarter << ' ' << h.remainder
+                      << ' ' << h.primary_count << ' ' << h.secondary_count;
+            RdOpaque out{};
+            int emitted = rd_opaque(&view, op == 17 ? h.normal : h.extended, material, xyz, uv, offset, expanded, &out);
+            CHECK(emitted >= 0);
+            if (emitted) {
+                std::cout << ' ' << out.bucket << ' ' << out.opcode << ' ' << out.slot << ' ' << out.mip
+                          << ' ' << out.offset;
+                if (out.opcode == 20) {
+                    std::cout << ' ' << out.z0 << ' ' << out.z1 << ' ' << out.z2;
+                    for (auto word : out.uv) std::cout << ' ' << word;
+                }
+            }
+            std::cout << '\n';
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--scene") {
         u32 header, payload[7];
         i32 xyz[9];

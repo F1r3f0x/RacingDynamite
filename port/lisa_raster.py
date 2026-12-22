@@ -11,7 +11,8 @@ SCENE = {7: ('Lisa_EmitShadedBillboard', 'LisaSceneBillboardPacket'),
          20: ('Lisa_EmitShadowTriangle', 'LisaShadowTrianglePacket')}
 BLEND = {18: 'Lisa_EmitTransparentDepthBlendTriangle', 19: 'Lisa_EmitShadedDepthBlendTriangle',
          22: 'Lisa_EmitBiasedTransparentDepthBlendTriangle', 23: 'Lisa_EmitBiasedShadedDepthBlendTriangle'}
-FUNCTIONS = ('Lisa_EmitDepthBlendTriangle', *BLEND.values(), *EMITTERS.values(), *[name for name, _ in SCENE.values()],
+FUNCTIONS = ('Lisa_SelectScenePolygonHandlers', 'Lisa_EmitAdaptivePerspectiveBatch',
+             'Lisa_EmitDepthBlendTriangle', *BLEND.values(), *EMITTERS.values(), *[name for name, _ in SCENE.values()],
              'Lisa_DrawRasterTransformedQuad', 'Lisa_DrawRasterPoint', 'Lisa_DrawRasterLookupPoint',
              'Lisa_DrawRasterFlatLine', 'Lisa_DrawRasterShadedLine', 'Lisa_DrawRasterLookupLine')
 
@@ -320,9 +321,110 @@ int rd_emit_scene(const RdSceneView *view, uint32_t header, int16_t material,
     return result + '    }\n    return 0;\n}\n'
 
 
+
+def opaque(source):
+    start = source.index('void Lisa_SelectScenePolygonHandlers(void)\n{')
+    select = source[source.index('    volatile uint32_t depth', start):source.index('\n}', start)]
+    # Encode the two selected callbacks as capabilities for the shared kernel.
+    mapping = {
+        'camera->depth_bias': 'bias', 'camera->render_pass_options[8]': 'batch',
+        'camera->depth_command_count': 'out.primary_count',
+        'camera->secondary_command_count': 'out.secondary_count',
+        'g_lisaSceneDepthQuarter': 'out.quarter', 'g_lisaSceneDepthRemainder': 'out.remainder',
+        'g_lisaTextureExpansionMode': 'expansion_mode', 'g_lisaSceneResetState': 'state',
+        'dispatch[17]': 'out.normal', 'dispatch[21]': 'out.extended',
+        'Lisa_EmitDefaultTexturedBatch': '0',
+        'Lisa_EmitMipTexturedBatch': 'RD_MIP',
+        'Lisa_EmitAdaptiveTexturedBatch': 'RD_MIP | RD_ADAPTIVE',
+        'Lisa_EmitTexturedPolygonBatch': 'RD_PERSPECTIVE | mip',
+        'Lisa_EmitAdaptivePerspectiveBatch': 'RD_MIP | RD_ADAPTIVE | RD_PERSPECTIVE',
+        'Lisa_EmitDefaultExtendedTexturedBatch': 'RD_EXTENDED | mip | (batch ? RD_PERSPECTIVE : 0)',
+        'Lisa_EmitAdaptiveExtendedPerspectiveBatch': 'RD_EXTENDED | RD_MIP | RD_ADAPTIVE | RD_PERSPECTIVE',
+    }
+    for name, replacement in mapping.items():
+        select = select.replace(name, replacement)
+    assert 'Lisa_Emit' not in select
+    macros = '\n'.join(line for line in source.splitlines() if line.startswith('#define LISA_SCENE_')
+                       and line.split('(')[0].split('_')[-1] in ('ADD', 'SUB', 'MUL', 'MIN', 'MAX', 'MAGNITUDE'))
+    # Resolve vertex indices and sheet pointers in the caller. Use the shared
+    # winding, area thresholds and binary32 blend from the adaptive handler.
+    start = source.index('void Lisa_EmitAdaptivePerspectiveBatch(void)\n{')
+    kernel = source[start:source.index('\n}', start)]
+    def part(begin, end):
+        i = kernel.index(begin)
+        return kernel[i:kernel.index(end, i)]
+
+    clip = part('        if (full_bounds)', '        cursor =')
+    clip = scene_coordinates('\n'.join(line for line in clip.splitlines()
+        if 'g_lisaAdaptivePerspective' not in line and 'full_bounds =' not in line
+        and 'restores the fast path' not in line and 'if (pair_bound <' not in line
+        and 'retail min path' not in line))
+    clip = clip.replace('if (full_bounds) {', '{').replace('goto advance_polygon;', 'return 0;')
+    mip = part('        if (reset == 1)', '        /* The bucket bias')
+    mip = '\n'.join(line for line in mip.splitlines() if 'g_lisaAdaptivePerspective' not in line)
+    mip = mip.replace('reset == 1', 'flags & RD_MIP').replace('polygon->uv', 'uv')
+    eligible = part('        use_perspective =', '        if (use_perspective)')
+    blend = part('            if (g_lisaAdaptivePerspectiveDepth <= 480)', '            x0 = vertices[first];')
+    blend = blend.replace('g_lisaAdaptivePerspectiveDepthBlend', 'factor').replace('g_lisaAdaptivePerspectiveDepth', 'depth')
+    blend = blend.replace('g_lisaAdaptivePerspectiveMeanDepth', 'average').replace('perspective->', 'out->')
+    blend = blend.replace('depth = depth;', '')
+    blend = blend.replace('g_lisaAdaptivePerspectiveThirdDepth = z2;', '')
+    return macros + """
+RdHandlers rd_select_handlers(int32_t bias, int32_t expansion_mode, int32_t batch, int32_t state)
+{
+    RdHandlers out;
+    uint32_t mip = state == 1 ? RD_MIP : 0;
+""" + select + """
+    return out;
+}
+
+int rd_opaque(const RdSceneView *view, uint32_t flags, int16_t material,
+              const int32_t vertices[9], const int32_t uv[6], uint32_t offset,
+              int expanded, RdOpaque *out)
+{
+    const int first = 0, second = 3, third = 6;
+    int32_t x0, y0, z0, x1, y1, z1, x2, y2, z2, edge, pair_bound, area, mask, sum;
+    int32_t sx0, sy0, sx1, sy1, sx2, sy2, u0, v0, u1, v1, u2, v2;
+    int32_t screen_area, uv_area, mip_index = (flags & RD_MIP) ? -4 : -5;
+    int32_t mean, average, steps, scaled, use_perspective;
+    float factor;
+""" + clip + mip + """
+    int32_t depth = sum >> 4;
+    out->mip = mip_index + 5;
+    if (!(flags & RD_ADAPTIVE) && out->mip > 2) out->mip = 2;
+""" + eligible + """
+    use_perspective = use_perspective && (flags & RD_PERSPECTIVE);
+    if (use_perspective) {
+""" + blend + """
+    } else {
+        out->z0 = z0;
+        out->z1 = z1;
+        out->z2 = z2;
+    }
+    out->opcode = use_perspective ? 20 : 17;
+    out->slot = -1;
+    out->offset = offset;
+    memcpy(out->uv, uv, sizeof(out->uv));
+    if ((flags & RD_ADAPTIVE) && expanded && !out->mip) {
+        int32_t column = uv[0] >> 14, row = uv[1] >> 14;
+        if ((uint32_t)column >= 4 || (uint32_t)row >= 4) return -1;
+        out->slot = column * 4;
+        out->offset = (offset + ((uint32_t)row << 14)) << 2;
+        if (use_perspective) {
+            for (int i = 0; i < 6; ++i) out->uv[i] = (uv[i] & 0x3fff) << 2;
+        } else out->opcode = 22;
+    }
+    if (flags & RD_EXTENDED) depth -= 80;
+    if (material >= 100) depth -= material == 210 ? 84 : 92;
+    out->bucket = depth < 0 ? 0 : depth > 5999 ? 5999 : depth;
+    return 1;
+}
+"""
+
+
 if __name__ == '__main__':
     path = Path(sys.argv[1])
     source = path.read_text()
     header = (path.parents[1] / 'include/lisa3d.h').read_text()
     Path(sys.argv[2]).write_text('#include <rd/core/gfx/lisa/lisa_packets.h>\n' +
-                                 quad(source, header) + points(source, header) + lines(source, header) + emitters(source) + scene(source))
+                                 quad(source, header) + points(source, header) + lines(source, header) + emitters(source) + scene(source) + opaque(source))

@@ -9,6 +9,22 @@ typedef struct {
     uint32_t orientation, active_shade, shade, transparency;
     int32_t perspective;
 } RdSceneView;
+enum {
+    RD_MIP = 1, RD_ADAPTIVE = 2, RD_PERSPECTIVE = 4, RD_EXTENDED = 8
+};
+typedef struct {
+    uint32_t normal, extended;
+    int32_t quarter, remainder, primary_count, secondary_count;
+} RdHandlers;
+RdHandlers rd_select_handlers(int32_t bias, int32_t expansion_mode, int32_t batch, int32_t reset);
+typedef struct {
+    int32_t bucket, slot, z0, z1, z2, uv[6];
+    uint32_t opcode, mip, offset;
+} RdOpaque;
+// Returns -1 for invalid tile coordinates, zero for culling, one for emission.
+int rd_opaque(const RdSceneView *view, uint32_t flags, int16_t material,
+              const int32_t vertices[9], const int32_t uv[6], uint32_t offset,
+              int expanded, RdOpaque *out);
 // Rectangle and extent are packet-relative offsets, texture is sheet-relative.
 int rd_emit_scene(const RdSceneView *view, uint32_t header, int16_t material,
                   const int32_t xyz[9], const uint32_t payload[7],

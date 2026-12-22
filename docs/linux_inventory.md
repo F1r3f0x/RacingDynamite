@@ -741,7 +741,27 @@ the perspective override in header 0x004D, and depths on either side of
 blended routines use 92, with a further 80 for the biased blend calls.
 The scene reader validates vertex indices and resolves Windows pointers
 as offsets or lookup identifiers. The comparison excludes overlapping
-packet and input storage and does not cover opaque textured batches.
+packet and input storage.
+
+For opaque batches Linux compiles Lisa_SelectScenePolygonHandlers and
+shares the bounds, winding, mip area and perspective depth calculations
+from Lisa_EmitAdaptivePerspectiveBatch. The other six handlers use the
+same kernel with the selected mode flags. The default and mip-only
+handlers stay affine. Regular perspective and default extended handlers
+select at most mip 2. Adaptive handlers can reach mip 3 and select tiled
+strips on an expanded finest level. Adaptive extended runs keep the
+80-bucket bias and perspective eligibility for following opcode 17s.
+
+The replay checks 12,288 selections and polygons against all seven Windows
+entries, including both camera counters, signed depth split, clip and
+winding rejection, material bias, UVs, depth interpolation, mip pages
+and expanded strip offsets. Another 2,304 Windows continuations check
+the same output after a bounds or winding rejection. The native mixed
+sheet test exercises a 17, 21, 17 sequence, including a rejected 21.
+Verification covers final dispatch and emitted commands for valid meshes
+and boolean texture modes. Linux reads one validated record per iteration.
+It omits Windows scratch writes, intermediate dispatch stores and lookahead
+beyond the mesh. Invalid expanded tile coordinates fail the scene.
 
 The three line handlers reuse the C clipping, interpolation and drawing
 loops. The replay compares all pixels in 384 Windows frames containing

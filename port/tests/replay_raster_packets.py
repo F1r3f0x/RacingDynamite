@@ -1,4 +1,4 @@
-"""Check point, line and transformed quad commands against Windows at the triangle calls and the indexed frame."""
+"""Compare Linux scene packets, triangle calls and indexed frames with Windows."""
 import random
 import struct
 import subprocess
@@ -52,6 +52,121 @@ def emitters():
     for row, line, want in zip(inputs, output.splitlines(), expected, strict=True):
         assert tuple(map(int, line.split())) == want, (row, line, want)
     print(f'Matched {len(inputs)} Windows point and line emission decisions, packets and depth buckets.')
+
+
+
+def opaque():
+    vm = machine(pefile.PE(data=load_target(ROOT)[1]))
+    vm.reg_write(UC_X86_REG_FPCW, 0x27f)
+    vertices, polygon, obj, cursor, packet, buckets = (0x960000, 0x961000, 0x962000, 0x963000, 0x964000, 0x966000)
+    camera, mips = 0x970000, 0x971020
+    for address, value in ((0x50dd8c, vertices), (0x50dd28, obj), (0x63b5e8, buckets),
+                           (0x63c5f0, camera), (0x4cdc28, mips)):
+        vm.mem_write(address, words(value))
+
+    def read(address):
+        return int.from_bytes(vm.mem_read(address, 4), 'little')
+
+    inputs, expected, seen = [], [], set()
+    runs = 0
+    clip = (4096, 768, 73728, 47616)
+    vm.mem_write(0x49ca2c, words(*clip))
+    rng = random.Random(0x44b480)
+    for case in range(32):
+        mode, batch, reset, expanded, extended = ((case >> j) & 1 for j in range(5))
+        op = 21 if extended else 17
+        flags = {0x44c2e0: 0, 0x44c610: 1, 0x44dc60: 3, 0x44bb90: 4 | reset,
+                 0x44e1b0: 7, 0x44d550: 8 | reset | (batch << 2), 0x44e900: 15}
+        vm.mem_write(camera+0x58, words(batch))
+        vm.mem_write(0x49c9b4, words(mode))
+        vm.mem_write(0x49c9ac, words(reset))
+        for j in range(5):
+            vm.mem_write(mips-20+4*j, words((j+1) << 20))
+        for j in range(4):
+            vm.mem_write(mips+16*j, words((j+6 if expanded else 1) << 20))
+        for i in range(384):
+            bias = (-2147483648, -1, 0, 44, 2147483647)[i % 5]
+            vm.mem_write(camera+0x88, words(bias))
+            vm.mem_write(camera+0x68, words(123, 456))
+            run(vm, 0x44b480)
+            normal, extra = (read(0x49c8e0+4*j) for j in (17, 21))
+            entry = extra if extended else normal
+            seen.add(entry)
+            want = [flags[normal], flags[extra], *(struct.unpack('<i', vm.mem_read(a, 4))[0]
+                    for a in (0x63b5e4, 0x63c5f8, camera+0x68, camera+0x6c))]
+            mask = 0xffffffff if i & 1 else 0
+            material = rng.choice((-1, 99, 100, 200, 210, 299, 300, 302, 303))
+            total = (600, 601, 1280, 7664, 7680, 7696, 9600, 11504, 11520, 11536, 95984, 100000)[i % 12]
+            xyz = [5000, 5000, 201, 5000, 12000, 202, 13000, 5000, total-403]
+            if mask:
+                xyz[3:6], xyz[6:9] = xyz[6:9], xyz[3:6]
+            if i >= 288:
+                xyz = [rng.randrange(-40000, 120000) for _ in range(9)]
+            u, v = rng.randrange(65536), rng.randrange(65536)
+            span = rng.choice((4, 16, 40, 80, 180)) * 256
+            uv = [u, v, u+span, v, u, v+span]
+            offset = rng.randrange(1024)
+            inputs.append((bias, mode, batch, reset, op, material, expanded, *clip, mask, *xyz, *uv, offset))
+            vm.mem_write(0x49c9a8, words(mask))
+            vm.mem_write(0x50dddc, words(polygon))
+            vm.mem_write(0x50dd6c, words(1))
+            vm.mem_write(0x4cdc84, words(cursor))
+            vm.mem_write(cursor, words(packet, 0, 0))
+            vm.mem_write(obj+30, struct.pack('<h', material))
+            vm.mem_write(vertices, words(*xyz))
+            vm.mem_write(polygon, words(op, 0, 1, 2, *uv, offset, 0))
+            run(vm, entry)
+            assert read(0x50dddc) == polygon+44 and read(0x50dd6c) == 1
+            if read(0x4cdc84) != cursor:
+                assert read(0x4cdc84) == cursor+8
+                bucket = vm.mem_read(buckets, 24000).find(words(cursor)) // 4
+                assert 0 <= bucket < 6000
+                vm.mem_write(buckets+4*bucket, words(0))
+                code = read(packet)
+                assert code in (17, 20, 22)
+                texture = read(packet + (4 if code == 20 else 32))
+                page = texture >> 20
+                want.extend((bucket, code, (page-6)*4 if page >= 6 else -1,
+                             0 if page >= 6 else page-1, texture & 0xfffff))
+                if code == 20:
+                    assert read(cursor+8) == packet+68
+                    raw = struct.unpack('<15i', vm.mem_read(packet+8, 60))
+                    assert raw[:9:3] == tuple(xyz[::3]) and raw[1:9:3] == tuple(xyz[1::3])
+                    want.extend((*raw[2:9:3], *raw[9:]))
+                else:
+                    assert read(cursor+8) == packet+36 and read(packet+28) == polygon+16
+                    assert vm.mem_read(packet+4, 24) == words(*[n for j, n in enumerate(xyz) if j % 3 != 2])
+            expected.append(tuple(want))
+            if i < 288 and i % 4 == 1:
+                assert len(want) > 6
+                # Prepend a rejected polygon. Adaptive slot 21 keeps its
+                # perspective and bias while consuming the following 17.
+                follow = 21 if entry == 0x44d550 else 17
+                vm.mem_write(0x50dddc, words(polygon-44))
+                vm.mem_write(0x50dd6c, words(3))
+                vm.mem_write(0x4cdc84, words(cursor))
+                vm.mem_write(cursor, words(packet, 0, 0))
+                # Reject on bounds or on winding. The default extended loop
+                # defers its decrement to the next iteration on bounds rejection.
+                index = 3 if i & 4 else 0
+                vm.mem_write(vertices+36, words(-500, -500, 201))
+                vm.mem_write(polygon-44, words(op, index, index, index, *uv, offset, follow))
+                vm.mem_write(polygon+44, words(17 if follow == 21 else 21))
+                size = 68 if code == 20 else 36
+                original = vm.mem_read(packet, size)
+                vm.mem_write(packet, b'\xab'*size)
+                run(vm, entry)
+                assert read(0x50dddc) == polygon+44 and read(0x50dd6c) == 2
+                assert read(0x4cdc84) == cursor+8 and read(cursor+8) == packet+size
+                assert read(buckets+4*bucket) == cursor and vm.mem_read(packet, size) == original
+                vm.mem_write(buckets+4*bucket, words(0))
+                runs += 1
+    assert seen == set(flags)
+    output = subprocess.check_output([ROOT / 'port/build-san/rd_raster_tests', '--opaque'], text=True,
+                                     input=''.join(' '.join(map(str, row))+'\n' for row in inputs))
+    for row, line, want in zip(inputs, output.splitlines(), expected, strict=True):
+        assert tuple(map(int, line.split())) == want, (row, line, want)
+    print(f'Matched {len(inputs)} Windows dispatch and opaque polygon decisions and {runs} batch continuations.')
 
 
 def scene():
@@ -247,6 +362,7 @@ def points():
 def main():
     emitters()
     scene()
+    opaque()
     points()
     lines()
     vm = machine(pefile.PE(data=load_target(ROOT)[1]))
