@@ -1277,17 +1277,17 @@ below separate from whole-function credit.
 | 7 | Menu sound | Partial | engine.cpp | sound and intro check selection, movement, rejection and silent language input. Compare timing against original output |
 | 7 | Skid and tire smoke switches | Partial | race/particles.cpp | skids checks 164 paired-axle cases. skid_audio checks 336 voice decisions. Compare live trajectories and rendered marks |
 | 7 | Wreck vibration and instrument clipping | Partial | race/hud.cpp, port/hud_motion.py | hud_motion compares 336 Windows anchor and seed combinations including independent dial motion, signed zero and pause. hud_pixels compares complete instrument overlays during seeded single-player and split-screen shake with pause and network flags. Compare live wreck sequences and full scene composition. |
-| 7 | Pursue progress bar and elimination flashes | Partial | race/camera.cpp, hud.cpp, particles.cpp, timing.cpp | progress compares 234 rendered strips using Windows sprite descriptors, draw calls and timer steps. It covers both player slots, all 25 sprites and three resolution modes. elimination checks trail emissions and a Canada race. Compare complete HUD frames during wrecks and finishes. |
+| 7 | Pursue progress bar and elimination flashes | Partial | race/camera.cpp, hud.cpp, particles.cpp, timing.cpp | progress compares 234 rendered strips using Windows sprite descriptors, draw calls and timer steps. It covers both player slots, all 25 sprites and three resolution modes. opening_clock matches the solo and split-screen Canada opening including the live HUD. elimination checks trail emissions and a Canada race. Compare complete HUD frames during wrecks and finishes. |
 | 7 | Pause and retry controls | Partial | race/pause.cpp | results compares 2,688 Windows keyboard cases. race_joystick compares 2,116 polls and checks the live credit debit, retry countdown and fade. The live retry can still be changed to Quit before the fade. Compare physical controllers and independent full sessions. |
 | 7 | Localized pause, HUD and results | Partial | race/pause.cpp, hud.cpp, results.cpp | pause_pixels verifies pause and both prompts on the same redrawn scene background. Compare full HUD and results text, palettes and live timing. |
 | 7 | Human driving, AI, collision and recovery | Partial | race/driving.cpp, ai.cpp, collisions.cpp | driving, ai, walls, pairs, recovery. Compare complete race trajectories |
-| 7 | Championship, Single Race, Pursue and Time Trial | Partial | race/results.cpp, replay.cpp | full_races, elimination, awards, rival. Compare local solo and split sessions through results and retries |
+| 7 | Championship, Single Race, Pursue and Time Trial | Partial | race/results.cpp, replay.cpp | opening_clock covers normal menu entry, race setup and the first frames in all four modes. full_races, elimination, awards and rival cover later behavior in isolation. Compare local solo and split sessions through results and retries. |
 | 7 | Animated obstacles and reflected motion | Partial | race/checkpoints.cpp | checkpoints checks 1,188 marker emissions over two cycles and the disabled setting. obstacles compares 12,994 ticks at Windows startup precision with Linux terrain samples and controlled axle motion. It checks yaw rate, impact, flight, bounce and settling. It includes three headings, separation, the height cutoff, wrecked, submerged and rolling cars, retained impulse and random state. Compare live axle history, sound and terrain queries independently. |
 | 7 | Moving sound sources | Partial | race/sound.cpp | scenery_sound compares 2,240 volume results against Windows and checks 208 live loops across 14 course setups. The original updates volume only. Compare final mixed audio through an entire race. |
 | 7 | Crash damage and impact effects | Partial | race/collisions.cpp, race/recovery.cpp | pairs, fragments, recovery and water cover contact and recovery. pair_effects compares heavy impact debris and collision voice volumes, including the strict 15-unit threshold. contact_effects checks 960 landing and wall cases and 792 sound requests. strikes checks bolt contacts. Compare live contact timing. |
 | 7 | Race messages | Partial | race/hud.cpp | The [notification replay](../port/tests/replay_notifications.py) compares 604 insertion results and text draws and 328 full queue snapshots. The [HUD replay](../port/tests/replay_hud_pixels.py) compares visible messages in all 24 layouts. Live network event ordering remains open. |
 | 7 | Alternate views and telemetry | Partial | race/camera.cpp | views and flyby cover view selection and leaders. The [intro camera](ports/transition-wave.md#intro-camera) has no established game caller. raster_packets checks the mirror routine separately. Live mirror and telemetry callers remain unknown. bitmap_hud checks coordinate and telemetry draws. |
-| 7 | Time trial recording | Partial | race/replay.cpp | capture verifies each field of a 134-sample run. profile drives a three-lap Canada trial and compares the complete saved GST with the Windows save routine fed the 12,105 live poses. Compare independent Windows and Linux driving trajectories. |
+| 7 | Time trial recording | Partial | race/replay.cpp | opening_clock compares an independent Windows and Linux opening with the same controls and frame times, including the ghost recording count. capture verifies each field of a 134-sample run. profile compares a complete three-lap GST with the Windows save routine fed the 12,105 live poses. Compare independently driven completed trials. |
 | 7 | Network play | Partial | backends/headless/tcp_transport.cpp | Compare sustained cross-machine driving and disconnect handling |
 | 8 | Launch without music and recover playback | Partial | port/apps/racing_dynamite/main.cpp | sdl_media checks native startup without a TOC, insertion, track 7 playback state, removal, recovery, close and relaunch. Compare physical device output and poll timing. |
 | 8 | F12 screenshots | Partial | port/apps/racing_dynamite/main.cpp | screenshot and sdl --display-keys compare all bytes at three resolutions with the Windows writer. Linux saves in the profile directory and skips occupied names. |
@@ -1692,6 +1692,41 @@ throughout the capture.
 [Original Caribbean difference](../build/live-session/split-CARIB-full-800/comparison.json)
 [Camera and vertex comparison before the fix](../build/live-session/split-CARIB-wheel/projection-compare.json)
 [Wheel pose and mesh comparison](../build/live-session/split-CARIB-wheel/pose-mesh.json)
+
+### Time Trial and Pursue openings
+
+Both builds start these races through the normal Canada menu route.
+Racer positions and physics half-step counts agree for each captured
+frame. The Time Trial at 640×480 starts with an empty ghost slot and
+each build records 129 samples at the same updates. Pursue keeps all
+six racers active throughout both captures. The sampled AI decisions
+match in solo and split-screen play. With the same saved Moosejaw
+Falls ghost installed in both profiles, the Time Trial records another
+125 samples at identical updates. The saved opponent is active for
+62 frames in the Linux trace.
+
+| Mode and display | Exact indexed frames | Exact projected arrays | Exact AI decisions |
+| --- | ---: | ---: | ---: |
+| Time Trial, 320×200 | 260 / 260 | 260 / 260 | |
+| Time Trial, 640×480 | 260 / 260 | 260 / 260 | |
+| Time Trial with saved ghost, 320×200 | 260 / 260 | 260 / 260 | |
+| Pursue solo, 320×200 | 260 / 260 | 260 / 260 | 78 / 78 |
+| Pursue split-screen, 320×200 | 260 / 260 | 260 / 260 per view | 63 / 63 |
+
+[320×200 Time Trial](../build/live-session/mode-time-trial-CANADA/comparison.json)
+[640×480 Time Trial](../build/live-session/mode-time-trial-CANADA-640/comparison.json)
+[Time Trial with saved ghost](../build/live-session/mode-time-trial-CANADA-ghost-verified/comparison.json)
+[Solo Pursue](../build/live-session/mode-pursue-CANADA-strict/comparison.json)
+[Split-screen Pursue](../build/live-session/mode-pursue-CANADA-split/comparison.json)
+
+A separate Pursue run continues to 45.052 seconds after green.
+All 1,808 samples have the same physics half-step counts and six
+remaining racers. The first racer position difference above 0.0001
+occurs at 6.216 seconds. The first AI command difference occurs at
+10.192 seconds on racer slot 3, which requests throttle 70 and
+steering 7 on Windows and throttle 71 and steering 6 on Linux.
+The capture ends before an elimination.
+[Sustained Pursue comparison](../build/live-session/mode-pursue-CANADA-45sec/comparison.json)
 
 ## Surface, sprite and resource paths
 

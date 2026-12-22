@@ -60,10 +60,10 @@ For a frame-synchronized comparison, build `rd_camera_tests` and capture a
 new reference with the opening-clock replay. The Windows recorder uses a
 hardware breakpoint at Race_RenderViewportFrame, after physics and local
 controls. It samples the x87 control word, exact binary64 timer state,
-throttle cache and six racers. The replay feeds the captured frame times
-and throttle into the native engine from its normal Championship menu
-path. Each report identifies the first frame with a different physics-step
-count and the first position difference past the native trace's rounding.
+throttle cache and racer states. The replay feeds the captured frame times
+and throttle into the native engine after starting the race through its menus.
+Each report identifies the first frame with a different physics-step count
+and the first position difference past the native trace's rounding.
 
 ```sh
 python ../run-build-scratch.py --private-wine -- uv run --frozen python port/tests/replay_opening_clock.py "$report_dir" --capture
@@ -87,7 +87,13 @@ actual framebuffer dimensions before comparing any bytes.
 Use `--track CARIB` to start a Single Race on a specific course. The
 capture seeds the menu cursors and the minimum unlocked tier required
 for that course. Both builds still load the race through their normal
-menu selection. The report checks the actual track and roster used.
+menu selection. Use `--mode time-trial` or `--mode pursue` to compare
+that mode's opening. Both default to Canada when no course is specified.
+The report checks the selected mode, track and roster. Pursue also
+compares the remaining racer count on every sampled frame. Time Trial
+compares the recording cursor. Add `--ghost /path/to/recording.GST` to a
+solo Time Trial capture to seed both builds with the same opponent.
+Keep `starting-ghost.gst` with that reference.
 
 Combine `--split` with `--capture` to take the local Multiplayer route.
 The recorder confirms the menu choice and holds Up for the first

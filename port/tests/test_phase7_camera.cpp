@@ -749,10 +749,19 @@ int main(int argc, char** argv) {
             check(profile.peek() == std::char_traits<char>::eof() && ctx.menu.load_settings(bytes));
             output = 4;
         }
-        check(argc <= output + 2);
         const auto choices = ctx.menu.saved_settings().menu_setting_choice;
         const bool split = choices[0] == 1 && choices[2] == 0;
-        const unsigned menu_ticks = 8 + (choices[3] == 1 ? 2 : 0) + (split ? 6 : 0);
+        const bool ghost = argc >= output + 2 && std::string_view(argv[output]) == "--ghost-in";
+        if (ghost) {
+            check(choices[3] == 2 && !split);
+            std::vector<u8> bytes(formats::kGstFileSize);
+            std::ifstream recording(argv[output + 1], std::ios::binary);
+            check(bool(recording.read(reinterpret_cast<char*>(bytes.data()), bytes.size())));
+            check(recording.peek() == std::char_traits<char>::eof() && game.import_best(choices[6], bytes));
+            output += 2;
+        }
+        check(argc <= output + 2);
+        const unsigned menu_ticks = 8 + (choices[3] != 0 ? 2 : 0) + (split ? 6 : 0);
         u8 menu_key = 28;
         for (unsigned tick = 0; tick < 120 && ctx.game.race_load_stage != 3; ++tick) {
             if (tick < menu_ticks) {
@@ -770,6 +779,7 @@ int main(int argc, char** argv) {
         clock.set_ms(origin);
         check(game.tick() && ctx.world.timing.active && !ctx.world.timing.updates);
         check(bool(ctx.world.settings.game_splitscreen) == split);
+        if (ghost) check(!ctx.world.replay.opponent.records.empty());
         std::ofstream pixels, vertices;
         if (argc > output) {
             pixels.open(argv[output], std::ios::binary);

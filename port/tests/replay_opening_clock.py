@@ -36,6 +36,9 @@ AI_CONTROL_SITE = 'Race_UpdateAiController_controls'
 AI_CONTROL_VA = 0x414b1e
 RESOLUTIONS = ('320x200', '640x480', '800x600')
 COURSES = ('CANADA', 'USA', 'CARIB', 'BRAZIL', 'AUSTRIA', 'ICELAND', 'JAPAN')
+MODES = ('championship', 'single', 'time-trial', 'pursue')
+GHOST_FILES = ('MOOSEJAW', 'GOLDRUSH', 'SNAKEISL', 'LOSTRUIN', 'YODELPEA', 'CAPETHOR', 'TOKYOBUL')
+GHOST_FILE_SIZE = 302412
 BTZ_SPLIT_OFFSET = 4
 BTZ_MODE_OFFSET = 8
 BTZ_DIFFICULTY_OFFSET = 12
@@ -63,7 +66,22 @@ def race_scalars(row):
 
 
 def capture(out, *, pixels=False, vertices=False, ai_controls=False, resolution=None, screen_size=None, track=None,
-            drive_ms=START_DRIVE_MS, split=False):
+            drive_ms=START_DRIVE_MS, split=False, mode=None, ghost=None):
+    mode = MODES.index(mode) if mode is not None else int(track is not None)
+    if mode and track is None:
+        track = COURSES[0]
+    if mode == 0 and track is not None:
+        raise ValueError('Championship uses the course from its saved standings')
+    ghost_bytes = None
+    if ghost is not None:
+        if mode != MODES.index('time-trial') or split:
+            raise ValueError('A saved ghost requires a solo Time Trial')
+        ghost_bytes = ghost.read_bytes()
+        if len(ghost_bytes) != GHOST_FILE_SIZE:
+            raise ValueError('Invalid GST file size')
+        car, course = struct.unpack_from('<hh', ghost_bytes)
+        if not 0 <= car < 11 or course != COURSES.index(track):
+            raise ValueError('The saved ghost must use the selected Time Trial course and a valid car')
     out.mkdir(parents=True, exist_ok=False)
     original = ROOT / 'Ignition/Ignition/IGN_WIN.EXE'
     disc = IgnitionDisc(DEFAULT_DATA_DISC, target=original)
@@ -89,6 +107,18 @@ def capture(out, *, pixels=False, vertices=False, ai_controls=False, resolution=
     for spec in RACE_CLOCK_SCALARS:
         name, kind = spec.split(':')
         lines.append(f'SCALAR {name} {kind} {schema.symbol_va(name):x}')
+    game_mode = schema.symbol_va('g_gameMode')
+    lines.append(f'SCALAR game_mode i32 {game_mode:x}')
+    if mode == MODES.index('time-trial'):
+        cursor = schema.symbol_va('g_raceOrderingTrackIndex')
+        disabled = schema.symbol_va('g_ghostDisabledFlag')
+        lines.extend([f'SCALAR ghost_cursor i32 {cursor:x}', f'SCALAR ghost_disabled i32 {disabled:x}'])
+        if ghost_bytes is not None:
+            opponent = schema.symbol_va('g_raceOrderingModeFlag')
+            lines.append(f'SCALAR ghost_opponent i32 {opponent:x}')
+    if mode == MODES.index('pursue'):
+        remaining = schema.symbol_va('g_resetEliminationCount')
+        lines.append(f'SCALAR pursuit_remaining i32 {remaining:x}')
     if split:
         menu = schema.symbol_va('g_menuPageRuntime')
         menu_config = schema.symbol_va('g_menuConfigurationData')
@@ -105,6 +135,11 @@ def capture(out, *, pixels=False, vertices=False, ai_controls=False, resolution=
         game = Path(tmp) / 'game'
         install(disc, game)
         shutil.copyfile(original, game / 'IGN_WIN.EXE')
+        if ghost_bytes is not None:
+            ghosts = game / 'GHOSTS'
+            ghosts.mkdir(exist_ok=True)
+            (ghosts / f'{GHOST_FILES[course]}.GST').write_bytes(ghost_bytes)
+            (out / 'starting-ghost.gst').write_bytes(ghost_bytes)
         if resolution is not None or screen_size is not None or track is not None or split:
             settings = bytearray(default_settings(pefile.PE(str(original))))
             if resolution is not None:
@@ -120,8 +155,8 @@ def capture(out, *, pixels=False, vertices=False, ai_controls=False, resolution=
                 level = max(0, course - 4)
                 struct.pack_into('<i', settings, BTZ_DIFFICULTY_OFFSET, level)
                 struct.pack_into('<I', settings, BTZ_UNLOCK_LEVEL_OFFSET, level)
-                # Resume the Single Race and track cursors using an unlocked profile.
-                struct.pack_into('<i', settings, BTZ_MENU_CHOICES_OFFSET + 3 * 4, 1)
+                # Resume the mode and track cursors using an unlocked profile.
+                struct.pack_into('<i', settings, BTZ_MENU_CHOICES_OFFSET + 3 * 4, mode)
                 struct.pack_into('<i', settings, BTZ_MENU_CHOICES_OFFSET + 6 * 4, course)
             (out / 'starting-settings.btz').write_bytes(settings)
             (game / 'IGN_WIN.BTZ').write_bytes(settings)
@@ -133,7 +168,7 @@ def capture(out, *, pixels=False, vertices=False, ai_controls=False, resolution=
             command = ['wine', str(exe), str(config), str(trace), str(lifetime), '0']
             with subprocess.Popen(command, cwd=game, env=env, stdout=log, stderr=subprocess.STDOUT) as proc:
                 try:
-                    drive = drive_windows(proc, trace, screen, track is not None, drive_ms, split)
+                    drive = drive_windows(proc, trace, screen, bool(mode), drive_ms, split)
                     if proc.wait(timeout=36):
                         raise RuntimeError(f'The Windows frame recorder exited with status {proc.returncode}')
                 finally:
@@ -146,26 +181,29 @@ def capture(out, *, pixels=False, vertices=False, ai_controls=False, resolution=
             assert struct.unpack_from('<i', saved, BTZ_SPLIT_OFFSET) == (int(split),)
             if split:
                 assert struct.unpack_from('<2i', saved, BTZ_DRIVER_TYPES_OFFSET) == (0, 0)
-            size, mode = struct.unpack_from('<ii', saved, BTZ_SCREEN_SIZE_OFFSET)
+            assert struct.unpack_from('<i', saved, BTZ_MODE_OFFSET) == (mode,)
+            size, resolution_mode = struct.unpack_from('<ii', saved, BTZ_SCREEN_SIZE_OFFSET)
             course, = struct.unpack_from('<i', saved, BTZ_TRACK_OFFSET)
             if track is not None:
-                assert struct.unpack_from('<i', saved, BTZ_MODE_OFFSET) == (1,)
                 assert COURSES[course] == track
             if resolution is not None:
-                assert RESOLUTIONS[mode] == resolution
+                assert RESOLUTIONS[resolution_mode] == resolution
             if screen_size is not None:
                 assert size == screen_size
             if pixels:
                 shutil.move(game / 'viewport.pixels', out / 'windows.pixels')
             if vertices:
                 shutil.move(game / 'scene.vertices', out / 'windows.vertices')
-    drive.update(resolution=RESOLUTIONS[mode], screen_size=size, track=course, drive_ms=drive_ms, split=split,
+    drive.update(resolution=RESOLUTIONS[resolution_mode], screen_size=size, track=course, drive_ms=drive_ms, split=split,
+                 mode=mode,
                  image_sha256=hashlib.sha256(original.read_bytes()).hexdigest(), disc_sha256=disc.sha256,
                  tracer_sha256=hashlib.sha256(TRACER_C.encode()).hexdigest())
+    if ghost_bytes is not None:
+        drive['ghost_sha256'] = hashlib.sha256(ghost_bytes).hexdigest()
     (out / 'drive.json').write_text(json.dumps(drive, indent=2) + '\n')
 
 
-def drive_windows(proc, trace, screen, single_race, drive_ms, split):
+def drive_windows(proc, trace, screen, choose_track, drive_ms, split):
     until = time.monotonic() + 10
     while proc.poll() is None and time.monotonic() < until:
         row = read_race_sample(trace)
@@ -183,7 +221,7 @@ def drive_windows(proc, trace, screen, single_race, drive_ms, split):
 
     time.sleep(1.5)
     multiplayer_selected = False
-    for _ in range(6 + int(single_race) + 2 * int(split)):
+    for _ in range(6 + int(choose_track) + 2 * int(split)):
         if split and not multiplayer_selected:
             row = read_race_sample(trace)
             saved = row['scalars'] if row else {}
@@ -247,6 +285,11 @@ def replay(folder, out, binary):
     settings = folder / 'starting-settings.btz'
     if settings.is_file():
         command.extend(['--settings-in', settings])
+    if 'ghost_sha256' in drive:
+        ghost = folder / 'starting-ghost.gst'
+        assert hashlib.sha256(ghost.read_bytes()).hexdigest() == drive['ghost_sha256']
+        assert all(state['ghost_opponent'] == 1 for state, _ in frames)
+        command.extend(['--ghost-in', ghost])
     capture_path = folder / 'windows.pixels'
     native_pixels = out / 'native.pixels'
     if capture_path.is_file():
@@ -260,6 +303,12 @@ def replay(folder, out, binary):
         subprocess.run(command, input=schedule, text=True, stdout=output, check=True)
     report = dict(reference=str(folder / 'frames.ndjson'), track=COURSES[track], split=split,
                   last_race_seconds=frames[-1][0]['g_raceTime'], **compare(frames, native, split))
+    if 'mode' in drive:
+        assert all(state['game_mode'] == drive['mode'] for state, _ in frames)
+        report['mode'] = MODES[drive['mode']]
+    if 'ghost_sha256' in drive:
+        assert report['ghost_capture']['opponent_frames'] > 0
+        report['ghost_sha256'] = drive['ghost_sha256']
     if capture_path.is_file():
         report['pixels'] = compare_pixels(frames, capture_path, native_pixels)
         if 'resolution' in drive:
@@ -385,10 +434,17 @@ def compare(frames, native, split=False):
     first_needle = None
     worst_needle_angle = 0.
     worst = 0.
+    pursuit_changes = []
+    first_pursuit = None
+    capture_count = None
+    first_capture = None
+    opponent_frames = 0
     with native.open() as rows:
         for i, ((state, original), line) in enumerate(zip(frames, rows, strict=True)):
             port = json.loads(line)
             assert port['race_setup']['track'] == state['g_CurrentTrackIndex']
+            if 'game_mode' in state:
+                assert port['race_setup']['mode'] == state['game_mode']
             if pixels := original.get('pixels'):
                 assert (port['surface']['width'], port['surface']['height']) == (pixels['width'], pixels['height'])
             clock = port['race_clock']
@@ -398,6 +454,21 @@ def compare(frames, native, split=False):
             assert steps % 2 == state['g_physicsStepToggle']
             if steps != clock['physics_steps'] and first_step is None:
                 first_step = dict(frame=i, time=clock['seconds'], windows=steps, native=clock['physics_steps'])
+            if 'pursuit_remaining' in state:
+                remaining = state['pursuit_remaining']
+                native_remaining = port['pursuit']['remaining']
+                if not pursuit_changes or pursuit_changes[-1]['remaining'] != remaining:
+                    pursuit_changes.append(dict(frame=i, time=clock['seconds'], remaining=remaining))
+                if remaining != native_remaining and first_pursuit is None:
+                    first_pursuit = dict(frame=i, windows=remaining, native=native_remaining)
+            if 'ghost_cursor' in state:
+                cursor = state['ghost_cursor']
+                # The Windows cursor wraps to zero when the buffer is full.
+                capture_count = 21600 if state['ghost_disabled'] and cursor == 0 and capture_count else cursor
+                if capture_count != clock['captured'] and first_capture is None:
+                    first_capture = dict(frame=i, windows=capture_count, native=clock['captured'])
+                if state.get('ghost_opponent') and 'trial_ghost' in port:
+                    opponent_frames += 1
             assert len(port['race_setup']['viewports']) == 1 + split
             if split:
                 assert all(player['controller'] == 0 for player in port['race_setup']['players'][:2])
@@ -440,6 +511,11 @@ def compare(frames, native, split=False):
     if needle_count:
         report['speedometer'] = dict(frames=needle_count, first_difference=first_needle,
                                      largest_angle_offset=worst_needle_angle)
+    if pursuit_changes:
+        report['pursuit'] = dict(changes=pursuit_changes, first_difference=first_pursuit)
+    if capture_count is not None:
+        report['ghost_capture'] = dict(records=capture_count, first_difference=first_capture,
+                                       opponent_frames=opponent_frames)
     return report
 
 
@@ -450,7 +526,9 @@ if __name__ == '__main__':
     parser.add_argument('--pixels', action='store_true', help='Capture the final indexed frame of each Windows update')
     parser.add_argument('--resolution', choices=RESOLUTIONS, help='Set the race resolution in a fresh Windows profile')
     parser.add_argument('--screen-size', type=int, choices=range(4), help='Set the race viewport size in a fresh Windows profile')
-    parser.add_argument('--track', choices=COURSES, help='Start a Single Race on the chosen course using a seeded profile')
+    parser.add_argument('--track', choices=COURSES, help='Select a course using a seeded profile (defaults to Single Race)')
+    parser.add_argument('--mode', choices=MODES, help='Select a race mode using a seeded profile')
+    parser.add_argument('--ghost', type=Path, help='Seed a solo Time Trial with a saved ghost for the selected course')
     parser.add_argument('--split', action='store_true', help='Capture a local split-screen race with both drivers accelerating')
     parser.add_argument('--drive-ms', type=int, help='Hold accelerate for this many milliseconds after green')
     parser.add_argument('--vertices', action='store_true', help='Also capture projected scene vertices')
@@ -471,8 +549,12 @@ if __name__ == '__main__':
         parser.error('--ai-controls requires --capture')
     if args.split and not args.capture:
         parser.error('--split requires --capture')
-    if any(value is not None for value in (args.resolution, args.screen_size, args.track, args.drive_ms)) and not args.capture:
-        parser.error('--resolution, --screen-size, --track and --drive-ms apply to a fresh --capture')
+    if any(value is not None for value in (args.resolution, args.screen_size, args.track, args.mode, args.drive_ms)) and not args.capture:
+        parser.error('--resolution, --screen-size, --track, --mode and --drive-ms apply to a fresh --capture')
+    if args.mode == 'championship' and args.track:
+        parser.error('--track requires a mode with a course selection screen')
+    if args.ghost and (not args.capture or args.mode != 'time-trial' or args.split):
+        parser.error('--ghost requires --capture --mode time-trial in solo mode')
     if args.drive_ms is not None and args.drive_ms <= 0:
         parser.error('--drive-ms must be positive')
     if args.require_pixels and not (args.pixels or (folder / 'windows.pixels').is_file()):
@@ -482,14 +564,16 @@ if __name__ == '__main__':
     if args.capture:
         capture(folder, pixels=args.pixels, vertices=args.vertices, ai_controls=args.ai_controls,
                 resolution=args.resolution, screen_size=args.screen_size, track=args.track,
-                drive_ms=args.drive_ms if args.drive_ms is not None else START_DRIVE_MS, split=args.split)
+                drive_ms=args.drive_ms if args.drive_ms is not None else START_DRIVE_MS, split=args.split, mode=args.mode,
+                ghost=args.ghost)
     out = args.out.resolve() if args.out else folder
     out.mkdir(parents=True, exist_ok=True)
     report = replay(folder, out, args.binary.resolve())
     summary = json.dumps(report, indent=2) + '\n'
     (out / 'comparison.json').write_text(summary)
     print(summary, end='')
-    difference = report['first_step'] or report['first_position'] or report.get('camera', {}).get('first_difference')
+    difference = (report['first_step'] or report['first_position'] or report.get('camera', {}).get('first_difference')
+                  or report.get('pursuit', {}).get('first_difference') or report.get('ghost_capture', {}).get('first_difference'))
     if args.require_match and difference:
         sys.exit(1)
     if args.require_pixels and report['pixels']['first_difference']:
