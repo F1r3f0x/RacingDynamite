@@ -3766,14 +3766,28 @@ Other courses and composed results pixels remain open.
 [N exit regression](../build/live-session/time-trial-synchronized-exit/quit-regression/comparison.json)
 
 The two 320×200 recordings also have 51 complete indexed frames each,
-from the first results board through the final fade update. The SDL
-replay matches all 51 frames on Quit. On Play Again, it matches the board
-and 18 fade frames. The other 32 frames differ by 669 indexed pixels in
-total. Every differing pixel lies within columns 170–187 and rows 0–8
-of the flyby scene. The comparison samples the completed race viewport
-before teardown and covers indexed pixels.
-[Composed frames and pixel bounds](../build/live-session/time-trial-results-pixels/comparison.json)
-[Native capture probe](../build/live-session/time-trial-results-pixels/capture.gdb)
+from the first results board through the final fade update. Both routes
+now match all 51 frames. The earlier Play Again replay switched to
+keyboard control one frame ahead of the Windows probe. Windows makes
+one more AI decision at clock 167962 before restoring keyboard control
+at viewport entry. That decision advances the shared random stream
+before the scenery emitters run. The early switch caused 669 differing
+pixels from the environmental smoke during the flyby.
+
+The SDL fixture now switches at the original viewport entry. All 155
+sampled frames match the environment source timers, sprite packets
+and shared random state. Both Time Trial saves remain byte-identical,
+and all 263 restarted frames still match at the precision of the
+native trace. The indexed comparison samples the completed race
+viewport before teardown. Exact camera substitution in the earlier
+fixture left all 669 differences intact. The independent Canada Pursue
+regression remains at 2,809 matching frames out of 2,878.
+[Previous pixel bounds](../build/live-session/time-trial-results-pixels/comparison.json)
+[Original random call trace](../build/live-session/time-trial-render-divergence/windows-rng-fixed/frames.ndjson)
+[Environmental particle comparison](../build/live-session/time-trial-render-divergence/aligned-particles/particle-comparison.json)
+[Aligned results and saves](../build/live-session/time-trial-render-divergence/aligned/comparison.json)
+[Pursue regression](../build/live-session/time-trial-render-divergence/pursue-regression/comparison.json)
+[Native tests](../build/live-session/time-trial-render-divergence/aligned/ctest.log)
 
 At 640×480, a Brazil Time Trial matches all 51 indexed results and fade
 frames. The 1,431-byte BTZ and the 302,412-byte ghost containing 13,940

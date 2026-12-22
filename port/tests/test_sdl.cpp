@@ -225,6 +225,14 @@ void live_race(const char* path, const char* assets, const char* recording, std:
     };
 
     const bool drive_saved = saved_route && !reload;
+    if (trial_clocks) {
+        // The Windows probe changes the driver at viewport entry. The
+        // frame after the first board still runs physics with the AI.
+        engine.on_entry = [&](std::string_view entry, rd::u32) {
+            if (entry == "Race_RenderViewportFrame" && !saved)
+                ctx.world.players.at(0).controller_kind = ctx.world.results.page ? 0 : 1;
+        };
+    }
     int fade_updates = 0;
     bool replaying_trial = false;
     auto step = [&] {
@@ -239,9 +247,7 @@ void live_race(const char* path, const char* assets, const char* recording, std:
         check(backend.begin_frame() && engine.tick());
         if (ctx.world.results.fade < fade || (was_racing && !ctx.game.in_race)) ++fade_updates;
         if (drive_saved) {
-            // Match the Windows capture's controller switch after vehicle
-            // setup, keeping the original human driver's car and name.
-            if (!saved && ctx.world.timing.active && ctx.world.timing.updates)
+            if (!trial_clocks && !saved && ctx.world.timing.active && ctx.world.timing.updates)
                 ctx.world.players.at(0).controller_kind = ctx.world.results.page ? 0 : 1;
         } else if (ctx.game.race_load_stage == 2) {
             ctx.world.players.at(0).controller_kind = 1;

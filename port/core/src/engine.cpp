@@ -529,6 +529,7 @@ bool Engine::tick() {
             w.load_error = "animated scenery";
             return false;
         }
+        if (on_entry) on_entry("Race_RenderViewportFrame", 0x00436990);
         const bool reduced = !w.results.page && w.settings.screen_size != 0;
         w.update_results();
         if (ctx_.world.publish_records()) ctx_.menu.sync_records(ctx_.world.settings);
