@@ -756,7 +756,7 @@ REVIEWS = {
     'Race_UpdateMovingParticleType3': ('partial', 'race/recovery.cpp', 'recovery'),
     'Race_LookupEasingSample': ('partial', 'race/recovery.cpp', 'recovery'),
     'Race_UpdateFlyingPartParticleType5': ('verified', 'port/weather_c.py', 'fragments pair_effects recovery'),
-    'Race_UpdateWreckParticle': ('partial', 'race/recovery.cpp', 'hazards'),
+    'Race_UpdateWreckParticle': ('partial', 'race/recovery.cpp', 'hazards recovery'),
     'Race_UpdateAttachedSpriteParticleType11': ('verified', 'port/weather_c.py', 'shapes recovery smoke'),
     'Race_UpdateVehicleVisualEffects': ('partial', 'race/particles.cpp', 'lean progress results finish_hud water weather opening_clock test_phase7_scene.cpp'),
     'Race_SelectAutomaticGear': ('verified', 'port/transmission.py', 'transmission driving powertrain'),

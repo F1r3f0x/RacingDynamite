@@ -776,6 +776,8 @@ int main(int argc, char** argv) {
             check(recording.peek() == std::char_traits<char>::eof() && game.import_best(choices[6], bytes));
             output += 2;
         }
+        const bool computer_driver = argc > output && std::string_view(argv[output]) == "--computer-driver";
+        if (computer_driver) ++output;
         check(argc <= output + 2);
         const unsigned menu_ticks = 8 + (choices[3] != 0 ? 2 : 0) + (split ? 6 : 0);
         u8 menu_key = 28;
@@ -831,6 +833,11 @@ int main(int argc, char** argv) {
             }
             clock.set_ms(time);
             const auto before = ctx.world.timing.updates;
+            if (computer_driver && before) {
+                // The capture switches player one after the first race frame
+                // so vehicle setup still uses the profile's driver type.
+                ctx.world.players.front().controller_kind = ctx.world.results.page ? 0 : 1;
+            }
             check(game.tick() && ctx.world.timing.updates == before + 1);
             std::cout << ctx.to_trace_json(before, "Race_RenderViewportFrame", time) << '\n';
             if (pixels.is_open()) {

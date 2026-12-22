@@ -919,10 +919,14 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
                 auto& motion = w.physics[0];
                 motion.front_delta = {7, -4};
                 motion.rear_delta = {8, 3};
+                motion.lateral_velocity = -3.5;
+                motion.smoothed_steering = .25;
+                motion.drift_mode = true;
                 w.cameras[0].terrain_offset = -35;
                 w.ground.result.material = 350;
                 check(w.reset_vehicle(lisa, 0) && !r.reset_to_road && r.recoveries == 1);
                 check(w.cameras[0].terrain_offset == 0);
+                check(motion.lateral_velocity == -3.5 && !motion.smoothed_steering && !motion.drift_mode);
                 check(w.ground.result.material >= 0 && w.ground.result.material < 350);
                 for (const auto& wheel : wheels)
                     check(wheel.cached_material == w.ground.result.material);

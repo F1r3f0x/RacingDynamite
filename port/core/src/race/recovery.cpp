@@ -213,13 +213,15 @@ bool RaceWorldState::advance_wreck(gfx::LisaSystem& lisa, RaceParticle& wreck) {
         Destination d;
         if (!destination(track, r.road_section_index, d)) return false;
         const auto [x, y, z, yaw] = r.wreck_origin;
-        const double ease = easing[age - 40] * .005;
-        const double fraction = (age - 40) * .025;
+        const int step = age - 40;
+        const double ease = easing[step] * .005;
         r.pos_x = x + ease * (d.point[0] - x);
         r.pos_z = z + ease * (d.point[2] - z);
-        r.pos_y = y + fraction * (d.point[1] - y);
+        // The original multiplies the displacement by the step and then
+        // the binary64 scale, keeping the intermediate on the x87 stack.
+        r.pos_y = (static_cast<long double>(d.point[1]) - y) * step * .025 + y;
         if (std::abs(d.yaw - turn - yaw) < std::abs(d.yaw - yaw)) d.yaw -= turn;
-        r.yaw = yaw + fraction * (d.yaw - yaw);
+        r.yaw = (static_cast<long double>(d.yaw) - yaw) * step * .025 + yaw;
         if (r.yaw > turn / 2) r.yaw -= turn;
         if (r.yaw < -turn / 2) r.yaw += turn;
     }
@@ -301,7 +303,10 @@ bool RaceWorldState::reset_vehicle(gfx::LisaSystem& lisa, std::size_t index) {
     p.pos_x = x * .04596;
     p.pos_z = z * .04596;
     p.angle = d.yaw;
-    p.speed = p.velocity_x = p.velocity_z = p.lateral_velocity = p.yaw_rate = 0;
+    // The road reset clears camera offsets 0x98, 0xac and 0xd4. The next
+    // integration still receives the lateral velocity at 0xa0.
+    p.speed = p.velocity_x = p.velocity_z = p.yaw_rate = p.smoothed_steering = 0;
+    p.drift_mode = false;
     p.raised_terrain = p.check_wall = false;
     const auto& wheels = models.at(players[index].car_model_id).wheels;
     const double front = std::abs(double(wheels[0].offset_x)), rear = std::abs(double(wheels[2].offset_x));

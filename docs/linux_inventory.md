@@ -1818,12 +1818,57 @@ Pro at Game Over. The native reload still offered seven courses and nine
 cars.
 
 The attempts used the computer driver and independent frame schedules.
-Compare the original third Yodel Peaks attempt and native retry at the same
-initial state and timestamps to locate the first driving difference before
-changing Championship progression logic.
 [Original Pro events](../build/live-session/full-championship/pro-windows/drive.json)
 [Native Pro results and reload](../build/live-session/full-championship/pro-native.log)
 [Pro attempts, standings and records](../build/live-session/full-championship/pro-first-comparison.json)
+
+### Synchronized Pro Yodel Peaks and recovery state
+
+The two builds started the first Yodel Peaks attempt with the same earned
+Pro profile and starter car. The native replay used all 7,104 recorded
+Windows frame timestamps and switched player one to computer control after
+the first race frame. Both race clocks and physics half-step counts agree
+through the first original results frame.
+
+The rolling wreck return now computes height and yaw in the original order
+with extended intermediates. The original multiplies the displacement by
+the update index before applying the 0.025 scale. This aligns the sampled
+height at 42.140 seconds and yaw at 42.588 seconds exactly. The road reset
+clears steering and drift mode while retaining lateral velocity until the
+next integration updates it. In half-step 3508 the original and corrected
+native caller pass `-3.6457841742195773` to the integrator, and the previous
+native caller passed zero.
+[Same-profile frame capture](../build/live-session/pro-yodel/windows/frames.ndjson)
+[Exact recovery and reset comparison](../build/live-session/pro-yodel/recovery-exact.json)
+[Recovery and contact regressions](../build/live-session/pro-yodel/final-regression.log)
+[Native CTest results](../build/live-session/pro-yodel/ctest-final.log)
+[Canada results frame regression](../build/live-session/pro-yodel/canada-results-check.log)
+
+The remaining racer position difference exceeds 0.0001 world units at
+about 136.6 seconds. All 338 sampled wall calls and 904 integrator calls
+match on identical input packets. Of the 1,096 sampled AI decisions
+between 124 and 154.2 seconds, 1,081 match. At 152.292 seconds the original
+chooses steering 7 for racer 1 and Linux chooses 8 after their poses have
+diverged. Both finish the sampled attempt in sixth. Linux opens the results
+page at 189.168 seconds and the original at 193.340. The earlier state of
+racer 2 around 104.5 seconds and the later AI input difference remain open.
+[Matched wall inputs and outputs](../build/live-session/pro-yodel/wall-same-input-matched.json)
+[Matched integration inputs and outputs](../build/live-session/pro-yodel/integrator-same-input.json)
+[AI decision comparison](../build/live-session/pro-yodel/ai-controls.json)
+[Full first-attempt comparison](../build/live-session/pro-yodel/final-synchronized.json)
+
+Reproduce the native first attempt from the checkout after building
+`rd_camera_tests`. The [recorded input](../build/live-session/pro-yodel/first-input.txt)
+includes the initial clock and each subsequent Windows frame timestamp.
+
+```sh
+python ../run-build-scratch.py -- sh -ec '
+  proof=build/live-session/pro-yodel
+  ninja -C port/build-san -j6 rd_camera_tests
+  port/build-san/rd_camera_tests --opening-clock --settings-in "$proof/windows/starting-settings.btz" \
+    --computer-driver < "$proof/first-input.txt"
+'
+```
 
 ### Longer synchronized starts
 
