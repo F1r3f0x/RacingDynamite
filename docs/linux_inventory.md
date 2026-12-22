@@ -1802,6 +1802,20 @@ The replay matches 1,042 of 1,378 sampled AI decisions.
 [Live contact events](../build/live-session/pursue-contact-diagnostics/contact-event-comparison.json)
 [Sustained replay with corrected contact responses](../build/live-session/mode-pursue-CANADA-45sec-response/comparison.json)
 
+### First elimination in a live Pursue race
+
+A solo Canada capture holds accelerate for 100 seconds after green in the
+original game, then replays the recorded clock and throttle on Linux. The
+physics step counts agree through all 3,771 compared frames. Racer motion
+first differs by more than 0.0001 at 29.070 seconds. Racer 3 completes its
+first lap one update earlier on Windows. Racer 4 completes its first lap
+earlier on Linux, reducing the active field from six to five at 58.862
+seconds on Linux and 59.170 seconds on Windows. Both elimination frames
+have lap counts `[0, 1, 1, 1, 1, 1]`. Linux reports slot 0 as eliminated.
+The Windows capture records the active count and lap totals. The original
+elimination flag and the rendered cinematic camera still need comparison.
+[100-second Pursue comparison](../build/live-session/mode-pursue-CANADA-100sec-lap-comparison/comparison.json)
+
 ## Surface, sprite and resource paths
 
 Menu and loading frames pass through the first type-1 buffer before

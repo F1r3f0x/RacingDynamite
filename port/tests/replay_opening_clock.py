@@ -435,7 +435,9 @@ def compare(frames, native, split=False):
     worst_needle_angle = 0.
     worst = 0.
     pursuit_changes = []
+    native_pursuit_changes = []
     first_pursuit = None
+    first_pursuit_lap = None
     capture_count = None
     first_capture = None
     opponent_frames = 0
@@ -456,11 +458,19 @@ def compare(frames, native, split=False):
                 first_step = dict(frame=i, time=clock['seconds'], windows=steps, native=clock['physics_steps'])
             if 'pursuit_remaining' in state:
                 remaining = state['pursuit_remaining']
-                native_remaining = port['pursuit']['remaining']
+                pursuit = port['pursuit']
+                native_remaining = pursuit['remaining']
+                original_laps = [racer['laps'] for racer in original['racers']]
+                native_laps = [racer['laps'] for racer in port['racers']]
                 if not pursuit_changes or pursuit_changes[-1]['remaining'] != remaining:
-                    pursuit_changes.append(dict(frame=i, time=clock['seconds'], remaining=remaining))
+                    pursuit_changes.append(dict(frame=i, time=clock['seconds'], remaining=remaining, laps=original_laps))
+                if not native_pursuit_changes or native_pursuit_changes[-1]['remaining'] != native_remaining:
+                    native_pursuit_changes.append(dict(frame=i, time=clock['seconds'], remaining=native_remaining,
+                                                       laps=native_laps, last_eliminated=pursuit['last']))
+                if original_laps != native_laps and first_pursuit_lap is None:
+                    first_pursuit_lap = dict(frame=i, time=clock['seconds'], windows=original_laps, native=native_laps)
                 if remaining != native_remaining and first_pursuit is None:
-                    first_pursuit = dict(frame=i, windows=remaining, native=native_remaining)
+                    first_pursuit = dict(frame=i, time=clock['seconds'], windows=remaining, native=native_remaining)
             if 'ghost_cursor' in state:
                 cursor = state['ghost_cursor']
                 # The Windows cursor wraps to zero when the buffer is full.
@@ -512,7 +522,8 @@ def compare(frames, native, split=False):
         report['speedometer'] = dict(frames=needle_count, first_difference=first_needle,
                                      largest_angle_offset=worst_needle_angle)
     if pursuit_changes:
-        report['pursuit'] = dict(changes=pursuit_changes, first_difference=first_pursuit)
+        report['pursuit'] = dict(changes=pursuit_changes, native_changes=native_pursuit_changes,
+                                 first_difference=first_pursuit, first_lap_difference=first_pursuit_lap)
     if capture_count is not None:
         report['ghost_capture'] = dict(records=capture_count, first_difference=first_capture,
                                        opponent_frames=opponent_frames)
@@ -572,8 +583,10 @@ if __name__ == '__main__':
     summary = json.dumps(report, indent=2) + '\n'
     (out / 'comparison.json').write_text(summary)
     print(summary, end='')
+    pursuit = report.get('pursuit', {})
     difference = (report['first_step'] or report['first_position'] or report.get('camera', {}).get('first_difference')
-                  or report.get('pursuit', {}).get('first_difference') or report.get('ghost_capture', {}).get('first_difference'))
+                  or pursuit.get('first_difference') or pursuit.get('first_lap_difference')
+                  or report.get('ghost_capture', {}).get('first_difference'))
     if args.require_match and difference:
         sys.exit(1)
     if args.require_pixels and report['pixels']['first_difference']:
