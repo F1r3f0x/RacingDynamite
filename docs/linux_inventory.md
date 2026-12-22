@@ -1297,14 +1297,19 @@ snapshot of the menu, intro, surface and racer state for these checks.
 [Windows report](../build/game-smoke/dc97dabcc16c5c3beac117e02f0369f095f67df3/cc9ac94f03f04fa989848250de4584aa/result.json)
 [Native replay log](../build/live-session/native-matched/replay.log)
 
-The earlier matched-route traces still differ during the intro. In the
-sampled Windows run, the intro skipped just after releasing the first Return.
-Linux continued playing until a later press and then dismissed the idle
-display on another press. The runs establish the saved settings and return
-route. Intro input timing, full-race trajectories and captured audio
-comparison remain open.
-[Windows intro trace](../build/live-session/windows-intro-cd/menu.ndjson)
-[Native intro trace](../build/live-session/native-intro-cd/trace.ndjson)
+
+The first live comparison measured different keyboard streams. With Num Lock
+active on the private display, Wine added scan code 69 alongside the Return
+events. The Windows menu consumed that extra event to skip the intro or dismiss
+the idle screen. SDL received only the intended Return transitions. Clearing
+Num Lock and sending literal keys on each private display gave both builds
+the same six-Return route into the default Championship, the same 1,431-byte
+settings file and a return through Pause and Quit. This comparison covers the
+skipped intro. Full-race trajectories and captured audio remain open.
+[Windows input trace with Num Lock active](../build/live-session/intro-edges-bd021348/frames.ndjson)
+[Windows input trace with Num Lock inactive](../build/live-session/intro-edges-9f9e6240/frames.ndjson)
+[Windows literal route](../build/game-smoke/cf701741b557cf35945f7ce63a0abd8cc4d93ea7/380aacc7ae3c4af79ec3ab35d75fdcd4/result.json)
+[SDL literal route](../build/live-session/native-literal-route/replay-verified.log)
 
 ## Surface, sprite and resource paths
 

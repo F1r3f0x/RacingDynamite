@@ -26,8 +26,12 @@ settings written at the end of menu selection as `race-settings.btz`.
 Use that file as the argument to `port/tests/replay_sdl.py --race-settings`
 to compare it with the default Championship start in the native app.
 
-For a repeatable race start, `--start-race` uses xdotool to press Return on
-the private Xwayland server while the menu is active. It stops at menu exit
+For a repeatable race start, `--start-race` clears Num Lock on the private
+display and sends literal XTest key events. Wine can otherwise add a Num Lock
+event when it synchronizes the initial keyboard state, which can skip the
+intro or dismiss the idle screen. Use `port/tests/replay_sdl.py --windows-smoke DIR`
+with the Windows report directory to compare the launch and return route.
+The runner sends Return while the menu is active and stops at menu exit
 or after eight attempts. With `--through return` it also exercises the
 English pause and quit menu while the race is active. This does not count
 as completing a race. The runner keeps the input trace and the game's

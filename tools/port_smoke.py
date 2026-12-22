@@ -19,6 +19,7 @@ from port_evidence import artifact, find_receipt, read_receipt, verify_artifacts
 from port_records import ROOT
 from port_status import status
 from windows_assets import IgnitionDisc, relative_asset
+from x11_test_keys import clear_num_lock, tap_key
 
 # Order matches the observer's eight DWORD columns. See platform.c and game_state.c.
 ORIGINAL = dict(g_nativeStage=0x493734, g_gameMainState=0x639394,
@@ -87,7 +88,7 @@ def install(disc, directory):
 
 
 @contextmanager
-def display(out, backend):
+def display(out, backend, *, literal_keys=False):
     """Give Wine its own mode list without changing the desktop of the user."""
     if backend == 'wine':
         yield os.environ['DISPLAY']
@@ -114,6 +115,8 @@ def display(out, backend):
                 (out/'display.txt').write_text(modes)
                 if not {'320x200', '640x480'} <= set(modes.split()):
                     raise ValueError('Nested display lacks required Ignition modes')
+                if literal_keys:
+                    clear_num_lock(name)
                 yield name
             finally:
                 if process.poll() is None:
@@ -145,11 +148,11 @@ def select_defaults(process, trace, log, env):
                 continue
             now = time.monotonic()
             if next_press is None:
+                clear_num_lock(env['DISPLAY'])
                 next_press = now + 1.5
             if now >= next_press:
                 print(lines[-1], 'Return', file=stream, flush=True)
-                subprocess.run(['xdotool', 'keydown', 'Return', 'sleep', '0.16', 'keyup', 'Return'],
-                               env=env, timeout=3, check=True)
+                tap_key(env['DISPLAY'], 'Return')
                 presses += 1
                 next_press = now + 1.8
 
@@ -165,8 +168,7 @@ def quit_race(process, trace, log, env):
             if not lines or lines[-1].split()[7:9] != ['1', '0']:
                 return
             print(lines[-1], key, file=stream, flush=True)
-            subprocess.run(['xdotool', 'keydown', key, 'sleep', '0.16', 'keyup', key],
-                           env=env, timeout=3, check=True)
+            tap_key(env['DISPLAY'], key)
             time.sleep(0.7)
 
 
@@ -291,7 +293,7 @@ def observe(out, game, addresses, args, screen, report=None):
                         raise ValueError('Test inputs require a separate Xwayland display')
                     select_defaults(process, game/'states.txt', out/'inputs.log', env)
                     for settings in game.iterdir():
-                        if settings.name.casefold() == 'ign_win.btz':
+                        if settings.name.casefold() == 'ign_win.btz' and settings.is_file():
                             shutil.copyfile(settings, out/'race-settings.btz')
                             break
                     if args.through == 'return':
@@ -326,13 +328,12 @@ def main():
     cli.add_argument('--display', choices=('wine', 'xwayland'),
                      default='xwayland' if os.environ.get('WAYLAND_DISPLAY') else 'wine')
     cli.add_argument('--start-race', action='store_true',
-                     help='Drive the default menus on a nested Xwayland display with xdotool')
+                     help='Drive the default menus with literal keys on nested Xwayland')
     cli.add_argument('--summary-json', type=Path,
                      help='Optional path to write a compact milestone summary JSON')
     args = cli.parse_args()
-    if args.start_race and (args.display != 'xwayland' or not shutil.which('xdotool')
-                            or args.through not in ('load', 'race', 'return')):
-        cli.error('--start-race requires --through load, race or return, nested Xwayland and xdotool')
+    if args.start_race and (args.display != 'xwayland' or args.through not in ('load', 'race', 'return')):
+        cli.error('--start-race requires --through load, race or return and nested Xwayland')
     if args.trace_display and args.seconds > 30:
         cli.error('Verbose display diagnostics require a run of 30 seconds or less')
     scratch = Path(os.environ.get('RACING_BUILD_SCRATCH', '')).resolve()
@@ -386,7 +387,7 @@ def main():
         if sha(game/'IGN_WIN.EXE') != report['image_sha256']:
             raise ValueError('Game image changed during staging')
         report['phase'] = 'display_init'
-        with display(out, args.display) as screen:
+        with display(out, args.display, literal_keys=args.start_race) as screen:
             observe(out, game, addresses, args, screen, report=report)
         report['phase'] = 'evaluating'
         trace = out/'states.txt'

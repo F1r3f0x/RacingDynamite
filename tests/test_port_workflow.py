@@ -138,27 +138,27 @@ class GameplayTests(unittest.TestCase):
             trace.write_text('sample 80 1 1 0 1 0 0 0 0 8\n')
             def key(*args, **kwargs):
                 trace.write_text('sample 1800 1 1 0 0 2 0 0 6 1700\n')
-            with patch('port_smoke.subprocess.run', side_effect=key) as run, \
-                    patch('port_smoke.time.sleep'), \
+            with patch('port_smoke.tap_key', side_effect=key) as tap, \
+                    patch('port_smoke.clear_num_lock') as clear, patch('port_smoke.time.sleep'), \
                     patch('port_smoke.time.monotonic', side_effect=range(20)), \
                     patch('port_smoke.subprocess.Popen') as process:
                 process.poll.return_value = None
                 select_defaults(process, trace, Path(tmp)/'keys', {'DISPLAY': ':fixture'})
-                run.assert_called_once()
-                self.assertEqual(run.call_args.kwargs['env']['DISPLAY'], ':fixture')
+                clear.assert_called_once_with(':fixture')
+                tap.assert_called_once_with(':fixture', 'Return')
 
     def test_pause_keys_require_an_active_non_demo_race(self):
         with tempfile.TemporaryDirectory() as tmp:
             trace, log = Path(tmp)/'trace', Path(tmp)/'log'
-            with patch('port_smoke.subprocess.run') as run, patch('port_smoke.time.sleep'), \
+            with patch('port_smoke.tap_key') as tap, patch('port_smoke.time.sleep'), \
                     patch('port_smoke.subprocess.Popen') as process:
                 process.poll.return_value = None
                 trace.write_text('sample 160 1 1 0 0 0 1 1 5 16\n')
-                quit_race(process, trace, log, {})
-                run.assert_not_called()
+                quit_race(process, trace, log, {'DISPLAY': ':fixture'})
+                tap.assert_not_called()
                 trace.write_text('sample 160 1 1 0 0 0 1 0 5 16\n')
-                quit_race(process, trace, log, {})
-                self.assertEqual([call.args[0][2] for call in run.call_args_list],
+                quit_race(process, trace, log, {'DISPLAY': ':fixture'})
+                self.assertEqual([call.args[1] for call in tap.call_args_list],
                                  ['Escape', 'Down', 'Down', 'Return', 'y'])
 
     def test_no_credit_for_early_clean_exit_or_stalled_window(self):

@@ -271,7 +271,8 @@ void test() {
     refocus();
 
     for (auto [scan, pc] : {std::pair{SDL_SCANCODE_KP_PLUS, 78}, std::pair{SDL_SCANCODE_KP_MINUS, 74},
-                            std::pair{SDL_SCANCODE_EQUALS, 13}, std::pair{SDL_SCANCODE_MINUS, 12}}) {
+                            std::pair{SDL_SCANCODE_EQUALS, 13}, std::pair{SDL_SCANCODE_MINUS, 12},
+                            std::pair{SDL_SCANCODE_NUMLOCKCLEAR, 69}}) {
         for (bool down : {true, false}) {
             event = {};
             event.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;

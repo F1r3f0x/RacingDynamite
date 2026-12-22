@@ -1,5 +1,6 @@
 """Drive only a dedicated nested X server, using the native SDL executable."""
 import argparse
+import json
 import os
 from pathlib import Path
 import struct
@@ -12,6 +13,38 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
 from port_smoke import display
 from port_memscan import UnixSocketMemBackend
+from x11_test_keys import clear_num_lock, tap_key
+
+
+
+def literal_race_start(socket, screen):
+    # Match the Windows smoke driver's first delay, held interval and cadence.
+    clear_num_lock(screen)
+    time.sleep(1.5)
+    saw_movie = saw_skip = False
+    for count in range(8):
+        start = time.monotonic()
+        tap_key(screen, 'Return')
+        while time.monotonic() < start + 1.8:
+            snapshot = socket.snapshot()
+            elapsed = snapshot.get('intro', {}).get('elapsed', 0)
+            saw_movie |= count == 0 and 0 < elapsed < 1278
+            saw_skip |= count == 1 and elapsed >= 1278
+            state = snapshot['scalars']
+            if state['g_gameInRace'] or state['g_gameRaceLoadStage']:
+                assert saw_movie and saw_skip, 'Expected the first Return to start the intro and the second to skip it'
+                return count + 1
+            time.sleep(.10)
+    raise AssertionError('Literal Return sequence did not reach the race load')
+
+
+def windows_start_inputs(folder):
+    report = json.loads((folder / 'result.json').read_text())
+    assert report['passed'] and report['original'] and 'return' in report['reached_ms'], report
+    lines = (folder / 'inputs.log').read_text().splitlines()
+    count = sum(fields[7] == '0' and fields[-1] == 'Return' for fields in map(str.split, lines))
+    assert count > 0
+    return count
 
 
 def play(folder, screen, args, ghost=None):
@@ -21,7 +54,10 @@ def play(folder, screen, args, ghost=None):
     full = args.full_intro and not ghost
     display_keys = args.display_keys and not ghost
     high = (args.high_resolution or display_keys) and not ghost
-    expected_settings = args.race_settings if not ghost else None
+    windows_smoke = args.windows_smoke if not ghost else None
+    expected_settings = None if ghost else args.race_settings
+    if windows_smoke:
+        expected_settings = windows_smoke / 'race-settings.btz'
     command = [ROOT / 'port/build-san/racing_dynamite', '--debug-socket', path,
                '--ticks', '3600' if full else '1500']
     if display_keys:
@@ -50,7 +86,12 @@ def play(folder, screen, args, ghost=None):
                 return struct.unpack('<I', socket.read(addr, 4))[0]
 
             assert read(0x50f070) == 8
-            if not ghost:
+            if windows_smoke:
+                count = literal_race_start(socket, screen)
+                expected_count = windows_start_inputs(windows_smoke)
+                assert count == expected_count, (count, expected_count)
+                print(f'Windows and SDL both started the race after {count} literal Return presses.')
+            elif not ghost:
                 x('key', '--delay', '100', 'Return')
                 time.sleep(2)
                 assert read(0x50e778 + 28) == 320
@@ -100,16 +141,26 @@ def play(folder, screen, args, ghost=None):
             assert (surface['width'], surface['height']) == dimensions()
             assert read(0x50ef60) and 2 <= read(0x50ef5c) <= 8
             start = read(0x49373c)
-            x('keydown', 'Up')
-            time.sleep(8)
-            x('keyup', 'Up')
+            if windows_smoke:
+                time.sleep(6)
+            else:
+                x('keydown', 'Up')
+                time.sleep(8)
+                x('keyup', 'Up')
             assert read(0x49373c) > start
             if display_keys:
                 x('key', '--delay', '300', 'F12')
                 x('key', '--delay', '200', 'KP_Subtract')
                 assert dimensions() == (640, 480), dimensions()
+            def pause_key(key):
+                if windows_smoke:
+                    tap_key(screen, key)
+                    time.sleep(.7)
+                else:
+                    x('key', '--delay', '160', key)
+
             if not ghost:
-                x('key', '--delay', '160', 'Escape')
+                pause_key('Escape')
                 assert read(0x494990) == 1
                 if display_keys:
                     x('key', '--delay', '300', 'F12')
@@ -122,7 +173,7 @@ def play(folder, screen, args, ghost=None):
                         x('key', '--delay', '160', key)
                     assert read(0x494990) == 1
                 for key in ('Down', 'Down', 'Return', 'y'):
-                    x('key', '--delay', '160', key)
+                    pause_key(key)
                 assert read(0x525e5c) == 0 and read(0x563c3c) == 1
                 assert dimensions() == (320, 200)
             socket.close()
@@ -130,7 +181,8 @@ def play(folder, screen, args, ghost=None):
             output, _ = process.communicate(timeout=5)
             print(output.strip())
             stats = dict(pair.split('=') for pair in output.split())
-            assert float(stats['peak_speed']) > 5
+            if not windows_smoke:
+                assert float(stats['peak_speed']) > 5
             if high:
                 image = (folder / 'profile/IGN_WIN.BTZ').read_bytes()
                 expected = (2, 1) if display_keys else (0, 2)
@@ -160,9 +212,14 @@ if __name__ == '__main__':
     parser.add_argument('--high-resolution', action='store_true')
     parser.add_argument('--display-keys', action='store_true')
     parser.add_argument('--race-settings', type=Path, help='Compare the settings saved by the Windows race start')
+    parser.add_argument('--windows-smoke', type=Path, help='Compare the literal key route with a Windows smoke report')
+
     args = parser.parse_args()
+    if args.windows_smoke and (args.full_intro or args.high_resolution or args.display_keys or args.race_settings):
+        parser.error('--windows-smoke runs the default Championship and pause/quit route')
     with tempfile.TemporaryDirectory(dir=os.environ['RACING_BUILD_SCRATCH']) as tmp:
         folder = Path(tmp)
-        with display(folder, 'xwayland') as screen:
+        with display(folder, 'xwayland', literal_keys=bool(args.windows_smoke)) as screen:
             play(folder, screen, args)
-            play(folder, screen, args, ROOT / 'build/ghosts/original/MOOSEJAW.GST')
+            if not args.windows_smoke:
+                play(folder, screen, args, ROOT / 'build/ghosts/original/MOOSEJAW.GST')
