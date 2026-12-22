@@ -705,9 +705,23 @@ belongs to the world. The [weather](../port/tests/replay_weather.py),
 
 The Linux renderer combines packet variants and edge walkers. The scene and
 Lisa replays sample fixed cameras across seven courses. They leave other
-camera poses, clipping boundaries and packet combinations open. The native
-dispatcher has no explicit transformed quad path. Check whether live scenes
-emit this command. The version banner, memory touch and two zero stubs have
+camera poses, clipping boundaries and packet combinations open. The [raster adapter](../port/lisa_raster.py)
+uses the original point handlers and transformed quad routine. The earlier
+inventory missed the existing opcode 7 implementation in draw_affine.
+Both scene sprites and menu backdrop packets reach that function. Linux
+resolves the texture and lookup pages before dispatch and keeps each pair
+of triangles in local storage.
+
+The [packet replay](../port/tests/replay_raster_packets.py) compares 128
+clipped frames containing 16,384 point commands, including signed extremes,
+fractional edge pixels and destination-dependent lookups. It checks both
+triangle calls for each of 768 transformed quads, including wrapped origins
+and negative scales. It compares full frames for the 256 ordinary transforms.
+For the other 512 it stops at triangle submission because the inputs exceed
+the rasterizer's normal coordinate range. The composited triangle routine
+remains partial.
+
+The version banner, memory touch and two zero stubs have
 no identified gameplay effect.
 
 ## Behavior review

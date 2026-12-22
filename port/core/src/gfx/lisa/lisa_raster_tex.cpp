@@ -1,3 +1,4 @@
+#include <rd/core/gfx/lisa/lisa_packets.h>
 #include <rd/core/gfx/lisa/lisa_grid.hpp>
 
 #include <algorithm>
@@ -178,17 +179,15 @@ bool LisaSystem::draw_affine(const LisaRasterContext& ctx, const LisaRasterComma
         return true;
     }
     const auto& center = cmd.vertices[0];
-    const u32 u0 = cmd.uv[0], v0 = cmd.uv[1], u1 = cmd.uv[2], v1 = cmd.uv[3];
-    auto axis = [&](i32 center, i32 u, i32 v) {
-        const u32 start =
-            u32(center) + fixed_product(i32(0u - cmd.half_u), u) + fixed_product(i32(0u - cmd.half_v), v);
-        const u32 dx = fixed_product(i32(u1 - u0), u), dy = fixed_product(i32(v1 - v0), v);
-        return std::array<i32, 4>{i32(start), i32(start + dx), i32(start + dy), i32(start + dx + dy)};
+    RdQuadCorner points[6];
+    rd_quad_triangles(center.x, center.y, cmd.half_u, cmd.half_v, cmd.uv.data(),
+                      cmd.width, cmd.u_axis_y, cmd.v_axis_x, cmd.height, points);
+    auto corner = [&](int i) {
+        const auto& p = points[i];
+        return Corner{i32(p.x), i32(p.y), p.u, p.v};
     };
-    const auto x = axis(center.x, cmd.width, cmd.v_axis_x), y = axis(center.y, cmd.u_axis_y, cmd.height);
-    const Corner a{x[0], y[0], u0, v0}, b{x[1], y[1], u1, v0}, c{x[2], y[2], u0, v1}, d{x[3], y[3], u1, v1};
-    triangle(raster_, ctx, texture, lookup, a, b, c);
-    triangle(raster_, ctx, texture, lookup, b, c, d);
+    for (int i : {0, 3})
+        triangle(raster_, ctx, texture, lookup, corner(i), corner(i + 1), corner(i + 2));
     return true;
 }
 } // namespace rd::gfx

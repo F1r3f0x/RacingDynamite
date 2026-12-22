@@ -1,9 +1,11 @@
+#include <rd/core/gfx/lisa/lisa_packets.h>
 #include <algorithm>
 #include <array>
 #include <iostream>
 #include <rd/core/gfx/lisa/lisa_grid.hpp>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace {
@@ -207,7 +209,57 @@ void raster_bounds() {
 }
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--points") {
+        LisaSystem system;
+        CHECK(system.init_rasterizer_bridge(320, 200));
+        std::vector<u8> table(65536), shade(65536), frame(64000);
+        for (u32 i = 0; i < table.size(); ++i) {
+            table[i] = u8((i >> 8) * 37 + i * 13);
+            shade[i] = u8((i >> 8) * 31 + i * 11);
+        }
+        LisaRasterContext ctx{frame, {}, table, shade};
+        auto& c = ctx.clip;
+        int count;
+        while (std::cin >> c.left >> c.top >> c.right >> c.bottom >> count) {
+            for (u32 i = 0; i < frame.size(); ++i) frame[i] = u8(i * 7);
+            std::vector<LisaRasterCommand> packets(count);
+            for (auto& p : packets) {
+                CHECK(std::cin >> p.opcode >> p.vertices[0].x >> p.vertices[0].y >> p.payload >> p.shading_word);
+                if (p.opcode == 2) p.lookup = LisaLookup::active_shade;
+            }
+            CHECK(system.execute_raster_commands(ctx, packets));
+            std::cout.write(reinterpret_cast<const char*>(frame.data()), frame.size());
+        }
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--quads") {
+        LisaSystem system;
+        CHECK(system.init_rasterizer_bridge(320, 200));
+        std::vector<u8> table(65536), texture(65536), frame(64000);
+        for (u32 i = 0; i < table.size(); ++i) {
+            table[i] = u8((i >> 8) * 37 + i * 13);
+            texture[i] = u8((i >> 8) * 31 + i * 11);
+        }
+        CHECK(system.textures.generate_mipmaps(0, texture, 0));
+        LisaRasterContext ctx{frame, {0, 0, 319, 199}, {}, table};
+        LisaRasterCommand p{.opcode = 7, .lookup = LisaLookup::active_shade};
+        auto& center = p.vertices[0];
+        int draw;
+        while (std::cin >> draw >> center.x >> center.y >> p.half_u >> p.half_v >> p.uv[0] >>
+               p.uv[1] >> p.uv[2] >> p.uv[3] >> p.width >> p.u_axis_y >> p.v_axis_x >> p.height) {
+            RdQuadCorner corners[6];
+            rd_quad_triangles(center.x, center.y, p.half_u, p.half_v, p.uv.data(),
+                              p.width, p.u_axis_y, p.v_axis_x, p.height, corners);
+            static_assert(sizeof(corners) == 96);
+            std::cout.write(reinterpret_cast<const char*>(corners), sizeof(corners));
+            if (!draw) continue;
+            for (u32 i = 0; i < frame.size(); ++i) frame[i] = u8(i * 7);
+            CHECK(system.execute_raster_commands(ctx, {&p, 1}));
+            std::cout.write(reinterpret_cast<const char*>(frame.data()), frame.size());
+        }
+        return 0;
+    }
     raster_bounds();
     raster_comparison();
     opaque_tail_carry();

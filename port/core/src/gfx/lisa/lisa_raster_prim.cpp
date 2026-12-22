@@ -1,3 +1,4 @@
+#include <rd/core/gfx/lisa/lisa_packets.h>
 #include <rd/core/gfx/lisa/lisa_grid.hpp>
 
 #include <algorithm>
@@ -301,11 +302,9 @@ bool LisaSystem::draw_packet(const LisaRasterContext& ctx, const LisaRasterComma
     }
     case 1:
     case 2: {
-        if (v.x < raster_clip_left_fixed || v.x >= raster_clip_right_bound || v.y < raster_clip_top_bound ||
-            v.y >= raster_clip_bottom_bound)
-            return true;
-        auto& pixel = ctx.framebuffer[raster_.rows[v.y >> 8] + (v.x >> 8)];
-        pixel = page[color | (cmd.opcode == 1 ? u8(cmd.shading_word >> 8) : pixel)];
+        rd_raster_point(ctx.framebuffer.data(), page.data(), raster_.rows.data(),
+                        raster_clip_left_fixed, raster_clip_top_bound, raster_clip_right_bound - 1,
+                        raster_clip_bottom_bound - 1, v.x, v.y, cmd.payload, cmd.shading_word, cmd.opcode == 2);
         return true;
     }
     case 11:

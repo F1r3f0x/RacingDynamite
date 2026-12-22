@@ -508,7 +508,7 @@ REVIEWS = {
     'Lisa_InitRasterizerWidthStepsC': ('partial', 'gfx/lisa/lisa_raster_prim.cpp', 'lisa test_phase5b_raster.cpp'),
     'Lisa_DrawRasterLookupLine': ('partial', 'gfx/lisa/lisa_raster_prim.cpp', 'lisa test_phase5b_raster.cpp'),
     'Lisa_InitRasterizerWorkspacePrimary': ('partial', 'gfx/lisa/lisa_raster_prim.cpp', 'lisa test_phase5b_raster.cpp'),
-    'Lisa_DrawRasterPoint': ('partial', 'gfx/lisa/lisa_raster_prim.cpp', 'lisa test_phase5b_raster.cpp'),
+    'Lisa_DrawRasterPoint': ('verified', 'port/lisa_raster.py', 'raster_packets test_phase5b_raster.cpp backdrop'),
     'Lisa_InitRasterizerReciprocalAddressA': ('partial', 'gfx/lisa/lisa_raster_prim.cpp', 'lisa test_phase5b_raster.cpp'),
     'Lisa_DrawRasterFlatTriangle': ('partial', 'gfx/lisa/lisa_raster_prim.cpp', 'lisa test_phase5b_raster.cpp'),
     'Lisa_InitRasterizerWidthStepsA': ('partial', 'gfx/lisa/lisa_raster_prim.cpp', 'lisa test_phase5b_raster.cpp'),
@@ -518,7 +518,7 @@ REVIEWS = {
     'Lisa_InitRasterizerReciprocalAddressB': ('partial', 'gfx/lisa/lisa_raster_prim.cpp', 'lisa test_phase5b_raster.cpp'),
     'Lisa_DrawRasterShadedTriangle': ('partial', 'gfx/lisa/lisa_raster_prim.cpp', 'lisa test_phase5b_raster.cpp'),
     'Lisa_DrawShadedTriangleRows': ('partial', 'gfx/lisa/lisa_raster_prim.cpp', 'lisa test_phase5b_raster.cpp'),
-    'Lisa_DrawRasterLookupPoint': ('partial', 'gfx/lisa/lisa_raster_prim.cpp', 'lisa test_phase5b_raster.cpp'),
+    'Lisa_DrawRasterLookupPoint': ('verified', 'port/lisa_raster.py', 'raster_packets test_phase5b_raster.cpp backdrop'),
     'Lisa_InitRasterizerPerspectiveTables': ('partial', 'gfx/lisa/lisa_raster_prim.cpp', 'lisa test_phase5b_raster.cpp'),
     'Lisa_ClearRasterCommand': ('partial', 'gfx/lisa/lisa_raster_prim.cpp', 'lisa test_phase5b_raster.cpp'),
     'Lisa_DrawRasterLookupTriangle': ('partial', 'gfx/lisa/lisa_raster_prim.cpp', 'lisa test_phase5b_raster.cpp'),
@@ -527,7 +527,7 @@ REVIEWS = {
     'Lisa_InitLookupTriangleRightEdge': ('partial', 'gfx/lisa/lisa_raster_prim.cpp', 'lisa test_phase5b_raster.cpp'),
     'Lisa_InitRasterizerWidthStepsB': ('partial', 'gfx/lisa/lisa_raster_prim.cpp', 'lisa test_phase5b_raster.cpp'),
     'Lisa_DrawRasterShadedLine': ('partial', 'gfx/lisa/lisa_raster_prim.cpp', 'lisa test_phase5b_raster.cpp'),
-    'Lisa_DrawRasterTransformedQuad': ('missing', 'gfx/lisa/lisa_raster_prim.cpp', ''),
+    'Lisa_DrawRasterTransformedQuad': ('verified', 'port/lisa_raster.py', 'raster_packets test_phase5b_raster.cpp backdrop'),
     'Lisa_InitPerspectiveGradients': ('partial', 'gfx/lisa/lisa_raster_perspective.cpp', 'track_frames lisa test_phase5b_raster.cpp'),
     'Lisa_SortPerspectiveTriangle': ('partial', 'gfx/lisa/lisa_raster_perspective.cpp', 'track_frames lisa test_phase5b_raster.cpp'),
     'Lisa_DrawPerspectiveTrianglePhases': ('partial', 'gfx/lisa/lisa_raster_perspective.cpp', 'track_frames lisa test_phase5b_raster.cpp'),
@@ -830,6 +830,7 @@ def inventory():
     from port.menu_session import FUNCTIONS as session
     from port.menu_ready import FUNCTIONS as ready
     from port.race_packets import FUNCTIONS as packets
+    from port.lisa_raster import FUNCTIONS as raster_packets
     from port.object_matrix import FUNCTIONS as matrices
     from port.remote_motion import FUNCTIONS as remote_motion
     from port.network_roster import FUNCTIONS as roster
@@ -860,7 +861,7 @@ def inventory():
                                'Race_UpdateVehicleVisualEffects', 'Race_UpdateVehicleObjects', 'Race_UpdateResultsUi', 'Race_DrawSpeedometer',
                                'Race_UpdateVehiclePhysics', 'Race_ResolveVehicleContacts',
                                'Race_RenderViewportFrame', 'Race_ConfigureScreenResolution', 'Race_UpdateChaseCamera', 'Race_ResetState'},
-                              session, ready, packets, roster, remote_motion, matrices, reset, script, widgets, fonts, records, resources, cd_transport, lightmap, keyboard, banks, clocks, transitions,
+                              session, ready, packets, roster, remote_motion, matrices, raster_packets, reset, script, widgets, fonts, records, resources, cd_transport, lightmap, keyboard, banks, clocks, transitions,
                               menu_panels, shade_c, cdp, ghost_capture, obstacle_math, particle_c, spline_c, weather_c, pause_c, transmission, turbo, voices, sound_requests)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)
