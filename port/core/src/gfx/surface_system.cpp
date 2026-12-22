@@ -5,17 +5,6 @@
 
 namespace rd::gfx {
 
-i32 SurfaceSystem::init_records() noexcept {
-    primary.reset(0);
-    for (auto& s : type1) {
-        s.reset(1);
-    }
-    for (auto& s : type2) {
-        s.reset(2);
-    }
-    return 1;
-}
-
 i32 SurfaceSystem::allocate_banks(SurfaceState& ctx_primary, hal::IVideoOutput* video) {
     if (backbuffer_count < 0 || backbuffer_count >= static_cast<i32>(type1.size()) ||
         surface_width <= 0 || surface_height <= 0 || surface_bit_depth <= 0) {
@@ -50,7 +39,7 @@ i32 SurfaceSystem::allocate_banks(SurfaceState& ctx_primary, hal::IVideoOutput* 
     ctx_primary.bit_depth = surface_bit_depth;
     ctx_primary.storage_kind = 0;
     ctx_primary.palette = palette;
-
+    restore();
     return 1;
 }
 
@@ -67,77 +56,21 @@ i32 SurfaceSystem::shutdown() noexcept {
     return init_records();
 }
 
-i32 SurfaceSystem::restore() noexcept {
-    // Pure-RAM surfaces are never lost.
-    return 1;
-}
-
-i32 SurfaceSystem::blit(GfxSurfaceBuffer& src, i32 sx, i32 sy, i32 w, i32 h,
-                        GfxSurfaceBuffer& dst, i32 dx, i32 dy) noexcept {
-    if (src.active == 0 || dst.active == 0) {
-        return 0;
+i32 SurfaceSystem::blit_ram(GfxSurfaceBuffer& src, i32 sx, i32 sy, i32 w, i32 h,
+                            GfxSurfaceBuffer& dst, i32 dx, i32 dy) noexcept {
+    // Intersect in wide arithmetic before computing either row address.
+    const auto left = std::max<int64_t>({0, -int64_t(sx), -int64_t(dx)});
+    const auto top = std::max<int64_t>({0, -int64_t(sy), -int64_t(dy)});
+    const auto right = std::min<int64_t>({w, int64_t(src.width) - sx, int64_t(dst.width) - dx});
+    const auto bottom = std::min<int64_t>({h, int64_t(src.height) - sy, int64_t(dst.height) - dy});
+    if (right <= left || bottom <= top) return 1;
+    const bool reverse = &src == &dst && dy > sy;
+    for (auto i = top; i < bottom; ++i) {
+        const auto row = reverse ? bottom - 1 - (i - top) : i;
+        const auto* from = src.storage.data() + (sy + row) * src.width + (sx + left);
+        auto* to = dst.storage.data() + (dy + row) * dst.width + (dx + left);
+        std::memmove(to, from, static_cast<size_t>(right - left));
     }
-    if (w <= 0 || h <= 0) {
-        return 1;
-    }
-
-    // Clip against source and destination bounds.
-    if (sx < 0) {
-        dx -= sx;
-        w += sx;
-        sx = 0;
-    }
-    if (sy < 0) {
-        dy -= sy;
-        h += sy;
-        sy = 0;
-    }
-    if (dx < 0) {
-        sx -= dx;
-        w += dx;
-        dx = 0;
-    }
-    if (dy < 0) {
-        sy -= dy;
-        h += dy;
-        dy = 0;
-    }
-
-    const i32 sw = static_cast<i32>(src.width);
-    const i32 sh = static_cast<i32>(src.height);
-    const i32 dw = static_cast<i32>(dst.width);
-    const i32 dh = static_cast<i32>(dst.height);
-    if (sx + w > sw) w = sw - sx;
-    if (sy + h > sh) h = sh - sy;
-    if (dx + w > dw) w = dw - dx;
-    if (dy + h > dh) h = dh - dy;
-    if (w <= 0 || h <= 0) {
-        return 1;
-    }
-
-    const i32 src_pitch = (src.pitch_bytes > 0) ? src.pitch_bytes : sw;
-    const i32 dst_pitch = (dst.pitch_bytes > 0) ? dst.pitch_bytes : dw;
-    const bool reverse_y = (&src == &dst && dy > sy);
-
-    for (i32 i = 0; i < h; ++i) {
-        const i32 row = reverse_y ? (h - 1 - i) : i;
-        const u8* srow = src.storage.data() + static_cast<std::size_t>(sy + row) * static_cast<std::size_t>(src_pitch) + static_cast<std::size_t>(sx);
-        u8* drow = dst.storage.data() + static_cast<std::size_t>(dy + row) * static_cast<std::size_t>(dst_pitch) + static_cast<std::size_t>(dx);
-        std::memmove(drow, srow, static_cast<std::size_t>(w));
-    }
-    return 1;
-}
-
-i32 SurfaceSystem::set_palette(SurfaceState& ctx_primary, const u8* rgb_768) noexcept {
-    if (!palette_created || rgb_768 == nullptr) {
-        return 0;
-    }
-    for (std::size_t i = 0; i < 256; ++i) {
-        palette[i].r = rgb_768[i * 3 + 0];
-        palette[i].g = rgb_768[i * 3 + 1];
-        palette[i].b = rgb_768[i * 3 + 2];
-    }
-    ctx_primary.palette = palette;
     return 1;
 }
 
@@ -147,21 +80,15 @@ bool SurfaceSystem::flip_menu(SurfaceState& frame, hal::IVideoOutput* video) {
         frame.pixels.size() != back.storage.size()) return false;
     if (!copy_pixels(frame.pixels.data(), frame.width, 0, 0, frame.width, frame.height, back, 0, 0))
         return false;
-    palette = frame.palette;
+    if (!set_palette(frame, reinterpret_cast<const u8*>(frame.palette.data()))) return false;
     return present(frame, video, back) == 1;
 }
 
-i32 SurfaceSystem::present(SurfaceState& ctx_primary, hal::IVideoOutput* video, GfxSurfaceBuffer& surf) {
-    if (surf.active == 0) {
-        return 0;
-    }
-
-    if (&surf != &primary) {
-        if (primary.active == 0 || primary.width != surf.width || primary.height != surf.height) {
-            primary.allocate_ram(surf.width, surf.height, surf.bit_depth, 0);
-        }
-        std::memcpy(primary.storage.data(), surf.storage.data(), surf.storage.size());
-    }
+i32 SurfaceSystem::publish(SurfaceState& ctx_primary, hal::IVideoOutput* video, GfxSurfaceBuffer& surf) {
+    if (!primary.active || primary.lost || surf.lost ||
+        primary.width != surf.width || primary.height != surf.height ||
+        primary.storage.size() != surf.storage.size()) return 0;
+    std::memcpy(primary.storage.data(), surf.storage.data(), surf.storage.size());
 
     if (ctx_primary.pixels.size() != surf.storage.size() ||
         ctx_primary.width != static_cast<i32>(surf.width) ||
@@ -184,8 +111,7 @@ i32 SurfaceSystem::present(SurfaceState& ctx_primary, hal::IVideoOutput* video, 
         video->present(frame);
     }
 
-    // Matches Gfx_SurfacePresentNative: returns 1 for type-1 flip backbuffers.
-    return (surf.storage_kind == 1) ? 1 : 0;
+    return 1;
 }
 
 } // namespace rd::gfx

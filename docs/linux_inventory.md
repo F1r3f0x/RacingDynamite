@@ -1178,7 +1178,19 @@ values and complete destination bytes for aligned and unaligned copies.
 The verified scope covers installed dispatchers, successful driver services,
 positive pitches and valid rectangles. Linux clips out-of-bounds patches,
 guards empty or sub-word spans and uses alignment-safe word transfers.
-Lost surfaces and driver errors are outside this comparison.
+The separate [bank replay](../port/tests/replay_surface_banks.py) checks
+initialization of the primary, five backbuffers and twenty offscreen records.
+It then compares 410 combinations of lost and active masks, two successive
+restore passes, palette presence and RGB values, source and destination
+rectangles, copied pixels and flip eligibility. Presentation now requires
+an active type-1 surface with flip capability. Passing a primary surface
+returns zero without sending a frame to the video output.
+
+The Windows test driver supplies synchronous successful calls and a snapshot
+for overlapping rectangle copies. The Linux backend keeps indexed RAM and
+stores RGB directly. Hardware loss notifications, COM interface replacement,
+driver failures, pending asynchronous flips and palette flag bytes are
+outside the verified scope.
 
 The clear dispatcher matches. The native clear remains partial because
 Windows indexes DWORDs with a byte pitch. The replay compares four Windows

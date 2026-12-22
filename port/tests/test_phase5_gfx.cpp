@@ -279,14 +279,17 @@ void test_surface_system(const std::filesystem::path& data_root) {
     assert(video.pixels[15 * 320 + 15] == 42);
     assert(video.palette[100].r == pal[100].r && video.palette[100].g == pal[100].g && video.palette[100].b == pal[100].b);
 
-    // Direct primary present returns 0 (matching Gfx_SurfacePresentNative) yet still notifies video.
+    // Only a flip-capable type-1 surface may reach the video backend.
     assert(ctx.surfaces.present(ctx.primary_surface, &video, ctx.surfaces.primary) == 0);
-    assert(video.present_count == 2);
+    back.flip_capable = false;
+    assert(ctx.surfaces.present(ctx.primary_surface, &video, back) == 0);
+    back.flip_capable = true;
+    assert(video.present_count == 1);
 
     ctx.primary_surface.pixels.back() = 177;
     ctx.primary_surface.palette[177] = {9, 11, 13};
     assert(ctx.surfaces.flip_menu(ctx.primary_surface, &video));
-    assert(video.present_count == 3 && video.palette[177].g == 11);
+    assert(video.present_count == 2 && video.palette[177].g == 11);
     assert(video.pixels.back() == 177 && video.pixels == back.storage);
     assert(ctx.surfaces.primary.storage == back.storage && back.storage == ctx.primary_surface.pixels);
 
@@ -971,6 +974,65 @@ static int dump_draw_list() {
     return 0;
 }
 
+static int dump_surface_banks() {
+    SurfaceSystem banks;
+    std::array<GfxSurfaceBuffer*, 26> slots{&banks.primary};
+    for (size_t i = 0; i < 5; ++i) slots[i + 1] = &banks.type1[i];
+    for (size_t i = 0; i < 20; ++i) slots[i + 6] = &banks.type2[i];
+    auto word = [](u32 n) { std::cout.write(reinterpret_cast<const char*>(&n), sizeof(n)); };
+    for (auto* s : slots) {
+        s->allocate_ram(17, 11, 8, 99);
+        banks.lock(*s, 2);
+        s->lost = true;
+    }
+    word(banks.init_records());
+    for (auto* s : slots) {
+        for (u32 v : {u32(s->active), s->restore_marker, s->locked, u32(s->lock_mode),
+                      u32(s->read_pixels != nullptr), u32(s->write_pixels != nullptr),
+                      u32(s->pitch_bytes), s->width, s->height, s->bit_depth, s->storage_kind,
+                      u32(!s->storage.empty() || s->lost || s->flip_capable)}) word(v);
+    }
+    u32 active, lost, seed, kind, flip, palette, src, dst, same;
+    int x, y, w, h, dx, dy;
+    while (std::cin >> active >> lost >> seed >> kind >> flip >> palette >> src >> dst >> same
+                    >> x >> y >> w >> h >> dx >> dy) {
+        for (size_t i = 0; i < slots.size(); ++i) {
+            slots[i]->active = (active >> i) & 1;
+            slots[i]->lost = (lost >> i) & 1;
+            slots[i]->restore_marker = 0;
+        }
+        word(banks.restore());
+        word(banks.restore());
+        for (auto* s : slots) word(s->restore_marker);
+        SurfaceState frame;
+        CaptureVideoOutput video;
+        std::array<u8, 768> rgb{};
+        for (size_t i = 0; i < rgb.size(); ++i) rgb[i] = u8(seed + 37 * i);
+        banks.palette_created = palette;
+        banks.palette = {};
+        word(banks.set_palette(frame, rgb.data()));
+        std::cout.write(reinterpret_cast<const char*>(frame.palette.data()), 768);
+        banks.primary.allocate_ram(17, 11, 8, 0);
+        auto& back = banks.type1[0];
+        auto& image = same ? back : banks.type2[0];
+        image.allocate_ram(17, 11, 8, 2);
+        image.active = src;
+        back.allocate_ram(17, 11, 8, kind);
+        back.active = dst;
+        back.flip_capable = flip;
+        for (size_t i = 0; i < image.storage.size(); ++i) image.storage[i] = u8(seed + 13 * i);
+        word(banks.blit(image, x, y, w, h, back, dx, dy));
+        std::cout.write(reinterpret_cast<const char*>(back.storage.data()), back.storage.size());
+        word(banks.present(frame, &video, back));
+        word(video.present_count);
+        if (video.present_count) {
+            if (video.pixels != back.storage || banks.primary.storage != back.storage ||
+                std::memcmp(video.palette.data(), frame.palette.data(), 768)) return 1;
+        }
+    }
+    return 0;
+}
+
 static int dump_surfaces() {
     SurfaceSystem banks;
     auto& back = banks.type1[0];
@@ -1225,6 +1287,7 @@ static int dump_packing() {
 }
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--surface-banks") return dump_surface_banks();
     if (argc == 2 && std::string_view(argv[1]) == "--surfaces") return dump_surfaces();
     if (argc == 2 && std::string_view(argv[1]) == "--viewports") return dump_viewports();
     if (argc == 2 && std::string_view(argv[1]) == "--sprites") return dump_sprites();

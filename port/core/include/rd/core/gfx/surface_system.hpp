@@ -25,9 +25,13 @@ struct GfxSurfaceBuffer {
     u32 height = 0;
     u32 bit_depth = 8;
     u32 storage_kind = 0; // 0 = primary, 1 = type1 backbuffer, 2 = type2 offscreen
+    bool lost = false;
+    bool flip_capable = false;
     std::vector<u8> storage;
 
     void allocate_ram(u32 w, u32 h, u32 depth, u32 kind) {
+        lost = false;
+        flip_capable = kind == 1;
         width = w;
         height = h;
         pitch_bytes = static_cast<i32>(w);
@@ -42,20 +46,6 @@ struct GfxSurfaceBuffer {
         write_pixels = nullptr;
     }
 
-    void reset(u32 kind) noexcept {
-        active = 0;
-        restore_marker = 0;
-        locked = 0;
-        lock_mode = 0;
-        read_pixels = nullptr;
-        write_pixels = nullptr;
-        pitch_bytes = 0;
-        width = 0;
-        height = 0;
-        bit_depth = 0;
-        storage_kind = kind;
-        storage.clear();
-    }
 };
 
 struct SurfaceSystem {
@@ -93,6 +83,9 @@ struct SurfaceSystem {
     i32 present(SurfaceState& ctx_primary, hal::IVideoOutput* video, GfxSurfaceBuffer& surf);
 
 private:
+    i32 publish(SurfaceState& frame, hal::IVideoOutput* video, GfxSurfaceBuffer& back);
+    static i32 blit_ram(GfxSurfaceBuffer& src, i32 sx, i32 sy, i32 w, i32 h,
+                        GfxSurfaceBuffer& dst, i32 dx, i32 dy) noexcept;
     i32 allocate_banks(SurfaceState& ctx_primary, hal::IVideoOutput* video);
 };
 

@@ -2,11 +2,98 @@
 from pathlib import Path
 import sys
 
-FUNCTIONS = tuple('Gfx_Surface' + suffix for suffix in (
+ACCESS = tuple('Gfx_Surface' + suffix for suffix in (
     'ConfigureNative', 'ConfigureSurfaceNative', 'ReservedNative', 'LockNative',
     'UnlockNative', 'ClearNative', 'CopyPixelsNative', 'ConfigureDispatch',
     'ConfigureSurfaceDispatch', 'LockDispatch', 'UnlockDispatch', 'CopyPixelsDispatch',
 )) + ('Gfx_ClearSurfaceNative',)
+
+
+FUNCTIONS = ACCESS + (
+    'Gfx_InitSurfaceRecords', 'Gfx_SurfaceRestoreNative', 'Gfx_SurfaceRestoreDispatch',
+    'Gfx_SurfaceBlitNative', 'Gfx_SurfaceBlitDispatch', 'Gfx_SurfacePresentNative',
+    'Gfx_PresentSurfaceNative', 'Gfx_SurfaceSetPaletteNative',
+)
+
+
+def lifecycle(function):
+    def body(name):
+        text = function('Gfx_' + name)
+        return text[text.index('{') + 1:text.rindex('}')].strip()
+
+    def banks(text):
+        return (text.replace('g_nativePrimarySurface', 'primary')
+                .replace('sizeof(g_nativeType1Surfaces) / sizeof(*record)', 'type1.size()')
+                .replace('sizeof(g_nativeType2Surfaces) / sizeof(*record)', 'type2.size()')
+                .replace('g_nativeType1Surfaces', 'type1.data()')
+                .replace('g_nativeType2Surfaces', 'type2.data()')
+                .replace('volatile GfxSurfaceRecord', 'GfxSurfaceRecord'))
+
+    init = banks(body('InitSurfaceRecords')).replace('record->surface = 0;', """
+        record->storage.clear();
+        record->flip_capable = record->lost = false;""".strip())
+    restore = banks(body('SurfaceRestoreNative')).replace('    LPDIRECTDRAWSURFACE object;', '')
+    restore = restore[:restore.index('            object =')] + """            if (!record->lost) continue;
+            record->lost = false;
+""" + restore[restore.index('            record->restore_marker'):]
+    palette = body('SurfaceSetPaletteNative')
+    palette = palette[:palette.index('    return IDirectDrawPalette')] + """    frame.palette = palette;
+    return 1;"""
+    palette = (palette.replace('volatile PALETTEENTRY', 'hal::RgbColor')
+               .replace('g_nativePalette == 0', '!palette_created || !rgb')
+               .replace('g_nativeSetPaletteEntries', 'palette.data()')
+               .replace('peRed', 'r').replace('peGreen', 'g').replace('peBlue', 'b'))
+
+    blit = body('SurfaceBlitNative')
+    blit = blit[:blit.index('    image =')].replace('    receiver = to->surface;', '')
+    blit = blit.replace('    LPDIRECTDRAWSURFACE receiver, image;', '')
+    blit += """    return blit_ram(*source, rectangle.left, rectangle.top,
+        i32(u32(rectangle.right) - u32(rectangle.left)),
+        i32(u32(rectangle.bottom) - u32(rectangle.top)), *destination, destination_x, destination_y);"""
+
+    # RAM presentation is synchronous. There is no pending driver queue to poll.
+    present = body('SurfacePresentNative')
+    present = present[present.index('if (surface->storage_kind'):present.index('    receiver =')]
+    present += """    if (!surface->flip_capable) return 0;
+    return publish(frame, video, *surface);"""
+    return f"""
+i32 SurfaceSystem::init_records() noexcept {{
+    {init}
+}}
+
+i32 SurfaceSystem::restore() noexcept {{
+    auto g_surfaceRestore = [&]() -> int {{
+        {restore}
+    }};
+    {body('SurfaceRestoreDispatch')}
+}}
+
+i32 SurfaceSystem::set_palette(SurfaceState& frame, const u8* rgb) noexcept {{
+    static_assert(sizeof(hal::RgbColor) == 3);
+    {palette}
+}}
+
+i32 SurfaceSystem::blit(GfxSurfaceBuffer& src, i32 x, i32 y, i32 width, i32 height,
+                        GfxSurfaceBuffer& dst, i32 destination_x, i32 destination_y) noexcept {{
+    auto* source = &src;
+    auto* destination = &dst;
+    auto g_surfaceBlit = [](GfxSurfaceRecord *source, int x, int y, int width, int height,
+                            GfxSurfaceRecord *destination, int destination_x, int destination_y) -> int {{
+        using LONG = i32;
+        struct RECT {{ i32 left, top, right, bottom; }};
+        {blit}
+    }};
+    {body('SurfaceBlitDispatch')}
+}}
+
+i32 SurfaceSystem::present(SurfaceState& frame, hal::IVideoOutput* video, GfxSurfaceBuffer& back) {{
+    auto* surface = &back;
+    auto g_surfacePresent = [&](GfxSurfaceRecord* surface) -> int {{
+        {present}
+    }};
+    {body('PresentSurfaceNative')}
+}}
+"""
 
 
 def generate(surface, dispatch):
@@ -16,7 +103,7 @@ def generate(surface, dispatch):
         start = source.index('int ' + name + '(')
         return 'static ' + source[start:source.index('\n}', start) + 2]
 
-    code = '\n'.join(map(function, FUNCTIONS))
+    code = '\n'.join(map(function, ACCESS))
     for slot in ('ConfigureSurface', 'Configure', 'Lock', 'Unlock', 'Clear', 'CopyPixels'):
         code = code.replace('g_surface' + slot + '(', 'Gfx_Surface' + slot + 'Native(')
 
@@ -31,6 +118,10 @@ def generate(surface, dispatch):
     splice('    volatile DDSURFACEDESC', '    if (record->active', '')
     splice('        object = record->surface;', '        record->lock_mode = 0;', '')
     splice('    object = record->surface;', '    record->read_pixels = mode', '''
+    if (surface->lost) {
+        surface->lost = false;
+        record->restore_marker = 1;
+    }
     if (mode < 1 || mode > 3) return 0;
     auto *pixels = surface->storage.data();
 ''')
@@ -56,6 +147,7 @@ def generate(surface, dispatch):
         }
         middle =''')
     return '''#include <rd/core/gfx/surface_system.hpp>
+#include <rd/core/context.hpp>
 #include <algorithm>
 #include <cstring>
 namespace rd::gfx {
@@ -65,7 +157,7 @@ static void copy_word(uintptr_t dst, uintptr_t src) {
     std::memcpy(&value, (const void*)src, sizeof(value));
     std::memcpy((void*)dst, &value, sizeof(value));
 }
-''' + code + '''
+''' + lifecycle(function) + code + '''
 i32 SurfaceSystem::configure(u32 a, u32 b, u32 c, u32 d) noexcept {
     return Gfx_SurfaceConfigureDispatch(a, b, c, d);
 }

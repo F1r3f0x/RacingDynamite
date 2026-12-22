@@ -444,6 +444,9 @@ if(RD_BUILD_SDL3)
 endif()
 
 enable_testing()
+# Test assertions include calls that initialize fixtures. Keep them active
+# in optimized builds too. Only test executables are defined below.
+add_compile_options(-UNDEBUG)
 if(RD_BUILD_SDL3)
     add_executable(rd_sdl_tests tests/test_sdl.cpp)
     target_link_libraries(rd_sdl_tests PRIVATE rd_backend_sdl3)
