@@ -56,6 +56,20 @@ SDL replay takes a single-frame snapshot. The comparison interpolates the
 positions and velocities between observations. Use these measurements to
 locate divergence for frame-level investigation.
 
+For a frame-synchronized comparison, build `rd_camera_tests` and capture a
+new reference with the opening-clock replay. The Windows recorder uses a
+hardware breakpoint at Race_RenderViewportFrame, after physics and local
+controls. It samples the x87 control word, exact binary64 timer state,
+throttle cache and six racers. The replay feeds the captured frame times
+and throttle into the native engine from its normal Championship menu
+path. Each report identifies the first frame with a different physics-step
+count and the first position difference past the native trace's rounding.
+
+```sh
+python ../run-build-scratch.py --private-wine -- uv run --frozen python port/tests/replay_opening_clock.py "$report_dir" --capture
+python ../run-build-scratch.py -- uv run --frozen python port/tests/replay_opening_clock.py "$report_dir" --out "$replay_dir"
+```
+
 Start with the reference and repeat the same scenario on the qualified
 build. Choose the same track, vehicle and race type on each run. Use a
 single-player race and steer through the finish. After the results, return

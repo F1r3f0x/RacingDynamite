@@ -43,7 +43,9 @@ static ThreadEntry g_threads[MAX_THREADS];
 static int g_thread_count = 0;
 static DWORD g_bp_vas[MAX_BPS];
 static char g_bp_names[MAX_BPS][48];
+static int g_bp_once[MAX_BPS];
 static int g_bp_count = 0;
+static int g_full_precision = 0;
 static ScalarSpec g_scalars[MAX_SCALARS];
 static int g_scalar_count = 0;
 static DWORD g_surface_va = 0;
@@ -114,11 +116,11 @@ static void write_f64_json(FILE *fp, double v) {
     if (v != v || v > 1e300 || v < -1e300) {
         fputs("null", fp);
     } else {
-        fprintf(fp, "%.9g", v);
+        fprintf(fp, g_full_precision ? "%.17g" : "%.9g", v);
     }
 }
 
-static void dump_tick(FILE *fp, HANDLE proc, DWORD tick, DWORD bp_idx, DWORD elapsed_ms) {
+static void dump_tick(FILE *fp, HANDLE proc, DWORD tick, DWORD bp_idx, DWORD elapsed_ms, DWORD fpcw) {
     int i;
     DWORD ptr, nr = 0;
     fprintf(fp, "{\"tick\":%lu,\"elapsed_ms\":%lu,\"site\":\"%s\",\"bp_va\":\"0x%08lx\",\"scalars\":{",
@@ -145,6 +147,7 @@ static void dump_tick(FILE *fp, HANDLE proc, DWORD tick, DWORD bp_idx, DWORD ela
         }
     }
     fputc('}', fp);
+    if (g_full_precision) fprintf(fp, ",\"fpcw\":%lu", (unsigned long)fpcw);
 
     if (g_surface_va) {
         int sbuf[12];
@@ -179,6 +182,9 @@ static void dump_tick(FILE *fp, HANDLE proc, DWORD tick, DWORD bp_idx, DWORD ela
                 if (read_mem(proc, base + 0x290, &rpm, 8)) {
                     fputs(",\"rpm\":", fp); write_f64_json(fp, rpm);
                 }
+                if (g_full_precision && read_mem(proc, base + 0x288, &rpm, 8)) {
+                    fputs(",\"powertrain_rpm\":", fp); write_f64_json(fp, rpm);
+                }
                 if (read_mem(proc, base + 0x374, &laps, 4)) fprintf(fp, ",\"laps\":%d", laps);
                 if (read_mem(proc, base + 0x39C, &rank, 4)) fprintf(fp, ",\"rank\":%d", rank);
                 fputc('}', fp);
@@ -198,12 +204,15 @@ static int parse_config(const char *path) {
         char tag[32], name[48], kind_s[16];
         DWORD va = 0;
         if (sscanf(line, "%31s", tag) != 1) continue;
-        if (strcmp(tag, "BP") == 0 && g_bp_count < MAX_BPS) {
-            if (sscanf(line + 3, "%47s %lx", name, &va) == 2) {
+        if ((strcmp(tag, "BP") == 0 || strcmp(tag, "BP_ONCE") == 0) && g_bp_count < MAX_BPS) {
+            if (sscanf(line + strlen(tag), "%47s %lx", name, &va) == 2) {
                 strncpy(g_bp_names[g_bp_count], name, 47);
                 g_bp_vas[g_bp_count] = va;
+                g_bp_once[g_bp_count] = strcmp(tag, "BP_ONCE") == 0;
                 g_bp_count++;
             }
+        } else if (strcmp(tag, "FULL_PRECISION") == 0) {
+            g_full_precision = 1;
         } else if (strcmp(tag, "SCALAR") == 0 && g_scalar_count < MAX_SCALARS) {
             if (sscanf(line + 7, "%47s %15s %lx", name, kind_s, &va) == 3) {
                 strncpy(g_scalars[g_scalar_count].name, name, 47);
@@ -290,6 +299,7 @@ int main(int argc, char **argv) {
                 int matched = -1, i;
                 memset(&ctx, 0, sizeof(ctx));
                 ctx.ContextFlags = CONTEXT_CONTROL | CONTEXT_DEBUG_REGISTERS;
+                if (g_full_precision) ctx.ContextFlags |= CONTEXT_FLOATING_POINT;
                 if (th && GetThreadContext(th, &ctx)) {
                     for (i = 0; i < g_bp_count; ++i) {
                         if ((ctx.Dr6 & (1u << i)) || ctx.Eip == g_bp_vas[i]) {
@@ -298,8 +308,11 @@ int main(int argc, char **argv) {
                         }
                     }
                     if (matched >= 0) {
-                        dump_tick(out, pi.hProcess, ticks, (DWORD)matched, GetTickCount() - start_ms);
+                        dump_tick(out, pi.hProcess, ticks, (DWORD)matched, GetTickCount() - start_ms,
+                                  ctx.FloatSave.ControlWord);
                         ticks++;
+                        if (g_bp_once[matched]) ctx.Dr7 &= ~(1u << (matched * 2));
+                        ctx.ContextFlags = CONTEXT_CONTROL | CONTEXT_DEBUG_REGISTERS;
                         ctx.Dr6 = 0;
                         ctx.EFlags |= 0x10000; /* RF: resume past HW breakpoint without re-firing */
                         if (!SetThreadContext(th, &ctx)) {

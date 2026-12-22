@@ -1343,6 +1343,19 @@ input and timer samples.
 [Updated SDL comparison log](../build/live-session/countdown-physics/replay.log)
 [Updated SDL race samples](../build/live-session/countdown-physics/sdl.ndjson)
 
+The [opening-clock replay](../port/tests/replay_opening_clock.py) captures
+completed Windows updates at Race_RenderViewportFrame and supplies the
+same timestamps and throttle commands to the native Championship. The
+Windows race used x87 control word `0x037f`, which keeps 64 significand
+bits in intermediates. The first different step count in 261 recorded
+frames was at 1.428 seconds after green. Windows had processed 504 half
+steps and Linux had processed 503. At that update the first player's
+positions were 9.23 world units apart. Both recorded race clocks read the
+same timestamp.
+[Frame comparison](../build/live-session/opening-clock-before/comparison.json)
+[Windows frames](../build/live-session/opening-clock-before/frames.ndjson)
+[Linux frames](../build/live-session/opening-clock-before/native.ndjson)
+
 ## Surface, sprite and resource paths
 
 Menu and loading frames pass through the first type-1 buffer before

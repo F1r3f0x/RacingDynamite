@@ -1,0 +1,166 @@
+"""Capture completed Windows race frames and replay their clock on Linux."""
+import argparse
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'tools'))
+from port_cd import DEFAULT_CUE, DEFAULT_DATA_DISC, compile_win32_helper, setup_wine_cd
+from port_smoke import display, install, read_race_sample, start_acceleration
+from port_state_schema import load_schema
+from port_trace import TRACER_C
+from windows_assets import IgnitionDisc
+from x11_test_keys import tap_key
+
+FRAME_SITE = 'Race_RenderViewportFrame'
+RACE_CLOCK_SCALARS = (
+    'g_nativeLastFrameTime:u32', 'g_gameInRace:i32', 'g_IsAttractDemoMode:i32',
+    'g_NumRacers:i32', 'g_pGameRacerStates:ptr32', 'g_CurrentTrackIndex:i32',
+    'g_RaceTimer_P2:f64', 'g_raceTime:f64', 'g_raceDeltaTime:f64',
+    'g_raceOrderingElapsedTime:f64', 'g_physicsStepAccumulator:f64', 'g_subTickAccumulator:f64',
+    'g_physicsStepToggle:u32', 'g_timerFrameDeltaAccumulator:f64', 'g_raceControlCache:u32',
+)
+
+
+def race_scalars(row):
+    if row and row['site'] == FRAME_SITE:
+        state = row['scalars']
+        if state['g_gameInRace'] and not state['g_IsAttractDemoMode'] and state['g_raceDeltaTime'] >= 1:
+            return state
+    return None
+
+
+def capture(out):
+    out.mkdir(parents=True, exist_ok=False)
+    original = ROOT / 'Ignition/Ignition/IGN_WIN.EXE'
+    disc = IgnitionDisc(DEFAULT_DATA_DISC, target=original)
+    exe = compile_win32_helper('tracer', TRACER_C, ['KERNEL32.LIB', 'USER32.LIB'])
+    schema = load_schema(target='original')
+    lines = ['FULL_PRECISION', f'BP_ONCE Menu_Tick {schema.symbol_va("Menu_Tick"):x}',
+             f'BP {FRAME_SITE} {schema.symbol_va(FRAME_SITE):x}']
+    for spec in RACE_CLOCK_SCALARS:
+        name, kind = spec.split(':')
+        lines.append(f'SCALAR {name} {kind} {schema.symbol_va(name):x}')
+    config = out / 'trace.cfg'
+    config.write_text('\n'.join(lines) + '\n')
+    trace = out / 'frames.ndjson'
+    with tempfile.TemporaryDirectory(dir=os.environ['RACING_BUILD_SCRATCH']) as tmp:
+        game = Path(tmp) / 'game'
+        install(disc, game)
+        shutil.copyfile(original, game / 'IGN_WIN.EXE')
+        with display(out, 'xwayland', literal_keys=True) as screen, (out / 'wine.log').open('wb') as log:
+            env = dict(os.environ, DISPLAY=screen, WINEDEBUG='-all,err+all', LIBGL_ALWAYS_SOFTWARE='1')
+            env.pop('WAYLAND_DISPLAY', None)
+            setup_wine_cd(DEFAULT_CUE, env['WINEPREFIX'], fallback_dir=game, env=env)
+            command = ['wine', str(exe), str(config), str(trace), '32', '0']
+            with subprocess.Popen(command, cwd=game, env=env, stdout=log, stderr=subprocess.STDOUT) as proc:
+                try:
+                    drive = drive_windows(proc, trace, screen)
+                    if proc.wait(timeout=36):
+                        raise RuntimeError(f'The Windows frame recorder exited with status {proc.returncode}')
+                finally:
+                    if proc.poll() is None:
+                        proc.terminate()
+                        proc.wait()
+            settings = next(p for p in game.iterdir() if p.name.casefold() == 'ign_win.btz')
+            shutil.copyfile(settings, out / 'race-settings.btz')
+    drive.update(image_sha256=hashlib.sha256(original.read_bytes()).hexdigest(), disc_sha256=disc.sha256,
+                 tracer_sha256=hashlib.sha256(TRACER_C.encode()).hexdigest())
+    (out / 'drive.json').write_text(json.dumps(drive, indent=2) + '\n')
+
+
+def drive_windows(proc, trace, screen):
+    until = time.monotonic() + 10
+    while proc.poll() is None and time.monotonic() < until:
+        row = read_race_sample(trace)
+        if row and row['site'] == 'Menu_Tick':
+            break
+        time.sleep(.1)
+    else:
+        raise RuntimeError('The Windows recorder did not reach the menu')
+
+    def sample():
+        row = read_race_sample(trace)
+        if (state := race_scalars(row)) is not None:
+            return dict(time=state['g_nativeLastFrameTime'], countdown=state['g_RaceTimer_P2'])
+        return None
+
+    time.sleep(1.5)
+    for _ in range(6):
+        tap_key(screen, 'Return')
+        time.sleep(1.8)
+    drive = start_acceleration(screen, sample)
+    return drive
+
+
+def replay(folder, out, binary):
+    trace = [json.loads(line) for line in (folder / 'frames.ndjson').read_text().splitlines()]
+    end = json.loads((folder / 'drive.json').read_text())['end']['time']
+    frames = [(state, row) for row in trace if (state := race_scalars(row)) is not None
+              and state['g_nativeLastFrameTime'] <= end]
+    start = frames[0][0]
+    origin = start['g_nativeLastFrameTime'] - round(start['g_RaceTimer_P2'] / .036)
+    assert 0 < start['g_RaceTimer_P2'] < 2 and start['g_raceOrderingElapsedTime'] == start['g_raceDeltaTime']
+    assert all(state['g_CurrentTrackIndex'] == 0 and state['g_NumRacers'] == 6 for state, _ in frames)
+    elapsed = 0.
+    for state, _ in frames:
+        elapsed += state['g_raceDeltaTime']
+        assert math.isclose(elapsed, state['g_raceOrderingElapsedTime'], abs_tol=1e-9)
+    controls = [state['g_raceControlCache'] for state, _ in frames]
+    assert set(controls) == {0, 100}
+    schedule = f'{origin}\n' + ''.join(f"{s['g_nativeLastFrameTime']} {throttle // 100}\n"
+                                       for (s, _), throttle in zip(frames, controls, strict=True))
+    (out / 'native-input.txt').write_text(schedule)
+    native = out / 'native.ndjson'
+    with native.open('w') as output:
+        subprocess.run([binary, '--opening-clock'], input=schedule, text=True, stdout=output, check=True)
+    return dict(reference=str(folder / 'frames.ndjson'), **compare(frames, native))
+
+
+def compare(frames, native):
+    first_step, first_position = None, None
+    worst = 0.
+    with native.open() as rows:
+        for i, ((state, original), line) in enumerate(zip(frames, rows, strict=True)):
+            port = json.loads(line)
+            clock = port['race_clock']
+            assert abs(clock['elapsed'] - state['g_raceOrderingElapsedTime']) < 1e-6
+            assert abs(clock['seconds'] - state['g_raceTime']) < 1e-7
+            steps = round((state['g_raceOrderingElapsedTime'] - state['g_physicsStepAccumulator']) * 2)
+            assert steps % 2 == state['g_physicsStepToggle']
+            if steps != clock['physics_steps'] and first_step is None:
+                first_step = dict(frame=i, time=clock['seconds'], windows=steps, native=clock['physics_steps'])
+            for win, linux in zip(original['racers'], port['racers'], strict=True):
+                distance = math.dist(win['pos'], linux['pos'])
+                worst = max(worst, distance)
+                # Native snapshots round the coordinates to nine significant digits.
+                if distance > .0001 and first_position is None:
+                    first_position = dict(frame=i, time=clock['seconds'], racer=win['i'], distance=distance)
+    return dict(frames=len(frames), fpcw=sorted({f"0x{row['fpcw'] & 0xffff:04x}" for _, row in frames}),
+                first_step=first_step, first_position=first_position, largest_position_offset=worst)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('folder', type=Path, help='Directory for the frame and replay evidence')
+    parser.add_argument('--capture', action='store_true', help='Obtain a fresh Windows reference in a private Wine prefix')
+    parser.add_argument('--out', type=Path, help='Store a new replay separately from the reference')
+    parser.add_argument('--binary', type=Path, default=ROOT / 'port/build-san/rd_camera_tests')
+    args = parser.parse_args()
+    folder = args.folder.resolve()
+    if args.capture:
+        capture(folder)
+    out = args.out.resolve() if args.out else folder
+    out.mkdir(parents=True, exist_ok=True)
+    report = replay(folder, out, args.binary.resolve())
+    summary = json.dumps(report, indent=2) + '\n'
+    (out / 'comparison.json').write_text(summary)
+    print(summary, end='')

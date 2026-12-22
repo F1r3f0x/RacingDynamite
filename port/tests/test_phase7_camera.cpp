@@ -727,6 +727,44 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--opening-clock") {
+        // Start a fresh Championship on the normal menu and loading paths.
+        headless::FixedStepClock clock(16);
+        headless::HeadlessInputSource keys;
+        headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
+        headless::TocCdAudio cd("build/port-assets/toc.json");
+        EngineContext ctx;
+        ctx.services.clock = &clock;
+        ctx.services.input = &keys;
+        ctx.services.vfs = &files;
+        ctx.services.cd_audio = &cd;
+        Engine game(ctx);
+        check(game.init());
+        for (unsigned tick = 0; tick < 120 && ctx.game.race_load_stage != 3; ++tick) {
+            if (tick < 8) keys.push_key({28, tick % 2 == 0});
+            clock.set_ms(tick * 16);
+            check(game.tick());
+        }
+        check(ctx.game.race_load_stage == 3);
+        u32 origin;
+        check(bool(std::cin >> origin));
+        check(origin >= clock.monotonic_ms());
+        clock.set_ms(origin);
+        check(game.tick() && ctx.world.timing.active && !ctx.world.timing.updates);
+        u32 time;
+        bool accelerate, held = false;
+        while (std::cin >> time >> accelerate) {
+            check(time > clock.monotonic_ms());
+            if (accelerate != held) keys.push_key({200, accelerate});
+            held = accelerate;
+            clock.set_ms(time);
+            const auto before = ctx.world.timing.updates;
+            check(game.tick() && ctx.world.timing.updates == before + 1);
+            std::cout << ctx.to_trace_json(before, "Race_RenderViewportFrame", time) << '\n';
+        }
+        game.shutdown();
+        return std::cin.eof() ? 0 : 2;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--panel-init") {
         struct Files final : hal::IFileSystem {
             headless::PosixCaseInsensitiveVfs assets{"build/port-assets/data"};
