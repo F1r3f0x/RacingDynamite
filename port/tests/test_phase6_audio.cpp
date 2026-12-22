@@ -40,6 +40,40 @@ AudioEngine fixture(u32 rate, u32 limit) {
     return mixer;
 }
 
+void pool_pressure() {
+    AudioEngine mixer;
+    CHECK(mixer.configure(22050, 8));
+    auto sample = std::make_shared<Sample>();
+    sample->length = sample->loop_length = 97;
+    sample->pcm.assign(97, 17);
+    sample->envelope.fill(20);
+    sample->envelope_shift = 8;
+    std::array<u32, 256> handles{};
+    std::array<i16, 440> pcm{};
+    for (int tick = 0; tick < 4; ++tick) {
+        if (tick == 1)
+            for (u32 slot = 0; slot < 256; slot += 3)
+                CHECK(mixer.stop(handles[slot]));
+        if (tick == 0 || tick == 2) {
+            while (auto h = mixer.play(sample, {.loop_remaining = -1})) {
+                handles[h >> 16] = h;
+                std::cout << (h >> 16) << ' ';
+            }
+            CHECK(mixer.active_slots().size() == 256);
+        }
+        mixer.mix_frames(pcm);
+        for (auto n : pcm)
+            std::cout << n << ' ';
+        for (u32 slot : mixer.active_slots()) {
+            const auto* v = mixer.resolve(handles[slot]);
+            CHECK(v && !v->next_active);
+            std::cout << slot << ' ' << v->position_int << ' ' << v->position_frac << ' '
+                      << v->frequency << ' ' << u32(v->loop_remaining) << ' ';
+        }
+        std::cout << '\n';
+    }
+}
+
 u32 ticks(u32 rate, u32 limit, bool print) {
     auto mixer = fixture(rate, limit);
     std::vector<i16> pcm(mixer.tick_frames() * 2);
@@ -718,6 +752,10 @@ int main(int argc, char** argv) {
     }
     if (argc == 2 && std::string_view(argv[1]) == "--banks") {
         bank_sequence();
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--pool-pressure") {
+        pool_pressure();
         return 0;
     }
     if (argc == 4 && std::string_view(argv[1]) == "--ticks") {

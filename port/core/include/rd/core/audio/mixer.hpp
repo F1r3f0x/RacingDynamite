@@ -16,6 +16,7 @@ struct SoundRequest {
 
 struct Voice : SoundRequest {
     std::shared_ptr<const formats::SoundSampleData> sample;
+    Voice* next_active = nullptr; // Valid only inside process_pool.
     u32 position_int = 0, position_frac = 0;
 };
 
@@ -51,6 +52,8 @@ class AudioEngine {
     i32 master_ = 65536;
     std::vector<i16> table_, buffer_;
     std::size_t cursor_ = 0;
+    void init_pool();
+    void process_pool(std::span<i16> mono);
     void mix_tick();
     void mix_voice(Voice&, std::span<i16> mono);
 };

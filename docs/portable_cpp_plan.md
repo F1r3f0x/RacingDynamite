@@ -284,7 +284,9 @@ python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_so
 The comparison calls the authenticated executable's volume table builder and
 pool mixer in Unicorn for 16 ticks each at 22,050, 44,100 and 48,000 Hz. It
 checks every stereo sample, active slot order, integer and fractional cursors,
-frequencies and loop counts. The separate retail check plays decoded samples
+frequencies and loop counts. Four extra ticks compare a full 256-voice
+pool, including release and reuse of 86 slots. See the [pool review](linux_inventory.md#voice-allocation-and-priority)
+for limits on priority overflow and native links. The separate retail check plays decoded samples
 at unity pitch and checks gain and channel duplication. The portable mixer
 rejects invalid loops and steps of 16 or more source bytes per frame. It
 keeps generation bits separate from the slot and bounds priority lookups

@@ -1553,6 +1553,34 @@ The [native tests](../port/tests/test_phase6_audio.cpp) exercise that lifetime
 and the retail samples. Allocation failures and final device output remain
 outside this comparison.
 
+### Voice allocation and priority
+
+The [pool adapter](../port/voice_pool.py) runs four bodies from
+[audio.c](../decomp/src/audio.c). Audio_InitVoicePool initializes the
+256 slots, free stack and master gain. Audio_ReclaimFinishedVoices
+unlinks stopped voices except those with retention mode 1. Linux drops
+the corresponding sample references and preserves free stack order.
+Audio_ProcessVoiceList counts stopped retained voices against the audible
+limit and advances virtual cursors through all loop wraps. The audible
+mix kernel and the device conversion still have separate partial reviews.
+
+The [Windows mixer replay](../port/tests/replay_audio.py) checks PCM and
+ordered voice state across 48 ticks at three rates. Four additional ticks
+exercise 256 equal priorities with eight audible voices. The test uses
+Windows pool initialization, manually populates the voices from the free
+stack and compares every slot allocated before and after stopping 86
+voices, including both ends of the list. It covers reclamation and reuse
+independently of request validation and handle generation.
+
+Audio_SortVoicesByPriority remains partial. At capacity Windows writes
+the list terminator over score zero, promoting slot 8 over slot 0 in
+the equal-priority fixture. Linux preserves that score write and keeps
+the terminator in a separate native pointer array. Linux also stops
+exchanges when all challengers are nonpositive and a negative audible
+score would cause Windows to reuse a stale index. Envelope reads beyond
+the sample descriptor return zero. The replay excludes corrupted links,
+invalid indices and reads outside the descriptor.
+
 ### Audio startup and device failure
 
 The [audio adapter](../port/sound_requests.py) binds the C startup,

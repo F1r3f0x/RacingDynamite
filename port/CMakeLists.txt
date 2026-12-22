@@ -98,6 +98,11 @@ add_custom_command(OUTPUT sound_requests.c
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/audio.c"
         "${CMAKE_CURRENT_BINARY_DIR}/sound_requests.c"
     DEPENDS sound_requests.py ../decomp/src/audio.c VERBATIM)
+add_custom_command(OUTPUT voice_pool.cpp
+    COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/voice_pool.py"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/audio.c"
+        "${CMAKE_CURRENT_BINARY_DIR}/voice_pool.cpp"
+    DEPENDS voice_pool.py ../decomp/src/audio.c VERBATIM)
 add_custom_command(OUTPUT voices.c
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/voices.py"
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race.c"
@@ -275,6 +280,7 @@ set_source_files_properties(core/src/audio/sample_banks.cpp PROPERTIES
 add_library(rd_core STATIC
     sample_banks.inc
     cd_transport.c
+    voice_pool.cpp
     surface_ops.cpp
     resource_draw.c
     resource_projection.c

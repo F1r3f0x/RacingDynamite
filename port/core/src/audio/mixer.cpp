@@ -2,41 +2,10 @@
 #include <rd/core/audio/mixer.hpp>
 
 #include <algorithm>
-#include <numeric>
 
 namespace rd::audio {
 namespace {
 u64 step(u32 frequency, u32 rate) { return ((u64(frequency) << 32) / rate) & ~u64(15); }
-
-i32 priority(const Voice& v) {
-    const auto& s = *v.sample;
-    const auto index = rd_audio_mul_high(v.position_int, s.chunk_reciprocal);
-    // Near the end of a partial envelope chunk Windows reads the next
-    // descriptor fields as bytes. Stop at the end of the descriptor.
-    u32 energy = 0;
-    if (index < 64)
-        energy = s.envelope[index];
-    else if (index < 80) {
-        const u32 fields[] = {u32(s.bits_per_sample), u32(s.sample_rate), s.chunk_reciprocal,
-                              u32(s.envelope_shift)};
-        energy = u8(fields[(index - 64) / 4] >> ((index % 4) * 8));
-    }
-    const i32 scaled = i32(energy * v.frequency) >> (s.envelope_shift & 31);
-    const i32 gain = i32(u32(scaled) * (v.volume >> 10)) >> 8;
-    return i32(u32(gain) * (u32(v.priority_bias) + 128));
-}
-
-void advance_virtual(Voice& v, u32 divisor) {
-    const auto& s = *v.sample;
-    rd_voice_cursor(v.frequency, &v.position_int, &v.position_frac, divisor);
-    if (v.loop_remaining && v.position_int >= u32(s.loop_start + s.loop_length)) {
-        const u32 wraps =
-            std::min(u32(v.loop_remaining), (v.position_int - s.loop_start) / u32(s.loop_length));
-        v.position_int -= wraps * s.loop_length;
-        v.loop_remaining = i32(u32(v.loop_remaining) - wraps);
-    }
-    if (v.position_int >= u32(s.length)) v.frequency = 0;
-}
 } // namespace
 
 struct AudioEngine::Service {
@@ -58,9 +27,7 @@ i32 AudioEngine::service(void* context, RdSoundOp op) {
         m.cursor_ = m.buffer_.size();
         break;
     case RD_POOL_INIT:
-        std::iota(m.free_.begin(), m.free_.end(), 0);
-        m.count_ = 0;
-        m.master_ = 65536;
+        m.init_pool();
         break;
     case RD_BUFFERS_FREE:
         m.table_.clear();
@@ -195,41 +162,8 @@ void AudioEngine::mix_voice(Voice& v, std::span<i16> mono) {
 }
 
 void AudioEngine::mix_tick() {
-    const u32 old_count = count_;
-    u32 kept = 0;
-    for (u32 i = 0; i < old_count; ++i) {
-        const auto slot = active_[i];
-        auto& v = voices_[slot];
-        if (!v.frequency && v.retention_mode != 1) {
-            free_[256 - count_] = slot;
-            --count_;
-            v = {};
-        } else
-            active_[kept++] = slot;
-    }
-    if (count_ > limit_) {
-        std::array<i32, 256> scores{};
-        for (u32 i = 0; i < count_; ++i)
-            scores[i] = priority(voices_[active_[i]]);
-        // Only exchange across the audible boundary. A full sort changes the
-        // tie order and the order of packed additions.
-        for (;;) {
-            const auto first = scores.begin(), mid = first + limit_;
-            const auto low = std::min_element(first, mid), high = std::max_element(mid, first + count_);
-            if (*high <= *low) break;
-            std::swap(active_[low - first], active_[high - first]);
-            std::iter_swap(low, high);
-        }
-    }
     auto mono = std::span(buffer_).first(tick_frames());
-    std::fill(mono.begin(), mono.end(), 0);
-    for (u32 i = 0; i < count_; ++i) {
-        auto& v = voices_[active_[i]];
-        if (i >= limit_)
-            advance_virtual(v, (rate_ << 8) / tick_frames());
-        else if (v.frequency && v.position_int < u32(v.sample->length))
-            mix_voice(v, mono);
-    }
+    process_pool(mono);
     // ProcessVoiceList writes only the common channel. Expand backwards in place.
     for (auto i = tick_frames(); i > 0; --i) {
         const auto value = mono[i - 1];

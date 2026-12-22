@@ -219,13 +219,13 @@ REVIEWS = {
     'Audio_InitMixerBuffers': ('partial', 'audio/mixer.cpp', 'audio test_phase6_audio.cpp'),
     'Audio_MixPoolToOutput': ('partial', 'audio/mixer.cpp', 'audio test_phase6_audio.cpp'),
     'Audio_FreeMixerBuffers': ('partial', 'audio/mixer.cpp', 'audio test_phase6_audio.cpp'),
-    'Audio_InitVoicePool': ('partial', 'audio/mixer.cpp', 'audio test_phase6_audio.cpp'),
+    'Audio_InitVoicePool': ('verified', 'port/voice_pool.py', 'audio test_phase6_audio.cpp'),
     'Audio_BuildMixerVolumeTable': ('verified', 'port/sound_requests.py', 'sound_system audio test_phase6_audio.cpp'),
     'Audio_ClearMixerScratchBuffers': ('partial', 'audio/mixer.cpp', 'audio test_phase6_audio.cpp'),
     'Audio_ConvertScratchToOutput': ('partial', 'audio/mixer.cpp', 'audio test_phase6_audio.cpp'),
-    'Audio_ReclaimFinishedVoices': ('partial', 'audio/mixer.cpp', 'audio test_phase6_audio.cpp'),
-    'Audio_ProcessVoiceList': ('partial', 'audio/mixer.cpp', 'audio test_phase6_audio.cpp'),
-    'Audio_SortVoicesByPriority': ('partial', 'audio/mixer.cpp', 'audio test_phase6_audio.cpp'),
+    'Audio_ReclaimFinishedVoices': ('verified', 'port/voice_pool.py', 'audio test_phase6_audio.cpp'),
+    'Audio_ProcessVoiceList': ('verified', 'port/voice_pool.py', 'audio test_phase6_audio.cpp'),
+    'Audio_SortVoicesByPriority': ('partial', 'port/voice_pool.py', 'audio test_phase6_audio.cpp'),
     'Audio_MixVoiceIntoBuffer': ('partial', 'audio/mixer.cpp', 'audio test_phase6_audio.cpp'),
     'Audio_MixVoiceKernel': ('partial', 'audio/mixer.cpp', 'audio test_phase6_audio.cpp'),
     'Audio_MixVoiceChunk': ('partial', 'audio/mixer.cpp', 'audio test_phase6_audio.cpp'),
@@ -864,6 +864,7 @@ def inventory():
     from port.menu_audio import FUNCTIONS as menu_audio
     from port.game_time import FUNCTIONS as clocks
     from port.sample_banks import FUNCTIONS as banks
+    from port.voice_pool import FUNCTIONS as voice_pool
     from port.sound_requests import FUNCTIONS as sound_requests
     from port.voices import FUNCTIONS as voices
     from port.turbo import FUNCTIONS as turbo
@@ -878,7 +879,7 @@ def inventory():
                                'Race_UpdateVehiclePhysics', 'Race_ResolveVehicleContacts',
                                'Race_RenderViewportFrame', 'Race_UpdateLeader', 'Race_ConfigureScreenResolution', 'Race_UpdateChaseCamera', 'Race_ResetState'},
                               session, ready, packets, roster, remote_motion, matrices, scene_tail, raster_packets, mips, texture_groups, reset, script, widgets, fonts, records, resources, projection, queue, resource_draw, surface_ops, race_notices, standings, race_settings, spatial_query, pos_frames, texture_pages, hud_load, bitmap_hud, cd_transport, lightmap, keyboard, banks, clocks, transitions, menu_audio,
-                              menu_panels, shade_c, cdp, ghost_capture, obstacle_math, particle_c, spline_c, weather_c, pause_c, transmission, turbo, voices, sound_requests)
+                              menu_panels, shade_c, cdp, ghost_capture, obstacle_math, particle_c, spline_c, weather_c, pause_c, transmission, turbo, voices, sound_requests, voice_pool)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)
     if sorted(C_OWNERS) != sorted(cmake_owners):

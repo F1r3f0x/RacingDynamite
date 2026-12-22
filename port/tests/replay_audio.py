@@ -29,7 +29,44 @@ def call(cpu, entry, *args):
         raise RuntimeError(f'Mixer failed to return from {entry:#x}')
 
 
-def reference(pe, rate, limit):
+def pressure_ticks(cpu, count):
+    def read(addr):
+        return int.from_bytes(cpu.mem_read(addr, 4), 'little')
+
+    cpu.mem_write(SAMPLES, words(SAMPLES + 128, 97, 0, 97) + bytes([20]) * 64 +
+                  words(8, 22050, 0, 8))
+    cpu.mem_write(SAMPLES + 128, bytes([17]) * 97)
+    for tick in range(4):
+        allocated = []
+        if tick == 1:
+            for slot in range(0, 256, 3):
+                cpu.mem_write(POOL + 4 + 36 * slot + 16, words(0))
+        if tick in (0, 2):
+            # Pop the actual Windows free stack and prepend equal-priority voices.
+            for index in reversed(range(read(POOL + 0x2804))):
+                addr = read(POOL + 0x2404 + 4 * index)
+                allocated.append((addr - POOL - 4) // 36)
+                cpu.mem_write(addr, words(SAMPLES, 0, 0, 65536, 22050, -1, 0, 0, read(POOL)))
+                cpu.mem_write(POOL, words(addr))
+            cpu.mem_write(POOL + 0x2804, words(0))
+        yield allocated + mix_tick(cpu, count, 256)
+
+
+def mix_tick(cpu, count, capacity):
+    call(cpu, 0x465f20, LOCK, POOL)  # Audio_MixPoolToOutput
+    pcm = struct.unpack(f'<{2 * count}h', cpu.mem_read(OUTPUT, 4 * count))
+    state = []
+    voice = int.from_bytes(cpu.mem_read(POOL, 4), 'little')
+    while voice:
+        if len(state) >= capacity * 5:
+            raise ValueError('Invalid Windows voice list')
+        _, pos, frac, _, freq, loops, _, _, link = struct.unpack('<9I', cpu.mem_read(voice, 36))
+        state.extend(((voice - POOL - 4) // 36, pos, frac, freq, loops))
+        voice = link
+    return [*pcm, *state]
+
+
+def reference(pe, rate, limit, pressure=False):
     cpu = Uc(UC_ARCH_X86, UC_MODE_32)
     base = pe.OPTIONAL_HEADER.ImageBase
     cpu.mem_map(base, pe.OPTIONAL_HEADER.SizeOfImage)
@@ -44,6 +81,10 @@ def reference(pe, rate, limit):
     cpu.mem_write(0x520414, words(0x934000))
     cpu.mem_write(LOCK, words(OUTPUT, OUTPUT + 4 * 73, 73, count - 73))
     call(cpu, 0x466030, 0x20000 // limit)  # Audio_BuildMixerVolumeTable
+    call(cpu, 0x465fd0, POOL)  # Audio_InitVoicePool
+    if pressure:
+        yield from pressure_ticks(cpu, count)
+        return
     head = 0
     for i, (freq, loops) in enumerate(((11025, 1), (32001, 8), (44100, 0), (160000, 65), (22050, 0))):
         sample = SAMPLES + 4096 * i
@@ -60,17 +101,7 @@ def reference(pe, rate, limit):
     for tick in range(16):
         if tick == 2:
             cpu.mem_write(POOL + 0x2808, words(48325))
-        call(cpu, 0x465f20, LOCK, POOL)  # Audio_MixPoolToOutput
-        pcm = struct.unpack(f'<{2 * count}h', cpu.mem_read(OUTPUT, 4 * count))
-        state = []
-        voice = int.from_bytes(cpu.mem_read(POOL, 4), 'little')
-        while voice:
-            if len(state) >= 5 * 5:
-                raise ValueError('Invalid Windows voice list')
-            _, pos, frac, _, freq, loops, _, _, link = struct.unpack('<9I', cpu.mem_read(voice, 36))
-            state.extend(((voice - POOL - 4) // 36, pos, frac, freq, loops))
-            voice = link
-        yield [*pcm, *state]
+        yield mix_tick(cpu, count, 5)
 
 
 def main():
@@ -78,6 +109,13 @@ def main():
     parser.add_argument('--binary', type=Path, default=ROOT / 'port/build-san/rd_audio_tests')
     args = parser.parse_args()
     pe = pefile.PE(data=load_target(ROOT)[1])
+    output = subprocess.check_output([args.binary, '--pool-pressure'], text=True)
+    for tick, (row, line) in enumerate(zip(reference(pe, 22050, 8, True), output.splitlines(), strict=True)):
+        actual = list(map(int, line.split()))
+        if actual != row:
+            i = next(i for i in range(max(len(actual), len(row))) if actual[i:i+1] != row[i:i+1])
+            raise ValueError(f'Full pool tick {tick} field {i}, Windows {row[i:i+1]}, C++ {actual[i:i+1]}')
+    print('256 voices matched 4 ticks including 86 released and refilled slots')
     for rate, limit in ((22050, 2), (44100, 3), (48000, 8)):
         output = subprocess.check_output([args.binary, '--ticks', str(rate), str(limit)], text=True)
         total = 0
