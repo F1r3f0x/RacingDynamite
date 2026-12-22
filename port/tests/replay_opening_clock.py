@@ -153,6 +153,7 @@ if __name__ == '__main__':
     parser.add_argument('folder', type=Path, help='Directory for the frame and replay evidence')
     parser.add_argument('--capture', action='store_true', help='Obtain a fresh Windows reference in a private Wine prefix')
     parser.add_argument('--out', type=Path, help='Store a new replay separately from the reference')
+    parser.add_argument('--require-match', action='store_true', help='Fail if step counts or recorded positions differ')
     parser.add_argument('--binary', type=Path, default=ROOT / 'port/build-san/rd_camera_tests')
     args = parser.parse_args()
     folder = args.folder.resolve()
@@ -164,3 +165,5 @@ if __name__ == '__main__':
     summary = json.dumps(report, indent=2) + '\n'
     (out / 'comparison.json').write_text(summary)
     print(summary, end='')
+    if args.require_match and (report['first_step'] is not None or report['first_position'] is not None):
+        sys.exit(1)

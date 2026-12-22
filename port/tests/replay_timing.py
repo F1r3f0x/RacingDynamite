@@ -29,7 +29,7 @@ def reference(pe, scenario):
     def call(entry):
         write(STACK, STOP)
         cpu.reg_write(UC_X86_REG_ESP, STACK)
-        cpu.reg_write(UC_X86_REG_FPCW, 0x027f)
+        cpu.reg_write(UC_X86_REG_FPCW, 0x037f)
         cpu.reg_write(UC_X86_REG_FPTAG, 0xffff)
         cpu.emu_start(entry, STOP, count=100000)
         if cpu.reg_read(UC_X86_REG_EIP) != STOP:

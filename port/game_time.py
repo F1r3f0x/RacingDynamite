@@ -267,14 +267,30 @@ def generate(source):
     timer = timer.replace('    volatile uint32_t *accumulator_words = (volatile uint32_t *)&g_timerFrameDeltaAccumulator;\n', '')
     timer = timer.replace('accumulator_words[1] = scaled.words.high;\n    accumulator_words[0] = scaled.words.low;',
                           'g_timerFrameDeltaAccumulator = scaled.value;')
+    # The Windows race thread keeps the x87 product on its stack for the
+    # delta. Only the published absolute accumulator rounds to binary64.
+    timer = timer.replace('    scaled.value = (double)first_tick * factors->units_per_tick;',
+                          '    long double scaled_ticks = (long double)first_tick * factors->units_per_tick;\n'
+                          '    scaled.value = (double)scaled_ticks;')
+    timer = timer.replace('    if (!((elapsed = scaled.value - g_timerFrameDeltaAccumulator) >= factors->minimum_sample))',
+                          '    long double difference = scaled_ticks - g_timerFrameDeltaAccumulator;\n'
+                          '    elapsed = (double)difference;\n'
+                          '    if (!(difference >= factors->minimum_sample))')
+    timer = timer.replace('double frequency;', 'long double frequency;')
+    timer = timer.replace('frequency = factors->units_per_second / elapsed;',
+                          'frequency = (long double)factors->units_per_second / elapsed;')
     for name in ('g_frameRateEstimateSum', 'g_frameRateSampleCount'):
         timer = timer.replace('*(volatile uint32_t *)&' + name, name)
     # The VC4.2 conversion keeps the low DWORD of a signed 64-bit result.
     timer = timer.replace('= (int32_t)(paused_milliseconds +', '= low_word(paused_milliseconds +')
+    timer = timer.replace('elapsed * factors->milliseconds_per_unit);',
+                          '(long double)elapsed * factors->milliseconds_per_unit);')
+    timer = timer.replace('(double)race_tick * factors->seconds_per_tick;',
+                          '(double)((long double)race_tick * factors->seconds_per_tick);')
     timer = timer.replace('double Timer_GetDeltaTime(void)',
                           'double rd_timer_delta(RdRaceClock *clock, uint32_t g_nativeLastFrameTime, '
                           'int32_t g_racePaused, int32_t g_MultiplayerMode)')
-    assert 'accumulator_words' not in timer and 'low_word(' in timer
+    assert 'accumulator_words' not in timer and 'low_word(' in timer and 'long double difference' in timer
     return '''#include <rd/core/hal/game_time.h>
 
 typedef volatile int32_t GameCdLengthStateView[4];
@@ -303,7 +319,7 @@ uint32_t rd_game_time(RdGameClock *clock, int g_nativeIsAppActive, int g_nativeP
                                   g_nativePerfFrequency = {frequency};
 ''' + game[1:] + '''
 
-static int32_t low_word(double value) {
+static int32_t low_word(long double value) {
     if (!(value >= -0x1p63 && value < 0x1p63)) return 0;
     return (int32_t)(uint32_t)(long long)value;
 }

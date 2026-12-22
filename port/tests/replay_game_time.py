@@ -37,10 +37,10 @@ def main():
     def read(addr, fmt='I'):
         return struct.unpack('<'+fmt, cpu.mem_read(addr, struct.calcsize('<'+fmt)))[0]
 
-    def call(entry):
+    def call(entry, control=0x027f):
         put(STACK, STOP)
         cpu.reg_write(UC_X86_REG_ESP, STACK)
-        cpu.reg_write(UC_X86_REG_FPCW, 0x027f)
+        cpu.reg_write(UC_X86_REG_FPCW, control)
         cpu.reg_write(UC_X86_REG_FPTAG, 0xffff)
         cpu.emu_start(entry, STOP, count=2000)
         assert cpu.reg_read(UC_X86_REG_EIP) == STOP
@@ -130,7 +130,7 @@ def main():
             put(addr, value)
         put(0x603ad0, prior, 'd')
         put(SECONDS, -1., 'd')
-        call(0x420c00)
+        call(0x420c00, 0x037f)
         cpu.emu_start(STOP, STOP+6, count=1)
         expected.append([read(STOP+16, 'Q'), read(0x603ad0, 'Q'), read(SECONDS, 'Q'),
                          read(0x494984), read(0x494988), read(0x49498c), read(ORIGIN)])

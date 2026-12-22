@@ -1356,6 +1356,21 @@ same timestamp.
 [Windows frames](../build/live-session/opening-clock-before/frames.ndjson)
 [Linux frames](../build/live-session/opening-clock-before/native.ndjson)
 
+The Linux timer now keeps the scaled timestamp in extended precision for
+the subtraction, as the Windows timer does, while storing the clock
+accumulator as binary64. It also keeps the pause conversion in extended
+precision before truncating to milliseconds. After the change, the 261
+matched frames agree on every physics-step count. The largest position
+difference across all six racers is below 0.00007 world units, within the
+native trace's rounding. The frames cover the entire countdown and about
+1.7 seconds of acceleration in the default Canada race. A separate SDL
+session with its own clock measured an 8.65 world-unit player position
+difference at 1.5 seconds against the earlier Windows smoke sample.
+In the breakpoint reference, the race clock advanced in 28 ms intervals
+after green. The SDL samples advanced in 32–33 ms intervals.
+[Corrected frame comparison](../build/live-session/opening-clock-after/comparison.json)
+[Independently timed SDL replay](../build/live-session/extended-timer-sdl/replay.log)
+
 ## Surface, sprite and resource paths
 
 Menu and loading frames pass through the first type-1 buffer before
@@ -2609,8 +2624,9 @@ publishes the accumulator as a single double. The game_time replay runs
 the Windows image with supplied performance counters and fallback ticks.
 It compares 972 active-time results and 1,350 race timer results, including
 all updated counters, pause origins, the delta cap and millisecond wrap.
-These checks assume the normal 53-bit game precision and a stable tick
-during a call. Offline races use network state 2.
+The timer replay uses the live race's extended x87 precision, while the
+other routines use their fixture's 53-bit precision. Both assume a stable
+tick during a call. Offline races use network state 2.
 
 The [timing replay](../port/tests/replay_timing.py) compares 1,320 samples
 from 60 races and seven empty resets. It covers all seven saved record

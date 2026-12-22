@@ -47,7 +47,7 @@ REVIEWS = {
     'Game_CleanupResources': ('partial', 'engine.cpp', 'startup sdl'),
     'Game_ProcessFrame': ('partial', 'engine.cpp', 'startup full_races'),
     'Game_StateDispatcher': ('partial', 'engine.cpp', 'startup full_races ready lobby packets game_time confirmation'),
-    'Timer_GetDeltaTime': ('verified', 'port/game_time.py', 'game_time timing startup full_races'),
+    'Timer_GetDeltaTime': ('verified', 'port/game_time.py', 'game_time timing startup full_races opening_clock'),
     'Game_SetDisplayResolution': ('verified', 'port/game_time.py', 'game_time startup display_keys video_modes sdl test_phase7_camera.cpp'),
     'Game_SetDisplayLowRes': ('partial', 'engine.cpp', 'video_modes sdl'),
     'Game_InitViewGradientTable': ('verified', 'port/wave_c.py', 'wave'),
