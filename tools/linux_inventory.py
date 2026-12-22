@@ -273,10 +273,10 @@ REVIEWS = {
     'Gfx_CosineFixedAngle': ('verified', 'port/resource_projection.py', 'resource_projection'),
     'Gfx_SpriteCloseNative': ('missing', 'gfx/renderer_2d.cpp', ''),
     'Gfx_SpriteOptionNative': ('missing', 'gfx/renderer_2d.cpp', ''),
-    'Gfx_SpriteDrawListNative': ('missing', 'gfx/renderer_2d.cpp', ''),
-    'Gfx_SpriteDrawListCallback': ('missing', 'gfx/renderer_2d.cpp', ''),
-    'Gfx_SubmitDrawListTriangleRequest': ('missing', 'gfx/renderer_2d.cpp', ''),
-    'Gfx_DrawListDispatch': ('missing', 'gfx/renderer_2d.cpp', ''),
+    'Gfx_SpriteDrawListNative': ('partial', 'port/resource_draw.py', 'resource_draw resource_queue'),
+    'Gfx_SpriteDrawListCallback': ('verified', 'port/resource_draw.py', 'resource_draw resource_queue'),
+    'Gfx_SubmitDrawListTriangleRequest': ('verified', 'port/resource_draw.py', 'resource_draw resource_queue'),
+    'Gfx_DrawListDispatch': ('verified', 'port/resource_draw.py', 'resource_draw resource_queue'),
     'Gfx_CloseDispatch': ('missing', 'gfx/renderer_2d.cpp', ''),
     'Gfx_OptionDispatch': ('missing', 'gfx/renderer_2d.cpp', ''),
     'Gfx_InstallSpriteDispatch': ('missing', 'gfx/renderer_2d.cpp', ''),
@@ -302,8 +302,8 @@ REVIEWS = {
     'Gfx_SetWorkspaceATriangleSpanState': ('partial', 'gfx/renderer_2d.cpp', 'test_phase5_gfx.cpp'),
     'Gfx_DrawWorkspaceATriangleSpan': ('partial', 'gfx/renderer_2d.cpp', 'test_phase5_gfx.cpp'),
     'Gfx_DrawWorkspaceAClippedTriangleSpan': ('partial', 'gfx/renderer_2d.cpp', 'test_phase5_gfx.cpp'),
-    'Gfx_RasterizeWorkspaceATriangle': ('partial', 'gfx/renderer_2d.cpp', 'test_phase5_gfx.cpp'),
-    'Gfx_RasterizeWorkspaceAClippedTriangle': ('partial', 'gfx/renderer_2d.cpp', 'test_phase5_gfx.cpp'),
+    'Gfx_RasterizeWorkspaceATriangle': ('partial', 'gfx/renderer_2d.cpp', 'test_phase5_gfx.cpp resource_draw resource_queue'),
+    'Gfx_RasterizeWorkspaceAClippedTriangle': ('partial', 'gfx/renderer_2d.cpp', 'test_phase5_gfx.cpp resource_draw resource_queue'),
     'Gfx_ComputeWorkspaceATriangleSlope': ('partial', 'gfx/renderer_2d.cpp', 'test_phase5_gfx.cpp'),
     'Gfx_InitSpriteWorkspaces': ('partial', 'gfx/renderer_2d.cpp', 'test_phase5_gfx.cpp'),
     'Gfx_RasterizeSpritePacket': ('partial', 'gfx/renderer_2d.cpp', 'test_phase5_gfx.cpp'),
@@ -836,6 +836,7 @@ def inventory():
     from port.remote_motion import FUNCTIONS as remote_motion
     from port.network_roster import FUNCTIONS as roster
     from port.menu_reset import FUNCTIONS as reset
+    from port.resource_draw import FUNCTIONS as resource_draw
     from port.resource_queue import FUNCTIONS as queue
     from port.resource_projection import FUNCTIONS as projection
     from port.resource_c import FUNCTIONS as resources
@@ -864,7 +865,7 @@ def inventory():
                                'Race_UpdateVehicleVisualEffects', 'Race_UpdateVehicleObjects', 'Race_UpdateResultsUi', 'Race_DrawSpeedometer',
                                'Race_UpdateVehiclePhysics', 'Race_ResolveVehicleContacts',
                                'Race_RenderViewportFrame', 'Race_UpdateLeader', 'Race_ConfigureScreenResolution', 'Race_UpdateChaseCamera', 'Race_ResetState'},
-                              session, ready, packets, roster, remote_motion, matrices, raster_packets, texture_groups, reset, script, widgets, fonts, records, resources, projection, queue, cd_transport, lightmap, keyboard, banks, clocks, transitions,
+                              session, ready, packets, roster, remote_motion, matrices, raster_packets, texture_groups, reset, script, widgets, fonts, records, resources, projection, queue, resource_draw, cd_transport, lightmap, keyboard, banks, clocks, transitions,
                               menu_panels, shade_c, cdp, ghost_capture, obstacle_math, particle_c, spline_c, weather_c, pause_c, transmission, turbo, voices, sound_requests)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)

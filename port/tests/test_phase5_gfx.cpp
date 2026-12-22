@@ -929,7 +929,35 @@ static int dump_resource_colors() {
     return std::ferror(stdout) != 0;
 }
 
+static int dump_draw_list() {
+    Renderer2D renderer{};
+    std::array<u8, 4096> frame{};
+    std::array<u8, 65536> page{};
+    for (size_t i = 0; i < page.size(); ++i) page[i] = static_cast<u8>(i*17 + (i>>8)*31);
+    renderer.configure(frame.data(), 64, 64, 64, 8);
+    u32 count;
+    while (std::cin.read(reinterpret_cast<char*>(&count), 4)) {
+        if (count > 8) return 1;
+        std::array<RdTriangle, 8> triangles{};
+        for (u32 i = 0; i < count; ++i) {
+            auto& triangle = triangles[i];
+            if (!std::cin.read(reinterpret_cast<char*>(triangle.point), 36) ||
+                !std::cin.read(reinterpret_cast<char*>(triangle.uv), 24)) return 1;
+            triangle.page = page.data();
+        }
+        frame.fill(9);
+        const size_t split = count/2;
+        const RdDrawBatch batches[]{{triangles.data(), split}, {nullptr, 0},
+                                    {triangles.data()+split, count-split}};
+        const RdDrawGroup groups[]{{9, batches, 2}, {8, batches+2, 1}};
+        if (renderer.draw_list(groups) != 1) return 1;
+        std::cout.write(reinterpret_cast<const char*>(frame.data()), frame.size());
+    }
+    return 0;
+}
+
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--draw-list") return dump_draw_list();
     if (argc == 2 && std::string_view(argv[1]) == "--resource-colors") return dump_resource_colors();
     if (argc == 2 && std::string_view(argv[1]) == "--text") return dump_text();
     if (argc == 2 && std::string_view(argv[1]) == "--fonts") return dump_fonts();

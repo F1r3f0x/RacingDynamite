@@ -244,6 +244,9 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
         f'build menu_widgets.c: race_c {PORT_ROOT}/menu_widgets.py {PORT_ROOT.parent}/decomp/src/menu.c {PORT_ROOT.parent}/decomp/src/mem.c',
         'build obj/c__menu_widgets.o: cc menu_widgets.c',
         f'  cflags = $cflags -I{PORT_ROOT}/core/include',
+        f'build resource_draw.c: race_c {PORT_ROOT}/resource_draw.py {PORT_ROOT.parent}/decomp/src/renderer.c {PORT_ROOT.parent}/decomp/src/graphics_dispatch.c',
+        'build obj/c__resource_draw.o: cc resource_draw.c',
+        f'  cflags = $cflags -I{PORT_ROOT}/core/include',
         f'build resource_projection.c: race_c {PORT_ROOT}/resource_projection.py {PORT_ROOT.parent}/decomp/src/graphics_resources.c {PORT_ROOT.parent}/decomp/src/graphics_sine.c {PORT_ROOT.parent}/decomp/src/math3d.c | {PORT_ROOT}/resource_queue.py',
         'build obj/c__resource_projection.o: cc resource_projection.c',
         f'  cflags = $cflags -I{PORT_ROOT}/core/include',
@@ -311,7 +314,7 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
         if owner == 'random':
             lines.append('  cflags = $cflags -DLog_Printf=rd_random_range_warning')
     core_objs = ' '.join(obj_name(s) for s in CORE_SRCS)
-    core_objs += ' obj/c__spline_c.o obj/c__obstacle_math.o obj/c__particle_c.o obj/c__weather_c.o obj/c__pause_c.o obj/c__shade_c.o obj/c__viewport_c.o obj/c__chase_camera.o obj/c__race_joystick.o obj/c__race_display.o obj/c__ghost_capture.o obj/c__skid_audio.o obj/c__game_time.o obj/c__keyboard.o obj/c__menu_preview.o obj/c__menu_reset.o obj/c__menu_panels.o obj/c__menu_cdp.o obj/c__menu_audio.o obj/c__menu_session.o obj/c__menu_ready.o obj/c__race_packets.o obj/c__menu_script.o obj/c__texture_groups.o obj/c__menu_transition.o obj/c__pursue_hud.o obj/c__hud_layout.o obj/c__hud_motion.o obj/c__finish_hud.o obj/c__results_c.o obj/c__championship.o obj/c__font_scan.o obj/c__lightmap_c.o obj/c__cd_transport.o obj/c__network_roster.o obj/c__sound_requests.o obj/c__voices.o obj/c__turbo.o obj/c__transmission.o obj/c__remote_motion.o obj/c__suspension.o obj/c__object_matrix.o obj/c__lisa_raster.o obj/c__vehicle_pose.o obj/c__resource_projection.o obj/c__resource_c.o obj/c__wave_c.o obj/c__menu_widgets.o obj/c__menu_records.o'
+    core_objs += ' obj/c__spline_c.o obj/c__obstacle_math.o obj/c__particle_c.o obj/c__weather_c.o obj/c__pause_c.o obj/c__shade_c.o obj/c__viewport_c.o obj/c__chase_camera.o obj/c__race_joystick.o obj/c__race_display.o obj/c__ghost_capture.o obj/c__skid_audio.o obj/c__game_time.o obj/c__keyboard.o obj/c__menu_preview.o obj/c__menu_reset.o obj/c__menu_panels.o obj/c__menu_cdp.o obj/c__menu_audio.o obj/c__menu_session.o obj/c__menu_ready.o obj/c__race_packets.o obj/c__menu_script.o obj/c__texture_groups.o obj/c__menu_transition.o obj/c__pursue_hud.o obj/c__hud_layout.o obj/c__hud_motion.o obj/c__finish_hud.o obj/c__results_c.o obj/c__championship.o obj/c__font_scan.o obj/c__lightmap_c.o obj/c__cd_transport.o obj/c__network_roster.o obj/c__sound_requests.o obj/c__voices.o obj/c__turbo.o obj/c__transmission.o obj/c__remote_motion.o obj/c__suspension.o obj/c__object_matrix.o obj/c__lisa_raster.o obj/c__vehicle_pose.o obj/c__resource_draw.o obj/c__resource_projection.o obj/c__resource_c.o obj/c__wave_c.o obj/c__menu_widgets.o obj/c__menu_records.o'
     core_objs += ''.join(f' obj/c__{owner}.o' for owner in C_OWNERS)
     headless_objs = ' '.join(obj_name(s) for s in HEADLESS_SRCS)
     lines.append(f'build librd_core.a: ar {core_objs}')

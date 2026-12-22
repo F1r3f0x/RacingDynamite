@@ -27,6 +27,7 @@ class ImageResources {
     std::span<const u32> instance_ids() const;
     bool project_instance(i32 id, const RdInstance& camera, std::vector<u32>& points) const;
     // Triangle page references are borrowed from this registry.
+    bool draw_scene(const RdInstance& camera, class Renderer2D& renderer) const;
     bool scene_triangles(const RdInstance& camera, std::vector<RdTriangle>& output) const;
     RdInstance instance(i32 id) const;
     i32 find(std::string_view name) const;

@@ -953,8 +953,7 @@ Verification covers valid independent records, initialized tables, bounded
 ID lists and successful allocations. ClearSecondarySlotNative remains
 partial. Its Windows growth branch increases capacity without publishing
 the allocated table. Linux installs the expanded storage and tests a write
-and read at the first new slot. The display of placed instances through
-the separate resource draw queue remains open.
+and read at the first new slot.
 
 The [projection replay](../port/tests/replay_resource_projection.py) compares
 all 4,096 sine entries and 518 sets of fixed-angle lookups, single and
@@ -983,11 +982,26 @@ The original scratch layout places links and two control words inside the
 bucket array. The replay selects disjoint depth buckets and moves Windows
 links to separate storage before flush, preserving the recorded heads, next
 links and packet indices. Streams stay below the packet overlap threshold.
-Queue and flush remain partial for overlapping writes and final dispatch.
+Queue and flush remain partial for overlapping writes. The replay runs
+the original dispatch and compares all 4,096 pixels after every flush.
 The Linux scene walk exercises all 995 mesh instances with a default lens,
 checks positive depth and packed page references, and produces an ordered
-triangle vector. Standalone images, scene lighting setup, dispatch and final
-pixels remain outside this comparison.
+triangle vector. It also draws this vector into a 640 by 480 framebuffer
+and requires visible coverage. The mesh fixture checks coverage locally.
+Standalone images and scene lighting setup remain open.
+
+The [draw-list replay](../port/tests/replay_resource_draw.py) compares 600
+complete 64 by 64 indexed frames against Windows using the native sprite
+dispatch target and a patterned 256 by 256 texture. Cases include empty
+batches, multiple groups, clipping, subpixel coordinates and overlapping
+triangles. The [packet generator](../port/resource_draw.py) uses the original
+header callback and six coordinate and six UV stores. A separate native
+pointer preserves the texture page. Verification covers the configured
+native target, independent packet storage and immutable requests. Linux
+uses counted groups and batches. SpriteDrawListNative remains partial for
+a rasterizer that rewrites the active cursor or stride during a batch.
+These tests exercise the legacy resource renderer separately from the live
+menu and race paths.
 
 The [parameter replay](../port/tests/replay_parameter_copies.py) compares
 66 Windows chain walks and 180 copies through registration and retrieval.

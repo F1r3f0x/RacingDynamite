@@ -662,6 +662,13 @@ static int dump_registered_meshes(const char* root) {
     std::vector<RdTriangle> triangles;
     const RdInstance view{{0, 0, -10000}, {}, 1, 0};
     if (!resources.scene_triangles(view, triangles) || triangles.empty()) return 1;
+    std::vector<rd::u8> frame(640*480, 255);
+    rd::gfx::Renderer2D renderer{};
+    renderer.configure(frame.data(), 640, 640, 480, 8);
+    if (!resources.draw_scene(view, renderer)) return 1;
+    size_t painted = 0;
+    for (auto pixel : frame) painted += pixel != 255;
+    if (painted < 500) return 1;
     for (const auto& tri : triangles)
         if (!tri.page || tri.point[0].z <= 0 || tri.point[1].z <= 0 || tri.point[2].z <= 0) return 1;
     for (const auto ids : {resources.named_ids(), resources.mesh_ids(), resources.image_ids()}) {
@@ -872,7 +879,12 @@ static int dump_queue() {
     queue.packets = packets;
     queue.next = links;
     queue.capacity = 64;
-    rd::u8 pages[2]{};
+    std::vector<rd::u8> pages(131072);
+    for (size_t i = 0; i < pages.size(); ++i)
+        pages[i] = static_cast<rd::u8>(17*i + 31*(i>>8) + 43*(i>>16));
+    std::array<rd::u8, 4096> frame{};
+    rd::gfx::Renderer2D renderer{};
+    renderer.configure(frame.data(), 64, 64, 64, 8);
     rd::u32 count;
     while (std::cin.read(reinterpret_cast<char*>(&count), 4)) {
         rd_queue_reset(&queue);
@@ -883,17 +895,22 @@ static int dump_queue() {
             if (!std::cin.read(reinterpret_cast<char*>(points), sizeof(points)) ||
                 !std::cin.read(reinterpret_cast<char*>(uv), sizeof(uv)) ||
                 !std::cin.read(reinterpret_cast<char*>(&id), 4)) return 1;
-            const RdTexture texture{64, 48, 0x54, 0x76, pages + (id & 1)};
+            const RdTexture texture{64, 48, 0x54, 0x76, pages.data() + 65536*(id & 1)};
             if (!rd_queue_face(&queue, points, uv, id ? &texture : nullptr)) return 1;
         }
         rd_queue_flush(&queue, ordered);
         dump_bytes(&queue.count, 4);
         for (rd::u32 i = 0; i < queue.count; ++i) {
-            const rd::u32 page = ordered[i].page == pages ? 0x90800000 : 0x90810000;
+            const rd::u32 page = ordered[i].page == pages.data() ? 0x90800000 : 0x90810000;
             dump_bytes(ordered[i].point, 36);
             dump_bytes(&page, 4);
             dump_bytes(ordered[i].uv, 24);
         }
+        frame.fill(9);
+        const RdDrawBatch batch{ordered, queue.count};
+        const RdDrawGroup group{1, &batch, 1};
+        if (queue.count && !renderer.draw_list({&group, 1})) return 1;
+        dump_bytes(frame.data(), frame.size());
     }
     return 0;
 }

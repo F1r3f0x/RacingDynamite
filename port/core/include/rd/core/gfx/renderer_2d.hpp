@@ -2,6 +2,8 @@
 #define RD_CORE_GFX_RENDERER_2D_HPP
 
 #include <array>
+#include <span>
+#include <rd/core/gfx/resource_queue.h>
 #include <rd/core/gfx/sprite_atlas.hpp>
 #include <rd/core/types.hpp>
 
@@ -98,6 +100,7 @@ public:
     i32 draw_sprite(const SpriteAtlas& atlas, SpriteHandleId handle,
                     Point2i pos_fixed, const SpriteTransform* transform = nullptr) noexcept;
 
+    int draw_list(std::span<const RdDrawGroup> groups) noexcept;
     void rasterize_textured_triangle(const TexturedTrianglePacket& packet) noexcept;
     void rasterize_clipped_triangle(const TexturedTrianglePacket& packet) noexcept;
     void rasterize_opaque_triangle(const TexturedTrianglePacket& packet) noexcept;

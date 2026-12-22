@@ -839,6 +839,16 @@ void Renderer2D::rasterize_clipped_triangle(const TexturedTrianglePacket& packet
     rasterize_composited_core(packet, true);
 }
 
+int Renderer2D::draw_list(std::span<const RdDrawGroup> groups) noexcept {
+    return rd_draw_list(groups.data(), groups.size(), [](void* context, const u32* p, const u8* page) {
+        TexturedTrianglePacket packet{static_cast<i32>(p[1]), static_cast<i32>(p[2]),
+                                      static_cast<i32>(p[3]), static_cast<i32>(p[4]),
+                                      static_cast<i32>(p[5]), static_cast<i32>(p[6]),
+                                      p[7], p[8], p[9], p[10], p[11], p[12], page, nullptr};
+        static_cast<Renderer2D*>(context)->rasterize_opaque_triangle(packet);
+    }, this);
+}
+
 void Renderer2D::rasterize_opaque_triangle(const TexturedTrianglePacket& packet) noexcept {
     i32 min_x = 0;
     i32 max_x = 0;

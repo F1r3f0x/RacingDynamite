@@ -21,6 +21,11 @@ typedef struct {
     RdTriangle *packets;
 } RdDrawQueue;
 
+typedef struct { const RdTriangle *triangles; size_t count; } RdDrawBatch;
+typedef struct { uint32_t header; const RdDrawBatch *batches; size_t count; } RdDrawGroup;
+typedef void (*RdRasterCallback)(void *context, const uint32_t *packet, const uint8_t *page);
+int rd_draw_list(const RdDrawGroup *list, size_t count, RdRasterCallback raster, void *context);
+
 void rd_queue_reset(RdDrawQueue *queue);
 int rd_queue_face(RdDrawQueue *queue, const RdScreenPoint points[3], const float uv[6],
                   const RdTexture *texture);

@@ -1,3 +1,4 @@
+#include <rd/core/gfx/renderer_2d.hpp>
 #include <rd/core/gfx/resource_projection.h>
 #include <rd/core/math/scalar_math.hpp>
 #include <cstdlib>
@@ -87,6 +88,15 @@ bool ImageResources::project_instance(i32 id, const RdInstance& camera, std::vec
     }
     rd_primitive_free_owned(&lens);
     return valid;
+}
+
+bool ImageResources::draw_scene(const RdInstance& camera, Renderer2D& renderer) const {
+    std::vector<RdTriangle> output;
+    if (!scene_triangles(camera, output)) return false;
+    if (output.empty()) return true;
+    const RdDrawBatch batch{output.data(), output.size()};
+    const RdDrawGroup group{1, &batch, 1};
+    return renderer.draw_list({&group, 1}) == 1;
 }
 
 bool ImageResources::scene_triangles(const RdInstance& camera, std::vector<RdTriangle>& output) const {

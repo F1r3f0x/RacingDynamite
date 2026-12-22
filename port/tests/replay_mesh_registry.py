@@ -80,7 +80,12 @@ def main(root):
     for i in range(n):
         data += words(3, 2)
         for j in range(3):
-            data += struct.pack('<iiiff', i, -j, i*j, j/3, i/997)
+            if i == 0:
+                # A front-facing textured triangle for the complete native scene path.
+                x, y, u, v = ((-1000, -1000, .1, .9), (1000, -1000, .9, .9), (0, 1000, .5, .1))[j]
+                data += struct.pack('<iiiff', x, y, 0, u, v)
+            else:
+                data += struct.pack('<iiiff', i, -j, i*j, j/3, i/997)
         for k in (i, i+1):
             data += words(2, 1, 0) + f'mat{k%53}'.encode() + b'\0'
     cpu.mem_write(INPUT, bytes(data))

@@ -16,6 +16,13 @@ MESH, POINTS, FACES, UV, IDS, PARAMS, SURFACE, LINKS = range(0x980000, 0x988000,
 def main():
     cpu = machine(pefile.PE(data=load_target(ROOT)[1]))
     dispatched = []
+    frame = 0x990000
+    run(cpu, 0x456f60, frame, 64, 64, 64, 8)
+    for address in (0x51a9d8, 0x51aa5c):
+        cpu.mem_write(address, words(0xa00000, 0xa10000, 0xa20000))
+    cpu.mem_write(0x50ebb8, words(0x457250))
+    cpu.mem_map(0x90800000, 131072)
+    cpu.mem_write(0x90800000, bytes((17*i + 31*(i>>8) + 43*(i>>16)) & 255 for i in range(131072)))
 
     def read(addr):
         return struct.unpack('<I', cpu.mem_read(addr, 4))[0]
@@ -33,12 +40,14 @@ def main():
             dispatched.append(True)
 
     for pc in (COPY, FREE, SPRITE, DISPATCH):
-        cpu.mem_write(pc, b'\xc3')
+        if pc != DISPATCH:
+            cpu.mem_write(pc, b'\xc3')
         cpu.hook_add(UC_HOOK_CODE, service, begin=pc, end=pc)
     rng = Random(4590)
     expected, requests = bytearray(), bytearray()
     total = 0
     for case in range(300):
+        cpu.mem_write(frame, bytes([9])*4096)
         run(cpu, 0x45f020)
         run(cpu, 0x45f390)
         assert read(STATE) == read(COUNT) == read(SENTINEL) == 0
@@ -62,7 +71,7 @@ def main():
                 corners.reverse()
             if case % 11 == 0:
                 corners[1] = corners[0]
-            pts = b''.join(struct.pack('<iii', *p) for p in corners)
+            pts = b''.join(struct.pack('<iii', x*192, y*192, depth) for x, y, depth in corners)
             uv = struct.pack('<6f', *(rng.uniform(-4, 4) for _ in range(6)))
             material = words(1 + i % 2 if case < 30 else rng.randrange(3))
             requests.extend(pts + uv + material)
@@ -101,9 +110,13 @@ def main():
                 expected.extend(cpu.mem_read(p, 12))
             assert read(texture+4) == 0
             expected.extend(cpu.mem_read(texture, 4) + cpu.mem_read(texture+8, 24))
+        pixels = cpu.mem_read(frame, 4096)
+        if case == 3:
+            assert len(set(pixels)) > 100
+        expected.extend(pixels)
     actual = subprocess.check_output([BINARY, '--queue'], input=requests)
     assert total > 100 and actual == expected, (total, len(actual), len(expected))
-    print(f'Matched 300 Windows queue cycles and {total} sorted triangles with atlas coordinates.')
+    print(f'Matched 300 Windows queue cycles and {total} sorted triangles including complete indexed frames.')
 
 
 if __name__ == '__main__':
