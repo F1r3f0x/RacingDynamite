@@ -171,7 +171,8 @@ def compare(binary, index, model, meshes, placements, modes, cars=1):
         left, top, right, bottom = views[size, split][view]
         cpu.mem_write(CONTEXT, words(commands, frame, frame, lisa.TABLE, left, top, right-1, bottom-1))
         center = width//2 if not split else width//4 * (1 if view else 3)
-        cpu.mem_write(camera+156, words(center, height//2, 0))
+        # Match the initial visibility scan selected by Race_InitSceneAndCars.
+        cpu.mem_write(camera+156, words(center, height//2, 25 if index == 2 else 0))
         for slot, pose in enumerate(pack(row, cars)):
             update_vehicle(cpu, pose, slot)
         cpu.mem_write(camera, struct.pack('<7d', *row[10:16], 1))

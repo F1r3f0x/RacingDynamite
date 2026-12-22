@@ -1561,6 +1561,15 @@ after green.
 [Iceland comparison](../build/live-session/opening-course-ICELAND-baseline/comparison.json)
 [Japan comparison](../build/live-session/opening-course-JAPAN-baseline/comparison.json)
 
+The Caribbean scene now starts with the 25-cell square visibility scan
+from Race_InitSceneAndCars. Its first 173 frames match Windows in both
+indexed pixels and projected vertices. The largest remaining frame
+difference fell from 1,516 pixels to 719. The scripted vehicle replay
+also matches 1,056 moving-car frames and 96 six-car frames using this
+visibility mode.
+[Caribbean visibility replay](../build/live-session/opening-course-CARIB-visibility/comparison.json)
+[Caribbean vehicle frames](../build/live-session/opening-course-CARIB-vehicle-frames.log)
+
 ## Surface, sprite and resource paths
 
 Menu and loading frames pass through the first type-1 buffer before

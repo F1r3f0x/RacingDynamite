@@ -380,6 +380,8 @@ bool RaceWorldState::setup_scene(hal::IFileSystem& fs, gfx::LisaSystem& lisa, ha
     Builder b;
     b.grid.init_engine_memory();
     b.grid.camera.zoom = settings.difficulty_tier < 3 ? 1 : -1;
+    // Race_InitSceneAndCars uses a square visibility scan on CARIB.
+    b.grid.camera.projection_mode = track.index == 2 ? 25 : 0;
     b.grid.camera.render_pass_options[8] = settings.perspective_detail;
     const auto name = std::string(track.name);
     const auto base = "LEVELS/" + name + "/" + name;
