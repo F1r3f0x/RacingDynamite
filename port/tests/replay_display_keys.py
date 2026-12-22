@@ -43,6 +43,55 @@ def compare(binary=BINARY):
     print(f'Matched {len(cases)} Windows display key combinations and rebuild counts')
 
 
+def palettes(binary=BINARY):
+    from race_palette import contract as win
+    from table_init.contract import STACK, words
+    from unicorn import UC_HOOK_CODE
+    from unicorn.x86_const import UC_X86_REG_ESP, UC_X86_REG_EIP, UC_X86_REG_FPCW, UC_X86_REG_FPTAG
+
+    # Run ConfigureScreenResolution through the dispatch boundary, including
+    # RestorePalette and FadePalette. Only stub the device rebuild and upload.
+    vm = win.ResolutionOracle(ROOT).mapped((), None)
+    vm.mem_map(win.SOURCE, 8192)
+    colors = bytes((137 * i + 23) & 255 for i in range(768))
+    vm.mem_write(win.SOURCE + 8, colors)
+    vm.mem_write(win.TRACK, words(win.SOURCE))
+    vm.mem_write(win.RAIN, words(win.MASK))
+    vm.mem_write(win.REBUILD, b'\xb8\x01\x00\x00\x00\xc3')
+    vm.mem_write(win.UPLOAD, b'\xc3')
+    uploads = []
+
+    def capture(cpu, pc, size, data):
+        pointer = read_word(cpu, cpu.reg_read(UC_X86_REG_ESP) + 4)
+        uploads.append(bytes(cpu.mem_read(pointer, 768)))
+
+    vm.hook_add(UC_HOOK_CODE, capture, begin=win.UPLOAD, end=win.UPLOAD)
+    cases = list(product(range(4), range(2), range(2), (0, 37, 100)))
+    cases.extend((1, 1, 0, n) for n in range(1, 100) if n != 37)
+    payload = ''.join(' '.join(map(str, case)) + '\n' for case in cases)
+    actual = subprocess.check_output([binary.with_name('rd_scene_tests'), '--resolution-palette'],
+                                     input=payload.encode())
+    assert len(actual) == len(cases) * 768
+    for i, (kind, active, split, faces) in enumerate(cases):
+        for address, value in ((win.MODE, i % 3), (win.WEATHER, kind), (win.ACTIVE, active),
+                               (win.SPLIT, split), (win.VIEWS, split + 1), (win.MASK + 4, faces)):
+            vm.mem_write(address, words(value))
+        uploads.clear()
+        vm.reg_write(UC_X86_REG_ESP, STACK)
+        vm.reg_write(UC_X86_REG_FPTAG, 0xffff)
+        vm.reg_write(UC_X86_REG_FPCW, 0x27f)
+        vm.emu_start(win.CONFIGURE, win.DISPATCH, count=100000)
+        assert vm.reg_read(UC_X86_REG_EIP) == win.DISPATCH
+        assert uploads[0] == colors and len(uploads) == 1 + (kind == 1 and active and not split)
+        assert actual[i*768:(i+1)*768] == uploads[-1], cases[i]
+    for split in (0, 1):
+        live_colors = subprocess.check_output([binary.with_name('rd_camera_tests'), '--rain-keys'],
+                                              input=f'0 0 {split}\n'.encode())
+        offset = cases.index((1, 1, 0, 50)) * 768
+        assert live_colors == (colors if split else actual[offset:offset+768]) + colors
+    print(f'Matched {len(cases)} Windows resolution palettes across weather and split-screen modes')
+
+
 def live(folder, split, binary=BINARY):
     # Move through every resolution and size without reloading the race.
     taps = [ENTER, DOWN, ENTER, ENTER, ENTER, ENTER, ENTER] if split else [ENTER] * 4
@@ -116,6 +165,7 @@ def frames(folder, binary=BINARY):
 
 if __name__ == '__main__':
     compare()
+    palettes()
     with tempfile.TemporaryDirectory(dir=os.environ['RACING_BUILD_SCRATCH']) as folder:
         frames(Path(folder))
         for split in (0, 1):

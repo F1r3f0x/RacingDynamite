@@ -23,6 +23,8 @@ typedef struct LightningFrame {
 } LightningFrame;
 
 uint8_t *Race_FadePalette(const uint8_t *, int32_t, int32_t, int32_t, double, const int32_t *);
+void rd_resolution_palette(uint8_t *out, const uint8_t *colors, int active,
+                           int split, int type, int32_t faces);
 const uint8_t *rd_lightning_mesh(void);
 void rd_lightning(SceneryParticle *particle, uint32_t *seed, int views, const uint8_t *palette,
                   LightningFrame *frame);

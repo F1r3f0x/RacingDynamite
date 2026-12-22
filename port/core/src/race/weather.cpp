@@ -15,6 +15,13 @@ void fade(hal::Palette256& out, const hal::Palette256& original, int pairs) {
 }
 } // namespace
 
+void RaceWeather::restore_resolution_palette(hal::Palette256& palette, bool split) const {
+    const auto& mesh = meshes[0];
+    const auto faces = mesh.size() >= 8 ? detail::read_le_raw<i32>(mesh.data() + 4) : 0;
+    rd_resolution_palette(reinterpret_cast<u8*>(palette.data()),
+                          reinterpret_cast<const u8*>(clear_palette.data()), active[0], split, type, faces);
+}
+
 // Race_UpdateWeatherGeometry keeps a single mesh per view. Each of its nine
 // spatial objects borrows the same storage while the vertices change.
 void RaceWeather::advance(std::span<const RacerState> local, double elapsed, double finish, u32& seed,

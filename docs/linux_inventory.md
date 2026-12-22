@@ -480,8 +480,15 @@ the effect. It does not establish Windows pixel parity for these effects.
 ### Lightning in Canada
 
 [The weather build step](../port/weather_c.py) compiles the original C palette
-fade, point and lightning routines from race.c. Linux supplies the random
+fade, resolution palette branch, point and lightning routines from race.c. Linux supplies the random
 stream, scene slots, spatial grid, sound requests and palette storage.
+[Weather replay](../port/tests/replay_weather.py) compares all 768 output
+bytes in 72 direct Windows fades with no mask, a mixed mask and a full mask.
+[Display key replay](../port/tests/replay_display_keys.py) covers every rain
+face count from zero through 100. The fade verdict covers the game's finite
+inputs and distinct, aligned buffers. It excludes invalid pointers, aliasing
+and changes to the floating-point control word. Palette restoration still
+has a separate raster context binding to review.
 [Lightning replay](../port/tests/replay_lightning.py) compares 28 decisions
 and 600 ticks against the original, including the bolt, eight sparks, four
 smoke sprites, poses, mesh bytes, random state and palette. It includes
@@ -594,7 +601,7 @@ below separate from whole-function credit.
 | 7 | Key editor and device selection | Partial | menu/controls.cpp | menu compares reserved keys and cross-player conflicts. Verify labels and physical calibration |
 | 7 | Course locks and car availability | Partial | menu/settings.cpp, menu/controls.cpp | widgets, pages, models, race_start, awards, split_awards. All seven titles remain visible. Locked rows use font 4 and navigation skips them. Injected finishes cover tier changes and settings reload. sdl_courses checks the last accessible single race after six native launches |
 | 7 | Restore defaults and clear ghost | Callbacks verified | menu/controls.cpp | Yes and No return to Settings. profile_reset checks both prompts through SDL. |
-| 7 | Display hotkeys during race and pause | Partial | race/pause.cpp, race/camera.cpp | display_keys compares 6,912 Windows cases, including the finish timer and held keys. sdl --display-keys checks live dimensions and saved preferences. Compare rain palette restoration and timing. |
+| 7 | Display hotkeys during race and pause | Partial | race/pause.cpp, race/camera.cpp | display_keys compares 6,912 Windows cases, including the finish timer and held keys. sdl --display-keys checks live dimensions and saved preferences. display_keys compares 146 resolution palettes and paused solo and split hotkeys. Compare device timing. |
 | 7 | Resolution and viewport size | Partial | race/camera.cpp | video_modes checks all 24 HUD choices, dimensions and viewport edges at Windows startup precision (53 bits), plus 48 section visibility cases and 48 pixel comparisons of the sky strip, orbit fills and split divider. vehicle_frames compares the track and a moving car across all modes. Compare live races with multiple cars |
 | 7 | Perspective and mipmapping | Partial | race/scene.cpp | video_modes changes both switches through the menu, checks the saved fields and reloads all four combinations at each resolution. Frame 400 differs in all four cases. lisa checks 896,000 Windows raster pixels from Linux commands. Compare original command selection at matching poses. |
 | 7 | Track smoke, spurs and drops | Partial | race/particles.cpp | environment compares 1,296 source cases with Windows, including 336 emitted packets. Compare on-track visibility and animation |

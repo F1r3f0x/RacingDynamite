@@ -552,6 +552,7 @@ int main(int argc, char** argv) {
         return 0;
     }
     if (argc == 2 && (std::string_view(argv[1]) == "--hud-pixels" || std::string_view(argv[1]) == "--arrows" ||
+                      std::string_view(argv[1]) == "--rain-keys" ||
                       std::string_view(argv[1]) == "--chase-live")) {
         headless::FixedStepClock clock(16);
         headless::HeadlessInputSource input;
@@ -583,6 +584,30 @@ int main(int argc, char** argv) {
         auto& t = w.raster;
         check(w.timing.active && w.track.name == "CANADA" && t.view_count == 1 + split);
         check(w.settings.resolution_mode == mode && w.settings.screen_size == size);
+        if (std::string_view(argv[1]) == "--rain-keys") {
+            press(25);
+            check(ctx.platform.race_paused);
+            auto& weather = w.scene.weather;
+            auto& palette = ctx.primary_surface.palette;
+            weather.active[0] = true;
+            auto* colors = reinterpret_cast<u8*>(weather.clear_palette.data());
+            for (int i = 0; i < 768; ++i) colors[i] = u8(137 * i + 23);
+            for (int i = 0; i < 25; ++i)
+                weather.advance(std::span(w.racers).first(1 + split), weather.tick + 3, -1,
+                                w.ai_random, palette, 320, 200);
+            palette.fill({255, 255, 255});
+            press(12);
+            check(w.settings.screen_size == 1);
+            check(std::ranges::all_of(palette, [](auto c) { return c.r == 255 && c.g == 255 && c.b == 255; }));
+            press(78);
+            check(ctx.primary_surface.width == 640);
+            std::cout.write(reinterpret_cast<const char*>(palette.data()), sizeof(palette));
+            weather.active[0] = false;
+            press(74);
+            check(ctx.primary_surface.width == 320 && ctx.platform.race_paused);
+            std::cout.write(reinterpret_cast<const char*>(palette.data()), sizeof(palette));
+            return 0;
+        }
         if (std::string_view(argv[1]) == "--chase-live") {
             // Start the Windows chase update from this same checkpoint.
             // Only racer inputs and road data are shared after this point.

@@ -10,7 +10,35 @@ sys.path.insert(0, str(ROOT / 'tests'))
 from race_weather_update.run import WeatherUpdateOracle, RAIN, DESCS, VOICE
 
 
+def fades():
+    from race_palette.contract import FadeOracle, FADE, MASK, SOURCE, OUTPUT
+    from table_init.contract import STACK, STOP, words
+    from unicorn.x86_const import (UC_X86_REG_ESP, UC_X86_REG_EIP, UC_X86_REG_EAX,
+                                  UC_X86_REG_FPCW, UC_X86_REG_FPTAG)
+
+    vm = FadeOracle(ROOT).mapped((), None)
+    vm.mem_map(SOURCE, 8192)
+    vm.mem_write(SOURCE, bytes((137 * i + 23) & 255 for i in range(768)))
+    cases = list(product(((34, 34, 49), (255, 255, 255), (-10, 12, 300)),
+                         (-.25, 0, .1, .4, .5, .8, 1, 1.75), range(3)))
+    payload = ''.join(f'{r} {g} {b} {factor} {mode}\n' for (r, g, b), factor, mode in cases)
+    actual = subprocess.check_output([BINARY.with_name('rd_scene_tests'), '--weather-fade'],
+                                     input=payload.encode())
+    assert len(actual) == len(cases) * 768
+    for i, (rgb, factor, mode) in enumerate(cases):
+        vm.mem_write(MASK, words(*(1 if mode == 2 else j % 3 - 1 for j in range(256))))
+        vm.mem_write(STACK, words(STOP, SOURCE, *rgb) + struct.pack('<dI', factor, MASK if mode else 0))
+        vm.reg_write(UC_X86_REG_ESP, STACK)
+        vm.reg_write(UC_X86_REG_FPCW, 0x27f)
+        vm.reg_write(UC_X86_REG_FPTAG, 0xffff)
+        vm.emu_start(FADE, STOP, count=100000)
+        assert vm.reg_read(UC_X86_REG_EIP) == STOP and vm.reg_read(UC_X86_REG_EAX) == OUTPUT
+        assert vm.mem_read(OUTPUT, 768) == actual[i*768:(i+1)*768], cases[i]
+    print(f'Matched {len(cases)} masked and unmasked Windows palette fades')
+
+
 def main():
+    fades()
     oracle = WeatherUpdateOracle()
     vm = oracle.engine(None)
     inputs, expected = [], []

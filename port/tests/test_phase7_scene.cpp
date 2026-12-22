@@ -1,3 +1,4 @@
+#include "../core/src/race/weather_c.h"
 #include "../core/src/race/skid_audio.h"
 #include "../core/src/race/shade_c.h"
 #include "../core/src/race/pause_c.h"
@@ -1317,6 +1318,37 @@ int main(int argc, char** argv) {
             for (int i = 0; i < layout.icons_used; ++i)
                 std::cout << ' ' << layout.icons[i].x << ' ' << layout.icons[i].y;
             std::cout << ' ' << layout.left << ' ' << layout.top << ' ' << layout.rows << '\n';
+        }
+        return std::cin.eof() ? 0 : 1;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--weather-fade") {
+        u8 colors[768];
+        for (int i = 0; i < 768; ++i) colors[i] = u8(137 * i + 23);
+        int red, green, blue, mode;
+        double factor;
+        while (std::cin >> red >> green >> blue >> factor >> mode) {
+            i32 mask[256];
+            for (int i = 0; i < 256; ++i) mask[i] = mode == 2 ? 1 : i % 3 - 1;
+            const auto* result = Race_FadePalette(colors, red, green, blue, factor, mode ? mask : nullptr);
+            std::cout.write(reinterpret_cast<const char*>(result), sizeof(colors));
+        }
+        return std::cin.eof() ? 0 : 1;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--resolution-palette") {
+        int type, active, split, faces;
+        while (std::cin >> type >> active >> split >> faces) {
+            RaceWeather weather;
+            weather.type = type;
+            weather.active[0] = active;
+            weather.meshes[0].resize(8);
+            BinaryWriter mesh(weather.meshes[0]);
+            mesh.write_i32_le(2 * faces);
+            mesh.write_i32_le(faces);
+            auto* colors = reinterpret_cast<u8*>(weather.clear_palette.data());
+            for (int i = 0; i < 768; ++i) colors[i] = u8(137 * i + 23);
+            hal::Palette256 palette{};
+            weather.restore_resolution_palette(palette, split);
+            std::cout.write(reinterpret_cast<const char*>(palette.data()), sizeof(palette));
         }
         return std::cin.eof() ? 0 : 1;
     }

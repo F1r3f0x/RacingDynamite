@@ -115,6 +115,8 @@ bool Engine::process_pause() {
         on_screenshot(formats::encode_tga_screenshot(frame.width, frame.height,
                                                      w.scene.weather.clear_palette, frame.pixels));
     }
+    if (display.resolution_changes)
+        w.scene.weather.restore_resolution_palette(ctx_.primary_surface.palette, settings.game_splitscreen);
     if (display.rebuilds) {
         settings.resolution_mode = display.resolution;
         settings.screen_size = display.shadow;

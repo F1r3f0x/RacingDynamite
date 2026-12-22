@@ -423,6 +423,7 @@ struct RaceWeather {
     };
     std::array<View, 2> views{};
     bool lightning_active = false;
+    void restore_resolution_palette(hal::Palette256& palette, bool split) const;
     hal::Palette256 clear_palette{};
     int tick = 0;
     void advance(std::span<const RacerState> local, double elapsed, double finish, u32& seed,

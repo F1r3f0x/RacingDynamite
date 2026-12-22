@@ -1423,8 +1423,14 @@ The [display shortcut replay](../port/tests/replay_display_keys.py) checks
 against Windows. [The adapter](../port/race_display.py) runs the original
 C branches in order. Linux applies the final layout once before rendering.
 The replay checks four complete Linux frames against runs initialized at
-the target dimensions and drives all modes in solo and split races. Rain
-palette changes and frame timing during mode switches still need comparison.
+the target dimensions and drives all modes in solo and split races.
+[The weather adapter](../port/weather_c.py) extracts the resolution palette
+branch from race.c. A mode change restores the track colors and applies
+the rain fade using half the first mesh's face count in active solo rain.
+Changing viewport size alone preserves the current colors. The replay
+compares 146 final palettes with the Windows resolution routine and tests
+both shortcuts in paused solo and split races. Device upload timing during
+mode switches still needs comparison.
 
 The [Windows scene setup](../decomp/src/race_scene_init.c#L149) and
 [HUD selector](../decomp/src/race.c#L149) choose instruments based on
