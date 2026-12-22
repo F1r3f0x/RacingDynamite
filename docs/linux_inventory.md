@@ -1851,6 +1851,38 @@ The attempts used the computer driver and independent frame schedules.
 [Native Pro results and reload](../build/live-session/full-championship/pro-native.log)
 [Pro attempts, standings and records](../build/live-session/full-championship/pro-first-comparison.json)
 
+### Pro Yodel Peaks retries with matching race clocks
+
+The current native Championship replay reproduces the earlier results with
+its default 28 ms clock. It places sixth, sixth, fifth and sixth at Yodel
+Peaks. Credits, records and the reloaded Pro profile pass the existing
+checks. The current report matches the previous report in full.
+[Current default-clock replay](../build/live-session/pro-yodel-qualification/retry-after-wall-angle.json)
+
+A second run uses the original absolute race start clock for each of the
+first three attempts, with the same 28 ms increments. The native process
+stays open between races and writes its own retry profiles. All 1,431
+starting settings bytes match at each start. All 563 shared running
+frames agree on the race clock and physics half-step count. Each driver
+advances its results screens on its own schedule.
+
+Both builds finish sixth on the first two attempts and match the player's
+lap times in both. On the first attempt all six finishing places agree.
+On the third attempt the first two player lap times agree, then Linux
+finishes in 173.992 seconds in fourth place and Windows finishes in
+174.832 seconds in third. Linux finishes fifth on its remaining attempt
+using its own clock origin. The records and profile checks pass after
+Game Over and relaunch.
+
+The first position differences above 0.0001 in the sampled frames occur
+at 172.872, 84.168 and 96.264 seconds, respectively. Those are sampled
+threshold crossings. The replay leaves the preceding source of each
+difference open.
+[Synchronized attempt log](../build/live-session/pro-yodel-qualification/synchronized-profile.log)
+[Places, lap times and saved results](../build/live-session/pro-yodel-qualification/synchronized-results.json)
+[Frame and starting-profile comparison](../build/live-session/pro-yodel-qualification/synchronized-frames-comparison.json)
+[Clock synchronization probe](../build/live-session/pro-yodel-qualification/capture-synchronized-retries.gdb)
+
 ### Synchronized Pro Yodel Peaks and recovery state
 
 The two builds started the first Yodel Peaks attempt with the same earned
