@@ -728,7 +728,7 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
 } // namespace
 
 int main(int argc, char** argv) {
-    if (argc >= 2 && argc <= 4 && std::string_view(argv[1]) == "--opening-clock") {
+    if (argc >= 2 && std::string_view(argv[1]) == "--opening-clock") {
         // Start a fresh Championship on the normal menu and loading paths.
         headless::FixedStepClock clock(16);
         headless::HeadlessInputSource keys;
@@ -741,6 +741,15 @@ int main(int argc, char** argv) {
         ctx.services.cd_audio = &cd;
         Engine game(ctx);
         check(game.init());
+        int output = 2;
+        if (argc >= 4 && std::string_view(argv[2]) == "--settings-in") {
+            MenuState::SettingsImage bytes{};
+            std::ifstream profile(argv[3], std::ios::binary);
+            check(bool(profile.read(reinterpret_cast<char*>(bytes.data()), bytes.size())));
+            check(profile.peek() == std::char_traits<char>::eof() && ctx.menu.load_settings(bytes));
+            output = 4;
+        }
+        check(argc <= output + 2);
         for (unsigned tick = 0; tick < 120 && ctx.game.race_load_stage != 3; ++tick) {
             if (tick < 8) keys.push_key({28, tick % 2 == 0});
             clock.set_ms(tick * 16);
@@ -753,12 +762,12 @@ int main(int argc, char** argv) {
         clock.set_ms(origin);
         check(game.tick() && ctx.world.timing.active && !ctx.world.timing.updates);
         std::ofstream pixels, vertices;
-        if (argc >= 3) {
-            pixels.open(argv[2], std::ios::binary);
+        if (argc > output) {
+            pixels.open(argv[output], std::ios::binary);
             check(bool(pixels));
         }
-        if (argc == 4) {
-            vertices.open(argv[3], std::ios::binary);
+        if (argc == output + 2) {
+            vertices.open(argv[output + 1], std::ios::binary);
             check(bool(vertices));
         }
         u32 time;

@@ -77,6 +77,13 @@ also saves `native.pixels` and reports exact frames, the first differing
 frame and the largest pixel difference in `comparison.json`. Use
 `--require-pixels` when any differing indexed byte should fail the replay.
 
+Use `--resolution 640x480` or `--resolution 800x600` to seed a fresh
+Windows profile with that race resolution. The menu and loading path
+still starts the race. `--screen-size` selects one of the four viewport
+sizes independently. Keep `starting-settings.btz` with the capture so
+the Linux replay starts from the same profile. The comparison checks the
+actual framebuffer dimensions before comparing any bytes.
+
 Add `--vertices` alongside `--capture --pixels` to compare projected
 scene coordinates on the same updates. The Windows tracer reads the
 coordinates at `0x44673d` before the renderer reuses that memory for draw

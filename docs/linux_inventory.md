@@ -1488,6 +1488,21 @@ Championship replay. All 261 projected vertex arrays still match.
 [Exact opening replay](../build/live-session/opening-frame-parity-final/comparison.json)
 [Raster packet checks](../build/live-session/opening-billboard-depth/raster-packets-extended.log)
 
+With the full viewport and independently captured clock samples, all
+258 opening frames at 640×480 and all 260 at 800×600 match in both
+projected vertices and indexed pixels. The Windows first update occurs
+73 ms and 83 ms after the race clock starts, respectively. The replay
+checks that the first delta equals the elapsed accumulator, then uses
+the observed time even when display initialization delays the update.
+[640×480 replay](../build/live-session/opening-640x480-indexed-baseline/comparison.json)
+[800×600 replay](../build/live-session/opening-800x600-indexed-baseline/comparison.json)
+
+The 320×200 profile with screen size 2 exposes a different issue. The
+vertex arrays still match, while up to 3,201 indexed pixels differ in
+each frame. The largest differences appear around the clipped edges
+and the HUD inside the reduced viewport.
+[Reduced viewport baseline](../build/live-session/opening-modes-800x600-baseline/comparison.json)
+
 ## Surface, sprite and resource paths
 
 Menu and loading frames pass through the first type-1 buffer before

@@ -12,6 +12,9 @@ import sys
 import tempfile
 import time
 
+import pefile
+from replay_settings import reference as default_settings
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
 from port_cd import DEFAULT_CUE, DEFAULT_DATA_DISC, compile_win32_helper, setup_wine_cd
@@ -28,6 +31,9 @@ FRAME_RETURN_VA = 0x4179d0
 VERTEX_SITE = 'Lisa_TransformVertices_return'
 # Capture before Lisa_RenderScene reuses the vertex buffer for draw commands.
 VERTEX_RETURN_VA = 0x44673d
+RESOLUTIONS = ('320x200', '640x480', '800x600')
+BTZ_SCREEN_SIZE_OFFSET = 0x107
+BTZ_RESOLUTION_OFFSET = 0x10b
 RACE_CLOCK_SCALARS = (
     'g_nativeLastFrameTime:u32', 'g_gameInRace:i32', 'g_IsAttractDemoMode:i32',
     'g_NumRacers:i32', 'g_pGameRacerStates:ptr32', 'g_pVehicleConfigs:ptr32', 'g_CurrentTrackIndex:i32',
@@ -45,7 +51,7 @@ def race_scalars(row):
     return None
 
 
-def capture(out, *, pixels=False, vertices=False):
+def capture(out, *, pixels=False, vertices=False, resolution=None, screen_size=None):
     out.mkdir(parents=True, exist_ok=False)
     original = ROOT / 'Ignition/Ignition/IGN_WIN.EXE'
     disc = IgnitionDisc(DEFAULT_DATA_DISC, target=original)
@@ -72,6 +78,14 @@ def capture(out, *, pixels=False, vertices=False):
         game = Path(tmp) / 'game'
         install(disc, game)
         shutil.copyfile(original, game / 'IGN_WIN.EXE')
+        if resolution is not None or screen_size is not None:
+            settings = bytearray(default_settings(pefile.PE(str(original))))
+            if resolution is not None:
+                struct.pack_into('<i', settings, BTZ_RESOLUTION_OFFSET, RESOLUTIONS.index(resolution))
+            if screen_size is not None:
+                struct.pack_into('<i', settings, BTZ_SCREEN_SIZE_OFFSET, screen_size)
+            (out / 'starting-settings.btz').write_bytes(settings)
+            (game / 'IGN_WIN.BTZ').write_bytes(settings)
         with display(out, 'xwayland', literal_keys=True) as screen, (out / 'wine.log').open('wb') as log:
             env = dict(os.environ, DISPLAY=screen, WINEDEBUG='-all,err+all', LIBGL_ALWAYS_SOFTWARE='1')
             env.pop('WAYLAND_DISPLAY', None)
@@ -88,11 +102,17 @@ def capture(out, *, pixels=False, vertices=False):
                         proc.wait()
             settings = next(p for p in game.iterdir() if p.name.casefold() == 'ign_win.btz')
             shutil.copyfile(settings, out / 'race-settings.btz')
+            size, mode = struct.unpack_from('<ii', settings.read_bytes(), BTZ_SCREEN_SIZE_OFFSET)
+            if resolution is not None:
+                assert RESOLUTIONS[mode] == resolution
+            if screen_size is not None:
+                assert size == screen_size
             if pixels:
                 shutil.move(game / 'viewport.pixels', out / 'windows.pixels')
             if vertices:
                 shutil.move(game / 'scene.vertices', out / 'windows.vertices')
-    drive.update(image_sha256=hashlib.sha256(original.read_bytes()).hexdigest(), disc_sha256=disc.sha256,
+    drive.update(resolution=RESOLUTIONS[mode], screen_size=size,
+                 image_sha256=hashlib.sha256(original.read_bytes()).hexdigest(), disc_sha256=disc.sha256,
                  tracer_sha256=hashlib.sha256(TRACER_C.encode()).hexdigest())
     (out / 'drive.json').write_text(json.dumps(drive, indent=2) + '\n')
 
@@ -123,12 +143,18 @@ def drive_windows(proc, trace, screen):
 
 def replay(folder, out, binary):
     trace = [json.loads(line) for line in (folder / 'frames.ndjson').read_text().splitlines()]
-    end = json.loads((folder / 'drive.json').read_text())['end']['time']
+    drive = json.loads((folder / 'drive.json').read_text())
+    end = drive['end']['time']
     frames = [(state, row) for row in trace if (state := race_scalars(row)) is not None
               and state['g_nativeLastFrameTime'] <= end]
     start = frames[0][0]
-    origin = start['g_nativeLastFrameTime'] - round(start['g_RaceTimer_P2'] / .036)
-    assert 0 < start['g_RaceTimer_P2'] < 2 and start['g_raceOrderingElapsedTime'] == start['g_raceDeltaTime']
+    first_ms = round(start['g_RaceTimer_P2'] / .036)
+    origin = start['g_nativeLastFrameTime'] - first_ms
+    # A larger display can take longer to finish loading. The elapsed
+    # accumulator still identifies the first update even after a long wait.
+    assert first_ms > 0 and start['g_raceOrderingElapsedTime'] == start['g_raceDeltaTime']
+    assert math.isclose(start['g_RaceTimer_P2'], first_ms * .036, abs_tol=1e-9)
+    assert math.isclose(start['g_raceTime'], first_ms / 1000, abs_tol=1e-9)
     assert all(state['g_CurrentTrackIndex'] == 0 and state['g_NumRacers'] == 6 for state, _ in frames)
     elapsed = 0.
     for state, _ in frames:
@@ -141,6 +167,9 @@ def replay(folder, out, binary):
     (out / 'native-input.txt').write_text(schedule)
     native = out / 'native.ndjson'
     command = [binary, '--opening-clock']
+    settings = folder / 'starting-settings.btz'
+    if settings.is_file():
+        command.extend(['--settings-in', settings])
     capture_path = folder / 'windows.pixels'
     native_pixels = out / 'native.pixels'
     if capture_path.is_file():
@@ -155,6 +184,9 @@ def replay(folder, out, binary):
     report = dict(reference=str(folder / 'frames.ndjson'), **compare(frames, native))
     if capture_path.is_file():
         report['pixels'] = compare_pixels(frames, capture_path, native_pixels)
+        if 'resolution' in drive:
+            actual = report['pixels']
+            assert f"{actual['width']}x{actual['height']}" == drive['resolution']
     if windows_vertices.is_file():
         by_time = {row['scalars']['g_nativeLastFrameTime']: row['vertices']
                    for row in trace if row['site'] == VERTEX_SITE and row['scalars']['g_gameInRace']
@@ -194,19 +226,22 @@ def compare_vertices(frames, metadata, windows_path, native_path):
 def compare_pixels(frames, windows_pixels, native_pixels):
     exact = 0
     first = worst = first_after_wave = None
+    dimensions = frames[0][1]['pixels']
+    resolution = (dimensions['width'], dimensions['height'])
+    assert f'{resolution[0]}x{resolution[1]}' in RESOLUTIONS
     with windows_pixels.open('rb') as windows, native_pixels.open('rb') as native:
         for i, (state, row) in enumerate(frames):
             meta = row['pixels']
             width, height = meta['width'], meta['height']
-            assert (width, height) == (320, 200)
+            assert (width, height) == resolution
             windows.seek(meta['offset'])
             reference = windows.read(width * height)
             actual = native.read(width * height)
             assert len(reference) == len(actual) == width * height
-            offsets = [j for j, (a, b) in enumerate(zip(reference, actual, strict=True)) if a != b]
-            if not offsets:
+            if reference == actual:
                 exact += 1
                 continue
+            offsets = [j for j, (a, b) in enumerate(zip(reference, actual, strict=True)) if a != b]
             x = [j % width for j in offsets]
             y = [j // width for j in offsets]
             difference = dict(frame=i, countdown=state['g_RaceTimer_P2'], time=state['g_raceTime'],
@@ -219,7 +254,8 @@ def compare_pixels(frames, windows_pixels, native_pixels):
             if first_after_wave is None and (difference['countdown'] < 0 or difference['countdown'] >= 100):
                 first_after_wave = difference
         assert not native.read(1)
-    return dict(exact_frames=exact, frames=len(frames), first_difference=first, largest_difference=worst,
+    return dict(width=resolution[0], height=resolution[1], exact_frames=exact, frames=len(frames),
+                first_difference=first, largest_difference=worst,
                 first_difference_after_wave=first_after_wave)
 
 
@@ -235,6 +271,8 @@ def compare(frames, native):
     with native.open() as rows:
         for i, ((state, original), line) in enumerate(zip(frames, rows, strict=True)):
             port = json.loads(line)
+            if pixels := original.get('pixels'):
+                assert (port['surface']['width'], port['surface']['height']) == (pixels['width'], pixels['height'])
             clock = port['race_clock']
             assert abs(clock['elapsed'] - state['g_raceOrderingElapsedTime']) < 1e-6
             assert abs(clock['seconds'] - state['g_raceTime']) < 1e-7
@@ -289,6 +327,8 @@ if __name__ == '__main__':
     parser.add_argument('folder', type=Path, help='Directory for the frame and replay evidence')
     parser.add_argument('--capture', action='store_true', help='Obtain a fresh Windows reference in a private Wine prefix')
     parser.add_argument('--pixels', action='store_true', help='Capture the final indexed frame of each Windows update')
+    parser.add_argument('--resolution', choices=RESOLUTIONS, help='Set the race resolution in a fresh Windows profile')
+    parser.add_argument('--screen-size', type=int, choices=range(4), help='Set the race viewport size in a fresh Windows profile')
     parser.add_argument('--vertices', action='store_true', help='Also capture projected scene vertices')
     parser.add_argument('--out', type=Path, help='Store a new replay separately from the reference')
     parser.add_argument('--require-match', action='store_true', help='Fail if recorded step counts, positions or camera pose differ')
@@ -300,10 +340,13 @@ if __name__ == '__main__':
         parser.error('--pixels applies to a fresh --capture')
     if args.vertices and not args.pixels:
         parser.error('--vertices requires --capture --pixels')
+    if (args.resolution is not None or args.screen_size is not None) and not args.capture:
+        parser.error('--resolution and --screen-size apply to a fresh --capture')
     if args.require_pixels and not (args.pixels or (folder / 'windows.pixels').is_file()):
         parser.error('--require-pixels requires a framebuffer capture')
     if args.capture:
-        capture(folder, pixels=args.pixels, vertices=args.vertices)
+        capture(folder, pixels=args.pixels, vertices=args.vertices,
+                resolution=args.resolution, screen_size=args.screen_size)
     out = args.out.resolve() if args.out else folder
     out.mkdir(parents=True, exist_ok=True)
     report = replay(folder, out, args.binary.resolve())
