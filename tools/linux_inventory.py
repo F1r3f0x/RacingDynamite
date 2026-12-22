@@ -674,7 +674,7 @@ REVIEWS = {
     'Race_IntegrateVehicleDynamics': ('verified', 'port/obstacle_math.py', 'dynamics test_phase7_dynamics.cpp'),
     'Race_ResolveVehiclePairResponse': ('verified', 'port/obstacle_math.py', 'pairs test_phase7_dynamics.cpp'),
     'Race_FindVehiclePairContacts': ('verified', 'race/collisions.cpp', 'pairs test_phase7_dynamics.cpp'),
-    'Race_FindSegmentQuadContacts': ('verified', 'race/collisions.cpp', 'pairs walls test_phase7_dynamics.cpp'),
+    'Race_FindSegmentQuadContacts': ('partial', 'race/collisions.cpp', 'pairs walls test_phase7_dynamics.cpp'),
     'Race_ApplySceneCollisionResponse': ('verified', 'port/obstacle_math.py', 'pairs walls test_phase7_dynamics.cpp'),
     'Race_DrawLoadingScreen': ('verified', 'port/shade_c.py', 'loading menu_panels'),
     'Race_DrawLoadingProgress': ('verified', 'port/shade_c.py', 'loading shade'),

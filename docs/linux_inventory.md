@@ -1845,17 +1845,34 @@ native caller passed zero.
 [Canada results frame regression](../build/live-session/pro-yodel/canada-results-check.log)
 
 The remaining racer position difference exceeds 0.0001 world units at
-about 136.6 seconds. All 338 sampled wall calls and 904 integrator calls
-match on identical input packets. Of the 1,096 sampled AI decisions
+about 136.6 seconds. The previously recorded sample matches all 338 wall
+calls and 904 integrator calls replayed with identical inputs.
+Of the 1,096 sampled AI decisions
 between 124 and 154.2 seconds, 1,081 match. At 152.292 seconds the original
 chooses steering 7 for racer 1 and Linux chooses 8 after their poses have
 diverged. Both finish the sampled attempt in sixth. Linux opens the results
-page at 189.168 seconds and the original at 193.340. The earlier state of
-racer 2 around 104.5 seconds and the later AI input difference remain open.
+page at 189.168 seconds and the original at 193.340.
 [Matched wall inputs and outputs](../build/live-session/pro-yodel/wall-same-input-matched.json)
 [Matched integration inputs and outputs](../build/live-session/pro-yodel/integrator-same-input.json)
 [AI decision comparison](../build/live-session/pro-yodel/ai-controls.json)
 [Full first-attempt comparison](../build/live-session/pro-yodel/final-synchronized.json)
+
+A separate capture around 104.244 seconds finds an earlier wall response
+difference for racer slot 2. The two live integrator inputs agree on yaw
+rate and horizontal velocity at native half-step 7906. The wall segment
+lists agree. At the next half-step the yaw rate and both horizontal
+velocity components differ. Replaying the same original vehicle packet and
+wall segments through both builds reproduces those three differences and
+an impact difference in one of 81 wall queries. All hit and miss decisions
+agree, including 33 hits.
+Clang and GCC reproduce both retained sample reports byte for byte.
+Race_FindSegmentQuadContacts is partial. This comparison covers the query
+through its return and leaves the source of the difference within that
+call unresolved. The effect of this contact on the later qualification
+attempts still needs a separate replay.
+[Live boundary comparison](../build/live-session/pro-yodel-upstream/wall-live-boundary.json)
+[Same-input wall comparison](../build/live-session/pro-yodel-upstream/wall-same-input.json)
+[Compiler replay check](../build/live-session/pro-yodel-upstream/wall-compiler-check.log)
 
 Reproduce the native first attempt from the checkout after building
 `rd_camera_tests`. The [recorded input](../build/live-session/pro-yodel/first-input.txt)
@@ -3181,8 +3198,10 @@ from [vehicle setup](../decomp/src/race_vehicle_setup.c).
   and 480 wall queries, including 299 contacts and 161 impacts.
 
 These comparisons allow 1e-9 absolute error or relative error of 1e-12
-for dynamics and 1e-11 for contacts. The six routines are verified within
-these bounds. The physics coordinator remains partial. The comparisons
+for dynamics and 1e-11 for contacts. The six routines pass these bounded
+cases. The wall finder remains partial because a live Yodel Peaks query
+reproduces a difference on identical inputs. The physics coordinator
+also remains partial. The comparisons
 supply the bodies and edges and do not establish when a live multi-car race
 first reaches a contact or how long the resulting trajectories agree.
 
