@@ -1516,6 +1516,16 @@ arrays still differ without changing the displayed pixels.
 [640×480 size 2](../build/live-session/opening-640x480-screen2-strict/comparison.json)
 [800×600 size 3](../build/live-session/opening-800x600-screen3-strict/comparison.json)
 
+The scenery clock now compares the extended accumulator against 1.0
+before storing it as binary64, as the Windows dispatcher does. The two
+640×480 vertex differences at countdown 45 and 171 came from rendering
+one 48-vertex object a tick early. The corrected replay matches every
+vertex and indexed pixel in all 258 frames. The timing fixture also
+matches 396 accumulator, timestamp and callback-count cases against
+the Windows dispatcher.
+[Scenery clock replay](../build/live-session/opening-640x480-screen2-pos-clock/comparison.json)
+[Scenery clock checks](../build/live-session/opening-viewport-pos-clock-tests.log)
+
 ## Surface, sprite and resource paths
 
 Menu and loading frames pass through the first type-1 buffer before

@@ -333,6 +333,7 @@ if __name__ == '__main__':
     parser.add_argument('--out', type=Path, help='Store a new replay separately from the reference')
     parser.add_argument('--require-match', action='store_true', help='Fail if recorded step counts, positions or camera pose differ')
     parser.add_argument('--require-pixels', action='store_true', help='Fail if any indexed framebuffer bytes differ')
+    parser.add_argument('--require-vertices', action='store_true', help='Fail if any projected vertices differ')
     parser.add_argument('--binary', type=Path, default=ROOT / 'port/build-san/rd_camera_tests')
     args = parser.parse_args()
     folder = args.folder.resolve()
@@ -344,6 +345,8 @@ if __name__ == '__main__':
         parser.error('--resolution and --screen-size apply to a fresh --capture')
     if args.require_pixels and not (args.pixels or (folder / 'windows.pixels').is_file()):
         parser.error('--require-pixels requires a framebuffer capture')
+    if args.require_vertices and not (args.vertices or (folder / 'windows.vertices').is_file()):
+        parser.error('--require-vertices requires a projected vertex capture')
     if args.capture:
         capture(folder, pixels=args.pixels, vertices=args.vertices,
                 resolution=args.resolution, screen_size=args.screen_size)
@@ -357,4 +360,6 @@ if __name__ == '__main__':
     if args.require_match and difference:
         sys.exit(1)
     if args.require_pixels and report['pixels']['first_difference']:
+        sys.exit(1)
+    if args.require_vertices and report['vertices']['differences']:
         sys.exit(1)

@@ -89,7 +89,8 @@ scene coordinates on the same updates. The Windows tracer reads the
 coordinates at `0x44673d` before the renderer reuses that memory for draw
 command pointers. Keep `windows.vertices` and `frames.ndjson` together.
 The replay saves `native.vertices` and reports the first differing vertex
-and the count of differing vertices in each affected frame.
+and the count of differing vertices in each affected frame. Use
+`--require-vertices` to fail the replay on any difference in those arrays.
 
 To compare independently timed live launches, pass the synchronized
 reference to the SDL replay along with the Windows smoke report. The two

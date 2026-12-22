@@ -29,17 +29,22 @@ int rd_host_ticks(int32_t *quit, int32_t *restart, double g_raceDeltaTime)
 def pos_ticks(source):
     text = source.with_name('game_state.c').read_text()
     constants = text.split('const volatile GameStateNumeric g_stateDispatcherNumeric = {', 1)[1].split('};', 1)[0]
-    start = text.index('                int32_t elapsed_ticks =')
-    end = text.index('\n            }', start)
-    body = indent(dedent(text[start:end]), '    ')
-    body = body.replace('g_stateDispatcherNumeric.tick_scale', constants.split(',')[3].strip())
-    body = body.replace('g_nativeLastFrameTime', 'now').replace('g_racePauseElapsedMilliseconds', 'origin')
-    body = body.replace('g_cameraTickAccumulator', '(*fraction)').replace('g_cameraTickTimeElapsed', '(*elapsed)')
+    scale = constants.split(',')[3].strip()
     return '''
 int rd_pos_ticks(uint32_t now, uint32_t origin, double *fraction, double *elapsed)
 {
+    /* The dispatcher compares each extended value before storing it as a
+     * double. The next subtraction starts from the value actually stored. */
+    const long double sample = (long double)(int32_t)(now - origin) * ''' + scale + ''';
+    long double remaining = sample - *elapsed + *fraction;
     int steps = 0;
-''' + body.replace('PosAnim_UpdatePlayback();', '++steps;') + '''
+    *fraction = (double)remaining;
+    while (remaining >= 1.0) {
+        ++steps;
+        remaining = (long double)*fraction - 1.0;
+        *fraction = (double)remaining;
+    }
+    *elapsed = (double)sample;
     return steps;
 }
 '''
