@@ -3,7 +3,8 @@ from pathlib import Path
 from textwrap import dedent, indent
 import sys
 
-FUNCTIONS = ('Game_InitState', 'Game_GetTime', 'Timer_GetDeltaTime', 'Game_StateDispatcher', 'Race_StepPhysicsFrame')
+FUNCTIONS = ('Game_InitState', 'Game_GetTime', 'Timer_GetDeltaTime', 'Game_StateDispatcher', 'Race_StepPhysicsFrame',
+             'Race_UpdateCountdown', 'Race_UpdateLapTimes')
 
 
 def race_ticks(source):
@@ -67,6 +68,48 @@ int rd_ai_dispatch(uint32_t g_physicsStepToggle, uint32_t g_physicsStepRacerCurs
 """
 
 
+def countdown(source):
+    race = source.with_name('race.c').read_text()
+    start = race.index('void Race_UpdateLapTimes(void)')
+    laps = race[start:race.index('\n}', start)+2]
+    laps = laps.replace('void Race_UpdateLapTimes(void)', 'static void update_laps(RdLapClock *rows, int size, int mode, double seconds)')
+    laps = laps.replace('volatile RaceStandingFields', 'RdLapClock').replace('    uint8_t *active;\n', '')
+    laps = laps.replace('*(volatile int32_t *)&g_NumRacers', 'size').replace('g_gameMode', 'mode')
+    laps = laps.replace('&((RaceLapRecord *)g_pGameRacerStates)[i].standings', '&rows[i]')
+    # The two unaligned word stores publish a single binary64 snapshot.
+    laps = laps[:laps.index('            racer->race_time_snapshot_high')] + """            *racer->snapshot = seconds;
+""" + laps[laps.index('            now = g_raceTime;'):]
+    laps = laps.replace('g_raceTime', 'seconds').replace('            active = ((RaceLapRecord *)g_pGameRacerStates)[i].bytes;\n', '')
+    laps = laps.replace('*(double *)(active + LAP_ELAPSED)', '*racer->elapsed').replace('*(double *)(active + LAP_START)', 'racer->lap_start')
+
+    text = source.with_name('race_countdown.c').read_text()
+    constants = text[text.index('const volatile double'):text.index('typedef char')].replace('const volatile', 'static const')
+    body = text[text.index('{', text.index('void Race_UpdateCountdown(void)')):]
+    body = body.replace('    uint8_t *racers;\n', '').replace('        racers = g_pGameRacerStates;\n', '')
+    body = body.replace('*(const uint32_t *)&g_racePauseElapsedMilliseconds', 'state->origin')
+    body = body.replace('*(const int32_t *)&g_nativeLastFrameTime', '(int32_t)tick')
+    body = body.replace('*(volatile uint32_t *)&g_raceOrderingResetState', 'state->updates')
+    body = body.replace('*(const int32_t *)&g_TimeTrialActive', 'state->trials')
+    body = body.replace('(int32_t)(-', 'low_word(-').replace('(int32_t)((double)', 'low_word((double)')
+    body = body.replace('(void)Timer_GetDeltaTime();', 'seconds = restart(context);')
+    body = body.replace('Race_ResetRacerTiming();', 'state->origin = tick;')
+    body = body.replace('(volatile int32_t *)(g_pGameRacerStates + 0x4844)', '&state->signal')
+    body = body.replace('Race_UpdateLapTimes();', 'update_laps(rows, size, mode, seconds);')
+    body = body.replace('*(volatile int32_t *)(racers + 0x528)', 'rows[0].has_quit_or_finished')
+    body = body.replace('*(volatile int32_t *)(racers + 0x4d74)', 'rows[1].has_quit_or_finished')
+    body = body.replace('g_IsSplitScreen == 1', 'split == 1 && size >= 2')
+    body = body.replace('(void)Race_ConfigureScreenResolution();', '/* advance_clock requests the display rebuild on the merge edge. */')
+    for field, target in [('g_RaceTimer_P2', 'countdown'), ('g_RaceTimer', 'finish'),
+                          ('g_raceCountdownSkipFlag', 'skip'), ('g_racePauseElapsedMilliseconds', 'origin'),
+                          ('g_SplitScreenMode', 'merged'), ('g_TimeTrialActive', 'trials'),
+                          ('g_raceDeltaTime', 'delta'), ('g_raceTrialLimitFlag', 'limit')]:
+        body = body.replace(field, 'state->'+target)
+    return '\n' + laps + '\n' + constants + """
+void rd_countdown(RdCountdown *state, uint32_t tick, int split, int mode, int size,
+                  RdLapClock *rows, double seconds, RdRestartClock restart, void *context)
+""" + body.replace('g_nativeLastFrameTime', 'tick')
+
+
 def generate(source):
     text = source.read_text()
     start = text.index('int32_t Game_InitState(void) {')
@@ -127,7 +170,7 @@ static int32_t low_word(double value) {
 #define g_frameRateSampleCount clock->count
 #define g_racePauseElapsedMilliseconds clock->origin
 #define g_raceTime clock->seconds
-''' + timer + '\n' + race_ticks(source) + ai_dispatch(source)
+''' + timer + '\n' + race_ticks(source) + ai_dispatch(source) + countdown(source)
 
 
 if __name__ == '__main__':

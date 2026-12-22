@@ -16,6 +16,22 @@ typedef struct {
 } RdRaceClock;
 
 typedef struct {
+    int32_t completed_laps, has_quit_or_finished;
+    double lap_start;
+    double *snapshot, *elapsed;
+} RdLapClock;
+
+typedef struct {
+    double countdown, finish, delta;
+    uint32_t origin, updates;
+    int32_t skip, trials, limit, merged, signal;
+} RdCountdown;
+
+typedef double (*RdRestartClock)(void *);
+void rd_countdown(RdCountdown *state, uint32_t tick, int split, int mode, int size,
+                  RdLapClock *rows, double seconds, RdRestartClock restart, void *context);
+
+typedef struct {
     int32_t kind, follow, reset;
 } RdTickDriver;
 

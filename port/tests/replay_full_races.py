@@ -80,13 +80,49 @@ def race(folder, track, championship=False):
           'results', result, 'rank', car['finish_position'], 'resets', car['recoveries'])
 
 
+def split_finish(folder, binary=BINARY):
+    trace = folder / 'split.ndjson'
+    taps = [ENTER, DOWN, ENTER, ENTER, ENTER, ENTER, ENTER]
+    # The results update advances finish after the countdown check. Keep
+    # running past the first results frame so the next update can merge.
+    subprocess.run([binary, '--assets', ROOT/'build/port-assets', '--auto-drive-both',
+                    '--ticks', '16000', '--trace-out', trace, *key_args(taps)], check=True)
+    previous = None
+    first_results = None
+    transitions = []
+    with trace.open() as stream:
+        for line in stream:
+            row = json.loads(line)
+            if 'view_hashes' not in row:
+                continue
+            setup = row['race_setup']
+            assert [p['controller'] for p in setup['players'][:2]] == [1, 1]
+            views = setup['viewports']
+            assert len(row['view_hashes']) == len(views)
+            if first_results is None and 'results' in row:
+                first_results = row['race_clock']['updates']
+                assert len(views) == 2
+            if len(views) != previous:
+                if len(views) == 1:
+                    assert first_results is not None and row['race_clock']['updates'] == first_results + 1
+                transitions.append((row['tick'], len(views), row['race_clock']['finish']))
+                previous = len(views)
+    print('Canada split finish', transitions, row['tick'], [r['laps'] for r in row['racers'][:2]])
+    assert [v for _, v, _ in transitions] == [2, 1]
+    assert transitions[1][2] >= 120
+    assert all(r['laps'] == 3 for r in row['racers'][:2])
+    assert row['results']['page'] == 1
+
+
 def main():
     short = subprocess.run([BINARY, '--until-results', '--ticks', '2'], capture_output=True)
     assert short.returncode == 1 and b'Race results not reached' in short.stderr
     for flag in ('--ghost-in', '--race-ghost'):
-        for option in ('--auto-drive', '--until-results'):
+        for option in ('--auto-drive', '--auto-drive-both', '--until-results'):
             conflict = subprocess.run([BINARY, option, flag, 'unused'], capture_output=True)
             assert conflict.returncode == 2 and b'menu' in conflict.stderr
+    with tempfile.TemporaryDirectory(dir=os.environ['RACING_BUILD_SCRATCH']) as folder:
+        split_finish(Path(folder))
     for index in range(len(TRACKS)+1):
         with tempfile.TemporaryDirectory(dir=os.environ['RACING_BUILD_SCRATCH']) as folder:
             race(Path(folder), max(0, index-1), championship=index == 0)

@@ -393,7 +393,8 @@ bool Engine::tick() {
     if (waiting && !wait_for_peers()) return false;
     if (!waiting && ctx_.world.timing.active && !process_pause()) return false;
     if (!waiting && ctx_.world.timing.active) poll_race_music(ctx_.platform.last_frame_time_ms - previous);
-    if (!waiting && ctx_.world.timing.active && ctx_.world.advance_clock(ctx_.platform)) {
+    if (!waiting && ctx_.world.timing.active &&
+        ctx_.world.advance_clock(ctx_.platform, ctx_.primary_surface.palette)) {
         if (ctx_.menu.session.stage == 4 && ctx_.services.network &&
             (ctx_.world.settings.multiplayer_mode == 3 || ctx_.world.settings.multiplayer_mode == 4))
             ctx_.world.exchange_race(ctx_.menu.session, *ctx_.services.network);

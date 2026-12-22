@@ -1315,8 +1315,28 @@ the Windows image with supplied performance counters and fallback ticks.
 It compares 972 active-time results and 1,350 race timer results, including
 all updated counters, pause origins, the delta cap and millisecond wrap.
 These checks assume the normal 53-bit game precision and a stable tick
-during a call. The timing replay checks another 88 samples through the
-countdown and lap dispatcher. Offline races use network state 2.
+during a call. Offline races use network state 2.
+
+The [timing replay](../port/tests/replay_timing.py) compares 1,320 samples
+from 60 races and seven empty resets. It covers all seven saved record
+indices, one through eight racers, the four game modes, pause, natural
+starts and skips. [Reset](../port/core/src/race/timing.cpp) clears each
+snapshot, best and three splits, preserving elapsed time and lap start.
+With no racers only the origin changes. The [clock adapter](../port/game_time.py)
+compiles the eligibility loop from [race.c](../decomp/src/race.c) and the
+[countdown](../decomp/src/race_countdown.c) with native field bindings.
+A natural start samples the timer again and resets lap data. A skip
+backdates the origin without clearing the lap data.
+
+The split finish requests a display rebuild once when both drivers have
+finished and the timer reaches 120. The replay counts Windows resolution
+calls and checks the Linux request and palette restore. Countdown remains
+partial because the Windows display call is intercepted. Linux rebuilds
+the raster tables at the next render and the comparison does not cover
+device errors or pixels during the transition. The [full race replay](../port/tests/replay_full_races.py)
+drives both local Canada cars through three laps. It checks that the first
+results frame still has two viewports and the next clock update merges
+them. The run kept one viewport from tick 11,000 through tick 15,999.
 
 The [clock adapter](../port/game_time.py) also compiles the whole-tick
 loop from Game_StateDispatcher. The [clock replay](../port/tests/replay_game_time.py)

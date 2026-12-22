@@ -3,11 +3,6 @@
 #include <rd/core/hal/game_time.h>
 
 namespace rd {
-namespace {
-// VC4.2 truncates to a signed 64-bit integer, then keeps the low word.
-i32 truncate(f64 value) { return i32(u32(i64(value))); }
-} // namespace
-
 f64 RaceTiming::sample(PlatformState& p, i32 mode) {
     RdRaceClock clock{p.timer_frame_delta_accumulator, seconds, p.timer_frame_rate_estimate,
                       rate_sum, samples, origin_ms};
@@ -23,6 +18,7 @@ f64 RaceTiming::sample(PlatformState& p, i32 mode) {
 
 void RaceWorldState::reset_racer_timing(u32 now) {
     timing.origin_ms = now;
+    if (racers.empty()) return;
     timing.track_best = settings.track_records.at(track.index)[1].times[0];
     for (auto& r : racers) {
         r.race_time_snapshot = 0;
@@ -40,40 +36,46 @@ void RaceWorldState::begin_countdown(PlatformState& p) {
     timing.active = true;
 }
 
-bool RaceWorldState::advance_clock(PlatformState& p) {
+bool RaceWorldState::advance_clock(PlatformState& p, hal::Palette256& palette) {
     const auto delta = timing.sample(p, settings.multiplayer_mode);
     const bool network = settings.multiplayer_mode == 3 || settings.multiplayer_mode == 4;
     if ((p.race_paused && !network) || delta < 1.) return false;
     timing.delta = delta;
     timing.elapsed += delta;
-    if (timing.countdown > -1.) {
-        const auto now = p.last_frame_time_ms;
-        timing.countdown = i32(now - timing.origin_ms) * 0.036;
-        if (timing.countdown >= 200. || timing.skip == 1) {
-            if (timing.countdown < 200.) {
-                timing.origin_ms = u32(truncate(i32(now) - 5555.555555555556));
-            } else {
-                timing.sample(p, settings.multiplayer_mode);
-                reset_racer_timing(now);
-            }
-            timing.countdown = -1.;
-            timing.skip = 2;
-            racers.at(0).start_signal = 10;
-        }
+    std::array<RdLapClock, 8> rows;
+    if (racers.size() > rows.size()) return false;
+    for (std::size_t i = 0; i < racers.size(); ++i) {
+        auto& r = racers[i];
+        rows[i] = {r.completed_laps, r.has_quit_or_finished, r.lap_start,
+                   &r.race_time_snapshot, &r.lap_elapsed};
     }
-    ++timing.updates;
-    for (auto& r : racers) {
-        if (r.has_quit_or_finished || (settings.game_mode != 3 && r.completed_laps >= 3)) continue;
-        r.race_time_snapshot = timing.seconds;
-        r.lap_elapsed = timing.seconds - r.lap_start;
+    RdCountdown state{timing.countdown, timing.finish, delta, timing.origin_ms, timing.updates,
+                      timing.skip, timing.trial_ticks, timing.trial_limit, timing.merged_view,
+                      racers.empty() ? 0 : racers.front().start_signal};
+    struct Restart {
+        RaceWorldState& world;
+        PlatformState& platform;
+    } context{*this, p};
+    auto restart = [](void* data) {
+        auto& [world, platform] = *static_cast<Restart*>(data);
+        world.timing.sample(platform, world.settings.multiplayer_mode);
+        world.reset_racer_timing(platform.last_frame_time_ms);
+        return world.timing.seconds;
+    };
+    rd_countdown(&state, p.last_frame_time_ms, settings.game_splitscreen, settings.game_mode,
+                 int(racers.size()), rows.data(), timing.seconds, restart, &context);
+    timing.countdown = state.countdown;
+    timing.origin_ms = state.origin;
+    timing.updates = state.updates;
+    timing.skip = state.skip;
+    timing.trial_ticks = state.trials;
+    timing.trial_limit = state.limit;
+    if (state.merged && !timing.merged_view) {
+        scene.weather.restore_resolution_palette(palette, settings.game_splitscreen);
+        raster.display_dirty = true;
     }
-    if (settings.game_splitscreen == 1 && racers.size() >= 2 && racers[0].has_quit_or_finished == 1 &&
-        racers[1].has_quit_or_finished == 1 && timing.finish >= 120.)
-        timing.merged_view = true;
-    if (timing.trial_ticks > 0) {
-        timing.trial_ticks = truncate(timing.trial_ticks + delta);
-        if (timing.trial_ticks > 20) timing.trial_limit = true;
-    }
+    timing.merged_view = state.merged;
+    if (!racers.empty()) racers.front().start_signal = state.signal;
     return true;
 }
 } // namespace rd

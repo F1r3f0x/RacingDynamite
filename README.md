@@ -59,8 +59,9 @@ The [menu replay](docs/portable_cpp_plan.md#headless-menu-navigation)
 checks navigation against the Windows page and route tables. Use repeated
 `--tap` options with `rd_headless` to script key presses.
 For [full headless races](docs/portable_cpp_plan.md#full-headless-races),
-`--auto-drive` gives the first car to the AI and `--until-results` stops on
-the first results frame.
+`--auto-drive` gives the first car to the AI. Use `--auto-drive-both` to
+include the second local car in split screen. `--until-results` stops
+on the first results frame.
 Use `--settings-in` and `--settings-out` to [load and export menu settings](docs/portable_cpp_plan.md#menu-settings)
 in the original version 30 format. Export requires a new file.
 The [offline race startup replay](docs/portable_cpp_plan.md#offline-race-startup)

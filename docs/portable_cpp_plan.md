@@ -388,11 +388,13 @@ Final visibility and overlapping effects need a live frame comparison.
 The [full race replay](../port/tests/replay_full_races.py) starts
 `rd_headless` at the menu for the Canada championship opener and each
 of the seven single races. `--auto-drive` assigns player one the normal
-AI controller after the roster loads. It leaves lap gates, collisions,
+AI controller after the roster loads. The split-screen Canada run uses
+`--auto-drive-both` to drive both local cars through three laps and check
+the transition from two viewports to one. These options leave lap gates, collisions,
 physics, standings and finish timing active. `--until-results` includes
 the first results frame in the trace, then stops. It returns an error if
 the run ends earlier. Its default limit is 25,000 ticks. Use `--ticks`
-to choose another limit. Neither option accepts a ghost playback input.
+to choose another limit. These options reject ghost playback inputs.
 
 The replay checks the selected mode, track, countdown, three lap changes,
 finish delay, rank, changing viewport hashes and a results screenshot.
@@ -737,8 +739,10 @@ python ../run-build-scratch.py -- sh -ec 'python port/configure_ninja.py --cxx c
 ```
 
 The [clock comparison](../port/tests/replay_timing.py) executes Windows
-timer, countdown, timing reset and lap updates at 53-bit precision for 88
-samples. It stubs the resolution change at split finish. The [camera
+timer, countdown, timing reset and lap updates at 53-bit precision for 1,327
+samples. It counts and stubs the resolution change at split finish.
+Linux restores the track palette and schedules a raster refresh on the
+same update. The [camera
 comparison](../port/tests/replay_camera.py) covers six extended-precision
 fixtures, including negative road indices and frozen pitch. The final
 distance update uses an extended intermediate and a binary64 rate.

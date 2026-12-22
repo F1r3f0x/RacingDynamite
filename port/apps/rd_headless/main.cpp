@@ -59,7 +59,7 @@ int main(int argc, char** argv) {
     rd::u64 max_ticks = 6;
     bool serve_once = false;
     bool explicit_ticks = false;
-    bool auto_drive = false, until_results = false;
+    bool auto_drive = false, drive_both = false, until_results = false;
     std::vector<rd::u8> taps;
     struct Hold {
         rd::u8 scan;
@@ -88,7 +88,8 @@ int main(int argc, char** argv) {
             frame_out = argv[++i];
         } else if (arg == "--no-music") {
             automatic_music = false;
-        } else if (arg == "--auto-drive") {
+        } else if (arg == "--auto-drive" || arg == "--auto-drive-both") {
+            drive_both = arg == "--auto-drive-both";
             auto_drive = true;
         } else if (arg == "--until-results") {
             until_results = true;
@@ -145,7 +146,7 @@ int main(int argc, char** argv) {
         } else if (arg == "--serve-once") {
             serve_once = true;
         } else {
-            std::cerr << "Usage: rd_headless --startup-trace DIR < inputs.json\n       rd_headless [--assets DIR] [--ticks N] [--auto-drive] [--until-results] [--tap SCAN]... [--hold SCAN BEGIN END]... [--trace-out FILE] [--frame-out TGA] "
+            std::cerr << "Usage: rd_headless --startup-trace DIR < inputs.json\n       rd_headless [--assets DIR] [--ticks N] [--auto-drive|--auto-drive-both] [--until-results] [--tap SCAN]... [--hold SCAN BEGIN END]... [--trace-out FILE] [--frame-out TGA] "
                          "[--ghost-in FILE | --race-ghost FILE] [--ghost-out FILE] [--render-ghost] [--intro] [--settings-in FILE] [--settings-out FILE] "
                          "[--cd-track N] [--no-music] [--wav-out FILE] [--host IPv4:PORT | --join IPv4:PORT] [--debug-socket SOCK] [--serve-once]\n";
             return 2;
@@ -295,8 +296,11 @@ int main(int argc, char** argv) {
             if (h.end == t) change(h.scan, false);
         if (!engine.tick()) break;
         // Use the normal computer driver from roster publication through grid setup.
-        if (auto_drive && ctx.game.race_load_stage == 1)
+        if (auto_drive && ctx.game.race_load_stage == 1) {
             ctx.world.players.at(0).controller_kind = 1;
+            if (drive_both && ctx.world.settings.game_splitscreen)
+                ctx.world.players.at(1).controller_kind = 1;
+        }
         if (trace_file.is_open()) {
             trace_file << ctx.to_trace_json(t, "Engine_Tick", clock.monotonic_ms()) << '\n';
         }

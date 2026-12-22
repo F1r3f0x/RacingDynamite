@@ -711,7 +711,7 @@ struct RaceWorldState {
     RaceTiming timing;
     void reset_racer_timing(u32 now);
     void begin_countdown(PlatformState& platform);
-    bool advance_clock(PlatformState& platform);
+    bool advance_clock(PlatformState& platform, hal::Palette256& palette);
     GroundQuery ground;
     RaceReplay replay;
     u32 animation_start = 0;

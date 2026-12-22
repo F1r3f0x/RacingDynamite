@@ -15,31 +15,60 @@ void check(bool ok) {
 void run(int scenario, bool dump) {
     RaceWorldState w;
     PlatformState p;
-    w.track.index = 0;
-    w.settings.game_mode = scenario == 3 ? 3 : 2;
-    w.settings.game_splitscreen = 1;
-    w.settings.track_records[0][1].times[0] = 73.25;
-    w.racers.resize(2);
-    auto& first = w.racers[0];
-    auto& second = w.racers[1];
-    second.completed_laps = 3;
-    second.lap_start = 0.5;
+    const int track = scenario < 4 ? 0 : (scenario - 4) / 9;
+    const int count = scenario < 4 ? 2 : (scenario - 4) % 9;
+    w.track.index = track;
+    w.settings.game_mode = scenario < 4 ? (scenario == 3 ? 3 : 2) : track % 4;
+    w.settings.game_splitscreen = count >= 2;
+    w.settings.track_records[track][1].times[0] = 73.25 + track;
+    w.racers.resize(count);
+    for (int i = 0; i < count; ++i) {
+        auto& r = w.racers[i];
+        r.completed_laps = scenario < 4 ? 3*i : (i+track)%5;
+        r.lap_start = i*0.5;
+        r.has_quit_or_finished = i < 2 ? 0 : i%3;
+        r.race_time_snapshot = 100+i;
+        r.lap_elapsed = 200+i;
+        r.lap_best = 300+i;
+        r.splits = {400.+i, 500.+i, 600.+i};
+    }
     p.last_frame_time_ms = 1000;
     w.begin_countdown(p);
     auto& t = w.timing;
-    check(t.track_best == 73.25);
+    if (!count) {
+        t.track_best = 17.5;
+        w.reset_racer_timing(1234);
+        check(t.track_best == 17.5);
+        if (dump) std::cout << t.track_best << ' ' << t.origin_ms << '\n';
+        return;
+    }
+    hal::Palette256 palette{};
+    w.scene.weather.clear_palette[42].r = 101;
+    auto& first = w.racers[0];
+    check(t.track_best == 73.25 + track);
     t.trial_ticks = 1;
+    const bool skip = scenario == 2 || (scenario >= 4 && track%2);
     for (int ms : {1000, 1016, 1027, 1028, 1060, 1100, 1320, 1350, 1390, 1500, 1800,
                    2200, 5000, 6500, 6555, 6556, 6588, 6620, 7000, 7200, 7250, 7300}) {
         p.last_frame_time_ms = ms;
         p.race_paused = (scenario == 1 && ms >= 1100 && ms < 1500);
-        if (scenario == 2 && ms == 1060) t.skip = 1;
+        if (ms == 1060) {
+            if (skip) t.skip = 1;
+            for (auto& r : w.racers) {
+                r.lap_best = 42;
+                r.splits = {1, 2, 3};
+            }
+        }
         if (ms == 7200) {
-            first.has_quit_or_finished = second.has_quit_or_finished = 1;
+            first.has_quit_or_finished = 1;
+            if (count >= 2) w.racers[1].has_quit_or_finished = 1;
             t.finish = 119.99;
         }
         if (ms == 7250) t.finish = 120;
-        bool updated = w.advance_clock(p);
+        palette[42].r = 0;
+        w.raster.display_dirty = false;
+        bool updated = w.advance_clock(p, palette);
+        check(palette[42].r == (w.raster.display_dirty ? 101 : 0));
         if (ms == 1027) check(!updated && !t.updates);
         if (ms == 1028) check(updated && t.updates == 1);
         if (ms == 1060 && scenario == 2) check(t.skip == 2 && t.countdown == -1);
@@ -50,14 +79,15 @@ void run(int scenario, bool dump) {
                       << t.rate_sum << ' ' << t.samples << ' ' << t.origin_ms << ' ' << t.seconds << ' '
                       << t.delta << ' ' << t.elapsed << ' ' << t.countdown << ' ' << t.skip << ' '
                       << first.start_signal << ' ' << t.updates << ' ' << t.trial_ticks << ' '
-                      << t.trial_limit << ' ' << t.merged_view;
+                      << t.trial_limit << ' ' << t.merged_view << ' ' << w.raster.display_dirty << ' ' << t.track_best;
             for (auto& r : w.racers)
-                std::cout << ' ' << r.race_time_snapshot << ' ' << r.lap_elapsed;
+                std::cout << ' ' << r.race_time_snapshot << ' ' << r.lap_elapsed << ' ' << r.lap_best
+                          << ' ' << r.splits[0] << ' ' << r.splits[1] << ' ' << r.splits[2] << ' ' << r.lap_start;
             std::cout << '\n';
         }
     }
-    check(t.trial_limit && t.merged_view && t.countdown == -1 && first.start_signal == 10);
-    check((second.lap_elapsed != 0) == (scenario == 3));
+    check(t.trial_limit && t.merged_view == (count >= 2) && t.countdown == -1 && first.start_signal == 10);
+    check(first.lap_best == (skip ? 42 : 0));
 }
 void check_messages() {
     RaceWorldState w;
@@ -361,6 +391,6 @@ int main(int argc, char** argv) {
     w.racers[0].lap_gate = 1;
     w.update_standings();
     check(w.racers[0].current_standing_rank == 1);
-    for (int i = 0; i < 4; ++i)
+    for (int i = 0; i < 4 + 7*9; ++i)
         run(i, argc == 2 && std::string_view(argv[1]) == "--dump");
 }
