@@ -54,12 +54,12 @@ REVIEWS = {
     'Game_ProcessNetworkHostEvents': ('verified', 'port/race_packets.py', 'packets lobby'),
     'Game_ProcessCDPrompt': ('missing', 'engine.cpp', ''),
     'Menu_InitBackground': ('partial', 'port/menu_panels.py', 'menu_panels'),
-    'Menu_ClearBackgroundNodes': ('partial', 'port/menu_panels.py', 'menu_panels'),
-    'Menu_FreeBackgroundNodes': ('partial', 'port/menu_panels.py', 'menu_panels'),
-    'Menu_AddBackgroundNode': ('partial', 'port/menu_panels.py', 'menu_panels'),
+    'Menu_ClearBackgroundNodes': ('verified', 'port/menu_panels.py', 'menu_panels loading'),
+    'Menu_FreeBackgroundNodes': ('verified', 'port/menu_panels.py', 'menu_panels loading'),
+    'Menu_AddBackgroundNode': ('verified', 'port/menu_panels.py', 'menu_panels loading'),
     'Menu_DrawBackgroundNode': ('verified', 'port/menu_panels.py', 'menu_panels'),
-    'Menu_FillSpan': ('partial', 'port/menu_panels.py', 'menu_panels'),
-    'Menu_DrawGlyph': ('partial', 'port/menu_panels.py', 'menu_panels'),
+    'Menu_FillSpan': ('verified', 'port/menu_panels.py', 'menu_panels loading'),
+    'Menu_DrawGlyph': ('verified', 'port/menu_panels.py', 'menu_panels loading'),
     'Menu_FreeBackground': ('partial', 'gfx/menu_panel.cpp', 'menu_panels'),
     'Menu_ClearItemGroups': ('partial', 'race/scene.cpp', 'textures'),
     'Menu_ClearItemGroupsAlt': ('partial', 'race/scene.cpp', 'textures'),
@@ -676,7 +676,7 @@ REVIEWS = {
     'Race_FindVehiclePairContacts': ('verified', 'race/collisions.cpp', 'pairs'),
     'Race_FindSegmentQuadContacts': ('verified', 'race/collisions.cpp', 'pairs walls'),
     'Race_ApplySceneCollisionResponse': ('verified', 'race/collisions.cpp', 'pairs walls'),
-    'Race_DrawLoadingScreen': ('partial', 'race/loading.cpp', 'loading'),
+    'Race_DrawLoadingScreen': ('verified', 'port/shade_c.py', 'loading menu_panels'),
     'Race_DrawLoadingProgress': ('verified', 'port/shade_c.py', 'loading shade'),
     'Race_InitTrackSegments': ('partial', 'race/road.cpp', 'road'),
     'Race_BuildRoadSequence': ('partial', 'race/road.cpp', 'road'),
@@ -840,6 +840,7 @@ def inventory():
     from port.menu_records import FUNCTIONS as records
     from port.menu_widgets import FUNCTIONS as widgets
     from port.menu_cdp import FUNCTIONS as cdp
+    from port.shade_c import FUNCTIONS as shade_c
     from port.menu_panels import FUNCTIONS as menu_panels
     from port.menu_transition import FUNCTIONS as transitions
     from port.game_time import FUNCTIONS as clocks
@@ -858,7 +859,7 @@ def inventory():
                                'Race_UpdateVehiclePhysics', 'Race_ResolveVehicleContacts',
                                'Race_RenderViewportFrame', 'Race_ConfigureScreenResolution', 'Race_UpdateChaseCamera', 'Race_ResetState'},
                               session, ready, packets, roster, remote_motion, matrices, reset, script, widgets, fonts, records, resources, cd_transport, lightmap, keyboard, banks, clocks, transitions,
-                              menu_panels, cdp, ghost_capture, obstacle_math, weather_c, pause_c, transmission, turbo, voices, sound_requests)
+                              menu_panels, shade_c, cdp, ghost_capture, obstacle_math, weather_c, pause_c, transmission, turbo, voices, sound_requests)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)
     if sorted(C_OWNERS) != sorted(cmake_owners):

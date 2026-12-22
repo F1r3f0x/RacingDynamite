@@ -1,15 +1,19 @@
 """Compare joined menu panel layers with the original Windows renderer."""
 from itertools import product
+import os
+from pathlib import Path
 import subprocess
+import tempfile
 import sys
 
 from unicorn import UC_HOOK_CODE
-from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_ESP
+from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_EIP, UC_X86_REG_ESP
 from replay_driving import ROOT, BINARY
 
 sys.path.insert(0, str(ROOT / 'tests'))
 from menu_node.contract import BACKGROUND, BUFFER, HEAD, MAP, PAGE, SRC, DST, NodeOracle, execute, words
 
+from menu_node.contract import FILL, GLYPH, LOWER, UPPER, SPAN
 from table_init.contract import STACK, STOP, read_word
 
 ADD, CLEAR, TAIL = 0x401140, 0x4010f0, 0x4bcd4c
@@ -49,10 +53,52 @@ def render(oracle, tiles, remap, pitch, height, seed, case):
     for panel in case:
         call(ADD, *panel)
     assert len(live) == len(case)
+    assert read_word(vm, HEAD) == (live[0] if live else 0)
+    assert read_word(vm, TAIL) == (live[-1] + 20 if live else HEAD)
+    for addr, nxt, (x, y, width, offset, flags) in zip(live, live[1:] + [0], case):
+        assert vm.mem_read(addr, 24) == words(x, x+width, y, offset, flags, nxt)
     call(BACKGROUND, DST, pitch)
     call(CLEAR)
     assert not live and read_word(vm, HEAD) == 0 and read_word(vm, TAIL) == HEAD
     return vm.mem_read(DST, pitch * height)
+
+
+def panel_calls(oracle, remap, cases):
+    inputs = ''.join(f'0 {len(case)} 0 0 0\n' + ''.join(' '.join(map(str, p)) + '\n' for p in case)
+                     for case in cases)
+    runs = [(1, mode, count, color, 0) for mode, count, color in
+            product((0, 1, 2), (-1, 0, 1, 2, 3, 4, 15, 320), (0, 193, 195, 196, 213, 214, 253, 192, 194, 255))]
+    runs += [(2, *args) for args in product((0, 1, 2), (0, 1, 2), (1, 16, 32, 53), (-64, 0, 17, 64))]
+    inputs += ''.join(' '.join(map(str, row)) + '\n' for row in runs)
+    with tempfile.TemporaryDirectory(dir=os.environ['RACING_BUILD_SCRATCH']) as tmp:
+        binary = Path(tmp) / 'panel_calls'
+        subprocess.run([sys.executable, ROOT/'port/menu_panels.py', ROOT/'decomp/src/menu.c',
+                        Path(tmp)/'menu_panels.c'], check=True)
+        subprocess.run(['clang', '-std=c11', '-fsanitize=address,undefined', '-fno-sanitize-recover=all',
+                        '-I', tmp, '-I', ROOT/'port/core/include', Path(__file__).with_name('panel_calls.c'),
+                        '-o', binary], check=True)
+        output = subprocess.check_output([binary], input=inputs.encode())
+    vm = oracle.mapped((), None)
+    vm.mem_map(PAGE, 0x12000)
+    vm.mem_write(MAP, bytes(remap))
+    vm.mem_write(SRC, bytes(range(256))*4)
+    assert len(output) == 4096 * len(runs)
+    for i, row in enumerate(runs):
+        kind, a, b, c, d = row
+        vm.mem_write(DST, b'\x5a'*4096)
+        if kind == 1:
+            vm.mem_write(SPAN, words(a))
+            addr, args = FILL, (DST+2048, b, c)
+        else:
+            vm.mem_write(UPPER, words(a))
+            vm.mem_write(LOWER, words(b))
+            addr, args = GLYPH, (SRC, c, 19, DST+2048, d)
+        vm.mem_write(STACK, words(STOP, *args))
+        vm.reg_write(UC_X86_REG_ESP, STACK)
+        vm.emu_start(addr, STOP, count=100000)
+        assert vm.reg_read(UC_X86_REG_EIP) == STOP
+        assert vm.mem_read(DST, 4096) == output[i*4096:(i+1)*4096], row
+    print(f'Matched {len(runs)} Windows panel fills and tiles. Checked {len(cases)} node lists.')
 
 
 def main():
@@ -79,6 +125,7 @@ def main():
         for case in cases[-9:]:
             runs.append((pitch, height, 77, case))
         runs.append((pitch, height, 127, [(pitch - 28, 2, 10, 0, 0), (pitch - 29, 3, 12, 0, 1)]))
+    panel_calls(oracle, remap, [case for _, _, _, case in runs])
     inputs = ''.join(f'{pitch} {height} {seed} {len(case)}\n' +
                      ''.join(' '.join(map(str, p)) + '\n' for p in case)
                      for pitch, height, seed, case in runs)

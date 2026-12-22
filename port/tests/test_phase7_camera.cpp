@@ -1452,6 +1452,8 @@ int main(int argc, char** argv) {
             bool set_mode(u32, u32) override { return true; }
             void present(const hal::FrameView& view) override {
                 check(view.width == 320 && view.height == 200 && view.pixels.size() == 64000);
+                check(view.palette && view.pitch_bytes == 320);
+                std::cout.write(reinterpret_cast<const char*>(view.palette->data()), 768);
                 std::cout.write(reinterpret_cast<const char*>(view.pixels.data()), view.pixels.size());
             }
         } video;

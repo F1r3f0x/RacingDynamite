@@ -3,7 +3,7 @@ from pathlib import Path
 import sys
 
 FUNCTIONS = ('Menu_FreeBackgroundNodes', 'Menu_ClearBackgroundNodes',
-             'Menu_FillSpan', 'Menu_DrawBackgroundNode', 'Menu_DrawBackground')
+             'Menu_AddBackgroundNode', 'Menu_DrawGlyph', 'Menu_FillSpan', 'Menu_DrawBackgroundNode', 'Menu_DrawBackground')
 
 
 def generate(source):

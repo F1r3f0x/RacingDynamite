@@ -4,8 +4,11 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-extern const char g_raceLocalizedTrackNames[6][7][15];
-extern const char g_raceLocalizedLoadingLabels[6][30];
+// Both writable surfaces hold 320x200 indices. Return the progress label width.
+int32_t rd_loading_layer(uint8_t *frame, uint8_t *layer, const uint8_t *shade, const uint8_t *tiles,
+                         int32_t language, int32_t track, void *context,
+                         int32_t (*measure)(void *, const char *, int32_t),
+                         int32_t (*draw)(void *, const char *, int32_t, int32_t, int32_t));
 void Race_DrawLoadingProgress(int32_t progress, int32_t text_width, int32_t width,
                               const uint8_t *picture, const uint8_t *layer,
                               uint8_t *frame, const uint8_t *shade);

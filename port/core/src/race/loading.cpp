@@ -3,7 +3,6 @@
 #include <rd/core/engine.hpp>
 #include <rd/core/formats/images.hpp>
 #include <rd/core/formats/palette_lut.hpp>
-#include <rd/core/gfx/menu_panel.hpp>
 
 namespace rd {
 bool Engine::prepare_loading(RaceWorldState& world, const std::string& base) {
@@ -50,32 +49,22 @@ bool Engine::prepare_loading(RaceWorldState& world, const std::string& base) {
     std::ranges::copy(picture.pixels, frame.begin());
     if (!draw_screen_corners(shade)) return false;
     auto& layer = g.panel_layer;
-    std::ranges::fill(layer, 0);
     auto& renderer = ctx_.renderer_2d;
     if (!renderer.configure(layer.data(), 320, 320, 200, 8) || !renderer.set_clip(0, 0, 320, 200))
         return false;
     renderer.set_render_lookup(g.lookup.data());
     const auto language = std::min(5u, world.settings.language_id);
-    const auto title = g_raceLocalizedTrackNames[language][world.track.index];
-    const auto label = g_raceLocalizedLoadingLabels[language];
-    int width = ctx_.fonts.get_text_width(title, ctx_.fonts.system_fonts[1]);
-    loading.label_width = ctx_.fonts.get_text_width(label, ctx_.fonts.system_fonts[1]);
-    // The 100% split must fit inside the 320-pixel source.
-    if (loading.label_width <= 0 || loading.label_width > 159) return false;
-    const gfx::MenuPanel heading{106, 0, width, 18, false};
-    if (!gfx::draw_menu_panels(layer, 320, g.panel_tiles, {&heading, 1}) ||
-        ctx_.fonts.draw_text(ctx_.sprites, renderer, title, ctx_.fonts.system_fonts[1], 119, 30) != 1)
-        return false;
-    Race_ShadeBlit(layer.data(), 0, 0, 320, 200, frame.data(), 0, 0, shade.data(), 320, 320);
-    std::ranges::fill(layer, 0);
-    for (int offset : {45, 95}) {
-        const gfx::MenuPanel rows[] = {{106, 0, loading.label_width, offset, offset == 45},
-                                       {106, 1, width, offset, offset == 45}};
-        if (!gfx::draw_menu_panels(layer, 320, g.panel_tiles, rows)) return false;
-    }
-    if (ctx_.fonts.draw_text(ctx_.sprites, renderer, label, ctx_.fonts.system_fonts[3], 119, 57) != 1 ||
-        ctx_.fonts.draw_text(ctx_.sprites, renderer, label, ctx_.fonts.system_fonts[1], 119, 107) != 1)
-        return false;
+    auto measure = [](void* context, const char* text, i32 slot) -> i32 {
+        auto& fonts = static_cast<EngineContext*>(context)->fonts;
+        return fonts.get_text_width(text, fonts.system_fonts[slot]);
+    };
+    auto draw = [](void* context, const char* text, i32 slot, i32 x, i32 y) -> i32 {
+        auto& ctx = *static_cast<EngineContext*>(context);
+        return ctx.fonts.draw_text(ctx.sprites, ctx.renderer_2d, text, ctx.fonts.system_fonts[slot], x, y) == 1;
+    };
+    loading.label_width = rd_loading_layer(frame.data(), layer.data(), shade.data(), g.panel_tiles.data(),
+                                           language, world.track.index, &ctx_, measure, draw);
+    if (!loading.label_width) return false;
     Race_ShadeBlit(system.pixels.data() + 0xc1e7 - 0x34e, 0, 0, 61, 58, frame.data(), 44, 1,
                    shade.data(), 256, 320);
     ctx_.world.load_error.clear();

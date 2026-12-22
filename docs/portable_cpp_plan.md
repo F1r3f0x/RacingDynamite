@@ -556,16 +556,14 @@ the loading screen.
 python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_loading.py
 ```
 
-The test supplies the live initial screen, measured label width and label
-layer to the original Windows progress routine and its two shade blits.
-It compares 756 full indexed frames across all 42 track and language pairs.
-Linux builds the C restoration loop, split calculation, shade calls and
-localized strings from race.c. The host supplies the measured label width,
-native buffer addresses and presentation. The test derives each width
-from the font file and checks the initial restored region, corner tiles
-and the portion of the emblem outside the restored region.
-This covers progress updates. The initial screen composition and display
-durations still need an independent Windows comparison.
+The replay builds the initial screen in Windows from the retail assets
+and continues through all 18 progress updates. It compares the complete
+label layer, both initial presentations and all subsequent pixels and
+palettes for every track and language combination, totaling 840 frames.
+Linux compiles the original C title and strip composition, restoration
+loop, split calculation and shade calls. The host supplies native surfaces,
+font callbacks, corner and cursor drawing and presentation. Stage durations
+still need a separate comparison.
 
 #### Road construction
 

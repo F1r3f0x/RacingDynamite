@@ -502,8 +502,7 @@ Compare the visible list and query order over a full live race next.
 
 [Race_ShadeBlit](../port/shade_c.py) uses the C loop from race.c on Linux.
 It widens the two row addresses and sign-extends the original 32-bit
-offsets for native pointers. This adapted body is excluded from the
-direct C column. The verified scope is valid indexed surface rectangles
+offsets for native pointers. The direct C column includes this adapted body. The verified scope is valid indexed surface rectangles
 inside allocated memory, including the in-place traversal order. The
 [shade replay](../port/tests/replay_shade.py) compares the entire backing
 store after 26 Windows calls, covering all 65,536 color pairs, empty
@@ -512,14 +511,21 @@ zero strides. The loading replay covers both calls from the original
 progress routine. Faults and addresses wrapping outside the allocated
 surface are outside the native interface.
 
-[Race_DrawLoadingProgress](../port/shade_c.py) takes native buffers and
-the label width measured while preparing the two strips. The host presents
-the result. The [loading replay](../port/tests/replay_loading.py) verifies
-the initial restored rectangle and two presentations at zero progress,
-then compares all 18 subsequent full frames with Windows for every track
-and language. Verification covers the 320 by 200 game loading sequence.
-The initial title, full first frame and time spent at each step are still
-open under Race_DrawLoadingScreen and the stage loaders.
+[Race_DrawLoadingScreen and Race_DrawLoadingProgress](../port/shade_c.py)
+share the original localized strings, title blending, label placement,
+restoration loop and progress split. Linux supplies font callbacks, a
+64,000-byte layer, the picture, corner sprites, cursor and video output.
+Windows clears a larger scratch allocation. The visible region is 320×200.
+
+The [loading replay](../port/tests/replay_loading.py) runs the Windows screen
+routine, including its font, sprite, panel and palette calls, and continues
+from that state through all 18 subsequent updates. The harness supplies
+retail assets and sprite handles, replaces CRT services and captures the
+palette and presentation calls. It compares the two initial presentations
+and every subsequent frame and palette, 840 in total across the seven tracks
+and six languages. It also compares the complete two-strip layer. Verification
+covers the visible loading sequence. It excludes time spent in each stage,
+file failures and the first live race frame.
 
 [Lisa_FindNearestRGB24](../decomp/src/lisa3d.c) is verified for the RGB cube
 built by its only game caller, Lisa_LoadOrCreateShadingTable. The
@@ -825,8 +831,14 @@ comparison runs the add, draw and clear routines with only CRT allocation
 replaced. Its surfaces cover 320×100, 320×200, 640×480 and 800×600. Windows
 uses flat addresses for borders crossing scanlines. Linux preserves these
 writes inside the supplied buffer and discards writes beyond either end.
-The comparison covers the visible result. It does not compare allocation
-failures, individual free operations or independently invoked glyph routines.
+The [panel replay](../port/tests/replay_menu_panels.py) checks 202 lists
+including node fields, links, reverse release order and the empty tail
+after clearing. The [native fixture](../port/tests/panel_calls.c) includes
+the generated C unit and checks each release under sanitizers. Another 384
+calls compare spans and 19-row glyphs with Windows. They include both
+remap regions, transparent bytes, nonpositive counts, overlapping rows
+and signed pitches. Allocation failure, invalid source tiles and writes
+outside the native buffer are outside this scope.
 The moving backdrop comes from the separate PSQ and PFM player. Keep the
 language page black while testing the first frame after language selection.
 

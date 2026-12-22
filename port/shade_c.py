@@ -2,7 +2,59 @@
 from pathlib import Path
 import sys
 
-FUNCTIONS = ('Race_ShadeBlit', 'Race_DrawLoadingProgress')
+FUNCTIONS = ('Race_ShadeBlit', 'Race_DrawLoadingProgress', 'Race_DrawLoadingScreen')
+
+
+def loading_layer(lines):
+    # The host has drawn the four corners. The C compositor owns the title
+    # pass and both progress strips, using the same panel code as the menu.
+    start = lines.index('void Race_DrawLoadingScreen(void)')
+    first = lines.index('    sprintf(text, g_logStringFormat, g_raceLocalizedTrackNames[g_gameLanguageId][g_CurrentTrackIndex]);', start)
+    last = lines.index('    g_spriteRenderLookup = g_pShadeTable;', first)
+    code = '\n'.join(lines[first:last])
+    # Both formats are "%s" and the font callbacks consume immutable labels.
+    for label in ('g_raceLocalizedTrackNames[g_gameLanguageId][g_CurrentTrackIndex]',
+                  'g_raceLocalizedLoadingLabels[g_gameLanguageId]'):
+        code = code.replace(f'sprintf(text, g_logStringFormat, {label});', f'text = {label};')
+    code = code.replace('    Gfx_ConfigureDispatch(g_pGameSurfaceBuffer, 320, 320, 480, 8);', '')
+    code = code.replace('    g_spriteRenderLookup = g_pGameColorLookup;', '')
+    code = code.replace('g_FontId_Medium', '1').replace('g_SystemFonts[3]', '3')
+    code = code.replace('Font_GetTextWidth(', 'measure(context, ')
+    code = code.replace('    Menu_ClearBackgroundNodes();', '    count = 0;')
+    code = code.replace('    Menu_DrawBackground(g_pGameSurfaceBuffer, 320);',
+                        '    if (!rd_draw_panels(g_pGameSurfaceBuffer, 64000, 320, tiles, panels, count)) return 0;')
+    output = []
+    count = 0
+    for line in code.splitlines():
+        if line.startswith('    Menu_AddBackgroundNode('):
+            count += 1
+            if count > 2:
+                raise ValueError('Loading panel array too small')
+            line = '    panels[count++] = (RdMenuPanel){' + line.split('(', 1)[1][:-2] + '};'
+        elif line == '    count = 0;':
+            count = 0
+        elif line.startswith('    Font_DrawText('):
+            line = '    if (!draw(context, ' + line.split('(', 1)[1][:-1] + ') return 0;'
+        output.append(line)
+        if line.startswith('    loading_width ='):
+            output.append('    if (loading_width <= 0 || loading_width > 159) return 0;')
+    assert code.count('Menu_AddBackgroundNode(') == 5 and code.count('Font_DrawText(') == 3
+    return """
+int32_t rd_loading_layer(uint8_t *frame, uint8_t *g_pGameSurfaceBuffer, const uint8_t *g_pShadeTable,
+                         const uint8_t *tiles, int32_t g_gameLanguageId, int32_t g_CurrentTrackIndex,
+                         void *context, int32_t (*measure)(void *, const char *, int32_t),
+                         int32_t (*draw)(void *, const char *, int32_t, int32_t, int32_t)) {
+    enum { g_gameWidth = 320, g_gameHeight = 200 };
+    int32_t index, pixels, track_width, loading_width;
+    const char *text;
+    RdMenuPanel panels[2];
+    size_t count;
+    if ((uint32_t)g_gameLanguageId >= 6 || (uint32_t)g_CurrentTrackIndex >= 7) return 0;
+    memset(g_pGameSurfaceBuffer, 0, 64000);
+""" + '\n'.join(output) + """
+    return loading_width;
+}
+"""
 
 
 def generate(source):
@@ -41,10 +93,13 @@ def generate(source):
         code = code.replace(declaration, '')
     code = code.replace('__int64', 'long long')
     return f"""#include "shade_c.h"
+#include <rd/core/gfx/menu_panels.h>
+#include <string.h>
 #line {first + 1} "decomp/src/race.c"
 {body}
-const {table}
-const {names}
+static const {table}
+static const {names}
+{loading_layer(lines)}
 static {factor}
 #line {progress + 1} "decomp/src/race.c"
 void Race_DrawLoadingProgress(int32_t progress, int32_t text_width, int32_t g_gameWidth,
