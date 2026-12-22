@@ -260,6 +260,12 @@ void MenuState::poll_controls(input::InputState& input, hal::INetworkTransport* 
             sound_events.emplace_back(2, 65000);
             continue;
         }
+        if (active_page == lobby && back && network && network->active()) {
+            network->close_session();
+            session = {};
+            reset_navigation();
+            return;
+        }
         if (active_page == lobby && (!enter || session.mode != 3 || session.peers <= 0)) continue;
         previous_selection = selected_item;
         if (active_page != language) {

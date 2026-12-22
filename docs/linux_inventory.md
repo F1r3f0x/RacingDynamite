@@ -17,8 +17,8 @@ subsystem and may cover only a subset of each routine.
 The initial review found 583 partial correspondences, 211 missing equivalents
 and nine unverified mappings. These counts include stubs and platform-specific
 helpers. They cannot estimate playability or the percentage of work left.
-The inventory now fails on a missing review. Network routines share a single
-missing transport entry until they have individual implementations.
+The inventory now fails on a missing review. Unmapped network routines point to the
+Linux transport for review.
 
 At startup the Linux engine probes the disc and initializes the menu directly.
 Windows also has a CD prompt state. Compare missing media, replacement media,
@@ -434,7 +434,7 @@ below separate from whole-function credit.
 | 7 | Race messages | Partial | race/hud.cpp | notifications compares 453 insertion results and text draws over 246 Windows frames. Compare actual glyph pixels, overlapping messages and network events in live races. |
 | 7 | Alternate views and telemetry | Partial | race/camera.cpp | views and flyby cover view selection and leaders. Establish when Windows calls the separate mirror and intro-camera routines. Debug coordinate and telemetry overlays are absent. |
 | 7 | Time trial recording | Partial | race/replay.cpp | Capture verified. A 134-sample live run survives a complete GST round trip. Compare a finished run, automatic save and next opponent with Windows. |
-| 7 | Network play | Missing | NullNetworkTransport | Implement host, join, race, disconnect and compare two clients |
+| 7 | Network play | Partial | backends/headless/tcp_transport.cpp | Compare sustained cross-machine driving and disconnect handling |
 | 8 | F12 screenshots | Partial | port/apps/racing_dynamite/main.cpp | screenshot and sdl --display-keys compare all bytes at three resolutions with the Windows writer. Linux saves in the profile directory and skips occupied names. |
 | 8 | Native profile and ghost restart | Partial | apps/racing_dynamite/main.cpp | profile checks edited name, seeded tier, original ghost and Windows file bytes after seeded finishes. It checks that tied and slower runs leave timestamps unchanged. profile_reset checks seven deletions, repeat reset, an unrelated file and restart. Earn records and ghosts through live driving |
 | 8 | Native window, input and audio | Partial | backends/sdl3 | presentation and sdl_pause check software SDL against F12 at 12 sizes for a ghost trial and a Spanish championship. Compare Windows source frames, accelerated presentation, controller handling and mixed output. See sdl, joystick, menu_joystick, music and sound. |
@@ -656,7 +656,7 @@ setup to the transport. The six graphics settings use separate value fields.
 The [menu replay](../port/tests/replay_menu.py) runs the Windows callback
 with a canceled setup dialog and compares the return to the preceding menu.
 The session replay checks the reset of all 23 preview slots, the host slot,
-selection and retry counters. Host and join routes use a test transport.
+selection and retry counters. Host and join routes run with both in-memory and TCP transports.
 
 ### Multiplayer lobby and race settings
 
@@ -711,11 +711,32 @@ simulation under the pause menu, host restart through both loading checks,
 and a client quit. Full driving parity still needs sustained comparisons
 of remote controls, prediction, contact response and vehicle transitions.
 
-Both applications still use NullNetworkTransport and cancel setup. The
-native setup dialog, external transport, lobby graphics, unexpected
-disconnects and cross-machine play remain open. Run `replay_session.py`,
-`replay_lobby.py`, `replay_ready.py` and `replay_packets.py` with
-rd_input_tests built.
+### Linux sessions
+
+The [TCP transport](../port/backends/headless/tcp_transport.cpp) supports
+direct IPv4 sessions. Pass `--host 127.0.0.1:31990` on one rd_headless
+process and `--join 127.0.0.1:31990` on the other for local play. The
+Network Game item opens the connection. Enter setup on the host first.
+The host chooses race settings and starts from the lobby with Enter.
+Escape cancels the lobby. No listener opens when starting the application.
+Use only trusted peers. The protocol has no authentication or encryption.
+
+The [roster adapter](../port/network_roster.py) uses the C enumeration
+callback and the stable slot merge from Network_PollPlayers. The
+[roster replay](../port/tests/replay_roster.py) compares 640 Windows
+polls including reordering, duplicate IDs and inactive slots. It checks
+seven simultaneous loopback clients, directed and any-peer receives,
+connection loss, cleanup and reopening. The paired engine test repeats
+the race exchange and restart over loopback. Run `replay_roster.py`,
+`replay_session.py`, `replay_lobby.py`, `replay_ready.py` and
+`replay_packets.py` with rd_input_tests built.
+
+Transport entries remain partial. Linux assigns IDs in connection order,
+carries names in lobby packets and frames each payload with RD, version 1
+and a big-endian two-byte length. A lost connection ends the session.
+Windows provider enumeration, capabilities, system codes, session browser,
+DirectPlay compatibility, lobby graphics and cross-machine validation
+remain open. The seven-client test exercises transport capacity only.
 
 Some Windows routines prefixed with Menu run during races. In particular,
 track placements register triangle groups and the race updates texture layers

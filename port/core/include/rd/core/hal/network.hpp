@@ -15,6 +15,10 @@ public:
     virtual void close_session() = 0;
     virtual Setup setup_session() = 0;
     virtual void poll_players() = 0;
+    virtual void service() {}
+    virtual void limit_peers(u32) {}
+    virtual void seal() {}
+    virtual bool disconnected() const noexcept { return false; }
     // Contiguous remote slots after polling. Slot numbers exclude the local player.
     virtual u32 peer_count() const noexcept { return 0; }
     virtual bool peer_active(u32 slot) const noexcept { return slot < peer_count(); }

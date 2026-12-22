@@ -1,4 +1,5 @@
 #pragma once
+#include "tcp_transport.hpp"
 #include <deque>
 #include <cstring>
 
@@ -71,7 +72,7 @@ void paired_lobby() {
     CHECK(a.session.stage == 2 && b.session.stage == 2 && b.pending_callback == 2);
 }
 
-void lobby_engines() {
+void lobby_engines(bool sockets = false) {
     using namespace rd;
     using namespace rd::headless;
     struct Side {
@@ -79,13 +80,19 @@ void lobby_engines() {
         HeadlessInputSource keys;
         PosixCaseInsensitiveVfs files{"build/port-assets/data"};
         LobbyEndpoint link;
+        TcpTransport tcp;
         EngineContext ctx;
         Engine engine{ctx};
-        void init() {
+        void exchange() {
+            ctx.services.network->service();
+            ctx.world.exchange_race(ctx.menu.session, *ctx.services.network);
+        }
+        void init(bool sockets) {
             ctx.services.clock = &clock;
             ctx.services.input = &keys;
             ctx.services.vfs = &files;
-            ctx.services.network = &link;
+            if (sockets) ctx.services.network = &tcp;
+            else ctx.services.network = &link;
             CHECK(engine.init());
         }
         void tick() {
@@ -104,7 +111,11 @@ void lobby_engines() {
     client->link.other = &host->link;
     client->link.mode = LobbyEndpoint::Setup::join;
     for (auto side : {host.get(), client.get()}) {
-        side->init();
+        if (sockets) {
+            if (side == host.get()) CHECK(side->tcp.configure(TcpTransport::Setup::host, "127.0.0.1:0"));
+            else CHECK(side->tcp.configure(TcpTransport::Setup::join, "127.0.0.1:" + std::to_string(host->tcp.port())));
+        }
+        side->init(sockets);
         for (u8 scan : {28, 208, 28, 208, 28}) side->tap(scan);
     }
     client->ctx.menu.values[17][0] = 2;
@@ -133,7 +144,10 @@ void lobby_engines() {
     for (int i = 0; i < 12; ++i) host->tick();
     wait(*host, 2);
     CHECK(std::ranges::any_of(host->ctx.primary_surface.pixels, [](auto p) { return p != 0; }));
-    for (int i = 0; i < 15 && host->link.queue.empty(); ++i) client->tick();
+    for (int i = 0; i < 15; ++i) {
+        client->tick();
+        if (client->ctx.game.in_race && client->ctx.menu.session.retry == 0) break;
+    }
     wait(*client, 2);
     host->tick();
     wait(*host, 3);
@@ -157,13 +171,13 @@ void lobby_engines() {
     const auto x = b.physics[0].pos_x + 5.;
     b.physics[0].pos_x = x;
     b.racers[0].start_signal = 10;
-    b.exchange_race(client->ctx.menu.session, client->link);
-    a.exchange_race(host->ctx.menu.session, host->link);
+    client->exchange();
+    host->exchange();
     CHECK(a.physics[1].pos_x == x && a.timing.skip == 1);
     CHECK(b.racers[0].start_signal == 0);
     a.physics[0].pos_z += 3.;
-    a.exchange_race(host->ctx.menu.session, host->link);
-    b.exchange_race(client->ctx.menu.session, client->link);
+    host->exchange();
+    client->exchange();
     CHECK(b.physics[1].pos_z == a.physics[0].pos_z && b.physics[0].pos_x == x);
     host->ctx.platform.race_paused = 1;
     auto updates = a.timing.updates;
@@ -193,8 +207,12 @@ void lobby_engines() {
     }
     CHECK(a.packets.quit[1] && !a.packets.host_quit && b.packets.host_quit);
     CHECK(a.racers[1].has_quit_or_finished && !a.racers[1].completed_laps);
-    host->engine.shutdown();
     client->engine.shutdown();
+    if (sockets) {
+        for (int i = 0; i < 10 && host->ctx.game.in_race; ++i) host->tick();
+        CHECK(!host->ctx.game.in_race && !host->tcp.active());
+    }
+    host->engine.shutdown();
 }
 
 void ready_replay() {

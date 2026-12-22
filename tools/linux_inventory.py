@@ -20,6 +20,16 @@ GROUPS = {
     'network': 'network network_transport',
 }
 REVIEWS = {
+    'Network_EnumPlayersCallback': ('partial', 'port/network_roster.py', 'roster'),
+    'Network_PollPlayers': ('partial', 'port/network_roster.py', 'roster lobby'),
+    'Network_Send': ('partial', 'port/backends/headless/tcp_transport.cpp', 'roster lobby'),
+    'Network_Receive': ('partial', 'port/backends/headless/tcp_transport.cpp', 'roster lobby'),
+    'Network_ResolveSenderSlot': ('partial', 'port/backends/headless/tcp_transport.cpp', 'roster'),
+    'Network_CloseSession': ('partial', 'port/backends/headless/tcp_transport.cpp', 'roster lobby'),
+    'Network_HandleSystemMessage': ('partial', 'port/backends/headless/tcp_transport.cpp', 'roster lobby'),
+    'Network_ResetSetupDialogState': ('partial', 'port/backends/headless/tcp_transport.cpp', 'roster lobby'),
+    'Network_DialogHost': ('partial', 'port/backends/headless/tcp_transport.cpp', 'roster lobby'),
+    'Network_DialogJoin': ('partial', 'port/backends/headless/tcp_transport.cpp', 'roster lobby'),
     'WinMain': ('partial', 'port/apps/racing_dynamite/main.cpp', 'sdl focus'),
     'Game_PostClose': ('partial', 'port/apps/racing_dynamite/main.cpp', 'sdl focus'),
     'Game_WindowProc': ('partial', 'port/backends/sdl3/sdl_backend.cpp', 'test_sdl.cpp sdl presentation sdl_pause focus'),
@@ -815,6 +825,7 @@ def inventory():
     from port.menu_session import FUNCTIONS as session
     from port.menu_ready import FUNCTIONS as ready
     from port.race_packets import FUNCTIONS as packets
+    from port.network_roster import FUNCTIONS as roster
     from port.menu_reset import FUNCTIONS as reset
     from port.resource_c import FUNCTIONS as resources
     from port.cd_transport import FUNCTIONS as cd_transport
@@ -834,7 +845,7 @@ def inventory():
                                'Menu_PlaySound', 'Race_DrawPlayerHud', 'Race_InitHudAssets',
                                'Race_UpdateVehicleVisualEffects', 'Race_UpdateResultsUi', 'Race_DrawSpeedometer',
                                'Race_RenderViewportFrame', 'Race_ResetState'},
-                              session, ready, packets, reset, script, widgets, fonts, records, resources, cd_transport, lightmap, keyboard, banks, clocks, transitions,
+                              session, ready, packets, roster, reset, script, widgets, fonts, records, resources, cd_transport, lightmap, keyboard, banks, clocks, transitions,
                               menu_panels, ghost_capture, obstacle_math, weather_c, pause_c)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)
@@ -862,7 +873,7 @@ def inventory():
                 status, target, tests = REVIEWS[name]
                 reviewed.add(name)
             elif group == 'network':
-                status, target, tests = 'missing', 'NullNetworkTransport', ''
+                status, target, tests = 'missing', 'port/backends/headless/tcp_transport.cpp', ''
             else:
                 raise ValueError(f'Missing Linux review for {name}')
             if status not in {'partial', 'missing', 'unverified', 'verified'}:

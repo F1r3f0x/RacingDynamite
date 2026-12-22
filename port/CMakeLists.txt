@@ -51,6 +51,11 @@ foreach(unit menu_preview menu_reset menu_panels menu_audio menu_session menu_sc
             "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/menu.c" "${CMAKE_CURRENT_BINARY_DIR}/${unit}.c"
         DEPENDS ${unit}.py ../decomp/src/menu.c VERBATIM)
 endforeach()
+add_custom_command(OUTPUT network_roster.c
+    COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/network_roster.py"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/network.c"
+        "${CMAKE_CURRENT_BINARY_DIR}/network_roster.c"
+    DEPENDS network_roster.py ../decomp/src/network.c VERBATIM)
 add_custom_command(OUTPUT race_packets.c
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/race_packets.py"
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/include/menu.h"
@@ -159,6 +164,7 @@ add_library(rd_core STATIC
     menu_session.c
     menu_ready.c
     race_packets.c
+    network_roster.c
     menu_script.c
     keyboard.c
     obstacle_math.c
@@ -255,6 +261,7 @@ pkg_check_modules(CD_DEPS REQUIRED IMPORTED_TARGET sndfile nlohmann_json)
 add_library(rd_backend_headless STATIC
     backends/headless/cd_audio.cpp
     backends/headless/headless_backend.cpp
+    backends/headless/tcp_transport.cpp
 )
 target_include_directories(rd_backend_headless PUBLIC backends/headless)
 target_link_libraries(rd_backend_headless PUBLIC rd_core PRIVATE PkgConfig::CD_DEPS)

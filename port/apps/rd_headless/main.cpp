@@ -1,3 +1,4 @@
+#include "tcp_transport.hpp"
 #include "headless_backend.hpp"
 #include "startup_trace.hpp"
 
@@ -66,8 +67,17 @@ int main(int argc, char** argv) {
     };
     std::vector<Hold> holds;
 
+    rd::headless::TcpTransport net;
+    using Setup = rd::hal::INetworkTransport::Setup;
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
+        if ((arg == "--host" || arg == "--join") && i + 1 < argc) {
+            if (!net.configure(arg == "--host" ? Setup::host : Setup::join, argv[++i])) {
+                std::cerr << "Expected one --host IPv4:PORT or --join IPv4:PORT\n";
+                return 2;
+            }
+            continue;
+        }
         if (arg == "--ghost-in" && i+1 < argc) {
             ghost_in = argv[++i];
         } else if (arg == "--race-ghost" && i+1 < argc) {
@@ -137,7 +147,7 @@ int main(int argc, char** argv) {
         } else {
             std::cerr << "Usage: rd_headless --startup-trace DIR < inputs.json\n       rd_headless [--assets DIR] [--ticks N] [--auto-drive] [--until-results] [--tap SCAN]... [--hold SCAN BEGIN END]... [--trace-out FILE] [--frame-out TGA] "
                          "[--ghost-in FILE | --race-ghost FILE] [--ghost-out FILE] [--render-ghost] [--intro] [--settings-in FILE] [--settings-out FILE] "
-                         "[--cd-track N] [--no-music] [--wav-out FILE] [--debug-socket SOCK] [--serve-once]\n";
+                         "[--cd-track N] [--no-music] [--wav-out FILE] [--host IPv4:PORT | --join IPv4:PORT] [--debug-socket SOCK] [--serve-once]\n";
             return 2;
         }
     }
@@ -163,7 +173,6 @@ int main(int argc, char** argv) {
     rd::headless::FixedStepClock clock(step_ms);
     rd::headless::HeadlessVideoOutput video;
     rd::headless::HeadlessInputSource input;
-    rd::hal::NullNetworkTransport net;
     rd::headless::PosixCaseInsensitiveVfs vfs(assets_dir / "data");
     rd::headless::TocCdAudio cd;
     if (std::filesystem::exists(assets_dir / "toc.json")) {

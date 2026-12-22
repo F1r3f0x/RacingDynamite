@@ -56,6 +56,10 @@ bool Engine::leave_race(bool restart, bool advance) {
             (!opponent.records.empty() && opponent.centiseconds < saved.centiseconds))
             ctx_.world.replay.opponent = std::move(opponent);
     } else {
+        if (settings.multiplayer_mode == 3 || settings.multiplayer_mode == 4) {
+            if (ctx_.services.network) ctx_.services.network->close_session();
+            ctx_.menu.session = {};
+        }
         w = {};
         ctx_.menu.reset_navigation();
         ctx_.menu_graphics.backdrop.reset();

@@ -445,10 +445,16 @@ void notice_frame() {
 }
 } // namespace
 #include "menu_lobby.hpp"
+#include "roster.hpp"
 #include "race_packets.hpp"
 int main(int argc, char** argv) {
     if (argc == 2 && std::string_view(argv[1]) == "--packets") {
         packet_replay();
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--roster") {
+        transport_tests();
+        roster_replay();
         return 0;
     }
     if (argc == 2 && std::string_view(argv[1]) == "--ready") {
@@ -458,6 +464,7 @@ int main(int argc, char** argv) {
     if (argc == 2 && std::string_view(argv[1]) == "--lobby") {
         paired_lobby();
         lobby_engines();
+        lobby_engines(true);
         lobby_replay();
         return 0;
     }

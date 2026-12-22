@@ -305,6 +305,15 @@ bool Engine::tick() {
     if (ctx_.platform.shutdown_guard != 0 || ctx_.menu.exit_requested || !ctx_.world.load_error.empty()) {
         return false;
     }
+    if (auto* net = ctx_.services.network; net && net->active()) {
+        net->service();
+        if (net->disconnected() && !ctx_.game.race_load_stage) {
+            net->close_session();
+            ctx_.menu.session = {};
+            if (ctx_.game.in_race) return leave_race(false);
+            ctx_.menu.reset_navigation();
+        }
+    }
     if (on_entry) on_entry("Game_ProcessFrame", 0x00412230);
     if (ctx_.services.clock) {
         ctx_.platform.last_frame_time_ms = static_cast<u32>(ctx_.services.clock->monotonic_ms());
@@ -506,6 +515,7 @@ void Engine::mix_audio(std::span<i16> interleaved_stereo) {
 }
 
 void Engine::shutdown() {
+    if (ctx_.services.network) ctx_.services.network->close_session();
     ctx_.input = input::InputState{};
     ctx_.lisa.free_engine_memory();
     ctx_.world = RaceWorldState{};

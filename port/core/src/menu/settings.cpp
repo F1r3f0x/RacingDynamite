@@ -153,12 +153,17 @@ void MenuState::tick_lobby(hal::INetworkTransport& network, bool closing) {
     if (active_page != 14 || !network.active() || (session.mode != 3 && session.mode != 4)) return;
     if (!lobby_initialized_) {
         apply_settings();
+        if (session.mode == 3 && settings_.game_mode != 2)
+            network.limit_peers(std::clamp(settings_.num_racers - 1, 1, 7));
         lobby_initialized_ = true;
     }
     if (settings_.game_mode == 2 && network.peer_count() <= 7)
         settings_.num_racers = i32(network.peer_count()) + 1;
     auto image = formats::save_btz_settings(settings_);
-    if (closing && !session.stage) session.stage = 1;
+    if (closing && !session.stage) {
+        network.seal();
+        session.stage = 1;
+    }
     if (!session.stage) rd_menu_exchange(&session, image.data(), 0, &ops, &network);
     if (session.stage == 1) rd_menu_exchange(&session, image.data(), 1, &ops, &network);
     formats::load_btz_settings(image, settings_);
