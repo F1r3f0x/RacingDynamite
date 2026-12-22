@@ -1433,6 +1433,15 @@ largest difference is 42 of 64,000 pixels at countdown 26.208. Physics
 step counts and chase poses still agree within trace precision.
 [Synchronized framebuffer baseline](../build/live-session/opening-indexed-baseline/comparison.json)
 
+The native race viewport now preserves the previous indexed contents
+during active play and clears the surface on pause, as in the Windows
+viewport. With the same Windows reference, 216 of 261 frames match
+byte for byte. The remaining 45 include differences during the
+opening transition and later in the countdown. The largest difference
+remains 42 pixels. The pause replay matches the overlay at all three
+game resolutions.
+[Synchronized framebuffer replay](../build/live-session/opening-indexed-retained/comparison.json)
+
 ## Surface, sprite and resource paths
 
 Menu and loading frames pass through the first type-1 buffer before

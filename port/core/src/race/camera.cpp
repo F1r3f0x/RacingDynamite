@@ -263,7 +263,7 @@ bool Engine::render_grid(int screen_size) {
     const bool split = w.settings.game_splitscreen && !w.timing.merged_view;
     tables.set_viewports(screen_size, split);
     w.update_view_zoom(lisa.camera);
-    std::fill(pixels.begin(), pixels.end(), 0);
+    if (ctx_.platform.race_paused) std::fill(pixels.begin(), pixels.end(), 0);
     lisa.camera.projection_mode = tables.draw_background(
         pixels, w.track.index, w.racers.at(w.results.leader).road_section_index,
         w.orbit_view, lisa.camera.projection_mode);
