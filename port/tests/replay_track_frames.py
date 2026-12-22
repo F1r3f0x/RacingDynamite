@@ -28,7 +28,40 @@ def matrices(binary, precision):
     print(f'Matched {len(rotations)} visibility matrices at {precision:#06x}.')
 
 
-def compare(binary, track):
+def split_views():
+    from replay_video_modes import rectangles, SceneOracle, ViewportOracle, ENTRY, PLAYERS, CAM, UC_HOOK_CODE
+    from race_viewport_main.run import SEG, DATA
+
+    scene = SceneOracle(lisa.ROOT)
+    oracle = ViewportOracle()
+    vm = oracle.engine(None)
+
+    def configure(cpu, address, length, data):
+        cpu.mem_write(DATA['_g_gameWidth'], words(320))
+        cpu.mem_write(DATA['_g_gameHeight'], words(200))
+        cpu.mem_write(SEG, words(1, 0, 0, 2, 0, 0))
+        for i, rect in enumerate(views):
+            cpu.mem_write(PLAYERS+i*76+44, words(*rect))
+
+    def capture(cpu, address, length, data):
+        region, = struct.unpack('<i', cpu.mem_read(DATA['_g_lisaVisibilityRegion'], 4))
+        center, = struct.unpack('<i', cpu.mem_read(CAM+156, 4))
+        passes.append((region, center, bytes(cpu.mem_read(CONTEXT+16, 16))))
+
+    vm.uc.hook_add(UC_HOOK_CODE, configure, begin=ENTRY, end=ENTRY)
+    vm.uc.hook_add(UC_HOOK_CODE, capture, begin=0x4466d0, end=0x4466d0)
+    result = {}
+    for size in range(4):
+        views = rectangles(scene, 320, 200, 1, size)
+        for timer in (119.5, 120, 121):
+            passes = []
+            oracle.observe(vm, True, sec=1, split=1, n_racers=2, timer=timer, delta=0.0)
+            assert len(passes) == 2
+            result[size, timer] = passes
+    return result
+
+
+def compare(binary, track, layouts):
     cpu, camera = lisa.init_scene()
 
     def word(addr):
@@ -42,10 +75,10 @@ def compare(binary, track):
     assert MODELS+32*len(rows) <= MESH and MESH+len(mesh) <= 0x1600000
     cpu.mem_write(MESH, mesh)
     ids = {}
-    for i, (offset, _, x, y, z) in enumerate(rows):
+    for i, (offset, tag, x, y, z) in enumerate(rows):
         obj = MODELS+32*i
         cpu.mem_write(obj+4, words(25600+x, y, 25600+z))
-        run(cpu, 0x446d90, obj, MESH+4*offset, 0, 0, 0, -1, 0)
+        run(cpu, 0x446d90, obj, MESH+4*offset, 0, 0, 0, -1, (tag >> 12) & 15)
         run(cpu, 0x446eb0, obj)
         ids[word(obj)] = i
     assert len(ids) == len(rows)
@@ -64,15 +97,30 @@ def compare(binary, track):
         pitch, yaw, roll = (i%7)*100, i*100, (i%5-2)*15
         side = (0, 12, 0, 16)[i%4]
         for perspective in (0, 1):
-            poses.append((25600+x, y+64+(i%6)*80, 25600+z-512, pitch, yaw, roll, 1, side, perspective))
+            poses.append((25600+x, y+64+(i%6)*80, 25600+z-512, pitch, yaw, roll, 1, side, perspective, -1, 0, 0, 0))
+    for i, (size, timer) in enumerate(layouts):
+        for view in range(2):
+            _, _, x, y, z = rows[(2*i+view)*len(rows)//24]
+            poses.append((25600+x, y+144, 25600+z-512, 180, i*300, 0, 1, 0, i%2,
+                          size, view, view+1, timer))
     data = track+'\n'+''.join(' '.join(map(str, pose))+'\n' for pose in poses)
     stream = io.BytesIO(subprocess.check_output([binary, '--track-frames'], input=data.encode()))
     triangles = objects = 0
     for pose in poses:
         cpu.mem_write(camera, struct.pack('<7d', *pose[:7]))
         cpu.mem_write(camera+56, words(0, 1, 1, 1, 1, 1, 1, 1, pose[8]))
-        cpu.mem_write(camera+156, words(160, 100, pose[7]))
-        cpu.mem_write(lisa.FRAME, bytes(64000))
+        size, view, _, timer = pose[9:]
+        if size < 0:
+            center = 160
+            cpu.mem_write(lisa.FRAME, bytes(64000))
+        else:
+            region, center, clip = layouts[size, timer][view]
+            cpu.mem_write(0x63c5d8, words(region))
+            cpu.mem_write(CONTEXT+16, clip)
+            cpu.mem_write(camera+128, words(200, 164, 25))
+            if not view:
+                cpu.mem_write(lisa.FRAME, bytes([85])*64000)
+        cpu.mem_write(camera+156, words(center, 100, pose[7]))
         run(cpu, 0x4466d0)
         candidates, count, *visible = map(int, stream.readline().split())
         expected = [ids[word(word(0x63c5cc)+4*i)] for i in range(word(camera+96))]
@@ -84,7 +132,10 @@ def compare(binary, track):
             lisa.compare_packet(cpu, ptr, stream)
         run(cpu, 0x40c720, CONTEXT)
         assert cpu.reg_read(lisa.UC_X86_REG_EAX) == 0
-        assert stream.read(64000) == cpu.mem_read(lisa.FRAME, 64000), (track, pose)
+        actual, reference = stream.read(64000), cpu.mem_read(lisa.FRAME, 64000)
+        if actual != reference:
+            diff = [(i%320, i//320, x, y) for i, (x,y) in enumerate(zip(actual, reference, strict=True)) if x != y]
+            raise AssertionError((track, pose, count, len(diff), diff[:10]))
         triangles += count
         objects += len(visible)
     assert not stream.read() and triangles
@@ -95,6 +146,7 @@ if __name__ == '__main__':
     binary = sys.argv[1] if len(sys.argv) > 1 else lisa.ROOT/'port/build-san/rd_phase5b_tests'
     for precision in (0x027f, 0x037f):
         matrices(binary, precision)
-    totals = tuple(map(sum, zip(*(compare(binary, name) for name in lisa.TRACKS))))
-    assert totals == (504, 19062, 86550), totals
-    print('Matched %d track frames, %d visible objects and %d triangles.' % totals)
+    layouts = split_views()
+    totals = tuple(map(sum, zip(*(compare(binary, name, layouts) for name in lisa.TRACKS))))
+    assert totals == (672, 25825, 113466), totals
+    print('Matched %d track passes, %d visible objects and %d triangles.' % totals)

@@ -195,11 +195,20 @@ fixed-point entries for 5,392 rotations at each Windows precision. This
 includes the full ten-degree pitch and yaw grid and 4,096 fractional
 rotations with roll. For each of seven courses the replay creates the
 placement grid independently on Windows and Linux, then renders 36 poses
-in both affine and perspective modes. Across 504 frames it compares
-candidate counts, 19,062 ordered visible objects, 86,550 triangle commands
-and every indexed pixel at 320×200. The fixture uses static placements,
-one texture level and a single viewport. Moving racers, region filters,
-split screen and HUD composition still need integrated comparisons.
+in both affine and perspective modes. It also draws both players’ views onto one
+buffer in all four split layouts with finish timer values 119.5, 120 and
+121. The Windows viewport routine supplies both clip rectangles, centers
+and region filters. Only the primary view drops its filter at 120.
+Across 672 passes the replay compares candidate counts, 25,825 ordered
+visible objects, 113,466 triangle commands and every indexed pixel at
+320×200. This covers static placements and one texture level. Moving
+racers and HUD composition still need integrated pixel comparisons.
+
+A clipped Canada triangle exposed a difference at (19, 142). The Windows
+opaque perspective loop at 0x453FA2 retains the high V byte in bits 16–23
+after a full block. The short-span path masks it out at 0x454098. The
+[native regression](../port/tests/test_phase5b_raster.cpp) replaces the
+texture with a column ramp and checks the pixel and full frame hash.
 
 The [vehicle pose adapter](../port/vehicle_pose.py) extracts the live body,
 wheel and shadow calculations from Race_UpdateVehicleObjects. In live races

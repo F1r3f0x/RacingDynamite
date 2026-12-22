@@ -98,7 +98,11 @@ bool row_pixels(const LisaRasterTables& tables, const LisaRasterContext& ctx, st
         }
     } else {
         // The opaque tail advances the column separately from the fractional carry.
-        u32 frac = ((current << 8) & 0xff000000u) | (current & 65535);
+        // After a full block the x87 loop shifts the packed UV and then
+        // overwrites DX, leaving the original high V byte in bits 16..23.
+        // Only the short-span path masks it out before the carry chain.
+        const u32 mask = blocks ? 0xffff0000u : 0xff000000u;
+        u32 frac = ((current << 8) & mask) | (current & 65535);
         u8 column = u8(current >> 24);
         while (x > start) {
             put((frac & 0xff00) | column);

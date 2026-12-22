@@ -64,6 +64,26 @@ void raster_comparison() {
     }
 }
 
+void opaque_tail_carry() {
+    // A clipped Canada triangle with a column ramp in place of the track
+    // texture. Windows carries into column 85 on the 12th tail sample.
+    LisaSystem s;
+    CHECK(s.init_rasterizer_bridge(320, 200));
+    std::vector<u8> texture(65536), frame(64000);
+    for (u32 i = 0; i < texture.size(); ++i) texture[i] = u8(i);
+    CHECK(s.textures.generate_mipmaps(0, texture, 0));
+    LisaRasterContext ctx{frame, {16, 0, 142, 199}, {}, {}};
+    LisaRasterCommand packet;
+    packet.opcode = 20;
+    packet.vertices = {{{41156, 27602, 1960}, {47947, -25227, 1426}, {-58903, 63716, 497}}};
+    packet.uv = {32256, 65024, 32256, 49643, 16875, 65024};
+    CHECK(s.execute_raster_commands(ctx, {&packet, 1}));
+    CHECK(frame[142 * 320 + 19] == 85);
+    u32 hash = 0;
+    for (auto pixel : frame) hash = hash * 31 + pixel;
+    CHECK(hash == 2178557319u);
+}
+
 void texture_comparison() {
     LisaSystem s;
     CHECK(s.init_rasterizer_bridge(48, 32));
@@ -190,6 +210,7 @@ void raster_bounds() {
 int main() {
     raster_bounds();
     raster_comparison();
+    opaque_tail_carry();
     texture_comparison();
-    std::cout << "Checked 15,360 Lisa3D primitive framebuffers\n";
+    std::cout << "Checked 15,361 Lisa3D primitive framebuffers\n";
 }

@@ -446,7 +446,8 @@ u32 load_placements(FileService& fs, const std::string& base, std::vector<u8>& b
         d.position = {25600 + p.pos_x, p.pos_y, 25600 + p.pos_z};
         auto start = std::size_t(p.submesh_offset) * 4;
         CHECK(start < bytes.size());
-        CHECK(s.create_dynamic_object(d, {.mesh = std::span(bytes).subspan(start), .radius = 0xffff}));
+        CHECK(s.create_dynamic_object(d, {.mesh = std::span(bytes).subspan(start), .radius = 0xffff,
+                                          .option_c = u16((u32(p.model_type) >> 12) & 15)}));
         CHECK(s.move_dynamic_object(d));
         total += s.spatial_objects[d.object.value].binding.radius;
     }
@@ -473,10 +474,26 @@ void track_frames() {
     s.set_camera_viewport(320, 200);
     LisaRasterContext ctx{pixels, {0, 0, 319, 199}, table, shade, shade, transparent};
     auto& c = s.camera;
-    c.render_pass_options[0] = 0;
+    auto& w = engine.world;
+    w.cameras.resize(2);
+    w.settings.resolution_mode = 0;
+    w.raster.width = 320;
+    w.raster.height = 200;
+    int size, view, region;
     while (std::cin >> c.position[0] >> c.position[1] >> c.position[2] >> c.rotation[0] >>
-           c.rotation[1] >> c.rotation[2] >> c.zoom >> c.projection_mode >> c.render_pass_options[8]) {
-        std::fill(pixels.begin(), pixels.end(), 0);
+           c.rotation[1] >> c.rotation[2] >> c.zoom >> c.projection_mode >> c.render_pass_options[8] >>
+           size >> view >> region >> w.timing.finish) {
+        if (size < 0) {
+            c.render_pass_options[0] = 0;
+            std::fill(pixels.begin(), pixels.end(), 0);
+        } else {
+            CHECK(size < 4 && (view == 0 || view == 1));
+            w.raster.set_viewports(size, true);
+            w.cameras[view].region = region;
+            w.configure_viewport(s, view);
+            ctx.clip = w.raster.viewports[view];
+            if (!view) std::fill(pixels.begin(), pixels.end(), 85);
+        }
         CHECK(s.render_scene(ctx.clip) && s.execute_raster_commands(ctx));
         std::cout << c.candidate_count << ' ' << s.draw_commands.size();
         for (auto h : s.visible_objects)

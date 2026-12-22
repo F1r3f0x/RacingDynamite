@@ -325,6 +325,22 @@ int RaceRasterTables::draw_background(std::span<u8> pixels, int track, int secti
                                   orbit, track, section, projection);
 }
 
+void RaceWorldState::configure_viewport(gfx::LisaSystem& lisa, std::size_t view) const {
+    const bool split = raster.view_count == 2;
+    const auto mode = settings.resolution_mode;
+    constexpr int distance[] = {164, 425, 550};
+    auto& camera = lisa.camera;
+    camera.render_pass_options[0] = 0;
+    camera.projection_scale_x = mode ? distance[mode] : 200;
+    camera.projection_scale_y = distance[mode];
+    camera.depth_bias = mode ? 10 : 25;
+    camera.screen_center_x = split ? (view ? 1 : 3) * (raster.width / 4) : raster.width / 2;
+    camera.screen_center_y = raster.height / 2;
+    // The finish flyby clears only the primary view's section filter.
+    lisa.visibility_region = view ? cameras[view].region :
+        (timing.finish < 120 ? cameras[results.leader].region : 0);
+}
+
 bool Engine::render_grid() {
     auto& w = ctx_.world;
     auto& lisa = ctx_.lisa;
@@ -344,20 +360,9 @@ bool Engine::render_grid() {
         for (std::size_t i = 0; i < w.racers.size(); ++i)
             if (!w.update_camera(i)) return false;
     for (std::size_t i = 0; i <= std::size_t(split); ++i) {
-        const int width = ctx_.primary_surface.width, height = ctx_.primary_surface.height;
         const auto clip = tables.viewports[i];
-        const int center = split ? (i ? 1 : 3) * (width / 4) : width / 2;
-        const auto mode = w.settings.resolution_mode;
-        constexpr int distance[] = {164, 425, 550};
-        auto& camera = lisa.camera;
-        camera.render_pass_options[0] = 0;
-        w.set_race_view(camera, i);
-        camera.projection_scale_x = mode ? distance[mode] : 200;
-        camera.projection_scale_y = distance[mode];
-        camera.depth_bias = mode ? 10 : 25;
-        camera.screen_center_x = center;
-        camera.screen_center_y = height / 2;
-        lisa.visibility_region = w.timing.finish >= 120 ? 0 : w.cameras[i].region;
+        w.set_race_view(lisa.camera, i);
+        w.configure_viewport(lisa, i);
         gfx::LisaRasterContext frame{pixels, clip, tables.table,
                                      tables.shade, tables.shade, tables.transparency};
         if (!lisa.render_scene(frame.clip) || !lisa.execute_raster_commands(frame)) return false;
