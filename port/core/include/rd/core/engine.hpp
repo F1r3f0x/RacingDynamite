@@ -2,6 +2,7 @@
 #define RD_CORE_ENGINE_HPP
 
 #include <rd/core/context.hpp>
+#include <rd/core/audio/menu_audio.h>
 #include <functional>
 #include <span>
 
@@ -46,6 +47,10 @@ private:
     int last_saved_track_ = -1;
     double menu_time_ = 0, control_time_ = 0;
     void finish_trial();
+    RdMenuIO menu_io_{};
+    bool menu_io_failed_ = false;
+    static i32 menu_service(void*, RdMenuService, i32, i32);
+    bool flip_menu();
     bool present_menu_loading();
     bool draw_menu(double delta);
     bool draw_screen_corners(std::span<const u8> lookup);

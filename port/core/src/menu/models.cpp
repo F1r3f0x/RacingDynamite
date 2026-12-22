@@ -27,13 +27,13 @@ bool Engine::prepare_menu_scene() {
     g.transparency.resize(65536);
     gfx::generate_transparency_table(g.transparency.data());
     RdPreviewSetup setup{};
-    rd_preview_setup(&setup, 320);
+    rd_preview_setup(&setup, menu_io_.width);
     auto& camera = scene.camera;
     std::copy_n(setup.position, 3, camera.position.begin());
     std::copy_n(setup.target, 3, camera.target_position.begin());
     camera.target_roll = setup.roll;
-    camera.screen_center_x = setup.screen_center_x;
-    camera.zoom = setup.zoom;
+    camera.screen_center_x = menu_io_.center;
+    camera.zoom = menu_io_.zoom;
     camera.render_pass_options[1] = 0;
     ctx_.world.load_error = "BALTAZAR/DATA/MENUCAR.MSH";
     for (std::size_t i = 0; i < g.cars.size(); ++i) {

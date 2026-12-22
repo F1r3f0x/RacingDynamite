@@ -6,6 +6,7 @@
 #include "../core/src/race/viewport.h"
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include "headless_backend.hpp"
 #include <iomanip>
 #include <iostream>
@@ -1834,6 +1835,9 @@ int main(int argc, char** argv) {
             ctx.menu.values[24][0] = language;
             ctx.intro.requested = true;
             check(game.tick());
+            check(ctx.primary_surface.pixels == ctx.surfaces.primary.storage);
+            check(ctx.primary_surface.pixels == ctx.surfaces.type1[0].storage);
+            check(!std::memcmp(ctx.primary_surface.palette.data(), ctx.surfaces.palette.data(), 768));
             ctx.menu.values[24][0] = (language + 1) % 6;
             keys.push_key({28, true});
             clock.advance();
@@ -1959,6 +1963,18 @@ int main(int argc, char** argv) {
             game.shutdown();
             check(!ctx.primary_surface.active && !ctx.surfaces.primary.active &&
                   !ctx.surfaces.type1[0].active && !ctx.surfaces.palette_created);
+        }
+        {
+            EngineContext ctx;
+            ModeOutput video;
+            ctx.services.video = &video;
+            Engine game(ctx);
+            check(game.init());
+            video.rejected_width = 320;
+            check(!game.tick() && video.requests == 3);
+            check(!ctx.primary_surface.active && !ctx.surfaces.palette_created);
+            check(!ctx.game.menu_state && ctx.world.load_error == "Cannot use this graphics mode.\n");
+            game.shutdown();
         }
         results();
         trial_results();

@@ -4,6 +4,8 @@
 #include <rd/core/types.hpp>
 #include <span>
 
+namespace rd { class Engine; }
+
 namespace rd::hal {
 
 struct CdMsf {
@@ -34,6 +36,9 @@ public:
     virtual ~IAudioOutput() = default;
 
     virtual u32 sample_rate() const noexcept = 0;
+    // Device outputs may refill on the game thread. Offline sinks advance
+    // only when their caller explicitly requests samples.
+    virtual void fill_audio(Engine&) {}
     // File sinks have no pending device queue.
     virtual void discard_queued_audio() {}
     virtual void submit_pcm_s16(std::span<const i16> interleaved_stereo) = 0;

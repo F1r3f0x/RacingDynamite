@@ -148,7 +148,7 @@ bool Engine::present_menu_loading() {
     const int width = ctx_.fonts.get_text_width(label, font);
     if (ctx_.fonts.draw_text(ctx_.sprites, renderer, label, font, 160 - width / 2, 94) != 1)
         return false;
-    return ctx_.surfaces.flip_menu(screen, video);
+    return flip_menu();
 }
 
 bool Engine::draw_menu(double delta) {
@@ -157,6 +157,7 @@ bool Engine::draw_menu(double delta) {
     auto& m = ctx_.menu;
     m.prepare_names();
     auto page = m.active_page;
+    rd_menu_update_audio(&menu_io_);
     auto& surface = ctx_.primary_surface;
     surface.palette = g.palette;
     auto& pixels = surface.pixels;
@@ -368,11 +369,14 @@ bool Engine::draw_menu(double delta) {
             !preview(order[m.preview_timer ? m.preview_slot : m.selected_item]))
             return false;
     }
+    rd_menu_update_audio(&menu_io_);
     if (page != 24 && !draw_screen_corners(g.shade)) return false;
+    if (m.opening_timer) rd_menu_update_audio(&menu_io_);
     if (m.opening_timer && !gfx::draw_wave(pixels, 320, 200, g.shade, gfx::Wave::menu,
                                            rd_menu_opening_progress(m.opening_timer)))
         return false;
     if (m.pending_callback) {
+        rd_menu_update_audio(&menu_io_);
         const double progress = std::max(0., (28.8 - m.transition_timers[m.pending_callback - 1]) * 1.7361111111111112 - 10.);
         if (!gfx::draw_wave(pixels, 320, 200, g.shade, gfx::Wave::menu, progress)) return false;
     }

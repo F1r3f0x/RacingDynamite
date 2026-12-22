@@ -31,7 +31,7 @@ class Backend final : public hal::IClock,
     void submit_pcm_s16(std::span<const i16> pcm) override;
     void discard_queued_audio() override;
     int queued_audio_bytes() const;
-    void fill_audio(Engine& engine);
+    void fill_audio(Engine& engine) override;
 
   private:
     SDL_Window* window_ = nullptr;

@@ -1717,6 +1717,8 @@ a time and keeps the same 320×200 indexed buffer across clip boundaries.
 
 ```sh
 python ../run-build-scratch.py -- sh -ec 'port/build-san/rd_headless --intro --trace-out "$RACING_BUILD_SCRATCH/intro.jsonl" --wav-out "$RACING_BUILD_SCRATCH/intro.wav"'
+python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_menu_io.py
+python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_menu_audio.py
 python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_intro.py
 ```
 

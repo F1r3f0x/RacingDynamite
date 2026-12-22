@@ -170,6 +170,8 @@ void retail_samples() {
 }
 
 struct CdOutput final : hal::IAudioOutput {
+    int fills = 0;
+    void fill_audio(Engine&) override { ++fills; }
     int discarded = 0;
     void discard_queued_audio() override { ++discarded; }
     u32 sample_rate() const noexcept override { return 44100; }
@@ -207,11 +209,17 @@ void menu_lifetime() {
     }
     std::vector<i16> pcm(2 * ctx.mixer.tick_frames());
     ctx.menu.values[11][1] = 0;
+    output.fills = 0;
     tick();
+    // Preview keeps the flag captured on entry. The live update and flip
+    // calls are both muted, including any intermediate decode calls.
+    CHECK(output.fills == 1);
     engine.mix_audio(pcm);
     CHECK(std::ranges::all_of(pcm, [](auto sample) { return !sample; }));
     ctx.menu.values[11][1] = 10;
+    output.fills = 0;
     tick();
+    CHECK(output.fills >= 2);
     for (int i = 0; i < 200; ++i) {
         engine.mix_audio(pcm);
         if (std::ranges::any_of(pcm, [](auto sample) { return sample != 0; })) break;
@@ -636,6 +644,32 @@ int main(int argc, char** argv) {
                 else return 1;
                 std::cout << ok << ' ' << r.first << ' ' << r.last << ' ' << r.command << '\n';
             }
+        }
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--menu-io") {
+        struct Trace { int init, mix; };
+        Trace trace{};
+        RdMenuIO io{};
+        io.context = &trace;
+        io.call = [](void* p, RdMenuService op, i32 a, i32 b) -> i32 {
+            auto& values = *static_cast<Trace*>(p);
+            std::cout << op << ' ' << a << ' ' << b << ' ';
+            if (op == RD_MENU_AUDIO_INIT) return values.init;
+            if (op == RD_MENU_MIX) return values.mix;
+            return 1;
+        };
+        while (std::cin >> io.mode >> io.skip >> io.enabled >> io.preview_audio >> trace.init >> trace.mix) {
+            io.initialized = io.volume = -1;
+            rd_menu_init_display(&io);
+            rd_menu_flip(&io);
+            const int update = rd_menu_update_audio(&io);
+            const int poll = rd_menu_poll_audio(&io);
+            rd_menu_init_audio(&io);
+            std::cout << update << ' ' << poll << ' ' << io.skip << ' ' << io.width << ' ' << io.height
+                      << ' ' << io.depth << ' ' << io.buffers << ' ' << io.center << ' ' << io.zoom
+                      << ' ' << io.sound.latency_ticks << ' ' << io.sound.channels << ' ' << io.sound.max_voices
+                      << ' ' << io.initialized << ' ' << io.enabled << ' ' << io.volume << '\n';
         }
         return 0;
     }

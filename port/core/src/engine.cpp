@@ -260,6 +260,65 @@ bool Engine::set_display_mode(i32 mode) {
     return true;
 }
 
+i32 Engine::menu_service(void* context, RdMenuService op, i32 a, i32 b) {
+    auto& self = *static_cast<Engine*>(context);
+    auto& c = self.ctx_;
+    auto& io = self.menu_io_;
+    auto& frame = c.primary_surface;
+    auto& banks = c.surfaces;
+    auto& back = banks.type1[0];
+    const auto& d = banks.dispatch;
+    int ok = 0;
+    switch (op) {
+    case RD_MENU_MIX:
+        if (!c.services.audio) return 0;
+        c.services.audio->fill_audio(self);
+        return 1;
+    case RD_MENU_AUDIO_INIT:
+        return c.services.audio != nullptr;
+    case RD_MENU_BANK:
+        return c.services.vfs && c.menu_samples.load_bank(*c.services.vfs, "BALTAZAR/DATA/SOUND", a);
+    case RD_MENU_VOLUME:
+        return c.mixer.set_master_volume(a);
+    case RD_MENU_PALETTE: {
+        const hal::Palette256 black{};
+        ok = (banks.*d.set_palette)(frame, reinterpret_cast<const u8*>(black.data()));
+        break;
+    }
+    case RD_MENU_CLEAR:
+        ok = (banks.*d.clear)(back);
+        break;
+    case RD_MENU_REBUILD: {
+        banks.surface_width = a;
+        banks.surface_height = b;
+        banks.surface_bit_depth = io.depth;
+        banks.backbuffer_count = io.buffers;
+        const auto ops = subsystems(c);
+        ok = rd_gfx_rebuild(&ops);
+        break;
+    }
+    case RD_MENU_COPY:
+        if (a == frame.width && b == frame.height && a == i32(back.width) && b == i32(back.height) &&
+            frame.pixels.size() == back.storage.size())
+            ok = (banks.*d.copy_pixels)(frame.pixels.data(), a, 0, 0, a, b, back, 0, 0);
+        break;
+    case RD_MENU_PRESENT:
+        if (!self.menu_io_failed_) ok = (banks.*d.present)(frame, c.services.video, back);
+        break;
+    }
+    if (!ok) self.menu_io_failed_ = true;
+    return ok;
+}
+
+bool Engine::flip_menu() {
+    auto& frame = ctx_.primary_surface;
+    const auto ops = subsystems(ctx_);
+    if (!rd_gfx_set_palette(&ops, reinterpret_cast<const u8*>(frame.palette.data()))) return false;
+    menu_io_failed_ = false;
+    rd_menu_flip(&menu_io_);
+    return !menu_io_failed_;
+}
+
 bool Engine::init() {
     if (initialized_) {
         return true;
@@ -273,6 +332,9 @@ bool Engine::init() {
     best_trials_ = {};
     last_saved_track_ = -1;
     ctx_.menu = MenuState{};
+    menu_io_ = {};
+    menu_io_.context = this;
+    menu_io_.call = menu_service;
     ctx_.intro = {};
     ctx_.menu_samples = {};
     ctx_.cd = CdState{};
@@ -350,7 +412,7 @@ u32 Engine::play_menu_sound(int slot, int volume, int frequency) {
         auto& ctx = *static_cast<EngineContext*>(data);
         return i32(ctx.mixer.submit(ctx.menu_samples, *r));
     };
-    const bool enabled = ctx_.services.audio && ctx_.menu.values[11][1];
+    const bool enabled = menu_io_.enabled;
     const auto handle = rd_menu_play_sound(enabled, 0, slot, volume, frequency, submit, &ctx_);
     return handle < 0 ? 0 : u32(handle);
 }
@@ -423,13 +485,20 @@ bool Engine::tick() {
     }
     if (ctx_.game.main_state == 1 && ctx_.game.menu_state == 0 && ctx_.game.in_race == 0 &&
         !ctx_.game.race_load_stage) {
+        menu_io_.enabled = 0;
+        menu_io_.mode = 0;
+        menu_io_.skip = 1;
+        menu_io_failed_ = false;
+        rd_menu_init_display(&menu_io_);
+        if (menu_io_failed_) {
+            ctx_.world.load_error = "Cannot use this graphics mode.\n";
+            return false;
+        }
+        if (!present_menu_loading()) return false;
+        rd_menu_init_audio(&menu_io_);
+        menu_io_.preview_audio = menu_io_.enabled;
         ctx_.game.main_state = 0;
         ctx_.game.menu_state = 1;
-        if (!present_menu_loading()) return false;
-        if (ctx_.services.audio && ctx_.services.vfs) {
-            ctx_.menu_samples.load_bank(*ctx_.services.vfs, "BALTAZAR/DATA/SOUND", 0);
-            ctx_.mixer.set_master_volume(0xffff);
-        }
         // Prime both timestamps on entry so a race never counts as menu time.
         rd_menu_delta(i32(previous), &menu_time_);
         rd_preview_delta(i32(previous), &control_time_);
@@ -503,6 +572,7 @@ bool Engine::tick() {
         const auto now = i32(ctx_.platform.last_frame_time_ms);
         const double frame_delta = std::max(0., rd_menu_delta(now, &menu_time_));
         const double control_delta = rd_preview_delta(now, &control_time_);
+        rd_menu_volume(&menu_io_, menu.values[11][1]);
         menu.advance_preview(frame_delta);
         menu.opening_timer = rd_menu_opening_step(menu.opening_timer, frame_delta);
         if (!ctx_.intro.elapsed)
@@ -550,14 +620,13 @@ bool Engine::tick() {
         }
         if (menu.active_page == 14 && ctx_.services.network && !ctx_.game.race_load_stage)
             menu.tick_lobby(*ctx_.services.network);
-        if (ctx_.services.audio && !ctx_.game.race_load_stage)
-            ctx_.mixer.set_master_volume(menu.values[11][1] * 6553);
-        if (!menu.exit_requested && !ctx_.game.race_load_stage)
+        if (!menu.exit_requested && !ctx_.game.race_load_stage) {
             update_menu_music(frame_delta);
-        if (ctx_.services.vfs && !ctx_.intro.elapsed && !menu.exit_requested && !ctx_.game.race_load_stage) {
-            if (!draw_menu(frame_delta)) return false;
-            if (ctx_.world.loading.top.empty())
-                return ctx_.surfaces.flip_menu(ctx_.primary_surface, ctx_.services.video);
+            rd_menu_poll_audio(&menu_io_);
+            if (ctx_.services.vfs) {
+                if (!ctx_.intro.elapsed && !draw_menu(frame_delta)) return false;
+                if (ctx_.world.loading.top.empty()) return flip_menu();
+            }
         }
         if (menu.exit_requested) {
             ctx_.platform.native_stage = 2;
@@ -580,7 +649,8 @@ bool Engine::tick() {
 void Engine::mix_audio(std::span<i16> interleaved_stereo) {
     // The dispatcher initializes engine loops in stage two but only mixes
     // them once loading is complete. Do not consume the first sample early.
-    if (ctx_.platform.race_paused || ctx_.game.race_load_stage)
+    if (ctx_.platform.race_paused || ctx_.game.race_load_stage ||
+        (ctx_.game.menu_state && menu_io_.initialized && !menu_io_.enabled))
         std::ranges::fill(interleaved_stereo, 0);
     else ctx_.mixer.mix_frames(interleaved_stereo);
     auto* cd = ctx_.services.cd_audio;

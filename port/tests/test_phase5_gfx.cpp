@@ -286,13 +286,6 @@ void test_surface_system(const std::filesystem::path& data_root) {
     back.flip_capable = true;
     assert(video.present_count == 1);
 
-    ctx.primary_surface.pixels.back() = 177;
-    ctx.primary_surface.palette[177] = {9, 11, 13};
-    assert(ctx.surfaces.flip_menu(ctx.primary_surface, &video));
-    assert(video.present_count == 2 && video.palette[177].g == 11);
-    assert(video.pixels.back() == 177 && video.pixels == back.storage);
-    assert(ctx.surfaces.primary.storage == back.storage && back.storage == ctx.primary_surface.pixels);
-
     // Rebuild to 640x480 and shutdown.
     ctx.surfaces.surface_width = 640;
     ctx.surfaces.surface_height = 480;

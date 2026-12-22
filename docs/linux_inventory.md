@@ -1211,8 +1211,14 @@ outside the verified scope.
 The clear dispatcher matches. The native clear remains partial because
 Windows indexes DWORDs with a byte pitch. The replay compares four Windows
 lanes per logical cell to the one byte stored by the indexed Linux backend.
-Menu_FlipScreen remains partial pending the original audio service order
-and presentation lifecycle.
+Menu_InitDisplayMode now runs on menu entry, including the return from a
+race. It requests a fresh 320 × 200 display, sets the camera center and zoom
+and skips the preliminary blank flip on entry. Engine startup still makes
+the preceding game resolution request. A failed menu rebuild stops the
+tick before publishing an active menu. The menu and intro frames go through
+Menu_FlipScreen, which updates audio before copying and presenting the first
+type-1 surface. Linux checks the supplied dimensions and buffer lengths
+before copying and propagates presentation failures to the engine.
 
 Linux binds the installed sprite callbacks to each engine’s store.
 The [sprite replay](../port/tests/replay_sprites.py) compares 336 Windows
@@ -1549,7 +1555,23 @@ outside this comparison.
 
 ### Menu and intro audio
 
-The [menu adapter](../port/menu_audio.py) compiles Menu_PlaySound from menu.c.
+The [menu adapter](../port/menu_audio.py) compiles Menu_PlaySound,
+Menu_UpdateAudio, Menu_PollAudio, Menu_FlipScreen, Menu_InitDisplayMode
+and the supported Menu_InitAudio paths from menu.c. The [service
+replay](../port/tests/replay_menu_io.py) compares 324 Windows sequences
+across all three resolution slots, with and without the initial blank
+presentation. It checks call order and arguments, camera center and zoom,
+the sound configuration, both audio flags, callback results, sample bank
+and volume. The replay substitutes the graphics and sound services.
+Menu_InitAudio remains partial for the blocking missing soundcard prompt.
+
+The preview poll uses the enabled flag captured at configuration time.
+The update before presentation uses the live flag from the effects slider.
+SDL refills the queue at menu service points on the simulation thread.
+Offline sinks keep their explicit sample clock. Music continues during
+effects mute. The replay covers service ordering inside each routine.
+It does not measure device latency or prove timing across an entire tick.
+
 The [Windows comparison](../port/tests/replay_menu_audio.py) checks all eight
 request fields, the returned handle and disabled playback across 324 calls.
 It stops at Audio_PlaySoundRequest. Linux loads the menu bank at entry.

@@ -51,16 +51,6 @@ i32 SurfaceSystem::blit_ram(GfxSurfaceBuffer& src, i32 sx, i32 sy, i32 w, i32 h,
     return 1;
 }
 
-bool SurfaceSystem::flip_menu(SurfaceState& frame, hal::IVideoOutput* video) {
-    auto& back = type1[0];
-    if (frame.width != i32(back.width) || frame.height != i32(back.height) ||
-        frame.pixels.size() != back.storage.size()) return false;
-    if (!(this->*dispatch.copy_pixels)(frame.pixels.data(), frame.width, 0, 0, frame.width, frame.height, back, 0, 0))
-        return false;
-    if (!(this->*dispatch.set_palette)(frame, reinterpret_cast<const u8*>(frame.palette.data()))) return false;
-    return (this->*dispatch.present)(frame, video, back) == 1;
-}
-
 i32 SurfaceSystem::publish(SurfaceState& ctx_primary, hal::IVideoOutput* video, GfxSurfaceBuffer& surf) {
     if (!primary.active || primary.lost || surf.lost ||
         primary.width != surf.width || primary.height != surf.height ||

@@ -86,8 +86,8 @@ REVIEWS = {
     'Menu_DrawSpriteAlt': ('partial', 'menu/draw.cpp', 'pages menu'),
     'Menu_RefreshWidgetSprite': ('partial', 'menu/draw.cpp', 'pages menu'),
     'Menu_ConsumeControlFlag': ('verified', 'port/menu_preview.py', 'keyboard input menu'),
-    'Menu_InitDisplayMode': ('partial', 'engine.cpp', 'intro menu'),
-    'Menu_FlipScreen': ('partial', 'engine.cpp', 'intro menu menu_loading'),
+    'Menu_InitDisplayMode': ('verified', 'port/menu_audio.py', 'menu_io menu_loading test_phase7_camera.cpp display_keys'),
+    'Menu_FlipScreen': ('verified', 'port/menu_audio.py', 'menu_io intro menu_loading menu_frames test_phase7_camera.cpp'),
     'Menu_GetDeltaTime': ('verified', 'port/menu_preview.py', 'preview_clock intro backdrop models music test_phase7_camera.cpp'),
     'Menu_Shutdown': ('partial', 'engine.cpp', 'menu_scene teardown pause intro menu test_phase6_audio.cpp test_sdl.cpp'),
     'Menu_InitRasterizer': ('verified', 'menu/models.cpp', 'raster_packets backdrop car_frames'),
@@ -645,9 +645,9 @@ REVIEWS = {
     'Vec3d_Subtract': ('partial', 'math/vec3.cpp', 'math'),
     'Vec3d_Add': ('partial', 'math/vec3.cpp', 'math'),
     'Menu_PlaySound': ('verified', 'port/menu_audio.py', 'menu_audio sound intro test_phase6_audio.cpp'),
-    'Menu_InitAudio': ('partial', 'engine.cpp', 'sound test_phase6_audio.cpp sdl'),
-    'Menu_UpdateAudio': ('partial', 'engine.cpp', 'music'),
-    'Menu_PollAudio': ('partial', 'engine.cpp', 'music'),
+    'Menu_InitAudio': ('partial', 'port/menu_audio.py', 'menu_io sound test_phase6_audio.cpp sdl'),
+    'Menu_UpdateAudio': ('verified', 'port/menu_audio.py', 'menu_io test_phase6_audio.cpp music intro_palettes'),
+    'Menu_PollAudio': ('verified', 'port/menu_audio.py', 'menu_io test_phase6_audio.cpp music'),
     'Menu_CdpOpenFile': ('verified', 'port/menu_cdp.py', 'cdp intro test_phase4_formats.cpp'),
     'Menu_CdpDecodeFrame': ('verified', 'port/menu_cdp.py', 'cdp intro test_phase4_formats.cpp'),
     'Menu_DrawCarModel': ('verified', 'menu/models.cpp', 'menu_scene models car_frames'),
@@ -861,6 +861,7 @@ def inventory():
     from port.shade_c import FUNCTIONS as shade_c
     from port.menu_panels import FUNCTIONS as menu_panels
     from port.menu_transition import FUNCTIONS as transitions
+    from port.menu_audio import FUNCTIONS as menu_audio
     from port.game_time import FUNCTIONS as clocks
     from port.sample_banks import FUNCTIONS as banks
     from port.sound_requests import FUNCTIONS as sound_requests
@@ -871,12 +872,12 @@ def inventory():
     preview = {'Menu_InitSceneResources', 'Menu_DrawCarModel', 'Menu_SaveVehiclePreviewState', 'Menu_ProcessControls', 'Menu_UpdateVehiclePreview',
                'Menu_GetVehiclePreviewDeltaTime', 'Menu_GetDeltaTime', 'Menu_ConsumeControlFlag'}
     extracted = preview.union({'Game_InitViewGradientTable', 'Menu_DrawTransitionWave', 'Race_DrawTransitionWave',
-                               'Menu_PlaySound', 'Race_DrawPlayerHud', 'Race_InitHudAssets',
+                               'Race_DrawPlayerHud', 'Race_InitHudAssets',
                                'Race_SelectHudLayout', 'Race_RebuildHudAssets', 'Race_InitGraphicsScene', 'Race_InitSceneAndCars',
                                'Race_UpdateVehicleVisualEffects', 'Race_UpdateVehicleObjects', 'Race_UpdateResultsUi', 'Race_DrawSpeedometer',
                                'Race_UpdateVehiclePhysics', 'Race_ResolveVehicleContacts',
                                'Race_RenderViewportFrame', 'Race_UpdateLeader', 'Race_ConfigureScreenResolution', 'Race_UpdateChaseCamera', 'Race_ResetState'},
-                              session, ready, packets, roster, remote_motion, matrices, scene_tail, raster_packets, mips, texture_groups, reset, script, widgets, fonts, records, resources, projection, queue, resource_draw, surface_ops, race_notices, standings, race_settings, spatial_query, pos_frames, texture_pages, hud_load, bitmap_hud, cd_transport, lightmap, keyboard, banks, clocks, transitions,
+                              session, ready, packets, roster, remote_motion, matrices, scene_tail, raster_packets, mips, texture_groups, reset, script, widgets, fonts, records, resources, projection, queue, resource_draw, surface_ops, race_notices, standings, race_settings, spatial_query, pos_frames, texture_pages, hud_load, bitmap_hud, cd_transport, lightmap, keyboard, banks, clocks, transitions, menu_audio,
                               menu_panels, shade_c, cdp, ghost_capture, obstacle_math, particle_c, spline_c, weather_c, pause_c, transmission, turbo, voices, sound_requests)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)

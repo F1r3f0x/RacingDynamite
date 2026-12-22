@@ -42,6 +42,7 @@ bool Engine::update_intro(double delta, double control_delta) {
         const double step = i == int(delta) ? delta - i : 1.;
         if (rd_menu_step(&t, &v.accumulator, &ctx_.menu.idle_time, step, ctx_.menu.active_page)
             & RD_MENU_DECODE) {
+            rd_menu_update_audio(&menu_io_);
             int more = v.decoder.decode_next_frame(screen.pixels);
             if (more < 0) return fail(clips[v.clip]);
             ++v.frame;
