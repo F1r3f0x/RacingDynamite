@@ -38,8 +38,11 @@ def composite(cpu, mode, split, length, layer, pan, events):
     return cpu.mem_read(display.BUFFER, length)
 
 
-def frames(mode, size, split, length):
-    raw = subprocess.check_output([CAMERA, '--opening-board', str(mode), str(size), str(split)])
+def frames(mode, size, split, length, seed_next=None):
+    command = [CAMERA, '--opening-board', str(mode), str(size), str(split)]
+    if seed_next is not None:
+        command.append('--seed-next-frame')
+    raw = subprocess.check_output(command, input=seed_next)
     stride = 1 + 320*480 + length
     roster, raw = raw[:102], raw[102:]
     assert len(raw) == stride*2
@@ -82,7 +85,7 @@ def main():
     screen.uc.hook_add(UC_HOOK_CODE, put_board, begin=ui.ENTRY, end=ui.ENTRY)
     for (mode, (width, height)), split in product(enumerate(((320, 200), (640, 480), (800, 600))), (0, 1)):
         length = width*height
-        full, following = frames(mode, 0, split, length)
+        full, _ = frames(mode, 0, split, length)
         for size in range(1, 4):
             (reveal, layer, frame), next_frame = frames(mode, size, split, length)
             result = oracle.observe(vm, True, page=0, mode=0, res=mode, screen_sz=size, split=split,
@@ -107,6 +110,10 @@ def main():
                 raise AssertionError((mode, size, split, reveal, len(bad),
                                       [(i%width, i//width, expected[i], frame[i]) for i in bad[:6]]))
             assert frame != full[2]
+            # The race renderer leaves some pixels untouched. Start the next
+            # update from the same preceding framebuffer in both runs.
+            prior, following = frames(mode, 0, split, length, seed_next=frame)
+            assert prior == full
             assert next_frame == following, (mode, size, split, 'next frame')
         print(width, height, 'split' if split else 'solo', 'matched three results resizes and following frames')
 

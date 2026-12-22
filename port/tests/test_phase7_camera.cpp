@@ -265,7 +265,7 @@ struct ExitVideo : ModeOutput {
 
 void results(int tier = -1, int language = 0, int place = 1, bool split = false, bool layer = false,
              int board = 0, int resolution = 0, bool joystick = false, const char* campaign = nullptr,
-             int opening_size = -1) {
+             int opening_size = -1, bool seed_next_frame = false) {
     headless::FixedStepClock clock(16);
     headless::HeadlessInputSource input;
     headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
@@ -417,6 +417,11 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
             std::cout.put(char(w.results.reveal_width));
             output();
             if (!i) {
+                if (seed_next_frame) {
+                    auto& pixels = ctx.primary_surface.pixels;
+                    check(bool(std::cin.read(reinterpret_cast<char*>(pixels.data()), pixels.size())));
+                    check(std::cin.peek() == std::char_traits<char>::eof());
+                }
                 auto before = w.timing.updates;
                 for (int j = 0; j < 4 && w.timing.updates == before; ++j) ticks(1);
                 check(w.timing.updates == before + 1);
@@ -1781,8 +1786,11 @@ int main(int argc, char** argv) {
         results(-1, 0, 1, false, true, 11);
         return 0;
     }
-    if (argc == 5 && std::string_view(argv[1]) == "--opening-board") {
-        results(0, 0, 1, std::stoi(argv[4]), true, 1, std::stoi(argv[2]), false, nullptr, std::stoi(argv[3]));
+    if ((argc == 5 || argc == 6) && std::string_view(argv[1]) == "--opening-board") {
+        const bool seed_next_frame = argc == 6 && std::string_view(argv[5]) == "--seed-next-frame";
+        check(argc == 5 || seed_next_frame);
+        results(0, 0, 1, std::stoi(argv[4]), true, 1, std::stoi(argv[2]), false, nullptr,
+                std::stoi(argv[3]), seed_next_frame);
         return 0;
     }
     if ((argc == 4 || argc == 5) && (std::string_view(argv[1]) == "--retry" ||

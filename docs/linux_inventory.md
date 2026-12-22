@@ -766,9 +766,18 @@ a reduced view after rendering the race. [Linux](../port/core/src/engine.cpp)
 restores the palette, clears the frame and refreshes the raster tables
 before drawing the board. The first frame matches the Windows surface clear,
 shade calls and divider with the independently rendered Windows layer
-and system corner sprites at Windows coordinates. The next frame matches
-a Linux full-size run. The test injects finishing positions and stubs
-device calls. The following 3D scene still needs a Windows comparison.
+and system corner sprites at Windows coordinates. The test then compares
+the resized and full-size Linux runs with identical preceding framebuffer
+bytes. Canada retains pixels outside the scene's raster writes. At 320×200
+in solo play, all 23 differences between the unseeded second frames come
+from those preceding pixels. A local Windows probe seeds the finish and
+then supplies two different pixel patterns on later full-size results
+frames. The scene preserves both supplied values at 29 shared pixel
+locations. The first-frame comparison stubs device calls. Full Windows
+3D scene parity after the resize remains open.
+[Native framebuffer history](../build/live-session/results-resize-history/native.json)
+[Original framebuffer probe](../build/live-session/results-resize-history/windows/frames.ndjson)
+[Resize replay](../build/live-session/results-resize-history/resize-replay.log)
 [Split awards](../port/tests/replay_split_awards.py) checks 16 badges and
 12 trophy positions. [Retry](../port/tests/replay_retry.py) compares the
 game-over sprite across 45 poses. [Awards](../port/tests/replay_awards.py)
