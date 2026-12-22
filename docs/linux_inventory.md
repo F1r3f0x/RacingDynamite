@@ -1812,9 +1812,26 @@ first lap one update earlier on Windows. Racer 4 completes its first lap
 earlier on Linux, reducing the active field from six to five at 58.862
 seconds on Linux and 59.170 seconds on Windows. Both elimination frames
 have lap counts `[0, 1, 1, 1, 1, 1]`. Linux reports slot 0 as eliminated.
-The Windows capture records the active count and lap totals. The original
-elimination flag and the rendered cinematic camera still need comparison.
 [100-second Pursue comparison](../build/live-session/mode-pursue-CANADA-100sec-lap-comparison/comparison.json)
+
+A second capture records the finish flags, places, timer and rendered camera
+at viewport return. Both builds eliminate slot 0 in sixth place. Windows does
+so at 61.841 seconds and Linux at 62.709 seconds. Each finish timer reaches
+the results threshold 3.332 seconds after its elimination. The first rendered
+camera difference above the trace tolerance occurs at the Windows elimination
+frame. The direction of the timing gap changes between captures. Lap totals
+already differ before the first elimination in both runs. A fresh split-screen
+opening also matches all 260 rendered camera poses within trace tolerance.
+[Live finish comparison](../build/live-session/mode-pursue-CANADA-finish-comparison/comparison.json)
+[Split-screen camera comparison](../build/live-session/mode-pursue-CANADA-split-finish-comparison/comparison.json)
+
+A third capture includes indexed pixels and the results page number. The
+first results page opens at 62.485 seconds on Windows and 62.793 seconds on
+Linux. Both open 3.332 seconds after their respective eliminations. Of the
+2,878 synchronized frames, 1,732 match byte for byte. Both builds show page
+1 for 438 paired frames and each pair differs. The pixel comparison covers
+both the results panel and the moving race view behind it.
+[Live Pursue results and framebuffer comparison](../build/live-session/mode-pursue-CANADA-results-pixels/comparison-final.json)
 
 ## Surface, sprite and resource paths
 

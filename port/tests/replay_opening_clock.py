@@ -87,7 +87,8 @@ def capture(out, *, pixels=False, vertices=False, ai_controls=False, resolution=
     disc = IgnitionDisc(DEFAULT_DATA_DISC, target=original)
     exe = compile_win32_helper('tracer', TRACER_C, ['KERNEL32.LIB', 'USER32.LIB'])
     schema = load_schema(target='original')
-    site, va = (FRAME_RETURN_SITE, FRAME_RETURN_VA) if pixels else (FRAME_SITE, schema.symbol_va(FRAME_SITE))
+    pursue = mode == MODES.index('pursue')
+    site, va = (FRAME_RETURN_SITE, FRAME_RETURN_VA) if pixels or pursue else (FRAME_SITE, schema.symbol_va(FRAME_SITE))
     menu_bp = 'BP' if split else 'BP_ONCE'
     lines = ['FULL_PRECISION', f'{menu_bp} Menu_Tick {schema.symbol_va("Menu_Tick"):x}', f'BP {site} {va:x}']
     if ai_controls:
@@ -116,9 +117,13 @@ def capture(out, *, pixels=False, vertices=False, ai_controls=False, resolution=
         if ghost_bytes is not None:
             opponent = schema.symbol_va('g_raceOrderingModeFlag')
             lines.append(f'SCALAR ghost_opponent i32 {opponent:x}')
-    if mode == MODES.index('pursue'):
+    if pursue:
         remaining = schema.symbol_va('g_resetEliminationCount')
         lines.append(f'SCALAR pursuit_remaining i32 {remaining:x}')
+        lines.append(f'RACE_FINISH {va:x} {schema.symbol_va("g_lisaCamera"):x}')
+        for name, kind in (('g_RaceTimer', 'f64'), ('g_PlayerCarChoice', 'i32'),
+                           ('g_CinematicCameraAngleState', 'i32'), ('g_leaderVehicle', 'i32')):
+            lines.append(f'SCALAR {name} {kind} {schema.symbol_va(name):x}')
     if split:
         menu = schema.symbol_va('g_menuPageRuntime')
         menu_config = schema.symbol_va('g_menuConfigurationData')
@@ -310,7 +315,8 @@ def replay(folder, out, binary):
         assert report['ghost_capture']['opponent_frames'] > 0
         report['ghost_sha256'] = drive['ghost_sha256']
     if capture_path.is_file():
-        report['pixels'] = compare_pixels(frames, capture_path, native_pixels)
+        native_finish = report.get('finish', {}).get('transitions', {}).get('native', ())
+        report['pixels'] = compare_pixels(frames, capture_path, native_pixels, native_finish)
         if 'resolution' in drive:
             actual = report['pixels']
             assert f"{actual['width']}x{actual['height']}" == drive['resolution']
@@ -389,9 +395,12 @@ def compare_vertices(frames, metadata, windows_path, native_path, split=False):
     return dict(frames=len(frames), exact_frames=exact_frames, exact_views=exact_views, differences=differences)
 
 
-def compare_pixels(frames, windows_pixels, native_pixels):
+def compare_pixels(frames, windows_pixels, native_pixels, native_finish=()):
     exact = 0
     first = worst = first_after_wave = None
+    page_transitions = {row['frame']: row['page'] for row in native_finish}
+    native_page = result_frames = exact_result_frames = 0
+    smallest_result_difference = None
     dimensions = frames[0][1]['pixels']
     resolution = (dimensions['width'], dimensions['height'])
     assert f'{resolution[0]}x{resolution[1]}' in RESOLUTIONS
@@ -404,10 +413,18 @@ def compare_pixels(frames, windows_pixels, native_pixels):
             reference = windows.read(width * height)
             actual = native.read(width * height)
             assert len(reference) == len(actual) == width * height
-            if reference == actual:
+            native_page = page_transitions.get(i, native_page)
+            both_show_board = native_page > 0 and state.get('g_PlayerCarChoice') == native_page
+            equal = reference == actual
+            if both_show_board:
+                result_frames += 1
+                exact_result_frames += equal
+            if equal:
                 exact += 1
                 continue
             offsets = [j for j, (a, b) in enumerate(zip(reference, actual, strict=True)) if a != b]
+            if both_show_board and (smallest_result_difference is None or len(offsets) < smallest_result_difference):
+                smallest_result_difference = len(offsets)
             x = [j % width for j in offsets]
             y = [j // width for j in offsets]
             difference = dict(frame=i, countdown=state['g_RaceTimer_P2'], time=state['g_raceTime'],
@@ -420,9 +437,35 @@ def compare_pixels(frames, windows_pixels, native_pixels):
             if first_after_wave is None and (difference['countdown'] < 0 or difference['countdown'] >= 100):
                 first_after_wave = difference
         assert not native.read(1)
-    return dict(width=resolution[0], height=resolution[1], exact_frames=exact, frames=len(frames),
-                first_difference=first, largest_difference=worst,
-                first_difference_after_wave=first_after_wave)
+    report = dict(width=resolution[0], height=resolution[1], exact_frames=exact, frames=len(frames),
+                  first_difference=first, largest_difference=worst, first_difference_after_wave=first_after_wave)
+    if result_frames:
+        report['same_results_page'] = dict(frames=result_frames, exact_frames=exact_result_frames,
+                                           smallest_difference=0 if exact_result_frames else smallest_result_difference)
+    return report
+
+
+def compare_finish(state, original, port, frame, history, differences):
+    clock = port['race_clock']
+    position = dict(frame=frame, time=clock['seconds'])
+    rows = (('windows', state['g_RaceTimer'], state.get('g_PlayerCarChoice'), original['racers']),
+            ('native', clock['finish'], port.get('results', {}).get('page', 0), port['racers']))
+    states = {}
+    for side, timer, page, racers in rows:
+        eliminated = [[racer['i'], racer['finish_position']] for racer in racers if racer['eliminated']]
+        current = dict(active=timer >= 0, timer_complete=timer >= 120, page=page, eliminated=eliminated)
+        events = history[side]
+        if not events or any(current[key] != events[-1][key] for key in current):
+            events.append(dict(**position, **current, timer=timer))
+        states[side] = dict(timer=timer, page=page, eliminated=eliminated)
+    windows, native = states['windows'], states['native']
+    for field in ('timer', 'page', 'eliminated'):
+        if field in differences or windows[field] is None:
+            continue
+        same = (math.isclose(windows[field], native[field], abs_tol=1e-8) if field == 'timer'
+                else windows[field] == native[field])
+        if not same:
+            differences[field] = dict(**position, windows=windows[field], native=native[field])
 
 
 def compare(frames, native, split=False):
@@ -438,6 +481,8 @@ def compare(frames, native, split=False):
     native_pursuit_changes = []
     first_pursuit = None
     first_pursuit_lap = None
+    finish_history = {'windows': [], 'native': []}
+    finish_differences = {}
     capture_count = None
     first_capture = None
     opponent_frames = 0
@@ -471,6 +516,8 @@ def compare(frames, native, split=False):
                     first_pursuit_lap = dict(frame=i, time=clock['seconds'], windows=original_laps, native=native_laps)
                 if remaining != native_remaining and first_pursuit is None:
                     first_pursuit = dict(frame=i, time=clock['seconds'], windows=remaining, native=native_remaining)
+            if 'g_RaceTimer' in state:
+                compare_finish(state, original, port, i, finish_history, finish_differences)
             if 'ghost_cursor' in state:
                 cursor = state['ghost_cursor']
                 # The Windows cursor wraps to zero when the buffer is full.
@@ -482,13 +529,18 @@ def compare(frames, native, split=False):
             assert len(port['race_setup']['viewports']) == 1 + split
             if split:
                 assert all(player['controller'] == 0 for player in port['race_setup']['players'][:2])
-            # The native frame snapshot retains the last rendered viewport.
-            chase = original['racers'][int(split)].get('chase')
-            if chase is not None:
+            # Both completed frames retain the last rendered viewport. Older
+            # captures only contain the normal forward chase configuration.
+            pose = original.get('camera')
+            if pose is None:
+                assert 'g_RaceTimer' not in state, 'Finish capture is missing its rendered camera'
+                if chase := original['racers'][int(split)].get('chase'):
+                    pose = dict(pos=[chase['x'], chase['height'] + chase['height_offset'], chase['z']],
+                                angles=[chase['pitch_base'] + chase['smoothing'] + chase['roll_offset'], chase['yaw'], 0])
+            if pose is not None:
                 camera_count += 1
                 camera = port['camera']
-                position = [chase['x'], chase['height'] + chase['height_offset'], chase['z']]
-                angles = [chase['pitch_base'] + chase['smoothing'] + chase['roll_offset'], chase['yaw'], 0]
+                position, angles = pose['pos'], pose['angles']
                 pos_error = math.dist(position, camera['pos'])
                 angle_error = math.dist(angles, camera['angles'])
                 worst_camera_pos = max(worst_camera_pos, pos_error)
@@ -524,6 +576,8 @@ def compare(frames, native, split=False):
     if pursuit_changes:
         report['pursuit'] = dict(changes=pursuit_changes, native_changes=native_pursuit_changes,
                                  first_difference=first_pursuit, first_lap_difference=first_pursuit_lap)
+    if finish_history['windows']:
+        report['finish'] = dict(transitions=finish_history, first_differences=finish_differences)
     if capture_count is not None:
         report['ghost_capture'] = dict(records=capture_count, first_difference=first_capture,
                                        opponent_frames=opponent_frames)
@@ -586,6 +640,7 @@ if __name__ == '__main__':
     pursuit = report.get('pursuit', {})
     difference = (report['first_step'] or report['first_position'] or report.get('camera', {}).get('first_difference')
                   or pursuit.get('first_difference') or pursuit.get('first_lap_difference')
+                  or report.get('finish', {}).get('first_differences')
                   or report.get('ghost_capture', {}).get('first_difference'))
     if args.require_match and difference:
         sys.exit(1)

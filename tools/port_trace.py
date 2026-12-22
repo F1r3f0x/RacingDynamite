@@ -59,6 +59,7 @@ static FILE *g_pixels_file;
 static DWORD g_vertices_site, g_vertices_va, g_camera_va;
 static FILE *g_vertices_file;
 static DWORD g_ai_site, g_ai_active_va;
+static DWORD g_finish_site, g_finish_camera_va;
 
 static void add_thread(DWORD tid, HANDLE handle) {
     if (g_thread_count < MAX_THREADS) {
@@ -154,6 +155,29 @@ static void write_f64_json(FILE *fp, double v) {
     }
 }
 
+static void dump_view_pose(FILE *fp, HANDLE proc) {
+    DWORD camera;
+    double pose[6];
+    int i;
+    if (!read_mem(proc, g_finish_camera_va, &camera, 4) || !camera ||
+        !read_mem(proc, camera, pose, sizeof(pose))) return;
+    fputs(",\"camera\":{\"pos\":[", fp);
+    for (i = 0; i < 6; ++i) {
+        if (i == 3) fputs("],\"angles\":[", fp);
+        else if (i) fputc(',', fp);
+        write_f64_json(fp, pose[i]);
+    }
+    fputs("]}", fp);
+}
+
+static void dump_racer_finish(FILE *fp, HANDLE proc, DWORD base) {
+    double elimination;
+    int place;
+    if (read_mem(proc, base + 0x60c, &elimination, 8))
+        fputs(elimination != 0.0 ? ",\"eliminated\":true" : ",\"eliminated\":false", fp);
+    if (read_mem(proc, base + 0x3a0, &place, 4)) fprintf(fp, ",\"finish_position\":%d", place);
+}
+
 static double chase_value(const unsigned char *record, int offset) {
     double value;
     memcpy(&value, record + offset, sizeof(value));
@@ -193,6 +217,7 @@ static void dump_ai_control(FILE *fp, HANDLE proc, DWORD stack) {
 static void dump_tick(FILE *fp, HANDLE proc, DWORD tick, DWORD bp_idx, DWORD elapsed_ms, DWORD fpcw, DWORD stack) {
     int i;
     DWORD ptr, nr = 0;
+    const int finish = g_finish_site && g_bp_vas[bp_idx] == g_finish_site;
     fprintf(fp, "{\"tick\":%lu,\"elapsed_ms\":%lu,\"site\":\"%s\",\"bp_va\":\"0x%08lx\",\"scalars\":{",
             (unsigned long)tick, (unsigned long)elapsed_ms, g_bp_names[bp_idx], (unsigned long)g_bp_vas[bp_idx]);
     for (i = 0; i < g_scalar_count; ++i) {
@@ -258,11 +283,13 @@ static void dump_tick(FILE *fp, HANDLE proc, DWORD tick, DWORD bp_idx, DWORD ela
                 if (read_mem(proc, base + 0x374, &laps, 4)) fprintf(fp, ",\"laps\":%d", laps);
                 if (read_mem(proc, base + 0x39C, &rank, 4)) fprintf(fp, ",\"rank\":%d", rank);
                 if (g_full_precision) dump_chase(fp, proc, i);
+                if (finish) dump_racer_finish(fp, proc, base);
                 fputc('}', fp);
             }
             fputc(']', fp);
         }
     }
+    if (finish) dump_view_pose(fp, proc);
     if (g_pixels_file && g_bp_vas[bp_idx] == g_pixels_site) dump_pixels(fp, proc);
     if (g_vertices_file && g_bp_vas[bp_idx] == g_vertices_site) dump_vertices(fp, proc);
     if (g_ai_site && g_bp_vas[bp_idx] == g_ai_site) dump_ai_control(fp, proc, stack);
@@ -300,6 +327,11 @@ static int parse_config(const char *path) {
             }
         } else if (strcmp(tag, "AI_CONTROL") == 0) {
             sscanf(line + 10, "%lx %lx", &g_ai_site, &g_ai_active_va);
+        } else if (strcmp(tag, "RACE_FINISH") == 0) {
+            if (sscanf(line + 11, "%lx %lx", &g_finish_site, &g_finish_camera_va) != 2) {
+                fclose(fp);
+                return 0;
+            }
         } else if (strcmp(tag, "SCALAR") == 0 && g_scalar_count < MAX_SCALARS) {
             if (sscanf(line + 7, "%47s %15s %lx", name, kind_s, &va) == 3) {
                 strncpy(g_scalars[g_scalar_count].name, name, 47);
