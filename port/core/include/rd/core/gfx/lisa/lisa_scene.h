@@ -4,6 +4,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+uint16_t rd_mesh_radius(const uint8_t *vertex, int32_t remaining, int replacing);
 typedef struct {
     const uint8_t *base;
     int32_t sample_span;

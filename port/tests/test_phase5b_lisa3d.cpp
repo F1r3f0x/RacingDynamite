@@ -55,11 +55,15 @@ void lifecycle() {
     CHECK(s.update_object_spatial_grid(b));
     s.collect_orthographic_visible_objects();
     CHECK(s.visible_objects == std::vector<LisaHandle>({c.object, a.object, b.object}));
-    b.position[0] = 512;
+    b.position[0] = 513;
     CHECK(!s.update_object_spatial_grid(b) && s.spatial_objects[1].position[0] == 256);
+    b.position[0] = 512; // inclusive world limit, next linear row
+    CHECK(s.update_object_spatial_grid(b) && s.spatial_objects[1].position[0] == 512);
     CHECK(!s.return_dynamic_object_slot(c));
     CHECK(s.remove_object_from_cell(c) && s.spatial_objects[2].spatial_link == a.object);
     CHECK(s.return_dynamic_object_slot(c) && !s.return_dynamic_object_slot(c));
+    CHECK(c.object.value == 2 && s.spatial_objects[2].self == c.object);
+    CHECK(s.spatial_objects[2].spatial_link == a.object);
     CHECK(s.create_dynamic_object(d, {}) && d.object.value == 2);
     CHECK(s.set_dynamic_object_mesh(d, {.mesh = mesh, .radius = 0xffff}));
     CHECK(s.spatial_objects[2].binding.radius == 13);
@@ -674,7 +678,90 @@ void retail_tracks(std::ofstream& replay) {
 }
 } // namespace
 
+static void replay_capacity() {
+    LisaSystem s;
+    int width, height, count;
+    while (std::cin >> width >> height >> count) {
+        CHECK(s.init_spatial_grid(width, height, count));
+        CHECK(s.spatial_objects.size() == u32(count) && s.free_object_slots.size() == u32(count));
+        for (int i = 0; i <= count; ++i) {
+            LisaObjectDescriptor d;
+            const bool created = s.create_dynamic_object(d, {});
+            CHECK(created == (i < count));
+            std::cout << i32(d.object.value) << ' ';
+        }
+        std::cout << '\n';
+    }
+}
+
+// Exchange slot numbers in place of the Windows object's 32-bit pointers.
+static void replay_grid() {
+    LisaSystem s;
+    std::array<LisaObjectDescriptor, 5> descriptors{};
+    std::array<std::array<u8, 257>, 5> streams{};
+    int op, index;
+    while (std::cin >> op >> index) {
+        if (op == 0) {
+            int height;
+            CHECK(std::cin >> height);
+            CHECK(s.init_spatial_grid(index, height, 4));
+            descriptors = {};
+            s.camera.position = {768, 0, 768};
+            s.camera.rotation[0] = 900;
+            continue;
+        }
+        auto& d = descriptors.at(index);
+        for (auto& v : d.position) CHECK(std::cin >> v);
+        for (auto& v : d.parameter) CHECK(std::cin >> v);
+        bool ok = false;
+        if (op == 1 || op == 2) {
+            LisaMeshBinding b;
+            int n;
+            CHECK(std::cin >> b.texture_sheet >> b.option_a >> b.option_b >> b.radius >> b.option_c >> n);
+            auto mesh = std::span(streams[index]).subspan(1);
+            BinaryWriter out(mesh);
+            CHECK(out.write_i32_le(n) && out.write_i32_le(0));
+            for (int i = 0; i < n * 3; ++i) {
+                i32 v;
+                CHECK(std::cin >> v && out.write_i32_le(v));
+            }
+            b.mesh = mesh.first(out.tell());
+            ok = op == 1 ? s.create_dynamic_object(d, b) : s.set_dynamic_object_mesh(d, b);
+        } else if (op == 3) ok = s.move_dynamic_object(d);
+        else if (op == 4) ok = s.update_object_spatial_grid(d);
+        else if (op == 5) ok = s.remove_object_from_cell(d);
+        else if (op == 6) ok = s.return_dynamic_object_slot(d);
+        else CHECK(false);
+        std::cout << ok << ' ' << i32(d.object.value) << ' ' << d.runtime_state;
+        for (const auto& obj : s.spatial_objects) {
+            std::cout << ' ' << i32(obj.self.value);
+            if (!obj.self) continue;
+            const auto& b = obj.binding;
+            int mesh = -1;
+            for (int i = 0; i < int(streams.size()); ++i)
+                if (b.mesh.data() == streams[i].data() + 1) mesh = i;
+            std::cout << ' ' << mesh << ' ' << b.texture_sheet;
+            for (auto v : obj.position) std::cout << ' ' << v;
+            for (auto v : obj.parameter) std::cout << ' ' << v;
+            std::cout << ' ' << b.option_a << ' ' << b.option_b << ' ' << b.radius << ' ' << b.option_c
+                      << ' ' << i32(obj.spatial_link.value);
+        }
+        s.collect_orthographic_visible_objects();
+        for (auto h : s.visible_objects) std::cout << ' ' << h.value;
+        std::cout << '\n';
+    }
+    CHECK(std::cin.eof() && std::cout.good());
+}
+
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--capacity") {
+        replay_capacity();
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--grid") {
+        replay_grid();
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--stops") {
         int opcode, prefix;
         while (std::cin >> opcode >> prefix) {

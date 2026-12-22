@@ -1,6 +1,6 @@
 #include <rd/core/gfx/lisa/lisa_grid.hpp>
+#include <rd/core/gfx/lisa/lisa_scene.h>
 
-#include <algorithm>
 #include <cmath>
 #include <limits>
 
@@ -20,18 +20,7 @@ bool resolve_radius(LisaMeshBinding& b, bool replacing) {
     if (!reader.read_i32_le(count) || !reader.skip(4) || count < 0 ||
         static_cast<u32>(count) > reader.remaining() / 12)
         return false;
-    i32 maximum = -1000;
-    auto magnitude = [](i32 v) { return v < 0 ? 0u - u32(v) : u32(v); };
-    for (i32 i = 0; i < count; ++i) {
-        i32 x, y, z;
-        if (!reader.read_i32_le(x) || !reader.read_i32_le(y) || !reader.read_i32_le(z)) return false;
-        // The original compares the wrapped Manhattan distance as a signed word.
-        if (i32(magnitude(x) + magnitude(y) + magnitude(z)) <= maximum) continue;
-        const f64 xx = f64(x) * x, yy = f64(y) * y, zz = f64(z) * z;
-        const f64 length = std::sqrt(replacing ? (xx + zz) + yy : (xx + yy) + zz);
-        if (length < 2147483648.0) maximum = std::max(maximum, i32(length));
-    }
-    b.radius = static_cast<u16>(maximum);
+    b.radius = rd_mesh_radius(b.mesh.data() + 8, count, replacing);
     return true;
 }
 } // namespace
@@ -65,8 +54,8 @@ bool LisaSystem::init_spatial_grid(i32 width, i32 height, u32 count) {
     vertices.clear();
     raster_packet_storage.clear();
     draw_commands.clear();
-    buckets_pending_=false;
-    camera.transformed_vertex_count=camera.depth_command_count=camera.secondary_command_count=0;
+    buckets_pending_ = false;
+    camera.transformed_vertex_count = camera.depth_command_count = camera.secondary_command_count = 0;
     camera.visible_object_count = camera.candidate_count = 0;
     return true;
 }
@@ -74,13 +63,13 @@ bool LisaSystem::init_spatial_grid(i32 width, i32 height, u32 count) {
 LisaSpatialObject* LisaSystem::lookup(LisaHandle h) {
     if (h.value >= spatial_objects.size()) return nullptr;
     auto& obj = spatial_objects[h.value];
-    return obj.self == h ? &obj : nullptr;
+    return !obj.released && obj.self == h ? &obj : nullptr;
 }
 
 LisaHandle* LisaSystem::cell(const std::array<i32, 3>& p) {
-    const auto [x, y, z] = p;
-    if (x < 0 || z < 0 || x > width_ || z > height_ || x / 256 >= columns_) return nullptr;
-    const auto index = std::size_t(z / 256) * columns_ + x / 256;
+    // Initial placement and removal use a linear index with truncation
+    // toward zero. Only the updater checks world coordinates first.
+    const auto index = u32(p[2] / 256) * u32(columns_) + u32(p[0] / 256);
     return index < cells_.size() ? &cells_[index] : nullptr;
 }
 
@@ -132,9 +121,12 @@ bool LisaSystem::unlink(LisaSpatialObject& obj) {
 
 bool LisaSystem::update_object_spatial_grid(const LisaObjectDescriptor& d) {
     auto* obj = lookup(d.object);
-    auto* head = cell(d.position);
-    if (!obj || !head || obj->linked != (d.runtime_state == 1)) return false;
-    if (d.runtime_state == 1 && head != cell(obj->position)) {
+    const auto x = d.position[0], z = d.position[2];
+    if (!obj || obj->linked != (d.runtime_state == 1) || x < 0 || x > width_ || z < 0 || z > height_)
+        return false;
+    if (obj->linked && (x / 256 != obj->position[0] / 256 || z / 256 != obj->position[2] / 256)) {
+        auto* head = cell(d.position);
+        if (!head) return false;
         if (!unlink(*obj)) return false;
         obj->spatial_link = *head;
         *head = d.object;
@@ -152,12 +144,13 @@ bool LisaSystem::remove_object_from_cell(LisaObjectDescriptor& d) {
     return true;
 }
 
-bool LisaSystem::return_dynamic_object_slot(LisaObjectDescriptor& d) {
+bool LisaSystem::return_dynamic_object_slot(const LisaObjectDescriptor& d) {
     auto* obj = lookup(d.object);
     if (!obj || obj->linked || d.runtime_state == 1 || !next_slot_) return false;
     free_object_slots[--next_slot_] = d.object;
-    obj->self = {};
-    d.object = {};
+    // Windows only pushes the pointer. Keep both records intact until
+    // slot reuse and track double returns outside the original fields.
+    obj->released = true;
     return true;
 }
 } // namespace rd::gfx

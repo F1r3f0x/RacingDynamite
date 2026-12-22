@@ -1,8 +1,22 @@
-"""Bind Lisa's scene tail and depth traversal to per-scene Linux storage."""
+"""Bind Lisa's mesh radii, scene tail and depth traversal to per-scene Linux storage."""
 from pathlib import Path
 import sys
 
-FUNCTIONS = ('Lisa_TouchRandomMemory', 'Lisa_FlattenDepthBuckets', 'Lisa_RenderScene')
+FUNCTIONS = ('Lisa_CreateDynamicObject', 'Lisa_SetDynamicObjectMesh',
+             'Lisa_TouchRandomMemory', 'Lisa_FlattenDepthBuckets', 'Lisa_RenderScene')
+
+
+def radius_loop(source, name):
+    body = source.split('int32_t Lisa_' + name + '(', 1)[1]
+    loop = body[body.index('        int32_t maximum = -1000;'):body.index('        object->radius = (uint16_t)maximum;')]
+    loop = loop.replace('        const volatile LisaObjectVertex *vertex = mesh->vertices;', '')
+    loop = loop.replace('++vertex', 'vertex += 12')
+    for index, axis in enumerate('xyz'):
+        loop = loop.replace(f'int32_t {axis} = vertex->{axis};',
+                            f'int32_t {axis} = coordinate(vertex + {4 * index});')
+        loop = loop.replace(f'double d{axis} = vertex->{axis};', f'double d{axis} = {axis};')
+    # Convert via a wide integer to avoid an out-of-range floating cast.
+    return loop.replace('(int32_t)sqrt', '(int32_t)(long long)sqrt') + '        return (uint16_t)maximum;'
 
 
 def generate(source):
@@ -22,7 +36,23 @@ def generate(source):
     flatten = flatten.replace('volatile LisaDepthCommand *', 'uint32_t ').replace('LisaDepthCommand *', 'uint32_t ')
     flatten = flatten.replace('void *packet', 'uint32_t packet').replace('command->packet', 'command - 1u')
     flatten = flatten.replace('command->next', 'links[command - 1u]')
+    magnitude = next(line for line in source.splitlines() if line.startswith('#define LISA_MAGNITUDE('))
     return '''#include <rd/core/gfx/lisa/lisa_scene.h>
+#include <math.h>
+
+static int32_t coordinate(const uint8_t *p) {
+    return (int32_t)(p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24));
+}
+
+''' + magnitude + '''
+uint16_t rd_mesh_radius(const uint8_t *vertex, int32_t remaining, int replacing) {
+    if (replacing) {
+''' + radius_loop(source, 'SetDynamicObjectMesh') + '''
+    } else {
+''' + radius_loop(source, 'CreateDynamicObject') + '''
+    }
+}
+#undef LISA_MAGNITUDE
 
 static void sample(const RdTouchRegion *regions, int32_t region_count, uint32_t *checksum,
                    uint32_t *seed, RdSceneRandom draw, int32_t iterations)''' + sampler + '''

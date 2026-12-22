@@ -12,6 +12,33 @@ Test names resolve to `port/tests/replay_NAME.py`. Names ending in `.cpp`
 are native test files in `port/tests/`. A related test exercises the
 subsystem and may cover only a subset of each routine.
 
+## Lisa spatial grid and object lifetime
+
+The [grid replay](../port/tests/replay_grid.py) compares 7,680 operations
+on 256 grids with Windows. It compares the return value, descriptor slot
+and state, the fields of each packed object and the order of the cell
+chains after each operation. Five additional pools check allocation
+order and exhaustion, including the 11 menu and 1,500 race slots.
+
+The [mesh adapter](../port/lisa_scene.py) extracts both radius loops from
+`lisa3d.c`. Creation sums the X and Y squares first. Replacement sums X
+and Z first. The tests include unaligned meshes, zero vertices, explicit
+radii, signed extremes and a wrapped distance estimate. Linux validates
+the byte span before handing vertices to C.
+
+[Grid placement](../port/core/src/gfx/lisa/lisa_grid.cpp) divides signed
+coordinates by 256 and checks the resulting linear index. Updates check
+inclusive world limits before a cell change. Detached pose changes need
+no cell. Removal uses the stored pose and preserves the link. Returning
+a detached slot preserves the descriptor and object until reuse.
+
+Verification covers successful grid allocation at game dimensions,
+valid descriptors and nonfaulting cell indices. Linux still rejects
+out-of-storage accesses, linked or duplicate returns and malformed
+meshes. It resets cached scene lists when replacing a grid. Windows
+allocator failures, arbitrary pointer aliasing and stale handles after
+reuse are outside this comparison.
+
 ## Lisa camera and visibility
 
 The [matrix adapter](../port/object_matrix.py) extracts the Windows viewport

@@ -40,6 +40,7 @@ struct LisaSpatialObject {
     LisaMeshBinding binding{};
     std::array<i32, 3> position{};
     std::array<u16, 3> parameter{};
+    bool released = false;
     bool linked = false; // Detached objects retain their old spatial_link.
 };
 
@@ -82,7 +83,7 @@ struct LisaSystem {
     bool move_dynamic_object(LisaObjectDescriptor&);
     bool update_object_spatial_grid(const LisaObjectDescriptor&);
     bool remove_object_from_cell(LisaObjectDescriptor&);
-    bool return_dynamic_object_slot(LisaObjectDescriptor&);
+    bool return_dynamic_object_slot(const LisaObjectDescriptor&);
     void collect_orthographic_visible_objects();
     void collect_visible_objects();
     void cull_objects();
