@@ -1287,7 +1287,7 @@ below separate from whole-function credit.
 | 7 | Skid and tire smoke switches | Partial | race/particles.cpp | skids checks 164 paired-axle cases. skid_audio checks 336 voice decisions. Compare live trajectories and rendered marks |
 | 7 | Wreck vibration and instrument clipping | Partial | race/hud.cpp, port/hud_motion.py | hud_motion compares 336 Windows anchor and seed combinations including independent dial motion, signed zero and pause. hud_pixels compares complete instrument overlays during seeded single-player and split-screen shake with pause and network flags. Compare live wreck sequences and full scene composition. |
 | 7 | Pursue progress bar and elimination flashes | Partial | race/camera.cpp, hud.cpp, particles.cpp, timing.cpp | progress compares 234 rendered strips using Windows sprite descriptors, draw calls and timer steps. It covers both player slots, all 25 sprites and three resolution modes. opening_clock matches the solo and split-screen Canada opening including the live HUD. elimination checks trail emissions and a Canada race. Compare complete HUD frames during wrecks and finishes. |
-| 7 | Pause and retry controls | Partial | race/pause.cpp | results compares 2,688 Windows keyboard cases. race_joystick compares 2,116 polls and checks the live credit debit, retry countdown and fade. The live retry can still be changed to Quit before the fade. Compare physical controllers and independent full sessions. |
+| 7 | Pause and retry controls | Partial | race/pause.cpp | results compares 2,688 Windows keyboard cases. race_joystick compares 2,116 polls and checks the live credit debit, retry countdown and fade. The live retry can still be changed to Quit before the fade. results_retry drives both Pursue keyboard exits in independent sessions. Compare physical controllers and the remaining race modes. |
 | 7 | Localized pause, HUD and results | Partial | race/pause.cpp, hud.cpp, results.cpp | pause_pixels verifies pause and both prompts on the same redrawn scene background. Compare full HUD and results text, palettes and live timing. |
 | 7 | Human driving, AI, collision and recovery | Partial | race/driving.cpp, ai.cpp, collisions.cpp | driving, ai, walls, pairs, recovery. Compare complete race trajectories |
 | 7 | Championship, Single Race, Pursue and Time Trial | Partial | race/results.cpp, replay.cpp | opening_clock covers normal menu entry, race setup and the first frames in all four modes. full_races, elimination, awards and rival cover later behavior in isolation. Compare local solo and split sessions through results and retries. |
@@ -3053,6 +3053,23 @@ visible until the original countdown exceeds 20. They check that choosing
 Quit during the countdown cancels the retry. Once the fade starts the
 results board and trial capture stop. [Results replay](../port/tests/replay_results.py)
 [Controller replay](../port/tests/replay_race_joystick.py)
+
+The [live confirmation replay](../port/tests/replay_results_retry.py) starts
+solo Canada Pursue in each build from the same profile, holds accelerate
+through a natural finish and answers the English Play Again prompt. Both
+builds place player one sixth. Both Y and N take 50 fade updates. Y starts
+a new countdown with six active racers, zero laps and three credits, and
+the new race reaches green. N returns to the menu. Wall-clock durations
+include each application's frame cadence and loading time.
+
+The AI races run independently and the retry shuffles each build's grid
+with its current random state. The restarted order matches each build's
+saved profile. The first restarted positions agree within `0.000049`
+when compared by grid slot. The scope covers one course, solo keyboard
+input and both choices on results page 1.
+[Live retry comparison](../build/live-session/results-retry/retry-final/comparison.json)
+[Live quit comparison](../build/live-session/results-retry/quit-final/comparison.json)
+[Windows capture driver](../build/live-session/results-retry/capture.py)
 
 ### Time-trial ghost save
 
