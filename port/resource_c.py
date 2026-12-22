@@ -8,7 +8,142 @@ FUNCTIONS = ('Gfx_LoadFileBuffer', 'Gfx_LoadLegacyImageResource', 'Gfx_LoadTgaIm
              'Gfx_GrowNamePairs', 'Gfx_ShrinkNamePairs', 'Gfx_RemoveNamePair',
              'Gfx_FindNamePair', 'Gfx_FindNamedResource', 'Gfx_GrowPointerTable', 'Gfx_NextOccupiedResourceId',
              'Gfx_NextSecondaryResourceId', 'Gfx_NextLineResourceId', 'Gfx_NextNamedResourceId',
-             'Gfx_NextImageResourceId', 'Gfx_SpriteImageOpNative')
+             'Gfx_NextImageResourceId', 'Gfx_SpriteImageOpNative',
+             'Gfx_InitNamedPrimitiveDefault', 'Gfx_CopyAllocatedString', 'Gfx_CopyPrimitiveParameters',
+             'Gfx_CopyNamedPrimitiveDefault', 'Gfx_CopyNamedPrimitiveDescriptor',
+             'Gfx_FreeNamedPrimitiveDescriptor', 'Gfx_NamedPrimitiveOpNative')
+
+
+def named_registry(body):
+    # Widen only addresses. Each image import owns its tables and default.
+    init = body('InitNamedPrimitiveDefault')
+    init = init[init.index('    volatile uint32_t *packet;'):]
+    init = init.replace('Gfx_InitPairStorageControl((GfxPairStorageControl *)&g_nativeNamedPairStorage);',
+                        'if (!rd_pairs_init(&registry->names)) return 0;')
+    init = init.replace('g_nativeSpriteDefaultName', '"default"').replace('g_nativeNamedControl.opaque_prefix[0]', 'registry->table.cursor')
+    init = init.replace('    /* Publish the unchecked allocation before writing the packet. */', '')
+    init = init.replace('    record->parameters =',
+                        '    if (!packet) { rd_named_destroy(registry); return 0; }\n    record->parameters =')
+    init = init.replace('record->', 'registry->fallback.prefix.').replace('return (uint32_t *)packet;', 'return 1;')
+
+    string = body('CopyAllocatedString').replace('return;', 'return 0;')
+    string = string.replace('    for (i = 0;', '    if (!copy) return 0;\n    for (i = 0;')
+    params = body('CopyPrimitiveParameters')
+    params = params.replace('step = *(const volatile uint32_t *)(source + length);',
+                            'memcpy(&step, (const void *)(source + length), sizeof(step));')
+    params = params.replace('    for (i = 0;', '    if (!copy) return 0;\n    for (i = 0;')
+
+    def adapt(code):
+        return (code.replace('GfxNamedPrimitiveDescriptor', 'RdNamedDescriptor')
+                .replace('g_nativeNamedControl', 'registry->table')
+                .replace('g_nativeNamedPrimitiveDefault', '&registry->fallback')
+                .replace('const volatile uint32_t *)registry->table.records', 'const volatile uintptr_t *)registry->table.records')
+                .replace('Gfx_CopyNamedPrimitiveDefault(descriptor)', 'copy_default(registry, descriptor)')
+                .replace('Gfx_CopyNamedRecordBytes', 'copy_record')
+                .replace('Gfx_HashResourceName(record->prefix.name)', 'rd_resource_hash(record->prefix.name, strlen(record->prefix.name))')
+                .replace('Gfx_RemoveNamePair', 'rd_pairs_remove'))
+
+    op = adapt(body('NamedPrimitiveOpNative'))
+    op = op[op.index('    volatile uint32_t *slot;'):]
+    op = op.replace('volatile uint32_t *slot;', 'volatile uintptr_t *slot;')
+    op = op.replace('table->opaque_prefix[0]', 'table->cursor')
+    op = op.replace('Gfx_GrowPointerTable((GfxPointerTable *)table);', 'if (!rd_table_grow(table)) return 0;')
+    op = op.replace('volatile uint32_t *records', 'volatile uintptr_t *records')
+    op = op.replace('volatile uint32_t *)table->records', 'volatile uintptr_t *)table->records')
+    op = op.replace('(uint32_t)Gfx_AllocBytes(sizeof(*record))', '(uintptr_t)Gfx_AllocBytes(sizeof(*record))')
+    op = op.replace('    copy_record(record, descriptor);', '    if (!record) goto fail;\n    copy_record(record, descriptor);')
+    op = op.replace('    hash = rd_resource_hash(record->prefix.name, strlen(record->prefix.name));\n    Gfx_InsertNamePair(hash, id, names);',
+                    '    if (!record->prefix.name) goto fail;')
+    op = op.replace('    return id;', """    if (descriptor->prefix.parameters && !record->prefix.parameters) {
+        free((void *)record->prefix.name);
+        goto fail;
+    }
+    record->owned_name = record->owned_parameters = NULL;
+    hash = rd_resource_hash(record->prefix.name, strlen(record->prefix.name));
+    Gfx_InsertNamePair(hash, id, names);
+    if (names->failed) {
+        rd_named_op(registry, NULL, id, 0);
+        return 0;
+    }
+    return id;
+fail:
+    free((void *)*slot);
+    *slot = 0;
+    if (table->cursor > (uint32_t)id) table->cursor = (uint32_t)id;
+    return 0;""")
+    return f'''int rd_named_init(RdNamedRegistry *registry) {{
+    memset(registry, 0, sizeof(*registry));
+{init}
+}}
+static uint32_t Gfx_CopyAllocatedString(const char *source, char **destination) {{
+{string}
+}}
+static uint32_t Gfx_CopyPrimitiveParameters(const uint32_t *parameters, uint32_t **destination) {{
+{params}
+}}
+static void copy_record(volatile RdNamedDescriptor *to, const RdNamedDescriptor *from) {{
+    *to = *from;
+}}
+static const char *copy_default(const RdNamedRegistry *registry, RdNamedDescriptor *descriptor) {{
+{adapt(body('CopyNamedPrimitiveDefault'))}
+}}
+static void copy_named(const RdNamedRegistry *registry, RdNamedDescriptor *descriptor, int32_t id) {{
+{adapt(body('CopyNamedPrimitiveDescriptor'))}
+}}
+void rd_named_free(RdNamedDescriptor *descriptor) {{
+{adapt(body('FreeNamedPrimitiveDescriptor'))}
+}}
+const RdNamedDescriptor *rd_named_get(const RdNamedRegistry *registry, int32_t id) {{
+    if (id <= 0 || id >= registry->table.capacity) return NULL;
+    return (const RdNamedDescriptor *)registry->table.records[id];
+}}
+int rd_named_copy(const RdNamedRegistry *registry, RdNamedDescriptor *out, int32_t id) {{
+    const RdNamedDescriptor *source = rd_named_get(registry, id);
+    if (!source) source = &registry->fallback;
+    copy_named(registry, out, id);
+    if (out->prefix.name && (!source->prefix.parameters || out->prefix.parameters)) return 1;
+    rd_named_free(out);
+    return 0;
+}}
+// Packet offsets are byte counts and can be unaligned. Validate the borrowed
+// chain once so all subsequent copies can follow the original terminator.
+static int valid_chain(const uint32_t *data, size_t bytes) {{
+    if (!data) return bytes == 0;
+    if (bytes > 0x7fffffff) return 0;
+    const unsigned char *p = (const unsigned char *)data;
+    while (bytes >= 4) {{
+        uint32_t step;
+        memcpy(&step, p, sizeof(step));
+        if (!step) return 1;
+        if (step > 30 || step > bytes) return 0;
+        p += step;
+        bytes -= step;
+    }}
+    return 0;
+}}
+int32_t rd_named_op(RdNamedRegistry *registry, const RdNamedDescriptor *descriptor,
+                    int32_t id, size_t parameter_bytes) {{
+    RdResourceTable *table = &registry->table;
+    RdNamePairs *names = &registry->names;
+    if (descriptor) {{
+        const RdNamedDescriptor *old = rd_named_get(registry, id);
+        if (names->failed || !descriptor->prefix.name ||
+            !valid_chain(descriptor->prefix.parameters, parameter_bytes)) return 0;
+        if (old && (old->prefix.name == descriptor->prefix.name ||
+            (old->prefix.parameters && old->prefix.parameters == descriptor->prefix.parameters))) return 0;
+    }}
+{op}
+}}
+void rd_named_destroy(RdNamedRegistry *registry) {{
+    RdResourceTable *table = &registry->table;
+    for (int32_t id = rd_next_named(0, table); id > 0; id = rd_next_named(id, table))
+        rd_named_op(registry, NULL, id, 0);
+    free(table->records);
+    free(registry->fallback.prefix.parameters);
+    free(registry->names.storage);
+    memset(registry, 0, sizeof(*registry));
+}}
+'''
 
 
 def generate(source, ids, walk):
@@ -155,6 +290,7 @@ int32_t rd_pairs_find(uint32_t key, const RdNamePairs *control, uint32_t *found_
 int32_t rd_pairs_named(const char *name, size_t size, const RdNamePairs *control) {{
 {named}
 }}
+{named_registry(body)}
 void rd_resource_init(void **list_state, int32_t *count_state) {{
 {body('InitResourceLists')}
 }}

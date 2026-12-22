@@ -20,13 +20,12 @@ class ImageResources {
     i32 find(std::string_view name) const;
     std::span<const u32> named_ids() const;
     std::span<const u32> image_ids() const;
-    const std::array<u32, 4>* packet(i32 named_id) const;
+    std::span<const u32> packet(i32 named_id) const;
     const SpriteImageEntry* image(i32 image_id) const { return atlas_.get_image(image_id); }
 
   private:
     SpriteAtlas atlas_;
-    NamePairTable names_;
-    std::vector<std::array<u32, 4>> packets_;
+    RdNamedRegistry registry_{};
     void** lists_;
     i32 counts_[5];
 };

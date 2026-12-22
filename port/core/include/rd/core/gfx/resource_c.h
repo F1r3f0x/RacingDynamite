@@ -34,6 +34,34 @@ void rd_pairs_shrink(RdNamePairs *control);
 int32_t rd_pairs_find(uint32_t key, const RdNamePairs *control, uint32_t *index);
 int32_t rd_pairs_named(const char *name, size_t size, const RdNamePairs *control);
 
+// The Windows descriptor packs four pointers into 77 bytes. Use native
+// alignment for the pointers and keep the scalar words and tail intact.
+typedef struct RdNamedDescriptor {
+    struct {
+        const char *name;
+        uint32_t opaque4, opaque8, scalar_bits[4], opaque28;
+        uint8_t flag;
+        uint32_t *parameters;
+    } prefix;
+    void *owned_name, *owned_parameters;
+    uint8_t opaque_tail[32];
+} RdNamedDescriptor;
+
+typedef struct RdNamedRegistry {
+    RdResourceTable table;
+    RdNamePairs names;
+    RdNamedDescriptor fallback;
+} RdNamedRegistry;
+
+int rd_named_init(RdNamedRegistry *registry);
+void rd_named_destroy(RdNamedRegistry *registry);
+const RdNamedDescriptor *rd_named_get(const RdNamedRegistry *registry, int32_t id);
+int rd_named_copy(const RdNamedRegistry *registry, RdNamedDescriptor *out, int32_t id);
+void rd_named_free(RdNamedDescriptor *descriptor);
+// Pass NULL to delete. The descriptor borrows a terminated packet chain.
+int32_t rd_named_op(RdNamedRegistry *registry, const RdNamedDescriptor *descriptor,
+                    int32_t id, size_t parameter_bytes);
+
 typedef struct RdImageLayout {
     int32_t width, height;
     uint32_t stride, offset;

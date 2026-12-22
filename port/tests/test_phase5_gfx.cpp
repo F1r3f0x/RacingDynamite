@@ -640,6 +640,65 @@ int dump_color() {
 
 } // namespace
 
+static int dump_named() {
+    RdNamedRegistry registry{};
+    if (!rd_named_init(&registry)) return 1;
+    auto write = [](const void* p, size_t n) { std::cout.write(static_cast<const char*>(p), n); };
+    int requested, present, serial, query;
+    std::string name;
+    while (std::cin >> requested >> present >> serial >> query >> name) {
+        RdNamedDescriptor input{};
+        if (!rd_named_copy(&registry, &input, 0)) return 1;
+        std::string borrowed = name;
+        uint32_t packet[] = {12, 1, uint32_t(serial), 8, 1234, 0};
+        input.prefix.name = borrowed.c_str();
+        if (serial % 3 == 1) {
+            packet[0] = 5;
+            packet[1] = 42;
+            packet[2] = 0;
+        }
+        input.prefix.parameters = serial % 3 == 2 ? nullptr : packet;
+        input.prefix.opaque4 = serial;
+        input.prefix.flag = serial & 255;
+        input.opaque_tail[31] = (serial + 1) & 255;
+        const auto id = rd_named_op(&registry, present ? &input : nullptr, requested, input.prefix.parameters ? sizeof(packet) : 0);
+        rd_named_free(&input);
+        borrowed[0] = '!';
+        packet[2] = 0;
+        packet[0] = 0;
+        const auto found = rd_pairs_named(name.data(), name.size(), &registry.names);
+        const auto slot = query < 0 ? id : query;
+        const auto next = rd_next_named(slot, &registry.table);
+        write(&id, 4);
+        write(&found, 4);
+        write(&next, 4);
+        write(&registry.table.cursor, 4);
+        write(&registry.table.capacity, 4);
+        write(registry.names.opaque_prefix, 8);
+        RdNamedDescriptor out{};
+        if (!rd_named_copy(&registry, &out, slot)) return 1;
+        const auto* src = rd_named_get(&registry, slot);
+        if (!src) src = &registry.fallback;
+        if (src->prefix.name == out.prefix.name || (src->prefix.parameters && src->prefix.parameters == out.prefix.parameters) ||
+            out.prefix.name != out.owned_name || out.prefix.parameters != out.owned_parameters) return 1;
+        write(out.prefix.name, std::strlen(out.prefix.name) + 1);
+        write(&out.prefix.opaque4, 29);
+        write(out.opaque_tail, 32);
+        if (const auto* data = out.prefix.parameters)
+            write(data, data[0] == 5 ? 9 : data[1] == 1 ? 24 : 16);
+        rd_named_free(&out);
+    }
+    // Incomplete chains must fail before the live record is replaced.
+    RdNamedDescriptor bad = registry.fallback;
+    uint32_t invalid[] = {12, 1, 2};
+    bad.prefix.parameters = invalid;
+    if (rd_named_op(&registry, &bad, 1, sizeof(invalid))) return 1;
+    invalid[0] = 31;
+    if (rd_named_op(&registry, &bad, 1, sizeof(invalid))) return 1;
+    rd_named_destroy(&registry);
+    return 0;
+}
+
 static int dump_tables() {
     RdResourceTable table{1, 0, 0, nullptr};
     rd::gfx::SpriteAtlas atlas;
@@ -713,11 +772,11 @@ static int dump_resources(const char* root) {
         const auto id = resources.load(files, "ART\\", name.c_str(), tga ? Format::tga : Format::legacy);
         write(&id, 4);
         if (!id) continue;
-        const auto* words = resources.packet(id);
-        if (!words || resources.find(name) != id) return 1;
-        const auto* image = resources.image((*words)[2]);
+        const auto words = resources.packet(id);
+        if (words.size() != 4 || resources.find(name) != id) return 1;
+        const auto* image = resources.image(words[2]);
         if (!image || image->name != name) return 1;
-        write(words->data(), 16);
+        write(words.data(), 16);
         write(&image->width, 4);
         write(&image->height, 4);
         auto* pixels = image->atlas_page
@@ -814,6 +873,7 @@ static int dump_text() {
 int main(int argc, char** argv) {
     if (argc == 2 && std::string_view(argv[1]) == "--text") return dump_text();
     if (argc == 2 && std::string_view(argv[1]) == "--fonts") return dump_fonts();
+    if (argc == 2 && std::string_view(argv[1]) == "--named") return dump_named();
     if (argc == 2 && std::string_view(argv[1]) == "--tables") return dump_tables();
     if (argc == 2 && std::string_view(argv[1]) == "--pairs") return dump_pairs();
     if (argc == 3 && std::string_view(argv[1]) == "--resources") return dump_resources(argv[2]);

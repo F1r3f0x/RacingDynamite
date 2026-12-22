@@ -11,10 +11,15 @@ bool read_resource(hal::IFileSystem& files, const char* prefix, const char* name
 
 ImageResources::ImageResources() : lists_(static_cast<void**>(std::malloc(5 * sizeof(void*)))) {
     if (!lists_) throw std::bad_alloc();
+    if (!rd_named_init(&registry_)) {
+        std::free(lists_);
+        throw std::bad_alloc();
+    }
     rd_resource_init(lists_, counts_);
 }
 
 ImageResources::~ImageResources() {
+    rd_named_destroy(&registry_);
     rd_resource_free(lists_);
 }
 
@@ -27,11 +32,13 @@ std::span<const u32> ImageResources::image_ids() const {
 }
 
 i32 ImageResources::find(std::string_view name) const {
-    return names_.find_name(name);
+    return rd_pairs_named(name.data(), name.size(), &registry_.names);
 }
 
-const std::array<u32, 4>* ImageResources::packet(i32 id) const {
-    return id > 0 && size_t(id) <= packets_.size() ? &packets_[id - 1] : nullptr;
+std::span<const u32> ImageResources::packet(i32 id) const {
+    const auto* record = rd_named_get(&registry_, id);
+    if (!record) return {};
+    return {record->prefix.parameters, 4};
 }
 
 i32 ImageResources::load(hal::IFileSystem& files, const char* prefix, const char* name, Format format) {
@@ -47,15 +54,28 @@ i32 ImageResources::load(hal::IFileSystem& files, const char* prefix, const char
                           i32(layout.stride)};
     const i32 image_id = atlas_.image_op(&desc, 0);
     if (!image_id) return 0;
-    const i32 named_id = i32(packets_.size()) + 1;
-    const bool added = rd_resource_append(&lists_[1], &counts_[1], named_id);
-    if (!added || !rd_resource_append(&lists_[4], &counts_[4], image_id)) {
-        if (added) --counts_[1];
+    RdNamedDescriptor primitive{};
+    if (!rd_named_copy(&registry_, &primitive, 0)) {
         atlas_.image_op(nullptr, image_id);
         return 0;
     }
-    rd_resource_packet(packets_.emplace_back().data(), image_id);
-    names_.insert(hash_resource_name(name), named_id);
+    u32 packet[4];
+    rd_resource_packet(packet, image_id);
+    primitive.prefix.name = name;
+    primitive.prefix.parameters = packet;
+    const i32 named_id = rd_named_op(&registry_, &primitive, 0, sizeof(packet));
+    rd_named_free(&primitive);
+    if (!named_id) {
+        atlas_.image_op(nullptr, image_id);
+        return 0;
+    }
+    const bool added = rd_resource_append(&lists_[1], &counts_[1], named_id);
+    if (!added || !rd_resource_append(&lists_[4], &counts_[4], image_id)) {
+        if (added) --counts_[1];
+        rd_named_op(&registry_, nullptr, named_id, 0);
+        atlas_.image_op(nullptr, image_id);
+        return 0;
+    }
     return named_id;
 }
 } // namespace rd::gfx

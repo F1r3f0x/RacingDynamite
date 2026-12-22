@@ -460,8 +460,8 @@ fails. [Table replay](../port/tests/replay_tables.py) compares 2,041 image
 operations and 10,205 walks with Windows, including three growth steps,
 sparse deletions, overwrites, cursor reuse and out-of-range IDs. The
 Windows replay substitutes allocation, name copying and pixel packing.
-The secondary, line and named walkers match with supplied tables. Their
-registries still need integration, so those three remain partial.
+The secondary and line walkers match with supplied tables. Their
+registries still need integration, so both remain partial.
 
 The [resource replay](../port/tests/replay_resources.py) compares 109 file
 requests through the Windows path builder and image loaders. It captures
@@ -480,10 +480,25 @@ collisions and nested growth. Windows increments the count on reinsertion.
 After adding and removing 40 names the table has 256 slots, zero live IDs
 and a counter of 65. Linux now uses the same C routines.
 
-[ImageResources](../port/core/src/gfx/image_resources.cpp) supports image
-and named IDs within one import. The general named primitive registry,
-mesh integration, resource projection queue, draw-list callback and resource
-baking remain open. Menu cars use Lisa with MENUCAR assets.
+[ImageResources](../port/core/src/gfx/image_resources.cpp) registers both
+legacy and TGA image packets with a per-import named primitive table.
+Temporary descriptors own independent default strings and parameter chains.
+Registered records copy the borrowed name and packet before the importer
+releases its temporary descriptor. Teardown walks occupied named IDs and
+removes their hash entries before freeing the tables.
+
+The [registry replay](../port/tests/replay_named.py) runs the original Windows
+registration and copy functions with a replacement CRT allocator. It compares
+1,033 operations including growth across 1,000 slots, replacement, deletion,
+duplicate names, ID reuse, fallback values, null packets, unaligned byte
+offsets and multi-packet chains. It checks that releasing each temporary
+copy leaves the Windows allocation set unchanged. Linux uses aligned native
+pointers and validates packet lengths before replacing a record. The standalone
+string and parameter copy return conventions and aliasing behavior remain
+partial, as does registration outside the tested ownership model. Stem
+lookup, timed removal, legacy registration, mesh integration, projection
+queues, draw-list callbacks and resource baking remain open. Menu cars
+use Lisa with MENUCAR assets.
 
 ## Input and sound
 
