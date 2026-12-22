@@ -123,6 +123,7 @@ bool Engine::draw_menu(double delta) {
     auto& g = ctx_.menu_graphics;
     if (!prepare_menu()) return false;
     auto& m = ctx_.menu;
+    m.prepare_names();
     auto page = m.active_page;
     auto& surface = ctx_.primary_surface;
     surface.palette = g.palette;

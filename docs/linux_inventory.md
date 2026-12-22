@@ -183,10 +183,13 @@ outside this comparison.
 
 The name editor uses the Menu_ProcessControls scan table and edit branch.
 On confirmation, only bytes up to and including the first zero are copied.
-The [menu replay](../port/tests/replay_menu.py) compares both players' first
-four stored bytes after cancellation, replacement, deletion, space, punctuation
-and keypad input. Deleting the whole default name leaves the second and third
-bytes intact in the saved profile.
+The [menu replay](../port/tests/replay_menu.py) compares all 15 bytes of
+both custom names and the second driver slot after cancellation, replacement,
+deletion, space, punctuation and keypad input. The Menu_DrawPageFrame
+prologue changes an empty first player name or second driver slot to a
+space followed by a zero. The second player's custom name is separate
+and can remain empty. The [profile replay](../port/tests/replay_settings.py)
+checks all three cases before drawing and after one and six frames.
 
 ### Screen corners
 
@@ -747,6 +750,19 @@ both original transition callbacks in its Windows navigation paths.
 This verifies the three small routines. Menu_Tick remains partial.
 
 ### Native settings commit
+
+The [settings adapter](../port/menu_reset.py) compiles the C startup
+conversion for screen size and difficulty, the two blank name checks,
+Menu_ApplySettings and the original driver tag order. The [race start
+replay](../port/tests/replay_race_start.py) compares all 1,431 bytes in
+2,112 Windows applications of settings. Inputs cover four game modes,
+four lobby values, three main and multiplayer selection combinations,
+four screen sizes, all car slots, variable name lengths and nonzero
+padding. A further 12 live routes exercise track loading and quit.
+Verification of Menu_ApplySettings covers valid car indices and terminated
+names. The native adapter bounds each name copy to 15 bytes. The engine
+supplies local lobby state 2. The other lobby values are direct routine
+tests and do not establish network support.
 
 The application saves the applied menu settings at the end of the
 transition before attempting to load a race or quit. The core test

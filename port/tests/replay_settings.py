@@ -19,7 +19,13 @@ SETTINGS, CHECK, READ, PREVIEW = 0x4bf580, 0x4576b0, 0x457420, 0x410930
 STACK, STOP = 0x90f000, 0x910000
 
 
-def reference(pe, data=None):
+def prepare_names(cpu):
+    # Menu_DrawPageFrame, from the first name test to the page lookup.
+    cpu.emu_start(0x409fd5, 0x40a003, count=16)
+    assert cpu.reg_read(UC_X86_REG_EIP) == 0x40a003
+
+
+def reference(pe, data=None, *, drawn=False):
     cpu = Uc(UC_ARCH_X86, UC_MODE_32)
     cpu.mem_map(pe.OPTIONAL_HEADER.ImageBase, pe.OPTIONAL_HEADER.SizeOfImage)
     cpu.mem_write(pe.OPTIONAL_HEADER.ImageBase, pe.get_memory_mapped_image())
@@ -39,6 +45,8 @@ def reference(pe, data=None):
     cpu.emu_start(0x404a60, STOP, count=200000)
     if cpu.reg_read(UC_X86_REG_EIP) != STOP:
         raise ValueError('configuration did not return')
+    if drawn:
+        prepare_names(cpu)
     return cpu.mem_read(SETTINGS, 1431)
 
 
@@ -62,7 +70,7 @@ def main():
             if result.returncode != (0 if success else 1):
                 raise ValueError(result.stderr.decode())
 
-        run('--settings-out', source)
+        run('--ticks', '0', '--settings-out', source)
         defaults = reference(pe)
         compare(defaults, source.read_bytes())
         data = defaults.copy()
@@ -75,7 +83,7 @@ def main():
         data[0x507 + 4] = 2
         source.write_bytes(data)
         run('--settings-in', source, '--settings-out', output)
-        expected = reference(pe, data)
+        expected = reference(pe, data, drawn=True)
         compare(expected, output.read_bytes())
         run('--settings-out', source, success=False)
         compare(data, source.read_bytes())
@@ -93,7 +101,15 @@ def main():
             source.write_bytes(localized)
             target = folder / f'language-{language}.btz'
             run('--settings-in', source, '--settings-out', target)
-            compare(reference(pe, localized), target.read_bytes())
+            compare(reference(pe, localized, drawn=True), target.read_bytes())
+        for offset in (108, 123, 228):
+            blank = data.copy()
+            blank[offset:offset+15] = bytes(1) + b'UNCHANGED TAIL'
+            source.write_bytes(blank)
+            for ticks in (0, 1, 6):
+                path = folder / f'blank-{offset}-{ticks}.btz'
+                run('--ticks', str(ticks), '--settings-in', source, '--settings-out', path)
+                compare(reference(pe, blank, drawn=bool(ticks)), path.read_bytes())
         for bad in (data[:-1], data + b'x', bytes(1431), data[:0x507] + b'\xff' + data[0x508:]):
             source.write_bytes(bad)
             run('--settings-in', source, success=False)

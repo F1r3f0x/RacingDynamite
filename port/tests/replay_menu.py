@@ -88,7 +88,7 @@ def reference(pe, taps, tracks, names=None, bindings=None):
         cpu.mem_write(ROOT_PAGE - (24-index)*24 + 20, words(1))
     for index in (5, 6):
         cpu.mem_write(courses + index * 28 + 26, bytes(2))
-    from replay_settings import SETTINGS
+    from replay_settings import SETTINGS, prepare_names
     cpu.mem_write(SETTINGS + 383, bytes([203,205,200,208,53,52,54,40,46,48,33,47,43,42,44,31]))
     for offset, value in ((108, b'PL1'), (228, b'PL2')):
         cpu.mem_write(SETTINGS + offset, value + bytes(1))
@@ -123,6 +123,9 @@ def reference(pe, taps, tracks, names=None, bindings=None):
             cpu.emu_start(0x4109d0, STOP, count=100000)
             if cpu.reg_read(UC_X86_REG_EIP) != STOP:
                 raise ValueError('Windows menu poll did not return')
+            if names is not None:
+                # Menu_DrawPageFrame repairs two empty slots after the input pass.
+                prepare_names(cpu)
             page = read(STATE + 0x2d0)
             selection = read(STATE + 0x104)
             value = read(read(page + 16) + selection * 28)
@@ -133,7 +136,7 @@ def reference(pe, taps, tracks, names=None, bindings=None):
     if bindings is not None:
         bindings.extend(cpu.mem_read(SETTINGS + 383, 16))
     if names is not None:
-        names.extend(bytes(cpu.mem_read(SETTINGS + offset, 4)) for offset in (108, 228))
+        names.extend(bytes(cpu.mem_read(SETTINGS + offset, 15)) for offset in (108, 228, 123))
 
 
 def main():
@@ -196,10 +199,11 @@ def main():
                 subprocess.run([args.binary, '--settings-out', path, '--ticks', str(2*len(taps)),
                                 *key_args(taps)], check=True)
                 image = path.read_bytes()
-                assert names == [image[108:112], image[228:232]], (player, edit, names, image[108:112], image[228:232])
+                actual = [image[108:123], image[228:243], image[123:138]]
+                assert names == actual, (player, edit, names, actual)
                 expected = (b'PLC', (b'PL1', b'PL2')[player], b'ABC', b'P\0' + bytes([49 + player]),
-                            b'\0L' + bytes([49 + player]), b' {.', b'71+')
-                assert names[player] == expected[case] + bytes(1)
+                            (b' \x001', b'\0L2')[player], b' {.', b'71+')
+                assert names[player][:4] == expected[case] + bytes(1)
         for index, taps in enumerate(paths + [paths[5]]):
             no_disc = index == len(paths)
             cmd = [args.binary, '--trace-out', trace]

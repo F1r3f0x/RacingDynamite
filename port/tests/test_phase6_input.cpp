@@ -455,6 +455,21 @@ int main(int argc, char** argv) {
         notices();
         return 0;
     }
+    if (argc == 2 && std::string_view(argv[1]) == "--menu-apply") {
+        MenuState::SettingsImage image;
+        std::array<i32, 25> choices;
+        std::array<i32, 11> cars;
+        int lobby;
+        while (std::cin >> lobby) {
+            for (auto& choice : choices) CHECK(std::cin >> choice);
+            for (auto& car : cars) CHECK(std::cin >> car);
+            CHECK(std::cin.get() == '\n');
+            CHECK(std::cin.read(reinterpret_cast<char*>(image.data()), image.size()));
+            rd_menu_apply(image.data(), choices.data(), cars.data(), lobby);
+            std::cout.write(reinterpret_cast<const char*>(image.data()), image.size());
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--menu-reset") {
         std::array<uint8_t, 1431> image{};
         char event;

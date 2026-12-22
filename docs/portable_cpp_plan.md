@@ -521,14 +521,15 @@ the transition completes 50 ticks after confirmation. Use an explicit tick
 count to include that interval. Four Enter taps select a fresh championship.
 
 ```sh
-python ../run-build-scratch.py -- sh -ec 'python port/configure_ninja.py --cxx clang++ && ninja -C port/build-san rd_headless && uv run --frozen python -B port/tests/replay_race_start.py'
+python ../run-build-scratch.py -- sh -ec 'python port/configure_ninja.py --cxx clang++ && ninja -C port/build-san rd_headless rd_input_tests && uv run --frozen python -B port/tests/replay_race_start.py'
 python ../run-build-scratch.py -- sh -ec 'port/build-san/rd_headless --tap 28 --tap 28 --tap 28 --tap 28 --ticks 60 --trace-out "$RACING_BUILD_SCRATCH/run.jsonl" && tail -1 "$RACING_BUILD_SCRATCH/run.jsonl"'
 ```
 
 The [startup replay](../port/tests/replay_race_start.py) compares all 1,431
-bytes after [Menu_ApplySettings](../decomp/src/menu.c#L1526) in 12 cases.
-It supplies page selections, offline lobby state and unlocked car indices to
-the Windows routine. Separate portable checks cover the delay, split-screen
+bytes after [Menu_ApplySettings](../decomp/src/menu.c#L1526) in 2,112 direct
+comparisons and 12 menu routes. The [C adapter](../port/menu_reset.py)
+uses the original driver tags, page selections and car mappings. Direct
+comparisons vary the lobby value while live routes use offline state 2. Separate portable checks cover the delay, split-screen
 and solo rosters, reversed steering bindings, championship track selection,
 all seven retail tracks and missing assets. The timing check uses the fixed
 clock and does not compare complete Windows frames.
@@ -708,7 +709,7 @@ The trace exposes `race_clock` and separate indexed `view_hashes` in player
 order. Run the following from the repository root.
 
 ```sh
-python ../run-build-scratch.py -- sh -ec 'python port/configure_ninja.py --cxx clang++ && ninja -C port/build-san rd_headless rd_timing_tests rd_camera_tests && uv run --frozen python -B port/tests/replay_timing.py && uv run --frozen python -B port/tests/replay_camera.py && uv run --frozen python -B port/tests/replay_race_start.py'
+python ../run-build-scratch.py -- sh -ec 'python port/configure_ninja.py --cxx clang++ && ninja -C port/build-san rd_headless rd_input_tests rd_timing_tests rd_camera_tests && uv run --frozen python -B port/tests/replay_timing.py && uv run --frozen python -B port/tests/replay_camera.py && uv run --frozen python -B port/tests/replay_race_start.py'
 ```
 
 The [clock comparison](../port/tests/replay_timing.py) executes Windows

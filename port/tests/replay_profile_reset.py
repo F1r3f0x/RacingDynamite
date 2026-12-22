@@ -7,6 +7,7 @@ import time
 
 from replay_reset import ROOT, BUILD, RESTORE, seed, oracle, compare, pefile, load_target
 from replay_sdl import display
+from replay_settings import reference
 
 
 def check(folder, screen):
@@ -52,7 +53,7 @@ def check(folder, screen):
             compare(initial, settings.read_bytes())
             intact()
             tap('Return', 'Up', 'Return')
-            before = initial.copy()
+            before = reference(pe, initial, drawn=True)
             before[0x507] = 2
             before[0x50b] = 5
             expected = oracle(pe)(RESTORE, before, 6)[0]

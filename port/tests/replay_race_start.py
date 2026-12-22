@@ -1,5 +1,6 @@
 """Drive menu confirmations, compare Menu_ApplySettings and check the loaded retail track."""
 import argparse
+from itertools import product
 import json
 import os
 from pathlib import Path
@@ -19,14 +20,20 @@ ROAD_STEPS = (179, 143, 209, 208, 206, 178, 242)
 PLACEMENTS = (282, 223, 343, 315, 321, 247, 451)
 
 
-def windows_apply(pe, settings, choices, cars):
+def apply_machine(pe):
     cpu = Uc(UC_ARCH_X86, UC_MODE_32)
     cpu.mem_map(pe.OPTIONAL_HEADER.ImageBase, pe.OPTIONAL_HEADER.SizeOfImage)
     cpu.mem_write(pe.OPTIONAL_HEADER.ImageBase, pe.get_memory_mapped_image())
     cpu.mem_map(0x900000, 0x11000)
+    return cpu
+
+
+def windows_apply(pe, settings, choices, cars, lobby=2, cpu=None):
+    if cpu is None:
+        cpu = apply_machine(pe)
     cpu.mem_write(SETTINGS, bytes(settings))
     cpu.mem_write(0x4be6e0, struct.pack('<12i', *cars, *([0] * (12 - len(cars)))))
-    cpu.mem_write(0x4be710, struct.pack('<i', 2))
+    cpu.mem_write(0x4be710, struct.pack('<i', lobby))
     for i, selection in enumerate(choices):
         page = 0x900000 + 32 * i
         cpu.mem_write(0x4be768 + 4 * i, struct.pack('<I', page))
@@ -39,11 +46,38 @@ def windows_apply(pe, settings, choices, cars):
     return cpu.mem_read(SETTINGS, 1431)
 
 
+def packed_settings(pe, binary):
+    cpu = apply_machine(pe)
+    payload = bytearray()
+    expected = []
+    for lobby, mode, main, size, car in product((0, 2, 3, 4), range(4), range(3), range(4), range(11)):
+        # Nonzero padding exposes writes past name terminators and changed
+        # bytes outside the fields owned by Menu_ApplySettings.
+        image = bytearray((i*31+car) & 255 for i in range(1431))
+        struct.pack_into('<2i', image, 64, car, 10-car)
+        struct.pack_into('<i', image, 104, car % 2)
+        struct.pack_into('<i', image, 0x103, size)
+        name = b'PLAYER TWO ABC'[:(car+size+mode) % 15] + bytes(1)
+        image[228:228+len(name)] = name
+        choices = [(car+i) % 2 for i in range(25)]
+        choices[0], choices[2], choices[3], choices[6] = min(main, 1), int(main == 2), mode, car % 7
+        cars = [(i+size) % 11 for i in range(11)]
+        payload.extend((' '.join(map(str, [lobby, *choices, *cars])) + '\n').encode())
+        payload.extend(image)
+        expected.append(windows_apply(pe, image, choices, cars, lobby, cpu))
+    output = subprocess.check_output([binary.with_name('rd_input_tests'), '--menu-apply'], input=payload)
+    assert len(output) == len(expected)*1431
+    for i, image in enumerate(expected):
+        compare(image, output[i*1431:(i+1)*1431])
+    print(f'Matched every byte of {len(expected)} Windows Menu_ApplySettings images.')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--binary', type=Path, default=ROOT / 'port/build-san/rd_headless')
     args = parser.parse_args()
     pe = pefile.PE(data=load_target(ROOT)[1])
+    packed_settings(pe, args.binary)
     defaults = reference(pe)
     with tempfile.TemporaryDirectory(dir=os.environ['RACING_BUILD_SCRATCH']) as temp:
         folder = Path(temp)

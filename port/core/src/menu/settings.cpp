@@ -31,14 +31,16 @@ void MenuState::read_defaults(const SettingsImage& image) {
 bool MenuState::load_settings(std::span<const u8> bytes) {
     MenuState next;
     auto& loaded = next.settings_;
-    if (!formats::load_btz_settings(bytes, loaded) || loaded.format_version != formats::kBtzFormatVersion)
+    SettingsImage image;
+    if (bytes.size() != image.size()) return false;
+    std::ranges::copy(bytes, image.begin());
+    rd_menu_load_fields(image.data());
+    if (!formats::load_btz_settings(image, loaded) || loaded.format_version != formats::kBtzFormatVersion)
         return false;
     next.difficulty_limit_ = static_cast<i32>(loaded.menu_setting_player_count);
     if (next.difficulty_limit_ < 0 || next.difficulty_limit_ > 4 || loaded.screen_size < 0 ||
         loaded.screen_size > 3)
         return false;
-    loaded.menu_lap_count = 3 - loaded.screen_size;
-    loaded.difficulty_tier = std::min(loaded.difficulty_tier, next.difficulty_limit_);
     for (std::size_t i = 0; i < std::size(pages); ++i) {
         auto page = pages[i];
         auto selected = loaded.menu_setting_choice[i];
@@ -102,38 +104,19 @@ void MenuState::configure_cars() {
     values[16][0] = selected[1];
 }
 
-// Menu_ApplySettings. Only the offline lobby state (2) is supported.
+void MenuState::prepare_names() {
+    rd_menu_prepare_names(settings_.player1_custom_name.data(), settings_.driver_names[0].data());
+}
+
 formats::BtzSettings MenuState::apply_settings() {
     if (!available_cars) configure_cars();
-    auto s = snapshot();
-    const auto& choices = s.menu_setting_choice;
-    const bool split = choices[0] == 1 && choices[2] == 0;
-    s.game_splitscreen = split;
-    s.game_mode = choices[3];
-    s.player_car_ids[0] = car_map[s.player_selected_car[0]];
-    s.player_car_ids[1] = split ? car_map[s.player_selected_car[1]] : 1;
-    constexpr const char* tags[] = {"COO", "BAN", "VAC", "ENF", "RED", "BUS",
-                                    "MON", "BUG", "SMO", "VEG", "IGN"};
-    for (i32 i = 1; i < 8; ++i) {
-        if (i >= 2) s.player_car_ids[i] = i;
-        std::copy_n(tags[s.player_car_ids[i]], 4, s.driver_names[i - 1].begin());
-        s.player_active[i] = 1;
-        s.driver_types[i] = 1;
-    }
-    if (split) {
-        const auto& name = s.player2_custom_name;
-        auto n = std::find(name.begin(), name.end(), '\0') - name.begin();
-        std::copy_n(name.begin(), std::min<std::size_t>(n + 1, name.size()), s.driver_names[0].begin());
-        s.player_active[1] = s.player2_option;
-        s.driver_types[1] = 0;
-    }
-    s.driver_types[0] = 0;
-    s.track_index = s.game_mode == 0 ? 0 : choices[6];
-    s.num_racers = s.game_mode == 2 ? (split ? 2 : 1) : 6;
-    s.driver_order = {0, 1, 2, 3, 4, 5, 6, 7};
-    s.multiplayer_mode = 2;
-    s.unknown_4bfb0f = 0;
-    settings_ = s;
-    return s;
+    auto image = export_settings();
+    std::array<i32, std::size(pages)> choices;
+    for (std::size_t i = 0; i < choices.size(); ++i)
+        choices[i] = selections[pages[i]];
+    // The local game enters Menu_ApplySettings in offline lobby state 2.
+    rd_menu_apply(image.data(), choices.data(), car_map.data(), 2);
+    formats::load_btz_settings(image, settings_);
+    return settings_;
 }
 } // namespace rd

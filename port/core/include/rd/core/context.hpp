@@ -274,6 +274,7 @@ struct MenuState {
     void sync_unlocks(const formats::BtzSettings& source);
     void sync_records(const formats::BtzSettings& source) { settings_.track_records = source.track_records; }
     SettingsImage export_settings() const;
+    void prepare_names();
     formats::BtzSettings apply_settings();
     void process_controls(input::InputState& input, double delta = 0, hal::INetworkTransport* network = nullptr);
 

@@ -654,9 +654,9 @@ REVIEWS = {
     'Menu_DrawWidgetElement': ('partial', 'port/menu_widgets.py', 'widgets pages menu_frames'),
     'Menu_TransitionPage': ('partial', 'menu/controls.cpp', 'menu test_phase6_input.cpp'),
     'Menu_ProcessPageKey': ('partial', 'menu/controls.cpp', 'menu pages preview_clock credits menu_clock codes'),
-    'Menu_DrawPageFrame': ('partial', 'menu/draw.cpp', 'widgets pages backdrop models credits menu_clock menu_frames codes'),
+    'Menu_DrawPageFrame': ('partial', 'menu/draw.cpp', 'widgets pages backdrop models credits menu_clock menu_frames codes settings menu'),
     'Menu_ProcessControls': ('partial', 'menu/controls.cpp', 'menu test_phase6_input.cpp preview_clock profile'),
-    'Menu_ApplySettings': ('partial', 'menu/settings.cpp', 'race_start sdl_courses sdl'),
+    'Menu_ApplySettings': ('verified', 'port/menu_reset.py', 'race_start sdl_courses sdl'),
     'Menu_UpdateCheatCodes': ('verified', 'port/menu_widgets.py', 'codes'),
     'Race_IntegrateVehicleDynamics': ('partial', 'race/dynamics.cpp', 'dynamics'),
     'Race_ResolveVehiclePairResponse': ('partial', 'race/collisions.cpp', 'pairs'),
@@ -813,6 +813,7 @@ def inventory():
     from port.obstacle_math import FUNCTIONS as obstacle_math
     from port.ghost_capture import FUNCTIONS as ghost_capture
     from port.menu_session import FUNCTIONS as session
+    from port.menu_reset import FUNCTIONS as reset
     from port.resource_c import FUNCTIONS as resources
     from port.cd_transport import FUNCTIONS as cd_transport
     from port.lightmap_c import FUNCTIONS as lightmap
@@ -831,7 +832,7 @@ def inventory():
                                'Menu_PlaySound', 'Race_DrawPlayerHud', 'Race_InitHudAssets',
                                'Race_UpdateVehicleVisualEffects', 'Race_UpdateResultsUi', 'Race_DrawSpeedometer',
                                'Race_RenderViewportFrame', 'Race_ResetState'},
-                              session, script, widgets, fonts, records, resources, cd_transport, lightmap, keyboard, banks, clocks, transitions,
+                              session, reset, script, widgets, fonts, records, resources, cd_transport, lightmap, keyboard, banks, clocks, transitions,
                               menu_panels, ghost_capture, obstacle_math, weather_c, pause_c)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)
