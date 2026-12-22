@@ -1779,6 +1779,29 @@ difference above 0.0001 at 6.384 seconds.
 [Canada sustained replay with corrected integration](../build/live-session/mode-pursue-CANADA-45sec-integrator-final/comparison.json)
 [Caribbean sustained replay with corrected integration](../build/live-session/pursue-contact-diagnostics/carib-integrator-replay/comparison.json)
 
+### Vehicle and wall collision responses
+
+The native C adapter now preserves the saves and extended intermediates
+in the original response routines. The vehicle pair saves both impulses
+as binary64. The wall response keeps the unrounded impulse for the angular
+update and reloads its binary64 copy for the linear velocity writes.
+
+Feeding both builds identical captured inputs reproduces the same hit
+decisions in 3,019 vehicle pair calls and 237 wall calls. All positions,
+velocity components, yaw rates, impacts, and transformed corners match
+exactly for the 90 vehicle contacts and 152 wall contacts.
+[Vehicle response comparison](../build/live-session/pursue-contact-diagnostics/pair-response-final.json)
+[Wall response comparison](../build/live-session/pursue-contact-diagnostics/wall-response-final.json)
+
+A fresh 33-second Canada Pursue replay matches all 589 contact events
+by physics half-step, contact type and racer. Small motion differences
+accumulate even with that event sequence. In the original 45-second
+replay the first racer position difference above 0.0001 moves to
+15.288 seconds and the first AI input difference to 26.712 seconds.
+The replay matches 1,042 of 1,378 sampled AI decisions.
+[Live contact events](../build/live-session/pursue-contact-diagnostics/contact-event-comparison.json)
+[Sustained replay with corrected contact responses](../build/live-session/mode-pursue-CANADA-45sec-response/comparison.json)
+
 ## Surface, sprite and resource paths
 
 Menu and loading frames pass through the first type-1 buffer before

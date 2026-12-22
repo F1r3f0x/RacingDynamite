@@ -57,8 +57,14 @@ void check_live_pair_center() {
     a.radius = b.radius = 4;
     a.x = 1269.441200587141;
     a.z = 1137.5976306191767;
+    a.vx = -24.703218171930082;
+    a.vz = -10.854601531177217;
+    a.yaw_rate = -0.1047884574439258;
     b.x = 1273.569107779054;
     b.z = 1139.4101776133325;
+    b.vx = -36.93315540378768;
+    b.vz = -13.988506191704532;
+    b.yaw_rate = 0.020361360950727988;
     const RaceCollisionMathState::PointXZ a_corners[] = {
         {1271.045039599205, 1139.3515575315485}, {1271.81786530423, 1137.5927303023877},
         {1268.0225012834098, 1135.925053781018}, {1267.2496755783848, 1137.6838810101788},
@@ -75,6 +81,9 @@ void check_live_pair_center() {
         a.contact_x != 1271.344024786399 || a.contact_z != 1138.4337283489303 ||
         b.contact_x != a.contact_x || b.contact_z != a.contact_z)
         throw std::runtime_error("live vehicle contact center");
+    if (a.yaw_rate != 0.06220075561942604 || b.yaw_rate != 0.21339175208689282 ||
+        a.impact != 12.555864598302097 || b.impact != a.impact)
+        throw std::runtime_error("live vehicle contact response");
 }
 
 void check_live_wall_contact() {
@@ -98,6 +107,8 @@ void check_live_wall_contact() {
     if (!Race_FindSegmentQuadContacts(&car, &edge, 1) ||
         car.x != 1195.7131510337192 || car.z != 1102.0979747384492)
         throw std::runtime_error("live wall contact position");
+    if (car.yaw_rate != 2.1833190467432098 || car.impact != 3.074763743206781)
+        throw std::runtime_error("live wall contact response");
 }
 
 void check_live_contact_corner() {

@@ -86,6 +86,10 @@ def generate(source):
             assert 'signbit(val)' in body
         if name == 'Race_IntegrateVehicleDynamics':
             body = integrate_precision(body)
+        if name == 'Race_ResolveVehiclePairResponse':
+            body = pair_response_precision(body)
+        if name == 'Race_ApplySceneCollisionResponse':
+            body = wall_response_precision(body)
         if name in ('Race_FindVehiclePairContacts', 'Race_FindSegmentQuadContacts'):
             endpoints = (('a0x', 'a0z', 'b0x', 'b0z') if name == 'Race_FindVehiclePairContacts'
                          else ('x1', 'z1', 'ax', 'az'))
@@ -186,6 +190,74 @@ def contact_precision(body, endpoints):
                             f'c{axis} = (double)sum_{axis} / (long double)contacts;')
     return body.replace('sum_x = 0.0, sum_z = 0.0, ', '').replace(
         'max_d2 = 0.0, angle;', 'max_d2 = 0.0, angle;\n    long double sum_x = 0.0L, sum_z = 0.0L;')
+
+
+def response_precision(body, edits):
+    body = re.sub(r'\b(sin|cos|atan2|sqrt)\(', r'\1l(', body)
+    for original, adapted in edits.items():
+        assert original in body, original
+        body = body.replace(original, adapted)
+    return body
+
+
+def pair_response_precision(body):
+    # The two radii, projected velocities and impulses spill to binary64.
+    # Car B's sine and cosine also have saved copies for the lever arm.
+    # Only the second angular response factor spills before the impulses.
+    return response_precision(body, {
+        'double restitution = *(double *)(pa + 0x10) *': 'double restitution = (long double)*(double *)(pa + 0x10) *',
+        'double sin_a, cos_a, sin_b, cos_b;': 'double sin_a, cos_a;\n    long double sin_b, cos_b;',
+        'double vax, vaz, vbx, vbz, rel, impact;': 'double vax, vaz, vbx, vbz, impact;\n    long double rel;',
+        'double ma, mb, ia, ib, msum, fa, fb, la, lb, imp_a, imp_b;':
+            'double ma, mb, ia, ib, fb, imp_a, imp_b;\n    long double msum, fa, la, lb;',
+        'sqrtl(dx_a * dx_a + dz_a * dz_a)': 'sqrtl((long double)dx_a * dx_a + (long double)dz_a * dz_a)',
+        'sqrtl(dx_b * dx_b + dz_b * dz_b)': 'sqrtl((long double)dx_b * dx_b + (long double)dz_b * dz_b)',
+        'dx_a * sin_n - dz_a * cos_n': '(long double)dx_a * sin_n - (long double)dz_a * cos_n',
+        '*(double *)(pa + 0x30) * rad_a': '(long double)*(double *)(pa + 0x30) * rad_a',
+        '*(double *)(pb + 0x30) * rad_b': '(long double)*(double *)(pb + 0x30) * rad_b',
+        '(vax - vbx) * sin_n - (vaz - vbz) * cos_n':
+            '((long double)vax - vbx) * sin_n - ((long double)vaz - vbz) * cos_n',
+        '(vbx * sin_n - vbz * cos_n) - (vax * sin_n - vaz * cos_n)':
+            '((long double)vbx * sin_n - (long double)vbz * cos_n)\n'
+            '        - ((long double)vax * sin_n - (long double)vaz * cos_n)',
+        'fabs(rel)': 'fabsl(rel)',
+        'msum = mb + ma;': 'msum = (long double)mb + ma;',
+        'cosl(angle - ang_a)': 'cosl((long double)angle - ang_a)',
+        'cosl(angle - ang_b)': 'cosl((long double)angle - ang_b)',
+        '(sin_n * sin_a + cos_n * cos_a)': '((long double)sin_n * sin_a + (long double)cos_n * cos_a)',
+        '(sin_n * sin_b + cos_n * cos_b)': '((long double)sin_n * (double)sin_b + (long double)cos_n * (double)cos_b)',
+        '(1.0 + restitution)': '(1.0L + restitution)',
+        'sin_n * imp_a;': '(long double)sin_n * imp_a;',
+        'cos_n * imp_a;': '(long double)cos_n * imp_a;',
+        'sin_n * imp_b;': '(long double)sin_n * imp_b;',
+        'cos_n * imp_b;': '(long double)cos_n * imp_b;',
+        'fb * imp_b;': '(long double)fb * imp_b;',
+        '(double)sx * sin_n': '(long double)sx * sin_n',
+        '(double)sz * cos_n': '(long double)sz * cos_n',
+    })
+
+
+def wall_response_precision(body):
+    # The sign test uses the live tangential projection. The impulse reloads
+    # the saved binary64 projection, and the velocity writes reload its spill.
+    return response_precision(body, {
+        'double p1, p2, v_n, v_t, rel, torque, imp;':
+            'double v_n, rel, torque;\n    long double p1, p2, v_t, torque_work, imp;',
+        '*(double *)(base + 0x10) * g_raceCollisionSceneRestitution':
+            '(long double)*(double *)(base + 0x10) * g_raceCollisionSceneRestitution',
+        'sqrtl(dx * dx + dz * dz)': 'sqrtl((long double)dx * dx + (long double)dz * dz)',
+        'dz * ca - dx * sa': '(long double)dz * ca - (long double)dx * sa',
+        '*(double *)(base + 0x30) * radius': '(long double)*(double *)(base + 0x30) * radius',
+        'rel = v_n - v_t;': 'rel = (long double)v_n - (double)v_t;',
+        'torque = (cosl(angle - theta)': 'torque_work = (cosl((long double)angle - theta)',
+        'if (!(torque <= g_raceCollisionSceneTorqueMaximum))\n        torque = 0.1;':
+            'torque = torque_work <= g_raceCollisionSceneTorqueMaximum ? (double)torque_work : 0.1;',
+        '(1.0 + rest)': '(1.0L + rest)',
+        '(sa * st + ct * ca)': '((long double)sa * st + (long double)ct * ca)',
+        '-= imp * sa;': '-= (long double)(double)imp * sa;',
+        '+= imp * ca;': '+= (long double)(double)imp * ca;',
+        '(double)Menu_SignDouble(imp)': '(long double)Menu_SignDouble(imp)',
+    })
 
 
 def scenery_source(body):
