@@ -1881,6 +1881,49 @@ the step-1 `pitch` (racer 1) and `roll` (racer 2) input differences
 are eliminated completely; the earliest remaining differences match
 the integrator's own same-input residuals.
 
+### Integrator x87 trigonometry
+
+A fresh Canada Pursue capture including countdown
+(`build/live-session/integrator-countdown/capture/frames.ndjson`,
+`step <= 700`) records 4,200 `Race_IntegrateVehicleDynamics` calls
+(2,394 countdown, 1,806 green). Against the previous generated
+integrator using libm `sinl`/`cosl`/`tanl`/`atanl`/`atan2l`, **4,191
+of 4,200** calls matched byte for byte: 8 countdown `drift`-branch
+mismatches (starting at step 3, racer 3, `yaw_rate`, delta `1.71e-24`
+where `heading - vel_angle` is near `2*pi`) and 1 green
+`grounded_grip` mismatch (step 687, racer 3, `vx`/`lateral`, delta
+`2.78e-17`). Hardware x87 transcendental range reduction uses a 66-bit
+approximation of `pi`, unlike libm's exact reduction.
+
+`port/obstacle_math.py` now emits x87 inline-asm helpers
+(`rd_x87_sin`, `rd_x87_cos`, `rd_x87_tan`, `rd_x87_atan`,
+`rd_x87_atan2`) guarded by `#if defined(__i386__) || defined(__x86_64__)`
+with libm fallbacks elsewhere for deferred ARM compilation. On the
+same 4,200 captured packets, **4,200 of 4,200** now match byte for
+byte across countdown, green, drift, grip and airborne branches.
+`port/tests/test_phase7_dynamics.cpp` adds live spot checks for step
+3 racer 3 (`drift`) and step 687 racer 3 (`grounded_grip`).
+
+All component replays pass: dynamics (7,560 steps), collision math
+with both Clang and GCC, pairs (540), walls (480), contact (117),
+suspension (`0x027f` and `0x037f`), vertical (3,312 + 5,184), all
+three wheel traces including the 29,376 recorded `(speed, scale)`
+pairs, strict opening (261/261 positions, pixels and vertices), and
+SDL3 Release CTest (17/17). On `mode-pursue-CANADA-results-pixels`,
+1,836 of 2,878 indexed frames match byte for byte (first pixel diff
+at 32.329 s), slot 0 is eliminated in sixth place at 59.125 s
+(Windows: 59.153 s, **1 frame / 28 ms apart**), and results page 1
+opens 3.332 s later on both builds. Its first position difference
+above 0.0001 moves to 14.577 s (racer 1, `1.05e-4`), while the
+45-second replay stays at 10.808 s (racer 2) and 976/1,378 exact AI
+decisions.
+[Countdown integrator capture](../build/live-session/integrator-countdown/capture/frames.ndjson)
+[Same-input before](../build/live-session/integrator-countdown/same-input.json)
+[Same-input after](../build/live-session/integrator-countdown/same-input-x87.json)
+[45-second replay](../build/live-session/integrator-countdown/final-45sec/comparison.json)
+[Results-pixels replay](../build/live-session/integrator-countdown/final-results-pixels/comparison.json)
+[Strict opening replay](../build/live-session/integrator-countdown/final-opening/comparison.json)
+
 ### First elimination in a live Pursue race
 
 A solo Canada capture holds accelerate for 100 seconds after green in the

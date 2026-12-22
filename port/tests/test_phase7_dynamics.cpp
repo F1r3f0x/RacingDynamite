@@ -30,6 +30,57 @@ void check_live_integration() {
         throw std::runtime_error("live vehicle integration velocity");
 }
 
+void check_live_drift_integration() {
+    // Countdown drift step 3, racer 3: angle - vel_angle is near 2*pi,
+    // distinguishing x87 fsin range reduction from libm sinl().
+    RaceCollisionMathState car{};
+    car.mass = 1000.0;
+    car.inertia = 8000.0;
+    car.front_length = 2.34396;
+    car.rear_length = 4.96368;
+    car.heading = 3.477144088315229;
+    car.x = 1296.9015376355176;
+    car.z = 1148.0249004918464;
+    car.vx = -0.0010064986171268863;
+    car.vz = -0.00035100770915462784;
+    car.pitch = 0.003935125284109223;
+    car.roll = 0.0044356956010466;
+    car.traction_coefficient = 5.2;
+    car.resistance_coefficient = 6.916;
+    car.drift_mode = 1;
+    car.engine_force = -0.26489298094598884;
+    Race_IntegrateVehicleDynamics(&car, 0, 1.0);
+    if (car.yaw_rate != -3.5671004273247403e-10 ||
+        car.vx != -0.00030724611184601553 ||
+        car.vz != -0.0007472071727777491)
+        throw std::runtime_error("live countdown drift integration");
+}
+
+void check_live_grip_integration() {
+    // Green-flag grounded grip step 687, racer 3.
+    RaceCollisionMathState car{};
+    car.mass = 1000.0;
+    car.inertia = 8000.0;
+    car.front_length = 2.34396;
+    car.rear_length = 4.96368;
+    car.heading = 4.715171448176415;
+    car.yaw_rate = 0.12902947559278713;
+    car.x = 1201.0451857522423;
+    car.z = 1080.3543729103956;
+    car.vx = 0.10001998895335279;
+    car.vz = -35.92480791531183;
+    car.steering = 0.02625;
+    car.pitch = -0.14080144545405676;
+    car.roll = -0.004155759806623176;
+    car.traction_coefficient = 5.2;
+    car.resistance_coefficient = 6.916;
+    car.engine_force = 2204.5975955479867;
+    Race_IntegrateVehicleDynamics(&car, 0, 1.0);
+    if (car.vx != 0.16447573943213037 ||
+        car.lateral_velocity != -0.06497003773936291)
+        throw std::runtime_error("live grip integration");
+}
+
 void check_live_airborne_integration() {
     // A window of airborne steps in Windows Caribbean Pursue.
     RaceCollisionMathState car{};
@@ -829,6 +880,8 @@ int main(int argc, char** argv) {
     if (first.collide_with(second) || first.impact || second.contact_x || first.last_impact <= 0)
         throw std::runtime_error("pair separation");
     check_live_integration();
+    check_live_drift_integration();
+    check_live_grip_integration();
     check_live_airborne_integration();
     check_live_pair_center();
     check_live_wall_contact();
