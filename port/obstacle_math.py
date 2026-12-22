@@ -16,6 +16,7 @@ PREAMBLE = """#include "obstacle_math.h"
 #include <stddef.h>
 #include <stdint.h>
 #include <math.h>
+#include <rd/core/math/x87_trig.h>
 
 typedef RaceCollisionMathState RaceDynamicsCameraView;
 _Static_assert(sizeof(RaceCollisionMathState) == 0x1d0, "camera stride");
@@ -85,7 +86,6 @@ def generate(source):
             body = body.replace('if (val > 0.0f)', 'if (val != 0.0f)')
             assert 'signbit(val)' in body
         if name == 'Race_IntegrateVehicleDynamics':
-            yield x87_trig_helpers()
             body = integrate_precision(body)
         if name == 'Race_ResolveVehiclePairResponse':
             body = pair_response_precision(body)
@@ -121,35 +121,6 @@ def generate(source):
         filename = 'menu.c' if owner is menu else 'race.c'
         yield f'#line {start + 1} "decomp/src/{filename}"'
         yield body
-
-
-def x87_trig_helpers():
-    return """\
-#if defined(__i386__) || defined(__x86_64__)
-static long double rd_x87_sin(long double x) { __asm__("fsin" : "+t"(x)); return x; }
-static long double rd_x87_cos(long double x) { __asm__("fcos" : "+t"(x)); return x; }
-static long double rd_x87_tan(long double x) {
-    long double res;
-    __asm__("fptan\\n\\tfstp %%st(0)" : "=t"(res) : "0"(x));
-    return res;
-}
-static long double rd_x87_atan(long double x) {
-    long double one = 1.0L, res;
-    __asm__("fpatan" : "=t"(res) : "0"(one), "u"(x) : "st(1)");
-    return res;
-}
-static long double rd_x87_atan2(long double y, long double x) {
-    long double res;
-    __asm__("fpatan" : "=t"(res) : "0"(x), "u"(y) : "st(1)");
-    return res;
-}
-#else
-static long double rd_x87_sin(long double x) { return sinl(x); }
-static long double rd_x87_cos(long double x) { return cosl(x); }
-static long double rd_x87_tan(long double x) { return tanl(x); }
-static long double rd_x87_atan(long double x) { return atanl(x); }
-static long double rd_x87_atan2(long double y, long double x) { return atan2l(y, x); }
-#endif"""
 
 
 def integrate_precision(body):

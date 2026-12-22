@@ -105,6 +105,16 @@ def motion(source):
     # it as binary64. AI heading uses even this residual on the grid.
     for axis in ('x', 'z'):
         publish = publish.replace(f'{axis} * g_coordinatorPositionScale', f'(long double){axis} * g_coordinatorPositionScale')
+    # Subtract the old axle positions from the extended registers before the
+    # final stores. The original also saves the front slip argument after
+    # subtracting the extended steering + yaw sum.
+    publish = (publish.replace('cos(heading)', 'rd_x87_cos(heading)')
+               .replace('sin(heading)', 'rd_x87_sin(heading)')
+               .replace('atan2(', 'rd_x87_atan2(')
+               .replace('fabs(speed *', 'fabsl((long double)speed *')
+               .replace('r->rear_heading - r->yaw', '(long double)r->rear_heading - r->yaw')
+               .replace('r->front_heading - (steering + r->yaw)',
+                        'r->front_heading - ((long double)steering + r->yaw)'))
     midpoint = source.with_name('race_midpoint.c').read_text()
     body = midpoint[midpoint.index('    double value;'):]
     body = body.replace('    racer = g_pGameRacerStates + offset;\n', '')
@@ -116,13 +126,15 @@ def motion(source):
         ('const double g_coordinatorPositionScale=', 'const double g_coordinatorSpeedDisplayScale='))]
     return """
 #include <math.h>
+#include <rd/core/math/x87_trig.h>
 double Math_NormalizeAngleRadians(double);
 double Math_WrapRange(double, double);
 
 void rd_publish_motion(RdMotion *r, int i, int mode, int kind, int front, int rear,
                        double angle, double x, double z, double speed, double steering)
 {
-    double heading, ch, sh, rear_off, front_off, nx_r, nz_r, nx_f, nz_f;
+    double heading, rear_off, front_off;
+    long double ch, sh, nx_r, nz_r, nx_f, nz_f;
 """ + indent('\n'.join(constants) + '\n' + dedent(publish), '    ') + """
 }
 

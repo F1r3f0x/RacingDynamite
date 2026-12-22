@@ -1895,7 +1895,7 @@ where `heading - vel_angle` is near `2*pi`) and 1 green
 `2.78e-17`). Hardware x87 transcendental range reduction uses a 66-bit
 approximation of `pi`, unlike libm's exact reduction.
 
-`port/obstacle_math.py` now emits x87 inline-asm helpers
+The native integrator uses shared [x87 trigonometry helpers](../port/core/include/rd/core/math/x87_trig.h)
 (`rd_x87_sin`, `rd_x87_cos`, `rd_x87_tan`, `rd_x87_atan`,
 `rd_x87_atan2`) guarded by `#if defined(__i386__) || defined(__x86_64__)`
 with libm fallbacks elsewhere for deferred ARM compilation. On the
@@ -1923,6 +1923,30 @@ decisions.
 [45-second replay](../build/live-session/integrator-countdown/final-45sec/comparison.json)
 [Results-pixels replay](../build/live-session/integrator-countdown/final-results-pixels/comparison.json)
 [Strict opening replay](../build/live-session/integrator-countdown/final-opening/comparison.json)
+
+### Motion publication and axle displacements
+
+The [C motion adapter](../port/game_time.py) keeps the transformed axle
+coordinates in extended precision until it subtracts their previous
+positions. It then stores each coordinate as binary64. It uses the same
+x87 sine, cosine and arctangent helpers as the integrator. The front slip
+calculation keeps the steering and yaw sum in extended precision until
+the subtraction produces the argument for the existing C range wrapper.
+
+The [motion trace replay](../port/tests/replay_motion_trace.py) feeds the
+native adapter 6,714 paired inputs and outputs captured from all six racers
+in a live Canada Pursue race. All 20 reported fields now match bit for bit
+on identical inputs. Each axle displacement field previously differed on
+more than 6,700 samples. Speed already matched on all the
+recorded inputs. The controlled replay also passes 972 motion and midpoint
+cases and 1,944 AI dispatch cases. The strict Pursue opening matches all
+260 indexed frames and projected vertex sets. The 45-second and results
+replays retain their prior trajectory differences.
+[Original motion capture](../build/live-session/motion-publication/windows-registers/frames.ndjson)
+[Motion comparison before](../build/live-session/motion-publication/baseline-registers.json)
+[Motion comparison after](../build/live-session/motion-publication/candidate-registers.json)
+[45-second replay](../build/live-session/motion-publication/candidate-45sec/comparison.json)
+[Results replay](../build/live-session/motion-publication/candidate-results/comparison.json)
 
 ### First elimination in a live Pursue race
 
