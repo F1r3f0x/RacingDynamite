@@ -947,7 +947,39 @@ static int dump_projection() {
     return 0;
 }
 
+static int bitmap_frames() {
+    int kind, pitch;
+    while (std::cin >> kind >> pitch) {
+        if (pitch <= 0 || pitch > 1024 || std::cin.get() != '\n') return 1;
+        std::array<rd::u8, 5400> bytes{};
+        rd::formats::HudBitmapFont font;
+        if (!std::cin.read(reinterpret_cast<char*>(bytes.data()), bytes.size()) || !font.load(bytes)) return 1;
+        std::vector<rd::u8> pixels(pitch * 96, 85);
+        const RdBitmapHud hud{pixels.data(), pixels.size(), pitch, font.raw.data(), font.raw.size()};
+        if (kind == 0) {
+            int x, y, color, length;
+            if (!(std::cin >> x >> y >> color >> length) || length < 0 || length > 512 ||
+                std::cin.get() != '\n') return 1;
+            std::string text(length, '\0');
+            if (!std::cin.read(text.data(), length)) return 1;
+            rd::formats::draw_hud_text(font, pixels, pitch, x, y, rd::u8(color), text);
+        } else if (kind == 1) {
+            RdDebugCoords c{};
+            if (!(std::cin >> c.enabled >> c.x >> c.y >> c.z >> c.angle_x >> c.angle_y)) return 1;
+            rd_debug_coords(&hud, &c);
+        } else if (kind == 2) {
+            RdTelemetry t{};
+            if (!(std::cin >> t.show_fps >> t.fps >> t.recording >> t.confirm >> t.flags >> t.road
+                  >> t.squashed >> t.type1 >> t.type2 >> t.old_ground_y >> t.ground_y >> t.speed)) return 1;
+            rd_telemetry(&hud, &t);
+        } else return 1;
+        dump_bytes(pixels.data(), pixels.size());
+    }
+    return std::cin.eof() ? 0 : 1;
+}
+
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--bitmap") return bitmap_frames();
     if (argc == 2 && std::string_view(argv[1]) == "--queue") return dump_queue();
     if (argc == 2 && std::string_view(argv[1]) == "--projection") return dump_projection();
     if (argc == 2 && std::string_view(argv[1]) == "--instances") return dump_instances();

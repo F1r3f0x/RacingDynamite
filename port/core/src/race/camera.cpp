@@ -263,6 +263,9 @@ bool Engine::render_grid(int screen_size) {
         if ((!w.racers[i].has_quit_or_finished || w.timing.finish <= 120) && !draw_hud(i, frame))
             return false;
     }
+    const auto& font = tables.bitmap_font.raw;
+    const RdBitmapHud hud{pixels.data(), pixels.size(), tables.width, font.data(), font.size()};
+    rd_debug_coords(&hud, &tables.debug_coords);
     return true;
 }
 } // namespace rd

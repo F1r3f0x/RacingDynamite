@@ -1,3 +1,4 @@
+#include <rd/core/gfx/bitmap_hud.h>
 #include <rd/core/formats/fonts.hpp>
 
 #include <cstring>
@@ -79,8 +80,8 @@ i8 HudBitmapFont::glyph_width(i8 idx) const noexcept {
 }
 
 std::size_t HudBitmapFont::glyph_pixel_offset(i8 idx) const noexcept {
-    if (idx < 0) return raw.size();
-    const std::size_t off_pos = 454u + static_cast<std::size_t>(idx) * 4u;
+    if (idx < -6) return raw.size();
+    const auto off_pos = static_cast<std::size_t>(454 + idx * 4);
     if (off_pos + 4u > raw.size()) return raw.size();
     u32 rel = 0;
     BinaryReader br(std::span<const u8>(raw).subspan(off_pos, 4));
@@ -90,32 +91,8 @@ std::size_t HudBitmapFont::glyph_pixel_offset(i8 idx) const noexcept {
 
 i32 draw_hud_text(const HudBitmapFont& font, std::span<u8> dst, i32 pitch,
                   i32 x, i32 y, u8 color_offset, std::string_view text) {
-    i32 cursor_x = x;
-    for (char raw_ch : text) {
-        const i8 ch = static_cast<i8>(raw_ch);
-        if (ch == 0) break;
-        const i8 idx = font.glyph_index(ch);
-        const i8 width = font.glyph_width(idx);
-        if (idx >= 0 && width > 0 && font.height > 0) {
-            const std::size_t pix_off = font.glyph_pixel_offset(idx);
-            for (i32 row = 0; row < font.height; ++row) {
-                for (i32 col = 0; col < width; ++col) {
-                    const std::size_t src_i = pix_off + static_cast<std::size_t>(row * width + col);
-                    if (src_i >= font.raw.size()) continue;
-                    const u8 v = font.raw[src_i];
-                    if (v != 0) {
-                        const i64 dst_i = static_cast<i64>(y + row) * pitch + (cursor_x + col);
-                        if (dst_i >= 0 && static_cast<std::size_t>(dst_i) < dst.size()) {
-                            dst[static_cast<std::size_t>(dst_i)] =
-                                static_cast<u8>((static_cast<u32>(v) + color_offset) & 0xFFu);
-                        }
-                    }
-                }
-            }
-        }
-        cursor_x += static_cast<i32>(width) + static_cast<i32>(font.spacing);
-    }
-    return cursor_x;
+    const RdBitmapHud hud{dst.data(), dst.size(), pitch, font.raw.data(), font.raw.size()};
+    return rd_bitmap_text(&hud, x, y, text.data(), text.size(), color_offset);
 }
 
 } // namespace rd::formats

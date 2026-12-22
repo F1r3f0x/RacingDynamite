@@ -22,7 +22,7 @@ Asset loaders (`Race_LoadTrackAssets`, `Race_LoadTrackPlacements`, `Race_LoadMes
 
 ## 2. In-Race Debug Coordinate Overlay (`Race_DrawDebugCoords`, VA `0x0043EC70`)
 
-When `g_ShowDebugCoords` (VA `0x004949BC`) is enabled during a race, `Race_DrawDebugCoords` ([`decomp/src/race.c`](../../decomp/src/race.c)) renders live camera position, angles, speed, and vehicle state directly into the 8-bit framebuffer using `Menu_DrawHUDText` (VA `0x004133D0`) and the loaded `FONTS/IGNITION.FNT` bitmap font (`g_pHudFontData`, VA `0x00525E58`). See [lft.md](../formats/lft.md#2-windows-ignitionfnt-layout) and [windows_menu_debug_and_hud.md](../ghidra/windows_menu_debug_and_hud.md).
+When `g_ShowDebugCoords` (VA `0x004949BC`) is enabled, [Race_DrawDebugCoords](../../decomp/src/race.c) draws three camera positions and two angles with `Menu_DrawHUDText` (VA `0x004133D0`) and `FONTS/IGNITION.FNT`. The separate `Race_DrawTelemetryOverlay` routine draws speed and vehicle state. See [lft.md](../formats/lft.md#2-windows-ignitionfnt-layout) and [windows_menu_debug_and_hud.md](../ghidra/windows_menu_debug_and_hud.md).
 
 ---
 

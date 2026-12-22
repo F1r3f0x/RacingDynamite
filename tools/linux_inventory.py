@@ -120,7 +120,7 @@ REVIEWS = {
     'Menu_FindTrackSplineNode': ('verified', 'race/road.cpp', 'splines road ai'),
     'Menu_ComputeTrackCentroid': ('verified', 'port/spline_c.py', 'splines'),
     'Menu_DumpAISplineLists': ('missing', 'race/road.cpp', ''),
-    'Menu_DrawHUDText': ('missing', 'race/hud.cpp', ''),
+    'Menu_DrawHUDText': ('verified', 'port/bitmap_hud.py', 'bitmap_hud test_phase4_formats.cpp'),
     'Menu_DrawDebugInt': ('missing', 'race/hud.cpp', ''),
     'Menu_DrawDebugFloat': ('missing', 'race/hud.cpp', ''),
     'Menu_DrawDebugTrackRadar': ('missing', 'race/hud.cpp', ''),
@@ -788,8 +788,8 @@ REVIEWS = {
     'Race_UpdateCheckpointCollisions': ('partial', 'race/checkpoints.cpp', 'checkpoints obstacles collision_math'),
     'Race_ReflectVelocityOnNormal': ('verified', 'race/checkpoints.cpp', 'collision_math obstacles'),
     'Race_UpdateDynamicSourceVolumes': ('verified', 'port/voices.py', 'scenery_sound sound'),
-    'Race_DrawTelemetryOverlay': ('missing', 'race/hud.cpp', ''),
-    'Race_DrawDebugCoords': ('missing', 'race/hud.cpp', ''),
+    'Race_DrawTelemetryOverlay': ('partial', 'port/bitmap_hud.py', 'bitmap_hud test_phase4_formats.cpp'),
+    'Race_DrawDebugCoords': ('partial', 'port/bitmap_hud.py', 'bitmap_hud asset_order test_phase7_scene.cpp'),
     'Race_AddNotification': ('verified', 'port/race_notices.py', 'notifications hud_pixels test_phase7_timing.cpp'),
     'Race_UpdateNotifications': ('verified', 'port/race_notices.py', 'notifications hud_pixels test_phase7_timing.cpp'),
     'Race_DrawNotifications': ('verified', 'port/race_notices.py', 'notifications hud_pixels test_phase7_timing.cpp'),
@@ -837,6 +837,7 @@ def inventory():
     from port.remote_motion import FUNCTIONS as remote_motion
     from port.network_roster import FUNCTIONS as roster
     from port.menu_reset import FUNCTIONS as reset
+    from port.bitmap_hud import FUNCTIONS as bitmap_hud
     from port.hud_load import FUNCTIONS as hud_load
     from port.texture_pages import FUNCTIONS as texture_pages
     from port.pos_frames import FUNCTIONS as pos_frames
@@ -873,7 +874,7 @@ def inventory():
                                'Race_UpdateVehicleVisualEffects', 'Race_UpdateVehicleObjects', 'Race_UpdateResultsUi', 'Race_DrawSpeedometer',
                                'Race_UpdateVehiclePhysics', 'Race_ResolveVehicleContacts',
                                'Race_RenderViewportFrame', 'Race_UpdateLeader', 'Race_ConfigureScreenResolution', 'Race_UpdateChaseCamera', 'Race_ResetState'},
-                              session, ready, packets, roster, remote_motion, matrices, raster_packets, mips, texture_groups, reset, script, widgets, fonts, records, resources, projection, queue, resource_draw, race_notices, standings, race_settings, spatial_query, pos_frames, texture_pages, hud_load, cd_transport, lightmap, keyboard, banks, clocks, transitions,
+                              session, ready, packets, roster, remote_motion, matrices, raster_packets, mips, texture_groups, reset, script, widgets, fonts, records, resources, projection, queue, resource_draw, race_notices, standings, race_settings, spatial_query, pos_frames, texture_pages, hud_load, bitmap_hud, cd_transport, lightmap, keyboard, banks, clocks, transitions,
                               menu_panels, shade_c, cdp, ghost_capture, obstacle_math, particle_c, spline_c, weather_c, pause_c, transmission, turbo, voices, sound_requests)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)

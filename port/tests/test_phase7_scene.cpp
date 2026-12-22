@@ -1643,6 +1643,22 @@ void asset_order(int track, int failure) {
             check(std::find(files.paths.begin(), files.paths.begin() + count, files.paths[i]) ==
                   files.paths.begin() + count);
         for (const auto& page : ctx.world.loading.pages) check(page.empty());
+        check(!raster.debug_coords.enabled);
+        ctx.world.settings.screen_size = 1;
+        ctx.world.raster.debug_coords = {1, -234.25, 1000.75, 45, -17.23, 0.81};
+        ctx.world.timing.countdown = -1;
+        for (int i = 0; i < 3; ++i) {
+            clock.advance();
+            check(game.tick());
+        }
+        const auto& pixels = ctx.primary_surface.pixels;
+        std::vector<u8> expected(pixels.size());
+        const auto& font = raster.bitmap_font.raw;
+        RdBitmapHud target{expected.data(), expected.size(), raster.width, font.data(), font.size()};
+        rd_debug_coords(&target, &raster.debug_coords);
+        check(std::count(expected.begin(), expected.end(), 21) > 0);
+        for (std::size_t i = 0; i < expected.size(); ++i)
+            if (expected[i]) check(pixels[i] == expected[i]);
     }
     game.shutdown();
     std::cout << "end\n";

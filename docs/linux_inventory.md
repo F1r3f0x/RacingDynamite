@@ -792,6 +792,27 @@ builds the league trophies and releases their source sheet. The standalone
 ghost viewer skips race HUD loading. The Windows failure checks cover missing
 files and failed font loads, excluding allocation failures and damaged data.
 
+The [bitmap adapter](../port/bitmap_hud.py) uses Menu_DrawHUDText from
+menu.c with the IGNITION.FNT buffer and explicit Linux memory limits.
+The earlier inventory missed the C++ writer in formats/fonts.cpp. It
+skipped pixels for negative mapped indices. The C loop reads both indices
+as signed bytes, advances by signed width plus spacing and wraps row and
+color arithmetic. The [bitmap replay](../port/tests/replay_bitmap_hud.py)
+checks the retail byte map, embedded terminators, negative indices with
+positive widths, wrapped origins and color addition. Verification covers
+valid font buffers and positive pitches. Linux bounds accesses to each
+buffer and limits row traversal to the declared height.
+
+The same replay runs the Windows coordinate and telemetry callers and
+compares the resulting pixels at three race resolutions. It supplies CRT
+formatting for the Windows calls, so rounding at decimal ties remains open.
+The [scene probe](../port/tests/test_phase7_scene.cpp) enables coordinates
+on each course and checks the live framebuffer. The renderer draws them
+after the player HUDs and before the transition wave. The flag starts off.
+The debug camera controls remain unverified. The reconstructed viewport
+calls Race_DrawDebugCoords but has no call to Race_DrawTelemetryOverlay.
+Linux keeps telemetry callable separately without enabling it in races.
+
 The [texture adapter](../port/texture_pages.py) takes the general sheet names,
 both pass orders and page rounding from race.c. Linux measures each file
 once per sizing pass and stores the eight sheets separately. Windows queries

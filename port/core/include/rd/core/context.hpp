@@ -12,6 +12,7 @@
 #include <rd/core/formats/persistence_formats.hpp>
 #include <rd/core/formats/track_formats.hpp>
 #include <rd/core/gfx/color.hpp>
+#include <rd/core/gfx/bitmap_hud.h>
 #include <rd/core/gfx/pursue_hud.h>
 #include <rd/core/gfx/hud_motion.h>
 #include <rd/core/gfx/hud_layout.h>
@@ -501,6 +502,7 @@ struct RaceRasterTables {
     std::vector<u8> table, shade, panel_lookup, transparency, small_panel, normal_panel;
     std::array<std::vector<u8>, 3> signs;
     formats::HudBitmapFont bitmap_font;
+    RdDebugCoords debug_coords{};
     std::unique_ptr<gfx::SpriteAtlas> result_sprites;
     RdProgressSprites progress{};
     bool load_progress_sprites();
