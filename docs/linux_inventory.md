@@ -1469,6 +1469,13 @@ occur during the opening reveal, and the other 249 match byte for byte.
 The largest difference remains 18 of 64,000 pixels.
 [Synchronized HUD precision replay](../build/live-session/opening-indexed-hud-final/comparison.json)
 
+The projected-vertex capture compares the ordered integer X, Y and depth
+values immediately after the Windows transform pass. All 261 vertex
+arrays match the Linux arrays exactly, including the 12 frames with
+different indexed pixels during the opening reveal. The divergence occurs
+after geometry projection.
+[Projected vertex comparison](../build/live-session/opening-projected-vertices/comparison.json)
+
 ## Surface, sprite and resource paths
 
 Menu and loading frames pass through the first type-1 buffer before

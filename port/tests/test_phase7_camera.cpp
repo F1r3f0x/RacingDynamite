@@ -728,7 +728,7 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
 } // namespace
 
 int main(int argc, char** argv) {
-    if ((argc == 2 || argc == 3) && std::string_view(argv[1]) == "--opening-clock") {
+    if (argc >= 2 && argc <= 4 && std::string_view(argv[1]) == "--opening-clock") {
         // Start a fresh Championship on the normal menu and loading paths.
         headless::FixedStepClock clock(16);
         headless::HeadlessInputSource keys;
@@ -752,10 +752,14 @@ int main(int argc, char** argv) {
         check(origin >= clock.monotonic_ms());
         clock.set_ms(origin);
         check(game.tick() && ctx.world.timing.active && !ctx.world.timing.updates);
-        std::ofstream pixels;
-        if (argc == 3) {
+        std::ofstream pixels, vertices;
+        if (argc >= 3) {
             pixels.open(argv[2], std::ios::binary);
             check(bool(pixels));
+        }
+        if (argc == 4) {
+            vertices.open(argv[3], std::ios::binary);
+            check(bool(vertices));
         }
         u32 time;
         bool accelerate, held = false;
@@ -771,6 +775,18 @@ int main(int argc, char** argv) {
                 const auto& surface = ctx.primary_surface;
                 pixels.write(reinterpret_cast<const char*>(surface.pixels.data()), surface.pixels.size());
                 check(bool(pixels));
+            }
+            if (vertices.is_open()) {
+                std::vector<u8> data(4 + 12 * ctx.lisa.vertices.size());
+                BinaryWriter writer(data);
+                check(writer.write_u32_le(u32(ctx.lisa.vertices.size())));
+                for (auto point : ctx.lisa.vertices) {
+                    check(writer.write_i32_le(point.x));
+                    check(writer.write_i32_le(point.y));
+                    check(writer.write_i32_le(point.depth));
+                }
+                vertices.write(reinterpret_cast<const char*>(data.data()), data.size());
+                check(bool(vertices));
             }
         }
         game.shutdown();

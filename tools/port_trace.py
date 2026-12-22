@@ -56,6 +56,8 @@ static DWORD g_ai_ptr_va = 0;
 static DWORD g_num_racers_va = 0;
 static DWORD g_pixels_site, g_pixels_va, g_width_va, g_height_va;
 static FILE *g_pixels_file;
+static DWORD g_vertices_site, g_vertices_va, g_camera_va;
+static FILE *g_vertices_file;
 
 static void add_thread(DWORD tid, HANDLE handle) {
     if (g_thread_count < MAX_THREADS) {
@@ -126,6 +128,21 @@ static void dump_pixels(FILE *fp, HANDLE proc)
     offset = ftell(g_pixels_file);
     if (offset < 0 || fwrite(bytes, 1, size, g_pixels_file) != size) return;
     fprintf(fp, ",\"pixels\":{\"offset\":%ld,\"width\":%lu,\"height\":%lu}", offset, width, height);
+}
+
+static void dump_vertices(FILE *fp, HANDLE proc)
+{
+    static DWORD points[20000 * 3];
+    DWORD camera, storage, count, size;
+    long offset;
+    if (!read_mem(proc, g_camera_va, &camera, 4) || !camera ||
+        !read_mem(proc, g_vertices_va, &storage, 4) || !storage ||
+        !read_mem(proc, camera + 0x5c, &count, 4) || count > 20000) return;
+    size = count * 12;
+    if (size && !read_mem(proc, storage, points, size)) return;
+    offset = ftell(g_vertices_file);
+    if (offset < 0 || fwrite(points, 1, size, g_vertices_file) != size) return;
+    fprintf(fp, ",\"vertices\":{\"offset\":%ld,\"count\":%lu}", offset, count);
 }
 
 static void write_f64_json(FILE *fp, double v) {
@@ -228,6 +245,7 @@ static void dump_tick(FILE *fp, HANDLE proc, DWORD tick, DWORD bp_idx, DWORD ela
         }
     }
     if (g_pixels_file && g_bp_vas[bp_idx] == g_pixels_site) dump_pixels(fp, proc);
+    if (g_vertices_file && g_bp_vas[bp_idx] == g_vertices_site) dump_vertices(fp, proc);
     fputs("}\n", fp);
     fflush(fp);
 }
@@ -252,6 +270,11 @@ static int parse_config(const char *path) {
         } else if (strcmp(tag, "PIXELS") == 0) {
             if (sscanf(line + 6, "%lx %lx %lx %lx",
                        &g_pixels_site, &g_pixels_va, &g_width_va, &g_height_va) != 4) {
+                fclose(fp);
+                return 0;
+            }
+        } else if (strcmp(tag, "VERTICES") == 0) {
+            if (sscanf(line + 8, "%lx %lx %lx", &g_vertices_site, &g_vertices_va, &g_camera_va) != 3) {
                 fclose(fp);
                 return 0;
             }
@@ -299,6 +322,14 @@ int main(int argc, char **argv) {
             return 14;
         }
     }
+    if (g_vertices_site) {
+        g_vertices_file = fopen("scene.vertices", "wb");
+        if (!g_vertices_file) {
+            if (g_pixels_file) fclose(g_pixels_file);
+            fclose(out);
+            return 14;
+        }
+    }
     limit_ms = strtoul(argv[3], NULL, 10) * 1000;
     max_ticks = strtoul(argv[4], NULL, 10);
 
@@ -310,6 +341,7 @@ int main(int argc, char **argv) {
         fprintf(stderr, "CreateProcess failed: %lu\n", (unsigned long)GetLastError());
         fclose(out);
         if (g_pixels_file) fclose(g_pixels_file);
+        if (g_vertices_file) fclose(g_vertices_file);
         return 13;
     }
 
@@ -388,6 +420,7 @@ int main(int argc, char **argv) {
     }
     fclose(out);
     if (g_pixels_file) fclose(g_pixels_file);
+    if (g_vertices_file) fclose(g_vertices_file);
     CloseHandle(pi.hProcess);
     fprintf(stderr, "Recorded %lu tick(s)\n", (unsigned long)ticks);
     return 0;
