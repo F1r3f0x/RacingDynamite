@@ -2049,9 +2049,16 @@ python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_sc
 
 #### Running the SDL3 game
 
-The native executable reads `build/port-assets/data`, `toc.json` and
-`music/` from the Phase 1 extraction. Use `--assets DIR` to change the
-root. Build with SDL3 available through pkg-config (tested on 3.4.22).
+The native executable needs `build/port-assets/data` from the Phase 1
+extraction. Use `--assets DIR` to change the root. The game still opens
+when `toc.json` is missing or unreadable. To enable music, supply the
+extracted `music/` directory and its matching `toc.json`. With music enabled
+the menu checks again during playback and after a failed start.
+[The SDL media replay](../port/tests/replay_sdl_media.py) inserts and
+removes a link to the table under scratch storage, checks track 7, then
+closes and relaunches the game. It uses a nested X server and dummy audio.
+
+Build with SDL3 available through pkg-config (tested on 3.4.22).
 CMake exposes the same target with `-DRD_BUILD_SDL3=ON`.
 
 ```sh
@@ -2059,6 +2066,7 @@ python ../run-build-scratch.py -- sh -ec '
   python port/configure_ninja.py --cxx clang++
   ninja -C port/build-san -j6 racing_dynamite rd_sdl_tests
   SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy port/build-san/rd_sdl_tests
+  uv run --frozen python -B port/tests/replay_sdl_media.py
   port/build-san/racing_dynamite
 '
 ```

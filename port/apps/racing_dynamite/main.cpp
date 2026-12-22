@@ -75,8 +75,7 @@ int run(int argc, char** argv) {
     rd::sdl::Backend backend;
     if (!backend.open()) throw std::runtime_error(SDL_GetError());
     rd::headless::PosixCaseInsensitiveVfs files(assets / "data");
-    rd::headless::TocCdAudio cd;
-    if (!cd.load_toc_json(assets / "toc.json")) throw std::runtime_error("Cannot open music TOC");
+    rd::headless::TocCdAudio cd(assets / "toc.json");
     rd::EngineContext ctx;
     ctx.services.clock = &backend;
     ctx.services.video = &backend;
