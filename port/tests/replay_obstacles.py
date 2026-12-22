@@ -28,13 +28,14 @@ def compare(oracle, course):
     for line in rows:
         fields = line.split()
         if fields[0] == 'start':
-            rx, ry, rz, x, z, mass, inertia, y, heading, wreck, speed = map(float, fields[1:])
+            (rx, ry, rz, x, z, mass, inertia, y, heading, wreck, water, roll,
+             vx, vz, angular, previous, speed) = map(float, fields[1:])
             cpu.mem_write(CPS, bytes(152))
             cpu.mem_write(CPS + 12, struct.pack('<3d', x, y, z))
-            cpu.mem_write(CPS + 132, struct.pack('<2f', mass, inertia))
+            cpu.mem_write(CPS + 108, struct.pack('<3d3f', vx, vz, angular, mass, inertia, previous))
             cpu.mem_write(RACERS, struct.pack('<3d', rx, ry, rz))
             cpu.mem_write(RACERS + 0xf8, struct.pack('<d', heading))
-            cpu.mem_write(RACERS + 0x354, words(int(wreck)))
+            cpu.mem_write(RACERS + 0x354, struct.pack('<3i', int(wreck), int(water), int(roll)))
             cpu.mem_write(RACERS + 0x2fc, struct.pack('<8d', lo, lo, hi, hi, left, right, right, left))
             cpu.mem_write(RACERS + 0x634, struct.pack('<3f2d', 10, 4000, 0, speed, 0))
             cpu.mem_write(CAMS + 0x30, bytes(8))
@@ -55,18 +56,21 @@ def compare(oracle, course):
         pos = struct.unpack('<12d', cpu.mem_read(CPS + 12, 96))
         spin, = struct.unpack('<d', cpu.mem_read(CPS + 124, 8))
         force, = struct.unpack('<f', cpu.mem_read(CPS + 140, 4))
-        expected = (active, yaw, impact, *pos, spin, force)
+        impulse = struct.unpack('<2d', cpu.mem_read(CPS + 108, 16))
+        seed, = struct.unpack('<I', cpu.mem_read(0x4bb08c, 4))
+        expected = (active, yaw, impact, *pos, spin, force, *impulse, seed)
         for i, (actual, target) in enumerate(zip(map(float, fields[13:]), expected, strict=True)):
             assert math.isclose(actual, target, rel_tol=1e-10, abs_tol=1e-8), (
                 course, x, z, tick, i, actual, target)
         if not tick:
-            assert active == (not wreck and ry == y and speed > 0)
+            assert active == (not (wreck or water or roll) and ry == y and speed > 0)
             misses += not active
         hits += tick == 0 and active
         settled += tick > 0 and not active
         steps += 1
         tick += 1
-    assert hits == misses == 3 * (22, 17, 24, 0, 23, 9, 53)[course]
+    count = (22, 17, 24, 0, 23, 9, 53)[course]
+    assert (hits, misses) == (4 * count, 5 * count)
     print(course, hits, 'hits', misses, 'misses', settled, 'settled', steps, 'ticks')
 
 

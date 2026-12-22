@@ -1,12 +1,15 @@
 """Build portable collision functions embedded in the Win32 race.c owner."""
 from pathlib import Path
+import re
 import sys
+from textwrap import dedent, indent
 
 FUNCTIONS = ('Menu_SignDouble', 'Race_ReflectVelocityOnNormal', 'Race_FindPolygonEdgeContacts',
              'Race_CollisionFloatSignBits', 'Race_SolveCollisionImpulse',
              'Race_IntegrateVehicleDynamics', 'Race_TransformFourPoints', 'Race_ResolveVehiclePairResponse',
              'Race_FindVehiclePairContacts', 'Race_ApplySceneCollisionResponse',
-             'Race_FindSegmentQuadContacts', 'Race_CaptureImpactParticles')
+             'Race_FindSegmentQuadContacts', 'Race_CaptureImpactParticles', 'Race_UpdateCheckpointCollisions',
+             'Race_SpawnScenerySourceParticles')
 
 PREAMBLE = """#include "obstacle_math.h"
 #include <rd/core/race/contact.h>
@@ -83,9 +86,93 @@ def generate(source):
             assert 'signbit(val)' in body
         if name == 'Race_CaptureImpactParticles':
             yield '#include "impact_adapter.h"'
+        if name == 'Race_SpawnScenerySourceParticles':
+            for line in lines:
+                if line.startswith('const volatile double g_raceScenery'):
+                    yield 'static ' + line
+            yield scenery_source(body)
+            continue
+        if name == 'Race_UpdateCheckpointCollisions':
+            for line in lines:
+                if line.startswith(('const double g_raceCheckpoint', 'const float g_raceCheckpoint')):
+                    yield 'static ' + line
+            yield from checkpoints(body)
+            continue
         filename = 'menu.c' if owner is menu else 'race.c'
         yield f'#line {start + 1} "decomp/src/{filename}"'
         yield body
+
+
+def scenery_source(body):
+    # The caller supplies one stable placement. A smoke draw can be followed
+    # by a spark, while the burst source emits at most one sprite.
+    code = body[body.index('        if (row->kind == 302)'):body.index('        offset +=')]
+    code = '\n'.join(line for line in code.splitlines() if not line.strip().startswith(
+        ('row = ', 'index = ', 'descriptor_offset = ', 'descriptor = ')))
+    code = code.replace('SCENERY_SOURCE()', 'row').replace('SCENERY_DESCRIPTOR()', 'descriptor')
+    for i, axis in enumerate('xyz'):
+        code = code.replace('descriptor->position_' + axis, f'position[{i}]')
+    code = code.replace('(int32_t)&g_raceSmokeFrames[9]', '9').replace('(int32_t)g_raceSmokeFrames', '0')
+    code = code.replace('Random_GetUnitFloat()', 'rd_impact_random(seed)')
+    publish = 'Race_PublishSceneryParticle((const SceneryParticle *)&g_raceParticleScratch);'
+    assert code.count(publish) == 3
+    code = code.replace(publish, 'out[count++] = particle;').replace('g_raceParticleScratch.', 'particle.')
+    return """
+int rd_scenery_source(RdSceneryClock *row, const int32_t position[3], uint32_t *seed,
+                      SceneryParticle out[2])
+{
+    int32_t x, y, z, converted;
+    int count = 0;
+    SceneryParticle particle = {0};
+""" + indent(dedent(code), '    ') + """
+    return count;
+}"""
+
+
+def checkpoints(body):
+    # Split at host services. Resolve the original packed loads through typed
+    # fields so no 32-bit addresses or unaligned doubles cross the boundary.
+    fields = {
+        'cp': {0: 'kind', 4: 'placement', 8: 'active', 0x7c: 'angular', 0x84: 'mass', 0x88: 'inertia',
+               0x8c: 'impact', 0x90: 'timer', 0x94: 'ticks'},
+        'racer': {0: 'x', 8: 'y', 16: 'z', 0xf8: 'yaw', 0x354: 'wrecked', 0x358: 'submerged',
+                  0x35c: 'rolling', 0x634: 'mass', 0x638: 'inertia', 0x63c: 'impact',
+                  0x640: 'vx', 0x648: 'vz'},
+        'cam': {0x30: 'yaw_rate'},
+    }
+    for start, name in ((12, 'position'), (36, 'velocity'), (60, 'angle'), (84, 'spin'), (108, 'impulse')):
+        for i in range(2 if name == 'impulse' else 3):
+            fields['cp'][start + 8*i] = f'{name}[{i}]'
+    for offset, name in (('0x2fc', 'lx'), ('0x31c', 'lz')):
+        body = body.replace(f'*(double *)(racer + {offset} + corner * 8)', f'car->{name}[corner]')
+    pattern = r'\*\((?:double|float|int32_t) \*\)\((cp|racer|cam) \+ (0x\w+)\)'
+    body = re.sub(pattern, lambda m: ('cp' if m[1] == 'cp' else 'car') + '->' +
+                  fields[m[1]][int(m[2], 16)], body)
+    body = '\n'.join(line for line in body.splitlines()
+                     if not line.strip().startswith(('cp = ', 'racer = ', 'cam = ')))
+    contact = body[body.index('                double dy ='):body.index('                    sound_z =')]
+    contact = contact.replace('float sound_z, sound_x;', '').replace('continue;', 'return -1;')
+    contact = contact.replace('Random_GetUnitFloat()', 'rd_impact_random(seed)')
+    yield """
+#include <string.h>
+int rd_obstacle_contact(RdObstacle *cp, RdObstacleCar *car, uint32_t *seed)
+{
+    float g_raceCheckpointCarPolygon[4][2], g_raceCheckpointObjectPolygon[4][2];
+""" + indent(dedent(contact), '    ') + """
+        return volume;
+    }
+    return -1;
+}"""
+    advance = body[body.index('            cp->velocity[0] *='):body.index('            ground =')]
+    bounce = body[body.index('            if (ground[0]'):body.index('            {\n                LisaObjectDescriptor')]
+    light = body[body.index('            int32_t frame ='):body.rindex('        }')]
+    # The sprite renderer uses a tile index in place of a texture rectangle pointer.
+    light = light.replace('(int32_t)g_raceCheckpointTextureRects[rect_idx]', 'rect_idx')
+    light = light.replace('g_raceParticleScratch.', 'out->')
+    light = light.replace('Race_PublishSceneryParticle((const SceneryParticle *)&g_raceParticleScratch);', '')
+    for name, args, part in [('advance', '', advance), ('bounce', ', const int32_t ground[13]', bounce),
+                             ('light', ', SceneryParticle *out', light)]:
+        yield f'void rd_obstacle_{name}(RdObstacle *cp{args})\n{{\n' + indent(dedent(part), '    ') + '\n}'
 
 
 if __name__ == '__main__':

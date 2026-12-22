@@ -406,8 +406,6 @@ struct Checkpoint {
     f64 angular_velocity = 0;
     f32 impact = 0;
     bool active = false;
-    void advance();
-    void bounce(const struct GroundResult& ground);
 };
 
 struct VehicleObjects {

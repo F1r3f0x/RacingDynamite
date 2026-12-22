@@ -1,6 +1,7 @@
 #include <rd/core/hal/game_time.h>
 #include <rd/core/race/turbo.h>
 #include "skid_audio.h"
+#include "obstacle_math.h"
 #include <algorithm>
 #include <cmath>
 #include <rd/core/context.hpp>
@@ -501,58 +502,36 @@ bool RaceWorldState::tick_scenery(gfx::LisaSystem& lisa, audio::AudioEngine* mix
     scene.tick_textures(track);
     if (!update_checkpoints(lisa, mixer)) return false;
     if (mixer) update_scenery_volumes(*mixer);
-    tick_notifications();
     emit_environment(*this);
     for (auto& source : scene.particles) {
         const auto& pos = scene.placements.at(source.placement).position;
-        auto scatter = [&](int center, int spread) {
-            return i32(random_unit() * spread + center - spread / 2) * 1024;
-        };
-        if (source.kind == 302) {
-            if (++source.timer > random_unit() + 1) {
-                RaceParticle p;
-                p.position = {scatter(pos[0], 150), pos[1] * 1024, scatter(pos[2], 150)};
-                p.velocity[1] = i32((random_unit() * .5 + .5) * 1024);
-                p.frame_step = 271;
-                p.size = i32((random_unit() * 150 + 150) * 1024);
-                p.growth = i32((random_unit() * 3 + 3) * 1024);
-                p.lifetime = 30;
-                publish_particle(p);
-                source.timer = 0;
+        RdSceneryClock clock{source.kind, source.timer, source.phase};
+        SceneryParticle packets[2];
+        const int count = rd_scenery_source(&clock, pos.data(), &ai_random, packets);
+        source.timer = clock.timer;
+        source.phase = clock.phase;
+        for (int i = 0; i < count; ++i) {
+            const auto& packet = packets[i];
+            RaceParticle p;
+            p.position = {packet.pos_x, packet.pos_y, packet.pos_z};
+            p.velocity = {packet.vel_x, packet.vel_y, packet.vel_z};
+            p.drag = packet.drag;
+            p.gravity = packet.gravity;
+            if (packet.type == 5) {
+                p.kind = RaceParticle::Kind::debris;
+                p.spin = {packet.rot_x, packet.rot_y, packet.rot_z};
+                p.material = packet.field_3c;
+                p.lifetime = packet.field_4c;
+            } else {
+                p.texture = packet.field_24;
+                p.frame_step = packet.field_2c;
+                p.size = packet.rot_x;
+                p.growth = packet.rot_y;
+                p.first_frame = packet.rot_z;
+                p.lifetime = packet.field_58;
             }
-            if (int(random_unit() * 10) == 1) {
-                RaceParticle part;
-                part.kind = RaceParticle::Kind::debris;
-                part.position = {scatter(pos[0], 100), i32(random_unit() * 100 + pos[1] + 200) * 1024,
-                                 scatter(pos[2], 100)};
-                part.velocity = {i32((random_unit() * 20 - 10) * 1024),
-                                 i32((random_unit() * 5 + 5) * 1024),
-                                 i32((random_unit() * 20 - 10) * 1024)};
-                part.gravity = -460;
-                for (auto& spin : part.spin) spin = i32((random_unit() * 100 - 50) * 1024);
-                part.material = i32(random_unit() * 7 + 4);
-                part.lifetime = 60;
-                publish_particle(part);
-            }
-        }
-        if (source.kind != 305) continue;
-        if (++source.timer > 40 && !source.phase) source.phase = 1;
-        if (!source.phase) continue;
-        RaceParticle p;
-        p.position = {scatter(pos[0], 50), pos[1] * 1024, scatter(pos[2], 50)};
-        if (!(source.phase % 2)) {
-            p.velocity[0] = i32((random_unit() * 2 - 1) * 1024);
-            random_unit(); // The executable consumes a draw even with fixed lift.
-            p.velocity[1] = 10240;
-            p.velocity[2] = i32((random_unit() * 2 - 1) * 1024);
-            p.frame_step = 399;
-            p.size = i32((random_unit() * 150 + 100) * 1024);
-            p.growth = i32((random_unit() * 3 + 3) * 1024);
-            p.first_frame = 9;
-            p.lifetime = 20;
             publish_particle(p);
         }
-        if (++source.phase > 15) source.timer = source.phase = 0;
     }
     if (settings.game_mode == 3 && timing.countdown < 0) {
         for (std::size_t i = 0; i < racers.size(); ++i) {
@@ -562,6 +541,7 @@ bool RaceWorldState::tick_scenery(gfx::LisaSystem& lisa, audio::AudioEngine* mix
                 pursuit_trail(*this, i);
         }
     }
+    tick_notifications();
     return true;
 }
 } // namespace rd

@@ -10,7 +10,7 @@ from replay_lean import BIN, ROOT
 sys.path.insert(0, str(ROOT / 'tests'))
 from race_collision_leaf import run as leaf
 from race_physics_tick.run import PhysicsTickOracle
-from scenery_source.run import ROWS, Scenery
+from scenery_source.run import FRAMES, ROWS, Scenery
 
 
 def run(mode, rows):
@@ -117,13 +117,30 @@ def main():
     scenery = Scenery()
     vm = scenery.engine(None)
     rows = list(product([302, 305], [0, 1, 2, 39, 40, 41], [0, 1, 2, 14, 15], [1, 14, 219]))
+    rows += list(product([300, 301, 303, 304, 306], [0, 41], [0, 2], [1]))
+    rows += list(product([302, 305], [-1, 2**31-1], [-1, 0, 2**31-1], [219]))
+    smoke = sparks = paired = 0
     for args, line in zip(rows, run('--emitters', rows), strict=True):
         kind, timer, phase, seed = args
-        result = scenery.observe(vm, True, 'portable', kind=kind, timer=timer, phase=phase, seed=seed)
+        result = scenery.observe(vm, True, 'portable', kind=kind, timer=timer, phase=phase,
+                                 seed=seed, cw=0x27f)
         clock = struct.unpack('<ii', vm.uc.mem_read(ROWS+8, 8))
-        expected = (*clock, result['final']['seed'])
-        assert tuple(map(int, line.split())) == expected, (args, expected, line)
-    print(f'Matched {len(rows)} Windows scenery clocks and random states.')
+        expected = [*clock, result['final']['seed']]
+        paired += len(scenery.packets) == 2
+        for packet in scenery.packets:
+            words = struct.unpack('<25i', packet)
+            expected.extend(words[:9])
+            if words[0] == 5:
+                sparks += 1
+                expected.extend((*words[12:16], words[19]))
+            else:
+                assert words[0] == 1 and words[14] in (FRAMES, FRAMES + 144)
+                smoke += 1
+                expected.extend((words[9], *words[11:14], (words[14] - FRAMES)//16, words[22]))
+        assert list(map(int, line.split())) == expected, (args, expected, line)
+    assert smoke and sparks and paired
+    print(f'Matched {len(rows)} Windows scenery clocks, {smoke} smoke and {sparks} spark packets, '
+          f'including {paired} paired emissions.')
 
     oracle = PhysicsTickOracle()
     vm = oracle.engine(None)

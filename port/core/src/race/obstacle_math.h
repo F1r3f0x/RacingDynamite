@@ -1,4 +1,5 @@
 #pragma once
+#include "impact.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -18,6 +19,32 @@ typedef struct RaceCollisionImpulseBody {
     float mass, inertia, impact;
 } RaceCollisionImpulseBody;
 #pragma pack(pop)
+
+typedef struct RdSceneryClock {
+    int32_t kind, timer, phase;
+} RdSceneryClock;
+
+int rd_scenery_source(RdSceneryClock *row, const int32_t position[3], uint32_t *seed,
+                      SceneryParticle out[2]);
+
+typedef struct RdObstacle {
+    double *position, *velocity, *angle, *spin, *impulse;
+    double angular;
+    float mass, inertia, impact, timer;
+    int active, kind, ticks;
+} RdObstacle;
+
+typedef struct RdObstacleCar {
+    double x, y, z, yaw, yaw_rate, vx, vz;
+    float mass, inertia, impact;
+    int wrecked, submerged, rolling;
+    double lx[4], lz[4];
+} RdObstacleCar;
+
+int rd_obstacle_contact(RdObstacle *cp, RdObstacleCar *car, uint32_t *seed);
+void rd_obstacle_advance(RdObstacle *cp);
+void rd_obstacle_bounce(RdObstacle *cp, const int32_t ground[13]);
+void rd_obstacle_light(RdObstacle *cp, SceneryParticle *out);
 
 void Race_ReflectVelocityOnNormal(RaceCollisionReflection *packet);
 int Race_FindPolygonEdgeContacts(const volatile RaceCollisionPoint *a, int countA,

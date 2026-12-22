@@ -339,7 +339,7 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
         std::cout << '\n';
         const auto original = records;
         records.resize(1);
-        for (int variant = 0; variant < 6; ++variant) {
+        for (int variant = 0; variant < 9; ++variant) {
             for (const auto& start : original) {
                 auto& c = records[0];
                 c = start;
@@ -349,12 +349,22 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
                 p.midpoint_velocity = {variant == 3 ? -23. : 23., 0.};
                 r.yaw = variant == 1 ? .1 : variant == 2 ? .7 : 0;
                 r.wrecked = variant == 5;
+                r.submerged = variant == 6;
+                r.rolling = variant == 7;
+                if (variant == 8) {
+                    // A stationary obstacle retains the preceding impact packet.
+                    c.impulse_velocity = {-2.5, 1.25};
+                    c.angular_velocity = .03125;
+                    c.impact = 12;
+                }
                 r.pos_x = c.position[0] - w.models.at(model).bounds[1] * 1.1 - 12;
                 r.pos_y = c.position[1] + (variant == 4 ? 50 : 0);
                 r.pos_z = c.position[2] + 7;
                 std::cout << "start " << r.pos_x << ' ' << r.pos_y << ' ' << r.pos_z << ' '
                           << c.position[0] << ' ' << c.position[2] << ' ' << c.mass << ' ' << c.inertia
                           << ' ' << c.position[1] << ' ' << r.yaw << ' ' << r.wrecked << ' '
+                          << r.submerged << ' ' << r.rolling << ' ' << c.impulse_velocity[0] << ' '
+                          << c.impulse_velocity[1] << ' ' << c.angular_velocity << ' ' << c.impact << ' '
                           << p.midpoint_velocity[0] << '\n';
                 for (int tick = 0; tick < (variant ? 1 : 100); ++tick) {
                     check(w.update_checkpoints(lisa, nullptr));
@@ -365,7 +375,9 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
                     std::cout << ' ' << c.active << ' ' << p.yaw_rate << ' ' << p.obstacle_impact;
                     for (const auto& v : {c.position, c.velocity, c.angle, c.spin})
                         for (double n : v) std::cout << ' ' << n;
-                    std::cout << ' ' << c.angular_velocity << ' ' << c.impact << '\n';
+                    std::cout << ' ' << c.angular_velocity << ' ' << c.impact << ' '
+                              << c.impulse_velocity[0] << ' ' << c.impulse_velocity[1] << ' '
+                              << w.ai_random << '\n';
                     if (!c.active) break;
                     r.pos_x = -1000;
                 }

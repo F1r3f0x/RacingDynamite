@@ -219,14 +219,34 @@ int main(int argc, char** argv) {
     if (argc == 2 && std::string_view(argv[1]) == "--emitters") {
         RaceWorldState w;
         gfx::LisaSystem lisa;
+        w.racers.resize(1);
         w.scene.placements.resize(1);
+        w.scene.placements[0].position = {-10, 7, 20};
         w.scene.particles.resize(1);
         auto& source = w.scene.particles[0];
         while (std::cin >> source.kind >> source.timer >> source.phase >> w.ai_random) {
+            w.scene.particle_pool.fill({});
             w.timing.delta = 1.1;
             w.emitter_accumulator = 0;
             if (!w.update_emitters(lisa)) return 1;
-            std::cout << source.timer << ' ' << source.phase << ' ' << w.ai_random << '\n';
+            std::cout << source.timer << ' ' << source.phase << ' ' << w.ai_random;
+            for (const auto& p : w.scene.particle_pool) {
+                if (!p.lifetime) continue;
+                const bool spark = p.kind == RaceParticle::Kind::debris;
+                std::cout << ' ' << (spark ? 5 : 1);
+                for (auto v : p.position) std::cout << ' ' << v;
+                for (auto v : p.velocity) std::cout << ' ' << v;
+                std::cout << ' ' << p.drag << ' ' << p.gravity;
+                if (spark) {
+                    for (auto v : p.spin) std::cout << ' ' << v;
+                    std::cout << ' ' << p.material;
+                } else {
+                    std::cout << ' ' << p.texture << ' ' << p.frame_step << ' ' << p.size << ' '
+                              << p.growth << ' ' << p.first_frame;
+                }
+                std::cout << ' ' << p.lifetime;
+            }
+            std::cout << '\n';
         }
         return 0;
     }
