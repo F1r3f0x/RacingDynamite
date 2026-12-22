@@ -1895,6 +1895,16 @@ its credits. The saved profile and records checks pass.
 [Updated attempt results](../build/live-session/pro-yodel-retry-drift/product-results.json)
 [Updated dense frame comparison](../build/live-session/pro-yodel-retry-drift/product-dense-comparison.json)
 
+With the suspension fallback change, both sampled retry windows match
+all six racers' positions, velocities and yaw across 2,218 frames. In
+the third attempt's sparse comparison, the first position difference
+above 0.0001 is slot 1 at 101.304 seconds. Linux finishes fifth in 174.552
+seconds and exhausts its credits. Windows still qualifies in third in
+174.832 seconds. The saved settings and records checks pass.
+[Dense retry comparison after the fallback change](../build/live-session/pro-yodel-qualifier-inputs/fallback-dense.json)
+[Full attempt samples](../build/live-session/pro-yodel-qualifier-inputs/fallback-cup-frames.json)
+[Standing and records after the fallback change](../build/live-session/pro-yodel-qualifier-inputs/fallback-cup-results.json)
+
 ### Synchronized Pro Yodel Peaks and recovery state
 
 The two builds started the first Yodel Peaks attempt with the same earned
