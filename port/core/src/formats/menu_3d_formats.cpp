@@ -2,7 +2,7 @@
 
 #include <cstring>
 #include <memory>
-#include <rd/core/gfx/resource_c.h>
+#include <rd/core/gfx/image_resources.hpp>
 #include <rd/core/foundation/chunk_reader.hpp>
 #include <sstream>
 
@@ -76,7 +76,8 @@ bool parse_text_mesh(std::string_view text, f32 coord_scale, ImportedMesh& out) 
     return true;
 }
 
-bool parse_legacy_binary_mesh_f3(std::span<const u8> data, std::vector<ImportedMesh>& out) {
+bool parse_legacy_binary_mesh_f3(std::span<const u8> data, std::vector<ImportedMesh>& out,
+                                 LegacyMeshImport* context) {
     out.clear();
     BinaryReader br(data);
     i32 instances;
@@ -122,7 +123,20 @@ bool parse_legacy_binary_mesh_f3(std::span<const u8> data, std::vector<ImportedM
                 if (!ch) break;
                 face.material.push_back(char(ch));
             }
+            if (context) {
+                auto& resources = context->resources;
+                face.material_id = resources.find(face.material);
+                if (!face.material_id)
+                    face.material_id = resources.load(context->files, context->prefix, face.material.c_str(),
+                                                      gfx::ImageResources::Format::legacy);
+                if (!face.material_id) return false;
+                static_cast<u32*>(params->storage28)[i] = face.material_id;
+            }
             mesh.faces.push_back(std::move(face));
+        }
+        if (context) {
+            mesh.primitive_id = context->resources.publish_mesh(primitive);
+            if (!mesh.primitive_id) return false;
         }
         out.push_back(std::move(mesh));
     }

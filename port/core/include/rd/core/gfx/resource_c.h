@@ -20,6 +20,8 @@ typedef struct {
     uint32_t count12;
     void *storage16, *storage20, *storage24, *storage28;
     void *opaque32;
+    // Native bounds. Preset UV storage has room for fewer triangles than indices.
+    uint32_t vertex_capacity, triangle_capacity;
 } RdMeshParameters;
 typedef struct {
     uint32_t words[8];
@@ -65,6 +67,13 @@ typedef struct RdResourceTable {
     int32_t capacity;
     uintptr_t *records;
 } RdResourceTable;
+
+// Fresh table, built-in IDs 0..7, registered format 3 meshes from ID 8.
+// Inputs own their buffers. Copies must be released with rd_primitive_free_owned.
+void rd_line_init(RdResourceTable *table);
+void rd_line_destroy(RdResourceTable *table);
+int32_t rd_line_op(RdResourceTable *table, const RdPrimitive *descriptor, int32_t id);
+int rd_line_copy(const RdResourceTable *table, RdPrimitive *out, int32_t id);
 
 int rd_table_grow(RdResourceTable *control);
 int32_t rd_next_occupied(int32_t current, const RdResourceTable *control);

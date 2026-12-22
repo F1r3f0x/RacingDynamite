@@ -16,11 +16,31 @@ ImageResources::ImageResources() : lists_(static_cast<void**>(std::malloc(5 * si
         throw std::bad_alloc();
     }
     rd_resource_init(lists_, counts_);
+    rd_line_init(&meshes_);
 }
 
 ImageResources::~ImageResources() {
+    rd_line_destroy(&meshes_);
     rd_named_destroy(&registry_);
     rd_resource_free(lists_);
+}
+
+i32 ImageResources::publish_mesh(const RdPrimitive& primitive) {
+    const auto id = rd_line_op(&meshes_, &primitive, 0);
+    if (!id) return 0;
+    if (!rd_resource_append(&lists_[3], &counts_[3], id)) {
+        rd_line_op(&meshes_, nullptr, id);
+        return 0;
+    }
+    return id;
+}
+
+std::span<const u32> ImageResources::mesh_ids() const {
+    return {static_cast<const u32*>(lists_[3]), size_t(counts_[3])};
+}
+
+bool ImageResources::copy_mesh(i32 id, RdPrimitive& out) const {
+    return id >= 8 && id < meshes_.capacity && rd_line_copy(&meshes_, &out, id);
 }
 
 std::span<const u32> ImageResources::named_ids() const {

@@ -13,6 +13,7 @@
 #include <limits>
 #include <rd/core/context.hpp>
 #include <rd/core/gfx/resource_c.h>
+#include <rd/core/gfx/image_resources.hpp>
 #include <rd/core/formats/audio_formats.hpp>
 #include <rd/core/formats/cdp_video.hpp>
 #include <rd/core/formats/fonts.hpp>
@@ -629,7 +630,77 @@ static int dump_meshes() {
     return 0;
 }
 
+static int dump_registered_meshes(const char* root) {
+    rd::headless::PosixCaseInsensitiveVfs files(root);
+    rd::gfx::ImageResources resources;
+    rd::formats::LegacyMeshImport context{resources, files, "ART\\"};
+    const std::vector<rd::u8> bytes(std::istreambuf_iterator<char>{std::cin}, {});
+    std::vector<rd::formats::ImportedMesh> meshes;
+    if (!rd::formats::parse_legacy_binary_mesh_f3(bytes, meshes, &context)) return 2;
+    for (const auto ids : {resources.named_ids(), resources.mesh_ids(), resources.image_ids()}) {
+        dump_bytes(ids.data(), ids.size_bytes());
+        const rd::u32 end = 0;
+        dump_bytes(&end, 4);
+    }
+    if (meshes.size() != resources.mesh_ids().size()) return 1;
+    RdResourceTable lines{};
+    rd_line_init(&lines);
+    for (auto id : resources.named_ids()) {
+        const auto packet = resources.packet(id);
+        if (packet.size() != 4 || !resources.image(packet[2])) return 1;
+        dump_bytes(packet.data(), packet.size_bytes());
+    }
+    for (std::size_t i = 0; i < meshes.size(); ++i) {
+        const auto& mesh = meshes[i];
+        if (mesh.primitive_id != int(resources.mesh_ids()[i])) return 1;
+        for (int pass = 0; pass < 2; ++pass) {
+            RdPrimitive d{};
+            if (!resources.copy_mesh(mesh.primitive_id, d)) return 1;
+            const auto& m = *static_cast<const RdMeshParameters*>(d.parameters);
+            if (m.count0 != mesh.vertices.size() || m.count12 != mesh.faces.size() ||
+                m.storage8 || m.storage24 || m.opaque32) return 1;
+            auto* materials = static_cast<rd::u32*>(m.storage28);
+            for (std::size_t j = 0; j < m.count12; ++j)
+                if (int(materials[j]) != mesh.faces[j].material_id) return 1;
+            if (pass) {
+                if (rd_line_op(&lines, &d, 0) != mesh.primitive_id) return 1;
+                dump_bytes(&m.count0, 4);
+                dump_bytes(&m.count12, 4);
+                dump_bytes(m.storage4, 12*m.count0);
+                dump_bytes(m.storage16, 16*m.count12);
+                dump_bytes(m.storage20, 24*m.count12);
+                dump_bytes(m.storage28, 4*m.count12);
+            } else {
+                if (m.count0) std::memset(m.storage4, 0xff, 12*m.count0);
+                if (m.count12) materials[0] = 0;
+            }
+            rd_primitive_free_owned(&d);
+        }
+    }
+    RdPrimitive unused{};
+    if (!rd_primitive_default(&unused, 5)) return 1;
+    // The untouched preset advertises 100 faces but only 66 fit in the UV allocation.
+    if (rd_line_op(&lines, &unused, 8)) return 1;
+    rd_primitive_free_owned(&unused);
+    if (!meshes.empty()) {
+        RdPrimitive source{};
+        if (!resources.copy_mesh(meshes.front().primitive_id, source)) return 1;
+        for (int op : {-8, -9, -8, 0, 10, 0, -10, 0}) {
+            const auto result = rd_line_op(&lines, op < 0 ? nullptr : &source, std::abs(op));
+            dump_bytes(&result, 4);
+            dump_bytes(&lines.cursor, 4);
+            dump_bytes(&lines.capacity, 4);
+            for (int id = rd_next_line(7, &lines); id > 0; id = rd_next_line(id, &lines))
+                dump_bytes(&id, 4);
+        }
+        rd_primitive_free_owned(&source);
+    }
+    rd_line_destroy(&lines);
+    return 0;
+}
+
 int main(int argc, char** argv) {
+    if (argc == 3 && std::string_view(argv[1]) == "--registered-meshes") return dump_registered_meshes(argv[2]);
     if (argc == 2 && std::string_view(argv[1]) == "--primitives") return dump_primitives();
     if (argc == 2 && std::string_view(argv[1]) == "--meshes") return dump_meshes();
     if (argc == 2 && std::string_view(argv[1]) == "--cdp-stream") {

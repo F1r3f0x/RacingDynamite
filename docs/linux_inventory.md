@@ -888,8 +888,8 @@ fails. [Table replay](../port/tests/replay_tables.py) compares 2,041 image
 operations and 10,205 walks with Windows, including three growth steps,
 sparse deletions, overwrites, cursor reuse and out-of-range IDs. The
 Windows replay substitutes allocation, name copying and pixel packing.
-The secondary and line walkers match with supplied tables. Their
-registries still need integration, so both remain partial.
+The line walker also runs against a populated mesh table. The secondary
+walker still needs a live registry.
 
 The [resource replay](../port/tests/replay_resources.py) compares 109 file
 requests through the Windows path builder and image loaders. It captures
@@ -922,10 +922,28 @@ allocations, malloc and free with null and ordinary inputs, and all initialized
 triangle and material slots for capacities 100, 10,000 and 100,000. Addresses
 are native width. The replay replaces the Windows CRT heap, verifies its
 allocation sizes and checks for leaks. Linux checks allocation failures.
-Descriptor copies from registered IDs above seven, primitive publication,
-and material lookup and image loading during mesh import remain open.
-The replay intercepts those registry calls. The live menu and race renderers
-use Lisa assets independently of this importer.
+The template replay intercepts registry calls. The live menu and race
+renderers use Lisa assets independently of this importer.
+
+With a LegacyMeshImport context, format 3 resolves material names before
+loading new images and publishes each completed mesh into the same
+[resource owner](../port/core/src/gfx/image_resources.cpp). The first
+registered ID is 8. The [registry replay](../port/tests/replay_mesh_registry.py)
+runs Windows loading, hash lookup, named registration, mesh publication,
+descriptor copying and list growth. It supplies file and heap calls and
+replaces the sprite layer. It compares 995 meshes across the first table
+expansion, 53 image packets, the three ID lists and eight replacement,
+deletion and reuse steps. Linux exposes counted spans. The test serializes
+their ends as zero to compare with Windows. Mutating and freeing a copy
+must leave the next copy unchanged.
+
+Publication and retrieval currently support format 3 triangles without
+extension chains. The Linux copy retains its own ownership pointers,
+rejects writes to reserved IDs and checks array capacities before copying.
+Other primitive kinds, arbitrary packed polygons, parameter chains and the
+Windows alias cases remain partial. Linux reports a missing image and keeps
+previously published resources in the import owner. Geometry-only parsing
+is available without a context.
 
 The [resource color replay](../port/tests/replay_resource_colors.py) checks
 the [C adapter](../port/resource_c.py) against Windows at 0x463b00 through
@@ -961,7 +979,7 @@ copy leaves the Windows allocation set unchanged. Linux uses aligned native
 pointers and validates packet lengths before replacing a record. The standalone
 string and parameter copy return conventions and aliasing behavior remain
 partial, as does registration outside the tested ownership model. Stem
-lookup, timed removal, legacy registration, mesh integration, projection
+lookup, timed removal, legacy registration, non-triangle mesh integration, projection
 queues, draw-list callbacks and resource baking remain open. Menu cars
 use Lisa with MENUCAR assets.
 

@@ -17,6 +17,10 @@ class ImageResources {
     ImageResources& operator=(const ImageResources&) = delete;
 
     i32 load(hal::IFileSystem& files, const char* prefix, const char* name, Format format);
+    i32 publish_mesh(const RdPrimitive& primitive);
+    std::span<const u32> mesh_ids() const;
+    // Returns an independent descriptor. Release with rd_primitive_free_owned.
+    bool copy_mesh(i32 id, RdPrimitive& out) const;
     i32 find(std::string_view name) const;
     std::span<const u32> named_ids() const;
     std::span<const u32> image_ids() const;
@@ -26,6 +30,7 @@ class ImageResources {
   private:
     SpriteAtlas atlas_;
     RdNamedRegistry registry_{};
+    RdResourceTable meshes_{};
     void** lists_;
     i32 counts_[5];
 };

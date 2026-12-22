@@ -8,6 +8,9 @@
 #include <string_view>
 #include <vector>
 
+namespace rd::gfx { class ImageResources; }
+namespace rd::hal { class IFileSystem; }
+
 namespace rd::formats {
 
 struct PsqSequence {
@@ -39,6 +42,7 @@ struct ImportedFace {
     f32 u1 = 0.0f, v1 = 0.0f;
     f32 u2 = 0.0f, v2 = 0.0f;
     std::string material;
+    i32 material_id = 0;
 };
 
 struct ImportedMesh {
@@ -46,10 +50,18 @@ struct ImportedMesh {
     std::vector<ImportedVertex> vertices;
     std::vector<ImportedFace> faces;
     std::vector<std::string> texture_files;
+    i32 primitive_id = 0;
 };
 
 bool parse_text_mesh(std::string_view text, f32 coord_scale, ImportedMesh& out);
-bool parse_legacy_binary_mesh_f3(std::span<const u8> data, std::vector<ImportedMesh>& out);
+struct LegacyMeshImport {
+    gfx::ImageResources& resources;
+    hal::IFileSystem& files;
+    const char* prefix;
+};
+// Omit context for geometry-only inspection. IDs belong to the supplied registry.
+bool parse_legacy_binary_mesh_f3(std::span<const u8> data, std::vector<ImportedMesh>& out,
+                                 LegacyMeshImport* context = nullptr);
 bool parse_3ds_mesh_f4(std::span<const u8> data, std::vector<ImportedMesh>& out);
 
 } // namespace rd::formats

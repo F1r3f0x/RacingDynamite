@@ -2,7 +2,8 @@
 from pathlib import Path
 import sys
 
-FUNCTIONS = ('Gfx_InitPrimitiveKind1', 'Gfx_InitPrimitiveKind2', 'Gfx_InitPrimitiveKind3',
+FUNCTIONS = ('Gfx_InitPrimitiveLineControl', 'Gfx_CopyPrimitiveKind1Parameters', 'Gfx_PrimitiveResourceOpNative',
+             'Gfx_InitPrimitiveKind1', 'Gfx_InitPrimitiveKind2', 'Gfx_InitPrimitiveKind3',
              'Gfx_InitPrimitiveKind4', 'Gfx_InitPrimitiveKind5', 'Gfx_InitPrimitiveKind1Capacity',
              'Gfx_CopyPrimitiveDescriptor', 'Gfx_FreePrimitiveCurrentFields', 'Gfx_FreePrimitiveOwnedFields',
              'Gfx_LoadLegacyBinaryMesh', 'Gfx_AllocBytes', 'Gfx_FreeBytes',
@@ -65,6 +66,8 @@ def primitives(text, body):
             code = code.replace(alloc, f'    parameters = rd_primitive_alloc({size});\n    if (!parameters) return 0;')
         if kind == '1Capacity':
             code = code.replace('    cursor = (volatile uint32_t *)parameters->storage16;', """
+    parameters->vertex_capacity = parameters->count0;
+    parameters->triangle_capacity = parameters->count12 * 2u / 3u;
     if (!parameters->storage4 || !parameters->storage8 || !parameters->storage16 ||
         !parameters->storage20 || !parameters->storage24 || !parameters->storage28) {
         view->parameters = (void *)parameters;
@@ -92,7 +95,7 @@ def primitives(text, body):
     // before writing past the original preset allocation.
     if (!rd_primitive_default(descriptor, template_id)) return 0;
     RdMeshParameters *mesh = descriptor->parameters;
-    if ((uint32_t)faces > mesh->count12 * 2u / 3u) {
+    if ((uint32_t)faces > mesh->triangle_capacity) {
         rd_primitive_free_owned(descriptor);
         return 0;
     }
@@ -115,6 +118,121 @@ def primitives(text, body):
     face = face.replace('uv[index[corner]]', 'uv + 2u * index[corner]')
     yield """void rd_mesh_face(RdMeshParameters *mesh, int32_t i, const uint32_t indices[3], const int32_t *uv) {
 """ + face + '}'
+
+
+def line_registry(body):
+    init = body('InitPrimitiveLineControl').replace('g_nativeLineControl.opaque_prefix[0]', 'table->cursor')
+    op = body('PrimitiveResourceOpNative')
+    op = op[op.index('    if (!descriptor)'):op.index('    current =', op.index('    if (id == 0)'))]
+    op = (op.replace('GfxPrimitiveDescriptorView', 'RdPrimitive')
+          .replace('Gfx_FreePrimitiveCurrentFields', 'rd_primitive_free_current')
+          .replace('table->opaque_prefix[0]', 'table->cursor')
+          .replace('const volatile uint32_t *records', 'const volatile uintptr_t *records')
+          .replace('Gfx_GrowPointerTable((GfxPointerTable *)table);', 'if (!rd_table_grow(table)) return 0;'))
+
+    # Format 3 publishes triangle buffers without an extension chain. Keep
+    # the original packed walk and ID loops. Copy float arrays as bytes so
+    # 32-bit integer loads cannot alias native floats.
+    mesh = body('CopyPrimitiveKind1Parameters')
+    packed = mesh[mesh.index('    records ='):mesh.index('        /* Pairs use')]
+    packed = packed.replace('Gfx_AllocBytes(words * 4u);', 'rd_primitive_alloc(words * 4u);\n        if (words && !allocation) goto fail;')
+    packed = packed.replace('            words += packed[words] + 1u;', '''        {
+            if (packed[words] != 3) goto fail;
+            words += packed[words] + 1u;
+        }''')
+    ids = mesh[mesh.index('    /* IDs use'):mesh.index('    Gfx_CopyParameterChainSlots')]
+    ids = ids.replace('Gfx_AllocBytes(records * 4u);', 'rd_primitive_alloc(records * 4u);\n        if (records && !allocation) goto fail;')
+    ownership = body('CopyPrimitiveDescriptor')
+    ownership = ownership[ownership.index('        output->owned_parameters ='):ownership.index('        next_owned +=')]
+    ownership = ownership.replace('volatile GfxPrimitiveKind1Parameters', 'RdMeshParameters')
+    return f"""
+void rd_line_init(RdResourceTable *table) {{
+    memset(table, 0, sizeof(*table));
+{init}
+}}
+
+static RdMeshParameters *copy_mesh(const RdMeshParameters *input) {{
+    if (!input || input->opaque32 || input->count0 >= 50000 || input->count12 > 100000 ||
+        input->count0 > input->vertex_capacity || input->count12 > input->triangle_capacity ||
+        (input->count0 && !input->storage4) || (input->count12 && !input->storage16)) return NULL;
+    RdMeshParameters *block = calloc(1, sizeof(*block));
+    if (!block) return NULL;
+    RdMeshParameters **output = &block;
+    const volatile uint32_t *packed, *src;
+    volatile uint32_t *dst;
+    uint32_t i, words, records;
+    void *allocation;
+    block->vertex_capacity = block->count0 = input->count0;
+    block->triangle_capacity = block->count12 = input->count12;
+    if (input->count0) {{
+        uint32_t bytes = input->count0 * 12u;
+        block->storage4 = rd_primitive_alloc(bytes);
+        if (!block->storage4) goto fail;
+        memcpy(block->storage4, input->storage4, bytes);
+    }}
+{packed}
+        if (input->storage20 && words > records) {{
+            uint32_t bytes = (words - records) * 8u;
+            block->storage20 = rd_primitive_alloc(bytes);
+            if (!block->storage20) goto fail;
+            memcpy(block->storage20, input->storage20, bytes);
+        }}
+    }}
+{ids}
+    return block;
+fail:
+    rd_primitive_free_current(&(RdPrimitive){{.kind = 1, .parameters = block}});
+    return NULL;
+}}
+
+static int clone_mesh(RdPrimitive *output, const RdPrimitive *source) {{
+    if (source->kind != 1) return 0;
+    char *name;
+    Gfx_CopyAllocatedString(source->name, &name);
+    if (source->name && !name) return 0;
+    RdMeshParameters *mesh = copy_mesh(source->parameters);
+    if (!mesh) {{ free(name); return 0; }}
+    *output = *source;
+    output->owned_name = output->name = name;
+    output->parameters = mesh;
+{ownership}
+    return 1;
+}}
+
+int rd_line_copy(const RdResourceTable *table, RdPrimitive *out, int32_t id) {{
+    if (id <= 7 || id >= table->capacity) return rd_primitive_default(out, id);
+    const RdPrimitive *source = (const RdPrimitive *)table->records[id];
+    return source && clone_mesh(out, source);
+}}
+
+int32_t rd_line_op(RdResourceTable *table, const RdPrimitive *descriptor, int32_t id) {{
+    RdPrimitive *current;
+    if (descriptor && id > 0 && id <= 7) return 0;
+{op}
+    // Finish all allocations before releasing a previous record.
+    current = (RdPrimitive *)table->records[id];
+    RdPrimitive *record = current ? current : malloc(sizeof(*record));
+    RdPrimitive copy;
+    if (!record || !clone_mesh(&copy, descriptor)) {{
+        if (!current) {{
+            free(record);
+            if ((uint32_t)id < table->cursor) table->cursor = (uint32_t)id;
+        }}
+        return 0;
+    }}
+    if (current) rd_primitive_free_current(current);
+    *record = copy;
+    table->records[id] = (uintptr_t)record;
+    return id;
+}}
+
+void rd_line_destroy(RdResourceTable *table) {{
+    for (int32_t id = rd_next_line(7, table); id > 0; id = rd_next_line(id, table))
+        rd_line_op(table, NULL, id);
+    free(table->records);
+    rd_line_init(table);
+}}
+"""
 
 
 def color_resources(body):
@@ -433,6 +551,7 @@ int32_t rd_pairs_named(const char *name, size_t size, const RdNamePairs *control
 {named}
 }}
 {named_registry(body)}
+{line_registry(body)}
 void rd_resource_init(void **list_state, int32_t *count_state) {{
 {body('InitResourceLists')}
 }}
