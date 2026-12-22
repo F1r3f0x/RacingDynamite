@@ -3,8 +3,10 @@
 #include "../core/src/race/skid_audio.h"
 #include "../core/src/race/shade_c.h"
 #include "../core/src/race/pause_c.h"
+#include "../core/src/race/particle_c.h"
 #include "headless_backend.hpp"
 #include <algorithm>
+#include <bit>
 #include <filesystem>
 #include <rd/core/gfx/color.hpp>
 #include <iostream>
@@ -1699,6 +1701,24 @@ void pos_bounds() {
 
 } // namespace
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--water-spray") {
+        RdWaterSpray car{10, 5, 20, 0, 0, {1., 2., 3., 4.}, {.5, .6, .7, .8}, 0, 0, 0, {}, {}};
+        while (std::cin >> car.speed >> car.yaw >> car.controller >> car.airborne >> car.ticks) {
+            for (auto& material : car.current) check(bool(std::cin >> material));
+            for (auto& material : car.recent) check(bool(std::cin >> material));
+            SceneryParticle packets[2]{};
+            u32 seed = 12345;
+            const int count = rd_water_spray(&car, &seed, packets);
+            std::cout << car.ticks << ' ' << seed << ' ' << count;
+            for (const auto material : car.recent) std::cout << ' ' << material;
+            for (int i = 0; i < count; ++i) {
+                const auto words = std::bit_cast<std::array<i32, 25>>(packets[i]);
+                for (int field = 0; field < 14; ++field) std::cout << ' ' << words[field];
+            }
+            std::cout << '\n';
+        }
+        return std::cin.eof() ? 0 : 1;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--pos") {
         pos_cycles();
         return 0;

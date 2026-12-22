@@ -14,6 +14,14 @@ int rd_pursuit_trail(const RdTrailCar *car, uint32_t *seed, SceneryParticle pack
 
 int rd_texture_tick(int32_t track, float *timer);
 
+typedef struct {
+    double x, y, z, yaw, speed;
+    double corner_x[4], corner_z[4];
+    int32_t controller, airborne, ticks, current[4], recent[4];
+} RdWaterSpray;
+
+int rd_water_spray(RdWaterSpray *car, uint32_t *seed, SceneryParticle out[2]);
+
 typedef struct RdWheelEffects {
     double x, y, z, vx, vz, yaw, speed;
     double rear[2], front[2];

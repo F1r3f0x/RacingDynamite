@@ -1,14 +1,18 @@
 """Run the Windows water wreck and snapshot quad updates on the same packets."""
+from itertools import product
 import math
 import struct
 import subprocess
 import sys
 
 from replay_lean import ROOT, BIN
+from unicorn import UC_HOOK_CODE
+from unicorn.x86_const import UC_X86_REG_FPCW
 
 sys.path.insert(0, str(ROOT/'tests'))
 from race_vehicle_wreck import run as water
 from race_quad import oracle as quad
+from race_water_emitter import run as spray
 
 
 class Splash(water.VehicleWreckOracle):
@@ -74,5 +78,36 @@ def main():
     print('Matched 80 Windows water wreck updates and 372 complete splash meshes.')
 
 
+def compare_spray():
+    oracle = spray.WaterEmitterOracle()
+    vm = oracle.engine(None)
+    cases = []
+    expected = []
+
+    def seed(uc, *_):
+        uc.reg_write(UC_X86_REG_FPCW, 0x037f)
+        vm.write(spray.RACERS + 0x5e8, struct.pack('<4i', *recent))
+
+    vm.uc.hook_add(UC_HOOK_CODE, seed, begin=spray.ENTRY, end=spray.ENTRY)
+    for mask, speed, driver, airborne, timer in product(
+            range(16), (100, 100.01, 170), (0, 1, 2), (0, 1), (0, 3)):
+        current = tuple(90 if mask & (1 << i) else 0 for i in range(4))
+        recent = tuple(90 if mask & (8 >> i) else 0 for i in range(4))
+        yaw = (-.6, .4, 1.2, 4.7)[mask % 4]
+        cases.append((speed, yaw, driver, airborne, timer, *current, *recent))
+        result = oracle.observe(vm, True, surfaces=current, speed=speed, timer=timer,
+                                yaw=yaw, ai=driver, airborne=airborne)
+        final = result['final']
+        rng, = struct.unpack('<I', vm.uc.mem_read(0x4bb08c, 4))
+        expected.append([final['timer'], rng, final['emits'], *final['recent'],
+                         *(word for event in result['accesses'] for word in event[1:])])
+    data = '\n'.join(' '.join(map(str, case)) for case in cases)
+    output = subprocess.check_output([BIN/'rd_scene_tests', '--water-spray'], input=data, text=True)
+    for case, actual, reference in zip(cases, output.splitlines(), expected, strict=True):
+        assert list(map(int, actual.split())) == reference, (case, actual, reference)
+    print(f'Matched {len(cases)} Windows wheel spray cases including countdowns, saved surfaces and particle packets.')
+
+
 if __name__ == '__main__':
     main()
+    compare_spray()

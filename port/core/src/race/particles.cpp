@@ -9,6 +9,21 @@
 #include <rd/core/context.hpp>
 
 namespace rd {
+RaceParticle RaceParticle::from_point(const SceneryParticle& packet) {
+    RaceParticle p;
+    p.kind = Kind::point;
+    p.position = {packet.pos_x, packet.pos_y, packet.pos_z};
+    p.velocity = {packet.vel_x, packet.vel_y, packet.vel_z};
+    p.drag = packet.drag;
+    p.gravity = packet.gravity;
+    p.size = packet.field_24;
+    p.growth = packet.field_28;
+    p.material = packet.field_2c;
+    p.age = packet.rot_x;
+    p.lifetime = packet.rot_y;
+    return p;
+}
+
 // Race_PublishSceneryParticle admits nearby sprites from either viewport.
 // At capacity, replace the first particle with the lowest strictly lower priority.
 bool RaceWorldState::publish_particle(const RaceParticle& p) {
@@ -190,6 +205,28 @@ bool RaceWorldState::wheel_particles(std::size_t index, gfx::LisaSystem* lisa, a
 }
 
 namespace {
+void emit_water_spray(RaceWorldState& world, std::size_t i) {
+    if (i >= world.wheel_surfaces.size() || i >= world.players.size()) return;
+    auto& r = world.racers[i];
+    const auto& player = world.players[i];
+    const auto& bounds = world.models.at(player.car_model_id).bounds;
+    RdWaterSpray car{r.pos_x, r.pos_y, r.pos_z, r.yaw, r.speed_metric, {}, {},
+                    player.controller_kind, r.airborne, r.water_spray_ticks, {}, {}};
+    for (int wheel = 0; wheel < 4; ++wheel) {
+        car.corner_x[wheel] = bounds[wheel >= 2] * 1.1;
+        car.corner_z[wheel] = bounds[wheel == 0 || wheel == 3 ? 2 : 3] * 1.1;
+        // The inner suspension pass can replace hit.material. Spray keeps the outer sample.
+        car.current[wheel] = world.wheel_surfaces[i][wheel].outer_material;
+        car.recent[wheel] = r.water_spray_surfaces[wheel];
+    }
+    SceneryParticle packets[2]{};
+    const int count = rd_water_spray(&car, &world.ai_random, packets);
+    r.water_spray_ticks = car.ticks;
+    std::copy_n(car.recent, 4, r.water_spray_surfaces.begin());
+    for (int j = 0; j < count; ++j)
+        world.publish_particle(RaceParticle::from_point(packets[j]));
+}
+
 bool apply_shape(gfx::LisaSystem& lisa, gfx::LisaObjectDescriptor& object, std::span<const u8> mesh,
                  const WeatherPose& pose, RaceParticle& p) {
     if (pose.bind && !lisa.set_dynamic_object_mesh(
@@ -512,8 +549,10 @@ bool RaceWorldState::update_emitters(gfx::LisaSystem& lisa, audio::AudioEngine* 
         switch (event) {
         case RD_TICK_VISUAL:
             rd_finish_tick(&w.finish_hud);
-            for (auto& r : w.racers) {
+            for (std::size_t racer = 0; racer < w.racers.size(); ++racer) {
+                auto& r = w.racers[racer];
                 r.ease_body_angles();
+                emit_water_spray(w, racer);
                 if (r.eliminated) r.elimination_frame = rd_progress_step(r.elimination_frame);
             }
             break;

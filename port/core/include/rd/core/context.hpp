@@ -38,6 +38,8 @@
 #include <string_view>
 #include <vector>
 
+struct SceneryParticle;
+
 namespace rd {
 
 // Naturally aligned runtime structs (NO #pragma pack(1) — avoids UBSan & ARM alignment traps).
@@ -83,6 +85,8 @@ struct RacerState {
     i32 transform_timer = 0;
     i32 airborne = 0;
     i32 landing_impact = 0, dirt_contact = 0;
+    i32 water_spray_ticks = 0;
+    std::array<i32, 4> water_spray_surfaces{};
     bool reset_to_road = false;
     i32 gear = 0;
     i32 chassis_material = 0;
@@ -442,6 +446,7 @@ struct RaceWeather {
 struct RaceParticle {
     // Windows particle tags index the original admission priority table.
     enum class Kind { smoke = 1, point, wreck, flare, debris, lightning, water, dirt, splash, tumble, orbit };
+    static RaceParticle from_point(const SceneryParticle& packet);
     std::size_t racer = 0;
     Kind kind = Kind::smoke;
     std::array<i32, 3> rotation{}, spin{}; // Fixed point for dirt, descriptor angles for smoke.

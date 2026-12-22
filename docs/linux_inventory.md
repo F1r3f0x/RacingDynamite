@@ -1621,6 +1621,24 @@ recorded clock matches all 259 indexed frames and projected vertex arrays.
 [Japan corrected opening](../build/live-session/opening-course-JAPAN-torque-final/comparison.json)
 [Japan second launch](../build/live-session/opening-japan-torque-opening-course-JAPAN-baseline/comparison.json)
 
+Brazil's first remaining pixel difference at 1.484 seconds came from
+wheel spray. The Windows capture records two type-2 particles published
+by Race_SpawnWaterSplashParticles at that update. The Linux visual
+tick now calls the original emitter through the C adapter, using
+the outer wheel materials and the saved contact surfaces for the
+spray countdown. The existing point-particle renderer draws the
+packets. The [water replay](../port/tests/replay_water.py) compares 576
+Windows cases covering all wet wheel combinations, trigger speed,
+airborne state, driver types, saved surfaces and random state.
+
+Both Brazil captures now match in every indexed frame and projected
+vertex array, 260 frames in one and 266 in the other. This completes
+the sampled Single Race opening comparison at 320×200 on all seven
+courses.
+[Brazil Windows particle trace](../build/live-session/brazil-effects-diagnostics/windows/frames.ndjson)
+[Brazil corrected opening](../build/live-session/opening-course-BRAZIL-water-verified/comparison.json)
+[Brazil particle-clock replay](../build/live-session/opening-course-BRAZIL-spray-particle-clock/comparison.json)
+
 ## Surface, sprite and resource paths
 
 Menu and loading frames pass through the first type-1 buffer before

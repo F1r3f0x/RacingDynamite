@@ -174,24 +174,20 @@ bool RaceWorldState::advance_lightning(gfx::LisaSystem& lisa, std::size_t slot, 
         part.age = p.vel_y;
         for (int i = 0; i < frame.count; ++i) {
             const auto& child = frame.children[i];
+            if (child.type == 2) {
+                publish_particle(RaceParticle::from_point(child));
+                continue;
+            }
             RaceParticle next;
             next.position = {child.pos_x, child.pos_y, child.pos_z};
             next.velocity = {child.vel_x, child.vel_y, child.vel_z};
             next.drag = child.drag;
             next.gravity = child.gravity;
-            if (child.type == 2) {
-                next.kind = RaceParticle::Kind::point;
-                next.size = child.field_24;
-                next.growth = child.field_28;
-                next.material = child.field_2c;
-                next.lifetime = child.rot_y;
-            } else {
-                next.texture = child.field_24;
-                next.frame_step = child.field_2c;
-                next.size = child.rot_x;
-                next.growth = child.rot_y;
-                next.lifetime = child.field_58;
-            }
+            next.texture = child.field_24;
+            next.frame_step = child.field_2c;
+            next.size = child.rot_x;
+            next.growth = child.rot_y;
+            next.lifetime = child.field_58;
             publish_particle(next);
         }
     } else {

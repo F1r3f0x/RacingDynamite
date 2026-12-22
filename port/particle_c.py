@@ -5,7 +5,7 @@ import sys
 
 FUNCTIONS = ('Race_SpawnDirtParticles', 'Race_SpawnLandingPuffParticles',
              'Race_SpawnTireSmokeParticles', 'Race_PublishSceneryParticle', 'Race_DispatchVehicleEffects',
-             'Race_UpdateSceneryParticles', 'Race_SpawnEliminationParticles')
+             'Race_UpdateSceneryParticles', 'Race_SpawnEliminationParticles', 'Race_SpawnWaterSplashParticles')
 
 
 def selection(text):
@@ -104,6 +104,50 @@ def pursue(text):
 }"""
 
 
+def water_spray(text):
+    start = text.index('const volatile double g_raceWaterMinimumSpeed')
+    prefix = text[start:text.index('#define WATER_RACER()', start)]
+    start = text.index('void Race_SpawnWaterSplashParticles(void)\n{')
+    body = text[text.index('    int32_t jitter,', start):text.index('\n}', start)]
+    body = body.replace('    position_x.words.low = 0; position_x.words.high = 0;\n', '')
+    body = body.replace('    position_z.words.low = 0; position_z.words.high = 0;\n', '')
+    body = re.sub(r'^ +racer = WATER_RACER\(\);\n', '', body, flags=re.M)
+    body = body.replace('WATER_WORD(0x33c)', 'car->ticks').replace('WATER_WORD(0x270)', 'car->airborne')
+    for i in range(4):
+        body = body.replace(f'WATER_WORD(0x{0x5d8 + 4*i:x})', f'car->current[{i}]')
+        wheel_call = rf'WATER_WHEEL_(?:EVEN|ODD)\(0x{0x5e8 + 4*i:x},[^,]+,[^,]+,([01])\);'
+        body = re.sub(wheel_call, rf'WATER_WHEEL({i}, \1);', body)
+    body = re.sub(r'(?:WATER_SAVE_SURFACE\(\d\);\s*){3}WATER_SAVE_SURFACE\(3\);',
+                  'memcpy(car->recent, car->current, sizeof(car->recent));', body)
+    for offset, field in (('0x118', 'speed'), ('0xf8', 'yaw'), ('8', 'y')):
+        body = body.replace(f'*(const volatile double *)(racer + {offset})', f'car->{field}')
+    body = body.replace('(*(volatile uint32_t *)((uint32_t)g_pGamePlayers + (uint32_t)g_ActiveVehicleIndex * 76u + 4u) < 1u)',
+                        '(car->controller == 0)')
+    body = body.replace('position_x.value', 'position_x').replace('position_z.value', 'position_z')
+    body = body.replace('Random_GetUnitFloat()', 'rd_impact_random(seed)')
+    body = body.replace('Race_PublishSceneryParticle((const SceneryParticle *)&g_raceParticleScratch);',
+                        'memcpy(&out[count++], output, sizeof(output));')
+    start = text.index('#define WATER_WHEEL_EVEN')
+    wheel = text[start:text.index('#define WATER_WHEEL_ODD', start)]
+    wheel = wheel.replace('WATER_WHEEL_EVEN(surface, xoff, zoff, add_jitter)', 'WATER_WHEEL(w, add_jitter)')
+    wheel = wheel.replace('WATER_WORD(surface)', 'car->recent[w]')
+    for old, new in (('racer + 0xf8', 'car->yaw'), ('racer + (xoff)', 'car->corner_x[w]'),
+                     ('racer + (zoff)', 'car->corner_z[w]'), ('racer + 0x10', 'car->z'), ('racer', 'car->x')):
+        wheel = wheel.replace(f'*(const volatile double *)({old})', new)
+    wheel = wheel.replace('position_x.value', 'position_x').replace('position_z.value', 'position_z')
+    return prefix.replace('const volatile', 'static const') + wheel + """
+int rd_water_spray(RdWaterSpray *car, uint32_t *seed, SceneryParticle out[2])
+{
+    double position_x = 0, position_z = 0;
+    uint32_t output[14];
+    int count = 0;
+""" + body + """
+    return count;
+}
+#undef WATER_WHEEL
+"""
+
+
 def generate(source):
     text = source.read_text()
     yield """#include "particle_c.h"
@@ -139,6 +183,7 @@ int rd_texture_tick(int32_t track, float *timer)
 """
     yield selection(text)
     yield pursue(text)
+    yield water_spray(text)
     for name in FUNCTIONS[:3]:
         yield emitter(text, name)
     start = text.index('void Race_DispatchVehicleEffects(void)\n{')
