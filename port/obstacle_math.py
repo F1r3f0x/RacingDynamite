@@ -84,6 +84,19 @@ def generate(source):
             body = body.replace('if (val < 0.0f)', 'if (val != 0.0f && signbit(val))')
             body = body.replace('if (val > 0.0f)', 'if (val != 0.0f)')
             assert 'signbit(val)' in body
+        if name in ('Race_FindVehiclePairContacts', 'Race_FindSegmentQuadContacts'):
+            endpoints = (('a0x', 'a0z', 'b0x', 'b0z') if name == 'Race_FindVehiclePairContacts'
+                         else ('x1', 'z1', 'ax', 'az'))
+            body = contact_precision(body, endpoints)
+        if name == 'Race_TransformFourPoints':
+            # The trigonometric results spill, and the rotated offsets stay
+            # extended through the four coordinate stores at 40FF5C..40FF7E.
+            body = body.replace('double angle, local_x, local_z, rotated_x, rotated_z;',
+                                'double angle, local_x, local_z;\n    long double rotated_x, rotated_z;')
+            body = body.replace('rotated_x = cosine * local_x - sine * local_z;',
+                                'rotated_x = (long double)cosine * local_x - (long double)sine * local_z;')
+            body = body.replace('rotated_z = sine * local_x + cosine * local_z;',
+                                'rotated_z = (long double)sine * local_x + (long double)cosine * local_z;')
         if name == 'Race_CaptureImpactParticles':
             yield '#include "impact_adapter.h"'
         if name == 'Race_SpawnScenerySourceParticles':
@@ -101,6 +114,28 @@ def generate(source):
         filename = 'menu.c' if owner is menu else 'race.c'
         yield f'#line {start + 1} "decomp/src/{filename}"'
         yield body
+
+
+def contact_precision(body, endpoints):
+    ax, az, bx, bz = endpoints
+    # The edge products and denominator spill to binary64. Keep the original
+    # numerator order and extended precision through each coordinate divide.
+    for axis, start, other, across_start, across_other, step in (
+        ('x', ax, bx, az, bz, 'dx'),
+        ('z', az, bz, ax, bx, 'dz'),
+    ):
+        positive, negative = ('prod_a', 'prod_b') if axis == 'x' else ('prod_b', 'prod_a')
+        before = (f'{other} * {positive} - {start} * {negative}'
+                  f' + ({across_start} - {across_other}) * {step}2 * {step}1')
+        after = (f'((long double)({across_start} - {across_other}) * {step}1 * {step}2'
+                 f' - (long double){start} * {negative}) + (long double){other} * {positive}')
+        assert before in body
+        body = body.replace(before, after)
+        # Windows accumulates the whole sum before the binary64 spill.
+        body = body.replace(f'c{axis} = sum_{axis} / (double)contacts;',
+                            f'c{axis} = (double)sum_{axis} / (long double)contacts;')
+    return body.replace('sum_x = 0.0, sum_z = 0.0, ', '').replace(
+        'max_d2 = 0.0, angle;', 'max_d2 = 0.0, angle;\n    long double sum_x = 0.0L, sum_z = 0.0L;')
 
 
 def scenery_source(body):

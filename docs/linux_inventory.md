@@ -1728,6 +1728,32 @@ steering 7 on Windows and throttle 71 and steering 6 on Linux.
 The capture ends before an elimination.
 [Sustained Pursue comparison](../build/live-session/mode-pursue-CANADA-45sec/comparison.json)
 
+### Vehicle and wall contact precision
+
+A live Canada Pursue capture supplies both original physics records to
+the Linux vehicle contact finder for 3,019 calls. A separate capture
+supplies the original physics record and clearance segments for 237 wall
+queries. The contact adapters keep the intersection numerators and the
+four-point rotation in extended precision through the Windows stores.
+The mean keeps the original binary64 spill after summing all contacts.
+
+Both builds choose the same 90 vehicle contacts and 152 wall contacts.
+The vehicle contact centers, the post-contact positions and the four
+transformed corners agree exactly in these samples. The largest remaining
+velocity difference on identical inputs is 7.11e-15 per component.
+[Vehicle contact inputs](../build/live-session/pursue-contact-diagnostics/windows/frames.ndjson)
+[Vehicle contact comparison](../build/live-session/pursue-contact-diagnostics/pair-transform-corners.json)
+[Wall contact inputs](../build/live-session/pursue-contact-diagnostics/windows-walls/frames.ndjson)
+[Wall contact comparison](../build/live-session/pursue-contact-diagnostics/wall-transform-corners.json)
+
+The replay still matches indexed frames and projected vertices for all
+seven 320×200 Single Race openings, both Canada Pursue openings, and
+the Time Trial opening with a saved ghost. In the 45-second Pursue
+replay, 583 of 1,378 sampled AI decisions match, up from 568. The first
+AI command difference now occurs at 9.660 seconds. The first racer
+position difference above 0.0001 occurs at 5.992 seconds.
+[Sustained Pursue replay with corrected contacts](../build/live-session/mode-pursue-CANADA-45sec-contact-final/comparison.json)
+
 ## Surface, sprite and resource paths
 
 Menu and loading frames pass through the first type-1 buffer before

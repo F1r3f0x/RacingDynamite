@@ -8,6 +8,72 @@
 
 using namespace rd;
 namespace {
+void check_live_pair_center() {
+    // Windows Canada Pursue contact at physics half-step 474.
+    RaceCollisionMathState a{}, b{};
+    a.mass = 570;
+    b.mass = 1000;
+    a.inertia = b.inertia = 8000;
+    a.restitution = b.restitution = 0.6;
+    a.radius = b.radius = 4;
+    a.x = 1269.441200587141;
+    a.z = 1137.5976306191767;
+    b.x = 1273.569107779054;
+    b.z = 1139.4101776133325;
+    const RaceCollisionMathState::PointXZ a_corners[] = {
+        {1271.045039599205, 1139.3515575315485}, {1271.81786530423, 1137.5927303023877},
+        {1268.0225012834098, 1135.925053781018}, {1267.2496755783848, 1137.6838810101788},
+    };
+    const RaceCollisionMathState::PointXZ b_corners[] = {
+        {1277.1759263430909, 1142.0196563518289}, {1278.0175431463626, 1139.7975662461233},
+        {1271.7295009323445, 1137.4159697602693}, {1270.8878841290727, 1139.6380598659748},
+    };
+    for (int i = 0; i < 4; ++i) {
+        a.unscaled[i] = a_corners[i];
+        b.unscaled[i] = b_corners[i];
+    }
+    if (!Race_FindVehiclePairContacts(&a, &b) ||
+        a.contact_x != 1271.344024786399 || a.contact_z != 1138.4337283489303 ||
+        b.contact_x != a.contact_x || b.contact_z != a.contact_z)
+        throw std::runtime_error("live vehicle contact center");
+}
+
+void check_live_wall_contact() {
+    // Windows Canada Pursue contact at physics half-step 639.
+    RaceCollisionMathState car{};
+    car.mass = 570;
+    car.inertia = 8000;
+    car.restitution = 0.6;
+    car.angle = 4.526399337898219;
+    car.yaw_rate = 1.87635715454562;
+    car.x = 1195.4643702856458;
+    car.z = 1102.1226352207657;
+    car.vx = -9.258501200525096;
+    car.vz = -27.615350473330547;
+    const RaceCollisionMathState::PointXZ corners[] = {
+        {1194.9223697592008, 1104.4366781373715}, {1196.810365463195, 1104.0814246868836},
+        {1196.0437659121421, 1100.007328694054}, {1194.1557702081482, 1100.3625821445419},
+    };
+    for (int i = 0; i < 4; ++i) car.scaled[i] = corners[i];
+    const RaceCollisionMathSegment edge{25967, 23783, 26001, 24126};
+    if (!Race_FindSegmentQuadContacts(&car, &edge, 1) ||
+        car.x != 1195.7131510337192 || car.z != 1102.0979747384492)
+        throw std::runtime_error("live wall contact position");
+}
+
+void check_live_contact_corner() {
+    // Original corner after the wall response at physics half-step 1048.
+    RaceCollisionMathState car{};
+    car.x = 1130.8829595427346;
+    car.z = 1014.5492467902518;
+    car.angle = 2.949452312697377;
+    car.local_x[0] = -2.4266880000000004;
+    car.local_z[0] = 1.01112;
+    Race_TransformFourPoints(&car, 1.0);
+    if (car.unscaled[0].z != 1013.0933326282883 || car.scaled[0].z != car.unscaled[0].z)
+        throw std::runtime_error("live wall contact corner");
+}
+
 void setup_collision_mixer(RaceWorldState& w, audio::AudioEngine& mixer) {
     if (!mixer.configure(44100, 6)) throw std::runtime_error("mixer");
     for (int i : {0, 3, 9}) {
@@ -712,6 +778,9 @@ int main(int argc, char** argv) {
     second.pos_x = 20;
     if (first.collide_with(second) || first.impact || second.contact_x || first.last_impact <= 0)
         throw std::runtime_error("pair separation");
+    check_live_pair_center();
+    check_live_wall_contact();
+    check_live_contact_corner();
     RaceWorldState jump;
     jump.racers.resize(1);
     jump.physics.resize(1);
