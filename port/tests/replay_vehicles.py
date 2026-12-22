@@ -15,11 +15,18 @@ DATA = ROOT / 'build/port-assets/data'
 
 
 def windows(pe, case, precision, tall=False):
-    count, style, locals_count, model, x, y, z, angle = case
+    count = case[0]
     cpu = Uc(UC_ARCH_X86, UC_MODE_32)
     cpu.mem_map(pe.OPTIONAL_HEADER.ImageBase, pe.OPTIONAL_HEADER.SizeOfImage)
     cpu.mem_write(pe.OPTIONAL_HEADER.ImageBase, pe.get_memory_mapped_image())
     cpu.mem_map(0x900000, 0x100000)
+
+    read = setup_vehicle_memory(cpu, case, precision, tall)
+    yield from vehicle_records(cpu, count, read)
+
+
+def setup_vehicle_memory(cpu, case, precision, tall=False):
+    count, style, locals_count, model, x, y, z, angle = case
 
     def read(addr, fmt='i'):
         return struct.unpack('<' + fmt, cpu.mem_read(addr, struct.calcsize('<' + fmt)))[0]
@@ -64,6 +71,10 @@ def windows(pe, case, precision, tall=False):
         cpu.emu_start(entry, STOP, count=5000000)
         if cpu.reg_read(UC_X86_REG_EIP) != STOP:
             raise ValueError('vehicle setup did not return')
+    return read
+
+
+def vehicle_records(cpu, count, read):
     for i in range(count):
         r, p, c = RACERS + i*0x484c, PHYSICS + i*464, CONFIG + i*200
         row = [read(PLAYERS + 76*i), read(r+0x524), read(r+0x39c), read(r+0x27c)]

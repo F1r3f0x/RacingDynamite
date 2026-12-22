@@ -6,9 +6,42 @@ import subprocess
 import sys
 
 from replay_lisa import ROOT, init_scene, run, words
+from replay_vehicles import RACERS, setup_vehicle_memory
 
-RACER, PLAYER, GEOMETRY, MESH = 0x1500000, 0x1505000, 0x1506000, 0x1510000
 BODY, WHEELS, SHADOW, EXTRA = 0x1507000, 0x1507100, 0x1507200, 0x1507300
+
+
+def bind_vehicle(cpu, model):
+    # Run the original vehicle setup before binding its normalized body,
+    # translated wheel meshes, model 7 attachment and projected shadow.
+    cpu.mem_write(0x552d80, words(65535))
+    cpu.mem_write(0x552f5c, words(65535))
+    read = setup_vehicle_memory(cpu, (1, 3, 1, model, 0, 0, 0, 0.), 0x27f)
+    assert read(0x5daffc) == RACERS
+    for addr, value in ((0x5db02c, BODY), (0x552fbc, WHEELS), (0x552f20, SHADOW),
+                        (0x552f70, EXTRA), (0x54f930, 0)):
+        cpu.mem_write(addr, words(value))
+    buffers = [(0x603710+8, 48)]
+    bindings = [(BODY, read(0x5db000+4*model), 1, 100)]
+    for j in range(4):
+        mesh = 0x5537d0+j*0x820
+        bindings.append((WHEELS+32*j, mesh, 1, 210))
+        buffers.append((mesh+8, 12*read(mesh)))
+    if model == 7:
+        bindings.append((EXTRA, 0x527f80, 2, 200))
+    bindings.append((SHADOW, 0x603710, 0, 200))
+    for desc, source, sheet, tag in bindings:
+        cpu.mem_write(desc+4, words(25600, 25, 25600))
+        run(cpu, 0x446d90, desc, source, sheet, tag, 0, -1, 0)
+        run(cpu, 0x446eb0, desc)
+    return [b[0] for b in bindings], buffers
+
+
+def update_vehicle(cpu, row):
+    offsets = (0, 8, 16, 0x120, 0x108, 0xf8, 0x110, 0x584, 0x58c, 0xb0)
+    for offset, value in zip(offsets, row, strict=True):
+        cpu.mem_write(RACERS+offset, struct.pack('<d', value))
+    run(cpu, 0x43d540, 0)
 
 
 def compare(binary, model):
@@ -18,49 +51,8 @@ def compare(binary, model):
         return struct.unpack('<I', cpu.mem_read(addr, 4))[0]
 
     run(cpu, 0x446ca0, 51200, 51200, 1500)
-    for addr, value in ((0x5daffc, RACER), (0x552ffc, PLAYER), (PLAYER, model),
-                        (0x5db02c, BODY), (0x552fbc, WHEELS), (0x552f20, SHADOW),
-                        (0x563da4, GEOMETRY), (0x552f70, EXTRA), (0x54f930, 0)):
-        cpu.mem_write(addr, words(value))
-    base = ROOT/'build/port-assets/data/CARS/CARS'
-    rows = list(struct.iter_unpack('<5i', base.with_suffix('.PLC').read_bytes()[4:]))
-    raw = base.with_suffix('.MSH').read_bytes()
-    assert MESH+len(raw) < 0x1600000
-    cpu.mem_write(MESH, raw)
-
-    def part(tag):
-        offset, _, x, _, z = next(row for row in rows if row[1] == model*10+tag)
-        n = word(MESH+4*offset)
-        return MESH+4*offset, x, z, list(struct.iter_unpack('<3i', raw[4*offset+8:4*offset+8+12*n]))
-
-    mesh, bx, bz, vertices = part(0)
-    xs, _, zs = zip(*vertices)
-    x0, x1, z0, z1 = min(xs), max(xs), min(zs), max(zs)
-    corners = (x0, x0, x1, x1, z0, z1, z1, z0)
-    cpu.mem_write(RACER+0x2fc, struct.pack('<8d', *(v*1.1 for v in corners)))
-    buffers = [(0x603710+8, 48)]
-    for j in range(4):
-        addr, x, z, points = part(j+1)
-        slot = model*4+j
-        cpu.mem_write(GEOMETRY+slot*12, words(len(points)))
-        cpu.mem_write(0x552e60+slot*4, words(addr))
-        cpu.mem_write(0x5533b0+slot*4, words(x-bx))
-        cpu.mem_write(0x553300+slot*4, words(z-bz))
-        dest = 0x5537d0+j*0x820+8
-        cpu.mem_write(dest, b''.join(words(vx+x-bx, vy, vz+z-bz) for vx, vy, vz in points))
-        buffers.append((dest, 12*len(points)))
-    parts = [BODY, *(WHEELS+32*j for j in range(4))]
-    if model == 7:
-        parts.append(EXTRA)
-    parts.append(SHADOW)
-    # The spatial updater only reads the pose and links. Give each object a
-    # valid mesh while comparing its separately allocated geometry above.
-    ids = {}
-    for i, desc in enumerate(parts):
-        cpu.mem_write(desc+4, words(25600, 25, 25600))
-        run(cpu, 0x446d90, desc, mesh, 0, 0, 0, -1, 0)
-        run(cpu, 0x446eb0, desc)
-        ids[word(desc)] = i
+    parts, buffers = bind_vehicle(cpu, model)
+    ids = {word(desc): i for i, desc in enumerate(parts)}
     rng = random.Random(372+model)
     rows = []
     for i in range(128):
@@ -73,10 +65,7 @@ def compare(binary, model):
     data = str(model)+'\n'+''.join(' '.join(map(str, row))+'\n' for row in rows)
     stream = io.BytesIO(subprocess.check_output([binary, '0', '--poses'], input=data.encode()))
     for row in rows:
-        offsets = (0, 8, 16, 0x120, 0x108, 0xf8, 0x110, 0x584, 0x58c, 0xb0)
-        for offset, value in zip(offsets, row, strict=True):
-            cpu.mem_write(RACER+offset, struct.pack('<d', value))
-        run(cpu, 0x43d540, 0)
+        update_vehicle(cpu, row)
         actual = list(map(int, stream.readline().split()))
         expected = []
         for desc in parts:

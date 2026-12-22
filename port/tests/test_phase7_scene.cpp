@@ -15,7 +15,7 @@ namespace {
 void check(bool ok, std::source_location here = std::source_location::current()) {
     if (!ok) throw std::runtime_error("scene check failed at line " + std::to_string(here.line()));
 }
-enum class Output { none, poses, strikes, lightning, obstacles, checkpoints, sources, textures, skids, skid_audio, scene, rays, wheels, attachment, crush, hazards, footprints, smoke, landing, dirt, exhaust, contact, recovery, fragments, pursuit, tumble, water };
+enum class Output { none, frames, poses, strikes, lightning, obstacles, checkpoints, sources, textures, skids, skid_audio, scene, rays, wheels, attachment, crush, hazards, footprints, smoke, landing, dirt, exhaust, contact, recovery, fragments, pursuit, tumble, water };
 void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::none) {
     const bool dump = output == Output::scene;
     constexpr std::string_view names[] = {"CANADA",  "USA",     "CARIB", "BRAZIL",
@@ -41,9 +41,14 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
     w.players.resize(2);
     w.players[0].car_model_id = 7;
     w.players[1].car_model_id = 0;
-    if (output == Output::poses) check(bool(std::cin >> w.players[0].car_model_id));
+    const bool frames = output == Output::frames;
+    if (frames) {
+        w.settings.game_splitscreen = 0;
+        w.players.resize(1);
+    }
+    if (frames || output == Output::poses) check(bool(std::cin >> w.players[0].car_model_id));
     check(w.setup_vehicles(fs));
-    for (int i = 0; i < 2; ++i) {
+    for (std::size_t i = 0; i < w.players.size(); ++i) {
         auto& r = w.racers[i];
         r.pos_x = 25600 + i * 100;
         r.pos_y = 25.5;
@@ -56,7 +61,19 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
     hal::Palette256 palette{};
     check(w.setup_scene(fs, lisa, palette));
     check(fs.read_file(base + ".SRF", bytes) && formats::load_srf_file(bytes, t.surface));
-    if (output == Output::poses) {
+    if (frames || output == Output::poses) {
+        std::vector<u8> pixels(64000), table, shade, transparent(65536);
+        if (frames) {
+            // Compare the track and car before simulating weather.
+            for (auto& d : w.scene.weather.objects)
+                if (d.runtime_state) check(lisa.remove_object_from_cell(d));
+            check(fs.read_file(base + ".TAB", table) && fs.read_file(base + ".SHD", shade));
+            gfx::generate_transparency_table(transparent.data());
+            check(lisa.init_rasterizer_tables(320, 200));
+            lisa.set_camera_viewport(320, 200);
+            lisa.camera.render_pass_options[0] = 0;
+            lisa.camera.zoom = 1;
+        }
         auto& car = w.scene.vehicles[0];
         auto& r = w.racers[0];
         w.timing.active = true;
@@ -67,6 +84,19 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
         while (std::cin >> r.pos_x >> r.pos_y >> r.pos_z >> r.ground_y >> r.pitch >> r.yaw >>
                r.roll >> r.body_pitch >> r.body_roll >> r.wheel_angle) {
             check(w.move_vehicle(lisa, 0));
+            if (frames) {
+                auto& c = lisa.camera;
+                check(bool(std::cin >> c.position[0] >> c.position[1] >> c.position[2] >>
+                           c.rotation[0] >> c.rotation[1] >> c.rotation[2] >> c.render_pass_options[8]));
+                std::fill(pixels.begin(), pixels.end(), 0);
+                gfx::LisaRasterContext frame{pixels, {0, 0, 319, 199}, table, shade, shade, transparent};
+                check(lisa.render_scene(frame.clip) && lisa.execute_raster_commands(frame));
+                std::cout << c.candidate_count << ' ' << lisa.draw_commands.size();
+                for (auto h : lisa.visible_objects) std::cout << ' ' << h.value;
+                std::cout << '\n';
+                std::cout.write(reinterpret_cast<const char*>(pixels.data()), pixels.size());
+                continue;
+            }
             for (auto d : parts) {
                 const auto& obj = lisa.spatial_objects.at(d->object.value);
                 check(obj.linked && obj.position == d->position);
@@ -1291,6 +1321,7 @@ int main(int argc, char** argv) {
         else if (mode == "--smoke") run(fs, index, 1, Output::smoke);
         else if (mode == "--footprints") run(fs, index, 1, Output::footprints);
         else if (mode == "--hazards") run(fs, index, 1, Output::hazards);
+        else if (mode == "--vehicle-frames") run(fs, index, 0, Output::frames);
         else if (mode == "--poses") run(fs, index, 1, Output::poses);
         else if (mode == "--crush") run(fs, index, 1, Output::crush);
         else if (mode == "--attachment") run(fs, index, 1, Output::attachment);

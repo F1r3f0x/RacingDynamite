@@ -223,7 +223,17 @@ bound shadow vertices. Verification of Lisa_MoveDynamicObject and
 Lisa_UpdateObjectSpatialGrid covers valid in-grid placement and linked
 movement. Linux rejects invalid handles and positions outside allocated
 cells. The parent routine remains partial for remote name labels and
-suppressed updates. Full race pixel comparisons remain open.
+suppressed updates.
+
+[Vehicle frames](../port/tests/replay_vehicle_frames.py) runs the Windows
+road, placement, vehicle setup, spatial update, scene and raster routines.
+The two sides use the same scripted poses and cameras at 12 road positions
+per track with perspective off and on. All 11 cars on all seven tracks
+give 1,848 comparisons of candidate counts, ordered visible objects,
+command counts and indexed 320×200 frames. Each frame must include every
+vehicle part in the visible list and a car texture command. The comparison
+uses low detail, one car, no weather or HUD, and the initial flare mesh.
+It does not verify live physics, camera motion or higher resolutions.
 
 The [animation clock](../port/menu_preview.py) uses Menu_GetDeltaTime from
 menu.c. The [clock replay](../port/tests/replay_preview_clock.py) checks
