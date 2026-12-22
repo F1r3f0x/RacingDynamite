@@ -281,6 +281,15 @@ std::string EngineContext::to_trace_json(u64 tick, std::string_view site, u64 el
                 write_f64(os, r.ground_y);
                 os << ",\"airborne\":" << r.airborne << ",\"landing\":" << r.landing_impact;
             }
+            if (world.timing.active && i < world.ai_stats.size() && world.players[i].controller_kind == 1) {
+                const auto& ai = world.ai_stats[i];
+                os << ",\"ai_control\":{\"step\":" << ai.decision_step << ",\"progress\":";
+                write_f64(os, ai.segment_lateral_progress, 17);
+                os << ",\"recovery\":" << ai.stuck_recovery_ticks << ",\"steering\":";
+                write_f64(os, ai.smoothed_steering, 17);
+                os << ",\"controls\":[" << ai.controls.throttle << ',' << ai.controls.brake
+                   << ',' << ai.controls.steering << ',' << ai.controls.action << "]}";
+            }
             if (i < world.wheel_surfaces.size())
                 os << ",\"section\":" << r.road_section_index << ",\"lap_gate\":" << r.lap_gate;
             os << ",\"laps\":" << r.completed_laps

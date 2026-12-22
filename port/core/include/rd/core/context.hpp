@@ -186,6 +186,7 @@ struct DriverControls {
 struct RacerAiStats : RdSplineStats {
     RacerAiStats() : RdSplineStats{} {}
     DriverControls controls;
+    u32 decision_step = 0;
     i32 rank_adjustment = 0;
     i32 sight_lookahead = 0;
 };

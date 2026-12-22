@@ -187,6 +187,7 @@ bool RaceWorldState::decide_ai(std::size_t i) {
     a.smoothed_steering = steer;
     a.prev_section_index = sec;
     a.last_throttle = int(throttle);
+    a.decision_step = timing.physics_steps;
     return true;
 }
 } // namespace rd

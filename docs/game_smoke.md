@@ -97,6 +97,13 @@ The replay saves `native.vertices` and reports the first differing vertex
 and the count of differing vertices in each affected frame. Use
 `--require-vertices` to fail the replay on any difference in those arrays.
 
+Pass `--ai-controls` on a fresh capture to record the four inputs chosen
+by each Windows AI decision, its physics half-step and its recovery
+counter. The replay compares the last decision for each driver in each
+captured frame. Steering before integer conversion and lateral track
+progress are included in the first difference for diagnosis. Use
+`--require-ai-controls` to require a match on the sampled decisions.
+
 To compare independently timed live launches, pass the synchronized
 reference to the SDL replay along with the Windows smoke report. The two
 Windows captures must have identical starting settings. The SDL replay

@@ -58,6 +58,7 @@ static DWORD g_pixels_site, g_pixels_va, g_width_va, g_height_va;
 static FILE *g_pixels_file;
 static DWORD g_vertices_site, g_vertices_va, g_camera_va;
 static FILE *g_vertices_file;
+static DWORD g_ai_site, g_ai_active_va;
 
 static void add_thread(DWORD tid, HANDLE handle) {
     if (g_thread_count < MAX_THREADS) {
@@ -171,7 +172,25 @@ static void dump_chase(FILE *fp, HANDLE proc, int i) {
             chase_value(chase, 0x78), chase_value(chase, 0x88));
 }
 
-static void dump_tick(FILE *fp, HANDLE proc, DWORD tick, DWORD bp_idx, DWORD elapsed_ms, DWORD fpcw) {
+static void dump_ai_control(FILE *fp, HANDLE proc, DWORD stack) {
+    DWORD base, racer;
+    int controls[4], recovery;
+    double progress, steering;
+    if (!read_mem(proc, g_ai_active_va, &racer, 4) || racer >= MAX_RACERS ||
+        !read_mem(proc, g_ai_ptr_va, &base, 4) || !base ||
+        !read_mem(proc, stack, controls, sizeof(controls))) return;
+    base += racer * 0x7c;
+    if (!read_mem(proc, base + 0x58, &progress, 8) ||
+        !read_mem(proc, base + 0x60, &recovery, 4) ||
+        !read_mem(proc, base + 0x74, &steering, 8)) return;
+    fprintf(fp, ",\"ai_control\":{\"racer\":%lu,\"progress\":", racer);
+    write_f64_json(fp, progress);
+    fprintf(fp, ",\"recovery\":%d,\"steering\":", recovery);
+    write_f64_json(fp, steering);
+    fprintf(fp, ",\"controls\":[%d,%d,%d,%d]}", controls[0], controls[1], controls[2], controls[3]);
+}
+
+static void dump_tick(FILE *fp, HANDLE proc, DWORD tick, DWORD bp_idx, DWORD elapsed_ms, DWORD fpcw, DWORD stack) {
     int i;
     DWORD ptr, nr = 0;
     fprintf(fp, "{\"tick\":%lu,\"elapsed_ms\":%lu,\"site\":\"%s\",\"bp_va\":\"0x%08lx\",\"scalars\":{",
@@ -246,6 +265,7 @@ static void dump_tick(FILE *fp, HANDLE proc, DWORD tick, DWORD bp_idx, DWORD ela
     }
     if (g_pixels_file && g_bp_vas[bp_idx] == g_pixels_site) dump_pixels(fp, proc);
     if (g_vertices_file && g_bp_vas[bp_idx] == g_vertices_site) dump_vertices(fp, proc);
+    if (g_ai_site && g_bp_vas[bp_idx] == g_ai_site) dump_ai_control(fp, proc, stack);
     fputs("}\n", fp);
     fflush(fp);
 }
@@ -278,6 +298,8 @@ static int parse_config(const char *path) {
                 fclose(fp);
                 return 0;
             }
+        } else if (strcmp(tag, "AI_CONTROL") == 0) {
+            sscanf(line + 10, "%lx %lx", &g_ai_site, &g_ai_active_va);
         } else if (strcmp(tag, "SCALAR") == 0 && g_scalar_count < MAX_SCALARS) {
             if (sscanf(line + 7, "%47s %15s %lx", name, kind_s, &va) == 3) {
                 strncpy(g_scalars[g_scalar_count].name, name, 47);
@@ -391,7 +413,7 @@ int main(int argc, char **argv) {
                     }
                     if (matched >= 0) {
                         dump_tick(out, pi.hProcess, ticks, (DWORD)matched, GetTickCount() - start_ms,
-                                  ctx.FloatSave.ControlWord);
+                                  ctx.FloatSave.ControlWord, ctx.Esp);
                         ticks++;
                         if (g_bp_once[matched]) ctx.Dr7 &= ~(1u << (matched * 2));
                         ctx.ContextFlags = CONTEXT_CONTROL | CONTEXT_DEBUG_REGISTERS;

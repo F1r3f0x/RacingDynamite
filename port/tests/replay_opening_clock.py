@@ -31,6 +31,9 @@ FRAME_RETURN_VA = 0x4179d0
 VERTEX_SITE = 'Lisa_TransformVertices_return'
 # Capture before Lisa_RenderScene reuses the vertex buffer for draw commands.
 VERTEX_RETURN_VA = 0x44673d
+AI_CONTROL_SITE = 'Race_UpdateAiController_controls'
+# Every AI decision reaches this call with the four vehicle controls on the stack.
+AI_CONTROL_VA = 0x414b1e
 RESOLUTIONS = ('320x200', '640x480', '800x600')
 COURSES = ('CANADA', 'USA', 'CARIB', 'BRAZIL', 'AUSTRIA', 'ICELAND', 'JAPAN')
 BTZ_MODE_OFFSET = 8
@@ -57,15 +60,20 @@ def race_scalars(row):
     return None
 
 
-def capture(out, *, pixels=False, vertices=False, resolution=None, screen_size=None, track=None):
+def capture(out, *, pixels=False, vertices=False, ai_controls=False, resolution=None, screen_size=None, track=None):
     out.mkdir(parents=True, exist_ok=False)
     original = ROOT / 'Ignition/Ignition/IGN_WIN.EXE'
     disc = IgnitionDisc(DEFAULT_DATA_DISC, target=original)
     exe = compile_win32_helper('tracer', TRACER_C, ['KERNEL32.LIB', 'USER32.LIB'])
     schema = load_schema(target='original')
     site, va = (FRAME_RETURN_SITE, FRAME_RETURN_VA) if pixels else (FRAME_SITE, schema.symbol_va(FRAME_SITE))
-    lines = ['FULL_PRECISION', f'BP_ONCE Menu_Tick {schema.symbol_va("Menu_Tick"):x}', f'BP {site} {va:x}',
-             f'BP_ONCE Race_UpdateChaseCamera {schema.symbol_va("Race_UpdateChaseCamera"):x}']
+    lines = ['FULL_PRECISION', f'BP_ONCE Menu_Tick {schema.symbol_va("Menu_Tick"):x}', f'BP {site} {va:x}']
+    if ai_controls:
+        active = schema.symbol_va('g_ActiveVehicleIndex')
+        lines.extend([f'BP {AI_CONTROL_SITE} {AI_CONTROL_VA:x}', f'AI_CONTROL {AI_CONTROL_VA:x} {active:x}',
+                      f'SCALAR g_pRacerStats ptr32 {schema.symbol_va("g_pRacerStats"):x}'])
+    else:
+        lines.append(f'BP_ONCE Race_UpdateChaseCamera {schema.symbol_va("Race_UpdateChaseCamera"):x}')
     if pixels:
         addresses = ('g_gameSurfaceBuffer', 'g_gameWidth', 'g_gameHeight')
         lines.append('PIXELS ' + ' '.join(f'{value:x}' for value in (va, *(schema.symbol_va(k) for k in addresses))))
@@ -217,7 +225,35 @@ def replay(folder, out, binary):
     chase_entry = next((row for row in trace if row['site'] == 'Race_UpdateChaseCamera'), None)
     if chase_entry:
         report['chase_fpcw'] = f"0x{chase_entry['fpcw'] & 0xffff:04x}"
+    if any(row['site'] == AI_CONTROL_SITE for row in trace):
+        report['ai_controls'] = compare_ai_controls(frames, trace, native)
     return report
+
+
+def compare_ai_controls(frames, trace, native):
+    chosen = {}
+    for row in trace:
+        state = row['scalars']
+        if row['site'] == AI_CONTROL_SITE and state['g_gameInRace'] and not state['g_IsAttractDemoMode']:
+            # This breakpoint precedes the consumption of the current half-step.
+            step = round((state['g_raceOrderingElapsedTime'] - state['g_physicsStepAccumulator']) * 2) + 1
+            controls = dict(row['ai_control'], step=step)
+            chosen.setdefault(state['g_nativeLastFrameTime'], {})[controls['racer']] = controls
+    count, exact = 0, 0
+    first = None
+    with native.open() as rows:
+        for i, ((state, _), line) in enumerate(zip(frames, rows, strict=True)):
+            port = json.loads(line)
+            for racer, original in chosen.get(state['g_nativeLastFrameTime'], {}).items():
+                actual = port['racers'][racer]['ai_control']
+                count += 1
+                if all(original[key] == actual[key] for key in ('step', 'controls', 'recovery')):
+                    exact += 1
+                elif first is None:
+                    first = dict(frame=i, racer=racer, countdown=state['g_RaceTimer_P2'],
+                                 windows=original, native=actual)
+    assert count
+    return dict(samples=count, exact_samples=exact, first_difference=first)
 
 
 def compare_vertices(frames, metadata, windows_path, native_path):
@@ -354,10 +390,12 @@ if __name__ == '__main__':
     parser.add_argument('--screen-size', type=int, choices=range(4), help='Set the race viewport size in a fresh Windows profile')
     parser.add_argument('--track', choices=COURSES, help='Start a Single Race on the chosen course using a seeded profile')
     parser.add_argument('--vertices', action='store_true', help='Also capture projected scene vertices')
+    parser.add_argument('--ai-controls', action='store_true', help='Capture the controls chosen by each Windows AI decision')
     parser.add_argument('--out', type=Path, help='Store a new replay separately from the reference')
     parser.add_argument('--require-match', action='store_true', help='Fail if recorded step counts, positions or camera pose differ')
     parser.add_argument('--require-pixels', action='store_true', help='Fail if any indexed framebuffer bytes differ')
     parser.add_argument('--require-vertices', action='store_true', help='Fail if any projected vertices differ')
+    parser.add_argument('--require-ai-controls', action='store_true', help='Require matching AI steps, controls and recovery counters')
     parser.add_argument('--binary', type=Path, default=ROOT / 'port/build-san/rd_camera_tests')
     args = parser.parse_args()
     folder = args.folder.resolve()
@@ -365,6 +403,8 @@ if __name__ == '__main__':
         parser.error('--pixels applies to a fresh --capture')
     if args.vertices and not args.pixels:
         parser.error('--vertices requires --capture --pixels')
+    if args.ai_controls and not args.capture:
+        parser.error('--ai-controls requires --capture')
     if any(value is not None for value in (args.resolution, args.screen_size, args.track)) and not args.capture:
         parser.error('--resolution, --screen-size and --track apply to a fresh --capture')
     if args.require_pixels and not (args.pixels or (folder / 'windows.pixels').is_file()):
@@ -372,7 +412,7 @@ if __name__ == '__main__':
     if args.require_vertices and not (args.vertices or (folder / 'windows.vertices').is_file()):
         parser.error('--require-vertices requires a projected vertex capture')
     if args.capture:
-        capture(folder, pixels=args.pixels, vertices=args.vertices,
+        capture(folder, pixels=args.pixels, vertices=args.vertices, ai_controls=args.ai_controls,
                 resolution=args.resolution, screen_size=args.screen_size, track=args.track)
     out = args.out.resolve() if args.out else folder
     out.mkdir(parents=True, exist_ok=True)
@@ -386,4 +426,6 @@ if __name__ == '__main__':
     if args.require_pixels and report['pixels']['first_difference']:
         sys.exit(1)
     if args.require_vertices and report['vertices']['differences']:
+        sys.exit(1)
+    if args.require_ai_controls and (not report.get('ai_controls') or report['ai_controls']['first_difference']):
         sys.exit(1)

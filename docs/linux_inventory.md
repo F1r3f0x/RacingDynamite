@@ -1579,6 +1579,17 @@ across their captured Single Race openings.
 [Iceland packet capture](../build/live-session/opening-course-ICELAND-packet-reference/frames.ndjson)
 [Iceland opening comparison](../build/live-session/opening-course-ICELAND-attachment/comparison.json)
 
+The opening replay also samples AI decisions at the call to
+Race_ApplyVehicleControlSink. Before the motion correction, the first
+Caribbean difference was a steering input of +25 on Windows and −4 on
+Linux for the second driver. On Japan, the fifth driver chose −2 with
+turbo on Windows and −9 on Linux at the first differing countdown
+decision. The replay compares the last decision for each driver on
+each captured update, including its half-step, recovery counter and
+four inputs.
+[Caribbean AI baseline](../build/live-session/opening-course-CARIB-ai-baseline/comparison.json)
+[Japan AI baseline](../build/live-session/opening-course-JAPAN-ai/comparison.json)
+
 ## Surface, sprite and resource paths
 
 Menu and loading frames pass through the first type-1 buffer before
