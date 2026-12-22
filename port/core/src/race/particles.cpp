@@ -74,8 +74,8 @@ bool RaceWorldState::update_skids(gfx::LisaSystem& lisa, std::size_t index, audi
                 mixer->adjust(handle, cmd.old_frequency, voice->volume);
             }
             if (cmd.sample >= 0 && cmd.sample < 5) {
-                int volume = spatial_volume(cmd.x, cmd.z, cmd.volume);
-                handle = mixer->play(sounds.skid(cmd.sample), {volume, u32(cmd.frequency), cmd.loops});
+                handle = play_spatial(*mixer, 0, 1, cmd.sample, cmd.loops, cmd.volume, cmd.frequency, 0,
+                                      cmd.x, cmd.z);
             }
         }
         if (!active) {

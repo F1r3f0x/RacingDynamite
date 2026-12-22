@@ -1295,7 +1295,19 @@ The [scenery replay](../port/tests/replay_scenery_sound.py) compares 2,240
 Windows levels and checks 208 live loops. The host resolves handles and
 filters placements before calling the original distance and gain code.
 These checks cover valid live channels. The mixer still limits frequencies
-to 1–160,000 Hz and levels to 0–65,536. The spatial routine remains
-partial because the adapter returns the computed level and Linux callers
-assemble the rest of the sound request. The [WAV replay](../port/tests/replay_sound.py)
-checks deterministic Linux output. Complete Windows waveform parity is open.
+to 1–160,000 Hz and levels to 0–65,536.
+
+The [request replay](../port/tests/replay_requests.py) compares initialization
+and 600 Windows cases covering master volume, all eight spatial request fields
+at the listener, submission return values, sample rates, loop counts, priority,
+retention, generation rollover and stale handles. The listener replay also
+checks gain through the Linux mixer. Menu and spatial requests share sample
+lookup and voice creation. Weather, debris and recovery effects can now use
+the sample rate stored in the bank.
+
+Voice creation and resolution remain partial. Linux manages the free list,
+checks sample lifetimes and strides, and rejects out-of-range slots. The C
+calculation adds a signed generation to the shifted slot. When the generation
+becomes negative, the returned handle can refer to the previous slot.
+The [WAV replay](../port/tests/replay_sound.py) checks deterministic Linux
+output. Complete Windows waveform parity is open.

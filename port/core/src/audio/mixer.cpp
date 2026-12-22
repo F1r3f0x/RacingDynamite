@@ -1,3 +1,4 @@
+#include <rd/core/audio/sample_banks.hpp>
 #include <rd/core/audio/mixer.hpp>
 
 #include <algorithm>
@@ -64,27 +65,32 @@ u32 AudioEngine::play(std::shared_ptr<const formats::SoundSampleData> sample, So
     if (request.loop_remaining && (sample->loop_start < 0 || sample->loop_length <= 0 ||
                                    i64(sample->loop_start) + sample->loop_length > sample->length))
         return 0;
-    if (!request.frequency) {
-        if (sample->sample_rate <= 0) return 0;
-        request.frequency = u32(sample->sample_rate);
-    }
-    request.frequency = std::min(request.frequency, 160000u);
-    // The original chunk divisor only has four whole bits.
-    if (request.frequency / rate_ >= 16) return 0;
     const u32 slot = free_[255 - count_];
+    const RdSoundRequest input{0, 0, 0, request.loop_remaining, request.volume, i32(request.frequency),
+                               request.priority_bias, request.retention_mode};
+    RdSoundRequest output{};
+    // Publish the generation only after validating the host mixer stride.
+    auto generation = generations_[slot];
+    const auto handle = rd_voice_start(&input, sample->sample_rate, slot, &generation, &output);
+    if (output.frequency <= 0 || u32(output.frequency) / rate_ >= 16) return 0;
+    request = {output.volume, u32(output.frequency), output.loop_remaining, output.priority_bias,
+               output.retention_mode};
+    generations_[slot] = generation;
     voices_[slot] = {request, std::move(sample)};
     std::move_backward(active_.begin(), active_.begin() + count_, active_.begin() + count_ + 1);
     active_[0] = u8(slot);
     ++count_;
-    auto& generation = generations_[slot];
-    if (++generation == 0) ++generation;
-    return (slot << 16) | generation;
+    return u32(handle);
+}
+
+u32 AudioEngine::submit(const SampleBanks& banks, const RdSoundRequest& r) {
+    return play(banks.get(r.bank_index, r.group_index, r.sample_index),
+                {r.volume, u32(r.frequency), r.loop_remaining, r.priority_bias, r.retention_mode});
 }
 
 const Voice* AudioEngine::resolve(u32 handle) const {
-    const auto slot = handle >> 16;
-    if (slot >= 256 || !voices_[slot].sample || generations_[slot] != u16(handle)) return nullptr;
-    return &voices_[slot];
+    const auto slot = rd_voice_slot(i32(handle), rate_ ? 1 : -1, 0, generations_.data());
+    return slot >= 0 && voices_[slot].sample ? &voices_[slot] : nullptr;
 }
 
 bool AudioEngine::adjust(u32 handle, u32 frequency, i32 volume) {
@@ -106,9 +112,7 @@ bool AudioEngine::stop(u32 handle) {
 }
 
 bool AudioEngine::set_master_volume(i32 volume) {
-    if (volume < 0 || volume > 65536) return false;
-    master_ = volume;
-    return true;
+    return rd_master_volume(&master_, volume, 0) != 0;
 }
 
 void AudioEngine::mix_voice(Voice& v, std::span<i16> mono) {

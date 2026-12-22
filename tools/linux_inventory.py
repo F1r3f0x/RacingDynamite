@@ -210,10 +210,10 @@ REVIEWS = {
     'Audio_FreeSample': ('partial', 'audio/sample_banks.cpp', 'sample_banks test_phase6_audio.cpp'),
     'Audio_InitSoundSystem': ('partial', 'audio/mixer.cpp', 'audio test_phase6_audio.cpp'),
     'Audio_ShutdownSoundSystem': ('partial', 'audio/mixer.cpp', 'audio test_phase6_audio.cpp'),
-    'Audio_InitSoundRequest': ('partial', 'audio/mixer.cpp', 'audio test_phase6_audio.cpp'),
-    'Audio_PlaySoundRequest': ('partial', 'audio/mixer.cpp', 'audio test_phase6_audio.cpp'),
-    'Audio_ResolveVoiceHandle': ('partial', 'audio/mixer.cpp', 'audio test_phase6_audio.cpp'),
-    'Audio_SetMasterVolume': ('partial', 'audio/mixer.cpp', 'audio test_phase6_audio.cpp'),
+    'Audio_InitSoundRequest': ('verified', 'port/sound_requests.py', 'requests audio test_phase6_audio.cpp'),
+    'Audio_PlaySoundRequest': ('partial', 'port/sound_requests.py', 'requests audio test_phase6_audio.cpp'),
+    'Audio_ResolveVoiceHandle': ('partial', 'port/sound_requests.py', 'requests audio test_phase6_audio.cpp'),
+    'Audio_SetMasterVolume': ('verified', 'port/sound_requests.py', 'requests audio test_phase6_audio.cpp'),
     'Audio_AdvanceVoiceCursor': ('partial', 'audio/mixer.cpp', 'audio test_phase6_audio.cpp'),
     'Audio_MulHighU32': ('partial', 'audio/mixer.cpp', 'audio test_phase6_audio.cpp'),
     'Audio_InitMixerBuffers': ('partial', 'audio/mixer.cpp', 'audio test_phase6_audio.cpp'),
@@ -765,7 +765,7 @@ REVIEWS = {
     'Race_InitGraphicsScene': ('partial', 'race/camera.cpp', 'hud_readouts scene video_modes display_keys sdl grid_arrows smoke vehicle_frames'),
     'Race_InitWeather': ('partial', 'race/scene.cpp', 'scene'),
     'Race_UpdateSurfaceVoice': ('verified', 'port/voices.py', 'listeners sound'),
-    'Race_PlaySpatialSound': ('partial', 'port/voices.py', 'listeners sound pair_effects contact_effects skid_audio'),
+    'Race_PlaySpatialSound': ('verified', 'port/voices.py', 'requests listeners sound pair_effects contact_effects skid_audio'),
     'Race_UpdateVehicleTransitionParent': ('verified', 'port/turbo.py', 'turbo exhaust packets'),
     'Race_UpdateVehicleTransition': ('verified', 'port/turbo.py', 'turbo exhaust'),
     'Race_PlayAttachedBurstVoice': ('verified', 'port/turbo.py', 'exhaust turbo sound'),
@@ -843,6 +843,7 @@ def inventory():
     from port.menu_transition import FUNCTIONS as transitions
     from port.game_time import FUNCTIONS as clocks
     from port.sample_banks import FUNCTIONS as banks
+    from port.sound_requests import FUNCTIONS as sound_requests
     from port.voices import FUNCTIONS as voices
     from port.turbo import FUNCTIONS as turbo
     from port.transmission import FUNCTIONS as transmission
@@ -856,7 +857,7 @@ def inventory():
                                'Race_UpdateVehiclePhysics', 'Race_ResolveVehicleContacts',
                                'Race_RenderViewportFrame', 'Race_ConfigureScreenResolution', 'Race_UpdateChaseCamera', 'Race_ResetState'},
                               session, ready, packets, roster, remote_motion, matrices, reset, script, widgets, fonts, records, resources, cd_transport, lightmap, keyboard, banks, clocks, transitions,
-                              menu_panels, ghost_capture, obstacle_math, weather_c, pause_c, transmission, turbo, voices)
+                              menu_panels, ghost_capture, obstacle_math, weather_c, pause_c, transmission, turbo, voices, sound_requests)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)
     if sorted(C_OWNERS) != sorted(cmake_owners):

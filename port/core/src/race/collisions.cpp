@@ -86,8 +86,7 @@ void RaceWorldState::pair_effects(std::size_t i, std::size_t j, audio::AudioEngi
         ImpactOutput output{};
         rd_capture_impact(pair, &ai_random, &output);
         if (mixer)
-            mixer->play(sounds.collision(output.sample),
-                        {spatial_volume(output.x, output.z, output.volume), u32(output.frequency)});
+            play_spatial(*mixer, 0, 2, output.sample, 0, output.volume, output.frequency, 0, output.x, output.z);
         for (int k = 0; k < output.count; ++k) {
             const auto& part = output.parts[k];
             RaceParticle p;

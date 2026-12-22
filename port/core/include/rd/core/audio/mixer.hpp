@@ -1,11 +1,13 @@
 #pragma once
 #include <array>
+#include <rd/core/audio/request.h>
 #include <memory>
 #include <rd/core/formats/audio_formats.hpp>
 #include <span>
 #include <vector>
 
 namespace rd::audio {
+class SampleBanks;
 struct SoundRequest {
     i32 volume = 65536;
     u32 frequency = 0;
@@ -23,6 +25,7 @@ class AudioEngine {
     bool configure(u32 sample_rate, u32 max_voices);
     // Samples must remain immutable while playing. Zero indicates a rejected request.
     u32 play(std::shared_ptr<const formats::SoundSampleData> sample, SoundRequest request = {});
+    u32 submit(const SampleBanks& banks, const RdSoundRequest& request);
     const Voice* resolve(u32 handle) const;
     bool adjust(u32 handle, u32 frequency, i32 volume);
     bool stop(u32 handle);
@@ -36,9 +39,10 @@ class AudioEngine {
 
   private:
     std::array<Voice, 256> voices_{};
-    std::array<u16, 256> generations_{};
+    std::array<i16, 256> generations_{};
     std::array<u8, 256> active_{}, free_{};
-    u32 count_ = 0, rate_ = 0, limit_ = 0, master_ = 65536;
+    u32 count_ = 0, rate_ = 0, limit_ = 0;
+    i32 master_ = 65536;
     std::vector<i16> table_, buffer_;
     std::size_t cursor_ = 0;
     void mix_tick();

@@ -226,9 +226,8 @@ void RaceWorldState::apply_controls(std::size_t i, DriverControls controls, inpu
         r.gear = t.gear;
         r.shift_counter = t.counter;
         if (mixer && t.sounds) {
-            const int volume = spatial_volume(t.sound_x, t.sound_z, 0xd000);
             for (int n = 0; n < t.sounds; ++n)
-                mixer->play(sounds.banks.get(0, 4, 2), {volume, 22000});
+                play_spatial(*mixer, 0, 4, 2, 0, 0xd000, 22000, 0, t.sound_x, t.sound_z);
         }
         t.sounds = 0;
     };

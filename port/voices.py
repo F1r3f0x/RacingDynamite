@@ -62,14 +62,14 @@ def engine(code):
 
 
 def spatial(code):
-    code = code[:code.index('    g_raceSpatialSoundRequest.bank_index')]
+    code = code[:code.index('    return Audio_PlaySoundRequest')]
     code = code.replace('    volatile uint8_t * volatile racer;\n', '').replace('track, camera, leader, positive', 'track, camera, positive')
     code = code.replace("        offset = (uint32_t)leader * 18508u;", "")
     code = re.sub(r'^ +(?:racer|leader) = .*;\n', '', code, flags=re.M)
     code = re.sub(r'        difference_z = -negative_z - \*\(const volatile double \*\)\n.*?;\n        difference_x = -negative_x - \*\(const volatile double \*\)\n.*?;',
                   '        difference_z = -negative_z - l->leader_z;\n        difference_x = -negative_x - l->leader_x;', code)
-    code = code.replace('    int32_t converted;\n', '')
-    return listeners(code) + '    return ftol32(volume * factor.value);'
+    code = code.replace('(int32_t)(volume * factor.value)', 'ftol32(volume * factor.value)')
+    return listeners(code) + '    return submit(context, &g_raceSpatialSoundRequest);'
 
 
 def scenery(code):
@@ -138,7 +138,13 @@ void rd_car_audio(const RdListeners *l, RdCarAudio *s) {{
     engine(l, s);
 }}
 
-int32_t rd_spatial_volume(const RdListeners *l, float source_x, float source_z, int32_t volume) {{
+int32_t rd_spatial_sound(const RdListeners *l, const RdSoundRequest *input, float source_x,
+                         float source_z, RdSubmitSound submit, void *context) {{
+    RdSoundRequest g_raceSpatialSoundRequest;
+    rd_init_request(&g_raceSpatialSoundRequest);
+    const int32_t bank = input->bank_index, group = input->group_index, sample = input->sample_index;
+    const int32_t loops = input->loop_remaining, volume = input->volume;
+    const int32_t frequency = input->frequency, priority = input->priority_bias;
 {spatial(body(FUNCTIONS[2]))}
 }}
 

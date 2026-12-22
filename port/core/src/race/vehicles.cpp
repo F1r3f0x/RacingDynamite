@@ -251,8 +251,7 @@ void RaceWorldState::update_turbo(std::size_t i, i32 action, audio::AudioEngine*
                    float x, float z) -> u32 {
         auto& c = *static_cast<Context*>(ctx);
         if (!c.mixer) return 0;
-        return c.mixer->play(c.world.sounds.boost(sample),
-                             {c.world.spatial_volume(x, z, volume), u32(rate), loops, priority});
+        return c.world.play_spatial(*c.mixer, 0, 3, sample, loops, volume, rate, priority, x, z);
     };
     t.stop = [](void* ctx, u32 handle) {
         if (auto* audio = static_cast<Context*>(ctx)->mixer) audio->stop(handle);
@@ -261,8 +260,7 @@ void RaceWorldState::update_turbo(std::size_t i, i32 action, audio::AudioEngine*
         auto& c = *static_cast<Context*>(ctx);
         if (!c.mixer) return 0;
         const auto& rear = c.world.physics[c.index].rear_point;
-        const auto level = c.world.spatial_volume(int(rear[0]), int(rear[1]), volume);
-        return c.mixer->play(c.world.sounds.boost(sample), {level, 22000});
+        return c.world.play_spatial(*c.mixer, 0, 3, sample, 0, volume, 22000, 0, int(rear[0]), int(rear[1]));
     };
     if (phase != TurboPhase::activate) {
         rd_turbo_step(&t);

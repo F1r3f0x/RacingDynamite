@@ -322,8 +322,7 @@ bool Engine::draw_hud(std::size_t index, const gfx::LisaRasterContext& frame) {
         renderer.draw_sprite(*w.raster.result_sprites, w.raster.finish_panels[finish.place - 1],
                              {finish.x, finish.y}, finish.scale ? &transform : nullptr);
         if (finish.sound && ctx_.services.audio) {
-            const int volume = w.spatial_volume(int(r.pos_x), int(r.pos_z), 65536);
-            ctx_.mixer.play(w.sounds.misc(finish.sound), {volume, 22000});
+            w.play_spatial(ctx_.mixer, 0, 4, finish.sound, 0, 65536, 22000, 0, int(r.pos_x), int(r.pos_z));
         }
     }
     // Race_DrawNotifications draws inside the current player's clip. The original

@@ -4,6 +4,7 @@
 #include <fstream>
 #include <iostream>
 #include <rd/core/engine.hpp>
+#include <rd/core/race/voices.h>
 #include <rd/core/audio/menu_audio.h>
 #include <rd/core/audio/cd_transport.h>
 #include <stdexcept>
@@ -421,6 +422,41 @@ void scenery_voices() {
     }
 }
 
+void request_cases() {
+    auto print = [](const RdSoundRequest& r) {
+        std::cout << r.bank_index << ' ' << r.group_index << ' ' << r.sample_index << ' '
+                  << r.loop_remaining << ' ' << r.volume << ' ' << r.frequency << ' '
+                  << r.priority_bias << ' ' << r.retention_mode << ' ';
+    };
+    RdSoundRequest r{-1, -1, -1, -1, -1, -1, -1, -1};
+    std::cout << rd_init_request(&r) << ' ';
+    print(r);
+    std::cout << '\n';
+    int slot, old, rate, disabled;
+    while (std::cin >> slot >> old >> rate >> disabled >> r.bank_index >> r.group_index >> r.sample_index
+                    >> r.loop_remaining >> r.volume >> r.frequency >> r.priority_bias >> r.retention_mode) {
+        i32 master = 123;
+        std::cout << rd_master_volume(&master, r.volume, disabled) << ' ' << master << ' ';
+        RdSoundRequest out{};
+        auto capture = [](void* context, const RdSoundRequest* request) -> i32 {
+            *static_cast<RdSoundRequest*>(context) = *request;
+            return 98765;
+        };
+        RdListeners listeners{};
+        std::cout << rd_spatial_sound(&listeners, &r, 0, 0, capture, &out) << ' ';
+        print(out);
+        std::array<i16, 256> ids{};
+        ids.at(slot) = i16(old);
+        const auto handle = rd_voice_start(&r, rate, slot, &ids.at(slot), &out);
+        std::cout << u32(handle) << ' ' << ids[slot] << ' ' << out.volume << ' ' << out.frequency
+                  << ' ' << out.loop_remaining << ' ' << out.priority_bias << ' ' << out.retention_mode;
+        for (auto h : {handle, handle ^ 1, 0})
+            std::cout << ' ' << rd_voice_slot(h, 1, disabled, ids.data());
+        std::cout << '\n';
+    }
+    CHECK(std::cin.eof());
+}
+
 void listener_cases() {
     RaceWorldState w;
     w.racers.resize(3);
@@ -443,6 +479,11 @@ void listener_cases() {
     auto& second = w.racers[1];
     auto& leader = w.racers[2];
     auto& ghost = w.replay.parts[0].position;
+    AudioEngine fx;
+    auto sample = std::make_shared<Sample>();
+    sample->length = 4;
+    sample->pcm.resize(4);
+    CHECK(w.sounds.banks.store(0, 3, 1, sample));
     int volume;
     while (std::cin >> w.track.index >> w.results.angle >> w.timing.finish >> r.has_quit_or_finished >>
            second.has_quit_or_finished >> r.follow_finished >> w.settings.game_splitscreen >>
@@ -459,7 +500,11 @@ void listener_cases() {
         }
         const auto* opponent = mixer.resolve(w.sounds.ghost_voice);
         CHECK(opponent && opponent->frequency == 22000);
-        std::cout << opponent->volume << ' ' << w.spatial_volume(r.pos_x, r.pos_z, volume) << '\n';
+        CHECK(fx.configure(44100, 6));
+        const auto handle = w.play_spatial(fx, 0, 3, 1, 0, volume, 22000, 0, r.pos_x, r.pos_z);
+        const auto* effect = fx.resolve(handle);
+        CHECK(effect && effect->frequency == 22000);
+        std::cout << opponent->volume << ' ' << effect->volume << '\n';
     }
     CHECK(std::cin.eof());
 }
@@ -624,6 +669,10 @@ int main(int argc, char** argv) {
     }
     if (argc == 2 && std::string_view(argv[1]) == "--listeners") {
         listener_cases();
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--requests") {
+        request_cases();
         return 0;
     }
     if (argc == 2 && std::string_view(argv[1]) == "--race-voices") {

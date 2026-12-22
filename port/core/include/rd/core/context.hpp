@@ -652,7 +652,8 @@ struct RaceWorldState {
     void check_records(std::size_t index);
     void collide_cars(audio::AudioEngine* mixer = nullptr);
     void pair_effects(std::size_t i, std::size_t j, audio::AudioEngine* mixer);
-    int spatial_volume(float x, float z, int volume) const;
+    u32 play_spatial(audio::AudioEngine& mixer, int bank, int group, int sample, int loops,
+                     int volume, int frequency, int priority, float x, float z) const;
     void update_crush(std::size_t index);
     double random_unit();
     bool update_emitters(gfx::LisaSystem& lisa, audio::AudioEngine* mixer = nullptr,

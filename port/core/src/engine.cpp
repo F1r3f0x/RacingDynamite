@@ -255,9 +255,7 @@ void Engine::silence_output() {
 u32 Engine::play_menu_sound(int slot, int volume, int frequency) {
     auto submit = [](void* data, const RdMenuRequest* r) -> i32 {
         auto& ctx = *static_cast<EngineContext*>(data);
-        auto sample = ctx.menu_samples.get(r->bank_index, r->group_index, r->sample_index);
-        return i32(ctx.mixer.play(sample, {r->volume, u32(r->frequency), r->loop_remaining,
-                                          r->priority_bias, r->retention_mode}));
+        return i32(ctx.mixer.submit(ctx.menu_samples, *r));
     };
     const bool enabled = ctx_.services.audio && ctx_.menu.values[11][1];
     const auto handle = rd_menu_play_sound(enabled, 0, slot, volume, frequency, submit, &ctx_);
