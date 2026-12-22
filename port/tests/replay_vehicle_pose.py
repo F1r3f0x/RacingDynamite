@@ -8,40 +8,52 @@ import sys
 from replay_lisa import ROOT, init_scene, run, words
 from replay_vehicles import RACERS, setup_vehicle_memory
 
-BODY, WHEELS, SHADOW, EXTRA = 0x1507000, 0x1507100, 0x1507200, 0x1507300
+BODY, WHEELS, SHADOW, EXTRA = 0x1507000, 0x1507100, 0x1507500, 0x1507600
 
 
-def bind_vehicle(cpu, model):
+def bind_vehicle(cpu, model, count=1, remote=()):
     # Run the original vehicle setup before binding its normalized body,
     # translated wheel meshes, model 7 attachment and projected shadow.
     cpu.mem_write(0x552d80, words(65535))
     cpu.mem_write(0x552f5c, words(65535))
-    read = setup_vehicle_memory(cpu, (1, 3, 1, model, 0, 0, 0, 0.), 0x27f)
+    read = setup_vehicle_memory(cpu, (count, 3, 1, model, 0, 0, 0, 0.), 0x27f)
     assert read(0x5daffc) == RACERS
     for addr, value in ((0x5db02c, BODY), (0x552fbc, WHEELS), (0x552f20, SHADOW),
                         (0x552f70, EXTRA), (0x54f930, 0)):
         cpu.mem_write(addr, words(value))
-    buffers = [(0x603710+8, 48)]
-    bindings = [(BODY, read(0x5db000+4*model), 1, 100)]
-    for j in range(4):
-        mesh = 0x5537d0+j*0x820
-        bindings.append((WHEELS+32*j, mesh, 1, 210))
-        buffers.append((mesh+8, 12*read(mesh)))
-    if model == 7:
-        bindings.append((EXTRA, 0x527f80, 2, 200))
-    bindings.append((SHADOW, 0x603710, 0, 200))
+    names = 0x1507800
+    cpu.mem_write(0x553788, words(names))
+    bindings, buffers = [], []
+    for i in range(count):
+        car = read(read(0x552ffc) + 76*i)
+        shadow = 0x603710 + 120*i
+        buffers.append((shadow+8, 48))
+        bindings.append((BODY+32*i, read(0x5db000+4*car), 1, 100+i))
+        for j in range(4*i, 4*i+4):
+            mesh = 0x5537d0+j*0x820
+            bindings.append((WHEELS+32*j, mesh, 1, 210))
+            buffers.append((mesh+8, 12*read(mesh)))
+        if car == 7:
+            bindings.append((EXTRA+32*i, 0x527f80+200*i, 2, 200))
+        bindings.append((SHADOW+32*i, shadow, 0, 200))
+        if i in remote:
+            cpu.mem_write(read(0x552ffc)+76*i+4, words(2))
+            mesh = 0x1508000+60*i
+            cpu.mem_write(mesh, words(1, 1, 0, -100, 0, 8, 0, i*0x1800, 0, i*0x1800+0x1700,
+                                      0x900, 0, 0x18000, 0x16666))
+            bindings.append((names+32*i, mesh, 8, 200))
     for desc, source, sheet, tag in bindings:
         cpu.mem_write(desc+4, words(25600, 25, 25600))
-        run(cpu, 0x446d90, desc, source, sheet, tag, 0, -1, 0)
+        run(cpu, 0x446d90, desc, source, sheet, tag, 0, 100 if sheet == 8 else -1, 0)
         run(cpu, 0x446eb0, desc)
     return [b[0] for b in bindings], buffers
 
 
-def update_vehicle(cpu, row):
+def update_vehicle(cpu, row, index=0):
     offsets = (0, 8, 16, 0x120, 0x108, 0xf8, 0x110, 0x584, 0x58c, 0xb0)
     for offset, value in zip(offsets, row, strict=True):
-        cpu.mem_write(RACERS+offset, struct.pack('<d', value))
-    run(cpu, 0x43d540, 0)
+        cpu.mem_write(RACERS+index*0x484c+offset, struct.pack('<d', value))
+    run(cpu, 0x43d540, index)
 
 
 def compare(binary, model):

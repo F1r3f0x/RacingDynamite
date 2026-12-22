@@ -1,5 +1,6 @@
 """Render moving retail cars over the original race placements on both platforms."""
 import io
+import itertools
 import struct
 import subprocess
 import sys
@@ -53,7 +54,41 @@ def displays():
     return modes
 
 
-def compare(binary, index, model, meshes, placements, modes):
+NAMES = ('ONE', 'FOX', 'AI2', 'AI3', 'MAX', 'AI5')
+NAME_SHEET = SPRITES+2*65536
+
+
+def name_texture():
+    from replay_pause_pixels import sprite_machine, styles, FONTS, SURFACE, STACK, STOP
+    cpu, write, _ = sprite_machine(styles(), mini=True)
+
+    def call(pc, *args):
+        write(STACK, STOP, *args)
+        cpu.reg_write(lisa.UC_X86_REG_ESP, STACK)
+        cpu.emu_start(pc, STOP, count=500000)
+        assert cpu.reg_read(lisa.UC_X86_REG_EIP) == STOP
+
+    call(0x456cc0, SURFACE, 256, 256, 10, 8)
+    write(0x63f2d8, 0x980000)
+    write(FONTS+6*1600+4, 1)
+    for i, name in enumerate(NAMES):
+        cpu.mem_write(0x970000, name.encode()+b'\0')
+        call(0x456660, 0x970000, 6, 12+24*i, 0)
+    sheet = bytes(cpu.mem_read(SURFACE, 65536))
+    assert any(sheet)
+    return sheet
+
+
+def pack(row, cars):
+    poses = [row[:10]]
+    for i in range(1, cars):
+        x, y, z, ground, pitch, yaw, roll, lean, tilt, wheel = poses[0]
+        poses.append((x + (1 if i % 2 else -1) * (38 + i), y, z + (i-3)*42, ground,
+                      pitch, yaw + i/8, roll, lean-i, tilt+i, wheel+i))
+    return poses
+
+
+def compare(binary, index, model, meshes, placements, modes, cars=1):
     cpu, camera = lisa.init_scene()
     cpu.mem_map(GRID, 0x300000)
 
@@ -72,7 +107,7 @@ def compare(binary, index, model, meshes, placements, modes):
         if linked:
             run(cpu, 0x446eb0, desc)
         ids[word(desc)] = i
-    parts, _ = bind_vehicle(cpu, model)
+    parts, _ = bind_vehicle(cpu, model, cars, (1, 4) if cars > 1 else ())
     for desc in parts:
         ids[word(desc)] = len(ids)
     assert len(ids) == len(placements)+len(parts)
@@ -84,7 +119,14 @@ def compare(binary, index, model, meshes, placements, modes):
     for i, bank in enumerate((lisa.TEXTURE, CARS, SPRITES, SPRITES+65536)):
         cpu.mem_write(sheets+4*i, words(bank))
         run(cpu, 0x447280, sheets+4*i, 500, 0, 0, 64, 64, 100, lisa.SHADE, 0x915000)
+    if cars > 1:
+        labels = name_texture()
+        cpu.mem_write(NAME_SHEET, labels)
+        cpu.mem_write(sheets+32, words(NAME_SHEET))
+        run(cpu, 0x447280, sheets+32, 500, 0, 0, 64, 64, 100, lisa.SHADE, 0x915000)
     cpu.mem_write(0x63b5f0, words(lisa.SHADE))
+    cpu.mem_write(0xa40000, (lisa.ASSETS/TRACKS[index]/(TRACKS[index]+'.PAN')).read_bytes())
+    cpu.mem_write(0x63c5f4, words(0xa40000))
     cpu.mem_write(0x63c5b4, words(lisa.TRANSPARENT))
     commands = word(0x63c5bc)
     rows = []
@@ -96,9 +138,15 @@ def compare(binary, index, model, meshes, placements, modes):
             for perspective in range(2):
                 rows.append((*row, x, y+85, z-210, 200, 0, 0, perspective,
                              mode, size, int(side != 0), int(side == 2)))
-    data = f'{model}\n'+''.join(' '.join(map(str, row))+'\n' for row in rows)
-    output = subprocess.check_output([binary, str(index), '--vehicle-frames'], input=data.encode())
+    inputs = [(*itertools.chain.from_iterable(pack(row, cars)), *row[10:]) for row in rows]
+    names = ' '.join(NAMES)+'\n' if cars > 1 else ''
+    data = f'{model}\n'+names+''.join(' '.join(map(str, row))+'\n' for row in inputs)
+    output = subprocess.check_output([binary, str(index), '--vehicle-frames' if cars == 1 else '--grid-frames'], input=data.encode())
     stream = io.BytesIO(output)
+    if cars > 1:
+        actual = stream.read(65536)
+        assert actual == labels, [(i, a, b) for i, (a, b) in enumerate(zip(actual, labels)) if a != b][:10]
+    checked_labels = set()
     last_mode = None
     # Use the original surface. The small standalone Lisa test buffer
     # ends at the lookup tables after 64 KiB.
@@ -124,7 +172,8 @@ def compare(binary, index, model, meshes, placements, modes):
         cpu.mem_write(CONTEXT, words(commands, frame, frame, lisa.TABLE, left, top, right-1, bottom-1))
         center = width//2 if not split else width//4 * (1 if view else 3)
         cpu.mem_write(camera+156, words(center, height//2, 0))
-        update_vehicle(cpu, row[:10])
+        for slot, pose in enumerate(pack(row, cars)):
+            update_vehicle(cpu, pose, slot)
         cpu.mem_write(camera, struct.pack('<7d', *row[10:16], 1))
         cpu.mem_write(camera+56, words(0, 1, 1, 1, 1, 1, 1, 1, row[16]))
         cpu.mem_write(frame, bytes(width*height))
@@ -146,6 +195,17 @@ def compare(binary, index, model, meshes, placements, modes):
         if actual != ref:
             diff = [(j%width, j//width, a, b) for j, (a,b) in enumerate(zip(actual,ref,strict=True)) if a != b]
             raise AssertionError((index, model, row, len(diff), diff[:10]))
+        if cars > 1 and mode not in checked_labels:
+            # Confirm that matching frames include visible name pixels.
+            cpu.mem_write(NAME_SHEET, bytes(65536))
+            cpu.mem_write(frame, bytes(width*height))
+            run(cpu, 0x40c720, CONTEXT)
+            assert cpu.reg_read(lisa.UC_X86_REG_EAX) == 0
+            if cpu.mem_read(frame, width*height) != ref:
+                checked_labels.add(mode)
+            cpu.mem_write(NAME_SHEET, labels)
+    if cars > 1:
+        assert checked_labels == set(modes), (index, checked_labels)
     assert not stream.read()
     return len(rows)
 
@@ -156,7 +216,8 @@ def main(binary):
     for index, name in enumerate(TRACKS):
         assets = track(pe, index)
         total = sum(compare(binary, index, model, *assets, modes) for model in range(11))
-        print(f'{name} matched {total} moving vehicle frames.')
+        grid = compare(binary, index, 7, *assets, modes, cars=6)
+        print(f'{name} matched {total} moving vehicle frames and {grid} six-car frames.')
 
 
 if __name__ == '__main__':

@@ -413,7 +413,7 @@ struct VehicleObjects {
     std::size_t body_stream = 0, shadow_stream = 0;
     bool crushed = false;
     std::size_t projection_stream = 0;
-    gfx::LisaObjectDescriptor body, shadow, projection;
+    gfx::LisaObjectDescriptor body, shadow, projection, name;
     std::array<gfx::LisaObjectDescriptor, 4> wheels{};
 };
 
@@ -718,6 +718,8 @@ struct RaceWorldState {
     f64 animation_elapsed = 0, animation_fraction = 0;
     bool advance_scenery(gfx::LisaSystem& lisa, u32 now);
     RaceScene scene;
+    bool draw_driver_names(gfx::LisaSystem& lisa, gfx::FontSystem& fonts, const gfx::SpriteAtlas& sprites,
+                           std::span<const u8> lookup) const;
     bool setup_scene(hal::IFileSystem& fs, gfx::LisaSystem& lisa, hal::Palette256& palette);
     bool setup_vehicles(hal::IFileSystem& fs);
     std::array<VehicleModel, 11> models{};

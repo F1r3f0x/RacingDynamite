@@ -508,6 +508,10 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, input::InputState& keys
     }
     // Local controls run later on the whole-tick clock in Game_StateDispatcher.
     for (std::size_t i = 0; i < racers.size(); ++i) {
+        if (racers[i].wrecked || racers[i].rolling) {
+            auto& name = scene.vehicles[i].name;
+            if (name.runtime_state && !lisa.remove_object_from_cell(name)) return false;
+        }
         if (racers[i].wrecked || racers[i].submerged || racers[i].reset_to_road) continue;
         if (racers[i].rolling) {
             if (scene.vehicles[i].body.runtime_state && !move_vehicle(lisa, i)) return false;

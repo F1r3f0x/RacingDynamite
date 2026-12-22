@@ -243,8 +243,7 @@ It checks descriptor values, links between parts, wheel vertices and the
 bound shadow vertices. Verification of Lisa_MoveDynamicObject and
 Lisa_UpdateObjectSpatialGrid covers valid in-grid placement and linked
 movement. Linux rejects invalid handles and positions outside allocated
-cells. The parent routine remains partial for remote name labels and
-suppressed updates.
+cells. The parent routine remains partial for suppressed updates.
 
 [Vehicle frames](../port/tests/replay_vehicle_frames.py) runs the Windows
 road, placement, vehicle setup, spatial update, scene and raster routines.
@@ -256,9 +255,22 @@ part in the visible list and a car texture command. The original 1,848
 frames use the default 320×200 Lisa camera. Another 5,544 use Windows
 race settings across 320×200, 640×480 and 800×600. Each resolution
 covers all four screen sizes in solo mode and both split-screen passes.
-The comparison uses one car at low detail and isolates each pass before
-the HUD, weather and split divider. Live physics, automatic camera motion
-and simultaneous vehicles still require comparison.
+A further 672 frames use a six-car field with two remote drivers on all
+seven tracks. Both comparisons use low detail and isolate each pass before
+the HUD, weather and split divider. Live physics and automatic camera
+motion still require comparison together.
+
+[Race_InitSceneAndCars](../decomp/src/race_scene_init.c) supplies the
+14-word mesh for each remote name through [vehicle_pose.py](../port/vehicle_pose.py).
+The names share a 256×10 strip of sheet 8, centered every 24 pixels.
+Windows uses the PAN table for these fixed-size sprites and the SHD
+table for perspective-scaled sprites. The frame test checks the full
+sheet against Windows Font_DrawText, then the visible object order,
+command counts and all pixels. Blanking the name sheet must change
+visible pixels for each track and display mode. The test supplies the
+reference descriptors and player names. Paired engine tests check that
+only remote humans receive labels, and exercise removal during a wreck
+or roll and republication when driving resumes.
 
 The [layout adapter](../port/hud_layout.py) extracts the display dimensions,
 camera scales and depth bias from Race_ConfigureScreenResolution and the
@@ -648,7 +660,7 @@ below separate from whole-function credit.
 | 7 | Course locks and car availability | Partial | menu/settings.cpp, menu/controls.cpp | widgets, pages, models, race_start, awards, split_awards. All seven titles remain visible. Locked rows use font 4 and navigation skips them. Injected finishes cover tier changes and settings reload. sdl_courses checks the last accessible single race after six native launches |
 | 7 | Restore defaults and clear ghost | Callbacks verified | menu/controls.cpp | Yes and No return to Settings. profile_reset checks both prompts through SDL. |
 | 7 | Display hotkeys during race and pause | Partial | race/pause.cpp, race/camera.cpp | display_keys compares 6,912 Windows cases, including the finish timer and held keys. sdl --display-keys checks live dimensions and saved preferences. display_keys compares 146 resolution palettes and paused solo and split hotkeys. Compare device timing. |
-| 7 | Resolution and viewport size | Partial | race/camera.cpp | video_modes checks all 24 HUD choices, dimensions and viewport edges at Windows startup precision (53 bits), plus 48 section visibility cases and 48 pixel comparisons of the sky strip, orbit fills and split divider. vehicle_frames compares the track and a moving car across all modes. Compare live races with multiple cars |
+| 7 | Resolution and viewport size | Partial | race/camera.cpp | video_modes checks all 24 HUD choices, dimensions and viewport edges at Windows startup precision (53 bits), plus 48 section visibility cases and 48 pixel comparisons of the sky strip, orbit fills and split divider. vehicle_frames compares one and six moving cars across all modes. Compare full races under live control |
 | 7 | Perspective and mipmapping | Partial | race/scene.cpp | video_modes changes both switches through the menu, checks the saved fields and reloads all four combinations at each resolution. Frame 400 differs in all four cases. lisa checks 896,000 Windows raster pixels from Linux commands. Compare original command selection at matching poses. |
 | 7 | Track smoke, spurs and drops | Partial | race/particles.cpp | environment compares 1,296 source cases with Windows, including 336 emitted packets. Compare on-track visibility and animation |
 | 7 | Menu sound | Partial | engine.cpp | sound and intro check selection, movement, rejection and silent language input. Compare timing against original output |

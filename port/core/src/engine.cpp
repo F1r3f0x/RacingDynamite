@@ -398,6 +398,12 @@ bool Engine::tick() {
         draw_loading(ctx_.world, 52);
         draw_loading(ctx_.world, 60);
         if (!ctx_.world.setup_scene(*ctx_.services.vfs, ctx_.lisa, ctx_.primary_surface.palette)) return false;
+        const auto mode = ctx_.world.settings.multiplayer_mode;
+        if ((mode == 3 || mode == 4) &&
+            !ctx_.world.draw_driver_names(ctx_.lisa, ctx_.fonts, ctx_.sprites, ctx_.menu_graphics.lookup)) {
+            ctx_.world.load_error = "multiplayer driver names";
+            return false;
+        }
         draw_loading(ctx_.world, 70);
         ctx_.game.race_load_stage = 2;
     }

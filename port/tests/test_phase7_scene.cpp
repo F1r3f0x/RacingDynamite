@@ -16,7 +16,7 @@ namespace {
 void check(bool ok, std::source_location here = std::source_location::current()) {
     if (!ok) throw std::runtime_error("scene check failed at line " + std::to_string(here.line()));
 }
-enum class Output { none, frames, projection, poses, strikes, lightning, obstacles, checkpoints, sources, textures, skids, skid_audio, scene, rays, wheels, attachment, crush, hazards, footprints, smoke, landing, dirt, exhaust, contact, recovery, fragments, pursuit, tumble, water };
+enum class Output { none, frames, grid_frames, projection, poses, strikes, lightning, obstacles, checkpoints, sources, textures, skids, skid_audio, scene, rays, wheels, attachment, crush, hazards, footprints, smoke, landing, dirt, exhaust, contact, recovery, fragments, pursuit, tumble, water };
 void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::none,
          int screen_width = 320, int screen_height = 200) {
     const bool dump = output == Output::scene;
@@ -43,16 +43,30 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
     w.players.resize(2);
     w.players[0].car_model_id = 7;
     w.players[1].car_model_id = 0;
-    const bool frames = output == Output::frames;
+    const bool frames = output == Output::frames || output == Output::grid_frames;
     if (frames) {
         w.settings.game_splitscreen = 0;
-        w.players.resize(1);
+        w.players.resize(output == Output::grid_frames ? 6 : 1);
+        for (std::size_t i = 1; i < w.players.size(); ++i) {
+            w.players[i].car_model_id = int(i);
+            w.players[i].controller_kind = 1;
+        }
     }
     if (frames || output == Output::poses) check(bool(std::cin >> w.players[0].car_model_id));
     check(w.setup_vehicles(fs));
+    if (output == Output::grid_frames) {
+        w.settings.multiplayer_mode = 3;
+        for (auto& player : w.players) {
+            std::string name;
+            check(bool(std::cin >> name) && name.size() < player.driver_name.size());
+            player.driver_name.fill(0);
+            std::copy(name.begin(), name.end(), player.driver_name.begin());
+        }
+        for (int slot : {1, 4}) w.players[slot].controller_kind = 2;
+    }
     for (std::size_t i = 0; i < w.players.size(); ++i) {
         auto& r = w.racers[i];
-        r.pos_x = 25600 + i * 100;
+        r.pos_x = frames ? 25600 : 25600 + i * 100;
         r.pos_y = 25.5;
         r.pos_z = 25600;
         r.pitch = -0.25;
@@ -62,6 +76,21 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
     gfx::LisaSystem lisa;
     hal::Palette256 palette{};
     check(w.setup_scene(fs, lisa, palette));
+    if (output == Output::grid_frames) {
+        gfx::SpriteAtlas atlas;
+        gfx::FontSystem fonts;
+        atlas.init();
+        fonts.init();
+        fonts.system_fonts[6] = fonts.load(fs, atlas, "FONTS/MINI.LFT");
+        rd_font_menu(fonts.fonts.data());
+        std::vector<u8> lookup(65536);
+        for (unsigned i = 0; i < lookup.size(); ++i) lookup[i] = u8(i >> 8);
+        check(w.draw_driver_names(lisa, fonts, atlas, lookup));
+        const auto sheet = lisa.textures.sheets.at(8).mip_level(0);
+        std::cout.write(reinterpret_cast<const char*>(sheet.data()), sheet.size());
+        for (int i = 0; i < 6; ++i)
+            check(w.scene.vehicles[i].name.object.valid() == (i == 1 || i == 4));
+    }
     check(fs.read_file(base + ".SRF", bytes) && formats::load_srf_file(bytes, t.surface));
     if (output == Output::projection) {
         auto& scene = w.scene;
@@ -104,12 +133,13 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
         return;
     }
     if (frames || output == Output::poses) {
-        std::vector<u8> pixels(64000), table, shade, transparent(65536);
+        std::vector<u8> pixels(64000), table, shade, panel, transparent(65536);
         if (frames) {
             // Compare the track and car before simulating weather.
             for (auto& d : w.scene.weather.objects)
                 if (d.runtime_state) check(lisa.remove_object_from_cell(d));
             check(fs.read_file(base + ".TAB", table) && fs.read_file(base + ".SHD", shade));
+            check(fs.read_file(base + ".PAN", panel));
             gfx::generate_transparency_table(transparent.data());
             check(lisa.init_rasterizer_tables(320, 200));
             lisa.set_camera_viewport(320, 200);
@@ -127,6 +157,15 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
         while (std::cin >> r.pos_x >> r.pos_y >> r.pos_z >> r.ground_y >> r.pitch >> r.yaw >>
                r.roll >> r.body_pitch >> r.body_roll >> r.wheel_angle) {
             check(w.move_vehicle(lisa, 0));
+            if (output == Output::grid_frames) {
+                for (std::size_t i = 1; i < w.racers.size(); ++i) {
+                    auto& other = w.racers[i];
+                    check(bool(std::cin >> other.pos_x >> other.pos_y >> other.pos_z >> other.ground_y >>
+                               other.pitch >> other.yaw >> other.roll >> other.body_pitch >>
+                               other.body_roll >> other.wheel_angle));
+                    check(w.move_vehicle(lisa, i));
+                }
+            }
             if (frames) {
                 auto& c = lisa.camera;
                 check(bool(std::cin >> c.position[0] >> c.position[1] >> c.position[2] >>
@@ -154,7 +193,7 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
                     clip = w.raster.viewports[view];
                 }
                 std::fill(pixels.begin(), pixels.end(), 0);
-                gfx::LisaRasterContext frame{pixels, clip, table, shade, shade, transparent};
+                gfx::LisaRasterContext frame{pixels, clip, table, shade, panel, transparent};
                 check(lisa.render_scene(frame.clip) && lisa.execute_raster_commands(frame));
                 std::cout << c.candidate_count << ' ' << lisa.draw_commands.size();
                 for (auto h : lisa.visible_objects) std::cout << ' ' << h.value;
@@ -1427,6 +1466,7 @@ int main(int argc, char** argv) {
         }
         else if (mode == "--footprints") run(fs, index, 1, Output::footprints);
         else if (mode == "--hazards") run(fs, index, 1, Output::hazards);
+        else if (mode == "--grid-frames") run(fs, index, 0, Output::grid_frames);
         else if (mode == "--vehicle-frames") run(fs, index, 0, Output::frames);
         else if (mode == "--poses") run(fs, index, 1, Output::poses);
         else if (mode == "--crush") run(fs, index, 1, Output::crush);

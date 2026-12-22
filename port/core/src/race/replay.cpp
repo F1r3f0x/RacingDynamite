@@ -272,7 +272,11 @@ bool RaceWorldState::move_vehicle(gfx::LisaSystem& lisa, std::size_t index) {
         if (!move(wheel, wheels)) return false;
     if (!timing.active) return true;
     if (players[index].car_model_id == 7 && !move(car.projection, body)) return false;
-    return move(car.shadow, shadow);
+    if (!move(car.shadow, shadow)) return false;
+    if (!car.name.object || r.wrecked || r.rolling) return true;
+    car.name.position = {i32(r.pos_x), i32(r.pos_y), i32(r.pos_z)};
+    return car.name.runtime_state ? lisa.update_object_spatial_grid(car.name)
+                                  : lisa.move_dynamic_object(car.name);
 }
 
 bool Engine::advance_replay() {
@@ -332,7 +336,7 @@ bool Engine::advance_replay() {
         auto& pixels = ctx_.primary_surface.pixels;
         std::fill(pixels.begin(), pixels.end(), 0);
         gfx::LisaRasterContext raster{pixels,         {0, 0, 319, 199}, w.raster.table,
-                                      w.raster.shade, w.raster.shade,   w.raster.transparency};
+                                      w.raster.shade, w.raster.panel_lookup, w.raster.transparency};
         if (!lisa.render_scene(raster.clip) || !lisa.execute_raster_commands(raster)) {
             w.load_error = "ghost rendering at record " + std::to_string(replay.next);
             return false;

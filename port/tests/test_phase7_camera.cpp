@@ -722,7 +722,7 @@ int main(int argc, char** argv) {
                 check(!arrow.runtime_state);
                 w.set_race_view(lisa.camera, i);
                 w.configure_viewport(lisa, i);
-                gfx::LisaRasterContext frame{pixels, t.viewports[i], t.table, t.shade, t.shade, t.transparency};
+                gfx::LisaRasterContext frame{pixels, t.viewports[i], t.table, t.shade, t.panel_lookup, t.transparency};
                 auto draw = [&](double timer) {
                     std::fill(pixels.begin(), pixels.end(), 0);
                     w.timing.countdown = timer;
@@ -758,7 +758,7 @@ int main(int argc, char** argv) {
         for (int i = 0; i < t.view_count; ++i) {
             w.set_race_view(ctx.lisa.camera, i);
             w.configure_viewport(ctx.lisa, i);
-            gfx::LisaRasterContext frame{pixels, t.viewports[i], t.table, t.shade, t.shade, t.transparency};
+            gfx::LisaRasterContext frame{pixels, t.viewports[i], t.table, t.shade, t.panel_lookup, t.transparency};
             check(ctx.lisa.render_scene(frame.clip) && !ctx.lisa.draw_commands.empty());
             check(ctx.lisa.execute_raster_commands(frame));
         }
@@ -797,7 +797,7 @@ int main(int argc, char** argv) {
             } else {
                 for (u32 i = 0; i < pixels.size(); ++i) pixels[i] = u8(i * 17 + i / t.width);
             }
-            gfx::LisaRasterContext frame{pixels, t.viewports[player], t.table, t.shade, t.shade, t.transparency};
+            gfx::LisaRasterContext frame{pixels, t.viewports[player], t.table, t.shade, t.panel_lookup, t.transparency};
             check(game.draw_hud(player, frame));
             std::cout.write(reinterpret_cast<const char*>(pixels.data()), pixels.size());
         }

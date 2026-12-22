@@ -167,6 +167,16 @@ void lobby_engines(bool sockets, bool quit_results) {
     auto& a = host->ctx.world;
     auto& b = client->ctx.world;
     CHECK(a.packets.count == 6 && b.packets.count == 6);
+    for (auto side : {host.get(), client.get()}) {
+        auto& world = side->ctx.world;
+        auto& lisa = side->ctx.lisa;
+        const auto sheet = lisa.textures.sheets.at(8).mip_level(0);
+        CHECK(std::ranges::any_of(sheet, [](auto byte) { return byte != 0; }));
+        for (int i = 0; i < 6; ++i)
+            CHECK(world.scene.vehicles[i].name.object.valid() == (i == 1));
+        auto& name = world.scene.vehicles[1].name;
+        CHECK(name.runtime_state && name.position == world.scene.vehicles[1].wheels[0].position);
+    }
     CHECK(host->ctx.menu.session.racers == 6 && client->ctx.menu.session.racers == 6);
     const auto x = b.physics[0].pos_x + 5.;
     b.physics[0].pos_x = x;
@@ -196,6 +206,17 @@ void lobby_engines(bool sockets, bool quit_results) {
     CHECK(!b.racers[1].tracking_gate && !b.racers[2].tracking_gate);
     CHECK(b.step_drivers(client->ctx.lisa, client->ctx.input));
     CHECK(b.physics[1].pos_x == human + .25 && b.physics[2].pos_x == computer + .25);
+    // Keep the physics clock still while exercising the post-physics
+    // label removal and republication paths on the remote human.
+    b.timing.delta = 0;
+    for (auto flag : {&b.racers[1].wrecked, &b.racers[1].rolling}) {
+        *flag = true;
+        CHECK(b.step_drivers(client->ctx.lisa, client->ctx.input));
+        CHECK(!b.scene.vehicles[1].name.runtime_state);
+        *flag = false;
+        CHECK(b.step_drivers(client->ctx.lisa, client->ctx.input));
+        CHECK(b.scene.vehicles[1].name.runtime_state == 1);
+    }
     b.timing.delta = delta;
     b.timing.physics_accumulator = accumulator;
     host->ctx.platform.race_paused = 1;

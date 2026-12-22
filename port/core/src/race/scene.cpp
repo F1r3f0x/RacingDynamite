@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <rd/core/hal/vehicle_pose.h>
 #include <rd/core/context.hpp>
 #include <rd/core/formats/palette_lut.hpp>
 
@@ -193,6 +194,15 @@ struct Builder {
             auto shadow = words(
                 {4, 2, x1, 0, z1, x0, 0, z1, x1, 0, z0, x0, 0, z0, 20, 0, 1, 3, 40, 20, 0, 3, 2, 40, 0});
             if (!create(car.shadow, {own(std::move(shadow)), 0, 200, 0, 0xffff})) return false;
+            if (i && w.players[i].controller_kind == 2) {
+                u32 fields[14];
+                rd_name_mesh(fields, u32(i));
+                std::vector<u8> label(sizeof fields);
+                BinaryWriter writer(label);
+                for (auto word : fields) writer.write_u32_le(word);
+                car.name.position = pose.position;
+                if (!create(car.name, {own(std::move(label)), 8, 200, 0, 100})) return false;
+            }
         }
         auto arrow =
             own(words({1, 1, 0, -100, 0, 8, 0, 0x1f00, 0x7500, 0x4a00, 0x9900, 0, 0xc000, 0xb333}));
@@ -310,6 +320,31 @@ void RaceScene::tick_textures(TrackData& track) {
         }
         group.current = (group.current + 1) % n;
     }
+}
+
+bool RaceWorldState::draw_driver_names(gfx::LisaSystem& lisa, gfx::FontSystem& fonts,
+                                       const gfx::SpriteAtlas& sprites, std::span<const u8> lookup) const {
+    // Race_InitGraphicsScene shares one 256-wide strip, including the local
+    // and computer slots. Only remote humans have a matching scene object.
+    const int id = fonts.system_fonts[6];
+    if (lookup.size() != 65536 || unsigned(id) >= fonts.fonts.size()) return false;
+    std::vector<u8> sheet(65536);
+    gfx::Renderer2D renderer;
+    if (!renderer.configure(sheet.data(), 256, 256, 10, 8) || !renderer.set_clip(0, 0, 256, 10))
+        return false;
+    renderer.set_render_lookup(lookup.data());
+    fonts.fonts[id].alignment = 1;
+    bool ok = true;
+    int x = 12;
+    for (const auto& player : players) {
+        const auto& name = player.driver_name;
+        const auto length = std::find(name.begin(), name.end(), '\0') - name.begin();
+        if (fonts.draw_text(sprites, renderer, {name.data(), std::size_t(length)}, id, x, 0) != 1)
+            ok = false;
+        x += 24;
+    }
+    fonts.fonts[id].alignment = 0;
+    return ok && lisa.textures.generate_mipmaps(8, sheet, 0);
 }
 
 bool RaceWorldState::setup_scene(hal::IFileSystem& fs, gfx::LisaSystem& lisa, hal::Palette256& palette) {

@@ -70,5 +70,19 @@ def generate(source, setup):
     return '\n'.join(lines+['}', grid_position(setup), ''])
 
 
+def labels(scene):
+    start = scene.index('                mesh[0] =', scene.index('mesh = (volatile uint32_t *)name_mesh;'))
+    end = scene.index('                if (Lisa_CreateDynamicObject', start)
+    fields = scene[start:end]
+    if fields.count('mesh[') != 14:
+        raise ValueError('Unexpected name mesh')
+    return """
+void rd_name_mesh(uint32_t mesh[14], uint32_t index) {
+    const uint32_t name_texture = index * 0x1800u;
+""" + fields.replace('                ', '    ') + "}\n"
+
+
 if __name__ == '__main__':
-    Path(sys.argv[3]).write_text(generate(Path(sys.argv[1]).read_text(), Path(sys.argv[2]).read_text()))
+    source = Path(sys.argv[1])
+    Path(sys.argv[3]).write_text(generate(source.read_text(), Path(sys.argv[2]).read_text()) +
+                                 labels(source.with_name('race_scene_init.c').read_text()))

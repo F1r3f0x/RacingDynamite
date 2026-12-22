@@ -77,7 +77,9 @@ bool Engine::prepare_raster(bool refresh) {
     const auto name = std::string(w.track.name);
     const auto base = "LEVELS/" + name + "/" + name;
     if ((!refresh && (!ctx_.services.vfs->read_file(base + ".TAB", tables.table) ||
-                      !ctx_.services.vfs->read_file(base + ".SHD", tables.shade))) ||
+                      !ctx_.services.vfs->read_file(base + ".SHD", tables.shade) ||
+                      (tables.panel_lookup.empty() &&
+                       !ctx_.services.vfs->read_file(base + ".PAN", tables.panel_lookup)))) ||
         !ctx_.lisa.init_rasterizer_tables(display.width, display.height)) {
         w.load_error = base + " raster tables";
         return false;
@@ -319,7 +321,7 @@ bool Engine::render_grid(int screen_size) {
         w.set_race_view(lisa.camera, i);
         w.configure_viewport(lisa, i);
         gfx::LisaRasterContext frame{pixels, clip, tables.table,
-                                     tables.shade, tables.shade, tables.transparency};
+                                     tables.shade, tables.panel_lookup, tables.transparency};
         if (!w.render_viewport(lisa, i, frame)) return false;
         if ((!w.racers[i].has_quit_or_finished || w.timing.finish <= 120) && !draw_hud(i, frame))
             return false;
