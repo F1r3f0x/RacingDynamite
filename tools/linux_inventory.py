@@ -688,7 +688,7 @@ REVIEWS = {
     'Race_InitVehicleConfigs': ('partial', 'race/vehicles.cpp', 'vehicles'),
     'Race_SetupAiOpponents': ('partial', 'race/vehicles.cpp', 'vehicles'),
     'Race_SetupVehicles': ('partial', 'race/vehicles.cpp', 'vehicles vehicle_frames'),
-    'Race_BuildTorqueCurve': ('partial', 'race/vehicles.cpp', 'vehicles'),
+    'Race_BuildTorqueCurve': ('verified', 'race/vehicles.cpp', 'vehicles'),
     'Race_UpdateVehiclePowertrain': ('partial', 'race/vehicles.cpp', 'powertrain'),
     'Race_ResetRacerTiming': ('partial', 'race/timing.cpp', 'timing'),
     'Race_UpdateCountdown': ('partial', 'race/timing.cpp', 'timing'),
@@ -697,7 +697,7 @@ REVIEWS = {
     'Race_IntegrateVerticalBody': ('verified', 'race/driving.cpp', 'vertical water contact_effects awards'),
     'Race_HandleVehicleLanding': ('verified', 'port/remote_motion.py', 'remote lobby'),
     'Race_ClampBodyAcceleration': ('verified', 'race/driving.cpp', 'lean vehicle_frames'),
-    'Race_ApplyVehicleControlSink': ('partial', 'race/driving.cpp', 'driving'),
+    'Race_ApplyVehicleControlSink': ('partial', 'race/driving.cpp', 'transmission driving'),
     'Race_StepPhysicsFrame': ('partial', 'race/driving.cpp', 'driving skids math pair_effects contact_effects remote lobby network_sdl'),
     'Race_UpdateCameraSmoothing': ('partial', 'race/driving.cpp', 'driving'),
     'Race_TransformFourPoints': ('verified', 'race/collisions.cpp', 'pairs walls'),
@@ -759,8 +759,8 @@ REVIEWS = {
     'Race_UpdateWreckParticle': ('partial', 'race/recovery.cpp', 'hazards'),
     'Race_UpdateAttachedSpriteParticleType11': ('partial', 'race/particles.cpp', 'recovery smoke'),
     'Race_UpdateVehicleVisualEffects': ('partial', 'race/driving.cpp', 'lean progress results finish_hud'),
-    'Race_SelectAutomaticGear': ('partial', 'race/driving.cpp', 'driving powertrain'),
-    'Race_UpdateVehicleCamera': ('partial', 'race/driving.cpp', 'driving powertrain'),
+    'Race_SelectAutomaticGear': ('verified', 'port/transmission.py', 'transmission driving powertrain'),
+    'Race_UpdateVehicleCamera': ('verified', 'port/transmission.py', 'transmission driving powertrain'),
     'Race_DrawConfirmDialog': ('verified', 'race/pause.cpp', 'pause pause_layout pause_pixels sdl_pause'),
     'Race_InitGraphicsScene': ('partial', 'race/camera.cpp', 'hud_readouts scene video_modes display_keys sdl grid_arrows smoke vehicle_frames'),
     'Race_InitWeather': ('partial', 'race/scene.cpp', 'scene'),
@@ -843,6 +843,7 @@ def inventory():
     from port.menu_transition import FUNCTIONS as transitions
     from port.game_time import FUNCTIONS as clocks
     from port.sample_banks import FUNCTIONS as banks
+    from port.transmission import FUNCTIONS as transmission
     from port.keyboard import FUNCTIONS as keyboard
     preview = {'Menu_DrawCarModel', 'Menu_SaveVehiclePreviewState', 'Menu_ProcessControls', 'Menu_UpdateVehiclePreview',
                'Menu_GetVehiclePreviewDeltaTime', 'Menu_GetDeltaTime', 'Menu_ConsumeControlFlag'}
@@ -853,7 +854,7 @@ def inventory():
                                'Race_UpdateVehiclePhysics', 'Race_ResolveVehicleContacts',
                                'Race_RenderViewportFrame', 'Race_ConfigureScreenResolution', 'Race_UpdateChaseCamera', 'Race_ResetState'},
                               session, ready, packets, roster, remote_motion, matrices, reset, script, widgets, fonts, records, resources, cd_transport, lightmap, keyboard, banks, clocks, transitions,
-                              menu_panels, ghost_capture, obstacle_math, weather_c, pause_c)
+                              menu_panels, ghost_capture, obstacle_math, weather_c, pause_c, transmission)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)
     if sorted(C_OWNERS) != sorted(cmake_owners):

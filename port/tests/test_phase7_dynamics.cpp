@@ -1,3 +1,4 @@
+#include <rd/core/race/transmission.h>
 #include <iomanip>
 #include <iostream>
 #include <rd/core/context.hpp>
@@ -28,6 +29,32 @@ void dump_collision_voices(const RaceWorldState& w, const audio::AudioEngine& mi
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--transmission") {
+        i16 first[200], second[200];
+        for (int j = 0; j < 200; ++j) {
+            first[j] = j % 3 - 1;
+            second[j] = 0;
+        }
+        int op, throttle, brake;
+        RdTransmission t{};
+        while (std::cin >> op >> t.speed >> t.angle >> t.gear >> t.counter >> t.limit >> t.ai
+                        >> t.finished >> t.finish_gate >> t.elapsed >> t.countdown >> throttle >> brake) {
+            t.rear_x = -13.75;
+            t.rear_z = 23.5;
+            t.rank = 2;
+            t.count = 7;
+            t.finish_time = 3;
+            t.sounds = t.drift_mode = 0;
+            t.sound_x = t.sound_z = 0;
+            t.event_2f8 = 4;
+            if (op == 0) rd_select_gear(&t, first, second);
+            if (op == 1) rd_brake(&t, brake);
+            if (op == 2) rd_drive_direction(&t, throttle, brake);
+            std::cout << t.gear << ' ' << t.counter << ' ' << t.drift_mode << ' ' << t.event_2f8
+                      << ' ' << t.sounds << ' ' << t.sound_x << ' ' << t.sound_z << '\n';
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--suspension") {
         RaceWorldState w;
         w.players.resize(1);

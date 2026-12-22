@@ -1,3 +1,4 @@
+#include <rd/core/race/transmission.h>
 #include <algorithm>
 #include <cmath>
 #include <rd/core/context.hpp>
@@ -9,69 +10,6 @@ extern "C" {
 
 namespace rd {
 namespace {
-// Eleven model curves followed by the alternate driver curves from race.c.
-constexpr i32 parameters[12][3][8] = {
-    {
-        {0, 30, 30, 30, 60, 0, 199, -50},
-        {0, 30, 50, 60, 90, 0, 199, -50},
-        {0, 15, 80, 50, 131, 0, 199, -34},
-    },
-    {
-        {0, 30, 30, 30, 60, 0, 199, -50},
-        {0, 20, 50, 45, 100, 0, 199, -50},
-        {0, 5, 90, 50, 135, 0, 199, -30},
-    },
-    {
-        {0, 30, 30, 30, 60, 0, 199, -50},
-        {0, 35, 50, 50, 85, 0, 199, -50},
-        {0, 20, 80, 40, 122, 0, 199, -30},
-    },
-    {
-        {0, 30, 30, 30, 60, 0, 199, -50},
-        {0, 15, 60, 50, 105, 0, 199, -50},
-        {0, 5, 100, 50, 130, 0, 199, -40},
-    },
-    {
-        {0, 30, 30, 30, 60, 0, 199, -50},
-        {0, 25, 50, 50, 95, 0, 199, -50},
-        {0, 5, 90, 50, 131, 0, 199, -37},
-    },
-    {
-        {0, 30, 30, 30, 60, 0, 199, -50},
-        {0, 95, 50, 80, 90, 0, 199, -50},
-        {0, 60, 90, 60, 129, 0, 199, -35},
-    },
-    {
-        {0, 30, 30, 30, 60, 0, 199, -50},
-        {0, 80, 60, 60, 100, 0, 199, -50},
-        {0, 30, 90, 60, 136, 0, 199, -35},
-    },
-    {
-        {0, 30, 30, 30, 60, 0, 199, -50},
-        {0, 20, 60, 40, 100, 0, 199, -50},
-        {0, 10, 100, 50, 126, 0, 199, -35},
-    },
-    {
-        {0, 30, 30, 30, 60, 0, 199, -50},
-        {0, 110, 50, 85, 95, 0, 199, -50},
-        {0, 60, 80, 50, 124, 0, 199, -40},
-    },
-    {
-        {0, 10, 30, 20, 50, 0, 199, -50},
-        {0, 30, 50, 50, 105, 0, 199, -50},
-        {0, 5, 90, 50, 137, 0, 199, -30},
-    },
-    {
-        {0, 10, 30, 20, 50, 0, 199, -50},
-        {0, 60, 70, 80, 110, 0, 199, -50},
-        {0, 50, 90, 90, 140, 0, 199, -25},
-    },
-    {
-        {0, 30, 30, 30, 60, 0, 199, -50},
-        {0, 70, 60, 50, 100, 0, 199, -50},
-        {0, 30, 90, 60, 135, 0, 199, -40},
-    },
-};
 void build_curve(const i32 (&p)[8], std::array<i16, 200>& output) {
     Race_BuildTorqueCurve(p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], output.data());
 }
@@ -156,7 +94,7 @@ bool load_models(RaceWorldState& w, hal::IFileSystem& fs) {
         // The original tests the player at the model index, even for unused models.
         const auto source = std::size_t(i) < w.players.size() && w.players[i].controller_kind == 1 ? 11 : i;
         for (int gear = 0; gear < 3; ++gear)
-            build_curve(parameters[source][gear], model.torque[gear]);
+            build_curve(rd_torque_parameters[source][gear], model.torque[gear]);
     }
     return true;
 }
@@ -321,7 +259,7 @@ void RaceWorldState::update_powertrain(std::size_t index, i32 throttle, bool rem
     if (p.traction_limited && !r.airborne) r.skid_ticks = 30;
 
     const bool ai = driver.controller_kind == 1;
-    const double ratio = double(bin) / parameters[ai ? 11 : driver.car_model_id][r.gear][4];
+    const double ratio = double(bin) / rd_torque_parameters[ai ? 11 : driver.car_model_id][r.gear][4];
     auto blend = [&](double target) { r.rpm += (target - r.rpm) * (1.0 / 6); };
     if (ratio <= 1.5) {
         if (ai ? (r.airborne == 1 && throttle > 80) : (r.airborne == 1 || timing.countdown != -1))

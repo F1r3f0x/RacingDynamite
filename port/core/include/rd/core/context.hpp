@@ -684,7 +684,8 @@ struct RaceWorldState {
     u32 ai_random = 1;
     bool decide_ai(std::size_t index);
     DriverControls joystick_controls(std::size_t index, input::InputState& keys);
-    void apply_controls(std::size_t index, DriverControls controls, input::InputState& keys);
+    void apply_controls(std::size_t index, DriverControls controls, input::InputState& keys,
+                        audio::AudioEngine* mixer);
     void update_turbo(std::size_t index, i32 action);
     void update_powertrain(std::size_t index, i32 throttle, bool remap, bool boost_enabled = true);
     void update_lap(std::size_t index, f64 seconds);

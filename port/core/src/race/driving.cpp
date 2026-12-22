@@ -1,3 +1,4 @@
+#include <rd/core/race/transmission.h>
 #include <rd/core/race/suspension.h>
 #include <rd/core/hal/body_motion.h>
 #include <rd/core/hal/remote_motion.h>
@@ -190,7 +191,8 @@ DriverControls RaceWorldState::joystick_controls(std::size_t i, input::InputStat
     return {axes.throttle, axes.brake, axes.steer, r.previous_action};
 }
 
-void RaceWorldState::apply_controls(std::size_t i, DriverControls controls, input::InputState& keys) {
+void RaceWorldState::apply_controls(std::size_t i, DriverControls controls, input::InputState& keys,
+                                    audio::AudioEngine* mixer) {
     auto& r = racers.at(i);
     auto& p = physics.at(i);
     const auto& player = players.at(i);
@@ -211,30 +213,53 @@ void RaceWorldState::apply_controls(std::size_t i, DriverControls controls, inpu
     }
     const auto [throttle, brake, steering, action] = controls;
     const bool automatic = player.gearbox_or_status != 0;
-    const bool forward = r.rear_slip_angle < 1.5707963267949 || r.rear_slip_angle > 4.7123889803847;
+    RdTransmission t{};
+    t.speed = p.speed;
+    t.angle = r.rear_slip_angle;
+    t.rear_x = p.rear_point[0];
+    t.rear_z = p.rear_point[1];
+    t.gear = r.gear;
+    t.counter = r.shift_counter;
+    t.limit = 30; // Race player setup, offset 0x14.
+    t.ai = ai;
+    auto publish = [&] {
+        r.gear = t.gear;
+        r.shift_counter = t.counter;
+        if (mixer && t.sounds) {
+            const int volume = spatial_volume(t.sound_x, t.sound_z, 0xd000);
+            for (int n = 0; n < t.sounds; ++n)
+                mixer->play(sounds.banks.get(0, 4, 2), {volume, 22000});
+        }
+        t.sounds = 0;
+    };
     auto select_gear = [&] {
-        if (r.gear && player.gearbox_or_status == 1) {
-            // Race_SelectAutomaticGear always reads model zero's curves.
-            const auto bin = std::min(199, i32(std::abs(p.speed * 3.6)));
+        if (t.gear && player.gearbox_or_status == 1) {
             const auto& curves = models[0].torque;
-            const auto selected = forward && curves[1][bin] <= curves[2][bin] ? 2 : 1;
-            if (selected == r.gear)
-                r.shift_counter = 0;
-            else if (++r.shift_counter > 30)
-                r.gear = selected;
+            rd_select_gear(&t, curves[1].data(), curves[2].data());
+            publish();
         }
     };
     if (ai || joystick) select_gear();
     update_powertrain(i, r.gear > 0 ? throttle : -(automatic ? brake : throttle), r.gear > 0);
     update_turbo(i, action);
-    const bool braking = brake && (!automatic || (forward && p.speed > 2));
-    p.drift_mode = braking || timing.countdown > -1;
-    if (braking && p.speed > 2) r.skid_ticks = 10;
+    t.finished = r.has_quit_or_finished;
+    t.finish_gate = r.follow_finished;
+    t.rank = r.finish_position;
+    t.count = i32(racers.size());
+    t.finish_time = r.race_time_snapshot;
+    t.elapsed = timing.seconds;
+    t.countdown = timing.countdown;
+    t.event_2f8 = r.skid_ticks;
     if (automatic) {
-        if (brake && !braking) r.gear = 0;
-        if (throttle && !r.gear) r.gear = 1;
+        rd_drive_direction(&t, throttle, brake);
+        publish();
         if (!ai && !joystick) select_gear();
-    } else if (!joystick) {
+    } else {
+        rd_brake(&t, brake);
+    }
+    p.drift_mode = t.drift_mode;
+    r.skid_ticks = t.event_2f8;
+    if (!automatic && !joystick) {
         for (int k : {4, 5}) {
             if (held(k) && r.shift_latch != player.key_bindings[k]) {
                 r.shift_latch = player.key_bindings[k];
@@ -430,7 +455,7 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, input::InputState& keys
                 load_error = "AI spline lookup";
                 return false;
             }
-            apply_controls(i, ai_stats[i].controls, keys);
+            apply_controls(i, ai_stats[i].controls, keys, mixer);
             return true;
         };
         if (timing.countdown >= 0) {
@@ -501,7 +526,7 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, input::InputState& keys
         if (remote(i)) continue;
         if ((players[i].controller_kind == 0 || players[i].controller_kind == 2) &&
             players[i].input_device >= 0 && players[i].input_device <= 3)
-            apply_controls(i, {}, keys);
+            apply_controls(i, {}, keys, mixer);
         else if (players[i].controller_kind != 1)
             update_powertrain(i, 0, false); // Passive until the driver supplies input.
     }

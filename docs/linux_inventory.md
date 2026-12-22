@@ -1186,3 +1186,30 @@ between two SDL applications on a private display and checks frame time,
 timer state, pause retention and shutdown while inactive. The application
 stops filling the audio queue in the wait. The physical device's output
 during the gap has not been compared to DirectSound.
+
+## Transmission and braking
+
+The [transmission adapter](../port/transmission.py) compiles the automatic
+selector, brake update (Race_UpdateVehicleCamera) and the direction branch
+of Race_ApplyVehicleControlSink from [race.c](../decomp/src/race.c).
+The selector uses the first model's torque rows and a 30-tick limit from
+player setup. A shift occurs when the counter exceeds that limit. The
+automatic gearbox can enter reverse above 5 brake units when slow or facing
+away and return to first above 50 throttle units in the same update.
+Drift requires more than 50 brake units and the skid event requires more
+than 80 and forward speed above 2. Countdown and finish rules can override
+normal braking.
+
+The [Windows replay](../port/tests/replay_transmission.py) checks 2,928
+cases across all 200 bins, angle boundaries, counters, human and AI shifts,
+pedal thresholds, finish delays and countdowns. It checks sound requests
+and truncated rear coordinates before mixing. Verification covers valid
+per-driver state. The control sink replay isolates preceding engine and
+voice calls and stops at smoothing. Control caching, mixer output and
+the remaining action branches need separate coverage.
+
+Curve setup and RPM calculation share the 12 parameter sets extracted from
+race.c, including the alternate driver row. The [vehicle replay](../port/tests/replay_vehicles.py)
+compares 72,600 integer samples from the C curve builder for 11 grids at
+each of two x87 precision settings. This covers the game's curve inputs.
+Engine force and RPM updates remain a separate review.
