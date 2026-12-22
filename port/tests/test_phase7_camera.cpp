@@ -729,7 +729,7 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
 
 int main(int argc, char** argv) {
     if (argc >= 2 && std::string_view(argv[1]) == "--opening-clock") {
-        // Start a fresh Championship on the normal menu and loading paths.
+        // Start the race through the normal menus with the profile's saved cursors.
         headless::FixedStepClock clock(16);
         headless::HeadlessInputSource keys;
         headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
@@ -750,8 +750,9 @@ int main(int argc, char** argv) {
             output = 4;
         }
         check(argc <= output + 2);
+        const unsigned menu_ticks = ctx.menu.saved_settings().menu_setting_choice[3] == 1 ? 10 : 8;
         for (unsigned tick = 0; tick < 120 && ctx.game.race_load_stage != 3; ++tick) {
-            if (tick < 8) keys.push_key({28, tick % 2 == 0});
+            if (tick < menu_ticks) keys.push_key({28, tick % 2 == 0});
             clock.set_ms(tick * 16);
             check(game.tick());
         }

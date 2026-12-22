@@ -32,8 +32,14 @@ VERTEX_SITE = 'Lisa_TransformVertices_return'
 # Capture before Lisa_RenderScene reuses the vertex buffer for draw commands.
 VERTEX_RETURN_VA = 0x44673d
 RESOLUTIONS = ('320x200', '640x480', '800x600')
+COURSES = ('CANADA', 'USA', 'CARIB', 'BRAZIL', 'AUSTRIA', 'ICELAND', 'JAPAN')
+BTZ_MODE_OFFSET = 8
+BTZ_DIFFICULTY_OFFSET = 12
+BTZ_TRACK_OFFSET = 0xf3
 BTZ_SCREEN_SIZE_OFFSET = 0x107
 BTZ_RESOLUTION_OFFSET = 0x10b
+BTZ_MENU_CHOICES_OFFSET = 0x507
+BTZ_UNLOCK_LEVEL_OFFSET = 0x587
 RACE_CLOCK_SCALARS = (
     'g_nativeLastFrameTime:u32', 'g_gameInRace:i32', 'g_IsAttractDemoMode:i32',
     'g_NumRacers:i32', 'g_pGameRacerStates:ptr32', 'g_pVehicleConfigs:ptr32', 'g_CurrentTrackIndex:i32',
@@ -51,7 +57,7 @@ def race_scalars(row):
     return None
 
 
-def capture(out, *, pixels=False, vertices=False, resolution=None, screen_size=None):
+def capture(out, *, pixels=False, vertices=False, resolution=None, screen_size=None, track=None):
     out.mkdir(parents=True, exist_ok=False)
     original = ROOT / 'Ignition/Ignition/IGN_WIN.EXE'
     disc = IgnitionDisc(DEFAULT_DATA_DISC, target=original)
@@ -78,12 +84,20 @@ def capture(out, *, pixels=False, vertices=False, resolution=None, screen_size=N
         game = Path(tmp) / 'game'
         install(disc, game)
         shutil.copyfile(original, game / 'IGN_WIN.EXE')
-        if resolution is not None or screen_size is not None:
+        if resolution is not None or screen_size is not None or track is not None:
             settings = bytearray(default_settings(pefile.PE(str(original))))
             if resolution is not None:
                 struct.pack_into('<i', settings, BTZ_RESOLUTION_OFFSET, RESOLUTIONS.index(resolution))
             if screen_size is not None:
                 struct.pack_into('<i', settings, BTZ_SCREEN_SIZE_OFFSET, screen_size)
+            if track is not None:
+                course = COURSES.index(track)
+                level = max(0, course - 4)
+                struct.pack_into('<i', settings, BTZ_DIFFICULTY_OFFSET, level)
+                struct.pack_into('<I', settings, BTZ_UNLOCK_LEVEL_OFFSET, level)
+                # Resume the Single Race and track cursors using an unlocked profile.
+                struct.pack_into('<i', settings, BTZ_MENU_CHOICES_OFFSET + 3 * 4, 1)
+                struct.pack_into('<i', settings, BTZ_MENU_CHOICES_OFFSET + 6 * 4, course)
             (out / 'starting-settings.btz').write_bytes(settings)
             (game / 'IGN_WIN.BTZ').write_bytes(settings)
         with display(out, 'xwayland', literal_keys=True) as screen, (out / 'wine.log').open('wb') as log:
@@ -93,7 +107,7 @@ def capture(out, *, pixels=False, vertices=False, resolution=None, screen_size=N
             command = ['wine', str(exe), str(config), str(trace), '32', '0']
             with subprocess.Popen(command, cwd=game, env=env, stdout=log, stderr=subprocess.STDOUT) as proc:
                 try:
-                    drive = drive_windows(proc, trace, screen)
+                    drive = drive_windows(proc, trace, screen, track is not None)
                     if proc.wait(timeout=36):
                         raise RuntimeError(f'The Windows frame recorder exited with status {proc.returncode}')
                 finally:
@@ -102,7 +116,12 @@ def capture(out, *, pixels=False, vertices=False, resolution=None, screen_size=N
                         proc.wait()
             settings = next(p for p in game.iterdir() if p.name.casefold() == 'ign_win.btz')
             shutil.copyfile(settings, out / 'race-settings.btz')
-            size, mode = struct.unpack_from('<ii', settings.read_bytes(), BTZ_SCREEN_SIZE_OFFSET)
+            saved = settings.read_bytes()
+            size, mode = struct.unpack_from('<ii', saved, BTZ_SCREEN_SIZE_OFFSET)
+            course, = struct.unpack_from('<i', saved, BTZ_TRACK_OFFSET)
+            if track is not None:
+                assert struct.unpack_from('<i', saved, BTZ_MODE_OFFSET) == (1,)
+                assert COURSES[course] == track
             if resolution is not None:
                 assert RESOLUTIONS[mode] == resolution
             if screen_size is not None:
@@ -111,13 +130,13 @@ def capture(out, *, pixels=False, vertices=False, resolution=None, screen_size=N
                 shutil.move(game / 'viewport.pixels', out / 'windows.pixels')
             if vertices:
                 shutil.move(game / 'scene.vertices', out / 'windows.vertices')
-    drive.update(resolution=RESOLUTIONS[mode], screen_size=size,
+    drive.update(resolution=RESOLUTIONS[mode], screen_size=size, track=course,
                  image_sha256=hashlib.sha256(original.read_bytes()).hexdigest(), disc_sha256=disc.sha256,
                  tracer_sha256=hashlib.sha256(TRACER_C.encode()).hexdigest())
     (out / 'drive.json').write_text(json.dumps(drive, indent=2) + '\n')
 
 
-def drive_windows(proc, trace, screen):
+def drive_windows(proc, trace, screen, single_race):
     until = time.monotonic() + 10
     while proc.poll() is None and time.monotonic() < until:
         row = read_race_sample(trace)
@@ -134,7 +153,7 @@ def drive_windows(proc, trace, screen):
         return None
 
     time.sleep(1.5)
-    for _ in range(6):
+    for _ in range(7 if single_race else 6):
         tap_key(screen, 'Return')
         time.sleep(1.8)
     drive = start_acceleration(screen, sample)
@@ -155,7 +174,10 @@ def replay(folder, out, binary):
     assert first_ms > 0 and start['g_raceOrderingElapsedTime'] == start['g_raceDeltaTime']
     assert math.isclose(start['g_RaceTimer_P2'], first_ms * .036, abs_tol=1e-9)
     assert math.isclose(start['g_raceTime'], first_ms / 1000, abs_tol=1e-9)
-    assert all(state['g_CurrentTrackIndex'] == 0 and state['g_NumRacers'] == 6 for state, _ in frames)
+    track = drive.get('track', 0)
+    assert 0 <= track < len(COURSES) and 0 < start['g_NumRacers'] <= 8
+    assert all(state['g_CurrentTrackIndex'] == track and state['g_NumRacers'] == start['g_NumRacers']
+               for state, _ in frames)
     elapsed = 0.
     for state, _ in frames:
         elapsed += state['g_raceDeltaTime']
@@ -181,7 +203,7 @@ def replay(folder, out, binary):
         command.append(native_vertices)
     with native.open('w') as output:
         subprocess.run(command, input=schedule, text=True, stdout=output, check=True)
-    report = dict(reference=str(folder / 'frames.ndjson'), **compare(frames, native))
+    report = dict(reference=str(folder / 'frames.ndjson'), track=COURSES[track], **compare(frames, native))
     if capture_path.is_file():
         report['pixels'] = compare_pixels(frames, capture_path, native_pixels)
         if 'resolution' in drive:
@@ -271,6 +293,7 @@ def compare(frames, native):
     with native.open() as rows:
         for i, ((state, original), line) in enumerate(zip(frames, rows, strict=True)):
             port = json.loads(line)
+            assert port['race_setup']['track'] == state['g_CurrentTrackIndex']
             if pixels := original.get('pixels'):
                 assert (port['surface']['width'], port['surface']['height']) == (pixels['width'], pixels['height'])
             clock = port['race_clock']
@@ -329,6 +352,7 @@ if __name__ == '__main__':
     parser.add_argument('--pixels', action='store_true', help='Capture the final indexed frame of each Windows update')
     parser.add_argument('--resolution', choices=RESOLUTIONS, help='Set the race resolution in a fresh Windows profile')
     parser.add_argument('--screen-size', type=int, choices=range(4), help='Set the race viewport size in a fresh Windows profile')
+    parser.add_argument('--track', choices=COURSES, help='Start a Single Race on the chosen course using a seeded profile')
     parser.add_argument('--vertices', action='store_true', help='Also capture projected scene vertices')
     parser.add_argument('--out', type=Path, help='Store a new replay separately from the reference')
     parser.add_argument('--require-match', action='store_true', help='Fail if recorded step counts, positions or camera pose differ')
@@ -341,15 +365,15 @@ if __name__ == '__main__':
         parser.error('--pixels applies to a fresh --capture')
     if args.vertices and not args.pixels:
         parser.error('--vertices requires --capture --pixels')
-    if (args.resolution is not None or args.screen_size is not None) and not args.capture:
-        parser.error('--resolution and --screen-size apply to a fresh --capture')
+    if any(value is not None for value in (args.resolution, args.screen_size, args.track)) and not args.capture:
+        parser.error('--resolution, --screen-size and --track apply to a fresh --capture')
     if args.require_pixels and not (args.pixels or (folder / 'windows.pixels').is_file()):
         parser.error('--require-pixels requires a framebuffer capture')
     if args.require_vertices and not (args.vertices or (folder / 'windows.vertices').is_file()):
         parser.error('--require-vertices requires a projected vertex capture')
     if args.capture:
         capture(folder, pixels=args.pixels, vertices=args.vertices,
-                resolution=args.resolution, screen_size=args.screen_size)
+                resolution=args.resolution, screen_size=args.screen_size, track=args.track)
     out = args.out.resolve() if args.out else folder
     out.mkdir(parents=True, exist_ok=True)
     report = replay(folder, out, args.binary.resolve())

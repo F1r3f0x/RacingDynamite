@@ -84,6 +84,11 @@ sizes independently. Keep `starting-settings.btz` with the capture so
 the Linux replay starts from the same profile. The comparison checks the
 actual framebuffer dimensions before comparing any bytes.
 
+Use `--track CARIB` to start a Single Race on a specific course. The
+capture seeds the menu cursors and the minimum unlocked tier required
+for that course. Both builds still load the race through their normal
+menu selection. The report checks the actual track and roster used.
+
 Add `--vertices` alongside `--capture --pixels` to compare projected
 scene coordinates on the same updates. The Windows tracer reads the
 coordinates at `0x44673d` before the renderer reuses that memory for draw

@@ -1534,6 +1534,33 @@ clock and applied settings. The replay checks step counts, racer
 positions and chase poses at those same updates.
 [Display matrix and individual reports](../build/live-session/opening-race-display-matrix.json)
 
+### Live Single Race openings
+
+The synchronized replay starts each course through the original Single
+Race menu, with the minimum unlocked tier required for the selected
+course. All seven references use 320×200 with the full viewport. The
+table records the first pass before applying the course-specific fixes.
+
+| Course | Exact indexed frames | Exact projected vertex arrays |
+| --- | ---: | ---: |
+| Canada | 260 / 260 | 260 / 260 |
+| USA | 258 / 258 | 258 / 258 |
+| Caribbean | 70 / 260 | 0 / 260 |
+| Brazil | 181 / 259 | 180 / 259 |
+| Austria | 259 / 259 | 259 / 259 |
+| Iceland | 232 / 261 | 261 / 261 |
+| Japan | 198 / 259 | 198 / 259 |
+
+Half-step counts agree throughout all seven captures. The Caribbean
+native projection omits objects from the first update. Iceland's
+remaining differences are at most six pixels per frame during the
+opening wave. Brazil and Japan also show racer position differences
+after green.
+[Caribbean comparison](../build/live-session/opening-course-CARIB-baseline/comparison.json)
+[Brazil comparison](../build/live-session/opening-course-BRAZIL-baseline/comparison.json)
+[Iceland comparison](../build/live-session/opening-course-ICELAND-baseline/comparison.json)
+[Japan comparison](../build/live-session/opening-course-JAPAN-baseline/comparison.json)
+
 ## Surface, sprite and resource paths
 
 Menu and loading frames pass through the first type-1 buffer before
