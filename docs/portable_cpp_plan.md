@@ -1078,9 +1078,17 @@ The [fragment replay](../port/tests/replay_fragments.py) feeds packets
 from the original scenery and physics routines into the Windows flying
 part updater at `0x42fc80`. It compares 60 USA and 30 Iceland updates,
 including both triangle faces, position, rotation, random state and
-25 smoke emissions. The renderer calls are stubbed in Windows.
+25 smoke emissions. Another 96 updates cover trail acceptance, rejection
+and sound requests, including seeds on either side of the sound cutoff.
+The renderer calls are stubbed in Windows.
 
-The [hazard comparison](../port/tests/replay_hazards.py) checks 180
+[Shape replay](../port/tests/replay_shapes.py) checks 1,872 particle
+updates at three resolutions. The comparison follows smoke, sparks,
+flares, dirt and orbiting sprites through removal. It exercises both ends
+of the pool and velocities large enough to distinguish the integer and
+floating-point drag calculations.
+
+The [hazard comparison](../port/tests/replay_hazards.py) checks 212
 emitter timers, phases and random states against Windows and compares
 134 spin, bounce, flattening and recovery updates. The Windows physics
 fixture supplies the ground code and a fixed random value. Twelve additional
@@ -1098,6 +1106,7 @@ python ../run-build-scratch.py -- sh -ec '
   ninja -C port/build-san rd_scene_tests rd_dynamics_tests
   uv run --frozen python -B port/tests/replay_hazards.py
   uv run --frozen python -B port/tests/replay_fragments.py
+  uv run --frozen python -B port/tests/replay_shapes.py
 '
 ```
 

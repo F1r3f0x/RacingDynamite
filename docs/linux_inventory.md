@@ -574,8 +574,29 @@ the effect. It does not establish Windows pixel parity for these effects.
 
 ### Lightning in Canada
 
+[Particle shapes](../port/tests/replay_shapes.py) compares 1,872 updates
+with the Windows executable. The test checks the first and last pool slots
+in three display modes. It follows smoke, flares, points, dirt and orbiting
+sprites through removal, comparing the full mesh, object position, angles
+and motion. Large horizontal speeds distinguish smoke's wrapping integer
+drag from the floating-point product used by flares, points and dirt.
+The orbit test follows two moving cars through negative angles and both
+turn boundaries. [Water replay](../port/tests/replay_water.py) compares
+all 372 panel meshes and their animation counters, including the final
+frame before removal.
+
+[Fragment replay](../port/tests/replay_fragments.py) compares 90 flying
+part updates and 25 smoke emissions. An additional 96 updates cover normal
+and fiery debris, empty and full pools, 32 admitted trails, 16 rejected
+trails and eight sound requests. Rejecting a trail must skip the extra
+random draw. These checks cover valid game packets, stable scene storage
+and the original texture rectangles. The Windows renderer calls are
+intercepted. They leave final compositing, mixed audio and the enclosing
+scenery loop open.
+
 [The weather build step](../port/weather_c.py) compiles the original C palette
-fade, resolution palette branch, point and lightning routines from race.c. Linux supplies the random
+fade, resolution palette branch and particle routines for types 1, 2, 4,
+5, 6, 8, 9 and 11 from race.c. Linux supplies the random
 stream, scene slots, spatial grid, sound requests and palette storage.
 [Weather replay](../port/tests/replay_weather.py) compares all 768 output
 bytes in 72 direct Windows fades with no mask, a mixed mask and a full mask.

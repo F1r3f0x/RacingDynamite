@@ -1,4 +1,5 @@
 """Replay USA and Iceland flying parts through the original Windows mesh updater."""
+from itertools import product
 import struct
 import subprocess
 import sys
@@ -33,9 +34,33 @@ def sources():
     yield 5, bytes(vm.uc.mem_read(SCRATCH, 100)), parts.read_word(vm.uc, SEED)
 
 
+def check_trails(oracle, vm):
+    # Two seeds straddle the third draw's sound cutoff after trail admission.
+    cases = list(product((1, 5, 295742002, 3457819983), (0, 2, 9), (0, 1), (0, 1), (831, 1024)))
+    data = ''.join(' '.join(map(str, case)) + '\n' for case in cases)
+    rows = subprocess.check_output([BIN/'rd_scene_tests', '0', '--fragment-trails'], input=data, text=True)
+    sounds = admitted = rejected = 0
+    for case, row in zip(cases, rows.splitlines(), strict=True):
+        seed, fill, age, mode, drag = case
+        result = oracle.observe(vm, True, 'portable', seed=seed, fill=fill, age=age, state=age,
+                                mode=mode, drag=drag, velocity=(-2099200, 511, 2099200),
+                                cw=0x27f, limit=age+1)['final']
+        sound = int(parts.SOUND in oracle.calls)
+        emitted = int(parts.read_word(vm.uc, parts.POOL) == 1)
+        sounds += sound
+        admitted += emitted
+        rejected += parts.PUBLISH in oracle.calls and not emitted
+        packet = struct.unpack('<20i', vm.uc.mem_read(parts.POOL + 200, 80))
+        expected = [result['seed'], sound, emitted, *packet[9:12], *packet[4:7]]
+        assert list(map(int, row.split())) == expected, (case, row, expected)
+    assert admitted and rejected and sounds
+    print(f'Matched {len(cases)} debris updates, {admitted} trails, {rejected} rejections and {sounds} sounds.')
+
+
 def main():
     oracle = parts.FlyingParts()
     vm = oracle.engine(None)
+    check_trails(oracle, vm)
     count = trails = 0
     for track, packet, seed in sources():
         oracle.observe(vm, True, 'portable', slot=0)

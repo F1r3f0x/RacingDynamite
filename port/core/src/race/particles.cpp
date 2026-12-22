@@ -3,6 +3,7 @@
 #include "skid_audio.h"
 #include "obstacle_math.h"
 #include "particle_c.h"
+#include "weather_c.h"
 #include <algorithm>
 #include <cmath>
 #include <rd/core/context.hpp>
@@ -196,7 +197,188 @@ RaceParticle attached_smoke(const RacerState& r, double scale) {
     p.lifetime = 50;
     return p;
 }
+
+bool apply_shape(gfx::LisaSystem& lisa, gfx::LisaObjectDescriptor& object, std::span<const u8> mesh,
+                 const WeatherPose& pose, RaceParticle& p) {
+    if (pose.bind && !lisa.set_dynamic_object_mesh(
+                         object, {mesh, pose.texture, pose.kind, pose.option_b, pose.radius}))
+        return false;
+    object.position = {pose.position_x, pose.position_y, pose.position_z};
+    object.parameter = {pose.parameter_x, pose.parameter_y, pose.parameter_z};
+    if (!(pose.movement == 2 ? lisa.update_object_spatial_grid(object) : lisa.move_dynamic_object(object)))
+        return false;
+    if (pose.remove) {
+        p.lifetime = 0;
+        return lisa.remove_object_from_cell(object);
+    }
+    return true;
+}
+
+bool advance_attached(gfx::LisaSystem& lisa, RaceWorldState& world, std::size_t i) {
+    auto& scene = world.scene;
+    auto& p = scene.particle_pool[i];
+    auto& object = scene.scenery_particles.at(i);
+    WeatherPose pose{};
+    pose.runtime_state = object.runtime_state;
+    if (p.kind == RaceParticle::Kind::splash) {
+        // Six panels, each published twice with opposite winding.
+        static constexpr std::array<std::array<i32, 12>, 6> panels{{
+            {-60, 0, -40, -60, -300, 0, 60, -300, 0, 60, 0, -40},
+            {-40, 0, 60, 0, -300, 60, 0, -300, -60, -40, 0, -60},
+            {-60, 0, 40, -60, -300, 0, 60, -300, 0, 60, 0, 40},
+            {40, 0, 60, 0, -300, 60, 0, -300, -60, 40, 0, -60},
+            {-60, 10, 0, -60, 10, 60, 60, 10, 60, 60, 10, 0},
+            {-60, 10, -60, -60, 10, 0, 60, 10, 0, 60, 10, -60},
+        }};
+        const auto& panel = panels.at(p.splash_face / 2);
+        auto mesh = std::span(scene.particle_geometry).subspan(i * 800, 144);
+        RdSplash quad{};
+        quad.type = 9;
+        for (int n = 0; n < 4; ++n) {
+            const int start = (p.splash_face % 2 ? 3 - n : n) * 3;
+            quad.vertices[n] = {panel[start], panel[start + 1], panel[start + 2]};
+        }
+        quad.texture = p.texture;
+        quad.anchor = {p.position[0], p.position[1], p.position[2]};
+        quad.frame = p.frame;
+        quad.step = p.frame_step;
+        quad.age = p.age;
+        quad.lifetime = p.lifetime;
+        if (u32(i32(u32(p.frame) + u32(p.frame_step)) / 1024) >= 11) return false;
+        rd_quad(&quad, &pose, mesh.data());
+        p.frame = quad.frame;
+        p.age = quad.age;
+        return apply_shape(lisa, object, mesh, pose, p);
+    }
+    const auto& r = world.racers.at(p.racer);
+    RdOrbit orbit{11, p.rotation[0], p.rotation[1], p.rotation[2], p.spin[0], p.spin[1], p.spin[2],
+                  p.age, p.lifetime, r.pos_x, r.pos_y, r.pos_z};
+    auto mesh = std::span(scene.particle_geometry).subspan(i * 800, 56);
+    rd_orbit(&orbit, &pose, mesh.data(), scene.projection.width, scene.projection.height);
+    p.age = orbit.age;
+    p.rotation = {orbit.angle_x, orbit.angle_y, orbit.angle_z};
+    p.position = {pose.position_x * 1024, pose.position_y * 1024, pose.position_z * 1024};
+    return apply_shape(lisa, object, mesh, pose, p);
+}
+
+bool advance_shape(gfx::LisaSystem& lisa, RaceScene& scene, std::size_t slot) {
+    auto& p = scene.particle_pool[slot];
+    auto& object = scene.scenery_particles.at(slot);
+    using Kind = RaceParticle::Kind;
+    const bool dirt = p.kind == Kind::dirt;
+    SceneryParticle state{};
+    state.type = int(p.kind);
+    state.pos_x = p.position[0];
+    state.pos_y = p.position[1];
+    state.pos_z = p.position[2];
+    state.vel_x = p.velocity[0];
+    state.vel_y = p.velocity[1];
+    state.vel_z = p.velocity[2];
+    state.drag = p.drag;
+    state.gravity = p.gravity;
+    const i32* uv = nullptr;
+    if (dirt) {
+        state.field_24 = p.size;
+        state.field_28 = p.growth;
+        state.field_2c = 1;
+        state.rot_x = p.rotation[0];
+        state.rot_y = p.rotation[1];
+        state.rot_z = p.rotation[2];
+        state.field_3c = p.spin[0];
+        state.field_40 = p.spin[1];
+        state.field_44 = p.spin[2];
+        state.field_48 = p.age;
+        state.field_4c = p.lifetime;
+    } else {
+        state.field_24 = p.texture;
+        state.field_28 = p.frame;
+        state.field_2c = p.frame_step;
+        state.rot_x = p.size;
+        state.rot_y = p.growth;
+        if (p.kind == Kind::flare) {
+            if (u32(p.frame / 1024) >= 15) return false;
+            state.field_3c = p.age;
+            state.field_40 = p.lifetime;
+        } else {
+            if (p.texture == 2) {
+                if (u32(p.first_frame) > 8) return false;
+                uv = rd_turbo_uv(p.first_frame);
+            } else if (u32(p.frame / 1024) >= 9) return false;
+            state.field_3c = p.vertex[0];
+            state.field_40 = p.vertex[1];
+            state.field_44 = p.vertex[2];
+            state.field_48 = p.rotation[0];
+            state.field_4c = p.rotation[1];
+            state.life = p.rotation[2];
+            state.field_54 = p.age;
+            state.field_58 = p.lifetime;
+        }
+    }
+    auto mesh = std::span(scene.particle_geometry).subspan(slot * 800, dirt ? 104 : 56);
+    WeatherPose pose{};
+    pose.runtime_state = object.runtime_state;
+    rd_shape(&state, &pose, mesh.data(), scene.projection.width, scene.projection.height, p.first_frame, uv);
+    p.position = {state.pos_x, state.pos_y, state.pos_z};
+    p.velocity = {state.vel_x, state.vel_y, state.vel_z};
+    if (dirt) {
+        p.rotation = {state.rot_x, state.rot_y, state.rot_z};
+        p.age = state.field_48;
+        p.size = state.field_24;
+    } else {
+        p.frame = state.field_28;
+        p.size = state.rot_x;
+        p.age = p.kind == Kind::flare ? state.field_3c : state.field_54;
+    }
+    return apply_shape(lisa, object, mesh, pose, p);
+}
 } // namespace
+
+bool RaceWorldState::advance_debris(gfx::LisaSystem& lisa, std::size_t slot) {
+    auto& p = scene.particle_pool[slot];
+    auto& obj = scene.scenery_particles.at(slot);
+    SceneryParticle state{};
+    state.type = 5;
+    state.pos_x = p.position[0];
+    state.pos_y = p.position[1];
+    state.pos_z = p.position[2];
+    state.vel_x = p.velocity[0];
+    state.vel_y = p.velocity[1];
+    state.vel_z = p.velocity[2];
+    state.drag = p.drag;
+    state.gravity = p.gravity;
+    state.field_24 = p.rotation[0];
+    state.field_28 = p.rotation[1];
+    state.field_2c = p.rotation[2];
+    state.rot_x = p.spin[0];
+    state.rot_y = p.spin[1];
+    state.rot_z = p.spin[2];
+    state.field_3c = p.material;
+    state.field_40 = p.texture - 4;
+    state.field_44 = p.fiery_trail;
+    state.field_48 = p.age;
+    state.field_4c = p.lifetime;
+    WeatherPose pose{};
+    pose.runtime_state = obj.runtime_state;
+    auto mesh = std::span(scene.particle_geometry).subspan(slot * 800, 84);
+    const auto publish = [](void* context, const SceneryParticle* child) -> u32 {
+        RaceParticle trail;
+        trail.position = {child->pos_x, child->pos_y, child->pos_z};
+        trail.velocity[1] = child->vel_y;
+        trail.texture = child->field_24;
+        trail.frame_step = child->field_2c;
+        trail.size = child->rot_x;
+        trail.growth = child->rot_y;
+        trail.lifetime = child->field_58;
+        return static_cast<RaceWorldState*>(context)->publish_particle(trail) ? 0u : ~0u;
+    };
+    if (rd_fragment(&state, &pose, mesh.data(), &ai_random, this, publish) && !sounds.cars.empty())
+        sounds.debris_sounds.push_back({pose.position_x, pose.position_z});
+    p.position = {state.pos_x, state.pos_y, state.pos_z};
+    p.velocity = {state.vel_x, state.vel_y, state.vel_z};
+    p.rotation = {state.field_24, state.field_28, state.field_2c};
+    p.age = state.field_48;
+    return apply_shape(lisa, obj, mesh, pose, p);
+}
 
 // Publish the current pose before integration.
 bool RaceWorldState::advance_particles(gfx::LisaSystem& lisa, hal::Palette256* palette) {
@@ -214,113 +396,16 @@ bool RaceWorldState::advance_particles(gfx::LisaSystem& lisa, hal::Palette256* p
             if (!advance_wreck(lisa, p)) return false;
             continue;
         }
-        const bool dirt = p.kind == RaceParticle::Kind::dirt;
-        if (p.kind == RaceParticle::Kind::debris) {
-            if (!advance_debris(lisa, i)) return false;
-        } else if (p.kind == RaceParticle::Kind::splash) {
-            // Six panels, each published twice with opposite winding.
-            static constexpr std::array<std::array<i32, 12>, 6> panels{{
-                {-60, 0, -40, -60, -300, 0, 60, -300, 0, 60, 0, -40},
-                {-40, 0, 60, 0, -300, 60, 0, -300, -60, -40, 0, -60},
-                {-60, 0, 40, -60, -300, 0, 60, -300, 0, 60, 0, 40},
-                {40, 0, 60, 0, -300, 60, 0, -300, -60, 40, 0, -60},
-                {-60, 10, 0, -60, 10, 60, 60, 10, 60, 60, 10, 0},
-                {-60, 10, -60, -60, 10, 0, 60, 10, 0, 60, 10, -60},
-            }};
-            const auto& panel = panels.at(p.splash_face / 2);
-            auto mesh = std::span(scene.particle_geometry).subspan(i * 800, 144);
-            BinaryWriter out(mesh);
-            out.write_i32_le(4);
-            out.write_i32_le(2);
-            for (int n = 0; n < 4; ++n) {
-                int vertex = p.splash_face % 2 ? 3 - n : n;
-                for (int axis = 0; axis < 3; ++axis)
-                    out.write_i32_le(panel[vertex * 3 + axis]);
-            }
-            // Type 9 advances the frame before fetching the UV rectangle.
-            constexpr int side = 64 << 8;
-            const int tile = 5 + (p.frame + p.frame_step) / 1024;
-            const int u = tile % 4 * side, v = tile / 4 * side;
-            for (int word : {19, 0, 1, 2, u, v + side, u,        v, u + side, v,        p.texture,
-                             19, 0, 2, 3, u, v + side, u + side, v, u + side, v + side, p.texture})
-                out.write_i32_le(word);
-            object.parameter = {};
-            if (!p.age && !lisa.set_dynamic_object_mesh(object, {mesh, u32(p.texture), 200, 0, 20}))
-                return false;
-        } else if (p.kind == RaceParticle::Kind::orbit) {
-            const auto& r = racers.at(p.racer);
-            auto mesh = std::span(scene.particle_geometry).subspan(i * 800, 56);
-            // Windows binds the sprite dimensions at birth. Only its
-            // distance from the racer changes on subsequent ticks.
-            const int distance = std::max(50, 250 - 8 * p.age);
-            if (!p.age) {
-                BinaryWriter out(mesh);
-                const auto& scale = scene.projection;
-                for (int word : {1, 1, distance, 0, 0, 7, 0, 0x2100, 0x5400, 0x4200,
-                                 0x7500, 0, scale.width * 150, scale.height * 150})
-                    out.write_i32_le(word);
-                if (!lisa.set_dynamic_object_mesh(object, {mesh, 2, 200, 0, 20})) return false;
-            } else {
-                BinaryWriter(mesh.subspan(8)).write_i32_le(distance);
-            }
-            p.position = {i32(r.pos_x) * 1024, i32(r.pos_y) * 1024, i32(r.pos_z) * 1024};
-            for (int j = 0; j < 3; ++j) {
-                p.rotation[j] %= 360 * 1024;
-                object.parameter[j] = p.rotation[j] * 10 / 1024;
-                p.rotation[j] += p.spin[j];
-            }
-        } else if (dirt) {
-            // Race_UpdateMeshParticleType8 uses four point primitives, each
-            // with a vertex index and a size in whole units.
-            auto mesh = std::span(scene.particle_geometry).subspan(i * 800, 104);
-            BinaryWriter out(mesh);
-            for (int word : {4, 4, 10, 0, 10, -10, 0, 10, 10, 0, -10, -10, 0, -10})
-                out.write_i32_le(word);
-            for (int j = 0; j < 4; ++j)
-                for (int word : {2, j, p.size / 1024})
-                    out.write_i32_le(word);
-            if (!p.age && !lisa.set_dynamic_object_mesh(object, {mesh, 0, 200, 0, 0})) return false;
-            for (int j = 0; j < 3; ++j) {
-                object.parameter[j] = p.rotation[j] / 1024;
-                p.rotation[j] += p.spin[j];
-            }
-        } else {
-            object.parameter = p.rotation;
-            auto mesh = std::span(scene.particle_geometry).subspan(i * 800, 56);
-            // Each nine-frame strip repeats its last rectangle.
-            const int tile = p.kind == RaceParticle::Kind::flare
-                                 ? p.frame / 1024
-                                 : (p.first_frame == 9 ? 8 : 0) + std::min(7, p.frame / 1024);
-            const int u = (tile % 4) << 14, v = (tile / 4) << 14;
-            const auto* uv = p.texture == 2 && p.kind == RaceParticle::Kind::smoke
-                                 ? rd_turbo_uv(p.first_frame) : nullptr;
-            auto extent = [&](int scale) { return i32(u32(p.size / 32) * u32(scale / 32)); };
-            BinaryWriter out(mesh);
-            for (int word : {1, 1, p.vertex[0], p.vertex[1], p.vertex[2], 7, 0,
-                             uv ? uv[0] << 8 : u, uv ? uv[1] << 8 : v,
-                             uv ? uv[2] << 8 : u + 16384, uv ? uv[3] << 8 : v + 16384,
-                             0, extent(scene.projection.width), extent(scene.projection.height)})
-                out.write_i32_le(word);
-            if (!p.age && !lisa.set_dynamic_object_mesh(object, {mesh, u32(p.texture), 200, 0, 20}))
-                return false;
+        if (p.kind == RaceParticle::Kind::dirt || p.kind == RaceParticle::Kind::smoke ||
+            p.kind == RaceParticle::Kind::flare) {
+            if (!advance_shape(lisa, scene, i)) return false;
+            continue;
         }
-        for (int j = 0; j < 3; ++j) {
-            object.position[j] = p.position[j] / 1024;
-            p.position[j] = i32(u32(p.position[j]) + u32(p.velocity[j]));
+        if (p.kind == RaceParticle::Kind::splash || p.kind == RaceParticle::Kind::orbit) {
+            if (!advance_attached(lisa, *this, i)) return false;
+            continue;
         }
-        if (!(object.runtime_state ? lisa.update_object_spatial_grid(object)
-                                   : lisa.move_dynamic_object(object)))
-            return false;
-        for (int j : {0, 2})
-            p.velocity[j] = dirt ? i32(double(p.drag) * p.velocity[j] / 1024)
-                                 : i32(u32(p.drag) * u32(p.velocity[j])) / 1024;
-        p.velocity[1] += p.gravity;
-        p.frame += p.frame_step;
-        p.size += p.growth;
-        if (++p.age >= p.lifetime) {
-            if (!lisa.remove_object_from_cell(object)) return false;
-            p.lifetime = 0;
-        }
+        if (p.kind != RaceParticle::Kind::debris || !advance_debris(lisa, i)) return false;
     }
     return true;
 }

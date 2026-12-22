@@ -2,13 +2,74 @@
 from pathlib import Path
 import sys
 
-FUNCTIONS = ('Race_FadePalette', 'Race_UpdatePointParticleType2', 'Race_UpdatePaletteParticleType6')
+FUNCTIONS = ('Race_FadePalette', 'Race_UpdatePointParticleType2', 'Race_UpdatePaletteParticleType6',
+             'Race_UpdateFlyingPartParticleType5', 'Race_UpdateSpriteParticleType1', 'Race_UpdateSpriteParticleType4', 'Race_UpdateMeshParticleType8',
+             'Race_UpdateSnapshotQuadParticleType9', 'Race_UpdateAttachedSpriteParticleType11')
+
+
+def attached(body, quad):
+    # The host selects one racer and one descriptor. Supply the original
+    # arithmetic with typed fields instead of a 32-bit pointer in the packet.
+    body = body[body.index('    volatile RaceBillboardQuadMesh *mesh;' if quad else
+                           '    volatile RaceSpriteParticleMesh *mesh;'):]
+    body = body.replace('uint32_t descriptor_offset = (uint32_t)slot * 32u;', 'uint32_t descriptor_offset = 0;')
+    body = body.replace('uint32_t geometry_offset = (uint32_t)slot * 800u;', 'uint32_t geometry_offset = 0;')
+    if quad:
+        body = body.replace('frames = p->frames;', 'frames = g_raceCheckpointTextureRects[5];')
+        head = 'void rd_quad(RdSplash *p, WeatherPose *pose, uint8_t *bytes)'
+        member = 'quad'
+    else:
+        body = body.replace('int32_t racer_index, angles', 'int32_t angles')
+        body = body.replace('uint32_t racer_offset, quotient;', 'uint32_t quotient;')
+        body = body.replace('    racer_index = p->racer_index;', '')
+        body = body.replace('    racer_offset = (uint32_t)racer_index * 18508u;', '')
+        for offset, name in (('', 'x'), (' + 8', 'y'), (' + 16', 'z')):
+            body = body.replace(f'*(const volatile double *)(g_pGameRacerStates + racer_offset{offset})',
+                                'p->' + name)
+        body = body.replace('g_raceProjectionWidth', 'projection_x').replace('g_raceProjectionHeight', 'projection_y')
+        head = 'void rd_orbit(RdOrbit *p, WeatherPose *pose, uint8_t *bytes, int projection_x, int projection_y)'
+        member = 'sprite'
+    return head + f"""
+{{
+    g_pSceneryObjectDescriptors = pose;
+    memcpy(&geometry.{member}, bytes, sizeof(geometry.{member}));
+""" + body[:-1] + f"""    memcpy(bytes, &geometry.{member}, sizeof(geometry.{member}));
+    g_pSceneryObjectDescriptors = NULL;
+}}"""
+
+
+def fragment(body):
+    # Publication is synchronous. A rejected trail skips the sound draw.
+    body = body[body.index('    volatile SceneryParticle *p ='):body.rindex('}')]
+    body = body.replace('RANDOM_MESH()', '&geometry.fragment').replace('RANDOM_DESCRIPTOR()', 'pose')
+    body = body.replace('Random_GetUnitFloat()', 'rd_weather_random(seed)')
+    body = body.replace('Race_PublishSceneryParticle(', 'publish(context, ')
+    body = body.replace('(int32_t)(mode == 0 ? g_raceEffectFrames : g_raceRandomParticleFrames)', '0')
+    sound = 'Race_PlaySpatialSound(0, 2, 8, 0, 0x4000, 0, 0, (float)(x / 1024), (float)(z / 1024));'
+    assert sound in body
+    return """
+int rd_fragment(SceneryParticle *particle, WeatherPose *pose, uint8_t *bytes, uint32_t *seed,
+                void *context, uint32_t (*publish)(void *, const SceneryParticle *))
+{
+    int sound = 0;
+    g_pSceneryObjectDescriptors = pose;
+    memcpy(&geometry.fragment, bytes, sizeof(geometry.fragment));
+""" + body.replace(sound, 'sound = 1;') + """
+    memcpy(bytes, &geometry.fragment, sizeof(geometry.fragment));
+    g_pSceneryObjectDescriptors = NULL;
+    return sound;
+}
+#undef RANDOM_WRAP
+"""
 
 
 def generate(source):
     lines = source.read_text().splitlines()
     yield '#include "weather_adapter.h"'
     for prefix in ('const volatile double g_racePointParticleScale ',
+                   'const volatile double g_raceRandomParticle',
+                   'const volatile double g_raceSpriteParticleScale ',
+                   'const volatile double g_raceBillboardPointScale ',
                    'const volatile double g_raceResolutionRainFactors',
                    'const volatile double g_raceLightning', 'const double g_raceLightningFade['):
         values = [s for s in lines if s.startswith(prefix)]
@@ -17,6 +78,36 @@ def generate(source):
         yield from values
     mesh, = (i for i, line in enumerate(lines) if line.startswith('RaceLightningMesh g_raceLightningMesh ='))
     yield from lines[mesh:lines.index('};', mesh) + 1]
+    for table in ('g_raceSmokeFrames', 'g_raceMovingFrames', 'g_raceCheckpointTextureRects'):
+        first, = (i for i, line in enumerate(lines) if line.startswith('int32_t ' + table + '['))
+        yield 'static const ' + '\n'.join(lines[first:lines.index('};', first) + 1])
+    yield """
+void rd_shape(SceneryParticle *p, WeatherPose *pose, uint8_t *bytes,
+              int width, int height, int first, const int32_t *custom_uv)
+{
+    g_pSceneryObjectDescriptors = pose;
+    g_raceProjectionWidth = width;
+    g_raceProjectionHeight = height;
+    if (p->type == 8) {
+        memcpy(&geometry.dirt, bytes, sizeof(geometry.dirt));
+        Race_UpdateMeshParticleType8(p, 0);
+        memcpy(bytes, &geometry.dirt, sizeof(geometry.dirt));
+    } else {
+        memcpy(&geometry.sprite, bytes, sizeof(geometry.sprite));
+        if (p->type == 4) {
+            frames = g_raceMovingFrames;
+            Race_UpdateSpriteParticleType4(p, 0);
+        } else {
+            frames = g_raceSmokeFrames + (first == 9 ? 9 : 0);
+            override_uv = custom_uv;
+            Race_UpdateSpriteParticleType1(p, 0);
+            override_uv = NULL;
+        }
+        memcpy(bytes, &geometry.sprite, sizeof(geometry.sprite));
+    }
+    g_pSceneryObjectDescriptors = NULL;
+}
+"""
     for name in FUNCTIONS:
         first, = (i for i, line in enumerate(lines)
                   if line.startswith(('void ', 'uint8_t *')) and name + '(' in line)
@@ -25,7 +116,14 @@ def generate(source):
         if body.count('{') != body.count('}') or '\n{\n' not in body:
             raise ValueError(name)
         yield f'#line {first + 1} "decomp/src/race.c"'
-        yield body
+        if name == 'Race_UpdateFlyingPartParticleType5':
+            start, = (i for i, line in enumerate(lines) if line.startswith('#define RANDOM_WRAP('))
+            yield from lines[start:lines.index('} while (0)', start) + 1]
+            yield fragment(body)
+        elif name in ('Race_UpdateSnapshotQuadParticleType9', 'Race_UpdateAttachedSpriteParticleType11'):
+            yield attached(body, name.endswith('Type9'))
+        else:
+            yield body.replace('(void *)texture', '(uintptr_t)texture')
 
     # Preserve the mode-switch conditions and floating-point operation order.
     start = lines.index('        Race_RestorePalette();', lines.index('int32_t Race_ConfigureScreenResolution(void)'))

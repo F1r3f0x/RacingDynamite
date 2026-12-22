@@ -16,7 +16,7 @@ namespace {
 void check(bool ok, std::source_location here = std::source_location::current()) {
     if (!ok) throw std::runtime_error("scene check failed at line " + std::to_string(here.line()));
 }
-enum class Output { none, frames, grid_frames, projection, poses, strikes, lightning, obstacles, checkpoints, sources, textures, skids, skid_audio, scene, rays, wheels, attachment, crush, hazards, footprints, smoke, landing, dirt, exhaust, contact, recovery, fragments, pursuit, tumble, water };
+enum class Output { none, frames, grid_frames, projection, poses, strikes, lightning, obstacles, checkpoints, sources, textures, skids, skid_audio, scene, rays, wheels, attachment, crush, hazards, footprints, smoke, shapes, landing, dirt, exhaust, contact, recovery, fragments, trails, pursuit, tumble, water };
 void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::none,
          int screen_width = 320, int screen_height = 200) {
     const bool dump = output == Output::scene;
@@ -643,6 +643,51 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
         check(s.particle_pool[0].age == 79 && victim.wrecked);
         return;
     }
+    if (output == Output::trails) {
+        w.sounds.cars.resize(1);
+        auto& car = w.racers[0];
+        car.pos_x = 25000;
+        car.pos_z = 25500;
+        int fill, age, mode, drag;
+        u32 seed;
+        while (std::cin >> seed >> fill >> age >> mode >> drag) {
+            RaceParticle part;
+            part.kind = RaceParticle::Kind::debris;
+            part.position = {25000*1024, 4025, 25500*1024};
+            part.velocity = {-2099200, 511, 2099200};
+            part.drag = drag;
+            part.gravity = -90;
+            part.rotation = {3600*1024-1, 0, 3600*1024};
+            part.spin = {1, -1, 1};
+            part.material = 197;
+            part.fiery_trail = mode;
+            part.lifetime = age+1;
+            if (age) {
+                s.particle_pool[2] = part;
+                check(w.advance_debris(lisa, 2));
+            }
+            RaceParticle occupied;
+            if (fill) {
+                occupied.kind = RaceParticle::Kind(fill);
+                occupied.lifetime = 40;
+            }
+            s.particle_pool.fill(occupied);
+            part.age = age;
+            s.particle_pool[2] = part;
+            w.sounds.debris_sounds.clear();
+            w.ai_random = seed;
+            check(w.advance_debris(lisa, 2));
+            const auto& updated = s.particle_pool[2];
+            check(!updated.lifetime && !s.scenery_particles[2].runtime_state);
+            for (auto pos : w.sounds.debris_sounds) check(pos[0] == 25000 && pos[1] == 25500);
+            std::cout << w.ai_random << ' ' << w.sounds.debris_sounds.size() << ' '
+                      << int(s.particle_pool[0].lifetime && s.particle_pool[0].kind == RaceParticle::Kind::smoke);
+            for (auto v : updated.rotation) std::cout << ' ' << v;
+            for (auto v : updated.velocity) std::cout << ' ' << v;
+            std::cout << '\n';
+        }
+        return;
+    }
     if (output == Output::fragments) {
         auto& r = w.racers[0];
         r.pos_x = 25000;
@@ -1031,6 +1076,62 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
                               p.first_frame, p.age, p.lifetime}) std::cout << ' ' << n;
             }
             std::cout << '\n';
+        }
+        check(std::cin.eof());
+        return;
+    }
+    if (output == Output::shapes) {
+        int kind, slot, lifetime, width, height, drag, vx, step, variant;
+        while (std::cin >> kind >> slot >> lifetime >> width >> height >> drag >> vx >> step >> variant) {
+            s.set_projection(width, height);
+            auto& p = s.particle_pool.at(slot);
+            p = {};
+            p.kind = RaceParticle::Kind(kind);
+            p.lifetime = lifetime;
+            p.texture = kind == 4 ? 6 : 4;
+            p.position = {25000 * 1024 + 999, -2019, 25500 * 1024 + 5};
+            p.velocity = {vx, 512, -vx};
+            p.drag = drag;
+            p.gravity = -90;
+            p.frame_step = step;
+            p.size = 125952;
+            p.growth = -97;
+            p.material = variant;
+            if (kind == 1) {
+                p.first_frame = variant;
+                p.vertex = {11, -12, 13};
+                p.rotation = {10, 20, 30};
+            }
+            if (kind == 8) p.spin = {9, -11, 13};
+            if (kind == 11) {
+                p.racer = variant;
+                p.rotation = {-1, 359*1024 + 1, -361*1024};
+                p.spin = {-10240, 11263, 10240};
+            }
+            const auto& obj = s.scenery_particles.at(slot);
+            const int length = kind == 8 ? 104 : kind == 2 ? 32 : 56;
+            for (int age = 0; age < lifetime; ++age) {
+                if (kind == 11) {
+                    auto& car = w.racers.at(variant);
+                    car.pos_x = 25000.25 + age;
+                    car.pos_y = -20.75 + age;
+                    car.pos_z = 25500.5 - age;
+                }
+                check(w.advance_particles(lisa));
+                std::cout << s.projection.width << ' ' << s.projection.height << ' '
+                          << obj.runtime_state << ' ' << p.age << ' ' << p.lifetime << ' ' << p.size;
+                for (auto v : obj.position) std::cout << ' ' << v;
+                for (auto v : obj.parameter) std::cout << ' ' << v;
+                if (kind == 11) {
+                    for (auto v : p.rotation) std::cout << ' ' << v;
+                } else {
+                    for (auto v : p.position) std::cout << ' ' << v;
+                    for (auto v : p.velocity) std::cout << ' ' << v;
+                }
+                for (int i = 0; i < length; ++i)
+                    std::cout << ' ' << int(s.particle_geometry.at(slot * 800 + i));
+                std::cout << '\n';
+            }
         }
         check(std::cin.eof());
         return;
@@ -1469,10 +1570,12 @@ int main(int argc, char** argv) {
         else if (mode == "--water") run(fs, index, 1, Output::water);
         else if (mode == "--tumble") run(fs, index, 1, Output::tumble);
         else if (mode == "--pursuit") run(fs, index, 1, Output::pursuit);
+        else if (mode == "--fragment-trails") run(fs, index, 1, Output::trails);
         else if (mode == "--fragments") run(fs, index, 1, Output::fragments);
         else if (mode == "--recovery") run(fs, index, 1, Output::recovery);
         else if (mode == "--contact") run(fs, index, 1, Output::contact);
         else if (mode == "--exhaust") run(fs, index, 1, Output::exhaust);
+        else if (mode == "--shapes") run(fs, index, 1, Output::shapes);
         else if (mode == "--dirt") run(fs, index, 1, Output::dirt);
         else if (mode == "--landing") run(fs, index, 1, Output::landing);
         else if (mode == "--smoke" || mode == "--smoke-scale") {
