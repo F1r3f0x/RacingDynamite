@@ -1,3 +1,4 @@
+#include <rd/core/gfx/hud_layout.h>
 #include "viewport.h"
 #include <algorithm>
 #include <cmath>
@@ -116,9 +117,9 @@ bool Engine::prepare_raster(bool refresh) {
     tables.height = heights[mode];
     if (w.replay.ghost.records.empty()) {
         // Race_InitScene publishes a layout for each mode, size and split flag.
-        constexpr int layouts[] = {1,0,0,0,0,0,0,0, 2,1,1,1,1,1,1,0, 2,1,1,1,1,1,1,0};
         const int size = w.results.page ? 0 : w.settings.screen_size;
-        const int layout = layouts[(mode * 4 + size) * 2 + bool(w.settings.game_splitscreen)];
+        const int layout = rd_select_hud_layout(mode, size, bool(w.settings.game_splitscreen));
+        if (layout < 0) return false;
         if (refresh && tables.layout == layout) return true;
         tables.layout = layout;
         constexpr const char* instruments[][3] = {
@@ -154,9 +155,9 @@ bool Engine::prepare_raster(bool refresh) {
             return true;
         };
         std::vector<u8> trophies, podium;
-        constexpr int sign_pitch[] = {56, 112, 256};
+        const int sign_pitch = rd_hud_layouts[layout].sign_pitch;
         constexpr const char* signs[] = {"S_SIGNS.PIC", "N_SIGNS.PIC", "H_SIGNS.PIC"};
-        if (!load(signs[layout], sign_pitch[layout], sign_pitch[layout], tables.signs) ||
+        if (!load(signs[layout], sign_pitch, sign_pitch, tables.signs) ||
             (layout == 2 && (!load("H_PAN1.PIC", 256, 256, tables.wide_panel) ||
                              !load("H_PAN2.PIC", 256, 320, tables.wide_gears))))
             return false;

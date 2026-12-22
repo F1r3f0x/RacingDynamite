@@ -274,6 +274,19 @@ The [board test](../port/tests/replay_boards.py) includes the border over
 the long localized bottom prompt. Attract-mode timing and the transition
 into a merged viewport still require separate comparison.
 
+### Race instruments
+
+The [HUD adapter](../port/hud_layout.py) reads the layout selector from
+race_scene_init.c, the three sprite and text tables from race.c and the
+coordinate records and clock branches from race.c and race_player_hud.c.
+[Readout replay](../port/tests/replay_hud_readouts.py) checks all 24 valid
+selector inputs, 540 table entries and 768 ordered clock, label and rank
+sequences against Windows. During countdown the total and first lap rows
+show dashes. Later rows still show available splits. The replay substitutes
+whole seconds for the Windows time formatter. The [dial replay](../port/tests/replay_dial.py)
+checks conversion separately. Layout verification covers normal settings.
+Asset allocation and the full HUD draw remain partial.
+
 ### Race results at native resolution
 
 The [finish HUD replay](../port/tests/replay_finish_hud.py) compares 70

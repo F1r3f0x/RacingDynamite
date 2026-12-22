@@ -1,3 +1,4 @@
+#include <rd/core/gfx/hud_layout.h>
 #include <rd/core/gfx/menu_records.h>
 #include <rd/core/gfx/menu_widgets.h>
 #include <rd/core/gfx/menu_script.h>
@@ -540,6 +541,35 @@ int main(int argc, char** argv) {
                 std::cout << ' ' << state.timers[i] << ' ' << state.x[i] << ' ' << state.y[i];
             std::cout << '\n';
         }
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--hud-readouts") {
+        for (int res = 0; res < 3; ++res)
+            for (int size = 0; size < 4; ++size)
+                for (int split = 0; split < 2; ++split)
+                    std::cout << rd_select_hud_layout(res, size, split) << ' ';
+        std::cout << '\n';
+        for (const auto& h : rd_hud_layouts) {
+            for (int i = 0; i < 144; ++i) std::cout << h.rectangles[i] << ' ';
+            for (int i = 0; i < 28; ++i) std::cout << h.coordinates[i] << ' ';
+            for (int i = 0; i < 8; ++i) std::cout << h.text[i] << ' ';
+            std::cout << '\n';
+        }
+        int layout, player, mode, racers, ordering;
+        double countdown;
+        RdHudTimes times{0, 2, 0, 1, 10., 20., {30., 40., 50.}};
+        while (std::cin >> layout >> player >> mode >> racers >> ordering >> times.laps >>
+               times.finished >> countdown) {
+            check(layout >= 0 && layout < 3);
+            RdHudReadout out[8];
+            const int count = rd_hud_readouts(out, &times, layout, player * 160, 0, 120, mode,
+                                               racers, ordering, 3, countdown);
+            for (int i = 0; i < count; ++i)
+                std::cout << out[i].handle << ' ' << out[i].x << ' ' << out[i].y << ' '
+                          << out[i].label << ' ';
+            std::cout << '\n';
+        }
+        check(std::cin.eof());
         return 0;
     }
     if (argc == 2 && std::string_view(argv[1]) == "--hud-motion") {
