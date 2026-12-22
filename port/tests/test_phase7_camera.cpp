@@ -1464,8 +1464,53 @@ int main(int argc, char** argv) {
         }
         return 0;
     }
+    if (argc == 2 && std::string_view(argv[1]) == "--widget-element") {
+        struct Case {
+            int mode;
+            u8 tables[6]{};
+            MenuWidgetVisual visual{};
+            RdWidgetDraw draw{};
+        } test;
+        auto& draw = test.draw;
+        auto& visual = test.visual;
+        const i32 fonts[] = {17, 11, 19};
+        draw.font_table = fonts + 1;
+        draw.context = &test;
+        draw.sprite = [](void* context, RdMenuSprite sprite) {
+            auto& c = *static_cast<Case*>(context);
+            std::cout << "S " << sprite.handle << ' ' << sprite.x << ' ' << sprite.y << ' '
+                      << sprite.transformed << ' ' << (c.draw.lookup - c.tables) << ' ';
+            if (c.mode == 5) {
+                c.visual.text = "B";
+                c.draw.scale_mode = !c.draw.scale_mode;
+                c.draw.lookup = c.tables + 3;
+                c.draw.game_lookup = c.tables + 4;
+            }
+            if (c.mode == 6) c.visual.text = nullptr;
+        };
+        draw.text = [](void* context, const char* text, i32 font, i32 x, i32 y) {
+            auto& c = *static_cast<Case*>(context);
+            std::cout << text << ' ' << font << ' ' << x << ' ' << y << ' '
+                      << (c.draw.lookup - c.tables) << ' ';
+            c.draw.lookup = c.tables + 5;
+        };
+        u32 handle;
+        while (std::cin >> test.mode >> draw.screen_width >> draw.screen_height >> draw.scale_mode
+                        >> draw.center_flag >> visual.x >> visual.y >> visual.text_x >> visual.text_y
+                        >> visual.font >> handle) {
+            draw.lookup = test.tables + 1;
+            draw.game_lookup = test.tables + 2;
+            visual.picture = test.mode >= 3 ? test.tables : nullptr;
+            visual.text = test.mode == 2 || test.mode >= 4 ? "A" : nullptr;
+            rd_widget_draw(&draw, test.mode ? &visual : nullptr, handle);
+            std::cout << (draw.lookup - test.tables) << '\n';
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--widgets") {
         RdWidgetPage input{};
+        const i32 fonts[] = {0, 1, 2, 3, 4, 5, 6, 7};
+        input.fonts = fonts;
         while (std::cin >> input.language >> input.page >> input.selected >> input.courses
                         >> input.championship >> input.editing >> input.width >> input.height
                         >> input.scale >> input.center) {

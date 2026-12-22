@@ -1,4 +1,5 @@
 """Compare menu panel measurements and text draws against the initialized Windows pages."""
+from itertools import product
 import struct
 import subprocess
 import sys
@@ -9,6 +10,60 @@ STATE, FONTS, MODE = 0x4c4fc8, 0x552fd0, 0x4c4e58
 # Last page of each language block, including the shared language selector.
 ROOTS = (0x481868, 0x4847e8, 0x487750, 0x48a6b8, 0x48d620, 0x490588)
 MEASURE, DRAW, ADD = 0x4564d0, 0x456660, 0x401140
+
+
+def elements(binary):
+    # Run both widget functions down to the renderer and font service boundaries.
+    cpu = machine(pefile.PE(data=load_target(ROOT)[1]))
+    visual, fonts, lookup, game = 0xa00000, 0xa01000, 0x63f2d8, 0x525e64
+    cpu.mem_write(fonts, words(17, 11, 19))
+    sprite = 0x456d20
+
+    def read(address):
+        return int.from_bytes(cpu.mem_read(address, 4), 'little')
+
+    def record(cpu, pc, size, user):
+        sp = cpu.reg_read(UC_X86_REG_ESP)
+        if pc == sprite:
+            handle, point, transform = struct.unpack('<3I', cpu.mem_read(sp + 4, 12))
+            calls.extend(('S', handle, *struct.unpack('<ii', cpu.mem_read(point, 8)), transform, read(lookup)))
+            if mode == 5:
+                cpu.mem_write(visual + 14, words(ord('B')))
+                cpu.mem_write(STATE + 0x138, words(not scale))
+                cpu.mem_write(lookup, words(3))
+                cpu.mem_write(game, words(4))
+            if mode == 6:
+                cpu.mem_write(visual + 14, words(0))
+        else:
+            string, font, x, y = struct.unpack('<4i', cpu.mem_read(sp + 4, 16))
+            calls.extend((chr(string), font, x, y, read(lookup)))
+            cpu.mem_write(lookup, words(5))
+
+    for pc in (sprite, DRAW):
+        cpu.mem_write(pc, b'\xc3')
+        cpu.hook_add(UC_HOOK_CODE, record, begin=pc, end=pc)
+    cases, expected = [], []
+    sizes = ((320, 200), (640, 480), (800, 600), (321, 201), (100000, 200000))
+    positions = ((320, -240, -32768, 32767), (-32768, 32767, 320, -240), (0, 0, -11, 13))
+    for mode, (w, h), scale, center, coords, font in product(
+            range(7), sizes, (0, 1), (0, 1, -1), positions, (-1, 0, 1)):
+        handle = (0, 0x456, 0xffffffff)[font + 1]
+        cases.append((mode, w, h, scale, center, *coords, font, handle))
+        calls = []
+        cpu.mem_write(STATE + 0x108, words(w, h))
+        cpu.mem_write(STATE + 0x130, words(fonts + 4, center, scale))
+        cpu.mem_write(lookup, words(1))
+        cpu.mem_write(game, words(2))
+        x, y, tx, ty = coords
+        string = ord('A') if mode == 2 or mode >= 4 else 0
+        cpu.mem_write(visual, struct.pack('<IhhhhhIhhh', mode >= 3, x, y, 10, 20, 0, string, tx, ty, font))
+        run(cpu, 0x411960, visual if mode else 0, handle)
+        expected.append(' '.join(map(str, (*calls, read(lookup)))))
+    data = ''.join(' '.join(map(str, case)) + '\n' for case in cases)
+    output = subprocess.check_output([binary, '--widget-element'], input=data, text=True)
+    for case, want, got in zip(cases, expected, output.splitlines(), strict=True):
+        assert want == got, (case, want, got)
+    print(f'Matched {len(cases)} Windows widget element and sprite dispatch cases.')
 
 
 def main():
@@ -111,6 +166,7 @@ def main():
                     result.append(f'{x} {y} {font} {panel_font} {secondary}\t'.encode() + text + b'\t' + panel_text)
                 expected.append(result)
     binary = sys.argv[1] if len(sys.argv) > 1 else ROOT / 'port/build-san/rd_camera_tests'
+    elements(binary)
     output = subprocess.check_output([binary, '--widgets'], input=('\n'.join(cases)+'\n').encode())
     actual = iter(output.split(b'\n'))
     for case, lines in zip(cases, expected):

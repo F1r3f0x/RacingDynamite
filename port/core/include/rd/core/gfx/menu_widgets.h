@@ -57,7 +57,26 @@ void rd_menu_actions(uint8_t keys[256], int page, int editing, const uint8_t bin
 int rd_menu_bind(uint8_t own[8], const uint8_t other[8], int value, uint8_t scan);
 int rd_menu_wake(double *timer, double *intro);
 
+typedef struct MenuWidgetVisual {
+    const void *picture;
+    int16_t x, y, width, height, options;
+    const char *text;
+    int16_t text_x, text_y, font;
+} MenuWidgetVisual;
+
+typedef struct RdWidgetDraw {
+    int32_t screen_width, screen_height, scale_mode, center_flag;
+    const int32_t *font_table;
+    const uint8_t *lookup, *game_lookup;
+    void *context;
+    void (*sprite)(void *, RdMenuSprite);
+    void (*text)(void *, const char *, int32_t, int32_t, int32_t);
+} RdWidgetDraw;
+void rd_widget_draw(RdWidgetDraw *draw, const MenuWidgetVisual *element, uint32_t handle);
+
 typedef struct RdWidgetPage {
+    const int32_t *fonts;
+    const uint8_t *lookup;
     int32_t language, page, selected, courses, championship;
     int32_t width, height, scale, center, time, editing;
     int32_t values[8];
@@ -67,6 +86,7 @@ typedef struct RdWidgetPage {
 
 typedef struct RdWidgetCaption {
     const char *text, *panel_text;
+    const uint8_t *lookup;
     int32_t x, y, font, panel_font, secondary;
 } RdWidgetCaption;
 

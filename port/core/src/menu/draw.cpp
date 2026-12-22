@@ -207,6 +207,7 @@ bool Engine::draw_menu(double delta) {
     struct Caption {
         int x, y, id;
         std::string text;
+        const u8* lookup = nullptr;
     };
     std::vector<Caption> captions;
     std::vector<gfx::MenuPanel> panels;
@@ -275,6 +276,8 @@ bool Engine::draw_menu(double delta) {
             if (!draw(-1, 70 + i * 19, 3, rd_menu_message(lang, first + i))) return false;
     } else {
         RdWidgetPage input{};
+        input.fonts = ctx_.fonts.system_fonts.data();
+        input.lookup = g.lookup.data();
         input.language = lang;
         input.page = page;
         input.selected = m.selected_item;
@@ -299,7 +302,7 @@ bool Engine::draw_menu(double delta) {
             const auto& line = widgets.captions[i];
             int width = ctx_.fonts.get_text_width(line.panel_text, ctx_.fonts.system_fonts[line.panel_font]);
             panels.push_back({line.x - 13, line.y / 19, width, line.y % 19 - 12, line.secondary});
-            captions.push_back({line.x, line.y, ctx_.fonts.system_fonts[line.font], line.text});
+            captions.push_back({line.x, line.y, line.font, line.text, line.lookup});
         }
         if (page <= 2 && !draw(-1, 70, 3, rd_menu_message(lang, 47 + page))) return false;
     }
@@ -323,10 +326,12 @@ bool Engine::draw_menu(double delta) {
         if (!gfx::draw_menu_panels(layer, 320, g.panel_tiles, panels) ||
             !renderer.configure(layer.data(), 320, 320, 200, 8) || !renderer.set_clip(0, 0, 320, 200))
             return false;
-        renderer.set_render_lookup(g.lookup.data());
-        for (const auto& line : captions)
+        for (const auto& line : captions) {
+            renderer.set_render_lookup(line.lookup ? line.lookup : g.lookup.data());
             if (ctx_.fonts.draw_text(ctx_.sprites, renderer, line.text, line.id, line.x, line.y) != 1)
                 return false;
+        }
+        renderer.set_render_lookup(g.lookup.data());
         if (!idle && page == 14) {
             const auto drivers = std::span(settings.driver_types).first(std::clamp(settings.num_racers, 0, 8));
             auto human = [](int type) { return type == 0 || type == 2; };

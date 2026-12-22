@@ -1768,6 +1768,23 @@ graphics and combines the resulting layer with the tested backdrop. This
 covers the visible record rows. It excludes the page headings, other FPU
 modes, malformed names and process-global rendering state.
 
+The [widget replay](../port/tests/replay_widgets.py) runs the original
+Menu_DrawWidgetElement through Menu_DrawSpriteAlt, stopping at the graphics
+and font dispatchers. It compares 1,890 element cases with the C adapter.
+Sprite comparisons cover the handle, signed 24.8 position and absent
+transform. Text comparisons cover the font table, text identity, position
+and active color lookup. The replay also checks the restored lookup and
+cases where the sprite callback clears the text or changes the text, scale
+mode and lookups. Inputs include null elements, empty visuals, centered
+and scaled coordinates, odd dimensions and wrapped products.
+
+The two drawing routines are verified for valid visual records and font
+references. Linux resolves the font and captures the lookup when queuing
+a caption. The localized text pages have no embedded pictures, so sprite
+cases use constructed visuals. Widget handle allocation and replacement
+in Menu_RefreshWidgetSprite and the complete page walk remain partial.
+These tests do not establish final display scaling or pause menu parity.
+
 The [widget adapter](../port/menu_widgets.py) uses the reconstructed C visual
 tables and widget walk for 16 text pages. The widgets replay compares 1,248
 cases across all six language tables with the Windows executable. It checks

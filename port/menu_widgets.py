@@ -6,7 +6,7 @@ import sys
 
 FUNCTIONS = ('Menu_TickStub', 'Menu_DrawPageWidgets', 'Menu_DrawWidgetElement', 'Menu_DrawPageBackground',
              'Menu_InitConfiguration', 'Menu_Tick', 'Menu_DrawPageFrame',
-             'Menu_DrawSprite', 'Menu_DrawSpriteTransformed', 'Menu_UpdateCheatCodes', 'Menu_ProcessPageKey')
+             'Menu_DrawSprite', 'Menu_DrawSpriteAlt', 'Menu_DrawSpriteTransformed', 'Menu_UpdateCheatCodes', 'Menu_ProcessPageKey')
 PAGES = {0: 'confirmation', 7: 'first_key', 8: 'second_key', 9: 'game_option',
          10: 'graphics_option', 11: 'sound_option', 12: 'first_player', 13: 'second_player',
          15: 'track', 18: 'race_mode', 20: 'multiplayer', 21: 'best_time', 22: 'settings', 23: 'main'}
@@ -46,6 +46,7 @@ def tables(text):
                 assert len(values) == 10
                 for field, value in updates.get((lang, group, pos), {}).items():
                     values['picture x y width height options text text_x text_y font'.split().index(field)] = value
+                assert values[0] == 'NULL', (key, pos)
                 yield '    {' + ', '.join(values) + '},'
             yield '};'
             editors = []
@@ -287,12 +288,6 @@ void rd_lobby_position(int count, int slot, int *x, int *y) {
     yield 'static ' + declaration('unsigned char g_menuKeyNameText[1732] =')
     yield 'static ' + declaration('unsigned char * volatile g_menuKeyNames[256] =')
     yield '''
-typedef struct MenuWidgetVisual {
-    const void *picture;
-    int16_t x, y, width, height, options;
-    const char *text;
-    int16_t text_x, text_y, font;
-} MenuWidgetVisual;
 typedef struct MenuTransitionEditor {
     const MenuWidgetVisual *visual;
     const char *text;
@@ -313,7 +308,13 @@ typedef struct { const WidgetRow *rows; int32_t count; } WidgetPage;
     # layer. All these page records have null picture pointers. Flags and
     # vehicle previews are handled separately by Menu_DrawPageFrame.
     element = body('void Menu_DrawWidgetElement(')
-    coords = element[element.index('        if (scale) {'):element.index('        if (!text) {')]
+    element = element.replace('volatile MenuPageRuntime *state = &g_menuPageRuntime;', 'volatile RdWidgetDraw *state = draw;')
+    element = element.replace('g_spriteRenderLookup', 'state->lookup').replace('g_pGameColorLookup', 'state->game_lookup')
+    element = element.replace('Menu_DrawSpriteAlt(sprite_handle, (int32_t)x, (int32_t)y);',
+                              'draw->sprite(draw->context, sprite_alt(sprite_handle, (int32_t)x, (int32_t)y));')
+    element = element.replace('Font_DrawText(', 'draw->text(draw->context, ')
+    yield '''void rd_widget_draw(RdWidgetDraw *draw, const MenuWidgetVisual *element, uint32_t sprite_handle) {
+''' + element + '\n}'
     background = text
     width = background[background.index('                    if (g_menuPageRuntime.saved_editor_mode'):].splitlines()[0]
     width = width.replace('g_menuPageRuntime.saved_editor_mode', 'input->editing').replace('g_menuEditorWidthText', '"WWW|"')
@@ -323,20 +324,18 @@ typedef struct {
     RdWidgetLayer *layer;
     const WidgetRow *row;
     int32_t value, secondary;
+    RdWidgetDraw draw;
 } Target;
 
-static void element(Target *target, const MenuWidgetVisual *visual) {
+static void caption_text(void *context, const char *string, int32_t font, int32_t x, int32_t y) {
+    Target *target = context;
     const RdWidgetPage *input = target->input;
-    const RdWidgetPage *state = input;
-    int text = 1, scale = input->scale;
-    uint32_t x, y, height, center;
-    if (!visual || !visual->text) return;
-''' + coords.replace('screen_width', 'width').replace('screen_height', 'height').replace('center_flag', 'center') + '''
     RdWidgetCaption *caption = &target->layer->captions[target->layer->count++];
-    caption->x = (int32_t)x;
-    caption->y = (int32_t)y;
-    caption->text = visual->text;
-    caption->font = visual->font;
+    caption->x = x;
+    caption->y = y;
+    caption->text = string;
+    caption->font = font;
+    caption->lookup = target->draw.lookup;
     const WidgetRow *row = target->row;
     int secondary = target->secondary;
     caption->secondary = secondary;
@@ -352,6 +351,10 @@ static void element(Target *target, const MenuWidgetVisual *visual) {
         caption->panel_text = primary->text;
         caption->panel_font = primary->font;
     }
+}
+
+static void element(Target *target, const MenuWidgetVisual *visual) {
+    rd_widget_draw(&target->draw, visual, 0);
 }
 '''
     walk = body('int32_t Menu_DrawPageWidgets(')
@@ -389,10 +392,13 @@ static void element(Target *target, const MenuWidgetVisual *visual) {
     walk = walk.replace('Menu_DrawWidgetElement((const void *)editor->visual, (GfxSpriteHandle *)handle);',
                         'element(&target, editor->visual);').replace('Menu_DrawWidgetElement(&label, 0);', 'element(&target, &label);')
     yield '''int rd_menu_widgets(const RdWidgetPage *input, RdWidgetLayer *output) {
-    if ((unsigned)input->language >= 6 || (unsigned)input->page >= 25) return 0;
+    if (!input->fonts || (unsigned)input->language >= 6 || (unsigned)input->page >= 25) return 0;
     const WidgetPage *page_data = &pages[input->language][input->page <= 2 ? 0 : input->page];
     if (!page_data->count) return 0;
-    Target target = {input, output, NULL, 0, 0};
+    Target target = {input, output, NULL, 0, 0,
+                     {input->width, input->height, input->scale, input->center,
+                      input->fonts, NULL, input->lookup, NULL, NULL, caption_text}};
+    target.draw.context = &target;
     memset(output, 0, sizeof(*output));
     output->rows = page_data->count;
     output->first_y = page_data->rows[0].visuals->y;
@@ -416,6 +422,10 @@ static RdMenuSprite request(uint32_t handle, const Point2D *pos, const GfxSprite
     code = code.replace('GfxSpriteHandle *handle', 'uint32_t handle')
     code = code.replace('void Menu_DrawSpriteTransformed(', 'RdMenuSprite rd_menu_transform(')
     code = code.replace('void Menu_DrawSprite(', 'RdMenuSprite rd_menu_sprite(')
+    start = source.index('void Menu_DrawSpriteAlt(GfxSpriteHandle *handle, int32_t x, int32_t y) {')
+    alt = source[start:source.index('\n}', start) + 2]
+    code += '\n' + alt.replace('void Menu_DrawSpriteAlt(GfxSpriteHandle *handle',
+                               'static RdMenuSprite sprite_alt(uint32_t handle')
     yield code.replace('Gfx_DrawDispatch(', 'return request(')
 
     yield '''RdMenuSprite rd_menu_preview_sprite(uint32_t handle, int track, int32_t timer) {
