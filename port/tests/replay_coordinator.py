@@ -20,7 +20,7 @@ def motion(oracle):
               0x68, 0x70, 0x78, 0x80, 0x90, 0xa0, 0xf8, 0x100, 0x118, 0x640, 0x648)
 
     def seed(uc, *_):
-        uc.reg_write(UC_X86_REG_FPCW, 0x27f)
+        uc.reg_write(UC_X86_REG_FPCW, 0x37f)
         uc.mem_write(PLAYERS+slot*PLAYER_STRIDE+4, struct.pack('<i', kind))
         for offset, value in zip((0x28, 0x68, 0x70, 0x98, 0xac), camera, strict=True):
             uc.mem_write(CAMERAS+slot*CAM_STRIDE+offset, struct.pack('<d', value))
@@ -55,6 +55,8 @@ def motion(oracle):
     lines = subprocess.check_output([ROOT/'port/build-san/rd_dynamics_tests', '--motion'], input=data, text=True)
     for case, ref, line in zip(cases, expected, lines.splitlines(), strict=True):
         for offset, a, b in zip((*fields, 0x2f8), ref, map(float, line.split()), strict=True):
+            if offset in (0x18, 0x28):
+                assert a == b, (case, hex(offset), a, b)
             assert math.isclose(a, b, rel_tol=0, abs_tol=1e-10), (case, hex(offset), a, b)
     print(f'Matched {len(cases)} Windows motion, slip and midpoint updates.')
 

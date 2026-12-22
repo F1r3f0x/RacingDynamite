@@ -1590,6 +1590,25 @@ four inputs.
 [Caribbean AI baseline](../build/live-session/opening-course-CARIB-ai-baseline/comparison.json)
 [Japan AI baseline](../build/live-session/opening-course-JAPAN-ai/comparison.json)
 
+The native motion adapter now keeps the world-coordinate multiplication
+in extended precision through the subtraction of the previous position.
+Windows stores a small displacement even when the rounded position is
+unchanged. This displacement feeds the AI heading and can change the
+steering and turbo inputs before green. The coordinator replay checks
+the exact displacements in 972 Windows cases at x87 control word
+`0x037f`, including stationary inputs.
+
+Caribbean now matches all 262 indexed frames and projected vertex
+arrays, and all 79 sampled AI decisions. Brazil matches the recorded
+racer trajectories to the trace tolerance and all 78 sampled AI
+decisions. Its indexed pixels and projected vertices each match in
+251 of 260 frames. Japan matches through the first 222 frames and 77 of
+78 sampled AI decisions. Its first position difference is in the player
+car at 0.672 seconds after green.
+[Caribbean motion replay](../build/live-session/opening-course-CARIB-motion-final/comparison.json)
+[Brazil motion replay](../build/live-session/opening-course-BRAZIL-motion-final/comparison.json)
+[Japan motion replay](../build/live-session/opening-course-JAPAN-motion-final/comparison.json)
+
 ## Surface, sprite and resource paths
 
 Menu and loading frames pass through the first type-1 buffer before

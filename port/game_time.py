@@ -101,6 +101,10 @@ def motion(source):
     mapping['racer'].update({0x5ac: 'front', 0x5b0: 'rear'})
     pattern = r'\*\((?:int32_t|double) \*\)\((racer|cam|player) \+ (\w+)\)'
     publish = re.sub(pattern, lambda m: mapping[m[1]][int(m[2], 0)], publish)
+    # The live x87 path subtracts from the scaled position before storing
+    # it as binary64. AI heading uses even this residual on the grid.
+    for axis in ('x', 'z'):
+        publish = publish.replace(f'{axis} * g_coordinatorPositionScale', f'(long double){axis} * g_coordinatorPositionScale')
     midpoint = source.with_name('race_midpoint.c').read_text()
     body = midpoint[midpoint.index('    double value;'):]
     body = body.replace('    racer = g_pGameRacerStates + offset;\n', '')
