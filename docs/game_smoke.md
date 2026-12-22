@@ -74,7 +74,8 @@ Add `--pixels` to a fresh `--capture` to sample the original indexed
 framebuffer immediately after the viewport returns at `0x4179d0`. Keep
 `windows.pixels` alongside `frames.ndjson`. A replay of that reference
 also saves `native.pixels` and reports exact frames, the first differing
-frame and the largest pixel difference in `comparison.json`.
+frame and the largest pixel difference in `comparison.json`. Use
+`--require-pixels` when any differing indexed byte should fail the replay.
 
 Add `--vertices` alongside `--capture --pixels` to compare projected
 scene coordinates on the same updates. The Windows tracer reads the

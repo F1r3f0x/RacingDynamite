@@ -453,7 +453,8 @@ int rd_emit_scene(const RdSceneView *view, uint32_t header, int16_t material,
         memcpy(packet, output, sizeof(storage));
 """
         if sprite:
-            result += ''.join('    ' + line + '\n' for line in text.splitlines()
+            result += ''.join('    ' + line.replace('    double ', '    long double ', 1) + '\n'
+                              for line in text.splitlines()
                               if 'static const volatile' in line or line.startswith('    double '))
             result += """        uint32_t depth_z, u0, u1, v0, v1, sum, sign, half, x, y;
         uint32_t width_input, height_input, width_value, height_value;
@@ -485,6 +486,10 @@ int rd_emit_scene(const RdSceneView *view, uint32_t header, int16_t material,
         body = body.replace('(uint32_t)(uintptr_t)g_lisaActiveShadeTable', 'view->active_shade')
         body = body.replace('(uint32_t)(uintptr_t)g_pLisaShadeTable', 'view->shade')
         body = body.replace('projection_y', 'view->projection_y').replace('(int64_t)', '(long long)')
+        if sprite:
+            # The live x87 keeps the billboard extents and depth product
+            # through conversion. Rounding up can change the sort bucket.
+            body = body.replace('(double)billboardSize', '(long double)billboardSize')
         for offset in (20, 52):
             body = body.replace(f'(int32_t *)((uint8_t *)packet + {offset}u)', f'{offset}u')
         body = body.replace('(void *)(uintptr_t)shade', 'shade').replace('(uint8_t *)(uintptr_t)texture', 'texture')

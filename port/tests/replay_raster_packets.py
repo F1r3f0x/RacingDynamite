@@ -202,7 +202,6 @@ def opaque():
 
 def scene():
     vm = machine(pefile.PE(data=load_target(ROOT)[1]))
-    vm.reg_write(UC_X86_REG_FPCW, 0x27f)
     vertices, polygon, obj, cursor, packet, buckets = (0x960000, 0x961000, 0x962000, 0x963000, 0x964000, 0x966000)
     camera, mips = 0x970000, 0x971020
     for address, value in ((0x50dd8c, vertices), (0x50dd28, obj), (0x63b5e8, buckets), (0x63b5f0, SHADE),
@@ -219,6 +218,7 @@ def scene():
         assert read(0x49c8e0 + 4*op) == entry
         sprite = op in (7, 8)
         blend = op in (18, 19, 22, 23)
+        vm.reg_write(UC_X86_REG_FPCW, 0x37f if sprite else 0x27f)
         sizes = set()
         for material in (-1, 99, 100, 199, 200, 210, 299, 300, 302, 303):
             for i in range(160):
@@ -233,6 +233,9 @@ def scene():
                     xyz = [x, 1000, z, x, 4000, z, x+512, 1000, z]
                 elif i < 48:
                     xyz[::3] = [rng.randrange(-2**31, 2**31) for _ in range(3)]
+                if sprite and 48 <= i < 56:
+                    # Adjacent depths around live particle bucket boundaries.
+                    xyz[2] = (3120, 3159, 3160, 3161, 3199, 3200, 3201, 8000)[i-48]
                 header = (rng.getrandbits(24) << 8) | op
                 perspective = (i // 2) % 2
                 if blend and 48 <= i < 144:

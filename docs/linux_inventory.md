@@ -1141,9 +1141,11 @@ retains its lower bound of zero.
 
 The scene adapter also compiles the two indexed triangle emitters, shadow
 emitter, two billboard emitters and four calls into the shared depth blend
-routine. The packet replay checks 14,400 polygons against Windows at the
-game's 53-bit precision. It checks culling, depth buckets, packet strides,
-texture offsets, shade and transparency selection, UVs, interpolated depths
+routine. The packet replay checks 14,400 polygons against Windows. It
+uses the live extended precision for billboard calculations and 53-bit
+precision for the other emitters in this fixture. It checks culling, depth
+buckets, packet strides, texture offsets, shade and transparency selection,
+UVs, interpolated depths
 and untouched words. Tests cover both winding directions, material ranges,
 the perspective override in header 0x004D, and depths on either side of
 480 and 720. The shadow material bias is 76 buckets. The indexed and
@@ -1475,6 +1477,16 @@ arrays match the Linux arrays exactly, including the 12 frames with
 different indexed pixels during the opening reveal. The divergence occurs
 after geometry projection.
 [Projected vertex comparison](../build/live-session/opening-projected-vertices/comparison.json)
+
+The sprite emitters now keep extended precision through the extent and
+depth conversions. At projected depth 3,160, Windows truncates
+`depth * 2.8` to 8,847 before the four-bit shift. Binary64 rounded it to
+8,848, moving the sprite from depth bucket 552 to 553. This changed the
+drawing order of overlapping particles. With the corrected conversion,
+all 261 indexed frames match byte for byte in the default 320×200 Canada
+Championship replay. All 261 projected vertex arrays still match.
+[Exact opening replay](../build/live-session/opening-frame-parity-final/comparison.json)
+[Raster packet checks](../build/live-session/opening-billboard-depth/raster-packets-extended.log)
 
 ## Surface, sprite and resource paths
 
