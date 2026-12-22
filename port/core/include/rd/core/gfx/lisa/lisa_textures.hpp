@@ -37,12 +37,8 @@ class LisaTextures {
 
   private:
     bool mip_batches_ = false;
-    using Color = std::array<i32, 3>;
-    std::array<Color, 256> colors_{};
+    std::array<u8, 768> palette_{};
     std::vector<u8> lookup_;
-    u8 quantize(Color sum, Color& error) const;
-    void filter_tile(const u8* src, u8* dst, i32 w, i32 h, i32 distance) const;
-    void generate_texture_span_table(LisaTextureSheet& sheet, i32 height) const;
 };
 
 } // namespace rd::gfx

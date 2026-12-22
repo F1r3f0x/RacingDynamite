@@ -721,6 +721,44 @@ int main(int argc, char** argv) {
         }
         return 0;
     }
+    if (argc == 3 && std::string_view(argv[1]) == "--cache") {
+        headless::PosixCaseInsensitiveVfs cache(argv[2]);
+        std::array<u8, 768> palette{};
+        CHECK(std::cin.read(reinterpret_cast<char*>(palette.data()), palette.size()));
+        LisaTextures textures;
+        textures.load_or_create_shading_table(palette, &cache);
+        const auto bytes = textures.rgb_lookup();
+        std::cout.write(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--mips") {
+        std::array<u8, 768> palette{};
+        std::array<u32, 5> args{};
+        auto emit = [](std::span<const u8> bytes) {
+            std::cout.write(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+        };
+        while (std::cin.read(reinterpret_cast<char*>(args.data()), sizeof(args))) {
+            const auto [size, levels, width, height, expand] = args;
+            std::vector<u8> pixels(size);
+            CHECK(std::cin.read(reinterpret_cast<char*>(palette.data()), palette.size()));
+            CHECK(std::cin.read(reinterpret_cast<char*>(pixels.data()), pixels.size()));
+            LisaTextures textures;
+            textures.load_or_create_shading_table(palette);
+            CHECK(textures.generate_mipmaps(0, pixels, levels, width, height, expand));
+            emit(textures.rgb_lookup());
+            const auto& sheet = textures.sheets[0];
+            std::cout.put(textures.mip_batches());
+            for (u32 i = 0; i < 5; ++i) emit(sheet.mip_level(i));
+            for (u32 i = 0; i < 16; ++i) {
+                const auto plane = sheet.expanded_plane(i);
+                if (i % 4 && !plane.empty()) CHECK(plane.data() == sheet.expanded_plane(i - i % 4).data());
+                if (i % 4 == 0) emit(plane);
+                else if (!sheet.expanded()) CHECK(plane.empty());
+            }
+        }
+        CHECK(std::cin.eof() && !std::cin.gcount());
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--rgb-cubes") {
         std::array<u8, 768> palette{};
         while (std::cin.read(reinterpret_cast<char*>(palette.data()), palette.size())) {

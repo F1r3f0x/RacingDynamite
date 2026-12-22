@@ -154,6 +154,10 @@ add_custom_command(OUTPUT pos_frames.c
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/pos_frames.py"
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/pos_animation.c" "${CMAKE_CURRENT_BINARY_DIR}/pos_frames.c"
     DEPENDS pos_frames.py ../decomp/src/pos_animation.c VERBATIM)
+add_custom_command(OUTPUT lisa_mips.c
+    COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/lisa_mips.py"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/lisa3d.c" "${CMAKE_CURRENT_BINARY_DIR}/lisa_mips.c"
+    DEPENDS lisa_mips.py ../decomp/src/lisa3d.c VERBATIM)
 add_custom_command(OUTPUT spatial_query.c
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/spatial_query.py"
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/menu.c" "${CMAKE_CURRENT_BINARY_DIR}/spatial_query.c"
@@ -258,6 +262,7 @@ add_library(rd_core STATIC
     menu_transition.c
     hud_motion.c
     pos_frames.c
+    lisa_mips.c
     spatial_query.c
     race_settings.c
     standings.c

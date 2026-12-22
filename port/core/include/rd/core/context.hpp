@@ -704,7 +704,8 @@ struct RaceWorldState {
     RaceScene scene;
     bool draw_driver_names(gfx::LisaSystem& lisa, gfx::FontSystem& fonts, const gfx::SpriteAtlas& sprites,
                            std::span<const u8> lookup) const;
-    bool setup_scene(hal::IFileSystem& fs, gfx::LisaSystem& lisa, hal::Palette256& palette);
+    bool setup_scene(hal::IFileSystem& fs, gfx::LisaSystem& lisa, hal::Palette256& palette,
+                     hal::IFileSystem* texture_cache = nullptr);
     bool setup_vehicles(hal::IFileSystem& fs);
     std::array<VehicleModel, 11> models{};
     formats::BtzSettings settings{};
@@ -728,6 +729,7 @@ struct PlatformServices {
     hal::IInputSource* input = nullptr;
     hal::IClock* clock = nullptr;
     hal::INetworkTransport* network = nullptr;
+    hal::IFileSystem* texture_cache = nullptr;
 };
 
 struct MenuIntro {

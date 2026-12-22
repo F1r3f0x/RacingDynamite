@@ -96,6 +96,8 @@ int run(int argc, char** argv) {
             std::cerr << "Screenshot failed: " << error.what() << '\n';
         }
     };
+    rd::headless::PosixCaseInsensitiveVfs texture_cache(profile_path);
+    if (!profile_path.empty()) ctx.services.texture_cache = &texture_cache;
     rd::sdl::Profile profile(profile_path);
     profile.load(engine);
     engine.on_menu_settings_applied = [&] { profile.store(engine); };

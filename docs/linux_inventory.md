@@ -751,7 +751,28 @@ Windows loop with a cache miss and compares the Linux output from
 [LisaTextures](../port/core/src/gfx/lisa/lisa_textures.cpp). It checks all
 262,144 colors on each of seven retail tracks and a synthetic palette with
 ties, totaling 2,097,152 indices. Cache names agree after removing the
-Windows current-directory prefix. Cache I/O remains a separate review.
+Windows current-directory prefix. The replay also compares Windows reads
+of 262,143, 262,144 and 262,145 bytes with real Linux cache files. A short
+read regenerates the table. A full read leaves any trailing bytes alone.
+SDL stores these tables under the active profile's levels directory. Runs
+without a profile generate them in memory.
+
+The [mipmap adapter](../port/lisa_mips.py) uses the C checksum, palette packing,
+tile traversal, both filters and expanded strip interpolation. Linux owns
+the output buffers and resolves repeated page references on lookup. The
+[texture replay](../port/tests/replay_mips.py) runs Lisa_GenerateMipmaps in
+the Windows image and compares all five mip slots, sixteen expansion slots
+and the scene reset flag. It uses all seven track banks at the race setting
+of three levels and separate cases for zero, one, two, four and five levels.
+These cover one-pixel tiles, incomplete tile rows and columns, and expansion
+through a full 256 by 256 page. The Windows allocation bookkeeping and
+private progress delay are outside this comparison.
+
+Race_LoadTexturePages rounds each file up to a zero-filled 64 KiB page.
+Linux now retains these bytes before filtering. The [scene tests](../port/tests/test_phase7_scene.cpp)
+check the page boundaries on all nine slots and the zero tails on the car
+and dark smoke sheets. The loader remains partial pending a separate review
+of its file operations and failure handling.
 
 Linux reuses [Color_FindNearestColor](../decomp/src/color.c) with the C
 squares table initialized. The caller supplies multiples of four from 0

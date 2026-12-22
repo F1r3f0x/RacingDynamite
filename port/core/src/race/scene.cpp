@@ -338,7 +338,8 @@ bool RaceWorldState::draw_driver_names(gfx::LisaSystem& lisa, gfx::FontSystem& f
     return ok && lisa.textures.generate_mipmaps(8, sheet, 0);
 }
 
-bool RaceWorldState::setup_scene(hal::IFileSystem& fs, gfx::LisaSystem& lisa, hal::Palette256& palette) {
+bool RaceWorldState::setup_scene(hal::IFileSystem& fs, gfx::LisaSystem& lisa, hal::Palette256& palette,
+                                 hal::IFileSystem* texture_cache) {
     Builder b;
     b.grid.init_engine_memory();
     b.grid.camera.zoom = settings.difficulty_tier < 3 ? 1 : -1;
@@ -351,15 +352,16 @@ bool RaceWorldState::setup_scene(hal::IFileSystem& fs, gfx::LisaSystem& lisa, ha
     if (!fs.read_file(load_error, bytes) || !formats::load_col_palette(bytes, colors)) return false;
     auto& textures = b.grid.textures;
     if (settings.mipmapping_enabled)
-        textures.load_or_create_shading_table(gfx::LisaPalette(bytes.data() + 8, 768));
+        textures.load_or_create_shading_table(gfx::LisaPalette(bytes.data() + 8, 768), texture_cache);
     const std::string files[] = {base + ".TEX",       "CARS/CARS.TEX",      "GENERAL/DIVSPR.TEX",
                                  "GENERAL/LIGHT.TEX", "GENERAL/SMOKE.TEX",  "GENERAL/DARKSMOK.TEX",
                                  "GENERAL/BOOM.TEX",  "GENERAL/EXSMOKE.TEX"};
     for (u32 i = 0; i < 8; ++i) {
         load_error = files[i];
-        if (!fs.read_file(load_error, bytes) ||
-            !textures.generate_mipmaps(i, bytes, i == 0 && settings.mipmapping_enabled ? 3 : 0))
-            return false;
+        if (!fs.read_file(load_error, bytes) || bytes.empty()) return false;
+        // Race_LoadTexturePages reads into zeroed, whole 256x256 pages.
+        bytes.resize((bytes.size() + 65535) & ~std::size_t(65535));
+        if (!textures.generate_mipmaps(i, bytes, i == 0 && settings.mipmapping_enabled ? 3 : 0)) return false;
     }
     bytes.assign(65536, 0);
     load_error = "race scene objects";

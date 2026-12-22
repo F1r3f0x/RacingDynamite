@@ -102,7 +102,7 @@ bool Engine::load_race_stage2() {
     if (ctx_.services.audio && w.replay.ghost.records.empty() && !w.load_sounds(*fs, ctx_.mixer))
         return false;
     draw_loading(w, 60);
-    if (!w.setup_scene(*fs, ctx_.lisa, ctx_.primary_surface.palette)) return false;
+    if (!w.setup_scene(*fs, ctx_.lisa, ctx_.primary_surface.palette, ctx_.services.texture_cache)) return false;
     const auto mode = w.settings.multiplayer_mode;
     if ((mode == 3 || mode == 4) &&
         !w.draw_driver_names(ctx_.lisa, ctx_.fonts, ctx_.sprites, ctx_.menu_graphics.lookup)) {

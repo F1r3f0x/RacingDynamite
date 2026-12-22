@@ -57,12 +57,12 @@ def machine(pe):
     return cpu
 
 
-def init_scene(precision=0x027f):
+def init_scene(precision=0x027f, *, heap_size=0x300000):
     cpu = machine(pefile.PE(data=load_target(ROOT)[1]))
     # Keep the scene in a separate Windows image so the menu font
     # allocator and its scratch regions cannot overlap the Lisa heap.
     cpu.reg_write(UC_X86_REG_FPCW, precision)
-    cpu.mem_map(0x1500000, 0x400000)
+    cpu.mem_map(0x1500000, 0x100000 + heap_size)
     heap = 0x1600000
 
     def allocate(cpu, pc, size, data):
@@ -70,7 +70,7 @@ def init_scene(precision=0x027f):
         count, stride = struct.unpack('<II', cpu.mem_read(cpu.reg_read(UC_X86_REG_ESP)+4, 8))
         cpu.reg_write(UC_X86_REG_EAX, heap)
         heap += (count*stride+15) & ~15
-        assert heap < 0x1900000
+        assert heap < 0x1600000 + heap_size
 
     cpu.mem_write(0x4692c0, b'\xc3')
     cpu.hook_add(UC_HOOK_CODE, allocate, begin=0x4692c0, end=0x4692c0)

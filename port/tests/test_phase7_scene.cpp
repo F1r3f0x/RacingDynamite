@@ -597,6 +597,14 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
     check(lisa.textures.sheets.size() >= 9);
     for (int slot = 0; slot < 9; ++slot) {
         auto& sheet = lisa.textures.sheets[slot];
+        check(sheet.mip_level(0).size() % 65536 == 0);
+        check(sheet.mip_level(2).size() == sheet.mip_level(0).size());
+        if (slot == 1 || slot == 5) {
+            const auto raw = slot == 1 ? 393280u : 32768u;
+            const auto page = sheet.mip_level(0);
+            check(page.size() == ((raw + 65535u) & ~65535u));
+            check(std::all_of(page.begin() + raw, page.end(), [](u8 value) { return value == 0; }));
+        }
         check(!sheet.mip_level(0).empty() && sheet.has_mipmaps() == (slot == 0 && detail));
     }
     auto& s = w.scene;
