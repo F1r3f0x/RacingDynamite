@@ -12,6 +12,24 @@ Test names resolve to `port/tests/replay_NAME.py`. Names ending in `.cpp`
 are native test files in `port/tests/`. A related test exercises the
 subsystem and may cover only a subset of each routine.
 
+## Finish camera and leader selection
+
+The [viewport adapter](../port/viewport_c.py) now uses the C orbit, zoom
+and flyby calculations. The second split view uses pose zero during a fixed
+flyby. The [finish replay](../port/tests/replay_flyby.py) compares 42 poses
+and 1,504 updates through the Linux finish-camera selection path.
+
+The [leader adapter](../port/results_c.py) uses Race_UpdateLeader from race.c.
+Verification covers stable rosters up to eight racers with an explicit prior
+word. The replay compares the returned rank, leader index and debounce timer
+for 284 updates across 196 cases including ties, signed wrap, disqualified
+racers, pursuit mode and repeated switches. The original reads an incoming
+stack word when no rank qualifies. Linux passes zero in live races. The
+viewport resets the leader and camera angle on that path, but the unused
+timer may differ for other incoming words. Tests exercise several prior words
+directly. Changing the roster during a call, aliasing global storage and
+invalid Windows pointers are outside this comparison.
+
 ## First review of all 803 functions
 
 The initial review found 583 partial correspondences, 211 missing equivalents
@@ -841,7 +859,7 @@ below separate from whole-function credit.
 | 7 | Moving sound sources | Partial | race/sound.cpp | scenery_sound compares 2,240 volume results against Windows and checks 208 live loops across 14 course setups. The original updates volume only. Compare final mixed audio through an entire race. |
 | 7 | Crash damage and impact effects | Partial | race/collisions.cpp, race/recovery.cpp | pairs, fragments, recovery and water cover contact and recovery. pair_effects compares heavy impact debris and collision voice volumes, including the strict 15-unit threshold. contact_effects checks 960 landing and wall cases and 792 sound requests. strikes checks bolt contacts. Compare live contact timing. |
 | 7 | Race messages | Partial | race/hud.cpp | notifications compares 453 insertion results and text draws over 246 Windows frames. Compare actual glyph pixels, overlapping messages and network events in live races. |
-| 7 | Alternate views and telemetry | Partial | race/camera.cpp | views and flyby cover view selection and leaders. Establish when Windows calls the separate mirror and intro-camera routines. Debug coordinate and telemetry overlays are absent. |
+| 7 | Alternate views and telemetry | Partial | race/camera.cpp | views and flyby cover view selection and leaders. The [intro camera](ports/transition-wave.md#intro-camera) has no established game caller. Mirror reachability remains open. Debug coordinate and telemetry overlays are absent. |
 | 7 | Time trial recording | Partial | race/replay.cpp | Capture verified. A 134-sample live run survives a complete GST round trip. Compare a finished run, automatic save and next opponent with Windows. |
 | 7 | Network play | Partial | backends/headless/tcp_transport.cpp | Compare sustained cross-machine driving and disconnect handling |
 | 8 | Launch without music and recover playback | Partial | port/apps/racing_dynamite/main.cpp | sdl_media checks native startup without a TOC, insertion, track 7 playback state, removal, recovery, close and relaunch. Compare physical device output and poll timing. |

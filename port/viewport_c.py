@@ -7,6 +7,32 @@ def generate(source):
     text = source.read_text()
     constants = '\n'.join('static ' + line for line in text.splitlines()
                           if line.startswith(('const double g_viewportBlink', 'const double g_viewportFinishThreshold')))
+    # Bind both views to the same pose calculation. Lisa stores vertical
+    # coordinates in the second slot. The original locals call that axis z.
+    camera_constants = '\n'.join('static ' + line for line in text.splitlines()
+        if line.startswith(('const double g_viewportWave', 'const double g_viewportOrbit',
+                            'const double g_viewportNegative', 'const double g_viewportQuarter',
+                            'const double g_viewportAngle', 'const double g_viewportFull',
+                            'const double g_viewportFlyby', 'const float g_viewportFlyby')))
+    start = text.index('        prim_x = cos(heading)')
+    orbit = text[start:text.index('\n    }', start)]
+    for offset, name in [('0x00', 'x'), ('0x08', 'y'), ('0x10', 'z')]:
+        orbit = orbit.replace(f'*(double *)(racer0 + {offset})', name)
+    start = text.index('                int32_t idx = (g_CurrentTrackIndex * 3')
+    flyby = text[start:text.index('                if (split_active)', start)]
+    # Keep the degree product in floating point registers as on x87.
+    flyby = flyby.replace('g_TrackFlybyCameras', 'rd_flyby').replace('* g_viewportFlybyDegrees', '* (double)g_viewportFlybyDegrees')
+    start = text.index('        volatile float phase =')
+    zoom = text[start:text.index('\n    }', start)]
+    zoom = zoom.replace('*(volatile float *)&g_viewportWavePhase', '*value')
+    zoom = zoom.replace('*(double *)((uint8_t *)g_lisaCamera + 0x30) =', 'return')
+    store = """
+    position[0] = prim_x;
+    position[1] = prim_z;
+    position[2] = prim_y;
+    rotation[0] = prim_pitch;
+    rotation[1] = prim_yaw;
+    rotation[2] = 0;"""
     # The second driver exists only in split-screen races. The debug camera
     # flag is independent of the normal pause confirmation dialog.
     start = text.index('        int32_t all_done = 0;')
@@ -39,6 +65,27 @@ def generate(source):
     # Do not form a pointer past one-past-the-end after the last store.
     divider = divider.replace('dst += g_gameWidth;', 'if (y + 1 < h) dst += g_gameWidth;')
     return f'''#include "viewport.h"
+#include <math.h>
+#include <rd/core/race/voices.h>
+{camera_constants}
+
+double rd_viewport_zoom(float *value) {{
+{zoom}
+}}
+
+void rd_viewport_orbit(double position[3], double rotation[3], double x, double y, double z, double heading) {{
+    double prim_x, prim_y, prim_z, prim_pitch, prim_yaw;
+{orbit}
+{store}
+}}
+
+void rd_viewport_flyby(double position[3], double rotation[3], int g_CurrentTrackIndex,
+                       int g_CinematicCameraAngleState, double g_raceOrderingElapsedTime) {{
+    double prim_x, prim_y, prim_z, prim_pitch, prim_yaw;
+{flyby}
+{store}
+}}
+
 static const {colors}
 {constants}
 

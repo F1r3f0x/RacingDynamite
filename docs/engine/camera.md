@@ -7,7 +7,8 @@ The Windows camera pipeline runs across [`decomp/src/race.c`](../../decomp/src/r
 * **`Race_UpdateVehicleCamera` (VA `0x00442D70`):** Updates per-vehicle camera state and view flags (`+0xD4` mode in `g_pVehicleCameraStates`; see [race-camera-state.md](../ports/race-camera-state.md)).
 * **`Race_UpdateCameraSmoothing` (VA `0x00444C20`):** Filters racer `+0xB0` using per-model parameters and updates smoothed steering output at `+0xAC` in `g_pVehicleCameraStates`. (Contains an explicit VC4.2 `/O2` parenthesization pin noted in [symbol_renames.md](../symbol_renames.md#vc42-o2-ordering-pins).)
 * **`Race_UpdateCameraTracking` (RVA `0x23F00`):** Advances tracked camera X/Z when the racer's `+0x4848` `tracking_gate` is zero, using the stored approximation of `1/72` ([race-dynamics-leaves.md](../ports/race-dynamics-leaves.md)).
-* **`Race_UpdateIntroCamera` (VA `0x0043D410`):** Drives pre-race and post-race cinematic flybys from `g_TrackFlybyCameras[7][3][5]` (VA `0x00498538`, five `float` values: `pos_x, pos_y, pos_z, pitch, yaw`).
+* **`Race_RenderViewportFrame`** selects the finish camera from `g_TrackFlybyCameras[7][3][5]` (VA `0x00498538`, five floats per pose for position, pitch and yaw). Angle 3 follows the leader until the viewport falls back to angle 0.
+* **`Race_UpdateIntroCamera` (VA `0x0043D410`)** smooths two position components using cosine and copies the heading. [The Windows call review](../ports/transition-wave.md#intro-camera) found no direct call, jump or relocated pointer to this routine.
 * **`Lisa_UpdateCameraOrientation` (`lisa3d.c`):** Publishes rotation/projection parameters into the 168-byte `LisaCamera` struct (`g_lisaCamera`, VA `0x0063C5F0`).
 
 ---

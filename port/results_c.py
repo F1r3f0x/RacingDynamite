@@ -29,6 +29,15 @@ def board_tables(ui, text):
 
 def generate(race, ui):
     source = race.read_text()
+    # Supply the caller's prior stack word explicitly. No uninitialized
+    # storage or 32-bit pointers cross the native boundary.
+    start = source.index('int32_t Race_UpdateLeader(void)')
+    leader = source[source.index('    int32_t mode, rank,', start):source.index('\n}', start)]
+    leader = leader.replace('*count', 'count')
+    leader = leader.replace('        racer = g_pGameRacerStates;\n', '')
+    leader = leader.replace('            racer += 0x484c;\n', '')
+    for offset, field in [('0x528', 'finished'), ('0x39c', 'rank')]:
+        leader = leader.replace(f'*(const volatile int32_t *)(racer + {offset})', f'racers[index].{field}')
     start = source.index('            g_resetTurbo += 10;')
     step = source[start:source.index('\n        }\n    }', start)]
     # The caller already checked that both local drivers have finished.
@@ -68,6 +77,11 @@ def generate(race, ui):
 #include <rd/core/championship.h>
 #include "shade_c.h"
 {tables}
+
+int32_t rd_update_leader(const RdLeaderEntry *racers, int32_t count, int32_t g_gameMode,
+                         int32_t prior, int32_t *leader, int32_t *timer) {{
+{leader}
+}}
 
 unsigned rd_ghost_rows(int g_ghostBestTime, double g_raceTime) {{
     const int g_raceOrderingModeFlag = 1;

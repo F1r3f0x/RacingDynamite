@@ -1,9 +1,8 @@
-#include <rd/core/race/voices.h>
+#include <rd/core/results_c.h>
 #include <rd/core/gfx/hud_layout.h>
 #include "viewport.h"
 #include "chase_camera.h"
 #include <algorithm>
-#include <cmath>
 #include <rd/core/engine.hpp>
 #include <rd/core/formats/images.hpp>
 
@@ -189,43 +188,22 @@ void RaceWorldState::begin_finish() {
 }
 
 void RaceWorldState::update_finish_leader() {
-    const bool pursue = settings.game_mode == 3;
-    int best = pursue ? 1 : int(racers.size()) + 1;
-    int candidate = -1;
-    for (std::size_t i = 0; i < racers.size(); ++i) {
-        const auto& car = racers[i];
-        if (car.has_quit_or_finished) continue;
-        const int rank = car.current_standing_rank;
-        if (pursue ? rank > best : rank < best) {
-            best = rank;
-            candidate = int(i);
-        }
-    }
-    if (candidate < 0) {
-        // The viewport discards the original routine's stale candidate here.
-        results.angle = results.leader = 0;
-    } else if (candidate == results.leader) {
-        results.debounce = 0;
-    } else if (++results.debounce > 20) {
-        results.leader = candidate;
-    }
-}
-
-// The viewport and scenery sound listener use the same three cameras per track.
-RaceWorldState::FlybyPose RaceWorldState::flyby_pose(int angle) const {
-    const auto* pose = rd_flyby + (track.index * 3 + angle) * 5;
-    return {pose[0], pose[1], pose[2], pose[3], pose[4]};
+    std::array<RdLeaderEntry, 8> entries;
+    for (std::size_t i = 0; i < racers.size(); ++i)
+        entries.at(i) = {racers[i].current_standing_rank, racers[i].has_quit_or_finished};
+    // Windows uses a stale stack word if all candidates are excluded.
+    // Use zero for that word. The viewport immediately resets the leader.
+    const int count = int(racers.size());
+    const int best = rd_update_leader(entries.data(), count, settings.game_mode, 0,
+                                      &results.leader, &results.debounce);
+    if (best == count + 1) results.angle = results.leader = 0;
 }
 
 void RaceWorldState::set_race_view(gfx::LisaCamera& camera, std::size_t view) const {
     if (!results.cinematic || (view && results.angle == 3)) {
         const auto& r = racers[view];
         if (orbit_view) {
-            camera.position = {r.pos_x - 150 * std::cos(r.yaw), r.pos_y + 100, r.pos_z - 150 * std::sin(r.yaw)};
-            double yaw = 900 - r.yaw * 572.957795130822;
-            while (yaw < 0) yaw += 3600;
-            while (yaw >= 3599) yaw -= 3600;
-            camera.rotation = {150, yaw, 0};
+            rd_viewport_orbit(camera.position.data(), camera.rotation.data(), r.pos_x, r.pos_y, r.pos_z, r.yaw);
         } else {
             cameras[view].set_view(camera, r.rear_view);
         }
@@ -235,16 +213,12 @@ void RaceWorldState::set_race_view(gfx::LisaCamera& camera, std::size_t view) co
         cameras[results.leader].set_view(camera, true);
         return;
     }
-    const auto& pose = flyby_pose(view ? 0 : results.angle);
-    camera.position = {pose.x, pose.y + std::sin(timing.elapsed * .05) * 8, pose.z};
-    constexpr double scale = 180. * 3.1830988618379;
-    camera.rotation = {pose.pitch * scale, pose.yaw * scale, 0};
+    rd_viewport_flyby(camera.position.data(), camera.rotation.data(), track.index,
+                       view ? 0 : results.angle, timing.elapsed);
 }
 
 void RaceWorldState::update_view_zoom(gfx::LisaCamera& camera) {
-    if (!wave_view) return;
-    wave_phase += 0.1f;
-    camera.zoom = std::sin(double(wave_phase));
+    if (wave_view) camera.zoom = rd_viewport_zoom(&wave_phase);
 }
 
 // Race_InitGraphicsScene stores exclusive right and bottom bounds. Lisa

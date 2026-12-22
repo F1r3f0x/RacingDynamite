@@ -606,10 +606,6 @@ struct RaceWorldState {
     } results;
     void begin_finish();
     void update_finish_leader();
-    struct FlybyPose {
-        float x, y, z, pitch, yaw;
-    };
-    FlybyPose flyby_pose(int angle) const;
     bool render_viewport(gfx::LisaSystem& lisa, std::size_t view, const gfx::LisaRasterContext& frame);
     void configure_viewport(gfx::LisaSystem& lisa, std::size_t view) const;
     void set_race_view(gfx::LisaCamera& camera, std::size_t view) const;

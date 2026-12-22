@@ -730,7 +730,7 @@ REVIEWS = {
     'Race_UpdateResultsUi': ('partial', 'race/results.cpp', 'results results_art results_resize awards retry boards split_awards race_joystick'),
     'Race_DrawResultsPrompt': ('partial', 'race/results.cpp', 'results results_art'),
     'Race_UpdateAiController': ('partial', 'race/ai.cpp', 'ai ai_courses ai_field'),
-    'Race_RenderViewportFrame': ('partial', 'race/camera.cpp', 'track_frames views video_modes results results_resize codes finish_hud grid_arrows vehicle_frames'),
+    'Race_RenderViewportFrame': ('partial', 'race/camera.cpp', 'track_frames views flyby video_modes results results_resize codes finish_hud grid_arrows vehicle_frames'),
     'Race_LoadStage1': ('partial', 'race/startup.cpp', 'race_start loading'),
     'Race_LoadTrackAssets': ('partial', 'race/startup.cpp', 'race_start loading'),
     'Race_ResolveTrackNames': ('partial', 'race/startup.cpp', 'race_start loading'),
@@ -743,7 +743,7 @@ REVIEWS = {
     'Race_LoadHudOverlays': ('partial', 'race/camera.cpp', 'video_modes panels progress hud_pixels'),
     'Race_InitTransparencyTable': ('partial', 'race/camera.cpp', 'color scene'),
     'Race_UpdateChaseCamera': ('verified', 'port/chase_camera.py', 'views flyby camera'),
-    'Race_UpdateLeader': ('partial', 'race/camera.cpp', 'flyby'),
+    'Race_UpdateLeader': ('verified', 'port/results_c.py', 'flyby'),
     'Race_ExecuteRasterCommands': ('partial', 'race/camera.cpp', 'lisa views'),
     'Race_TestSegmentIntersection': ('partial', 'race/collisions.cpp', 'pairs walls'),
     'Race_ComputeHeadingAngle': ('partial', 'race/collisions.cpp', 'pairs walls'),
@@ -861,7 +861,7 @@ def inventory():
                                'Race_SelectHudLayout', 'Race_RebuildHudAssets', 'Race_InitGraphicsScene', 'Race_InitSceneAndCars',
                                'Race_UpdateVehicleVisualEffects', 'Race_UpdateVehicleObjects', 'Race_UpdateResultsUi', 'Race_DrawSpeedometer',
                                'Race_UpdateVehiclePhysics', 'Race_ResolveVehicleContacts',
-                               'Race_RenderViewportFrame', 'Race_ConfigureScreenResolution', 'Race_UpdateChaseCamera', 'Race_ResetState'},
+                               'Race_RenderViewportFrame', 'Race_UpdateLeader', 'Race_ConfigureScreenResolution', 'Race_UpdateChaseCamera', 'Race_ResetState'},
                               session, ready, packets, roster, remote_motion, matrices, raster_packets, texture_groups, reset, script, widgets, fonts, records, resources, cd_transport, lightmap, keyboard, banks, clocks, transitions,
                               menu_panels, shade_c, cdp, ghost_capture, obstacle_math, particle_c, spline_c, weather_c, pause_c, transmission, turbo, voices, sound_requests)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()

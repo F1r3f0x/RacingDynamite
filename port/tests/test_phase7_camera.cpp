@@ -1439,6 +1439,20 @@ int main(int argc, char** argv) {
         }
         return 0;
     }
+    if (argc == 2 && std::string_view(argv[1]) == "--leader-state") {
+        int mode, leader, timer, count, prior, steps, viewport;
+        while (std::cin >> mode >> leader >> timer >> count >> prior >> steps >> viewport) {
+            std::array<RdLeaderEntry, 8> entries{};
+            for (int i = 0; i < count; ++i)
+                std::cin >> entries.at(i).rank >> entries.at(i).finished;
+            while (steps--) {
+                int rank = rd_update_leader(entries.data(), count, mode, prior, &leader, &timer);
+                if (viewport && rank == count + 1) leader = 0;
+                std::cout << u32(rank) << ' ' << u32(leader) << ' ' << u32(timer) << '\n';
+            }
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--leaders") {
         int mode, leader, timer, steps;
         while (std::cin >> mode >> leader >> timer >> steps) {

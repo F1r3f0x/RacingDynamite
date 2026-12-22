@@ -10,6 +10,11 @@ typedef struct {
 typedef struct {
     int badge, name_x, name_width, score_x, score_width;
 } RdBoardLayout;
+typedef struct {
+    int32_t rank, finished;
+} RdLeaderEntry;
+int32_t rd_update_leader(const RdLeaderEntry *racers, int32_t count, int32_t mode,
+                         int32_t prior, int32_t *leader, int32_t *timer);
 RdBoardText rd_board_text(unsigned lang, int page, int mode, int network, int qualified, int last);
 unsigned rd_ghost_rows(int best_centiseconds, double seconds);
 RdBoardLayout rd_board_layout(int points, int pursue);
