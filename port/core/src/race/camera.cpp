@@ -235,7 +235,7 @@ bool RaceWorldState::render_viewport(gfx::LisaSystem& lisa, std::size_t view, co
     // cars are in view. Unlink on raster errors as well as successful draws.
     if (rd_viewport_arrow(timing.countdown) && !arrow.runtime_state && !lisa.move_dynamic_object(arrow))
         return false;
-    const bool drawn = lisa.render_scene(frame.clip) && lisa.execute_raster_commands(frame);
+    const bool drawn = lisa.render_scene(frame.clip, &ai_random) && lisa.execute_raster_commands(frame);
     if (arrow.runtime_state && !lisa.remove_object_from_cell(arrow)) return false;
     return drawn;
 }

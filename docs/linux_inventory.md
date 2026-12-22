@@ -980,8 +980,42 @@ one-pixel clips, overlapping lines and both horizontal and vertical edges.
 Lookup pages are resolved before the draw. The comparison uses 16-bit
 shade values and excludes aliasing between the frame and the lookup page.
 
-The version banner, memory touch and two zero stubs have
-no identified gameplay effect.
+### Scene sampling and depth ordering
+
+The [C adapter](../port/lisa_scene.py) reuses the scene counter, memory
+sampler and depth chain traversal from `lisa3d.c`. Menu car previews and
+each live race viewport consume the same CRT stream as AI and weather.
+Passes 1 through 9 each use 160 draws. Passes 10 through 99 each use
+eight. The next pass leaves the seed alone. Creating new mip levels
+restarts this schedule. The independent replay viewer does not advance
+the live race seed.
+
+The [scene replay](../port/tests/replay_scene_tail.py) compares clip
+bounds, seed, counter and signed-byte checksum on 4,200 Windows passes
+across 20 seeds, including a restart with two zero-filled mip planes.
+The live [arrow tests](../port/tests/replay_grid_arrows.py) check seed
+advancement around each viewport render. The sampler comparison covers
+valid regions and matching input bytes. Linux uses zero bytes for the
+cleared buckets and Windows texture pointers. The diagnostic checksum
+can differ with populated pointer tables or reordered allocations.
+The number of random draws is independent of the sampled bytes.
+
+The [music replay](../port/tests/replay_music.py) runs the Windows sampler
+for the observed car-preview passes between the menu and race music draws.
+With seed 1 and 156 preview passes the next CRT value is 29,617. Masking
+to 14 bits selects track 7 on the eight-track disc.
+
+Seventeen depth lists with 66,169 commands compare packet order and
+clearing of all 6,000 buckets, including empty lists and long chains.
+Linux uses one-based links and a sized output vector. The comparison
+excludes aliased Windows buffers. The replay also finds all eight stop
+slots in the Windows dispatch table. In 32 two-mesh cases it checks
+that a stop skips the rest of that mesh, still draws the next mesh,
+and preserves the packet order when flattening is deferred to a later
+pass. Linux implements the stop as a loop exit. The full scene entry
+remains partial.
+
+The version banner and two zero stubs have no identified gameplay effect.
 
 ## Behavior review
 

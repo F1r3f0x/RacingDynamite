@@ -10,6 +10,7 @@
 #include <rd/core/foundation/vfs_file.hpp>
 #include <rd/core/gfx/color.hpp>
 #include <rd/core/gfx/lisa/object_matrix.h>
+#include <rd/core/gfx/lisa/lisa_scene.h>
 #include <stdexcept>
 #include <string_view>
 
@@ -674,6 +675,83 @@ void retail_tracks(std::ofstream& replay) {
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--stops") {
+        int opcode, prefix;
+        while (std::cin >> opcode >> prefix) {
+            LisaSystem s;
+            CHECK(s.init_spatial_grid(512, 512, 2));
+            std::array<std::array<u8, 256>, 2> meshes{};
+            for (int j = 0; j < 2; ++j) {
+                BinaryWriter out(meshes[j]);
+                const int n = j ? 1 : prefix + 2;
+                for (int v : {1, n, 0, 0, 0}) CHECK(out.write_i32_le(v));
+                for (int k = 0; k < n; ++k) {
+                    if (!j && k == prefix) {
+                        CHECK(out.write_i32_le(opcode));
+                    } else {
+                        for (int v : {1, 0, j * 100 + k + 1}) CHECK(out.write_i32_le(v));
+                    }
+                }
+                LisaObjectDescriptor d;
+                CHECK(s.create_dynamic_object(d, {.mesh = meshes[j]}));
+                s.visible_submeshes.push_back({d.object, u32(j), 1, u32(n)});
+                s.vertices.push_back({257, 257, 3000});
+            }
+            s.camera.render_pass_options.fill(0);
+            s.camera.render_pass_options[6] = 1;
+            CHECK(s.render_scene({0, 0, 319, 199}));
+            std::cout << s.camera.depth_command_count;
+            s.camera.render_pass_options[6] = 0;
+            s.camera.render_pass_options[7] = 1;
+            CHECK(s.render_scene({0, 0, 319, 199}));
+            for (auto index : s.draw_commands) std::cout << ' ' << s.raster_packet_storage[index].payload;
+            std::cout << '\n';
+        }
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--scene-tail") {
+        u32 seed;
+        while (std::cin >> seed) {
+            LisaSystem s;
+            s.init_engine_memory();
+            s.camera.render_pass_options.fill(0);
+            for (int i = 0; i < 210; ++i) {
+                if (i == 105) {
+                    // New planes restart the sampler even after it went idle.
+                    TableCache cache;
+                    cache.name = "levels\\0conv.tab";
+                    cache.bytes.resize(262144);
+                    std::array<u8, 768> palette{};
+                    s.textures.load_or_create_shading_table(palette, &cache);
+                    std::vector<u8> pixels(65536);
+                    CHECK(s.textures.generate_mipmaps(0, pixels, 3));
+                }
+                CHECK(s.render_scene({-1, 2, 318, 197}, &seed));
+                std::cout << seed << ' ' << s.textures.touch_iteration << ' ' << s.touch_checksum
+                          << ' ' << s.raster_clip_left_fixed << ' ' << s.raster_clip_top_bound
+                          << ' ' << s.raster_clip_right_bound << ' ' << s.raster_clip_bottom_bound << '\n';
+            }
+        }
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--buckets") {
+        u32 count;
+        while (std::cin >> count) {
+            std::array<u32, 6000> heads{};
+            std::vector<u32> links(count), output(count);
+            for (u32 i = 0; i < count; ++i) {
+                u32 bucket;
+                CHECK(std::cin >> bucket && bucket < heads.size());
+                links[i] = heads[bucket];
+                heads[bucket] = i + 1;
+            }
+            rd_flatten_buckets(heads.data(), links.data(), output.data());
+            CHECK(std::all_of(heads.begin(), heads.end(), [](u32 v) { return !v; }));
+            for (auto index : output) std::cout << index << ' ';
+            std::cout << '\n';
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--scan") {
         LisaSystem s;
         CHECK(s.init_spatial_grid(40 * 256, 40 * 256, 3200));

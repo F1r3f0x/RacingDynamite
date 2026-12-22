@@ -70,6 +70,10 @@ add_custom_command(OUTPUT object_matrix.c
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/object_matrix.py"
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/lisa3d.c" "${CMAKE_CURRENT_BINARY_DIR}/object_matrix.c"
     DEPENDS object_matrix.py ../decomp/src/lisa3d.c VERBATIM)
+add_custom_command(OUTPUT lisa_scene.c
+    COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/lisa_scene.py"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/lisa3d.c" "${CMAKE_CURRENT_BINARY_DIR}/lisa_scene.c"
+    DEPENDS lisa_scene.py ../decomp/src/lisa3d.c VERBATIM)
 add_custom_command(OUTPUT lisa_raster.c
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/lisa_raster.py"
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/lisa3d.c" "${CMAKE_CURRENT_BINARY_DIR}/lisa_raster.c"
@@ -305,6 +309,7 @@ add_library(rd_core STATIC
     remote_motion.c
     suspension.c
     object_matrix.c
+    lisa_scene.c
     lisa_raster.c
     vehicle_pose.c
     menu_script.c

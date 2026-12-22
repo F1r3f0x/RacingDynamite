@@ -76,6 +76,7 @@ bool LisaTextures::generate_mipmaps(u32 slot, std::span<const u8> pixels, i32 le
     sheets[slot] = std::move(sheet);
     // Lisa_GenerateMipmaps latches the scene reset flag until engine reset.
     if (levels > 1) {
+        touch_iteration = 1;
         mip_batches_ = true;
         if (expand) expansion_enabled = true;
     }

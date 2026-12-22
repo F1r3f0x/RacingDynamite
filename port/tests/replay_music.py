@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 import wave
 
+from replay_lisa import UC_X86_REG_EAX, init_scene, run as win_call, words
 from replay_driving import BINARY, ROOT, ENTER, load_target, pefile
 
 
@@ -49,7 +50,23 @@ def main(folder):
     assert not random_menu[73]['g_cdIsPlaying']
     assert random_menu[74]['g_cdCurrentTrack'] == 5 and random_menu[74]['g_cdIsPlaying']
     random_race = run(70, *keys, '--settings-in', settings)
-    assert random_race[-1]['g_cdCurrentTrack'] == 2 and random_race[-1]['g_cdIsPlaying']
+    # Each menu model invokes Lisa_RenderScene. Run its sampling tail with
+    # the actual Windows CRT between the menu and race music draws.
+    previews = sum(len(json.loads(line).get('menu_cars', []))
+                   for line in trace.read_text().splitlines())
+    assert previews >= 99  # the full sampler schedule runs before race setup
+    cpu, camera = init_scene()
+    cpu.mem_write(camera + 0x38, bytes(36))
+    cpu.mem_write(0x4bb08c, words(1))
+    win_call(cpu, 0x4694e0)
+    assert cpu.reg_read(UC_X86_REG_EAX) == 41
+    for _ in range(previews):
+        win_call(cpu, 0x4466d0)
+    win_call(cpu, 0x4694e0)
+    value = cpu.reg_read(UC_X86_REG_EAX)
+    expected = 1 + (value & 0x3fff) * random_race[-1]['g_cdTrackCount'] // 16384
+    assert random_race[-1]['g_cdCurrentTrack'] == expected and random_race[-1]['g_cdIsPlaying']
+    print(f'{previews} menu draws advanced Windows CRT to {value}, selecting race track {expected}')
     configure(8, 1)
     menu = run(910, '--tap', str(ENTER), '--settings-in', settings)
     assert menu[0]['g_cdCurrentTrack'] == 8 and menu[0]['g_cdIsPlaying']

@@ -475,10 +475,10 @@ REVIEWS = {
     'Lisa_ConvertPaletteRGB24ToRGB32': ('partial', 'gfx/lisa/lisa_textures.cpp', 'scene lisa'),
     'Lisa_SelectTextureFilter': ('partial', 'gfx/lisa/lisa_textures.cpp', 'scene lisa'),
     'Lisa_FindNearestRGB24': ('verified', 'gfx/lisa/lisa_textures.cpp', 'rgb_cube test_phase5b_lisa3d.cpp'),
-    'Lisa_RenderScene': ('partial', 'gfx/lisa/lisa_scene.cpp', 'track_frames lisa car_frames scene vehicle_frames'),
+    'Lisa_RenderScene': ('partial', 'gfx/lisa/lisa_scene.cpp', 'scene_tail grid_arrows track_frames lisa car_frames scene vehicle_frames'),
     'Lisa_SelectScenePolygonHandlers': ('verified', 'port/lisa_raster.py', 'raster_packets lisa car_frames track_frames test_phase5b_lisa3d.cpp'),
-    'Lisa_StopScenePolygons': ('partial', 'gfx/lisa/lisa_scene.cpp', 'lisa scene'),
-    'Lisa_FlattenDepthBuckets': ('partial', 'gfx/lisa/lisa_scene.cpp', 'track_frames lisa scene'),
+    'Lisa_StopScenePolygons': ('verified', 'gfx/lisa/lisa_scene.cpp', 'scene_tail lisa scene'),
+    'Lisa_FlattenDepthBuckets': ('verified', 'gfx/lisa/lisa_scene.cpp', 'scene_tail track_frames lisa scene'),
     'Lisa_RenderVisibleSubmeshes': ('partial', 'gfx/lisa/lisa_scene.cpp', 'lisa car_frames scene'),
     'Lisa_EmitPointPacket': ('verified', 'port/lisa_raster.py', 'raster_packets lisa test_phase5b_lisa3d.cpp'),
     'Lisa_EmitZeroTailLinePacket': ('verified', 'port/lisa_raster.py', 'raster_packets lisa test_phase5b_lisa3d.cpp'),
@@ -553,7 +553,7 @@ REVIEWS = {
     'Lisa_ClipRasterLeftEdgeAtRightBoundary': ('partial', 'gfx/lisa/lisa_raster_tex.cpp', 'lisa test_phase5b_raster.cpp'),
     'Lisa_InitRasterLeftSteps': ('partial', 'gfx/lisa/lisa_raster_tex.cpp', 'lisa test_phase5b_raster.cpp'),
     'Lisa_PrintVersion': ('missing', 'gfx/lisa/lisa_grid.cpp', ''),
-    'Lisa_TouchRandomMemory': ('missing', 'gfx/lisa/lisa_grid.cpp', ''),
+    'Lisa_TouchRandomMemory': ('verified', 'port/lisa_scene.py', 'scene_tail grid_arrows test_phase7_camera.cpp'),
     'Lisa_ReturnZeroStubA': ('missing', 'gfx/lisa/lisa_grid.cpp', ''),
     'Lisa_ReturnZeroStubB': ('missing', 'gfx/lisa/lisa_grid.cpp', ''),
     'File_LoadToMemory': ('partial', 'foundation/vfs_file.cpp', 'test_phase4_formats.cpp'),
@@ -833,6 +833,7 @@ def inventory():
     from port.race_packets import FUNCTIONS as packets
     from port.lisa_mips import FUNCTIONS as mips
     from port.lisa_raster import FUNCTIONS as raster_packets
+    from port.lisa_scene import FUNCTIONS as scene_tail
     from port.object_matrix import FUNCTIONS as matrices
     from port.remote_motion import FUNCTIONS as remote_motion
     from port.network_roster import FUNCTIONS as roster
@@ -874,7 +875,7 @@ def inventory():
                                'Race_UpdateVehicleVisualEffects', 'Race_UpdateVehicleObjects', 'Race_UpdateResultsUi', 'Race_DrawSpeedometer',
                                'Race_UpdateVehiclePhysics', 'Race_ResolveVehicleContacts',
                                'Race_RenderViewportFrame', 'Race_UpdateLeader', 'Race_ConfigureScreenResolution', 'Race_UpdateChaseCamera', 'Race_ResetState'},
-                              session, ready, packets, roster, remote_motion, matrices, raster_packets, mips, texture_groups, reset, script, widgets, fonts, records, resources, projection, queue, resource_draw, race_notices, standings, race_settings, spatial_query, pos_frames, texture_pages, hud_load, bitmap_hud, cd_transport, lightmap, keyboard, banks, clocks, transitions,
+                              session, ready, packets, roster, remote_motion, matrices, scene_tail, raster_packets, mips, texture_groups, reset, script, widgets, fonts, records, resources, projection, queue, resource_draw, race_notices, standings, race_settings, spatial_query, pos_frames, texture_pages, hud_load, bitmap_hud, cd_transport, lightmap, keyboard, banks, clocks, transitions,
                               menu_panels, shade_c, cdp, ghost_capture, obstacle_math, particle_c, spline_c, weather_c, pause_c, transmission, turbo, voices, sound_requests)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)

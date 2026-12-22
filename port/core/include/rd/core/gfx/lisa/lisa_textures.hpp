@@ -11,6 +11,7 @@ using LisaPalette = std::span<const u8, 768>;
 // Each four adjacent U slots select the same expanded strip.
 class LisaTextureSheet {
   public:
+    friend struct LisaSystem;
     bool has_mipmaps() const { return !levels_[1].empty(); }
     bool expanded() const { return !strips_[0].empty(); }
     std::span<const u8> mip_level(u32 level) const;
@@ -33,6 +34,7 @@ class LisaTextures {
     bool mip_batches() const { return mip_batches_; }
     bool adaptive_batches() const { return mip_batches_ && expansion_enabled; }
     bool expansion_enabled = false;
+    i32 touch_iteration = 1;
     std::vector<LisaTextureSheet> sheets;
 
   private:

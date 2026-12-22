@@ -1,3 +1,5 @@
+#include <rd/core/foundation/random.hpp>
+#include <rd/core/gfx/lisa/lisa_scene.h>
 #include <rd/core/gfx/lisa/lisa_packets.h>
 #include <rd/core/gfx/lisa/lisa_grid.hpp>
 
@@ -210,25 +212,37 @@ bool LisaSystem::render_visible_submeshes() {
 void LisaSystem::flatten_depth_buckets() {
     draw_commands.clear();
     if (!buckets_pending_) return;
-    // Prefix ends allow decrementing on insertion, equivalent to traversing
-    // head-inserted lists from bucket 5999 down to zero.
-    std::array<u32, 6000> ends{};
-    for (const auto& t : raster_packet_storage) {
-        if (u32(t.bucket) >= ends.size()) {
-            buckets_pending_ = false;
-            return;
-        }
-        ++ends[t.bucket];
-    }
-    for (int i = 5998; i >= 0; --i)
-        ends[i] += ends[i + 1];
-    draw_commands.resize(raster_packet_storage.size());
-    for (u32 i = 0; i < raster_packet_storage.size(); ++i)
-        draw_commands[--ends[raster_packet_storage[i].bucket]] = i;
     buckets_pending_ = false;
+    std::array<u32, 6000> heads{};
+    bucket_links_.resize(raster_packet_storage.size());
+    for (u32 i = 0; i < raster_packet_storage.size(); ++i) {
+        const auto bucket = u32(raster_packet_storage[i].bucket);
+        if (bucket >= heads.size()) return;
+        bucket_links_[i] = heads[bucket];
+        heads[bucket] = i + 1;
+    }
+    draw_commands.resize(raster_packet_storage.size());
+    rd_flatten_buckets(heads.data(), bucket_links_.data(), draw_commands.data());
 }
 
-bool LisaSystem::render_scene(LisaViewport viewport) {
+void LisaSystem::finish_scene(u32& seed) {
+    if (!textures.touch_iteration || sine.size() < 2700) return;
+    // Windows samples the cleared bucket heads and its 32-bit sheet pointer
+    // table. Never expose host addresses through the diagnostic checksum.
+    static constexpr u8 cleared[6800]{};
+    std::vector<RdTouchRegion> regions{
+        {cleared, 6800}, {cleared, 4000}, {reinterpret_cast<const u8*>(sine.data()), 10800}};
+    for (const auto& sheet : textures.sheets) {
+        for (std::size_t i = 1; i < sheet.levels_.size(); ++i) {
+            const auto& level = sheet.levels_[i];
+            if (!level.empty()) regions.push_back({level.data(), i32(level.size())});
+        }
+    }
+    rd_scene_finish(regions.data(), i32(regions.size()), &touch_checksum, &seed,
+                    [](u32* state) { return crt_random(*state); }, &textures.touch_iteration);
+}
+
+bool LisaSystem::render_scene(LisaViewport viewport, u32* seed) {
     raster_clip_left_fixed = i32(u32(viewport.left) << 8);
     raster_clip_top_bound = i32(u32(viewport.top) << 8);
     raster_clip_right_bound = i32((u32(viewport.right) + 1) << 8);
@@ -245,6 +259,7 @@ bool LisaSystem::render_scene(LisaViewport viewport) {
     }
     if (pass[6] && !render_visible_submeshes()) return false;
     if (pass[7]) flatten_depth_buckets();
+    if (seed) finish_scene(*seed);
     return true;
 }
 

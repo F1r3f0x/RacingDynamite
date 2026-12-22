@@ -894,7 +894,12 @@ int main(int argc, char** argv) {
                 auto draw = [&](double timer) {
                     std::fill(pixels.begin(), pixels.end(), 0);
                     w.timing.countdown = timer;
+                    auto seed = w.ai_random;
+                    const int iteration = lisa.textures.touch_iteration;
+                    const int draws = !iteration ? 0 : iteration < 10 ? 160 : 8;
+                    for (int j = 0; j < draws; ++j) seed = 214013u * seed + 2531011u;
                     check(w.render_viewport(lisa, i, frame));
+                    check(w.ai_random == seed);
                     for (const auto& d : w.scene.arrows) check(!d.runtime_state);
                     return pixels;
                 };

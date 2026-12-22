@@ -73,7 +73,7 @@ bool Engine::draw_menu_models(double delta) {
         auto& shade = ctx_.menu_graphics.shade;
         gfx::LisaRasterContext frame{
             target, {0, 0, 319, 199}, shade, shade, shade, g.transparency};
-        if (!scene.render_scene(frame.clip) || !scene.execute_raster_commands(frame)) return false;
+        if (!scene.render_scene(frame.clip, &ctx_.world.ai_random) || !scene.execute_raster_commands(frame)) return false;
         std::copy_n(target.begin(), area - offset, pixels.begin() + offset);
     }
     return true;

@@ -69,7 +69,8 @@ struct LisaSystem {
     bool transform_vertices();
     bool render_visible_submeshes();
     void flatten_depth_buckets();
-    bool render_scene(LisaViewport viewport);
+    bool render_scene(LisaViewport viewport, u32* seed = nullptr);
+    u32 touch_checksum = 0;
     std::span<const u8> texture_page(const LisaRasterCommand&) const;
     void init_engine_memory();
     void free_engine_memory();
@@ -94,6 +95,8 @@ struct LisaSystem {
     bool draw_affine(const LisaRasterContext&, const LisaRasterCommand&, std::span<const u8> lookup) const;
     bool mirrored_ = false;
     bool buckets_pending_ = false;
+    std::vector<u32> bucket_links_;
+    void finish_scene(u32& seed);
     bool emit_primitive(LisaRasterCommand, u32 header, i16 material, BinaryReader&);
     bool emit_textured_triangle(LisaRasterCommand, u32 flags, i16 material);
     i32 width_ = 0, height_ = 0, columns_ = 0;
