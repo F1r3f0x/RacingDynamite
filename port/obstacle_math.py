@@ -4,12 +4,24 @@ import sys
 
 FUNCTIONS = ('Race_ReflectVelocityOnNormal', 'Race_FindPolygonEdgeContacts',
              'Race_CollisionFloatSignBits', 'Race_SolveCollisionImpulse',
-             'Race_CaptureImpactParticles')
+             'Race_IntegrateVehicleDynamics', 'Race_TransformFourPoints', 'Race_ResolveVehiclePairResponse',
+             'Race_FindVehiclePairContacts', 'Race_ApplySceneCollisionResponse',
+             'Race_FindSegmentQuadContacts', 'Race_CaptureImpactParticles')
 
 PREAMBLE = """#include "obstacle_math.h"
+#include <rd/core/race/contact.h>
+#include <stddef.h>
 #include <stdint.h>
 #include <math.h>
 
+typedef RaceCollisionMathState RaceDynamicsCameraView;
+_Static_assert(sizeof(RaceCollisionMathState) == 0x1d0, "camera stride");
+_Static_assert(offsetof(RaceCollisionMathState, x) == 0x68, "position");
+_Static_assert(offsetof(RaceCollisionMathState, steering) == 0xac, "steering");
+_Static_assert(offsetof(RaceCollisionMathState, drift_mode) == 0xd4, "drift");
+_Static_assert(offsetof(RaceCollisionMathState, local_x) == 0xf0, "bounds");
+_Static_assert(offsetof(RaceCollisionMathState, impact) == 0x1b8, "impact");
+static int32_t Menu_SignDouble(double v) { return !(v >= 0) ? -1 : v > 0; }
 #define __cdecl
 double Math_SignDouble(double);
 _Static_assert(sizeof(RaceCollisionPoint) == 8, "point");
@@ -23,13 +35,19 @@ static _Thread_local volatile float g_raceCollisionCenterX, g_raceCollisionCente
 def generate(source):
     lines = source.read_text().splitlines()
     yield PREAMBLE
+    for line in lines:
+        if line.startswith(('const double g_raceCollision', 'volatile int32_t g_raceCollisionPairEdges',
+                            'volatile int32_t g_raceCollisionSceneEdges')):
+            yield 'static ' + line
+        if line.startswith(('extern volatile double g_raceCollisionPair', 'extern volatile double g_raceCollisionScene')):
+            yield line.replace('extern ', 'static _Thread_local ')
     impact = ('Average', 'VolumeScale', 'ContactFixed', 'Fixed', 'Spread', 'Bias', 'SpinRange', 'SpinBias')
     for name in ('g_raceImpulseOne', 'g_raceImpulseRestitution', 'g_raceCollisionParallelZero',
                  *('g_raceCollision' + key for key in impact)):
         line, = (s for s in lines if s.startswith('const volatile ') and f' {name} = ' in s)
         yield line
     for name in FUNCTIONS:
-        start, = (i for i, s in enumerate(lines) if s.startswith(('void ', 'int ')) and f' {name}(' in s)
+        start, = (i for i, s in enumerate(lines) if s.startswith(('void ', 'int ', 'int32_t ')) and f' {name}(' in s)
         # Only top-level closing braces are unindented in the reviewed functions.
         stop = lines.index('}', start)
         body = '\n'.join(lines[start:stop + 1])

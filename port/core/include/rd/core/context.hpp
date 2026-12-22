@@ -2,6 +2,7 @@
 #define RD_CORE_CONTEXT_HPP
 
 #include <array>
+#include <rd/core/race/contact.h>
 #include <rd/core/audio/mixer.hpp>
 #include <rd/core/audio/sample_banks.hpp>
 #include <rd/core/formats/cdp_video.hpp>
@@ -101,9 +102,7 @@ struct RacerState {
     i32 last_wheel_section = 0, previous_section = 0, section_ticks = 0;
 };
 
-struct WallSegment {
-    f64 x1, z1, x2, z2;
-};
+using WallSegment = RaceCollisionMathSegment;
 struct SkidTrail {
     bool active = false;
     i32 x = 0, y = 0, z = 0;
@@ -114,6 +113,7 @@ struct RacerPhysics {
     std::array<SkidTrail, 2> trails{};
     f64 front_slip_angle = 0;
     bool collect_edges(const gfx::LisaSystem& lisa, i32 track, i32 x, i32 y, i32 z);
+    RaceCollisionMathState collision_body() const;
     bool collide_walls();
     bool raised_terrain = false, check_wall = false, half_footprint = false;
     f64 footprint_scale = 1;

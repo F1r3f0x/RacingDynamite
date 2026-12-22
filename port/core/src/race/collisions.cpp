@@ -3,156 +3,69 @@
 #include <algorithm>
 #include <cmath>
 #include <rd/core/context.hpp>
-#include <rd/core/math/scalar_math.hpp>
+#include <limits>
 
 namespace rd {
+RaceCollisionMathState RacerPhysics::collision_body() const {
+    RaceCollisionMathState body{};
+    body.mass = mass;
+    body.inertia = inertia;
+    body.restitution = restitution;
+    body.angle = angle;
+    body.yaw_rate = yaw_rate;
+    body.x = pos_x;
+    body.z = pos_z;
+    body.vx = velocity_x;
+    body.vz = velocity_z;
+    const auto [x0, x1, z0, z1] = bounds;
+    body.local_x[0] = body.local_x[1] = x0;
+    body.local_x[2] = body.local_x[3] = x1;
+    body.local_z[0] = body.local_z[3] = z0;
+    body.local_z[1] = body.local_z[2] = z1;
+    body.radius = 4;
+    Race_TransformFourPoints(&body, footprint_scale);
+    return body;
+}
+
 namespace {
-struct Point {
-    double x, z;
-    Point operator-(Point b) const { return {x - b.x, z - b.z}; }
-    double squared() const { return x * x + z * z; }
-    double direction() const { return x == 0 && z == 0 ? 0 : std::atan2(z, x); }
-};
-int sign(double x) { return int(sign_double(x)); }
-
-// Race_TransformFourPoints uses unscaled corners for car pairs.
-std::array<Point, 4> corners(const RacerPhysics& p, double scale = 1) {
-    const auto [x0, x1, z0, z1] = p.bounds;
-    std::array<Point, 4> result{{{x0, z0}, {x0, z1}, {x1, z1}, {x1, z0}}};
-    const auto c = std::cos(p.angle), s = std::sin(p.angle);
-    for (auto& v : result)
-        v = {p.pos_x + (c * v.x - s * v.z) * scale, p.pos_z + (s * v.x + c * v.z) * scale};
-    return result;
-}
-
-bool crossing(Point a, Point b, Point c, Point d, Point& out) {
-    const auto u = a - b, v = c - d;
-    auto side = [](Point p, Point edge) { return sign(p.z * edge.x - p.x * edge.z); };
-    if (side(a - c, u) == side(a - d, u) || side(c - a, v) == side(c - b, v)) return false;
-    const auto x = v.z * u.x, z = v.x * u.z;
-    if (x == z) return false;
-    out = {(c.x * x - a.x * z + (a.z - c.z) * v.x * u.x) / (x - z),
-           (c.z * z - a.z * x + (a.x - c.x) * v.z * u.z) / (z - x)};
-    return true;
-}
-
-struct Contacts {
-    std::array<Point, 8> hits{};
-    int count = 0;
-    bool add(Point from, Point to, const std::array<Point, 4>& quad) {
-        for (int j = 0; j < 4; ++j) {
-            Point hit{};
-            if (!crossing(from, to, quad[j], quad[(j + 1) % 4], hit)) continue;
-            if (count == 8) return false;
-            hits[count++] = hit;
-        }
-        return true;
-    }
-    Point center() const {
-        Point sum{};
-        for (int i = 0; i < count; ++i) {
-            sum.x += hits[i].x;
-            sum.z += hits[i].z;
-        }
-        return {sum.x / count, sum.z / count};
-    }
-    double angle() const {
-        Point longest{};
-        for (int i = 0; i < count - 1; ++i)
-            for (int j = i + 1; j < count; ++j) {
-                const auto segment = hits[i] - hits[j];
-                if (segment.squared() > longest.squared()) longest = segment;
-            }
-        return longest.direction();
-    }
-};
-
-// Resolve velocities at the contact including rotational motion. The original
-// computes the impulse denominator separately for each car.
-void respond(RacerPhysics& a, RacerPhysics& b, Point center, double angle) {
-    const auto c = std::cos(angle), s = std::sin(angle);
-    struct Arm {
-        Point velocity;
-        double factor, lever;
-    };
-    auto arm = [&](const RacerPhysics& p) {
-        const auto offset = center - Point{p.pos_x, p.pos_z};
-        const auto radius = std::sqrt(offset.squared()), theta = offset.direction();
-        const auto sa = std::sin(theta), ca = std::cos(theta);
-        return Arm{{p.velocity_x - p.yaw_rate * radius * sa, p.velocity_z + p.yaw_rate * radius * ca},
-                   std::cos(angle - theta) / p.inertia * p.mass * radius * 2,
-                   (s * sa + c * ca) * radius};
-    };
-    const auto first = arm(a), second = arm(b);
-    auto normal = [&](Point v) { return v.x * s - v.z * c; };
-    if (sign(normal(center - Point{a.pos_x, a.pos_z})) != sign(normal(first.velocity - second.velocity)))
-        return;
-    const auto relative = normal(second.velocity) - normal(first.velocity);
-    a.impact = b.impact = std::abs(relative);
-    const double total = a.mass + b.mass, restitution = a.restitution * b.restitution;
-    auto apply = [&](RacerPhysics& p, Arm contact, double other_mass, double direction) {
-        const double impulse = direction * (-(other_mass / total * (1 + restitution) * relative) /
-                                            (contact.factor * contact.lever + 1));
-        p.yaw_rate += contact.factor * impulse;
-        p.velocity_x -= s * impulse;
-        p.velocity_z += c * impulse;
-        p.pos_x -= sign(impulse) * s * .25;
-        p.pos_z += sign(impulse) * c * .25;
-    };
-    apply(a, first, b.mass, 1);
-    apply(b, second, a.mass, -1);
+void apply_motion(RacerPhysics& p, const RaceCollisionMathState& body) {
+    p.pos_x = body.x;
+    p.pos_z = body.z;
+    p.velocity_x = body.vx;
+    p.velocity_z = body.vz;
+    p.yaw_rate = body.yaw_rate;
+    p.footprint_scale = 1;
 }
 } // namespace
 
-// Race_FindVehiclePairContacts (0x40f050). A geometric contact can be
-// separating, in which case the contact exists but no impulse is applied.
 bool RacerPhysics::collide_with(RacerPhysics& other) {
-    impact = contact_x = contact_z = other.impact = other.contact_x = other.contact_z = 0;
-    const Point delta{pos_x - other.pos_x, pos_z - other.pos_z};
-    constexpr double radius = 4;
-    if (delta.squared() > (2 * radius) * (2 * radius)) return false;
-    const auto a = corners(*this), b = corners(other);
-    Contacts contacts;
-    for (int i = 0; i < 4; ++i)
-        if (!contacts.add(a[i], a[(i + 1) % 4], b)) return false;
-    if (!contacts.count) return false;
-    const auto center = contacts.center();
-    contact_x = other.contact_x = center.x;
-    contact_z = other.contact_z = center.z;
-    respond(*this, other, center, contacts.angle());
-    footprint_scale = other.footprint_scale = 1;
-    ++pair_contacts;
-    ++other.pair_contacts;
-    if (impact > 0) last_impact = other.last_impact = impact;
-    return true;
+    auto a = collision_body(), b = other.collision_body();
+    const bool hit = Race_FindVehiclePairContacts(&a, &b);
+    // The original clears both contacts even on a broad-phase miss.
+    auto publish = [hit](RacerPhysics& p, const RaceCollisionMathState& body) {
+        p.impact = body.impact;
+        p.contact_x = body.contact_x;
+        p.contact_z = body.contact_z;
+        if (!hit) return;
+        apply_motion(p, body);
+        ++p.pair_contacts;
+        if (p.impact > 0) p.last_impact = p.impact;
+    };
+    publish(*this, a);
+    publish(other, b);
+    return hit;
 }
-// Race_FindSegmentQuadContacts intersects scaled corners with the road's
-// exposed edges. A single crossing cannot establish a wall direction.
+
 bool RacerPhysics::collide_walls() {
-    const auto quad = corners(*this, footprint_scale);
-    Contacts contacts;
-    constexpr double scale = .04596;
-    for (const auto& edge : edges)
-        if (!contacts.add({edge.x1 * scale, edge.z1 * scale}, {edge.x2 * scale, edge.z2 * scale}, quad))
-            return false;
-    if (contacts.count < 2) return false;
+    if (edges.empty() || edges.size() > std::numeric_limits<int32_t>::max()) return false;
+    auto body = collision_body();
+    // Only an impulse writes fabs(relative speed). A separating contact
+    // leaves the previous pair impact intact, even when its value is zero.
+    body.impact = -1;
+    if (!Race_FindSegmentQuadContacts(&body, edges.data(), int32_t(edges.size()))) return false;
     ++wall_contacts;
-    footprint_scale = 1;
-    const auto offset = contacts.center() - Point{pos_x, pos_z};
-    const auto theta = offset.direction(), direction = contacts.angle();
-    const auto radius = std::sqrt(offset.squared());
-    const auto c = std::cos(direction), s = std::sin(direction), ct = std::cos(theta), st = std::sin(theta);
-    const auto vx = velocity_x - yaw_rate * radius * st, vz = velocity_z + yaw_rate * radius * ct;
-    const double relative = vz * c - vx * s;
-    if (sign(offset.z * c - offset.x * s) != sign(relative)) return true;
-    impact = last_wall_impact = std::abs(relative);
-    const auto torque = std::clamp(std::cos(direction - theta) / inertia * mass * radius, -.1, .1);
-    const auto impulse = -(1 + restitution * .3) * relative / ((s * st + ct * c) * torque * radius + 1);
-    yaw_rate += impulse * torque;
-    velocity_x -= impulse * s;
-    velocity_z += impulse * c;
-    pos_x -= sign(impulse) * s * .25;
-    pos_z += sign(impulse) * c * .25;
+    apply_motion(*this, body);
+    if (body.impact >= 0) impact = last_wall_impact = body.impact;
     return true;
 }
 

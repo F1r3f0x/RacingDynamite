@@ -46,29 +46,47 @@ def main():
         return cpu.reg_read(UC_X86_REG_EAX)
 
     pairs = list(cases())
-    rows = [' '.join(map(str, first+second)) for first, second in pairs]
+    u = random.Random(610).uniform
+    trials = [(pair, [u(1, 2) for _ in pair], [[u(-130, 130) for _ in range(8)] for _ in pair])
+              for pair in pairs]
+    rows = [' '.join(map(str, a + b + scales + w1 + w2)) for (a, b), scales, (w1, w2) in trials]
     lines = subprocess.check_output([ROOT/'port/build-san/rd_dynamics_tests', '--pairs'],
                                     input='\n'.join(rows), text=True).splitlines()
-    hits = impulses = 0
-    for index, (pair, line) in enumerate(zip(pairs, lines, strict=True)):
-        for address, values in zip((a, b), pair, strict=True):
+    def motion(address):
+        return [struct.unpack('<d', cpu.mem_read(address+off, 8))[0]
+                for off in (0x68, 0x70, 0x78, 0x80, 0x30, 0x1b8, 0x1c0, 0x1c8)]
+
+    hits = impulses = both = preserved = replaced = 0
+    for index, ((pair, scales, walls), line) in enumerate(zip(trials, lines, strict=True)):
+        for address, values, scale in zip((a, b), pair, scales, strict=True):
             cpu.mem_write(address, struct.pack('<3d', *values[:3]))
             cpu.mem_write(address+0x28, struct.pack('<2d', *values[3:5]))
             cpu.mem_write(address+0x68, struct.pack('<4d', *values[5:9]))
             x0, x1, z0, z1 = values[9:]
             cpu.mem_write(address+0xf0, struct.pack('<9d', x0,x0,x1,x1,z0,z1,z1,z0,4))
-            call(0x40fee0, struct.pack('<Id', address, 1.0))
+            call(0x40fee0, struct.pack('<Id', address, scale))
+        corners = struct.unpack('<16d', cpu.mem_read(a+0x138, 128))
         result = call(0x40f050, struct.pack('<II', a, b))
-        ref = [result]
-        for address in (a, b):
-            for off in (0x68, 0x70, 0x78, 0x80, 0x30, 0x1b8, 0x1c0, 0x1c8):
-                ref.append(struct.unpack('<d', cpu.mem_read(address+off, 8))[0])
+        ref = [result, *motion(a), *motion(b), *corners]
+        # Use the original transformed corners in place. Successful pair
+        # contacts reset the scale to one, misses retain the larger footprint.
+        for address, segments in zip((a, b), walls, strict=True):
+            cpu.mem_write(0x922000, struct.pack('<8d', *segments))
+            wall = call(0x40f960, struct.pack('<III', address, 0x922000, 2))
+            state = motion(address)
+            ref.extend([wall, *state])
+            both += result and wall
+            if wall and ref[6] > 0:
+                preserved += state[5] == ref[6]
+                replaced += state[5] != ref[6]
         hits += result
         impulses += ref[6] > 0
         for field, (expected, actual) in enumerate(zip(ref, map(float, line.split()), strict=True)):
             if not math.isclose(expected, actual, abs_tol=1e-9, rel_tol=1e-11):
                 raise AssertionError((index, field, expected, actual))
     assert 0 < impulses < hits < len(lines)
+    assert 0 < preserved and 0 < replaced and preserved + replaced <= both
+    print(f'{both} follow-up wall contacts, {preserved} retained and {replaced} replaced pair impacts')
     print(f'Matched {len(lines)} Windows pairs including {hits} contacts and {impulses} impacts')
 
 

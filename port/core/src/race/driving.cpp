@@ -13,7 +13,7 @@ void contact(RacerState& r, RacerPhysics& p, const VehicleModel& model, int id, 
     constexpr double material[] = {4.5, 4, 4.5, 4.5, 3.5, 3.5, 3.5, 4.5, 4.5, 0.01};
     constexpr double grip[] = {1.3, 1., 1.3, 1.1, 1.1, 1.2, 1.01, 1.2, 1.5, 1., 1.45};
     constexpr double style[] = {1., 1.15, 1.3, 1.3};
-    p.footprint_scale = 1 + r.speed_metric / 220.;
+    p.footprint_scale = 1 + r.speed_metric * 0.004545454545454545;
     p.check_wall = false;
     for (const auto& wheel : outer) {
         const int m = wheel.hit.material;

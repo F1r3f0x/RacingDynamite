@@ -241,11 +241,25 @@ int main(int argc, char** argv) {
         RacerPhysics a, b;
         std::cout << std::setprecision(17);
         while (read(a) && read(b)) {
+            if (!(std::cin >> a.footprint_scale >> b.footprint_scale)) return 1;
+            const auto corners = a.collision_body();
             std::cout << a.collide_with(b);
             for (const auto& p : {a, b})
                 for (auto x : {p.pos_x, p.pos_z, p.velocity_x, p.velocity_z, p.yaw_rate, p.impact,
                                p.contact_x, p.contact_z})
                     std::cout << ' ' << x;
+            for (const auto& pt : corners.unscaled) std::cout << ' ' << pt.x << ' ' << pt.z;
+            for (const auto& pt : corners.scaled) std::cout << ' ' << pt.x << ' ' << pt.z;
+            // Keep both post-pair bodies alive through the wall pass.
+            for (auto* p : {&a, &b}) {
+                p->edges.resize(2);
+                for (auto& e : p->edges)
+                    if (!(std::cin >> e.x1 >> e.z1 >> e.x2 >> e.z2)) return 1;
+                std::cout << ' ' << p->collide_walls();
+                for (auto x : {p->pos_x, p->pos_z, p->velocity_x, p->velocity_z, p->yaw_rate,
+                               p->impact, p->contact_x, p->contact_z})
+                    std::cout << ' ' << x;
+            }
             std::cout << '\n';
         }
         return std::cin.eof() ? 0 : 1;
@@ -391,8 +405,8 @@ int main(int argc, char** argv) {
                p.front_length >> p.rear_length >> p.angle >> p.yaw_rate >> p.pos_x >> p.pos_z >>
                p.velocity_x >> p.velocity_z >> p.traction_force >> p.resistance_force >>
                p.smoothed_steering >> p.pitch >> p.roll >> p.traction_coefficient >>
-               p.resistance_coefficient >> p.engine_force >> p.drift_mode) {
-            p.lateral_velocity = 0;
+               p.resistance_coefficient >> p.engine_force >> p.drift_mode >>
+               p.lateral_velocity) {
             for (int i = 0; i < frames; ++i) {
                 p.integrate(air, scale);
                 std::cout << p.angle << ' ' << p.yaw_rate << ' ' << p.pos_x << ' ' << p.pos_z << ' '

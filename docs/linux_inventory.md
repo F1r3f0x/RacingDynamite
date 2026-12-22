@@ -989,6 +989,31 @@ the modified body vertices against Windows. Check the combined effects in
 live split-screen races and after returning to the menu. No consumer for
 flags four and six (zero-based) was identified in the reconstructed C.
 
+## Vehicle dynamics and contact geometry
+
+The [C extraction](../port/obstacle_math.py) compiles the motion integrator,
+four-corner transform, pair and wall contact finders and both impulse responses
+from [race.c](../decomp/src/race.c). The [shared record](../port/core/include/rd/core/race/contact.h)
+keeps the original offsets. Linux uses the bounds order and radius of four
+from [vehicle setup](../decomp/src/race_vehicle_setup.c).
+
+* [Dynamics](../port/tests/replay_dynamics.py) compares 105 sequences of 72
+  steps at control word 0x027f. It checks position, heading, yaw rate,
+  velocities, forces and traction limiting for airborne, grip and drift cases.
+* [Pairs](../port/tests/replay_pairs.py) checks both corner sets and 540
+  pair results, including 439 contacts and 215 impacts. Each car then hits
+  or misses two wall segments using the same state. Of 370 wall contacts
+  following a car contact, 94 retained a nonzero pair impact and 84 replaced
+  one. The other 192 followed a contact with zero impact.
+* [Walls](../port/tests/replay_walls.py) separately checks nine edge lists
+  and 480 wall queries, including 299 contacts and 161 impacts.
+
+These comparisons allow 1e-9 absolute error or relative error of 1e-12
+for dynamics and 1e-11 for contacts. The six routines are verified within
+these bounds. The physics coordinator remains partial. The comparisons
+supply the bodies and edges and do not establish when a live multi-car race
+first reaches a contact or how long the resulting trajectories agree.
+
 ## Contact thresholds and sound timing
 
 The [physics coordinator replay](../tests/race_collision_coordinator/run.py)
