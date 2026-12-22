@@ -174,7 +174,7 @@ def read_race_sample(path):
     return json.loads(lines[-2]) if len(lines) >= 2 and lines[-2].startswith(b'{') else None
 
 
-def start_acceleration(screen, sample, record=None, *, poll_interval=.03):
+def start_acceleration(screen, sample, record=None, *, poll_interval=.03, drive_ms=START_DRIVE_MS):
     """Hold Up during the countdown through a measured interval after green."""
     deadline = time.monotonic() + 12
     while time.monotonic() < deadline:
@@ -187,6 +187,7 @@ def start_acceleration(screen, sample, record=None, *, poll_interval=.03):
     else:
         raise RuntimeError('The race did not publish a grid sample before green')
 
+    deadline += max(0, drive_ms - START_DRIVE_MS) / 1000
     green = None
     previous = grid['time']
     with held_key(screen, 'Up'):
@@ -202,7 +203,7 @@ def start_acceleration(screen, sample, record=None, *, poll_interval=.03):
                     # g_raceTime resets just after the first green frame.
                     # The frame timestamp still advances across the reset.
                     elapsed = (row['time'] - green['time']) & 0xffffffff
-                    if elapsed >= START_DRIVE_MS:
+                    if elapsed >= drive_ms:
                         return dict(grid=grid, green=green, end=row)
             time.sleep(poll_interval)
     raise RuntimeError('The race did not finish the acceleration interval')

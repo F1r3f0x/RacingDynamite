@@ -1639,6 +1639,29 @@ courses.
 [Brazil corrected opening](../build/live-session/opening-course-BRAZIL-water-verified/comparison.json)
 [Brazil particle-clock replay](../build/live-session/opening-course-BRAZIL-spray-particle-clock/comparison.json)
 
+### Longer synchronized starts
+
+The replay holds acceleration for at least 8.5 seconds after green.
+Windows and Linux agree on the physics half-step counts and all sampled
+AI decisions in each run. The first rendering differences occur several
+seconds into these runs.
+
+| Course | Seconds after green | Exact indexed frames | Exact vertex arrays | First pixel difference |
+| --- | ---: | ---: | ---: | ---: |
+| Canada | 8.512 | 433 / 503 | 423 / 503 | 4.396 s |
+| Brazil | 8.512 | 492 / 503 | 486 / 503 | 5.600 s |
+| Japan | 8.596 | 472 / 506 | 454 / 506 | 5.572 s |
+
+At Canada's first differing frame, a camera height difference of
+0.00000259 world units moves the fixed-point height fraction from
+1,253 to 1,254. Substituting the Windows camera pose restores exact
+indexed pixels and projected vertices in the first six affected vertex
+frames. The source of the camera drift remains open.
+[Canada extended replay](../build/live-session/drive-CANADA-8500-replay/comparison.json)
+[Canada camera substitution](../build/live-session/drive-CANADA-8500-replay/camera-override.json)
+[Brazil extended replay](../build/live-session/drive-BRAZIL-8500-replay/comparison.json)
+[Japan extended replay](../build/live-session/drive-JAPAN-8500/comparison.json)
+
 ## Surface, sprite and resource paths
 
 Menu and loading frames pass through the first type-1 buffer before

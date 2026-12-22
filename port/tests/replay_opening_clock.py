@@ -18,7 +18,7 @@ from replay_settings import reference as default_settings
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
 from port_cd import DEFAULT_CUE, DEFAULT_DATA_DISC, compile_win32_helper, setup_wine_cd
-from port_smoke import display, install, read_race_sample, start_acceleration
+from port_smoke import START_DRIVE_MS, display, install, read_race_sample, start_acceleration
 from port_state_schema import load_schema
 from port_trace import TRACER_C
 from windows_assets import IgnitionDisc
@@ -60,7 +60,8 @@ def race_scalars(row):
     return None
 
 
-def capture(out, *, pixels=False, vertices=False, ai_controls=False, resolution=None, screen_size=None, track=None):
+def capture(out, *, pixels=False, vertices=False, ai_controls=False, resolution=None, screen_size=None, track=None,
+            drive_ms=START_DRIVE_MS):
     out.mkdir(parents=True, exist_ok=False)
     original = ROOT / 'Ignition/Ignition/IGN_WIN.EXE'
     disc = IgnitionDisc(DEFAULT_DATA_DISC, target=original)
@@ -112,10 +113,11 @@ def capture(out, *, pixels=False, vertices=False, ai_controls=False, resolution=
             env = dict(os.environ, DISPLAY=screen, WINEDEBUG='-all,err+all', LIBGL_ALWAYS_SOFTWARE='1')
             env.pop('WAYLAND_DISPLAY', None)
             setup_wine_cd(DEFAULT_CUE, env['WINEPREFIX'], fallback_dir=game, env=env)
-            command = ['wine', str(exe), str(config), str(trace), '32', '0']
+            lifetime = 32 + math.ceil(max(0, drive_ms - START_DRIVE_MS) / 1000)
+            command = ['wine', str(exe), str(config), str(trace), str(lifetime), '0']
             with subprocess.Popen(command, cwd=game, env=env, stdout=log, stderr=subprocess.STDOUT) as proc:
                 try:
-                    drive = drive_windows(proc, trace, screen, track is not None)
+                    drive = drive_windows(proc, trace, screen, track is not None, drive_ms)
                     if proc.wait(timeout=36):
                         raise RuntimeError(f'The Windows frame recorder exited with status {proc.returncode}')
                 finally:
@@ -138,13 +140,13 @@ def capture(out, *, pixels=False, vertices=False, ai_controls=False, resolution=
                 shutil.move(game / 'viewport.pixels', out / 'windows.pixels')
             if vertices:
                 shutil.move(game / 'scene.vertices', out / 'windows.vertices')
-    drive.update(resolution=RESOLUTIONS[mode], screen_size=size, track=course,
+    drive.update(resolution=RESOLUTIONS[mode], screen_size=size, track=course, drive_ms=drive_ms,
                  image_sha256=hashlib.sha256(original.read_bytes()).hexdigest(), disc_sha256=disc.sha256,
                  tracer_sha256=hashlib.sha256(TRACER_C.encode()).hexdigest())
     (out / 'drive.json').write_text(json.dumps(drive, indent=2) + '\n')
 
 
-def drive_windows(proc, trace, screen, single_race):
+def drive_windows(proc, trace, screen, single_race, drive_ms):
     until = time.monotonic() + 10
     while proc.poll() is None and time.monotonic() < until:
         row = read_race_sample(trace)
@@ -164,8 +166,7 @@ def drive_windows(proc, trace, screen, single_race):
     for _ in range(7 if single_race else 6):
         tap_key(screen, 'Return')
         time.sleep(1.8)
-    drive = start_acceleration(screen, sample)
-    return drive
+    return start_acceleration(screen, sample, drive_ms=drive_ms)
 
 
 def replay(folder, out, binary):
@@ -211,7 +212,8 @@ def replay(folder, out, binary):
         command.append(native_vertices)
     with native.open('w') as output:
         subprocess.run(command, input=schedule, text=True, stdout=output, check=True)
-    report = dict(reference=str(folder / 'frames.ndjson'), track=COURSES[track], **compare(frames, native))
+    report = dict(reference=str(folder / 'frames.ndjson'), track=COURSES[track],
+                  last_race_seconds=frames[-1][0]['g_raceTime'], **compare(frames, native))
     if capture_path.is_file():
         report['pixels'] = compare_pixels(frames, capture_path, native_pixels)
         if 'resolution' in drive:
@@ -389,6 +391,7 @@ if __name__ == '__main__':
     parser.add_argument('--resolution', choices=RESOLUTIONS, help='Set the race resolution in a fresh Windows profile')
     parser.add_argument('--screen-size', type=int, choices=range(4), help='Set the race viewport size in a fresh Windows profile')
     parser.add_argument('--track', choices=COURSES, help='Start a Single Race on the chosen course using a seeded profile')
+    parser.add_argument('--drive-ms', type=int, help='Hold accelerate for this many milliseconds after green')
     parser.add_argument('--vertices', action='store_true', help='Also capture projected scene vertices')
     parser.add_argument('--ai-controls', action='store_true', help='Capture the controls chosen by each Windows AI decision')
     parser.add_argument('--out', type=Path, help='Store a new replay separately from the reference')
@@ -405,15 +408,18 @@ if __name__ == '__main__':
         parser.error('--vertices requires --capture --pixels')
     if args.ai_controls and not args.capture:
         parser.error('--ai-controls requires --capture')
-    if any(value is not None for value in (args.resolution, args.screen_size, args.track)) and not args.capture:
-        parser.error('--resolution, --screen-size and --track apply to a fresh --capture')
+    if any(value is not None for value in (args.resolution, args.screen_size, args.track, args.drive_ms)) and not args.capture:
+        parser.error('--resolution, --screen-size, --track and --drive-ms apply to a fresh --capture')
+    if args.drive_ms is not None and args.drive_ms <= 0:
+        parser.error('--drive-ms must be positive')
     if args.require_pixels and not (args.pixels or (folder / 'windows.pixels').is_file()):
         parser.error('--require-pixels requires a framebuffer capture')
     if args.require_vertices and not (args.vertices or (folder / 'windows.vertices').is_file()):
         parser.error('--require-vertices requires a projected vertex capture')
     if args.capture:
         capture(folder, pixels=args.pixels, vertices=args.vertices, ai_controls=args.ai_controls,
-                resolution=args.resolution, screen_size=args.screen_size, track=args.track)
+                resolution=args.resolution, screen_size=args.screen_size, track=args.track,
+                drive_ms=args.drive_ms if args.drive_ms is not None else START_DRIVE_MS)
     out = args.out.resolve() if args.out else folder
     out.mkdir(parents=True, exist_ok=True)
     report = replay(folder, out, args.binary.resolve())

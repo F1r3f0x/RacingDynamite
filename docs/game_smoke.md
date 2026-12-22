@@ -104,6 +104,11 @@ captured frame. Steering before integer conversion and lateral track
 progress are included in the first difference for diagnosis. Use
 `--require-ai-controls` to require a match on the sampled decisions.
 
+Use `--drive-ms 8500` on a fresh capture to extend the held-accelerator
+run through 8.5 seconds after green. The default is 1.7 seconds. The
+report directory records the requested interval and observed end timestamp.
+Both runs use the actual Windows timestamps and captured throttle.
+
 To compare independently timed live launches, pass the synchronized
 reference to the SDL replay along with the Windows smoke report. The two
 Windows captures must have identical starting settings. The SDL replay
