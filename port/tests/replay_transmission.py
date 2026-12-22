@@ -41,14 +41,14 @@ def steering(cpu, camera, racer, player, put):
         put(camera + 0xac, 'd', previous)
         put(STACK, 'ii', STOP, direction)
         cpu.reg_write(UC_X86_REG_ESP, STACK)
-        cpu.reg_write(UC_X86_REG_FPCW, 0x27f)
+        cpu.reg_write(UC_X86_REG_FPCW, 0x37f)
         cpu.reg_write(UC_X86_REG_FPTAG, 0xffff)
         cpu.emu_start(0x444c20, STOP, count=5000)
         assert cpu.reg_read(UC_X86_REG_EIP) == STOP
         for address, value in zip((racer + 0xb0, camera + 0xac), line.split(), strict=True):
             expected, = struct.unpack('<d', cpu.mem_read(address, 8))
-            assert math.isclose(float(value), expected, rel_tol=1e-13, abs_tol=1e-13), (row, expected, value)
-    print(f'Matched {len(rows)} Windows steering and wheel filter cases.')
+            assert float(value).hex() == expected.hex(), (row, expected, value)
+    print(f'Matched {len(rows)} Windows steering and wheel filter cases at live precision.')
 
 
 def main():

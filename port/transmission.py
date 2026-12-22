@@ -26,6 +26,16 @@ def steering(text, body):
     lo = code.index('        volatile RaceCameraValue *destination;')
     hi = code.index('    } else {', lo)
     code = code[:lo] + '        state->steering = delta.value;\n' + code[hi:]
+    # The live x87 sequence stores the filter, factor and delta separately.
+    # Each expression before its store uses extended precision.
+    code = code.replace('double numerator, scaled_time, raw_zoom, filter_step, response;',
+                        'double numerator, response;\n    long double scaled_time, raw_zoom, filter_step;')
+    code = code.replace('racer->control_a8 *', '(long double)racer->control_a8 *')
+    code = code.replace('(filter_step * response) * delta.value', '(filter_step * delta.value) * response')
+    code = code.replace('(*threshold - racer->speed)', '((long double)*threshold - racer->speed)')
+    code = code.replace('scaled_time = delta.value *', 'scaled_time = (long double)delta.value *')
+    code = code.replace('(numerator / racer->scale_148)', '((long double)numerator / racer->scale_148)')
+    code = code.replace('(delta.value - state->steering)', '((long double)delta.value - state->steering)')
     code = re.sub(r'(?:player|racer|state)->', 's->', code)
     return ('#include <math.h>\n' + '\n'.join('static const ' + table for table in tables)
             + '\n' + '\n'.join(constants)

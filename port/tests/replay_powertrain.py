@@ -1,6 +1,5 @@
 """Run the original powertrain on flat and varying torque curves."""
 import itertools
-import math
 import struct
 
 from unicorn import UC_HOOK_CODE
@@ -61,10 +60,8 @@ def main():
     curves = [struct.pack('<200h', *((m * 7 + g * 13 + j) % 101 - 25 for j in range(200)))
               for m in range(11) for g in range(3)]
 
-    precision = 0x27f
-
     def seed(cpu, address, size, data):
-        cpu.reg_write(UC_X86_REG_FPCW, precision)
+        cpu.reg_write(UC_X86_REG_FPCW, 0x37f)
         if not extra['varying']:
             return
         model = extra['model']
@@ -82,23 +79,17 @@ def main():
     lines = subprocess.check_output([ROOT / "port/build-san/rd_dynamics_tests", "--powertrain"],
                                     input="\n".join(rows), text=True).splitlines()
     for (name, args, extra), line in zip(cases, lines, strict=True):
-        precision = 0x37f if name == "tier-torque-index" else 0x27f
         expected = win.observe(vm, True, **args)["final"]
         if name == "finish-delay":
-            # The extended x87 intermediate falls just below the binary64
-            # time sample. The 53-bit driving reference rounds to equality.
-            precision = 0x37f
-            extended = win.observe(vm, True, **args)["final"]
-            assert extended["d8"] == -10000 and extended["f5a8"] == 0
-            precision = 0x27f
-            expected = win.observe(vm, True, **args)["final"]
-            assert expected["d8"] == 9680 and expected["f5a8"] == 1
+            # In a live race the extended finish bound is below the
+            # binary64 time sample. The driver must release the throttle.
+            assert expected["d8"] == -10000 and expected["f5a8"] == 0
         expected["last"] = struct.unpack('<d', vm.uc.mem_read(RACERS + 0x59c, 8))[0]
         for key, actual in zip(("d8", "rpm", "b594", "f5a8", "f2f8", "f51c", "f520", "last"),
                                map(float, line.split()), strict=True):
-            if not math.isclose(actual, expected[key], abs_tol=1e-10, rel_tol=1e-13):
+            if actual.hex() != float(expected[key]).hex():
                 raise AssertionError((name, key, expected[key], actual))
-    print(f"Matched {len(lines)} Windows powertrain cases")
+    print(f"Matched {len(lines)} Windows powertrain cases at live precision")
 
 
 if __name__ == "__main__":

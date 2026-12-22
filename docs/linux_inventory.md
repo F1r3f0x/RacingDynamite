@@ -3372,23 +3372,42 @@ both low-torque counters in 3,187 cases. The varying curves cover all 11
 models, three gears, four difficulty settings and human and AI controllers.
 Airborne state at offset 0x270 and skidding at 0x298 are independent.
 
-Most cases use x87 control word 0x027f as in the driving math tests.
-The Japan torque index case uses the live control word 0x037f. At finish
-time 5 with three places remaining and race time 6.2, Windows retains
-throttle at 0x027f and cuts it at 0x037f because the extended sum falls
-below 6.2. Linux retains throttle for that case. The finish delay still
-needs a synchronized race comparison.
+All compared outputs match bit for bit at the live x87 control word
+`0x037f`. The adapter keeps the force calculation, force blend, RPM
+arithmetic and finish bound in extended precision and retains the
+binary64 stores of the force target and RPM ratio. At finish time 5
+with three places remaining and race time 6.2, the extended finish
+bound falls below 6.2. Windows and Linux both cut throttle in that case.
+[Powertrain replay log](../build/live-session/phase7-sustained-driving/replay-powertrain-final.log)
 
 The [steering adapter](../port/transmission.py) compiles Race_UpdateCameraSmoothing
 and its three model tables. Wheel filtering uses the initial value 10 from
 [vehicle setup](../decomp/src/race_vehicle_setup.c). For joystick and AI
 drivers the steering angle goes straight to the integrator. Keyboard control
 blends with the previous angle. The [replay](../port/tests/replay_transmission.py)
-checks both outputs in 4,400 cases including threshold speeds and release
-across all models and three joystick modes. A [live race test](../port/tests/test_phase6_input.cpp)
+matches both outputs bit for bit in 4,400 cases at `0x037f`, including
+threshold speeds and release across all models and three joystick modes.
+The adapter retains the original multiplication order and the binary64
+stores between the extended calculations. A [live race test](../port/tests/test_phase6_input.cpp)
 checks that centering a joystick clears steering on the next physics update.
-These comparisons cover valid driver state and individual updates. They do
-not verify a complete lap trajectory.
+
+A synchronized Canada Pursue capture compares the integrator inputs for
+4,200 calls. The steering and engine-force mismatches drop from 446 and
+618 to zero. The first remaining input difference is racer index 2's yaw
+rate and velocity at half-step 688, 4.004 seconds after green.
+[Windows input packets](../build/live-session/integrator-countdown/capture/frames.ndjson)
+[Input comparison before](../build/live-session/phase7-sustained-driving/integrator-input-join.json)
+[Input comparison after](../build/live-session/phase7-sustained-driving/integrator-input-join-drive-control-final.json)
+
+In the 45-second replay, matching AI decisions increase from 976 to 1,020
+of 1,378. The first position difference above 0.0001 stays at 10.808
+seconds. In the capture through the first elimination and results, that
+threshold moves from 14.577 to 53.077 seconds and the matched indexed
+frames increase from 1,836 to 2,428 of 2,878. Lap crossings, the local
+elimination at 59.153 seconds and page 1 at 62.485 seconds now occur on
+the same frames. The first results camera difference is at 62.513 seconds.
+[45-second replay](../build/live-session/phase7-sustained-driving/drive-control-45sec-final/comparison.json)
+[Results replay](../build/live-session/phase7-sustained-driving/drive-control-results-final/comparison.json)
 
 ## Turbo, exhaust and burst audio
 

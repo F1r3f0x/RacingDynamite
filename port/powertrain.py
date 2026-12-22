@@ -43,6 +43,26 @@ def powertrain(text, body):
                            ('g_gameMode', 'game_mode'), ('g_raceOrderingElapsedTime', 'elapsed'),
                            ('g_RaceTimer_P2', 'countdown')]:
         code = code.replace(original, 's->' + name)
+    # Preserve the x87 intermediates at the live precision. The force target
+    # and RPM ratio still spill to scratch.value at the original boundaries.
+    for original, extended in [
+        ('s->speed * g_racePowertrainSpeedScale', '(long double)s->speed * g_racePowertrainSpeedScale'),
+        ('(double)temporary * g_racePowertrainFinishDelay', '(long double)temporary * g_racePowertrainFinishDelay'),
+        ('s->last_boost + g_racePowertrainBoostInterval', '(long double)s->last_boost + g_racePowertrainBoostInterval'),
+        ('double base_force = (double)s->adjustment + (double)temporary',
+         'long double base_force = (long double)s->adjustment + temporary'),
+        ('double throttle_scaled = (double)throttle', 'long double throttle_scaled = (long double)throttle'),
+        ('(scratch.value - s->force)', '((long double)scratch.value - s->force)'),
+        ('s->speed * g_racePowertrainCoastScale', '(long double)s->speed * g_racePowertrainCoastScale'),
+        ('double rpm;', 'long double rpm;'),
+        ('rpm = (double)index / (double)(*parameter)', 'rpm = (long double)index / *parameter'),
+        ('scratch.value * g_racePowertrainRpmScale', '(long double)scratch.value * g_racePowertrainRpmScale'),
+        ('((double)temporary - s->rpm)', '((long double)temporary - s->rpm)'),
+        ('((double)throttle - s->rpm)', '((long double)throttle - s->rpm)'),
+        ('(g_racePowertrainRpmTarget - s->rpm)', '((long double)g_racePowertrainRpmTarget - s->rpm)'),
+        ('(-s->rpm)', '(-(long double)s->rpm)'),
+    ]:
+        code = code.replace(original, extended)
     return '\n'.join('static ' + line for line in constants) + '''
 #include "race_powertrain.h"
 void rd_powertrain(RdPowertrain *s, const int16_t *curve, int32_t throttle, int32_t mode) {

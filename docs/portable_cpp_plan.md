@@ -857,14 +857,14 @@ and the position bonus. The race loop supplies keyboard controls.
 python ../run-build-scratch.py -- sh -ec 'python port/configure_ninja.py --cxx clang++ && ninja -C port/build-san rd_dynamics_tests && port/build-san/rd_dynamics_tests && uv run --frozen python -B port/tests/replay_powertrain.py'
 ```
 
-The [Windows comparison](../port/tests/replay_powertrain.py) uses the
-contract's constant torque curve at `0x442670` and checks seven outputs
-for 18 inputs. These include coasting, reverse, AI, throttle remapping,
-skid RPM, sideways slip, boost timing and the finish cutoff. The native
-test uses a nonconstant curve to check the difficulty divisor, skid reset
-and low torque recovery over repeated updates. The Windows fixture labels
-the skid flag at offset `0x298` as airborne. Airborne state lives at
-`0x270` and remains clear in these comparisons.
+The [Windows comparison](../port/tests/replay_powertrain.py) matches eight
+outputs bit for bit in 3,187 cases using constant and varying torque
+curves at live x87 precision. The cases cover coasting, reverse, AI,
+throttle remapping, skid RPM, sideways slip, boost timing and the finish
+cutoff. The fixture supplies actual airborne state at offset `0x270`
+independently of the skid flag at `0x298`. The
+[engine-force and steering replays](linux_inventory.md#engine-force-and-steering)
+also compare the inputs consumed by the integrator during a live race.
 
 #### Keyboard driving
 
