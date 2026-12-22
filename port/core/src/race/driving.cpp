@@ -1,3 +1,4 @@
+#include <rd/core/hal/game_time.h>
 #include <rd/core/race/transmission.h>
 #include <rd/core/race/suspension.h>
 #include <rd/core/hal/body_motion.h>
@@ -192,12 +193,12 @@ DriverControls RaceWorldState::joystick_controls(std::size_t i, input::InputStat
 }
 
 void RaceWorldState::apply_controls(std::size_t i, DriverControls controls, input::InputState& keys,
-                                    audio::AudioEngine* mixer) {
+                                    audio::AudioEngine* mixer, bool ai_shift) {
     auto& r = racers.at(i);
     auto& p = physics.at(i);
     const auto& player = players.at(i);
     auto held = [&](int k) { return keys.key(player.key_bindings[k]).held; };
-    const bool ai = player.controller_kind == 1;
+    const bool ai = player.controller_kind == 1 || r.follow_finished;
     const bool joystick = !ai && player.input_device;
     if (joystick) {
         controls = joystick_controls(i, keys);
@@ -211,6 +212,9 @@ void RaceWorldState::apply_controls(std::size_t i, DriverControls controls, inpu
         controls.brake = held(3) ? 100 : 0;
         controls.throttle = held(2) || (player.auto_accelerate == 1 && !controls.brake) ? 100 : 0;
     }
+    // The sink caches local inputs too. The qualifying camera may hand
+    // this driver to the AI before its first turn at the rotating cursor.
+    if (!ai) ai_stats.at(i).controls = controls;
     const auto [throttle, brake, steering, action] = controls;
     const bool automatic = player.gearbox_or_status != 0;
     RdTransmission t{};
@@ -221,7 +225,7 @@ void RaceWorldState::apply_controls(std::size_t i, DriverControls controls, inpu
     t.gear = r.gear;
     t.counter = r.shift_counter;
     t.limit = 30; // Race player setup, offset 0x14.
-    t.ai = ai;
+    t.ai = player.controller_kind == 1;
     auto publish = [&] {
         r.gear = t.gear;
         r.shift_counter = t.counter;
@@ -232,13 +236,13 @@ void RaceWorldState::apply_controls(std::size_t i, DriverControls controls, inpu
         t.sounds = 0;
     };
     auto select_gear = [&] {
-        if (t.gear && player.gearbox_or_status == 1) {
+        if (ai_shift || (t.gear && player.gearbox_or_status == 1)) {
             const auto& curves = models[0].torque;
             rd_select_gear(&t, curves[1].data(), curves[2].data());
             publish();
         }
     };
-    if (ai || joystick) select_gear();
+    if (ai_shift || joystick) select_gear();
     update_powertrain(i, r.gear > 0 ? throttle : -(automatic ? brake : throttle), r.gear > 0);
     update_turbo(i, 0, mixer, TurboPhase::advance);
     if (mixer) update_car_audio(i, *mixer);
@@ -266,7 +270,7 @@ void RaceWorldState::apply_controls(std::size_t i, DriverControls controls, inpu
     p.smoothed_steering = filter.steering;
     if (action) update_turbo(i, action, mixer, TurboPhase::activate);
     if (!ai && !joystick) select_gear();
-    if (!automatic && !joystick) {
+    if (!automatic && !joystick && !ai) {
         for (int k : {4, 5}) {
             if (held(k) && r.shift_latch != player.key_bindings[k]) {
                 r.shift_latch = player.key_bindings[k];
@@ -357,7 +361,6 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, input::InputState& keys
             }
             update_lap(i, timing.seconds);
             auto& r = racers[i];
-            if (r.has_quit_or_finished) continue;
             auto& p = physics[i];
             if (remote(i)) {
                 p.half_footprint = false;
@@ -372,6 +375,7 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, input::InputState& keys
                 step_landing_contact(i, mixer);
                 p.pitch = r.roll;
                 p.roll = r.pitch;
+                if (r.has_quit_or_finished) continue;
                 RdRemoteMotion motion{p.pos_x, p.pos_z, p.velocity_x, p.velocity_z, r.pos_y,
                                       r.ground_y, r.airborne, r.landing_impact, r.tracking_gate};
                 rd_remote_motion(&motion);
@@ -439,16 +443,19 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, input::InputState& keys
         // Each second substep applies cached controls to all computer drivers.
         // Only the driver at the rotating cursor samples a new racing line.
         auto dispatch_ai = [&](std::size_t i) {
-            if (racers[i].in_wreck() || racers[i].reset_to_road ||
-                remote(i) || players[i].controller_kind != 1 || timing.physics_steps % 2 ||
-                racers[i].has_quit_or_finished)
-                return true;
-            if ((timing.countdown < 0 || timing.countdown > 170) &&
-                (timing.physics_steps / 2) % racers.size() == i && !decide_ai(i)) {
+            const auto& r = racers[i];
+            const auto& player = players[i];
+            if (r.in_wreck() || r.reset_to_road) return true;
+            const int requests = rd_ai_dispatch(
+                (timing.physics_steps - 1) & 1, (timing.physics_steps / 2) % racers.size(),
+                int(i), networked ? settings.multiplayer_mode : 2, player.controller_kind,
+                player.gearbox_or_status, r.gear, r.follow_finished, timing.countdown);
+            if (!requests) return true;
+            if ((requests & RD_AI_DECIDE) && !decide_ai(i)) {
                 load_error = "AI spline lookup";
                 return false;
             }
-            apply_controls(i, ai_stats[i].controls, keys, mixer);
+            apply_controls(i, ai_stats[i].controls, keys, mixer, requests & RD_AI_GEAR);
             return true;
         };
         if (timing.countdown >= 0) {
@@ -460,7 +467,7 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, input::InputState& keys
         for (std::size_t i = 0; i < racers.size(); ++i) {
             auto& r = racers[i];
             auto& p = physics[i];
-            if (!remote(i) && p.check_wall && !r.has_quit_or_finished && !r.in_wreck() && !r.reset_to_road) {
+            if (!remote(i) && p.check_wall && !r.in_wreck() && !r.reset_to_road) {
                 if (std::abs(r.pos_x - p.edge_x) >= 150 || std::abs(r.pos_z - p.edge_z) >= 150) {
                     const auto section = r.road_section_index;
                     const auto step = section < 0 ? 0u - u32(section) : u32(section);
@@ -484,8 +491,7 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, input::InputState& keys
                 p.collide_walls();
             }
             if (!remote(i) && p.check_wall) finish_wall_contact(i, mixer);
-            if (racers[i].has_quit_or_finished || racers[i].in_wreck() ||
-                racers[i].reset_to_road)
+            if (racers[i].in_wreck() || racers[i].reset_to_road)
                 continue;
             const auto& model = models.at(players[i].car_model_id);
             advance(racers[i], physics[i], std::abs(double(model.wheels[0].offset_x)),
@@ -502,7 +508,7 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, input::InputState& keys
     }
     // Local controls run later on the whole-tick clock in Game_StateDispatcher.
     for (std::size_t i = 0; i < racers.size(); ++i) {
-        if (racers[i].has_quit_or_finished || racers[i].wrecked || racers[i].submerged || racers[i].reset_to_road) continue;
+        if (racers[i].wrecked || racers[i].submerged || racers[i].reset_to_road) continue;
         if (racers[i].rolling) {
             if (scene.vehicles[i].body.runtime_state && !move_vehicle(lisa, i)) return false;
             racers[i].ease_body_angles();

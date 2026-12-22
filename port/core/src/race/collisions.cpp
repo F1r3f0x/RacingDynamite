@@ -122,7 +122,7 @@ void RaceWorldState::finish_wall_contact(std::size_t index, audio::AudioEngine* 
 // exchanges momentum, then the flattened car skips further pair contacts.
 void RaceWorldState::collide_cars(audio::AudioEngine* mixer) {
     auto excluded = [](const RacerState& r) {
-        return r.has_quit_or_finished || r.reset_to_road || r.in_wreck() || r.crushed_ticks;
+        return r.reset_to_road || r.in_wreck() || r.crushed_ticks;
     };
     for (std::size_t i = 0; i < racers.size(); ++i) {
         auto& a = racers[i];

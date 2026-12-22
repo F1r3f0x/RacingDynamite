@@ -535,6 +535,21 @@ int main(int argc, char** argv) {
     car.traction_limited = true;
     w.update_powertrain(0, 100, false);
     if (r.torque_bonus || r.skid_ticks != 30) throw std::runtime_error("traction loss");
+    // The first follow-camera step may reuse the last local command before
+    // the AI cursor selects this slot. Automatic shifting overrides manual mode.
+    input::InputState keys;
+    w.players[0].auto_accelerate = 1;
+    w.players[0].gearbox_or_status = 0;
+    w.apply_controls(0, {}, keys, nullptr);
+    if (w.ai_stats[0].controls.throttle != 100) throw std::runtime_error("local control cache");
+    w.players[0].auto_accelerate = 0;
+    r.has_quit_or_finished = 1;
+    r.follow_finished = true;
+    r.gear = 0;
+    r.shift_counter = 30;
+    w.apply_controls(0, w.ai_stats[0].controls, keys, nullptr, true);
+    if (!r.gear || w.ai_stats[0].controls.throttle != 100)
+        throw std::runtime_error("finish control handoff");
     RacerPhysics first;
     first.mass = 1000;
     first.bounds = {-2, 2, -1, 1};
@@ -545,6 +560,8 @@ int main(int argc, char** argv) {
         pair.physics.assign(2, first);
         pair.physics[1].pos_x = 3.8;
         pair.physics[1].pos_z = .1;
+        // A finish flag alone does not disable pair contacts.
+        pair.racers[0].has_quit_or_finished = speed == 20;
         pair.physics[0].velocity_x = speed;
         pair.collide_cars();
         if (!pair.physics[0].pair_contacts || pair.scene.particle_pool[5].lifetime != (speed == 20 ? 15 : 0))

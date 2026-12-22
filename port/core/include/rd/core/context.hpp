@@ -687,7 +687,7 @@ struct RaceWorldState {
     bool decide_ai(std::size_t index);
     DriverControls joystick_controls(std::size_t index, input::InputState& keys);
     void apply_controls(std::size_t index, DriverControls controls, input::InputState& keys,
-                        audio::AudioEngine* mixer);
+                        audio::AudioEngine* mixer, bool ai_shift = false);
     enum class TurboPhase { advance, activate, both };
     void update_turbo(std::size_t index, i32 action, audio::AudioEngine* mixer = nullptr,
                       TurboPhase phase = TurboPhase::both);

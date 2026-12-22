@@ -27,6 +27,8 @@ def race(folder, track, championship=False):
     args.extend(key_args(car_route(keys)))
     subprocess.run(args, check=True)
     gates = []
+    finish_pose = None
+    coasted = False
     rolling, returned = {}, set()
     seen_menu = countdown = racing = False
     hashes = set()
@@ -53,12 +55,17 @@ def race(folder, track, championship=False):
             if car['laps'] != len(gates):
                 assert racing and car['laps'] == len(gates)+1 and not car['lap_gate'], (tick, car)
                 gates.append(tick)
+                if len(gates) == 3:
+                    finish_pose = car['pos']
+            if finish_pose and car['pos'][::2] != finish_pose[::2]:
+                coasted = True
             hashes.update(row.get('view_hashes', []))
             if 'results' in row:
                 assert row['results']['page'] == 1 and clock['finish'] >= 120
                 assert 1 <= car['finish_position'] <= len(row['racers'])
                 result = tick
     assert seen_menu and countdown and racing and result and len(gates) == 3
+    assert coasted, (track, 'car froze at finish', finish_pose)
     assert result > gates[-1] and len(hashes) > 100 and frame.stat().st_size > 18
     if championship:
         with wave.open(str(audio), 'rb') as wav:

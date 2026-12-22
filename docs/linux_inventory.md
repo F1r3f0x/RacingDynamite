@@ -1151,8 +1151,15 @@ does not suppress damage or clear the car's speed.
 The [awards replay](../port/tests/replay_awards.py) checks the shared
 finish-follow flag at offset 0x604, frame resets and the second HUD timer
 bank in 60 solo and four split championship transitions. The first bank
-advances during award drawing. Its animation and subsequent driving by
-finished cars still need integrated comparison.
+advances during award drawing. The [coordinator replay](../port/tests/replay_coordinator.py)
+compares the C dispatch decisions with 1,944 Windows cases, including
+finished drivers and the handoff at 0x604. The finish flag at 0x528 alone
+leaves local physics and pair contacts enabled. Remote prediction stops
+for a finished driver. The native dynamics test checks cached controls,
+automatic shifting after handoff and contact after finishing. The
+[full race replay](../port/tests/replay_full_races.py) checks movement
+between the final crossing and results on all seven tracks. Award
+animation and full post-finish trajectories still need comparison.
 
 The [lean replay](../port/tests/replay_lean.py) checks 432 body updates
 and all 140 bytes of the model 7 attachment across three resolutions.

@@ -3,7 +3,7 @@ from pathlib import Path
 from textwrap import dedent, indent
 import sys
 
-FUNCTIONS = ('Game_InitState', 'Game_GetTime', 'Timer_GetDeltaTime', 'Game_StateDispatcher')
+FUNCTIONS = ('Game_InitState', 'Game_GetTime', 'Timer_GetDeltaTime', 'Game_StateDispatcher', 'Race_StepPhysicsFrame')
 
 
 def race_ticks(source):
@@ -35,6 +35,34 @@ int rd_race_ticks(double *accumulator, double delta_time, int32_t g_NumRacers, v
     int32_t g_ActiveVehicleIndex;
 """ + body.replace('g_subTickAccumulator', '(*accumulator)') + """
     return 1;
+}
+"""
+
+
+def ai_dispatch(source):
+    text = source.with_name('race_collision_coordinator.c').read_text()
+    start = text.index('            if (g_physicsStepToggle == 1)')
+    end = text.index('\n            }', start)
+    body = dedent(text[start:text.index('}', end)+1])
+    # The caller has already excluded wrecks and pending road resets.
+    # Return the coordinator's requests instead of indexing packed records.
+    body = '\n'.join(line for line in body.splitlines()
+                     if not line.strip().startswith(('player =', 'racer =', 'g_ActiveVehicleIndex =')))
+    for base, offset, name in [('player', '4', 'kind'), ('player', '0x0c', 'automatic'),
+                               ('racer', '0x604', 'follow'), ('racer', '0x27c', 'gear')]:
+        body = body.replace(f'*(int32_t *)({base} + {offset})', name)
+    body = body.replace('g_raceNetworkState[0]', 'mode')
+    body = body.replace('Race_SelectAutomaticGear(i);', 'requests |= RD_AI_GEAR;')
+    body = body.replace('Race_UpdateAiController((int8_t)i);', 'requests |= RD_AI_DECIDE;')
+    body = body.replace('Race_ApplyVehicleControlSink(0x1f02, 0, 0, 0);', 'requests |= RD_AI_CACHED;')
+    limit = next(line for line in text.splitlines() if line.startswith('const double g_coordinatorAiTimerLimit='))
+    return """
+int rd_ai_dispatch(uint32_t g_physicsStepToggle, uint32_t g_physicsStepRacerCursor,
+                   int i, int mode, int kind, int automatic, int gear, int follow, double g_RaceTimer_P2)
+{
+    int requests = 0;
+    """ + limit + '\n' + indent(body, '    ') + """
+    return requests;
 }
 """
 
@@ -99,7 +127,7 @@ static int32_t low_word(double value) {
 #define g_frameRateSampleCount clock->count
 #define g_racePauseElapsedMilliseconds clock->origin
 #define g_raceTime clock->seconds
-''' + timer + '\n' + race_ticks(source)
+''' + timer + '\n' + race_ticks(source) + ai_dispatch(source)
 
 
 if __name__ == '__main__':

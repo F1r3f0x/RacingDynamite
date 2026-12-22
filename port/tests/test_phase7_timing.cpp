@@ -95,6 +95,15 @@ void check_messages() {
 }
 } // namespace
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--ai-dispatch") {
+        int toggle, cursor, index, mode, kind, automatic, gear, follow;
+        double countdown;
+        while (std::cin >> toggle >> cursor >> index >> mode >> kind >> automatic >> gear >> follow >>
+               countdown)
+            std::cout << rd_ai_dispatch(toggle, cursor, index, mode, kind, automatic, gear, follow,
+                                        countdown) << '\n';
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--race-ticks") {
         double prior, delta;
         int count;

@@ -27,6 +27,10 @@ typedef int (*RdRunEvent)(void *, RdTickEvent, int32_t);
 int rd_race_ticks(double *accumulator, double delta, int32_t count, void *context,
                   RdReadDriver read_driver, RdRunEvent run_event);
 
+enum { RD_AI_GEAR = 1, RD_AI_DECIDE = 2, RD_AI_CACHED = 4 };
+int rd_ai_dispatch(uint32_t toggle, uint32_t cursor, int index, int mode, int kind,
+                   int automatic, int gear, int follow, double countdown);
+
 typedef void (*RdStartupStep)(void *engine);
 int32_t rd_init_state(void *engine, RdStartupStep probe, RdStartupStep tracks,
                       const int32_t *present, const int32_t *lengths, volatile int32_t *shake,

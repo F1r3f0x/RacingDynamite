@@ -1309,12 +1309,22 @@ seeded from the first car's starting X coordinate.
 ```sh
 python ../run-build-scratch.py -- sh -ec '
   python port/configure_ninja.py --cxx clang++
-  ninja -C port/build-san rd_headless rd_ai_tests
+  ninja -C port/build-san rd_headless rd_ai_tests rd_timing_tests
   port/build-san/rd_ai_tests
+  uv run --frozen python -B port/tests/replay_coordinator.py
   uv run --frozen python -B port/tests/replay_ai.py
   uv run --frozen python -B port/tests/replay_ai_courses.py
 '
 ```
+
+The [coordinator replay](../port/tests/replay_coordinator.py) checks the
+C branch from Race_StepPhysicsFrame that selects automatic shifting,
+new decisions or cached controls. The 1,944 cases vary the rotating
+cursor, physics step, countdown, network role, gearbox, finish and
+follow flags. A finished local driver retains physics and contacts.
+The qualifying results transition gives the computer control of the
+local car, including manual transmissions. Until its cursor turn, the
+car uses the last inputs cached by the control sink.
 
 The [AI replay](../port/tests/replay_ai.py) compares 191 decisions at the
 Windows startup precision and repeats the original 105 at extended
