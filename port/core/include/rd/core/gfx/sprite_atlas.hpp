@@ -13,16 +13,12 @@ namespace rd::gfx {
 
 // 1-based handle ID (0 = invalid/null; 1..2000 = pool slot) so menu/race i32 slots stay 64-bit safe.
 using SpriteHandleId = u32;
-inline constexpr std::size_t kSpriteHandleCount = 2000;
+inline constexpr std::size_t kSpriteHandleCount = RD_SPRITE_HANDLES;
 inline constexpr std::size_t kSpritePackingBucketCount = 257;
 inline constexpr std::size_t kSpriteAtlasPageSize = 256;
 inline constexpr std::size_t kSpriteAtlasPageBytes = kSpriteAtlasPageSize * kSpriteAtlasPageSize;
 
-struct SpriteHandleRecord {
-    i32 image_id = 0;
-    i32 origin_x = 0;
-    i32 origin_y = 0;
-};
+using SpriteHandleRecord = RdSpriteHandle;
 
 struct SpriteDesc {
     const char* name = nullptr;
@@ -70,54 +66,20 @@ public:
     std::size_t page_count() const noexcept;
     std::size_t non_empty_bucket_count() const noexcept;
     i32 next_image_id() const noexcept { return i32(images_.cursor); }
-    u32 free_handle_count() const noexcept { return free_cursor_; }
+    u32 free_handle_count() const noexcept { return pool_.cursor; }
 
 private:
-    struct PackingLeaf {
-        u32 range_start = 0;
-        u32 range_end = 0;
-        u8* pixels = nullptr;
-        PackingLeaf* prev = nullptr;
-        PackingLeaf* next = nullptr;
-    };
-
-    struct PackingStrip {
-        u32 range_start = 0;
-        u32 range_end = 0;
-        u8* pixels = nullptr;
-        PackingLeaf* children = nullptr;
-        PackingStrip* prev = nullptr;
-        PackingStrip* next = nullptr;
-    };
-
-    struct PackingPage {
-        std::array<u8, kSpriteAtlasPageBytes> pixels{};
-        PackingStrip* children = nullptr;
-        PackingPage* prev = nullptr;
-        PackingPage* next = nullptr;
-    };
-
-    struct PackingBucket {
-        PackingBucket* next = nullptr;
-        PackingStrip* strip = nullptr;
-    };
-
     void ensure_initialized();
-    PackingPage* add_page();
-    PackingBucket* add_bucket(i32 height, PackingPage* first_page);
     void assign_packing(SpriteImageEntry& entry, const SpriteDesc& src);
     void release_packing(SpriteImageEntry& entry);
 
     bool initialized_ = false;
-    std::array<SpriteHandleId, kSpriteHandleCount> free_list_{};
-    std::array<SpriteHandleRecord, kSpriteHandleCount> handles_{};
-    u32 free_cursor_ = 0;
+    RdSpritePool pool_{};
 
     RdResourceTable images_{1, 0, 0, nullptr};
     SpriteImageEntry default_image_{};
 
-    PackingPage* pages_ = nullptr;
-    std::array<PackingBucket*, kSpritePackingBucketCount> buckets_{};
+    RdPacking packing_{};
 };
 
 // Resource name hash (IGN_WIN.EXE @ 0x00463790, Gfx_HashResourceName).

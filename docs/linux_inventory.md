@@ -1180,6 +1180,31 @@ sparse deletions, overwrites, cursor reuse and out-of-range IDs. The
 Windows replay substitutes allocation, name copying and pixel packing.
 Both the line and secondary walkers also run against populated registries.
 
+The [packing replay](../port/tests/replay_packing.py) runs the Windows
+allocator and packing routines with an emulated heap. It compares 508
+successive layouts with the [C adapter](../port/resource_c.py). Checks
+cover the page, strip and leaf lists, reverse links, ordered height buckets,
+and live pixel offsets. Both paths copy 779,621 bytes from the same row
+patterns, including padded and negative strides. Six out-of-range dimension
+pairs leave the descriptor and empty tree unchanged. The last release
+removes every page and bucket.
+
+The same replay calls Gfx_InitSpriteHandles and Gfx_SpriteHandleOpNative
+with the original Windows image table and packing code. It compares 4,255
+operations through all 2,000 slots, including exhaustion, replacement,
+duplicate release and reuse. The free stack contains one-based slot IDs
+on Linux. Releasing a handle clears the image ID and retains its origins.
+Each upload clears the name before forwarding the scratch descriptor.
+
+Verification covers valid sprite operations, the 64 KiB alignment used
+by the game and ordinary allocation success. Pointer fields and the
+allocation header use native width. Linux checks allocation failures and
+reserves a bucket before linking its strip. The comparison excludes
+allocator faults, aliasing descriptor storage and incidental register
+values discarded by callers. Large sprites retain a Linux-owned copy
+after the loader releases its source. The full image operation remains
+partial, including ownership of fields outside the packed pixel view.
+
 The [resource replay](../port/tests/replay_resources.py) compares 109 file
 requests through the Windows path builder and image loaders. It captures
 105 sprite payloads and their kind-1 parameter records at registration,

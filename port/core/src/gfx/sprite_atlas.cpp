@@ -1,44 +1,8 @@
 #include <cstdlib>
 #include <new>
-#include <algorithm>
-#include <cstring>
 #include <rd/core/gfx/sprite_atlas.hpp>
 
 namespace rd::gfx {
-
-namespace {
-
-template <typename Node>
-void link_node(Node* prev, Node* cur, Node* next) noexcept {
-    cur->next = next;
-    cur->prev = prev;
-    if (prev != nullptr) {
-        prev->next = cur;
-    }
-    if (next != nullptr) {
-        next->prev = cur;
-    }
-}
-
-template <typename Node>
-Node* find_gap(i32 size, Node* first, bool& insert_at_head) noexcept {
-    if (first == nullptr || static_cast<i32>(first->range_start) >= size) {
-        insert_at_head = true;
-        return nullptr;
-    }
-    insert_at_head = false;
-    Node* cur = first;
-    while (cur != nullptr) {
-        Node* next = cur->next;
-        const u32 limit = (next != nullptr) ? next->range_start : 256u;
-        if (static_cast<i32>(limit - cur->range_end) >= size) {
-            return cur;
-        }
-        cur = next;
-    }
-    return nullptr;
-}
-} // namespace
 
 SpriteAtlas::SpriteAtlas() = default;
 
@@ -57,14 +21,9 @@ void SpriteAtlas::init() {
 
     default_image_ = {};
     default_image_.name = "default";
-    buckets_.fill(nullptr);
-    pages_ = nullptr;
+    rd_packing_init(&packing_);
 
-    free_cursor_ = static_cast<u32>(kSpriteHandleCount);
-    for (std::size_t i = 0; i < kSpriteHandleCount; ++i) {
-        free_list_[i] = static_cast<SpriteHandleId>(i + 1);
-        handles_[i] = {};
-    }
+    rd_sprite_handles_init(&pool_);
     initialized_ = true;
 }
 
@@ -74,273 +33,47 @@ void SpriteAtlas::shutdown() {
     std::free(images_.records);
     images_ = {1, 0, 0, nullptr};
 
-    for (std::size_t i = 0; i < kSpritePackingBucketCount; ++i) {
-        PackingBucket* b = buckets_[i];
-        while (b != nullptr) {
-            PackingBucket* next_b = b->next;
-            delete b;
-            b = next_b;
-        }
-        buckets_[i] = nullptr;
-    }
-
-    PackingPage* page = pages_;
-    while (page != nullptr) {
-        PackingStrip* strip = page->children;
-        while (strip != nullptr) {
-            PackingLeaf* leaf = strip->children;
-            while (leaf != nullptr) {
-                PackingLeaf* next_l = leaf->next;
-                delete leaf;
-                leaf = next_l;
-            }
-            PackingStrip* next_s = strip->next;
-            delete strip;
-            strip = next_s;
-        }
-        PackingPage* next_p = page->next;
-        delete page;
-        page = next_p;
-    }
-    pages_ = nullptr;
-    free_cursor_ = 0;
+    rd_packing_dispose(&packing_);
+    pool_.cursor = 0;
     initialized_ = false;
 }
 
-SpriteAtlas::PackingPage* SpriteAtlas::add_page() {
-    auto* page = new PackingPage();
-    page->next = pages_;
-    if (pages_ != nullptr) {
-        pages_->prev = page;
-    }
-    pages_ = page;
-    return page;
-}
-
-SpriteAtlas::PackingBucket* SpriteAtlas::add_bucket(i32 height, PackingPage* first_page) {
-    PackingPage* page = first_page;
-    PackingStrip* prev_strip = nullptr;
-    bool insert_at_head = false;
-
-    for (;;) {
-        if (page == nullptr) {
-            page = add_page();
-            continue;
-        }
-        prev_strip = find_gap(height, page->children, insert_at_head);
-        if (insert_at_head || prev_strip != nullptr) {
-            break;
-        }
-        page = page->next;
-    }
-
-    auto* strip = new PackingStrip();
-    if (insert_at_head) {
-        strip->range_start = 0;
-        strip->range_end = static_cast<u32>(height);
-        strip->pixels = page->pixels.data();
-        strip->next = page->children;
-        if (page->children != nullptr) {
-            page->children->prev = strip;
-        }
-        page->children = strip;
-    } else {
-        strip->range_start = prev_strip->range_end;
-        strip->range_end = prev_strip->range_end + static_cast<u32>(height);
-        strip->pixels = page->pixels.data() + (strip->range_start << 8);
-        link_node(prev_strip, strip, prev_strip->next);
-    }
-
-    auto* bucket = new PackingBucket();
-    const auto idx = static_cast<std::size_t>(height);
-    bucket->next = buckets_[idx];
-    bucket->strip = strip;
-    buckets_[idx] = bucket;
-    return bucket;
-}
-
 void SpriteAtlas::assign_packing(SpriteImageEntry& entry, const SpriteDesc& src) {
-    const i32 height = entry.height;
-    const i32 width = entry.width;
-    if (height <= 0 || height > 256 || width <= 0 || width > 256) {
-        // Large or degenerate sprites keep standalone pixel storage.
-        entry.atlas_page = nullptr;
-        entry.atlas_u = 0;
-        entry.atlas_v = 0;
-        if (width > 0 && height > 0 && src.pixels != nullptr) {
-            entry.stride = width;
-            entry.standalone_pixels.assign(static_cast<std::size_t>(width) * static_cast<std::size_t>(height), 0u);
-            for (i32 r = 0; r < height; ++r) {
-                std::memcpy(entry.standalone_pixels.data() + static_cast<std::size_t>(r) * static_cast<std::size_t>(width),
-                            src.pixels + static_cast<std::ptrdiff_t>(r) * static_cast<std::ptrdiff_t>(src.stride),
-                            static_cast<std::size_t>(width));
-            }
+    const auto w = entry.width, h = entry.height;
+    if (w <= 0 || h <= 0) return;
+    RdPackingImage image{w, h, reinterpret_cast<uintptr_t>(src.pixels), src.stride};
+    if (w > 256 || h > 256) {
+        // Windows retains the source here. The portable loader owns a copy
+        // because input spans can expire before the first draw.
+        if (src.pixels) {
+            entry.standalone_pixels.resize(std::size_t(w) * h);
+            entry.stride = w;
+            RdPackingImage target{w, h, reinterpret_cast<uintptr_t>(entry.standalone_pixels.data()), w};
+            rd_copy_sprite_pixels(&image, &target);
         }
         return;
     }
-
-    const auto bidx = static_cast<std::size_t>(height);
-    for (;;) {
-        PackingBucket* bucket = buckets_[bidx];
-        if (bucket == nullptr) {
-            add_bucket(height, pages_);
-            continue;
-        }
-        PackingStrip* strip = nullptr;
-        PackingLeaf* prev_leaf = nullptr;
-        bool insert_at_head = false;
-        while (bucket != nullptr) {
-            strip = bucket->strip;
-            prev_leaf = find_gap(width, strip->children, insert_at_head);
-            if (insert_at_head || prev_leaf != nullptr) {
-                break;
-            }
-            bucket = bucket->next;
-        }
-        if (bucket == nullptr) {
-            add_bucket(height, pages_);
-            continue;
-        }
-
-        auto* leaf = new PackingLeaf();
-        if (insert_at_head) {
-            leaf->range_start = 0;
-            leaf->range_end = static_cast<u32>(width);
-            leaf->pixels = strip->pixels;
-            leaf->next = strip->children;
-            if (strip->children != nullptr) {
-                strip->children->prev = leaf;
-            }
-            strip->children = leaf;
-        } else {
-            leaf->range_start = prev_leaf->range_end;
-            leaf->range_end = prev_leaf->range_end + static_cast<u32>(width);
-            leaf->pixels = strip->pixels + leaf->range_start;
-            link_node(prev_leaf, leaf, prev_leaf->next);
-        }
-
-        // Locate owning page so atlas_page/u/v stay 64-bit pointer safe.
-        PackingPage* owner = pages_;
-        while (owner != nullptr) {
-            const u8* base = owner->pixels.data();
-            if (leaf->pixels >= base && leaf->pixels < base + kSpriteAtlasPageBytes) {
-                const auto offset = static_cast<std::size_t>(leaf->pixels - base);
-                entry.atlas_page = owner->pixels.data();
-                entry.atlas_u = static_cast<u8>(offset & 0xFFu);
-                entry.atlas_v = static_cast<u8>((offset >> 8) & 0xFFu);
-                entry.stride = static_cast<i32>(kSpriteAtlasPageSize);
-                break;
-            }
-            owner = owner->next;
-        }
-
-        if (src.pixels != nullptr) {
-            for (i32 r = 0; r < height; ++r) {
-                std::memcpy(leaf->pixels + static_cast<std::size_t>(r) * kSpriteAtlasPageSize,
-                            src.pixels + static_cast<std::ptrdiff_t>(r) * static_cast<std::ptrdiff_t>(src.stride),
-                            static_cast<std::size_t>(width));
-            }
-        } else {
-            for (i32 r = 0; r < height; ++r) {
-                std::memset(leaf->pixels + static_cast<std::size_t>(r) * kSpriteAtlasPageSize,
-                            0, static_cast<std::size_t>(width));
-            }
-        }
-        return;
+    if (!src.pixels) {
+        static const u8 blank[256]{};
+        image.pixels = reinterpret_cast<uintptr_t>(blank);
+        image.stride = 0;
     }
+    if (!rd_packing_assign(&packing_, &image)) throw std::bad_alloc();
+    entry.atlas_page = reinterpret_cast<u8*>(image.pixels & ~uintptr_t(0xffff));
+    entry.atlas_u = u8(image.pixels);
+    entry.atlas_v = u8(image.pixels >> 8);
+    entry.stride = image.stride;
 }
 
 void SpriteAtlas::release_packing(SpriteImageEntry& entry) {
-    if (entry.atlas_page == nullptr || entry.height <= 0 || entry.height > 256 ||
-        entry.width <= 0 || entry.width > 256) {
-        entry.atlas_page = nullptr;
-        entry.standalone_pixels.clear();
-        return;
+    if (entry.atlas_page) {
+        auto* pixels = entry.atlas_page + (std::size_t(entry.atlas_v) << 8) + entry.atlas_u;
+        RdPackingImage image{entry.width, entry.height, reinterpret_cast<uintptr_t>(pixels), entry.stride};
+        rd_packing_release(&packing_, &image);
     }
-
-    u8* const leaf_ptr = entry.atlas_page + (static_cast<std::size_t>(entry.atlas_v) << 8) + entry.atlas_u;
-    u8* const strip_ptr = entry.atlas_page + (static_cast<std::size_t>(entry.atlas_v) << 8);
-
-    PackingPage* page = pages_;
-    while (page != nullptr && page->pixels.data() != entry.atlas_page) {
-        page = page->next;
-    }
-    if (page == nullptr) {
-        entry.atlas_page = nullptr;
-        return;
-    }
-
-    PackingStrip* strip = page->children;
-    while (strip != nullptr && strip->pixels != strip_ptr) {
-        strip = strip->next;
-    }
-    if (strip == nullptr) {
-        entry.atlas_page = nullptr;
-        return;
-    }
-
-    PackingLeaf* leaf = strip->children;
-    while (leaf != nullptr && leaf->pixels != leaf_ptr) {
-        leaf = leaf->next;
-    }
-    if (leaf == nullptr) {
-        entry.atlas_page = nullptr;
-        return;
-    }
-
-    const auto bidx = static_cast<std::size_t>(entry.height);
-    PackingBucket* prev_bucket = nullptr;
-    PackingBucket* bucket = buckets_[bidx];
-    while (bucket != nullptr && bucket->strip != strip) {
-        prev_bucket = bucket;
-        bucket = bucket->next;
-    }
-    if (bucket == nullptr) {
-        entry.atlas_page = nullptr;
-        return;
-    }
-
-    if (leaf->next != nullptr || leaf->prev != nullptr) {
-        if (leaf->prev != nullptr) {
-            leaf->prev->next = leaf->next;
-        } else {
-            strip->children = leaf->next;
-        }
-        if (leaf->next != nullptr) {
-            leaf->next->prev = leaf->prev;
-        }
-    } else {
-        if (strip->next != nullptr || strip->prev != nullptr) {
-            if (strip->prev != nullptr) {
-                strip->prev->next = strip->next;
-            } else {
-                page->children = strip->next;
-            }
-            if (strip->next != nullptr) {
-                strip->next->prev = strip->prev;
-            }
-        } else {
-            if (page->prev != nullptr) {
-                page->prev->next = page->next;
-            } else {
-                pages_ = page->next;
-            }
-            if (page->next != nullptr) {
-                page->next->prev = page->prev;
-            }
-            delete page;
-        }
-        if (prev_bucket != nullptr) {
-            prev_bucket->next = bucket->next;
-        } else {
-            buckets_[bidx] = bucket->next;
-        }
-        delete bucket;
-        delete strip;
-    }
-
-    delete leaf;
     entry.atlas_page = nullptr;
+    entry.atlas_u = entry.atlas_v = 0;
+    entry.standalone_pixels.clear();
 }
 
 i32 SpriteAtlas::image_op(const SpriteDesc* desc, i32 image_id) {
@@ -372,48 +105,28 @@ i32 SpriteAtlas::image_op(const SpriteDesc* desc, i32 image_id) {
 SpriteHandleId SpriteAtlas::handle_op(const SpriteDesc* desc, SpriteHandleId handle) {
     ensure_initialized();
 
-    SpriteHandleId selected = handle;
-    if (selected == 0) {
-        if (desc == nullptr || free_cursor_ == 0) {
-            return 0;
-        }
-        --free_cursor_;
-        selected = free_list_[free_cursor_];
-        handles_[selected - 1].image_id = 0;
-    } else {
-        if (selected > kSpriteHandleCount) {
-            return 0;
-        }
-        const i32 img_id = handles_[selected - 1].image_id;
-        if (img_id == 0) {
-            return 0;
-        }
-        if (desc == nullptr) {
-            image_op(nullptr, img_id);
-            handles_[selected - 1].image_id = 0;
-            handles_[selected - 1].origin_x = 0;
-            handles_[selected - 1].origin_y = 0;
-            if (free_cursor_ < kSpriteHandleCount) {
-                free_list_[free_cursor_++] = selected;
-            }
-            return 0;
-        }
+    RdSpriteWords descriptor{};
+    if (desc) {
+        descriptor = {{reinterpret_cast<uintptr_t>(desc->name), u32(desc->width), u32(desc->height),
+                       desc->flags, reinterpret_cast<uintptr_t>(desc->pixels), u32(desc->stride),
+                       u32(desc->origin_x), u32(desc->origin_y)}};
     }
-
-    SpriteDesc sanitized = *desc;
-    sanitized.name = nullptr; // matches Gfx_SpriteHandleOpNative clearing words[0]
-    const i32 new_id = image_op(&sanitized, handles_[selected - 1].image_id);
-    handles_[selected - 1].image_id = new_id;
-    handles_[selected - 1].origin_x = desc->origin_x;
-    handles_[selected - 1].origin_y = desc->origin_y;
-    return selected;
+    return rd_sprite_handle_op(&pool_, desc ? &descriptor : nullptr, handle,
+        [](void* context, const RdSpriteWords* data, i32 id) {
+            auto& atlas = *static_cast<SpriteAtlas*>(context);
+            if (!data) return atlas.image_op(nullptr, id);
+            const auto& w = data->words;
+            SpriteDesc image{reinterpret_cast<const char*>(w[0]), i32(w[1]), i32(w[2]), u32(w[3]),
+                             reinterpret_cast<const u8*>(w[4]), i32(w[5])};
+            return atlas.image_op(&image, id);
+        }, this);
 }
 
 const SpriteHandleRecord* SpriteAtlas::get_handle(SpriteHandleId handle) const noexcept {
     if (!initialized_ || handle == 0 || handle > kSpriteHandleCount) {
         return nullptr;
     }
-    return &handles_[handle - 1];
+    return &pool_.records[handle - 1];
 }
 
 const SpriteImageEntry* SpriteAtlas::get_image(i32 image_id) const noexcept {
@@ -426,7 +139,7 @@ const SpriteImageEntry* SpriteAtlas::get_image(i32 image_id) const noexcept {
 
 std::size_t SpriteAtlas::page_count() const noexcept {
     std::size_t n = 0;
-    for (const PackingPage* p = pages_; p != nullptr; p = p->next) {
+    for (const auto* p = packing_.pages; p != nullptr; p = p->next) {
         ++n;
     }
     return n;
@@ -434,7 +147,7 @@ std::size_t SpriteAtlas::page_count() const noexcept {
 
 std::size_t SpriteAtlas::non_empty_bucket_count() const noexcept {
     std::size_t n = 0;
-    for (const PackingBucket* b : buckets_) {
+    for (const auto* b : packing_.buckets) {
         if (b != nullptr) {
             ++n;
         }

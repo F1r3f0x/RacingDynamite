@@ -1,3 +1,5 @@
+#include <algorithm>
+#include <stdexcept>
 #include <array>
 #include <iostream>
 #include <rd/core/gfx/image_resources.hpp>
@@ -956,7 +958,107 @@ static int dump_draw_list() {
     return 0;
 }
 
+static int dump_handles() {
+    SpriteAtlas atlas;
+    atlas.init();
+    int id, width, height, x, y, seed;
+    std::array<u8, 256 * 256> pixels{};
+    while (std::cin >> id >> width >> height >> x >> y >> seed) {
+        std::fill_n(pixels.begin(), width * height, u8(seed));
+        SpriteDesc desc{"discard", width, height, u32(seed), pixels.data(), width, x, y};
+        auto out = atlas.handle_op(width ? &desc : nullptr, id);
+        std::cout << out << ' ' << atlas.free_handle_count() << ' ' << atlas.next_image_id()
+                  << ' ' << atlas.page_count();
+        if (auto* record = atlas.get_handle(out ? out : id)) {
+            std::cout << ' ' << record->image_id << ' ' << record->origin_x << ' ' << record->origin_y;
+            if (record->image_id) {
+                const auto* img = atlas.get_image(record->image_id);
+                if (!img->name.empty() || img->stride != 256 || !img->atlas_page) return 1;
+                const int offset = img->atlas_v * 256 + img->atlas_u;
+                std::cout << ' ' << img->width << ' ' << img->height << ' ' << img->flags << ' '
+                          << offset << ' ' << int(img->atlas_page[offset]);
+            }
+        }
+        std::cout << '\n';
+    }
+    return 0;
+}
+
+static int dump_packing() {
+    RdPacking packing{};
+    RdPackingNode occupied{};
+    RdPackingBucket bucket{};
+    packing.pages = &occupied;
+    packing.empty.pixels = reinterpret_cast<u8*>(&occupied);
+    for (auto& b : packing.buckets) b = &bucket;
+    if (rd_packing_init(&packing) || packing.pages || packing.empty.pixels) return 1;
+    for (auto* b : packing.buckets) if (b) return 1;
+    for (int invalid : {-1, 0, 257}) {
+        for (auto img : {RdPackingImage{invalid, 2, 1, 19}, RdPackingImage{3, invalid, 1, 19}}) {
+            if (!rd_packing_assign(&packing, &img) || img.pixels != 1 || img.stride != 19) return 1;
+            rd_packing_release(&packing, &img);
+            if (packing.pages) return 1;
+        }
+    }
+    std::array<RdPackingImage, 128> slots{};
+    std::array<u8, 288 * 256> source{};
+    int id, width, height, pitch, seed;
+    while (std::cin >> id >> width >> height >> pitch >> seed) {
+        auto& image = slots.at(id);
+        if (image.pixels) {
+            rd_packing_release(&packing, &image);
+            image = {};
+        }
+        if (width) {
+            for (std::size_t i = 0; i < source.size(); ++i)
+                source[i] = u8(37 * i + (i >> 8) + seed);
+            auto* start = source.data() + (pitch < 0 ? (1 - height) * pitch : 0);
+            image = {width, height, reinterpret_cast<uintptr_t>(start), pitch};
+            if (!rd_packing_assign(&packing, &image) || image.stride != 256) return 2;
+            for (int y = 0; y < height; ++y)
+                if (std::memcmp(reinterpret_cast<const void*>(image.pixels + 256 * y),
+                                start + y * pitch, width)) return 3;
+        }
+        // Normalize all addresses by page order and byte offset.
+        auto location = [&](uintptr_t ptr) {
+            int index = 0;
+            for (auto* page = packing.pages; page; page = page->next, ++index)
+                if (ptr - reinterpret_cast<uintptr_t>(page->pixels) < 65536)
+                    return index * 65536 + int(ptr & 65535);
+            throw std::runtime_error("unowned pixels");
+        };
+        RdPackingNode* previous_page = nullptr;
+        for (auto* page = packing.pages; page; page = page->next) {
+            if (page->previous != previous_page || (reinterpret_cast<uintptr_t>(page->pixels) & 65535)) return 4;
+            previous_page = page;
+            std::cout << "P";
+            RdPackingNode* previous_strip = nullptr;
+            for (auto* strip = page->children; strip; strip = strip->next) {
+                if (strip->previous != previous_strip || strip->pixels != page->pixels + strip->range_start * 256) return 5;
+                previous_strip = strip;
+                std::cout << "S" << strip->range_start << ',' << strip->range_end;
+                RdPackingNode* previous_leaf = nullptr;
+                for (auto* leaf = strip->children; leaf; leaf = leaf->next) {
+                    if (leaf->previous != previous_leaf || leaf->pixels != strip->pixels + leaf->range_start) return 6;
+                    previous_leaf = leaf;
+                    std::cout << "L" << leaf->range_start << ',' << leaf->range_end;
+                }
+            }
+        }
+        for (int h = 0; h <= 256; ++h)
+            for (auto* b = packing.buckets[h]; b; b = b->next)
+                std::cout << "B" << h << ',' << location(reinterpret_cast<uintptr_t>(b->node->pixels));
+        for (auto& slot : slots)
+            if (slot.pixels) std::cout << "I" << location(slot.pixels);
+        std::cout << '\n';
+    }
+    rd_packing_dispose(&packing);
+    return 0;
+}
+
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--handles") return dump_handles();
+    if (argc == 2 && std::string_view(argv[1]) == "--packing") return dump_packing();
     if (argc == 2 && std::string_view(argv[1]) == "--draw-list") return dump_draw_list();
     if (argc == 2 && std::string_view(argv[1]) == "--resource-colors") return dump_resource_colors();
     if (argc == 2 && std::string_view(argv[1]) == "--text") return dump_text();

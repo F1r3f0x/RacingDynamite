@@ -1,5 +1,6 @@
 """Extract graphics resource records with file offsets and native list pointers."""
 from pathlib import Path
+import re
 import sys
 from textwrap import dedent, indent
 
@@ -22,6 +23,11 @@ FUNCTIONS = ('Gfx_InitSecondaryDefaultWords', 'Gfx_CopySecondaryResourceDescript
              'Gfx_FindNamePair', 'Gfx_FindNamedResource', 'Gfx_GrowPointerTable', 'Gfx_NextOccupiedResourceId',
              'Gfx_NextSecondaryResourceId', 'Gfx_NextLineResourceId', 'Gfx_NextNamedResourceId',
              'Gfx_NextImageResourceId', 'Gfx_SpriteImageOpNative',
+             'Gfx_InitSpriteHandles', 'Gfx_SpriteHandleOpNative',
+             'Gfx_InitSpritePackingState', 'Gfx_LinkSpritePackingNode', 'Gfx_FindSpritePackingGap',
+             'Gfx_AllocAlignedBytes', 'Gfx_FreeAlignedBytes', 'Gfx_AddSpritePackingPage',
+             'Gfx_AddSpritePackingBucket', 'Gfx_AssignSpritePackingStorage',
+             'Gfx_ReleaseSpritePackingStorage', 'Gfx_CopySpriteDescriptorPixels',
              'Gfx_InitNamedPrimitiveDefault', 'Gfx_CopyAllocatedString', 'Gfx_CopyPrimitiveParameters',
              'Gfx_CopyNamedPrimitiveDefault', 'Gfx_CopyNamedPrimitiveDescriptor',
              'Gfx_FreeNamedPrimitiveDescriptor', 'Gfx_NamedPrimitiveOpNative')
@@ -637,6 +643,135 @@ void rd_named_destroy(RdNamedRegistry *registry) {{
 '''
 
 
+def sprite_handles(body):
+    # The free stack stores 1-based pool slots in place of Windows addresses.
+    init = body('InitSpriteHandles').replace('GFX_SPRITE_HANDLE_COUNT', 'RD_SPRITE_HANDLES')
+    init = init.replace('g_nativeSpriteFreeCursor = g_nativeSpriteFreeList + ', 'pool->cursor = ')
+    init = init.replace('(GfxSpriteHandle *)&g_nativeSpriteHandles[handle]', 'handle + 1')
+    init = init.replace('g_nativeSpriteFreeList', 'pool->available').replace('g_nativeSpriteHandles', 'pool->records')
+    # Copying descriptor zero reads the default. Only its name is nonzero,
+    # and the handle operation always clears that field before use.
+    init = init.replace('Gfx_CopySpriteDescriptor((GfxSpriteDescriptor *)&g_nativeSpriteScratch, 0);',
+                        'memset(&pool->scratch, 0, sizeof(pool->scratch));\n    pool->scratch.words[0] = (uintptr_t)"default";')
+    op = body('SpriteHandleOpNative')
+    op = op.replace('    uint32_t cursor;', '').replace('    selected = handle;',
+         '    if (id > RD_SPRITE_HANDLES) return 0;\n    selected = id ? &pool->records[id - 1] : NULL;')
+    op = op.replace('g_nativeSpriteFreeCursor == g_nativeSpriteFreeList', '!pool->cursor')
+    op = op[:op.index('        --g_nativeSpriteFreeCursor;')] + """
+        id = pool->available[--pool->cursor];
+        selected = &pool->records[id - 1];
+""" + op[op.index('        selected->image_id = 0;'):]
+    a = op.index('            cursor = ')
+    op = op[:a] + '            pool->available[pool->cursor++] = id;\n' + op[op.index('            return 0;', a):]
+    op = op.replace('return (GfxSpriteHandle *)selected;', 'return id;')
+    op = op.replace('GfxSpriteHandle', 'RdSpriteHandle').replace('GfxSpriteDescriptor', 'RdSpriteWords')
+    op = op.replace('g_nativeSpriteScratch', 'pool->scratch').replace('Gfx_SpriteImageOpNative(', 'operation(context, ')
+    return f"""
+int rd_sprite_handles_init(RdSpritePool *pool) {{
+{init}
+}}
+uint32_t rd_sprite_handle_op(RdSpritePool *pool, const RdSpriteWords *descriptor,
+                             uint32_t id, RdImageOp operation, void *context) {{
+{op}
+}}
+"""
+
+
+def packing(body):
+    # Keep the original page alignment and low-bit coordinate masks. The
+    # allocator header holds a native pointer and can be unaligned.
+    alloc = body('AllocAlignedBytes').replace('uint32_t', 'uintptr_t').replace('4u', 'sizeof(uintptr_t)')
+    alloc = alloc.replace('    /* Keep the unchecked division', '    if (!allocation) return NULL;\n    /* Keep the unchecked division')
+    alloc = alloc.replace('*(volatile uintptr_t *)(header + alignment) = allocation;',
+                          'memcpy((void *)(header + alignment), &allocation, sizeof(allocation));')
+    release = body('FreeAlignedBytes').replace('uint32_t allocation;', 'uintptr_t allocation;')
+    release = release.replace('allocation = *(const volatile uint32_t *)((uint32_t)pointer - 4u);',
+                              'memcpy(&allocation, pointer - sizeof(allocation), sizeof(allocation));')
+
+    def native(name):
+        code = body(name).replace('GfxSpritePackingNode', 'RdPackingNode').replace('GfxSpritePackingBucket', 'RdPackingBucket')
+        code = code.replace('GfxSpriteDescriptor', 'RdPackingImage').replace('GfxSpritePixelView', 'RdPackingImage')
+        code = code.replace('g_spritePackingPages', 'state->pages').replace('g_spritePackingBuckets', 'state->buckets')
+        code = code.replace('g_spritePackingTemplate', 'state->empty').replace('GFX_SPRITE_PACKING_BUCKET_COUNT', '257')
+        code = code.replace('0xFFFFFFFFu', '(~(uintptr_t)0)').replace('0xffffffffu', '(~(uintptr_t)0)')
+        for field in ('page', 'strip', 'node', 'leaf'):
+            code = code.replace('(uint32_t)' + field + '->pixels', '(uintptr_t)' + field + '->pixels')
+        return code.replace('    uint32_t gap;', '')
+
+    page = native('AddSpritePackingPage').replace('Gfx_AllocBytes(24u);',
+             'Gfx_AllocBytes(sizeof(*page));\n    if (!page) return NULL;')
+    page = page.replace('    page->pixels = result;', '    if (!result) { free((void *)page); return NULL; }\n    page->pixels = result;')
+    bucket = native('AddSpritePackingBucket').replace('volatile uint32_t offset;', 'volatile uintptr_t offset;')
+    bucket = bucket.replace('Gfx_AddSpritePackingPage();', 'if (!Gfx_AddSpritePackingPage(state)) return NULL;')
+    # Reserve the bucket before publishing its strip so a failed allocation
+    # never leaves a linked strip with no corresponding height entry.
+    reservation = '    bucket = Gfx_AllocBytes(sizeof(*bucket));'
+    bucket = bucket.replace(reservation, '').replace('    memcpy((void *)node,',
+        '    if (!node) return NULL;\n' + reservation +
+        '\n    if (!bucket) { free((void *)node); return NULL; }\n    memcpy((void *)node,')
+    copy = native('CopySpriteDescriptorPixels').replace('uint32_t from', 'uintptr_t from').replace('uint32_t to', 'uintptr_t to')
+    assign = native('AssignSpritePackingStorage').replace('volatile uint32_t base;', 'volatile uintptr_t base;')
+    assign = re.sub(r'Gfx_AddSpritePackingBucket\(([^;]+)\);', r'if (!Gfx_AddSpritePackingBucket(state, \1)) return 0;', assign)
+    assign = assign.replace('        memcpy((void *)node,', '        if (!node) return 0;\n        memcpy((void *)node,')
+    assign = assign.replace('Gfx_CopySpriteDescriptorPixels', 'rd_copy_sprite_pixels').replace('return;', 'return 1;')
+    drop = native('ReleaseSpritePackingStorage').replace('uint32_t pixels;', 'uintptr_t pixels;')
+    drop = drop.replace('0xffff0000u', '~(uintptr_t)0xffff').replace('0xffffff00u', '~(uintptr_t)0xff')
+    return f"""
+int rd_packing_init(RdPacking *state) {{
+{native('InitSpritePackingState')}
+}}
+static unsigned char *Gfx_AllocAlignedBytes(uint32_t size, uint32_t alignment) {{
+{alloc}
+}}
+static void Gfx_FreeAlignedBytes(unsigned char *pointer) {{
+{release}
+}}
+static RdPackingNode *Gfx_LinkSpritePackingNode(RdPackingNode *previous, RdPackingNode *current, RdPackingNode *next) {{
+{native('LinkSpritePackingNode')}
+}}
+static RdPackingNode *Gfx_FindSpritePackingGap(int32_t size, RdPackingNode *first) {{
+{native('FindSpritePackingGap')}
+}}
+static void *Gfx_AddSpritePackingPage(RdPacking *state) {{
+{page}
+}}
+static RdPackingBucket *Gfx_AddSpritePackingBucket(RdPacking *state, int32_t size, RdPackingNode *first_page) {{
+{bucket}
+}}
+const RdPackingImage *rd_copy_sprite_pixels(const RdPackingImage *source, const RdPackingImage *destination) {{
+{copy}
+}}
+int rd_packing_assign(RdPacking *state, RdPackingImage *descriptor) {{
+{assign}
+    return 1;
+}}
+void rd_packing_release(RdPacking *state, RdPackingImage *descriptor) {{
+{drop}
+}}
+static void free_nodes(RdPackingNode *node, int page) {{
+    while (node) {{
+        RdPackingNode *next = node->next;
+        free_nodes(node->children, 0);
+        if (page) Gfx_FreeAlignedBytes(node->pixels);
+        free(node);
+        node = next;
+    }}
+}}
+void rd_packing_dispose(RdPacking *state) {{
+    free_nodes(state->pages, 1);
+    for (int i = 0; i < 257; ++i) {{
+        RdPackingBucket *bucket = state->buckets[i];
+        while (bucket) {{
+            RdPackingBucket *next = bucket->next;
+            free(bucket);
+            bucket = next;
+        }}
+    }}
+    rd_packing_init(state);
+}}
+"""
+
+
 def generate(source, ids, walk):
     text = source.read_text() + "\n" + walk.read_text()
 
@@ -758,6 +893,8 @@ uint32_t rd_resource_hash(const char *name, size_t size) {{
 
 #define Gfx_AllocBytes malloc
 #define Gfx_FreeBytes free
+{sprite_handles(body)}
+{packing(body)}
 #define GfxPairStorageControl RdNamePairs
 #define Gfx_InsertNamePair rd_pairs_insert
 #define Gfx_ShrinkNamePairs rd_pairs_shrink

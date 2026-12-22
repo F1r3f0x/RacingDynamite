@@ -168,6 +168,14 @@ Every module ported into `port/core/` follows these six rules so the engine runs
 - Port `color`, `font` (`.LFT`), `graphics_dispatch`, `graphics_resources`, sprite packing/tables, `renderer`, and `lisa3d` (converting all ~1,206 32-bit pointer casts to typed pointers / 32-bit arena handles).
 - **Exit Gate**: Headless 2D/3D rendered indexed framebuffers and palettes match Phase 1 traces pixel-for-pixel.
 
+The [sprite packing comparison](../port/tests/replay_packing.py) checks
+the original Windows page layout, copied pixels, handle reuse and release
+order against the live Linux atlas. After building `rd_phase5_tests`, run
+
+```sh
+python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_packing.py
+```
+
 The [Lisa3D grid and camera tests](../port/tests/test_phase5b_lisa3d.cpp) cover object
 reuse, region filtering and the two projection tests in
 [the Windows reference](../decomp/src/lisa3d.c). With local retail assets,

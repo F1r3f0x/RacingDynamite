@@ -5,6 +5,48 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+enum { RD_SPRITE_HANDLES = 2000 };
+typedef struct {
+    int32_t image_id, origin_x, origin_y;
+} RdSpriteHandle;
+typedef struct {
+    uintptr_t words[16];
+} RdSpriteWords;
+typedef struct {
+    RdSpriteHandle records[RD_SPRITE_HANDLES];
+    uint32_t available[RD_SPRITE_HANDLES], cursor;
+    RdSpriteWords scratch;
+} RdSpritePool;
+typedef int32_t (*RdImageOp)(void *, const RdSpriteWords *, int32_t);
+int rd_sprite_handles_init(RdSpritePool *pool);
+uint32_t rd_sprite_handle_op(RdSpritePool *pool, const RdSpriteWords *descriptor,
+                             uint32_t id, RdImageOp operation, void *context);
+
+// The low 16 bits of a packed pixel address encode its row and column.
+typedef struct RdPackingNode {
+    uint32_t range_start, range_end;
+    unsigned char *pixels;
+    struct RdPackingNode *children, *previous, *next;
+} RdPackingNode;
+typedef struct RdPackingBucket {
+    struct RdPackingBucket *next;
+    RdPackingNode *node;
+} RdPackingBucket;
+typedef struct {
+    RdPackingNode empty, *pages;
+    RdPackingBucket *buckets[257];
+} RdPacking;
+typedef struct {
+    int32_t width, height;
+    uintptr_t pixels;
+    int32_t stride;
+} RdPackingImage;
+int rd_packing_init(RdPacking *state);
+int rd_packing_assign(RdPacking *state, RdPackingImage *descriptor);
+void rd_packing_release(RdPacking *state, RdPackingImage *descriptor);
+void rd_packing_dispose(RdPacking *state);
+const RdPackingImage *rd_copy_sprite_pixels(const RdPackingImage *source, const RdPackingImage *destination);
+
 // Preserve original node bytes separately from native traversal pointers.
 typedef struct RdParameterNode {
     const uint8_t *data;
