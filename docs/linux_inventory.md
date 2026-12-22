@@ -3702,6 +3702,19 @@ opponent. It matches all 260 indexed frames and projected vertex frames in
 the opening replay, including 62 frames with an active ghost opponent.
 [Windows replay with native ghost](../build/live-session/full-time-trial/windows-with-native-ghost/comparison.json)
 
+A synchronized Canada replay starts from the original BTZ and uses all
+5,679 Windows frame timestamps. The computer controller takes over after
+the first race frame. Position, velocity and yaw match on every frame
+at the nine significant digits emitted by the native trace. The physics
+step counts, three lap crossings at 50.771, 102.067 and 150.115 seconds,
+and first results board at 153.447 seconds match. The ghost capture
+cursor agrees on each frame and reaches 11,050 poses. This headless
+replay ends at the first results board. Synchronized save-file bytes
+after leaving the board and composed pixels are still open.
+[Synchronized Time Trial comparison](../build/live-session/time-trial-synchronized/comparison.json)
+[Original clock schedule](../build/live-session/time-trial-synchronized/native-input.txt)
+[Legacy capture comparator](../build/live-session/time-trial-synchronized/compare.py)
+
 ### Championship advancement
 
 The Linux build reads the course sequence from race.c and compiles the
