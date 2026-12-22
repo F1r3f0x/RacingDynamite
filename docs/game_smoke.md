@@ -82,6 +82,16 @@ python ../run-build-scratch.py -- uv run --frozen python port/tests/replay_sdl.p
 python ../run-build-scratch.py -- uv run --frozen python port/tests/replay_sdl_clock.py "$report_dir/frames.ndjson" "$native_samples"
 ```
 
+Use `--capture-grid` to compare frames drawn by both live executables.
+The runner pauses the default Championship near countdown 148, saves
+the 320×200 frame via F12, then returns through Pause and Quit. It retains
+the TGA and racer positions to identify pose differences at capture.
+
+```sh
+python ../run-build-scratch.py --private-wine -- uv run --frozen python tools/port_smoke.py --disc "$disc" --cd-cue ../instaladores/IGNITION.CUE --original --through return --capture-grid --seconds 36
+python ../run-build-scratch.py -- uv run --frozen python port/tests/replay_sdl.py --windows-smoke "$smoke_dir" --grid-out "$replay_dir"
+```
+
 Start with the reference and repeat the same scenario on the qualified
 build. Choose the same track, vehicle and race type on each run. Use a
 single-player race and steer through the finish. After the results, return

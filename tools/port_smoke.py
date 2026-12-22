@@ -27,7 +27,7 @@ ORIGINAL = dict(g_nativeStage=0x493734, g_gameMainState=0x639394,
                 g_gameInRace=0x525E5C, g_IsAttractDemoMode=0x5DAFF0,
                 g_NumRacers=0x6192F0, g_nativeLastFrameTime=0x49373C)
 RACE_SAMPLES = dict(g_pGameRacerStates=0x5daffc, g_RaceTimer_P2=0x552e48,
-                    g_raceTime=0x553090, g_CurrentTrackIndex=0x552fc4)
+                    g_raceTime=0x553090, g_CurrentTrackIndex=0x552fc4, g_racePaused=0x494990)
 STEPS = ('startup', 'menu', 'load', 'race', 'return')
 DISC_SHA256 = 'c807b05a06b8e0ec2b4efc72e07d98e31db62b79d60c51e186b968bb8d3fc179'
 
@@ -207,11 +207,39 @@ def start_acceleration(screen, sample, record=None, *, poll_interval=.03):
     raise RuntimeError('The race did not finish the acceleration interval')
 
 
-def quit_race(process, trace, log, env, delay=6):
+def capture_grid(screen, sample, folder):
+    """Pause after the chase camera has settled and before the light is green."""
+    deadline = time.monotonic() + 12
+    while time.monotonic() < deadline:
+        row = sample()
+        if row and 148 <= row['countdown'] < 160:
+            break
+        time.sleep(.01)
+    else:
+        raise RuntimeError('The race did not reach the grid capture interval')
+    tap_key(screen, 'Escape')
+    while time.monotonic() < deadline:
+        row = sample()
+        if row and row['paused'] and 148 <= row['countdown'] < 160:
+            break
+        time.sleep(.01)
+    else:
+        raise RuntimeError('The race did not pause in the grid capture interval')
+    tap_key(screen, 'F12')
+    while time.monotonic() < deadline:
+        for path in folder.iterdir():
+            if path.name.casefold() == 'ign0.tga' and path.stat().st_size == 786 + 320 * 200:
+                return row, path
+        time.sleep(.02)
+    raise RuntimeError('F12 did not save the paused 320×200 grid')
+
+
+def quit_race(process, trace, log, env, delay=6, *, paused=False):
     """Exercise the English pause/quit path only while the test race is active."""
     time.sleep(delay)
     with log.open('a') as stream:
-        for key in ('Escape', 'Down', 'Down', 'Return', 'y'):
+        keys = ('Down', 'Down', 'Return', 'y') if paused else ('Escape', 'Down', 'Down', 'Return', 'y')
+        for key in keys:
             if process.poll() is not None or not trace.is_file():
                 return
             lines = trace.read_text().splitlines()
@@ -350,8 +378,13 @@ def observe(out, game, addresses, args, screen, report=None):
                         drive = start_acceleration(screen, lambda: read_race_sample(game/'race-samples.ndjson'))
                         if report is not None:
                             report['drive_start'] = drive
+                    if args.capture_grid:
+                        grid, image = capture_grid(screen, lambda: read_race_sample(game/'race-samples.ndjson'), game)
+                        shutil.copyfile(image, out/'paused-grid.tga')
+                        (out/'paused-grid.json').write_text(json.dumps(grid, indent=2) + '\n')
                     if args.through == 'return':
-                        quit_race(process, game/'states.txt', out/'inputs.log', env, delay=0 if args.drive_start else 6)
+                        quit_race(process, game/'states.txt', out/'inputs.log', env,
+                                  delay=0 if args.drive_start or args.capture_grid else 6, paused=args.capture_grid)
                 if process.wait(timeout=seconds+60):
                     raise subprocess.CalledProcessError(process.returncode, command)
             finally:
@@ -385,10 +418,13 @@ def main():
     cli.add_argument('--start-race', action='store_true',
                      help='Drive the default menus with literal keys on nested Xwayland')
     cli.add_argument('--drive-start', action='store_true', help='Hold Up through the start and record the opening trajectory')
+    cli.add_argument('--capture-grid', action='store_true', help='Save the paused default grid via F12 and return to the menu')
     cli.add_argument('--summary-json', type=Path,
                      help='Optional path to write a compact milestone summary JSON')
     args = cli.parse_args()
-    args.start_race |= args.drive_start
+    if args.capture_grid and (args.drive_start or args.through != 'return'):
+        cli.error('--capture-grid requires --through return and its own race')
+    args.start_race |= args.drive_start or args.capture_grid
     if args.start_race and (args.display != 'xwayland' or args.through not in ('load', 'race', 'return')):
         cli.error('--start-race requires --through load, race or return and nested Xwayland')
     if args.trace_display and args.seconds > 30:
@@ -404,7 +440,7 @@ def main():
         cli.error('Finish requires a human gameplay and audio observation in a terminal')
     original = Path(os.environ.get('IGNITION_ORIGINAL', ROOT/'Ignition/Ignition/IGN_WIN.EXE'))
     disc = IgnitionDisc(args.disc, target=original)
-    observed = ORIGINAL | RACE_SAMPLES if args.drive_start else ORIGINAL
+    observed = ORIGINAL | RACE_SAMPLES if args.drive_start or args.capture_grid else ORIGINAL
     image, addresses = original, observed
     tree = subprocess.check_output(['git', 'rev-parse', 'HEAD^{tree}'], cwd=ROOT, text=True).strip()
     if not args.original:
@@ -423,6 +459,7 @@ def main():
     print('Gameplay report directory', out, flush=True)
     game = scratch/'game'
     report = dict(tree=tree, display=args.display, original=args.original, start_race=args.start_race,
+                  capture_grid=args.capture_grid,
                   image_sha256=sha(image), disc_sha256=disc.sha256,
                   observer_sha256=sha(ROOT/'tests/game_smoke/observer.c'), addresses=addresses,
                   seconds=args.seconds, through=args.through, trace_display=args.trace_display,

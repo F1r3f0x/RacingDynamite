@@ -46,20 +46,21 @@ static LONG car_word(const unsigned char *car, int offset)
 static void sample_race(FILE *trace, HANDLE process, const DWORD *state, const DWORD *addresses)
 {
     unsigned char cars[8][0x368];
-    DWORD base, track;
+    DWORD base, track, paused;
     double countdown, seconds;
     unsigned i, count = state[6];
     if (!trace || !state[4] || state[5] || count < 1 || count > 8) return;
     if (!read_game(process, addresses[0], &base, sizeof(base)) || !base ||
         !read_game(process, addresses[1], &countdown, sizeof(countdown)) ||
         !read_game(process, addresses[2], &seconds, sizeof(seconds)) ||
-        !read_game(process, addresses[3], &track, sizeof(track)))
+        !read_game(process, addresses[3], &track, sizeof(track)) ||
+        !read_game(process, addresses[4], &paused, sizeof(paused)))
         return;
     for (i = 0; i < count; ++i)
         if (!read_game(process, base + i * 0x484c, cars[i], sizeof(cars[i]))) return;
 
-    fprintf(trace, "{\"time\":%lu,\"countdown\":%.17g,\"seconds\":%.17g,\"track\":%lu,\"racers\":[",
-            state[7], countdown, seconds, track);
+    fprintf(trace, "{\"time\":%lu,\"countdown\":%.17g,\"seconds\":%.17g,\"track\":%lu,\"paused\":%lu,\"racers\":[",
+            state[7], countdown, seconds, track, paused);
     for (i = 0; i < count; ++i) {
         const unsigned char *car = cars[i];
         fprintf(trace, "%s{\"pos\":[%.17g,%.17g,%.17g],\"vel\":[%.17g,%.17g,%.17g],"
@@ -78,17 +79,17 @@ int main(int argc, char **argv)
     STARTUPINFOA startup;
     PROCESS_INFORMATION process;
     DWORD start, now, elapsed, limit, exit_code, count, reply;
-    DWORD addresses[8], race_addresses[4], values[8], previous[8];
+    DWORD addresses[8], race_addresses[5], values[8], previous[8];
     int i, ready, last_ready = -1;
     char command[] = "IGN_WIN.EXE";
     FILE *trace, *race_trace = NULL;
-    if (argc != 10 && argc != 14) return 10;
+    if (argc != 10 && argc != 15) return 10;
     limit = strtoul(argv[1], NULL, 10) * 1000;
     for (i = 0; i < 8; ++i) addresses[i] = strtoul(argv[i+2], NULL, 16);
     trace = fopen("states.txt", "w");
     if (!trace) return 11;
-    if (argc == 14) {
-        for (i = 0; i < 4; ++i) race_addresses[i] = strtoul(argv[i+10], NULL, 16);
+    if (argc == 15) {
+        for (i = 0; i < 5; ++i) race_addresses[i] = strtoul(argv[i+10], NULL, 16);
         race_trace = fopen("race-samples.ndjson", "w");
         if (!race_trace) return 11;
     }

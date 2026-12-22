@@ -1393,6 +1393,16 @@ timer samples.
 [Independent launch comparison](../build/live-session/race-deadline-full-clock/replay.log)
 [Original routines on both schedules](../build/live-session/race-deadline-full-clock/timer-origin.log)
 
+The paused starting-grid comparison captures each executable's own
+indexed frame through F12. The sessions wrote identical settings and
+track palettes, with the same visible pause menu layout. Of 64,000
+indexed pixels, 4,573 differ in the paired captures. The original paused
+at countdown 149.184 and SDL paused at 148.464. All six racer positions
+were within 0.00069 world units at capture. The difference count includes
+the effects of the independent pause times and scene rendering.
+[Windows grid metadata](../build/game-smoke/67a36bc198558c4c52f36a231e160b0df630a89b/2ac60827fb014ab6a5081f80ecb1c5ba/paused-grid.json)
+[SDL grid comparison](../build/live-session/paired-paused-grid/replay.log)
+
 ## Surface, sprite and resource paths
 
 Menu and loading frames pass through the first type-1 buffer before

@@ -14,7 +14,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
-from port_smoke import START_DRIVE_MS, display, start_acceleration
+from port_smoke import START_DRIVE_MS, capture_grid, display, start_acceleration
 from port_memscan import UnixSocketMemBackend
 from x11_test_keys import clear_num_lock, held_key, tap_key
 from replay_opening_clock import race_scalars
@@ -59,7 +59,31 @@ def native_race_sample(socket):
     clock = frame['race_clock']
     return dict(time=frame['elapsed_ms'], countdown=clock['countdown'], seconds=clock['seconds'],
                 updates=clock['updates'], physics_steps=clock['physics_steps'],
-                track=frame['race_setup']['track'], racers=frame['racers'])
+                track=frame['race_setup']['track'], paused=frame['scalars']['g_racePaused'],
+                racers=frame['racers'])
+
+
+def compare_grid(windows, image, state, out):
+    reference = json.loads((windows / 'paused-grid.json').read_text())
+    reference_image = (windows / 'paused-grid.tga').read_bytes()
+    current = image.read_bytes()
+    if out:
+        out.mkdir(parents=True, exist_ok=True)
+        (out / 'paused-grid.tga').write_bytes(current)
+        (out / 'paused-grid.json').write_text(json.dumps(state, indent=2) + '\n')
+    assert reference['track'] == state['track'] == 0
+    assert reference['paused'] and state['paused']
+    assert len(reference['racers']) == len(state['racers']) == 6
+    assert current[:18] == reference_image[:18]
+    assert len(current) == len(reference_image) == 786 + 320 * 200
+    assert len(set(reference_image[786:])) > 32 and len(set(current[786:])) > 32
+    assert current[18:786] == reference_image[18:786], 'Track palettes in the two screenshots differ'
+    offsets = [math.dist(win['pos'], sdl['pos'])
+               for win, sdl in zip(reference['racers'], state['racers'], strict=True)]
+    different = sum(a != b for a, b in zip(reference_image[786:], current[786:], strict=True))
+    print(f'Grid frames use the same track palette and differ at {different} of 64,000 indexed pixels.')
+    print(f'Windows countdown {reference["countdown"]:.3f}, SDL countdown {state["countdown"]:.3f}')
+    print(f'Vehicle position offsets at capture {offsets}')
 
 
 def windows_clock_samples(folder):
@@ -158,7 +182,8 @@ def play(folder, screen, args, ghost=None):
     display_keys = args.display_keys and not ghost
     high = (args.high_resolution or display_keys) and not ghost
     windows_smoke = args.windows_smoke if not ghost else None
-    windows_drive = windows_smoke and (windows_smoke / 'race-samples.ndjson').is_file()
+    windows_grid = windows_smoke and (windows_smoke / 'paused-grid.tga').is_file()
+    windows_drive = windows_smoke and not windows_grid and (windows_smoke / 'race-samples.ndjson').is_file()
     expected_settings = None if ghost else args.race_settings
     if windows_smoke:
         expected_settings = windows_smoke / 'race-settings.btz'
@@ -191,7 +216,7 @@ def play(folder, screen, args, ghost=None):
 
             assert read(0x50f070) == 8
             if windows_smoke:
-                count = literal_race_start(socket, screen, poll_interval=.005 if windows_drive else .10)
+                count = literal_race_start(socket, screen, poll_interval=.005 if windows_drive or windows_grid else .10)
                 expected_count = windows_start_inputs(windows_smoke)
                 assert count == expected_count, (count, expected_count)
                 print(f'Windows and SDL both started the race after {count} literal Return presses.')
@@ -265,6 +290,9 @@ def play(folder, screen, args, ghost=None):
                 else:
                     original = [json.loads(line) for line in (windows_smoke / 'race-samples.ndjson').read_text().splitlines()]
                 compare_opening(original, samples)
+            elif windows_grid:
+                state, image = capture_grid(screen, lambda: native_race_sample(socket), folder / 'profile')
+                compare_grid(windows_smoke, image, state, args.grid_out)
             elif windows_smoke:
                 time.sleep(6)
             else:
@@ -283,7 +311,8 @@ def play(folder, screen, args, ghost=None):
                     x('key', '--delay', '160', key)
 
             if not ghost:
-                pause_key('Escape')
+                if not windows_grid:
+                    pause_key('Escape')
                 assert read(0x494990) == 1
                 if display_keys:
                     tap_key(screen, 'F12')
@@ -336,14 +365,19 @@ if __name__ == '__main__':
     parser.add_argument('--windows-smoke', type=Path, help='Compare the literal key route with a Windows smoke report')
     parser.add_argument('--windows-clock', type=Path, help='Compare the positions to a synchronized Windows opening-clock report')
     parser.add_argument('--trajectory-out', type=Path, help='Save the native opening samples for a Windows drive report')
+    parser.add_argument('--grid-out', type=Path, help='Save the native paused grid for a Windows grid report')
 
     args = parser.parse_args()
     if args.windows_smoke and (args.full_intro or args.high_resolution or args.display_keys or args.race_settings):
         parser.error('--windows-smoke runs the default Championship and pause/quit route')
-    if args.trajectory_out and not (args.windows_smoke and (args.windows_smoke / 'race-samples.ndjson').is_file()):
+    has_grid = args.windows_smoke and (args.windows_smoke / 'paused-grid.tga').is_file()
+    if args.grid_out and not has_grid:
+        parser.error('--grid-out requires a Windows smoke report from --capture-grid')
+    has_drive = args.windows_smoke and not has_grid and (args.windows_smoke / 'race-samples.ndjson').is_file()
+    if args.trajectory_out and not has_drive:
         parser.error('--trajectory-out requires a Windows report from --drive-start')
     if args.windows_clock:
-        if not (args.windows_smoke and (args.windows_smoke / 'race-samples.ndjson').is_file()):
+        if not has_drive:
             parser.error('--windows-clock requires a Windows smoke report from --drive-start')
         settings = args.windows_clock / 'race-settings.btz'
         if not (settings.is_file() and (args.windows_clock / 'frames.ndjson').is_file()):
