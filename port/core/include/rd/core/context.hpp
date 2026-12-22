@@ -537,7 +537,7 @@ struct RaceTiming {
     f64 seconds = 0, elapsed = 0, delta = 0, countdown = 0, finish = -1, track_best = 0;
     i32 skip = 0, trial_ticks = 0;
     bool active = false, merged_view = false, trial_limit = false;
-    f64 sample(PlatformState& platform);
+    f64 sample(PlatformState& platform, i32 mode = 2);
 };
 
 struct WheelSurface {
@@ -575,6 +575,10 @@ struct RaceLoading {
 };
 
 struct RaceWorldState {
+    RdRacePackets packets{};
+    std::vector<u8> network_racers, network_physics;
+    void exchange_race(const RdMenuSession&, hal::INetworkTransport&);
+
     bool tall_cars = false, orbit_view = false, wave_view = false;
     f32 wave_phase = 0;
     void update_view_zoom(gfx::LisaCamera& camera);

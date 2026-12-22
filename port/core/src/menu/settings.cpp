@@ -143,6 +143,8 @@ namespace {
     };
 } // namespace
 
+const RdLobbyOps& network_callbacks() { return ops; }
+
 void MenuState::tick_ready(hal::INetworkTransport& network) {
     rd_menu_ready(&session, &ops, &network);
 }

@@ -98,7 +98,7 @@ def main(binary):
         pos = next((i for i, pair in enumerate(zip(got, expected)) if pair[0] != pair[1]),
                    min(len(got), len(expected)))
         raise AssertionError((pos, got[pos:pos+30], expected[pos:pos+30]))
-    print(f'Rejected {len(invalid)} invalid client messages. Paired engines passed both readiness checks and entered countdown.')
+    print(f'Rejected {len(invalid)} invalid client messages. Paired engines exchanged race state, restarted and processed a client quit.')
     print(f'Matched {index+1} Windows lobby exchanges including packet bytes and packed settings.')
 
 

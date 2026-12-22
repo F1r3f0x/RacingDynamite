@@ -33,12 +33,12 @@ REVIEWS = {
     'Game_InitState': ('partial', 'engine.cpp', 'startup sdl'),
     'Game_CleanupResources': ('partial', 'engine.cpp', 'startup sdl'),
     'Game_ProcessFrame': ('partial', 'engine.cpp', 'startup full_races'),
-    'Game_StateDispatcher': ('partial', 'engine.cpp', 'startup full_races ready lobby'),
+    'Game_StateDispatcher': ('partial', 'engine.cpp', 'startup full_races ready lobby packets'),
     'Timer_GetDeltaTime': ('verified', 'port/game_time.py', 'game_time timing startup full_races'),
     'Game_SetDisplayResolution': ('partial', 'engine.cpp', 'video_modes sdl'),
     'Game_SetDisplayLowRes': ('partial', 'engine.cpp', 'video_modes sdl'),
     'Game_InitViewGradientTable': ('verified', 'port/wave_c.py', 'wave'),
-    'Game_ProcessNetworkHostEvents': ('missing', 'NullNetworkTransport', ''),
+    'Game_ProcessNetworkHostEvents': ('verified', 'port/race_packets.py', 'packets lobby'),
     'Game_ProcessCDPrompt': ('missing', 'engine.cpp', ''),
     'Menu_InitBackground': ('partial', 'port/menu_panels.py', 'menu_panels'),
     'Menu_ClearBackgroundNodes': ('partial', 'port/menu_panels.py', 'menu_panels'),
@@ -89,8 +89,8 @@ REVIEWS = {
     'Menu_UpdateModelBufferSizeB': ('verified', 'port/menu_script.py', 'backdrop'),
     'Menu_WaitForLoadReady': ('verified', 'port/menu_ready.py', 'ready lobby'),
     'Menu_WaitForStartReady': ('verified', 'port/menu_ready.py', 'ready lobby'),
-    'Menu_ReceiveRaceState': ('missing', 'NullNetworkTransport', ''),
-    'Menu_SendRaceState': ('missing', 'NullNetworkTransport', ''),
+    'Menu_ReceiveRaceState': ('verified', 'port/race_packets.py', 'packets lobby'),
+    'Menu_SendRaceState': ('verified', 'port/race_packets.py', 'packets lobby'),
     'Menu_LoadSpatialGrid': ('partial', 'formats/track_formats.cpp', 'ground'),
     'Menu_FreeSpatialGrid': ('partial', 'formats/track_formats.cpp', 'ground'),
     'Menu_RaycastSpatialGrid': ('partial', 'race/ground.cpp', 'ground'),
@@ -814,6 +814,7 @@ def inventory():
     from port.ghost_capture import FUNCTIONS as ghost_capture
     from port.menu_session import FUNCTIONS as session
     from port.menu_ready import FUNCTIONS as ready
+    from port.race_packets import FUNCTIONS as packets
     from port.menu_reset import FUNCTIONS as reset
     from port.resource_c import FUNCTIONS as resources
     from port.cd_transport import FUNCTIONS as cd_transport
@@ -833,7 +834,7 @@ def inventory():
                                'Menu_PlaySound', 'Race_DrawPlayerHud', 'Race_InitHudAssets',
                                'Race_UpdateVehicleVisualEffects', 'Race_UpdateResultsUi', 'Race_DrawSpeedometer',
                                'Race_RenderViewportFrame', 'Race_ResetState'},
-                              session, ready, reset, script, widgets, fonts, records, resources, cd_transport, lightmap, keyboard, banks, clocks, transitions,
+                              session, ready, packets, reset, script, widgets, fonts, records, resources, cd_transport, lightmap, keyboard, banks, clocks, transitions,
                               menu_panels, ghost_capture, obstacle_math, weather_c, pause_c)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)

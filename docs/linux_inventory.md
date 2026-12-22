@@ -692,11 +692,30 @@ music after load readiness and starts the countdown after start readiness.
 The test checks both stages and clocks. Audio output and waiting screen
 pixel parity remain unverified.
 
+### Race packets and host events
+
+The [adapter](../port/race_packets.py) compiles Menu_SendRaceState,
+Menu_ReceiveRaceState and Game_ProcessNetworkHostEvents from the C sources.
+The [packet replay](../port/tests/replay_packets.py) compares 432 exchanges
+with the Windows executable. It checks every byte of each outgoing 198-byte
+message, receive order, complete racer and physics records, event fields,
+quit flags and notification arguments in all six languages. Verification
+covers stable peer tables, separate records, full packets and bounded names.
+Linux skips malformed packet lengths and invalid quit indices. Callback
+mutation of Windows globals and memory aliasing are outside this comparison.
+
+The [race loop](../port/core/src/race/network.cpp) transfers fields between
+those records and the Linux world before physics. The paired engine test
+checks slot mapping in both directions, countdown commands, continued
+simulation under the pause menu, host restart through both loading checks,
+and a client quit. Full driving parity still needs sustained comparisons
+of remote controls, prediction, contact response and vehicle transitions.
+
 Both applications still use NullNetworkTransport and cancel setup. The
-native setup dialog, external transport, lobby graphics, disconnects,
-synchronized driving and cross-machine play are
-open. Run `replay_session.py`, `replay_lobby.py` and `replay_ready.py` with rd_input_tests
-built. The lobby test accepts an optional path to that executable.
+native setup dialog, external transport, lobby graphics, unexpected
+disconnects and cross-machine play remain open. Run `replay_session.py`,
+`replay_lobby.py`, `replay_ready.py` and `replay_packets.py` with
+rd_input_tests built.
 
 Some Windows routines prefixed with Menu run during races. In particular,
 track placements register triangle groups and the race updates texture layers

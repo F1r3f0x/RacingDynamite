@@ -25,6 +25,14 @@ typedef struct RdLobbyOps {
     void (*send)(void *, int32_t peer, const void *packet, uint32_t size);
     uint32_t (*receive)(void *, int32_t *peer, void *packet, uint32_t capacity);
 } RdLobbyOps;
+typedef struct RdRacePackets {
+    int32_t count, event, quitting, host_quit, host_restart, quit[8];
+    uint32_t menu_setting_difficulty;
+    uint8_t outgoing[198], players[8][76];
+} RdRacePackets;
+typedef void (*RdRaceNotice)(void *, const char *, int32_t, int32_t, int32_t);
+void rd_race_packets(RdRacePackets *, const RdMenuSession *, const RdLobbyOps *, void *,
+                     uint8_t *racers, uint8_t *cameras, double elapsed, RdRaceNotice, void *);
 void rd_menu_ready(RdMenuSession *session, const RdLobbyOps *ops, void *context);
 const char *rd_waiting_label(unsigned language, int width, int height, int *x, int *y);
 int rd_menu_exchange(RdMenuSession *session, uint8_t image[1431], int sync,

@@ -149,8 +149,52 @@ void lobby_engines() {
         side->tick();
         CHECK(side->ctx.menu.session.stage == 4 && side->ctx.world.timing.active);
         for (int i = 0; i < 5; ++i) side->tick();
-        side->engine.shutdown();
     }
+    auto& a = host->ctx.world;
+    auto& b = client->ctx.world;
+    CHECK(a.packets.count == 6 && b.packets.count == 6);
+    CHECK(host->ctx.menu.session.racers == 6 && client->ctx.menu.session.racers == 6);
+    const auto x = b.physics[0].pos_x + 5.;
+    b.physics[0].pos_x = x;
+    b.racers[0].start_signal = 10;
+    b.exchange_race(client->ctx.menu.session, client->link);
+    a.exchange_race(host->ctx.menu.session, host->link);
+    CHECK(a.physics[1].pos_x == x && a.timing.skip == 1);
+    CHECK(b.racers[0].start_signal == 0);
+    a.physics[0].pos_z += 3.;
+    a.exchange_race(host->ctx.menu.session, host->link);
+    b.exchange_race(client->ctx.menu.session, client->link);
+    CHECK(b.physics[1].pos_z == a.physics[0].pos_z && b.physics[0].pos_x == x);
+    host->ctx.platform.race_paused = 1;
+    auto updates = a.timing.updates;
+    for (int i = 0; i < 5; ++i) {
+        host->tick();
+        client->tick();
+    }
+    CHECK(a.timing.updates > updates && host->ctx.platform.race_paused);
+    a.pause.prompt = 2;
+    host->tap(21);
+    bool host_reload = false, client_reload = false;
+    for (int i = 0; i < 220; ++i) {
+        host->tick();
+        client->tick();
+        host_reload |= host->ctx.menu.session.stage == 2;
+        client_reload |= client->ctx.menu.session.stage == 2;
+        if (host_reload && client_reload && a.timing.active && b.timing.active) break;
+    }
+    CHECK(host_reload && client_reload && a.timing.active && b.timing.active);
+    CHECK(!a.packets.host_restart && !b.packets.host_restart);
+    client->ctx.platform.race_paused = 1;
+    b.pause.prompt = 1;
+    client->tap(21);
+    for (int i = 0; i < 5; ++i) {
+        client->tick();
+        host->tick();
+    }
+    CHECK(a.packets.quit[1] && !a.packets.host_quit && b.packets.host_quit);
+    CHECK(a.racers[1].has_quit_or_finished && !a.racers[1].completed_laps);
+    host->engine.shutdown();
+    client->engine.shutdown();
 }
 
 void ready_replay() {

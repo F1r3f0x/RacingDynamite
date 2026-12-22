@@ -42,6 +42,12 @@ bool Engine::leave_race(bool restart, bool advance) {
     ctx_.primary_surface.resize(320, 200);
     if (!ctx_.mixer.configure(ctx_.mixer.sample_rate(), 2)) return false;
     if (restart) {
+        if (settings.multiplayer_mode == 3 || settings.multiplayer_mode == 4) {
+            auto& session = ctx_.menu.session;
+            session.stage = 2;
+            session.retry = 0;
+            std::ranges::fill(session.active, 0);
+        }
         if (!start_race(settings)) return false;
         ctx_.game.championship_credits = credits;
         ctx_.world.results.scores = scores;
@@ -164,6 +170,13 @@ bool Engine::process_pause() {
     }
     if (p.prompt && held(yes[language])) {
         if (p.prompt == 2 && !w.settings.game_mode) --ctx_.game.championship_credits;
+        if (settings.multiplayer_mode == 3 || settings.multiplayer_mode == 4) {
+            w.packets.event = p.prompt == 2 ? 101 : settings.multiplayer_mode == 3 ? 100 : 102;
+            w.packets.quitting = 0;
+            p.prompt = paused = 0;
+            p.backdrop.clear();
+            return true;
+        }
         return leave_race(p.prompt == 2);
     }
     if (p.prompt && held(49)) p.prompt = 0;

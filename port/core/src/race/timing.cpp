@@ -8,11 +8,10 @@ namespace {
 i32 truncate(f64 value) { return i32(u32(i64(value))); }
 } // namespace
 
-f64 RaceTiming::sample(PlatformState& p) {
+f64 RaceTiming::sample(PlatformState& p, i32 mode) {
     RdRaceClock clock{p.timer_frame_delta_accumulator, seconds, p.timer_frame_rate_estimate,
                       rate_sum, samples, origin_ms};
-    // Local races use the offline network state, including split screen.
-    const auto delta = rd_timer_delta(&clock, p.last_frame_time_ms, p.race_paused, 2);
+    const auto delta = rd_timer_delta(&clock, p.last_frame_time_ms, p.race_paused, mode == 3 || mode == 4 ? mode : 2);
     p.timer_frame_delta_accumulator = clock.accumulator;
     p.timer_frame_rate_estimate = clock.rate;
     rate_sum = clock.sum;
@@ -36,14 +35,15 @@ void RaceWorldState::begin_countdown(PlatformState& p) {
     notifications = {};
     timing = {};
     rd_finish_reset(&finish_hud);
-    timing.sample(p);
+    timing.sample(p, settings.multiplayer_mode);
     reset_racer_timing(p.last_frame_time_ms);
     timing.active = true;
 }
 
 bool RaceWorldState::advance_clock(PlatformState& p) {
-    const auto delta = timing.sample(p);
-    if (p.race_paused || delta < 1.) return false;
+    const auto delta = timing.sample(p, settings.multiplayer_mode);
+    const bool network = settings.multiplayer_mode == 3 || settings.multiplayer_mode == 4;
+    if ((p.race_paused && !network) || delta < 1.) return false;
     timing.delta = delta;
     timing.elapsed += delta;
     if (timing.countdown > -1.) {
@@ -53,7 +53,7 @@ bool RaceWorldState::advance_clock(PlatformState& p) {
             if (timing.countdown < 200.) {
                 timing.origin_ms = u32(truncate(i32(now) - 5555.555555555556));
             } else {
-                timing.sample(p);
+                timing.sample(p, settings.multiplayer_mode);
                 reset_racer_timing(now);
             }
             timing.countdown = -1.;

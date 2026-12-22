@@ -376,6 +376,9 @@ bool Engine::tick() {
     if (!waiting && ctx_.world.timing.active && !process_pause()) return false;
     if (!waiting && ctx_.world.timing.active) poll_race_music(ctx_.platform.last_frame_time_ms - previous);
     if (!waiting && ctx_.world.timing.active && ctx_.world.advance_clock(ctx_.platform)) {
+        if (ctx_.menu.session.stage == 4 && ctx_.services.network &&
+            (ctx_.world.settings.multiplayer_mode == 3 || ctx_.world.settings.multiplayer_mode == 4))
+            ctx_.world.exchange_race(ctx_.menu.session, *ctx_.services.network);
         if (!ctx_.world.step_drivers(ctx_.lisa, ctx_.input, &ctx_.mixer)) return false;
         ctx_.world.animation_start = ctx_.world.timing.origin_ms;
         if (!ctx_.world.advance_scenery(ctx_.lisa, ctx_.platform.last_frame_time_ms)) {
@@ -400,6 +403,11 @@ bool Engine::tick() {
         ctx_.world.update_results();
         if (ctx_.world.publish_records()) ctx_.menu.sync_records(ctx_.world.settings);
         if (!render_race_frame()) return false;
+        // A multiplayer pause leaves the race running behind the menu.
+        if (ctx_.platform.race_paused) {
+            w.pause.backdrop = ctx_.primary_surface.pixels;
+            if (!draw_pause()) return false;
+        }
     }
     if (ctx_.world.results.fade <= 0) {
         using Results = RaceWorldState::Results;
