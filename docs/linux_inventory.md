@@ -161,16 +161,33 @@ with the Windows sprite rasterizer.
 320×200 frames for both players, six languages, all eleven models and
 slides in both directions. The Windows page and car routines choose the
 visible object, angle, camera position and framebuffer offset for 1,740
-passes. The Windows rasterizer draws 1,716 nonempty lists. Linux supplies
-centered mesh commands and the backdrop. The Windows comparison ends at
-the Lisa service boundary for geometry, so it does not verify independent
-mesh transformation or triangle selection.
+passes. A separate Windows image initializes Lisa with a replacement
+allocator and loads the original MENUCAR placements, meshes and textures.
+It executes Menu_DrawCarModel through spatial update, mesh projection,
+triangle selection and rasterization before reading the Linux command list.
+The comparison checks all 129,847 triangles in 1,716 nonempty passes and
+the complete indexed frames. Both sides receive the same backdrop and page
+state. This does not compare palette presentation or live race geometry.
 
 Linux now extracts the displacement, camera arithmetic and single rotation
 wrap from Menu_DrawCarModel. Projection stays at (160, 100). The visible
 part of each displaced target is copied through a reusable 64,000-byte
 buffer. Moving the projection center instead changed a pixel at (88, 154)
 on the first language's player-one page with car 6 and timer 379.
+The menu keeps the initial depth bias of 44. Applying the race viewport
+calculation reduced this to 24 and changed 1,053 pixels in the first case.
+
+The [matrix adapter](../port/object_matrix.py) extracts the shared camera
+and rotated-object calculations from lisa3d.c. It keeps the x87 intermediate
+products at double precision and rounds at the original single-precision
+stores. [Projection replay](../port/tests/replay_projection.py) compares
+6,144 two-object scenes and 393,216 projected vertices at each of the
+Windows control words 0x027f and 0x037f. It checks all nine camera entries,
+angle normalization, submesh offsets and integer X, Y and depth. The cases
+include negative zoom, a fractional camera position, depth clamping,
+unrotated and rotated meshes, and projection scales 300 and 301 on opposite
+sides of the panorama switch. Verification covers valid mesh streams.
+Linux checks bounds before rendering and retains native handles.
 
 The [animation clock](../port/menu_preview.py) uses Menu_GetDeltaTime from
 menu.c. The [clock replay](../port/tests/replay_preview_clock.py) checks
@@ -186,7 +203,7 @@ and the polling loop of Menu_UpdateVehiclePreview. The clock replay
 compares the binary64 result and next timestamp, remaining delay and number
 of polls with Windows for 819 cases. It also exercises released and held
 presses. The key conflict replaces both binding columns until the message
-expires. Independent Windows mesh projection remains open.
+expires. The separate car replay covers mesh projection.
 
 The [C adapter](../port/menu_preview.py) also uses Menu_SaveVehiclePreviewState.
 The clock replay compares all 38 saved fields in 80 Windows snapshots across

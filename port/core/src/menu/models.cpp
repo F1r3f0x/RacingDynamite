@@ -11,7 +11,8 @@ bool prepare_models(EngineContext& ctx) {
     if (!scene.init_spatial_grid(2000, 2000, 11) || !scene.init_rasterizer_tables(320, 200)) return false;
     scene.camera.target_position = {1000, 1000, 1000};
     scene.camera.render_pass_options[1] = 0;
-    scene.set_camera_viewport(320, 200);
+    // The menu retains Lisa_InitEngineMemory defaults. The race viewport
+    // calculation would change the depth bias from 44 to 24 at 320x200.
     auto read = [&](std::string name, std::vector<u8>& out) {
         ctx.world.load_error = "BALTAZAR/DATA/" + name;
         return ctx.services.vfs->read_file(ctx.world.load_error, out);

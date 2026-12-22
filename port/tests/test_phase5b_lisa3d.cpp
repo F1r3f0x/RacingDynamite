@@ -606,6 +606,39 @@ void retail_tracks(std::ofstream& replay) {
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--projection") {
+        LisaSystem s;
+        s.init_engine_memory();
+        CHECK(s.init_spatial_grid(2000, 2000, 2));
+        std::array<u8, 8 + 32 * 12> mesh{};
+        CHECK(std::cin.read(reinterpret_cast<char*>(mesh.data()), mesh.size()));
+        LisaObjectDescriptor d;
+        d.position = {1000, 1000, 1000};
+        CHECK(s.create_dynamic_object(d, {.mesh = mesh}));
+        LisaObjectDescriptor other;
+        other.position = {1092, 925, 520};
+        CHECK(s.create_dynamic_object(other, {.mesh = mesh}));
+        s.visible_objects = {d.object, other.object};
+        auto& c = s.camera;
+        c.visible_object_count = 2;
+        c.position = {980.25, 1010.5, 700.75};
+        while (std::cin >> c.projection_scale_x >> c.projection_scale_y >> c.zoom >>
+               c.rotation[0] >> c.rotation[1] >> c.rotation[2] >>
+               d.parameter[0] >> d.parameter[1] >> d.parameter[2]) {
+            CHECK(s.update_object_spatial_grid(d) && s.transform_vertices());
+            CHECK(s.vertices.size() == 64 && c.transformed_vertex_count == 64);
+            CHECK(s.visible_submeshes.size() == 2 && s.visible_submeshes[0].first_vertex == 0 &&
+                  s.visible_submeshes[1].first_vertex == 32);
+            const auto& angles = s.spatial_objects.at(d.object.value).parameter;
+            std::cout.write(reinterpret_cast<const char*>(s.camera_matrix.data()), 36);
+            std::cout.write(reinterpret_cast<const char*>(angles.data()), 6);
+            for (auto v : s.vertices) {
+                const i32 xyz[] = {v.x, v.y, v.depth};
+                std::cout.write(reinterpret_cast<const char*>(xyz), sizeof(xyz));
+            }
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--rgb-cubes") {
         std::array<u8, 768> palette{};
         while (std::cin.read(reinterpret_cast<char*>(palette.data()), palette.size())) {

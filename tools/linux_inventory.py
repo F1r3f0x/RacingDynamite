@@ -458,14 +458,14 @@ REVIEWS = {
     'Lisa_ReturnDynamicObjectSlot': ('partial', 'gfx/lisa/lisa_grid.cpp', 'scene test_phase5b_lisa3d.cpp'),
     'Lisa_RemoveObjectFromCell': ('partial', 'gfx/lisa/lisa_grid.cpp', 'scene test_phase5b_lisa3d.cpp'),
     'Lisa_SetCameraViewport': ('partial', 'gfx/lisa/lisa_camera.cpp', 'lisa views test_phase5b_lisa3d.cpp'),
-    'Lisa_UpdateCameraOrientation': ('partial', 'gfx/lisa/lisa_camera.cpp', 'lisa views test_phase5b_lisa3d.cpp'),
+    'Lisa_UpdateCameraOrientation': ('partial', 'gfx/lisa/lisa_camera.cpp', 'lisa car_frames views test_phase5b_lisa3d.cpp'),
     'Lisa_CollectOrthographicVisibleObjects': ('partial', 'gfx/lisa/lisa_camera.cpp', 'lisa views test_phase5b_lisa3d.cpp'),
     'Lisa_CollectVisibleObjects': ('partial', 'gfx/lisa/lisa_camera.cpp', 'lisa views test_phase5b_lisa3d.cpp'),
     'Lisa_CullObjects': ('partial', 'gfx/lisa/lisa_camera.cpp', 'lisa views test_phase5b_lisa3d.cpp'),
-    'Lisa_TransformVertices': ('partial', 'gfx/lisa/lisa_transform.cpp', 'lisa test_phase5b_lisa3d.cpp'),
-    'Lisa_TransformVerticesPanorama': ('partial', 'gfx/lisa/lisa_transform.cpp', 'lisa test_phase5b_lisa3d.cpp'),
-    'Lisa_TransformObjectVertices': ('partial', 'gfx/lisa/lisa_transform.cpp', 'lisa test_phase5b_lisa3d.cpp'),
-    'Lisa_TransformObjectVerticesPanorama': ('partial', 'gfx/lisa/lisa_transform.cpp', 'lisa test_phase5b_lisa3d.cpp'),
+    'Lisa_TransformVertices': ('verified', 'gfx/lisa/lisa_transform.cpp', 'projection car_frames lisa test_phase5b_lisa3d.cpp'),
+    'Lisa_TransformVerticesPanorama': ('verified', 'gfx/lisa/lisa_transform.cpp', 'projection car_frames lisa test_phase5b_lisa3d.cpp'),
+    'Lisa_TransformObjectVertices': ('verified', 'gfx/lisa/lisa_transform.cpp', 'projection car_frames lisa test_phase5b_lisa3d.cpp'),
+    'Lisa_TransformObjectVerticesPanorama': ('verified', 'gfx/lisa/lisa_transform.cpp', 'projection car_frames lisa test_phase5b_lisa3d.cpp'),
     'Lisa_BuildVisibilityMatrix': ('partial', 'gfx/lisa/lisa_camera.cpp', 'lisa test_phase5b_lisa3d.cpp'),
     'Lisa_LoadOrCreateShadingTable': ('partial', 'gfx/lisa/lisa_textures.cpp', 'scene lisa rgb_cube'),
     'Lisa_GenerateMipmaps': ('partial', 'gfx/lisa/lisa_textures.cpp', 'scene lisa'),
@@ -475,11 +475,11 @@ REVIEWS = {
     'Lisa_ConvertPaletteRGB24ToRGB32': ('partial', 'gfx/lisa/lisa_textures.cpp', 'scene lisa'),
     'Lisa_SelectTextureFilter': ('partial', 'gfx/lisa/lisa_textures.cpp', 'scene lisa'),
     'Lisa_FindNearestRGB24': ('verified', 'gfx/lisa/lisa_textures.cpp', 'rgb_cube test_phase5b_lisa3d.cpp'),
-    'Lisa_RenderScene': ('partial', 'gfx/lisa/lisa_scene.cpp', 'lisa scene'),
-    'Lisa_SelectScenePolygonHandlers': ('partial', 'gfx/lisa/lisa_scene.cpp', 'lisa scene'),
+    'Lisa_RenderScene': ('partial', 'gfx/lisa/lisa_scene.cpp', 'lisa car_frames scene'),
+    'Lisa_SelectScenePolygonHandlers': ('partial', 'gfx/lisa/lisa_scene.cpp', 'lisa car_frames scene'),
     'Lisa_StopScenePolygons': ('partial', 'gfx/lisa/lisa_scene.cpp', 'lisa scene'),
     'Lisa_FlattenDepthBuckets': ('partial', 'gfx/lisa/lisa_scene.cpp', 'lisa scene'),
-    'Lisa_RenderVisibleSubmeshes': ('partial', 'gfx/lisa/lisa_scene.cpp', 'lisa scene'),
+    'Lisa_RenderVisibleSubmeshes': ('partial', 'gfx/lisa/lisa_scene.cpp', 'lisa car_frames scene'),
     'Lisa_EmitPointPacket': ('partial', 'gfx/lisa/lisa_scene.cpp', 'lisa test_phase5b_lisa3d.cpp'),
     'Lisa_EmitZeroTailLinePacket': ('partial', 'gfx/lisa/lisa_scene.cpp', 'lisa test_phase5b_lisa3d.cpp'),
     'Lisa_EmitIndexedTriangle48': ('partial', 'gfx/lisa/lisa_scene.cpp', 'lisa test_phase5b_lisa3d.cpp'),
@@ -828,6 +828,7 @@ def inventory():
     from port.menu_session import FUNCTIONS as session
     from port.menu_ready import FUNCTIONS as ready
     from port.race_packets import FUNCTIONS as packets
+    from port.object_matrix import FUNCTIONS as matrices
     from port.remote_motion import FUNCTIONS as remote_motion
     from port.network_roster import FUNCTIONS as roster
     from port.menu_reset import FUNCTIONS as reset
@@ -849,7 +850,7 @@ def inventory():
                                'Menu_PlaySound', 'Race_DrawPlayerHud', 'Race_InitHudAssets',
                                'Race_UpdateVehicleVisualEffects', 'Race_UpdateResultsUi', 'Race_DrawSpeedometer',
                                'Race_RenderViewportFrame', 'Race_ResetState'},
-                              session, ready, packets, roster, remote_motion, reset, script, widgets, fonts, records, resources, cd_transport, lightmap, keyboard, banks, clocks, transitions,
+                              session, ready, packets, roster, remote_motion, matrices, reset, script, widgets, fonts, records, resources, cd_transport, lightmap, keyboard, banks, clocks, transitions,
                               menu_panels, ghost_capture, obstacle_math, weather_c, pause_c)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)
