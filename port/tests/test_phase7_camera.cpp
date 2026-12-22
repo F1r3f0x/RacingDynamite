@@ -1185,12 +1185,18 @@ int main(int argc, char** argv) {
             w.settings.menu_setting_player_count = 0;
             w.results.page = 5;
             w.results.scores = {first, second};
+            w.finish_hud.frames[0] = 12;
+            std::ranges::fill(w.finish_hud.timers, 17);
             w.racers.resize(2);
             w.racers[0].finish_position = a;
             w.racers[1].finish_position = b;
             w.accept_results(3);
             std::cout << w.settings.difficulty_tier << ' ' << w.settings.menu_setting_player_count << ' '
-                      << w.settings.menu_setting_player_mode << ' ' << w.championship_place(0) << '\n';
+                      << w.settings.menu_setting_player_mode << ' ' << w.championship_place(0);
+            for (int i = 0; i < 2; ++i)
+                std::cout << ' ' << w.racers[i].follow_finished << ' ' << w.finish_hud.frames[i];
+            for (int i = 10; i < 20; ++i) std::cout << ' ' << w.finish_hud.timers[i];
+            std::cout << '\n';
         }
         return 0;
     }

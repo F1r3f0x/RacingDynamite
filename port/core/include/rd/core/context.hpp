@@ -43,13 +43,12 @@ struct RacerState {
     f64 previous_dx = 0, previous_dz = 0;
     f64 lateral_lean = 0, longitudinal_lean = 0;
     f64 body_pitch = 0, body_roll = 0; // tenths of a degree
-    f64 integrate_vertical(f64 previous_ground);
     u8 shift_latch = 0;
     i32 shift_counter = 0;
     f64 grip = 0.4, wheel_angle = 0;
     f64 rear_slip_angle = 0, rank_boost = 0, last_boost = 0;
     i32 finish_position = 0, skid_ticks = 0, torque_bonus = 0, low_torque_ticks = 0;
-    bool high_throttle = false, skidding = false, keep_driving = false;
+    bool high_throttle = false, skidding = false;
     f64 pos_x = 0.0;
     f64 pos_y = 0.0;
     f64 pos_z = 0.0;

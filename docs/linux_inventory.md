@@ -1014,6 +1014,33 @@ these bounds. The physics coordinator remains partial. The comparisons
 supply the bodies and edges and do not establish when a live multi-car race
 first reaches a contact or how long the resulting trajectories agree.
 
+## Suspension, landing and body lean
+
+The [body adapter](../port/remote_motion.py) runs the vertical step and
+acceleration clamp from [race.c](../decomp/src/race.c). It uses an aligned
+slot for the active car and a second height for the uniform post-finish
+reset. Linux publishes the returned packets under the active racer index.
+The [vertical replay](../port/tests/replay_vertical.py) checks 1,152 single
+steps and twelve 180-step sequences against Windows. Another 5,184 cases
+run the original publisher with zero, one or two slots free in a 200-slot
+pool. They check all three car heights, damage flags, speed, signal, sound
+volume and the first seven words of admitted wreck and water packets.
+Material 130 on raised terrain can set both flags. Rejection of a packet
+does not suppress damage or clear the car's speed.
+
+The [awards replay](../port/tests/replay_awards.py) checks the shared
+finish-follow flag at offset 0x604, frame resets and the second HUD timer
+bank in 60 solo and four split championship transitions. The first bank
+advances during award drawing. Its animation and subsequent driving by
+finished cars still need integrated comparison.
+
+The [lean replay](../port/tests/replay_lean.py) checks 432 body updates
+and all 140 bytes of the model 7 attachment across three resolutions.
+The C vertex calculations run at placement so network cars can use received
+lean. Scene setup and resolution changes update the final two sprite sizes.
+The [frame replay](../port/tests/replay_vehicle_frames.py) now refreshes
+the Windows projection on each mode change before drawing that car.
+
 ## Contact thresholds and sound timing
 
 The [physics coordinator replay](../tests/race_collision_coordinator/run.py)

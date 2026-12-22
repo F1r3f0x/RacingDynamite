@@ -180,8 +180,8 @@ struct Builder {
                 car.projection = pose;
                 car.projection_stream = scene.streams.size();
                 // Race_InitGraphicsScene uses the full display size for both split views.
-                constexpr int tip_width = int(320 * 204.796875) * 50;
-                constexpr int tip_height = int(200 * 327.675) * 50;
+                const int tip_width = scene.projection.width * 50;
+                const int tip_height = scene.projection.height * 50;
                 auto mesh = words({4,   4,   15, -10, 10, 15,     -25,    10,     15, -40, 10, 15,
                                    -55, 10,  11, 0,   1,  244,    11,     1,      2,  244, 11, 2,
                                    3,   244, 7,  3,   0,  0x7500, 0x1f00, 0x9400, 0, tip_width, tip_height});
@@ -208,6 +208,16 @@ struct Builder {
 
 void RaceScene::set_projection(int width, int height) {
     projection = rd_race_projection(width, height);
+    // Model 7 stores the projection at words 33 and 34 after the lean
+    // vertices. This stream always follows the body and four wheel meshes.
+    for (const auto& car : vehicles) {
+        if (!car.projection_stream) continue;
+        auto& mesh = streams.at(car.projection_stream);
+        if (mesh.size() != 35 * sizeof(i32)) continue;
+        BinaryWriter out(std::span<u8>(mesh).subspan(33 * sizeof(i32)));
+        out.write_i32_le(projection.width * 50);
+        out.write_i32_le(projection.height * 50);
+    }
     // The Windows flare mesh ends in two live Race_InitGraphicsScene globals.
     // Update the borrowed storage in place when the resolution changes.
     if (!flare_mesh.empty()) {

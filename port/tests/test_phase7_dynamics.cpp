@@ -278,19 +278,36 @@ int main(int argc, char** argv) {
     }
     if (argc == 2 && std::string_view(argv[1]) == "--damage") {
         RaceWorldState w;
-        w.racers.resize(1);
-        w.physics.resize(1);
-        w.wheel_surfaces.resize(1);
-        w.physics[0].rear_point = {12.75, -22.5};
-        auto& r = w.racers[0];
-        double previous;
-        while (std::cin >> r.pos_y >> r.vel_y >> previous >> r.ground_y >> r.speed_metric >>
-               r.airborne >> w.wheel_surfaces[0][0].hit.material >> w.physics[0].raised_terrain) {
+        w.racers.resize(3);
+        w.physics.resize(3);
+        w.wheel_surfaces.resize(3);
+        int index, free;
+        auto& leader = w.racers[0];
+        std::cout << std::setprecision(17);
+        while (std::cin >> index >> free >> leader.has_quit_or_finished >> leader.follow_finished) {
+            if (index < 0 || index >= 3 || free < 0 || free > 2) return 1;
+            for (int i = 0; i < 3; ++i) w.racers[i].pos_y = i + 7;
+            auto& r = w.racers[index];
+            double previous;
+            if (!(std::cin >> r.pos_y >> r.vel_y >> previous >> r.ground_y >> r.speed_metric >>
+                  r.airborne >> w.wheel_surfaces[index][0].hit.material >> w.physics[index].raised_terrain))
+                return 1;
+            w.physics[index].rear_point = {12.75, -22.5};
             w.scene.particle_pool.fill({});
+            for (auto& job : std::span(w.scene.particle_pool).subspan(free)) {
+                job.kind = RaceParticle::Kind::wreck;
+                job.lifetime = 80;
+            }
             r.wrecked = r.submerged = false;
-            const int volume = w.step_vertical(0, previous);
-            std::cout << r.wrecked << ' ' << r.submerged << ' ' << volume;
-            for (const auto& job : w.scene.particle_pool) {
+            r.start_signal = 3;
+            r.landing_impact = 0;
+            const int volume = w.step_vertical(index, previous);
+            std::cout << r.wrecked << ' ' << r.submerged << ' ' << volume << ' ' << r.start_signal
+                      << ' ' << r.speed_metric;
+            for (const auto& car : w.racers) std::cout << ' ' << car.pos_y;
+            for (const auto& job : std::span(w.scene.particle_pool).subspan(free))
+                if (job.position[0] || job.kind != RaceParticle::Kind::wreck) return 1;
+            for (const auto& job : std::span(w.scene.particle_pool).first(free)) {
                 if (!job.lifetime) continue;
                 std::cout << ' ' << (job.kind == RaceParticle::Kind::wreck ? 3 : 7);
                 for (auto v : job.position) std::cout << ' ' << v;
@@ -301,14 +318,22 @@ int main(int argc, char** argv) {
         return std::cin.eof() ? 0 : 1;
     }
     if (argc == 2 && std::string_view(argv[1]) == "--vertical") {
-        RacerState car;
+        RaceWorldState world;
+        world.racers.resize(1);
+        world.physics.resize(1);
+        world.wheel_surfaces.resize(1);
+        auto& car = world.racers[0];
         double previous;
+        int steps;
         std::cout << std::setprecision(17);
-        while (std::cin >> car.pos_y >> car.vel_y >> previous >> car.ground_y >> car.speed_metric >>
-               car.airborne >> car.landing_impact) {
-            car.integrate_vertical(previous);
-            std::cout << car.pos_y << ' ' << car.vel_y << ' ' << car.airborne << ' ' << car.landing_impact
-                      << '\n';
+        while (std::cin >> steps >> car.pos_y >> car.vel_y >> previous >> car.ground_y >>
+               car.speed_metric >> car.airborne >> car.landing_impact) {
+            for (int step = 0; step < steps; ++step) {
+                world.step_vertical(0, previous);
+                previous = car.ground_y;
+                std::cout << car.pos_y << ' ' << car.vel_y << ' ' << car.airborne << ' '
+                          << car.landing_impact << '\n';
+            }
         }
         return std::cin.eof() ? 0 : 1;
     }
@@ -385,15 +410,19 @@ int main(int argc, char** argv) {
     second.pos_x = 20;
     if (first.collide_with(second) || first.impact || second.contact_x || first.last_impact <= 0)
         throw std::runtime_error("pair separation");
-    RacerState falling;
+    RaceWorldState jump;
+    jump.racers.resize(1);
+    jump.physics.resize(1);
+    jump.wheel_surfaces.resize(1);
+    auto& falling = jump.racers[0];
     falling.pos_y = 200;
     falling.airborne = 1;
     int steps = 0;
     while (falling.airborne && steps++ < 100)
-        falling.integrate_vertical(0);
+        jump.step_vertical(0, 0);
     if (falling.pos_y != 5 || falling.vel_y >= 0 || !falling.landing_impact)
         throw std::runtime_error("hard landing");
-    falling.integrate_vertical(0);
+    jump.step_vertical(0, 0);
     if (falling.pos_y <= 5) throw std::runtime_error("rebound");
     RacerPhysics p;
     if (argc == 2 && std::string_view(argv[1]) == "--dump") {

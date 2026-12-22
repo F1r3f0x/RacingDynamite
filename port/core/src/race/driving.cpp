@@ -1,3 +1,4 @@
+#include <rd/core/hal/body_motion.h>
 #include <rd/core/hal/remote_motion.h>
 #include <algorithm>
 #include <cmath>
@@ -123,14 +124,12 @@ void advance(RacerState& r, RacerPhysics& p, double front_length, double rear_le
 // Race_ClampBodyAcceleration projects the preceding two displacements onto
 // the car axes. Model 7 uses these angles to bend its attachment at placement.
 void RacerState::damp_body() {
-    const auto dx = std::clamp(vel_x - previous_dx, -.5, .5);
-    const auto dz = std::clamp(vel_z - previous_dz, -.5, .5);
+    RdBodyLean body{vel_x, vel_z, previous_dx, previous_dz, yaw, lateral_lean, longitudinal_lean};
+    rd_body_lean(&body);
     previous_dx = vel_x;
     previous_dz = vel_z;
-    const auto angle = 6.2831853071796 - yaw;
-    const auto c = std::cos(angle), s = std::sin(angle);
-    lateral_lean = std::clamp((lateral_lean + (c * dz + s * dx) * -3) * .97, -35., 35.);
-    longitudinal_lean = std::clamp((longitudinal_lean + (s * dz - c * dx) * 3) * .97, -20., 20.);
+    lateral_lean = body.lateral;
+    longitudinal_lean = body.longitudinal;
 }
 
 // Race_UpdateVehicleVisualEffects runs after object placement.
@@ -148,27 +147,6 @@ void RacerState::ease_body_angles() {
     body_roll += delta * .25;
 }
 
-// Race_IntegrateVerticalBody (0x423aa0). Positive vertical velocity points
-// down. A body exactly at ride height only lands once it crosses the floor.
-f64 RacerState::integrate_vertical(f64 previous_ground) {
-    double delta = previous_ground - ground_y;
-    if (std::abs(speed_metric) < 50 && std::abs(delta) > 4) delta = 0;
-    if (std::abs(speed_metric * .05) < delta) delta = 0;
-    vel_y += .2;
-    pos_y -= vel_y;
-    const auto floor = ground_y + 5;
-    if (pos_y >= floor) return delta;
-    pos_y = floor;
-    if (!airborne) {
-        vel_y = delta;
-    } else if (airborne == 1) {
-        vel_y = std::max(-15., vel_y * (vel_y > 8 ? -.2 : .5));
-        airborne = 0;
-        landing_impact = 1;
-    }
-    return delta;
-}
-
 // Race_StepPhysicsFrame checks the previous landing before integrating
 // the new height. The first tick of the counter has its own contact sample.
 void RaceWorldState::step_landing_contact(std::size_t index, audio::AudioEngine* mixer) {
@@ -180,17 +158,47 @@ void RaceWorldState::step_landing_contact(std::size_t index, audio::AudioEngine*
 
 int RaceWorldState::step_vertical(std::size_t index, double previous_ground) {
     auto& r = racers[index];
-    const bool falling = r.airborne == 1;
-    const double slope = r.integrate_vertical(previous_ground);
-    if (!falling || r.airborne) return 0;
-    const int m = wheel_surfaces[index][0].hit.material;
-    const bool raised = physics[index].raised_terrain;
-    // Both tests run on the same landing. Material 130 belongs to both ranges.
-    if (m == 100 || (raised && ((m >= 110 && m <= 130) || (m >= 20 && m < 30))) || slope < -35)
-        begin_wreck(index);
-    if (m == 101 || (raised && ((m >= 130 && m <= 150) || (m >= 30 && m < 40))))
-        begin_wreck(index, RaceParticle::Kind::water);
-    return int(std::min(65536., std::abs(r.vel_y * 64) + 4096));
+    const auto& p = physics[index];
+    RdVerticalBody body{};
+    body.x = r.pos_x;
+    body.y = r.pos_y;
+    body.z = r.pos_z;
+    body.vy = r.vel_y;
+    body.rear_x = p.rear_point[0];
+    body.rear_z = p.rear_point[1];
+    body.speed = r.speed_metric;
+    body.ground = r.ground_y;
+    body.previous = previous_ground;
+    body.material = wheel_surfaces[index][0].hit.material;
+    body.airborne = r.airborne;
+    body.raised = p.raised_terrain;
+    body.impact = r.landing_impact;
+    body.signal = r.start_signal;
+    body.finished = racers.front().has_quit_or_finished;
+    body.follow = racers.front().follow_finished;
+    rd_vertical_body(&body);
+    r.pos_y = body.y;
+    r.vel_y = body.vy;
+    r.airborne = body.airborne;
+    r.landing_impact = body.impact;
+    r.start_signal = body.signal;
+    // Landing damage is committed independently of particle admission.
+    // Raised material 130 can publish both types in the same step.
+    if (body.wreck) r.wrecked = true;
+    if (body.water) r.submerged = true;
+    for (int i = 0; i < body.count; ++i) {
+        const auto& src = body.particles[i];
+        RaceParticle job;
+        job.kind = src.type == 3 ? RaceParticle::Kind::wreck : RaceParticle::Kind::water;
+        job.racer = index;
+        job.position = {src.pos_x, src.pos_y, src.pos_z};
+        job.age = src.vel_y;
+        job.lifetime = src.vel_z;
+        publish_particle(job);
+    }
+    if (body.other_height)
+        for (std::size_t i = 1; i < racers.size(); ++i) racers[i].pos_y = body.other_height;
+    return body.volume;
 }
 
 DriverControls RaceWorldState::joystick_controls(std::size_t i, input::InputState& keys) {

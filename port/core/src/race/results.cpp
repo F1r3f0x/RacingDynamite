@@ -137,9 +137,21 @@ void RaceWorldState::accept_results(int credits) {
         results.page = 5;
         break;
     case 5:
-        if (!last_track())
+        if (!last_track()) {
             results.exit = Results::advance;
-        else if (settings.game_splitscreen)
+            break;
+        }
+        // The qualified championship transition sets the same 0x604
+        // flag consumed by body motion, camera, powertrain and recovery.
+        if (qualified()) {
+            results.leader = 0;
+            racers[0].follow_finished = true;
+            if (settings.game_splitscreen && racers.size() > 1) racers[1].follow_finished = true;
+            finish_hud.frames[0] = finish_hud.frames[1] = 0;
+            for (int i = 0; i < 6; ++i)
+                finish_hud.timers[i] = finish_hud.timers[10 + i] = 100;
+        }
+        if (settings.game_splitscreen)
             results.page = 8;
         else {
             finalize_championship();

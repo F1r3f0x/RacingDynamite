@@ -891,7 +891,7 @@ python ../run-build-scratch.py -- sh -ec '
 
 #### Vertical motion
 
-The [vertical solver](../port/core/src/race/driving.cpp) runs during
+The [vertical solver](../port/remote_motion.py) from race.c runs during
 countdown and driving. Positive vertical velocity points down. Each step
 adds gravity, checks the ride height five units above ground, and applies
 slope limits or landing rebound. The coordinator marks a car airborne
@@ -908,10 +908,12 @@ python ../run-build-scratch.py -- sh -ec 'python port/configure_ninja.py --cxx c
 The [vertical replay](../port/tests/replay_vertical.py) compares 1,152
 ordinary surface cases with Windows at `0x423aa0` using 53-bit precision.
 It checks height, signed velocity, airborne state and the landing counter.
-Another 1,728 cases compare the damage flags, wreck packets and requested
+Twelve 180-step sequences cover descent, impact and rebound. Another 5,184
+cases compare damage, speed, network signal, the three racer heights and
 landing volume at surface, speed and slope boundaries. The Windows fixture
-intercepts sound and particle requests. It does not compare mixed audio
-or the special post-finish reset.
+runs the particle publisher and checks admitted wreck packets with zero,
+one and two free slots. It covers the post-finish height reset and intercepts
+sound requests before mixing.
 
 #### Water landings
 
@@ -963,8 +965,9 @@ Model 7 keeps the base of its attachment fixed. The three remaining
 vertices follow 15%, 40% and 100% of the current longitudinal and lateral
 lean. The tip sprite uses the full display dimensions even in split screen.
 The same comparison checks all 140 bytes of the bound mesh after each
-of the 432 updates. It seeds the Windows mesh with the original setup
-values and compares the result of the Windows acceleration routine.
+of the 432 updates. It cycles through all three resolutions using the
+projection from Windows scene setup and compares the result of the
+Windows acceleration routine.
 
 #### Vehicle collisions
 

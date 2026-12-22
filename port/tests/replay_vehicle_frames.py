@@ -11,7 +11,7 @@ from replay_scene import scene
 from replay_vehicle_pose import bind_vehicle, update_vehicle
 from replay_video_modes import SceneOracle, rectangles
 from race_palette.contract import ResolutionOracle, SOURCE, WIDTH, HEIGHT
-from race_viewport.scene import SCALE_X, SCALE_Y
+from race_viewport.scene import SCALE_X, SCALE_Y, PROJ_W, PROJ_H
 
 GRID, MESH, CARS, SPRITES = 0x1900000, 0x1910000, 0x1a00000, 0x1b00000
 CONTEXT = 0x498730
@@ -38,7 +38,7 @@ def track(pe, index):
 
 def displays():
     resolution, scene_setup = ResolutionOracle(ROOT), SceneOracle(ROOT)
-    modes = {-1: (320, 200, (253, 207, 24), None, {(0, 0): [(0, 0, 320, 200)]})}
+    modes = {-1: (320, 200, (253, 207, 24), None, (65535, 65535), {(0, 0): [(0, 0, 320, 200)]})}
     for mode in range(3):
         result = resolution.observe(None, mode, 'full', control=0x27f)
         writes = {e[1]: e[3] for e in result['accesses'] if e[0] == 'w'}
@@ -49,7 +49,7 @@ def displays():
         writes = {e[1]: e[3] for e in result['accesses'] if e[0] == 'w'}
         views = {(size, split): rectangles(scene_setup, width, height, split, size)
                  for size in range(4) for split in range(2)}
-        modes[mode] = width, height, camera, words(writes[SCALE_X], writes[SCALE_Y]), views
+        modes[mode] = width, height, camera, words(writes[SCALE_X], writes[SCALE_Y]), (writes[PROJ_W], writes[PROJ_H]), views
     return modes
 
 
@@ -105,7 +105,7 @@ def compare(binary, index, model, meshes, placements, modes):
     frame = 0x563db0
     for row in rows:
         mode, size, split, view = row[-4:]
-        width, height, projection, flare, views = modes[mode]
+        width, height, projection, flare, tip, views = modes[mode]
         if mode != last_mode:
             cpu.reg_write(lisa.UC_X86_REG_EAX, width)
             cpu.reg_write(lisa.UC_X86_REG_EBX, height)
@@ -114,6 +114,11 @@ def compare(binary, index, model, meshes, placements, modes):
             cpu.mem_write(camera+128, words(*projection))
             if flare:
                 cpu.mem_write(SCALE_X, flare)
+            if model == 7:
+                cpu.mem_write(PROJ_W, words(tip[0]))
+                cpu.mem_write(PROJ_H, words(tip[1]))
+                run(cpu, 0x423f70, 0)
+                assert cpu.mem_read(0x527f80+132, 8) == words(tip[0]*50, tip[1]*50)
             last_mode = mode
         left, top, right, bottom = views[size, split][view]
         cpu.mem_write(CONTEXT, words(commands, frame, frame, lisa.TABLE, left, top, right-1, bottom-1))

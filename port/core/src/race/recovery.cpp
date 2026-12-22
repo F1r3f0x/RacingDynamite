@@ -232,7 +232,7 @@ bool RaceWorldState::advance_wreck(gfx::LisaSystem& lisa, RaceParticle& wreck) {
     if (++wreck.age == wreck.lifetime) {
         // The original keeps a finished car at the last update until its
         // finish gate permits re-entry. Eliminated drivers stay hidden.
-        if (r.has_quit_or_finished && !r.keep_driving) {
+        if (r.has_quit_or_finished && !r.follow_finished) {
             --wreck.age;
             return true;
         }

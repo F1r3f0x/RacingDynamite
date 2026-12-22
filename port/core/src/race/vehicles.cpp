@@ -287,7 +287,7 @@ void RaceWorldState::update_powertrain(std::size_t index, i32 throttle, bool rem
     if (driver.input_device == 2 && remap) throttle = throttle < 50 ? 0 : throttle * 2 - 50;
     const bool finished = r.has_quit_or_finished == 1;
     // Keep the small residual at the finish threshold that x87 retains.
-    if (finished && !r.keep_driving &&
+    if (finished && !r.follow_finished &&
         std::fma(i32(racers.size()) - r.finish_position, 0.4, r.race_time_snapshot - timing.seconds) < 0)
         throttle = 0;
     if (r.rear_slip_angle > 1.5707963267949 && r.rear_slip_angle < 4.7123889803847 && r.speed_metric > 2 &&

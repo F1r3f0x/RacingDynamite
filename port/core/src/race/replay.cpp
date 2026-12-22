@@ -3,6 +3,7 @@
 #include <rd/core/engine.hpp>
 #include <rd/core/gfx/color.hpp>
 #include <rd/core/hal/vehicle_pose.h>
+#include <rd/core/hal/body_motion.h>
 
 namespace rd {
 RdCaptureCar RacerState::capture_car() const {
@@ -185,13 +186,9 @@ bool RaceWorldState::move_vehicle(gfx::LisaSystem& lisa, std::size_t index) {
                 return false;
             }
             BinaryWriter vertices(std::span<u8>(mesh).subspan(20, 36));
-            int y = -25;
-            for (double scale : {.15, .4, 1.}) {
-                vertices.write_i32_le(i32(15 + r.longitudinal_lean * scale));
-                vertices.write_i32_le(y);
-                vertices.write_i32_le(i32(10 + r.lateral_lean * scale));
-                y -= 15;
-            }
+            i32 points[9]{0, -25, 0, 0, -40, 0, 0, -55, 0};
+            rd_attachment(r.lateral_lean, r.longitudinal_lean, points);
+            for (auto value : points) vertices.write_i32_le(value);
         }
         const auto& model = models.at(players[index].car_model_id);
         const bool crushed = r.crushed_ticks != 0;

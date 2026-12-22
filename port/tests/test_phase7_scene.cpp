@@ -792,7 +792,7 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
         for (int tick = 0; tick <= 81; ++tick) {
             const bool blocked = tick == 79;
             r.has_quit_or_finished = tick >= 80;
-            r.keep_driving = tick == 81;
+            r.follow_finished = tick == 81;
             w.racers[1].pos_x = blocked ? 104 : 500;
             w.racers[1].pos_y = 260;
             w.racers[1].pos_z = 306;
@@ -1218,8 +1218,10 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
                 std::cout.write(reinterpret_cast<const char*>(mesh.data()), mesh.size());
             };
             emit();
-            while (std::cin >> r.vel_x >> r.vel_z >> r.previous_dx >> r.previous_dz >> r.yaw >>
-                   r.lateral_lean >> r.longitudinal_lean >> r.pitch >> r.roll >> r.body_pitch >> r.body_roll) {
+            int width, height;
+            while (std::cin >> width >> height >> r.vel_x >> r.vel_z >> r.previous_dx >> r.previous_dz >>
+                   r.yaw >> r.lateral_lean >> r.longitudinal_lean >> r.pitch >> r.roll >> r.body_pitch >> r.body_roll) {
+                s.set_projection(width, height);
                 r.damp_body();
                 check(w.move_vehicle(lisa, 0));
                 emit();

@@ -10,47 +10,66 @@ from replay_road import ROOT, STACK, STOP, pefile, load_target
 
 
 def damage(cpu, racer):
-    packets = []
     sounds = []
+
+    def read(fmt, addr):
+        return struct.unpack(fmt, cpu.mem_read(addr, struct.calcsize(fmt)))[0]
 
     def capture(uc, addr, size, data):
         sp = uc.reg_read(UC_X86_REG_ESP)
-        if addr == 0x434380:
-            ptr, = struct.unpack('<I', uc.mem_read(sp+4, 4))
-            packets.extend(struct.unpack('<7i', uc.mem_read(ptr, 28)))
-        else:
-            args = struct.unpack('<7i', uc.mem_read(sp+4, 28))
-            assert args[:3] == (0, 2, 3)
-            sounds.append(args[4])
+        args = struct.unpack('<7i', uc.mem_read(sp+4, 28))
+        assert args[:3] == (0, 2, 3)
+        sounds.append(args[4])
 
-    for address in (0x434380, 0x43e710):
-        cpu.mem_write(address, b'\xc3')
-        cpu.hook_add(UC_HOOK_CODE, capture, begin=address, end=address)
-    cpu.ctl_flush_tb()  # The ordinary landing replay already translated the sound stub.
-    cpu.mem_write(racer+0x48, struct.pack('<2d', 12.75, -22.5))
+    cpu.hook_add(UC_HOOK_CODE, capture, begin=0x43e710, end=0x43e710)
+    cpu.ctl_flush_tb()
+    # Run the actual publisher with either two, one or zero slots free.
+    pool = 0x5db040
+    cpu.mem_write(0x6192f0, struct.pack('<i', 3))
+    base = racer
     inputs, expected = [], []
     materials = [0, 19, 20, 29, 30, 39, 40, 99, 100, 101, 102, 109, 110, 129, 130, 131, 150, 151]
-    for material, raised, slope, speed, air, velocity in itertools.product(
-            materials, range(2), [-36, -35, 0], [49, 50], range(2), [-3, 4, 10, 90]):
-        packets.clear()
+    for material, raised, slope, speed, air, velocity, free in itertools.product(
+            materials, range(2), [-36, -35, 0], [49, 50], range(2), [-3, 4, 10, 90], range(3)):
+        n = len(inputs) // 3
+        index = n % 3
+        finished, follow = (n // 9) % 2, (n // 18) % 2
+        racer = base + 18508 * index
+        cpu.mem_write(pool, bytes(100)*free + struct.pack('<i96x', 3)*(200-free))
+        cpu.mem_write(base+0x528, struct.pack('<i', finished))
+        cpu.mem_write(base+0x604, struct.pack('<i', follow))
+        for i in range(3):
+            cpu.mem_write(base+18508*i+8, struct.pack('<d', i+7))
+        cpu.mem_write(racer+0x48, struct.pack('<2d', 12.75, -22.5))
+        cpu.mem_write(racer+0x4844, struct.pack('<i', 3))
         sounds.clear()
-        inputs.append(f'-180 {velocity} {-185+slope} -185 {speed} {air} {material} {raised}')
+        inputs.append(f'{index} {free} {finished} {follow} -180 {velocity} {-185+slope} '
+                      f'-185 {speed} {air} {material} {raised}')
         cpu.mem_write(racer+8, struct.pack('<d', -180))
         cpu.mem_write(racer+0x20, struct.pack('<d', velocity))
         cpu.mem_write(racer+0x118, struct.pack('<3d', speed, -185, -185+slope))
         cpu.mem_write(racer+0x170, struct.pack('<i', material))
         cpu.mem_write(racer+0x270, struct.pack('<3i', air, raised, 0))
         cpu.mem_write(racer+0x354, bytes(8))
-        cpu.mem_write(STACK, struct.pack('<II', STOP, 0))
+        cpu.mem_write(STACK, struct.pack('<II', STOP, index))
         cpu.reg_write(UC_X86_REG_ESP, STACK)
+        cpu.reg_write(UC_X86_REG_FPCW, 0x27f)
         cpu.reg_write(UC_X86_REG_FPTAG, 0xffff)
-        cpu.emu_start(0x423aa0, STOP, count=5000)
+        cpu.emu_start(0x423aa0, STOP, count=30000)
         assert cpu.reg_read(UC_X86_REG_EIP) == STOP
-        expected.append([*struct.unpack('<2i', cpu.mem_read(racer+0x354, 8)), *(sounds or [0]), *packets])
+
+        packets = []
+        for i in range(free):
+            if read('<i', pool+100*i):
+                packets.extend(struct.unpack('<7i', cpu.mem_read(pool+100*i, 28)))
+        assert cpu.mem_read(pool+100*free, 100*(200-free)) == struct.pack('<i96x', 3)*(200-free)
+        expected.append([*struct.unpack('<2i', cpu.mem_read(racer+0x354, 8)), *(sounds or [0]),
+                         read('<i', racer+0x4844), read('<d', racer+0x118),
+                         *(read('<d', base+18508*i+8) for i in range(3)), *packets])
     lines = subprocess.check_output([ROOT/'port/build-san/rd_dynamics_tests', '--damage'],
                                     text=True, input='\n'.join(inputs)).splitlines()
     for case, ref, line in zip(inputs, expected, lines, strict=True):
-        assert list(map(int, line.split())) == ref, (case, ref, line)
+        assert list(map(float, line.split())) == ref, (case, ref, line)
     print(f'Matched {len(lines)} Windows landing damage, sound and wreck packet cases.')
 
 
@@ -65,16 +84,8 @@ def main():
     # Suppress impact audio. Material zero and moderate slopes avoid damage.
     cpu.mem_write(0x43e710, b'\xc3')
     inputs, refs = [], []
-    for offset, velocity, slope, speed, air in itertools.product(
-            [-2, 0, 5, 40], [-3, -.2, 0, 7.8, 7.81, 90], [-6, -4, 0, 2, 4, 7],
-            [0, 49, 50, 140], [0, 1]):
-        ground = -185.
-        y = ground + 5 + offset
-        inputs.append(f'{y} {velocity} {ground+slope} {ground} {speed} {air} 0')
-        cpu.mem_write(racer + 8, struct.pack('<d', y))
-        cpu.mem_write(racer + 0x20, struct.pack('<d', velocity))
-        cpu.mem_write(racer + 0x118, struct.pack('<3d', speed, ground, ground+slope))
-        cpu.mem_write(racer + 0x270, struct.pack('<3i', air, 0, 0))
+
+    def step():
         cpu.mem_write(STACK, struct.pack('<II', STOP, 0))
         cpu.reg_write(UC_X86_REG_ESP, STACK)
         cpu.reg_write(UC_X86_REG_FPCW, 0x27f)
@@ -83,9 +94,29 @@ def main():
         assert cpu.reg_read(UC_X86_REG_EIP) == STOP
         refs.append([struct.unpack(fmt, cpu.mem_read(racer+off, struct.calcsize(fmt)))[0]
                      for fmt, off in [('<d', 8), ('<d', 0x20), ('<i', 0x270), ('<i', 0x278)]])
+
+    for offset, velocity, slope, speed, air in itertools.product(
+            [-2, 0, 5, 40], [-3, -.2, 0, 7.8, 7.81, 90], [-6, -4, 0, 2, 4, 7],
+            [0, 49, 50, 140], [0, 1]):
+        ground = -185.
+        y = ground + 5 + offset
+        inputs.append(f'1 {y} {velocity} {ground+slope} {ground} {speed} {air} 0')
+        cpu.mem_write(racer + 8, struct.pack('<d', y))
+        cpu.mem_write(racer + 0x20, struct.pack('<d', velocity))
+        cpu.mem_write(racer + 0x118, struct.pack('<3d', speed, ground, ground+slope))
+        cpu.mem_write(racer + 0x270, struct.pack('<3i', air, 0, 0))
+        step()
+    for height, velocity in itertools.product([40, 240, 700], [-4, 0, 24, 90]):
+        inputs.append(f'180 {height} {velocity} 0 0 80 1 0')
+        cpu.mem_write(racer + 8, struct.pack('<d', height))
+        cpu.mem_write(racer + 0x20, struct.pack('<d', velocity))
+        cpu.mem_write(racer + 0x118, struct.pack('<3d', 80, 0, 0))
+        cpu.mem_write(racer + 0x270, struct.pack('<3i', 1, 0, 0))
+        for _ in range(180):
+            step()
     lines = subprocess.check_output([ROOT / 'port/build-san/rd_dynamics_tests', '--vertical'],
                                     input='\n'.join(inputs), text=True).splitlines()
-    for case, ref, line in zip(inputs, refs, lines, strict=True):
+    for case, (ref, line) in enumerate(zip(refs, lines, strict=True)):
         for expected, actual in zip(ref, map(float, line.split()), strict=True):
             if not math.isclose(expected, actual, abs_tol=1e-12, rel_tol=1e-14):
                 raise AssertionError((case, ref, line))

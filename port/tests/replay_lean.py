@@ -7,6 +7,8 @@ import subprocess
 from unicorn import Uc, UC_ARCH_X86, UC_MODE_32
 from unicorn.x86_const import UC_X86_REG_ESP, UC_X86_REG_FPTAG, UC_X86_REG_EIP, UC_X86_REG_FPCW
 from replay_road import ROOT, STACK, STOP, pefile, load_target
+from replay_video_modes import SceneOracle
+from race_viewport.scene import PROJ_W, PROJ_H
 
 RACER = 0x920000
 BIN = ROOT / 'port/build-san'
@@ -43,7 +45,13 @@ def main():
                        7, 3, 0, 0x7500, 0x1f00, 0x9400, 0, 65535*50, 65535*50)
     cpu.mem_write(0x527f80, mesh)
     attachments = [mesh]
-    rows, refs = [], []
+    rows, refs, attachment_rows = [], [], []
+    scene = SceneOracle(ROOT)
+    displays = {}
+    for width, height in ((320, 200), (640, 480), (800, 600)):
+        result = scene.observe(None, 'retail', width=width, height=height, control=0x27f)
+        writes = {e[1]: e[3] for e in result['accesses'] if e[0] == 'w'}
+        displays[width, height] = writes[PROJ_W], writes[PROJ_H]
     for dx, dz, yaw, lean, roll in itertools.product(
             [-1, -.3, 0, 1], [-1, .25, 1], [0, .75, 3, 5.8], [-36, 0, 36], [-3599, 0, 3599]):
         row = [dx, dz, .05, -.05, yaw, lean, -lean, -.3, .2, 10, roll]
@@ -51,6 +59,11 @@ def main():
         offsets = [0x18, 0x28, 0x30, 0x40, 0xf8, 0xb8, 0xc0, 0x108, 0x110, 0x584, 0x58c]
         for off, val in zip(offsets, row, strict=True):
             cpu.mem_write(RACER + off, struct.pack('<d', val))
+        width, height = list(displays)[len(refs) % 3]
+        px, py = displays[width, height]
+        word(PROJ_W, px)
+        word(PROJ_H, py)
+        attachment_rows.append(f'{width} {height} {rows[-1]}')
         call(0x423f70)
         attachments.append(bytes(cpu.mem_read(0x527f80, 140)))
         call(0x435350, 0x432f20)  # Stop at the splash call after smoothing.
@@ -63,7 +76,7 @@ def main():
             assert math.isclose(a, b, abs_tol=1e-10, rel_tol=1e-13), (case, ref, line)
 
     output = subprocess.check_output([BIN/'rd_scene_tests', '0', '--attachment'],
-                                     input='\n'.join(rows).encode())
+                                     input='\n'.join(attachment_rows).encode())
     assert len(output) == 140 * len(attachments)
     for i, expected in enumerate(attachments):
         actual = output[i*140:(i+1)*140]
