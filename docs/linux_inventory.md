@@ -770,6 +770,25 @@ through the DOS path resolver. The comparison checks every selected slot,
 all metrics, glyph presence and widths, and each missing file. The native
 loader releases the source buffer when the call returns.
 
+The [startup adapter](../port/font_scan.py) reads the system asset names
+from resources.c. The [font replay](../port/tests/replay_fonts.py) runs
+Game_InitFonts against Windows with 30 different font ID assignments,
+success and all 11 single-file failures. It compares ordered requests and
+both spacing fields in all 30 slots. Failed picture and palette reads stop
+immediately. Font loading attempts all eight files before checking IDs.
+For invalid IDs Linux reports the first failure without writing before the
+font table. Game_InitFonts verification covers load requests, valid slot
+writes and failure selection. Windows process termination, logging and
+out-of-bounds writes are excluded.
+
+Game_InitResources remains partial. Its lookup loop and system sprite
+descriptors run from platform.c with the dimensions from race.c. The replay
+checks all 65,536 lookup entries, four corners and the cursor against Windows.
+Linux prepares the assets on first menu or loading-screen use. It retains
+N_SYSGFX.PIC and the decoded N_SYSG_2.PIC pixels until shutdown for the
+loading screen, results and podium. The [race startup replay](../port/tests/replay_race_start.py)
+checks the Linux diagnostics for missing system pictures, palette and fonts.
+
 Windows keeps eight system fonts across race transitions. Menu_InitMenuData
 sets proportional advances and zero extra spacing for slots 0 through 9.
 The first two small instruments inherit those settings. All nine instrument

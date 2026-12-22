@@ -108,14 +108,11 @@ bool Engine::prepare_raster(bool refresh) {
         }
         // Race_InitHudAssets places the three finish panels immediately
         // after the game-over sprite. The pivot is in 8.8 coordinates.
-        std::vector<u8> bytes;
-        formats::PicImage sheet;
-        if (!ctx_.services.vfs->read_file("N_SYSG_2.PIC", bytes) || !formats::load_pic_image(bytes, sheet) ||
-            sheet.width != 242 || sheet.height != 172) {
+        const auto& podium = ctx_.menu_graphics.podium_pixels;
+        if (podium.size() != 242 * 172) {
             w.load_error = "N_SYSG_2.PIC";
             return false;
         }
-        const auto& podium = sheet.pixels;
         constexpr int offsets[] = {999, 0x567e, 0x56d7};
         for (int i = 0; i < 3; ++i) {
             gfx::SpriteDesc desc{nullptr, 89, 84, 0, podium.data() + (offsets[i] - 0x34e),

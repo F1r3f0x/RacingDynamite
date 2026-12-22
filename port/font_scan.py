@@ -2,8 +2,9 @@
 from pathlib import Path
 from textwrap import dedent, indent
 import sys
+import re
 
-FUNCTIONS = ('Font_InitSystem', 'Font_Unload', 'Font_Shutdown', 'Font_Parse',
+FUNCTIONS = ('Game_InitFonts', 'Game_InitResources', 'Font_InitSystem', 'Font_Unload', 'Font_Shutdown', 'Font_Parse',
              'Font_Load', 'Font_GetTextWidth', 'Font_DrawText')
 
 
@@ -119,5 +120,48 @@ static uint32_t slot_read(const FontSlot *slots, int id, int offset, size_t byte
         yield 'int ' + signature + '\n' + body
 
 
+def system_assets(resources, platform, race):
+    yield '#include "startup_text.h"'
+    start = resources.index('GameStartupText g_gameStartupText =')
+    yield resources[start:resources.index('\n};', start)+3]
+    start = resources.index('    loaded = File_LoadToMemory(')
+    fonts = resources[start:resources.index('\n}', start)]
+    # Return failures to the engine instead of terminating the host process.
+    for field, kind in [('pictureFile', 'SHEET'), ('secondPictureFile', 'PODIUM'), ('paletteFile', 'PALETTE')]:
+        begin = fonts.index('    loaded =') if kind != 'PALETTE' else fonts.index('    sprintf(')
+        end = fonts.index('    }', begin) + 5
+        fonts = fonts[:begin] + f'    if (!load(context, RD_SYSTEM_{kind}, g_systemFontText.{field})) return 0;' + fonts[end:]
+    fonts = re.sub(r'Font_Load\(([^,]+), 0\)', r'load(context, RD_SYSTEM_FONT, \1)', fonts)
+    fonts = fonts.replace('g_SystemFonts', 'ids').replace('        uint32_t slot_offset;\n', '')
+    # Windows writes through ID -1 before reporting failure. Keep all stores
+    # in the supplied slot table and report the failing position instead.
+    fonts = fonts[:fonts.index('        /* Preserve')]
+    for field in ('is_proportional', 'extra_spacing'):
+        assert f'&g_fonts[0].{field} + slot_offset) = 1;' in resources
+    yield '''int rd_system_fonts(RdFontSlot *slots, int32_t ids[8], RdSystemLoad load, void *context) {
+    int i;
+''' + fonts + '''        if ((unsigned)font_id >= MAX_FONTS) return -1 - i;
+        slots[font_id].is_proportional = 1;
+        slots[font_id].extra_spacing = 1;
+    }
+    return 1;
+}'''
+    table = re.search(r'int32_t g_sysGfxSpriteTableData\[4\] = [^;]+;', race)[0]
+    start = platform.index('    for (row_offset =', platform.index('int32_t Game_InitResources(void)'))
+    lookup = platform[start:platform.index('    g_spriteRenderLookup =', start)]
+    start = platform.index('    for (i = 0; i < 4; i++)', platform.index('    Game_InitFonts();'))
+    art = platform[start:platform.index('    Menu_InitBackground();', start)]
+    art = art.replace('uint8_t * volatile *picture', 'const uint8_t **picture').replace('uint8_t *pixels;', 'const uint8_t *pixels;')
+    art = art.replace('g_pSysGfxSpriteTable', 'g_sysGfxSpriteTableData')
+    for dest, idx in [('g_gameSysGfxHandles[i]', 'i'), ('g_gameMouseCursorHandle', '4')]:
+        art = art.replace(dest + ' = (int32_t)(uintptr_t)Gfx_HandleOpDispatch((const GfxSpriteDescriptor *)&desc, 0);',
+                          f'sprites[{idx}] = desc;')
+    yield '''void rd_system_art(uint8_t *g_pGameColorLookup, const uint8_t *g_pSysGfxPic, RdSystemSprite sprites[5]) {
+    int32_t row, row_offset, col, i;
+    RdSystemSprite desc;
+    static const ''' + table + '\n' + lookup + art + '}'
+
+
 if __name__ == '__main__':
-    Path(sys.argv[3]).write_text('\n'.join(generate(Path(sys.argv[1]).read_text(), Path(sys.argv[2]).read_text())) + '\n')
+    font, menu, resources, platform, race = (Path(arg).read_text() for arg in sys.argv[1:6])
+    Path(sys.argv[6]).write_text('\n'.join((*generate(font, menu), *system_assets(resources, platform, race))) + '\n')

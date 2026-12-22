@@ -779,6 +779,8 @@ struct MenuGraphics {
     bool ready = false, lobby_layer = false;
     hal::Palette256 palette{};
     std::vector<u8> cars, tracks, lookup, shade, panel_tiles, panel_layer;
+    std::vector<u8> system_picture, podium_pixels;
+    gfx::SpriteHandleId cursor = 0;
     std::array<gfx::SpriteHandleId, 12> flags{}, lobby_cars{};
     gfx::SpriteHandleId logo = 0, selection = 0;
     std::array<gfx::SpriteHandleId, 4> corners{};

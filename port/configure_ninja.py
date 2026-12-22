@@ -332,7 +332,7 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
         f'  cflags = $cflags -I{PORT_ROOT}/core/include',
         f'build lightmap_c.c: race_c {PORT_ROOT}/lightmap_c.py {PORT_ROOT.parent}/decomp/src/math3d.c',
         'build obj/c__lightmap_c.o: cc lightmap_c.c',
-        f'build font_scan.c: race_c {PORT_ROOT}/font_scan.py {PORT_ROOT.parent}/decomp/src/font.c {PORT_ROOT.parent}/decomp/src/menu.c',
+        f'build font_scan.c: race_c {PORT_ROOT}/font_scan.py {PORT_ROOT.parent}/decomp/src/font.c {PORT_ROOT.parent}/decomp/src/menu.c {PORT_ROOT.parent}/decomp/src/resources.c {PORT_ROOT.parent}/decomp/src/platform.c {PORT_ROOT.parent}/decomp/src/race.c',
         'build obj/c__font_scan.o: cc font_scan.c',
         f'  cflags = $cflags -I{PORT_ROOT}/core/include',
     ]

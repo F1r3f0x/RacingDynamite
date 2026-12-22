@@ -233,8 +233,10 @@ add_custom_command(OUTPUT championship.c
 add_custom_command(OUTPUT font_scan.c
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/font_scan.py"
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/font.c" "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/menu.c"
-        "${CMAKE_CURRENT_BINARY_DIR}/font_scan.c"
-    DEPENDS font_scan.py ../decomp/src/font.c ../decomp/src/menu.c VERBATIM)
+        "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/resources.c" "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/platform.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race.c" "${CMAKE_CURRENT_BINARY_DIR}/font_scan.c"
+    DEPENDS font_scan.py ../decomp/src/font.c ../decomp/src/menu.c ../decomp/src/resources.c
+        ../decomp/src/platform.c ../decomp/src/race.c VERBATIM)
 add_custom_command(OUTPUT menu_records.c
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/menu_records.py"
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/menu.c" "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race.c"

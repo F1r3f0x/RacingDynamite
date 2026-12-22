@@ -172,19 +172,20 @@ def main():
                     raise ValueError(player)
         missing = subprocess.run([args.binary, '--assets', folder, '--ticks', '60'] + ['--tap', '28'] * 4,
                                  capture_output=True)
-        if missing.returncode != 1 or b'FLAGGOR.PIC' not in missing.stderr:
-            raise ValueError('missing menu not reported')
-        # Supply only the menu resources so loading reaches the absent track.
         (folder / 'data').mkdir()
+        for name in ('N_SYSGFX.PIC', 'N_SYSG_2.PIC', 'SYS.COL', 'BALTAZAR/DATA/RED_DARK.LFT'):
+            assert missing.returncode == 1 and name.encode() in missing.stderr, (name, missing.stderr)
+            if name.startswith('BALTAZAR'):
+                break
+            (folder / 'data' / name).symlink_to(ROOT / 'build/port-assets/data' / name)
+            missing = subprocess.run(missing.args, capture_output=True)
+        # Supply only the menu resources so loading reaches the absent track.
         for name in ('BALTAZAR', 'FONTS'):
             (folder / 'data' / name).symlink_to(ROOT / 'build/port-assets/data' / name, target_is_directory=True)
         missing = subprocess.run(missing.args, capture_output=True)
         if missing.returncode != 1 or b'MENUBKG.DAT' not in missing.stderr:
             raise ValueError('missing menu tiles not reported')
         (folder / 'data/MENUBKG.DAT').symlink_to(ROOT / 'build/port-assets/data/MENUBKG.DAT')
-        missing = subprocess.run(missing.args, capture_output=True)
-        assert missing.returncode == 1 and b'N_SYSGFX.PIC' in missing.stderr, missing.stderr
-        (folder / 'data/N_SYSGFX.PIC').symlink_to(ROOT / 'build/port-assets/data/N_SYSGFX.PIC')
         missing = subprocess.run(missing.args, capture_output=True)
         assert missing.returncode == 1 and b'menu backdrop' in missing.stderr, missing.stderr
         shade = Path('LEVELS/CANADA/CANADA.SHD')

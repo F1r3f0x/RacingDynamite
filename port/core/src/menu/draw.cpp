@@ -18,7 +18,62 @@ void dispatch(EngineContext& ctx, RdMenuSprite sprite) {
                                 sprite.transformed ? &transform : nullptr);
 }
 
+bool load_system(EngineContext& ctx) {
+    auto& g = ctx.menu_graphics;
+    ctx.world.load_error.clear();
+    auto load = [](void* context, RdSystemFile kind, const char* name) -> i32 {
+        auto& c = *static_cast<EngineContext*>(context);
+        auto& fs = *c.services.vfs;
+        auto& graphics = c.menu_graphics;
+        std::string path(name);
+        for (auto& ch : path) {
+            if (ch == '\\') ch = '/';
+            if (ch >= 'a' && ch <= 'z') ch -= 'a' - 'A';
+        }
+        if (kind == RD_SYSTEM_FONT) {
+            const auto id = c.fonts.load(fs, c.sprites, path);
+            // Game_InitFonts attempts all eight loads before checking the IDs.
+            if (id < 0 && c.world.load_error.empty()) c.world.load_error = path;
+            return id;
+        }
+        std::vector<u8> bytes;
+        formats::PicImage pic;
+        bool ok = fs.read_file(path, bytes);
+        if (kind == RD_SYSTEM_PALETTE) {
+            ok = ok && formats::load_col_palette(bytes, c.primary_surface.palette);
+        } else {
+            ok = ok && formats::load_pic_image(bytes, pic);
+            if (kind == RD_SYSTEM_SHEET) {
+                ok = ok && pic.width == 256 && pic.height >= 412 && bytes.size() >= 0x1354e + 106 * 256;
+                if (ok) graphics.system_picture = std::move(bytes);
+            } else {
+                ok = ok && pic.width == 242 && pic.height == 172;
+                if (ok) graphics.podium_pixels = std::move(pic.pixels);
+            }
+        }
+        if (!ok) c.world.load_error = path;
+        return ok;
+    };
+    if (rd_system_fonts(ctx.fonts.fonts.data(), ctx.fonts.system_fonts.data(), load, &ctx) != 1)
+        return false;
+    g.lookup.resize(65536);
+    RdSystemSprite sprites[5];
+    rd_system_art(g.lookup.data(), g.system_picture.data(), sprites);
+    for (std::size_t i = 0; i < std::size(sprites); ++i) {
+        const auto& s = sprites[i];
+        gfx::SpriteDesc desc{nullptr, s.width, s.height, 0, s.pixels, s.stride, s.field_18, s.field_1c};
+        auto& handle = i == g.corners.size() ? g.cursor : g.corners[i];
+        handle = ctx.sprites.handle_op(&desc, 0);
+        if (!handle) {
+            ctx.world.load_error = "N_SYSGFX.PIC";
+            return false;
+        }
+    }
+    return true;
+}
+
 bool load_menu(EngineContext& ctx) {
+    if (!load_system(ctx)) return false;
     auto& g = ctx.menu_graphics;
     auto& fs = *ctx.services.vfs;
     std::vector<u8> data;
@@ -57,48 +112,22 @@ bool load_menu(EngineContext& ctx) {
     // The original reads one fixed-size record into zero-initialized storage.
     g.panel_tiles.resize(37720, 0);
     g.panel_layer.resize(320 * 200);
-    // The system font lookup maps each row to its foreground index.
-    g.lookup.resize(65536);
-    for (int row = 0; row < 256; ++row)
-        std::fill_n(g.lookup.begin() + 256 * row, 256, u8(row));
-    constexpr const char* paths[] = {"BALTAZAR/DATA/RED_DARK.LFT", "BALTAZAR/DATA/RED_LITE.LFT",
-                                     "BALTAZAR/DATA/BLUEDARK.LFT", "BALTAZAR/DATA/BLUELITE.LFT",
-                                     "BALTAZAR/DATA/RED_GREY.LFT", "BALTAZAR/DATA/BLUEGREY.LFT",
-                                     "FONTS/MINI.LFT", "FONTS/SMALL.LFT"};
-    static_assert(std::size(paths) == std::tuple_size_v<decltype(ctx.fonts.system_fonts)>);
-    for (std::size_t i = 0; i < std::size(paths); ++i) {
-        ctx.world.load_error = paths[i];
-        ctx.fonts.system_fonts[i] = ctx.fonts.load(fs, ctx.sprites, paths[i]);
-        if (ctx.fonts.system_fonts[i] < 0) return false;
-    }
     // Menu_InitMenuData also configures the two still-empty slots that
     // Race_LoadHudFonts later fills with YELLOW_S and POS_S.
     rd_font_menu(ctx.fonts.fonts.data());
-    // Game_InitResources takes four vertical tiles from the system picture.
-    formats::PicImage system;
-    ctx.world.load_error = "N_SYSGFX.PIC";
-    if (!fs.read_file(ctx.world.load_error, data) || !formats::load_pic_image(data, system) ||
-        system.width != 256 || system.height < 80)
-        return false;
-    // Menu_InitAssets addresses these two sprites from the start of the PIC file.
-    if (data.size() < 0x1354e + 106 * 256) return false;
+    const auto* picture = g.system_picture.data();
     for (std::size_t i = 0; i < g.lobby_cars.size(); ++i) {
         const auto offset = 0x34e + i / 4 * 0x2c00 + i % 4 * 51;
-        gfx::SpriteDesc car{nullptr, 51, 44, 0, data.data() + offset, 256, 0x1900, 0x1600};
+        gfx::SpriteDesc car{nullptr, 51, 44, 0, picture + offset, 256, 0x1900, 0x1600};
         g.lobby_cars[i] = ctx.sprites.handle_op(&car, 0);
         if (!g.lobby_cars[i]) return false;
     }
     const gfx::SpriteDesc logos[] = {
-        {nullptr, 253, 58, 0, data.data() + 0xfb4e, 256, 0x7e80, 0x1d00},
-        {nullptr, 126, 106, 0, data.data() + 0x1354e, 256, 0x3f00, 0x3500}};
+        {nullptr, 253, 58, 0, picture + 0xfb4e, 256, 0x7e80, 0x1d00},
+        {nullptr, 126, 106, 0, picture + 0x1354e, 256, 0x3f00, 0x3500}};
     for (std::size_t i = 0; i < g.credit_logos.size(); ++i) {
         g.credit_logos[i] = ctx.sprites.handle_op(&logos[i], 0);
         if (!g.credit_logos[i]) return false;
-    }
-    for (std::size_t i = 0; i < g.corners.size(); ++i) {
-        gfx::SpriteDesc tile{nullptr, 20, 20, 0, system.pixels.data() + i * 20 * 256 + 236, 256};
-        g.corners[i] = ctx.sprites.handle_op(&tile, 0);
-        if (!g.corners[i]) return false;
     }
     ctx.world.load_error.clear();
     g.ready = true;

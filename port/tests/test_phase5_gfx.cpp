@@ -830,6 +830,34 @@ static int dump_resources(const char* root) {
     return 0;
 }
 
+static int dump_system_assets() {
+    std::vector<u8> lookup(65536), picture(106318);
+    RdSystemSprite sprites[5];
+    rd_system_art(lookup.data(), picture.data(), sprites);
+    std::cout.write(reinterpret_cast<const char*>(lookup.data()), lookup.size());
+    for (const auto& s : sprites)
+        std::cout << s.width << ' ' << s.height << ' ' << (s.pixels - picture.data()) << ' '
+                  << s.stride << ' ' << s.field_18 << ' ' << s.field_1c << '\n';
+    struct Input { int fail, start, next; } input{};
+    while (std::cin >> input.fail >> input.start) {
+        input.next = 0;
+        FontSystem fonts{};
+        auto result = rd_system_fonts(fonts.fonts.data(), fonts.system_fonts.data(),
+            [](void* data, RdSystemFile kind, const char* path) -> i32 {
+                auto& in = *static_cast<Input*>(data);
+                const int n = in.next++;
+                std::cout << path << ' ';
+                if (kind != RD_SYSTEM_FONT) return n != in.fail;
+                return n == in.fail ? -1 : (in.start + (n - 3) * 7) % 30;
+            }, &input);
+        std::cout << result;
+        for (auto id : fonts.system_fonts) std::cout << ' ' << id;
+        for (auto& slot : fonts.fonts) std::cout << ' ' << slot.is_proportional << ' ' << slot.extra_spacing;
+        std::cout << '\n';
+    }
+    return 0;
+}
+
 static int dump_fonts() {
     struct Capture {
         const u8* data = nullptr;
@@ -1353,6 +1381,7 @@ int main(int argc, char** argv) {
     if (argc == 2 && std::string_view(argv[1]) == "--draw-list") return dump_draw_list();
     if (argc == 2 && std::string_view(argv[1]) == "--resource-colors") return dump_resource_colors();
     if (argc == 2 && std::string_view(argv[1]) == "--text") return dump_text();
+    if (argc == 2 && std::string_view(argv[1]) == "--system-assets") return dump_system_assets();
     if (argc == 2 && std::string_view(argv[1]) == "--fonts") return dump_fonts();
     if (argc == 2 && std::string_view(argv[1]) == "--named") return dump_named();
     if (argc == 2 && std::string_view(argv[1]) == "--tables") return dump_tables();

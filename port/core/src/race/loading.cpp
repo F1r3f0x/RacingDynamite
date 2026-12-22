@@ -17,19 +17,17 @@ bool Engine::prepare_loading(RaceWorldState& world, const std::string& base) {
         ctx_.world.load_error = file;
         return fs.read_file(file, dest);
     };
-    formats::PicImage picture, system;
+    formats::PicImage picture;
     if (!read(base + ".COL", loading.colors) || !formats::load_col_palette(loading.colors, s.palette) ||
         !read(base + ".PAN", shade) || shade.size() != 65536 || !read(base + ".PIC", bytes) ||
         !formats::load_pic_image(bytes, picture) || picture.width != 320 || picture.height != 200)
         return false;
     loading.top.assign(bytes.begin(), bytes.begin() + formats::kPicHeaderSize + 27 * 320);
-    if (!read("N_SYSGFX.PIC", bytes) || !formats::load_pic_image(bytes, system) || system.width != 256 ||
-        system.height < 248)
-        return false;
+    const auto* system = g.system_picture.data() + formats::kPicHeaderSize;
     ctx_.world.load_error = "loading screen";
     world.raster.result_sprites = std::make_unique<gfx::SpriteAtlas>();
     auto result_sprite = [&](int x, int y, int width, int height) {
-        const auto* image = system.pixels.data() + y * 256 + x;
+        const auto* image = system + y * 256 + x;
         gfx::SpriteDesc desc{nullptr, width, height, 0, image, 256};
         return world.raster.result_sprites->handle_op(&desc, 0);
     };
@@ -65,7 +63,7 @@ bool Engine::prepare_loading(RaceWorldState& world, const std::string& base) {
     loading.label_width = rd_loading_layer(frame.data(), layer.data(), shade.data(), g.panel_tiles.data(),
                                            language, world.track.index, &ctx_, measure, draw);
     if (!loading.label_width) return false;
-    Race_ShadeBlit(system.pixels.data() + 0xc1e7 - 0x34e, 0, 0, 61, 58, frame.data(), 44, 1,
+    Race_ShadeBlit(system + 0xc1e7 - 0x34e, 0, 0, 61, 58, frame.data(), 44, 1,
                    shade.data(), 256, 320);
     ctx_.world.load_error.clear();
     draw_loading(world, 0);
