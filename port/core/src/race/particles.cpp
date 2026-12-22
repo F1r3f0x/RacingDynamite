@@ -555,6 +555,7 @@ bool RaceWorldState::update_emitters(gfx::LisaSystem& lisa, audio::AudioEngine* 
                 emit_water_spray(w, racer);
                 if (r.eliminated) r.elimination_frame = rd_progress_step(r.elimination_frame);
             }
+            w.advance_results_animation();
             break;
         case RD_TICK_LOCAL:
             if (w.players[i].input_device >= 0 && w.players[i].input_device <= 3)

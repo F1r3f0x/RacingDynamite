@@ -292,6 +292,7 @@ bool RaceWorldState::reset_vehicle(gfx::LisaSystem& lisa, std::size_t index) {
     r.crushed_ticks = r.landing_impact = r.offroad_ticks = r.water_spray_ticks = 0;
     r.reset_to_road = false;
     r.road_section_index = r.previous_section = d.section;
+    cameras[index].terrain_offset = 0;
     ++r.recoveries;
     auto& p = physics[index];
     p.rear_delta = p.front_delta = {};

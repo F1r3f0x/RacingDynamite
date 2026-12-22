@@ -410,6 +410,7 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
     };
     if (opening_size >= 0) {
         finish(2);
+        check(w.results.reveal_width == 0);
         write_roster();
         for (int i = 0; i < 2; ++i) {
             check(w.raster.view_count == (split && !i ? 2 : 1));
@@ -488,7 +489,9 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
         w.settings.language_id = language;
         finish(4);
         press(28);
-        press(28);
+        input.push_key({28, true});
+        ticks(1);
+        input.push_key({28, false});
         check(w.results.page == 7 && !w.qualified());
         if (place) {
             const auto first = ctx.menu_graphics.panel_layer;
@@ -498,12 +501,18 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
             check(w.results.selection == 0 && first == ctx.menu_graphics.panel_layer);
         } else {
             for (int step = 2; step <= 16; ++step) {
-                check(std::abs(w.results.reject_phase - .1 * step) < 1e-9);
+                const double phase = .1 * step;
+                for (int frame = 0; frame < 4 && w.results.reject_phase < phase - 1e-9; ++frame) {
+                    // Capture each sprite pose even when frames would otherwise
+                    // alternate between one and two simulation ticks.
+                    w.emitter_accumulator = 0;
+                    ticks(1);
+                }
+                check(std::abs(w.results.reject_phase - phase) < 1e-9);
                 if (layer) {
                     const auto& frame = ctx.primary_surface.pixels;
                     std::cout.write(reinterpret_cast<const char*>(frame.data()), frame.size());
                 }
-                ticks(2);
             }
             check(w.results.reject_phase > 1.57 && w.results.reject_phase < 1.61);
         }

@@ -39,8 +39,17 @@ void RaceWorldState::update_results() {
                              timing.finish, timing.trial_limit, debug_camera))
         return;
     if (!results.page) results.page = 1;
+}
+
+void RaceWorldState::advance_results_animation() {
     if (results.page == 7 && results.reject_phase < 1.57) results.reject_phase += .1;
-    if (results.page >= 6) return;
+    const int first = racers.empty() ? 0 : racers[0].has_quit_or_finished;
+    const int second = racers.size() < 2 ? 0 : racers[1].has_quit_or_finished;
+    // Race_UpdateVehicleVisualEffects runs before the viewport advances the
+    // finish timer. The first results draw can still have zero reveal width.
+    if (!rd_viewport_results(settings.game_splitscreen, first, second,
+                             timing.finish, timing.trial_limit, 0))
+        return;
     const int finished = std::ranges::count_if(racers, [](const auto& r) {
         return r.has_quit_or_finished == 1;
     });

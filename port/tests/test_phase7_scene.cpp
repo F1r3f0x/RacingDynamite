@@ -919,7 +919,9 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
                 auto& motion = w.physics[0];
                 motion.front_delta = {7, -4};
                 motion.rear_delta = {8, 3};
+                w.cameras[0].terrain_offset = -35;
                 check(w.reset_vehicle(lisa, 0) && !r.reset_to_road && r.recoveries == 1);
+                check(w.cameras[0].terrain_offset == 0);
                 motion.snapshot_midpoint();
                 check(motion.midpoint_velocity[0] == 0 && motion.midpoint_velocity[1] == 0);
             }

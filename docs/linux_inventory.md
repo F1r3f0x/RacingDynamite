@@ -660,6 +660,17 @@ floating-point control modes. The corrected distance calculation also
 passes the 260-frame synchronized launch comparison.
 [Chase replay after the correction](../build/live-session/opening-camera-corrected/comparison.json)
 
+Returning a wrecked car to the road clears its stored chase terrain
+offset. The Windows reset writes zero at configuration offset `0xc0`.
+The native reset now makes the same store. A retained offset of about
+`-0.105786` previously produced the first height difference for racer
+index 3 on its recovery frame at 55.345 seconds. That difference became
+visible when the results camera selected the car at 62.513 seconds.
+[Camera history before the reset fix](../build/live-session/results-composition/racer-three-chase-divergence.json)
+After the reset fix, camera position and angles stay within the replay's
+tolerances across all 2,878 frames through the first Pursue result.
+[Recovered camera and results replay](../build/live-session/results-composition/pursue-final/comparison.json)
+
 ### Starting grid arrows
 
 The [viewport adapter](../port/viewport_c.py) extracts the shared countdown
@@ -753,6 +764,20 @@ ordered Windows shade calls, so overlapping writes are visible. The Linux
 renderer uses the C banner and row passes after composing the complete layer.
 [Results replay](../port/tests/replay_results.py) compares 144 reveal updates
 from the C visual effects routine and exercises both local Pursue exits.
+The engine advances the results row reveal and the Game Over animation on
+whole visual ticks. The viewport advances the finish timer after those
+ticks, so its first results draw can have a reveal width of zero. A
+controlled Windows finish records a zero-width first draw followed by
+10-pixel increments on successive visual ticks. In the synchronized
+Canada Pursue replay, moving the reveal to that clock removes all 41
+pixel differences on the first results frame. With the camera reset
+correction, 381 of 449 results frames and 2,809 of all 2,878 frames
+match byte for byte. The remaining differences affect 760 indexed
+pixels in 69 frames.
+[Original reveal clock](../build/live-session/results-composition/windows-board-clock/summary.json)
+[Composition comparison](../build/live-session/results-composition/pursue-final/comparison.json)
+[Remaining pixel differences](../build/live-session/results-composition/pursue-final/remaining-pixel-differences.json)
+
 The [viewport adapter](../port/viewport_c.py) compiles the results condition
 from [race_viewport.c](../decomp/src/race_viewport.c). The replay checks
 1,152 cases with different timer values, deltas, trial limits and independent

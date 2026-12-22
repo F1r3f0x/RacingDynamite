@@ -632,6 +632,7 @@ struct RaceWorldState {
     void configure_viewport(gfx::LisaSystem& lisa, std::size_t view) const;
     void set_race_view(gfx::LisaCamera& camera, std::size_t view) const;
     void update_results();
+    void advance_results_animation();
     bool publish_records();
     bool qualified() const;
     bool last_track() const;
