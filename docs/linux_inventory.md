@@ -969,6 +969,26 @@ vector. DrawResourceInstance remains partial because the comparison stops
 at triangle submission. This path does not establish live race or menu
 rendering parity.
 
+The [queue replay](../port/tests/replay_resource_queue.py) runs 300 Windows
+reset, submission and flush cycles. It compares the ordered corner triples,
+atlas page identities and six fixed-point texture coordinates of 422 triangles.
+Fixtures cover missing materials, zero and negative depth, depth sum overflow,
+reversed and degenerate faces, bucket saturation and ties. Windows material
+and sprite lookups use fixture descriptors. The reset comparison covers
+the no-op, sentinel, 1,024 logical heads, empty counts and initial cursors.
+Linux starts with empty vectors and one-based links. Each packet owns its
+projected coordinates and borrows a page from the image registry.
+
+The original scratch layout places links and two control words inside the
+bucket array. The replay selects disjoint depth buckets and moves Windows
+links to separate storage before flush, preserving the recorded heads, next
+links and packet indices. Streams stay below the packet overlap threshold.
+Queue and flush remain partial for overlapping writes and final dispatch.
+The Linux scene walk exercises all 995 mesh instances with a default lens,
+checks positive depth and packed page references, and produces an ordered
+triangle vector. Standalone images, scene lighting setup, dispatch and final
+pixels remain outside this comparison.
+
 The [parameter replay](../port/tests/replay_parameter_copies.py) compares
 66 Windows chain walks and 180 copies through registration and retrieval.
 It checks individual lengths 1 through 64, untouched odd slots, termination,

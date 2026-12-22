@@ -659,6 +659,11 @@ static int dump_registered_meshes(const char* root) {
             }
         }
     }
+    std::vector<RdTriangle> triangles;
+    const RdInstance view{{0, 0, -10000}, {}, 1, 0};
+    if (!resources.scene_triangles(view, triangles) || triangles.empty()) return 1;
+    for (const auto& tri : triangles)
+        if (!tri.page || tri.point[0].z <= 0 || tri.point[1].z <= 0 || tri.point[2].z <= 0) return 1;
     for (const auto ids : {resources.named_ids(), resources.mesh_ids(), resources.image_ids()}) {
         dump_bytes(ids.data(), ids.size_bytes());
         const rd::u32 end = 0;
@@ -860,6 +865,39 @@ static int dump_instances() {
     return 0;
 }
 
+static int dump_queue() {
+    RdTriangle packets[64]{}, ordered[64]{};
+    rd::u32 links[64]{};
+    RdDrawQueue queue{};
+    queue.packets = packets;
+    queue.next = links;
+    queue.capacity = 64;
+    rd::u8 pages[2]{};
+    rd::u32 count;
+    while (std::cin.read(reinterpret_cast<char*>(&count), 4)) {
+        rd_queue_reset(&queue);
+        for (rd::u32 i = 0; i < count; ++i) {
+            RdScreenPoint points[3];
+            float uv[6];
+            rd::u32 id;
+            if (!std::cin.read(reinterpret_cast<char*>(points), sizeof(points)) ||
+                !std::cin.read(reinterpret_cast<char*>(uv), sizeof(uv)) ||
+                !std::cin.read(reinterpret_cast<char*>(&id), 4)) return 1;
+            const RdTexture texture{64, 48, 0x54, 0x76, pages + (id & 1)};
+            if (!rd_queue_face(&queue, points, uv, id ? &texture : nullptr)) return 1;
+        }
+        rd_queue_flush(&queue, ordered);
+        dump_bytes(&queue.count, 4);
+        for (rd::u32 i = 0; i < queue.count; ++i) {
+            const rd::u32 page = ordered[i].page == pages ? 0x90800000 : 0x90810000;
+            dump_bytes(ordered[i].point, 36);
+            dump_bytes(&page, 4);
+            dump_bytes(ordered[i].uv, 24);
+        }
+    }
+    return 0;
+}
+
 static int dump_projection() {
     rd::SineTable sine;
     sine.init();
@@ -893,6 +931,7 @@ static int dump_projection() {
 }
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--queue") return dump_queue();
     if (argc == 2 && std::string_view(argv[1]) == "--projection") return dump_projection();
     if (argc == 2 && std::string_view(argv[1]) == "--instances") return dump_instances();
     if (argc == 2 && std::string_view(argv[1]) == "--parameter-copies") return dump_parameter_copies();

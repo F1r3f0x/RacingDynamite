@@ -204,7 +204,7 @@ add_custom_command(OUTPUT resource_projection.c
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/graphics_resources.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/graphics_sine.c"
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/math3d.c" "${CMAKE_CURRENT_BINARY_DIR}/resource_projection.c"
-    DEPENDS resource_projection.py ../decomp/src/graphics_resources.c ../decomp/src/graphics_sine.c ../decomp/src/math3d.c VERBATIM)
+    DEPENDS resource_projection.py resource_queue.py ../decomp/src/graphics_resources.c ../decomp/src/graphics_sine.c ../decomp/src/math3d.c VERBATIM)
 add_custom_command(OUTPUT resource_c.c
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/resource_c.py"
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/graphics_resources.c"

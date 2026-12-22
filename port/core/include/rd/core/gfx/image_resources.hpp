@@ -2,6 +2,7 @@
 #include <rd/core/gfx/sprite_atlas.hpp>
 #include <rd/core/hal/vfs.hpp>
 #include <span>
+#include <rd/core/gfx/resource_queue.h>
 
 namespace rd::gfx {
 bool read_resource(hal::IFileSystem& files, const char* prefix, const char* name, std::vector<u8>& data);
@@ -25,6 +26,8 @@ class ImageResources {
     bool transform_instances(std::span<const u32> ids, const double position[3], const u32 rotation[3]);
     std::span<const u32> instance_ids() const;
     bool project_instance(i32 id, const RdInstance& camera, std::vector<u32>& points) const;
+    // Triangle page references are borrowed from this registry.
+    bool scene_triangles(const RdInstance& camera, std::vector<RdTriangle>& output) const;
     RdInstance instance(i32 id) const;
     i32 find(std::string_view name) const;
     std::span<const u32> named_ids() const;

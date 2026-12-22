@@ -80,4 +80,6 @@ void rd_project_instance(const int32_t *table, const RdInstance *object, const R
 
 
 if __name__ == '__main__':
-    Path(sys.argv[4]).write_text(generate(*(Path(p).read_text() for p in sys.argv[1:4])))
+    import resource_queue
+    src, sine, math = (Path(p).read_text() for p in sys.argv[1:4])
+    Path(sys.argv[4]).write_text(generate(src, sine, math) + resource_queue.generate(src, math, body))

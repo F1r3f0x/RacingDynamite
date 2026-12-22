@@ -89,6 +89,50 @@ bool ImageResources::project_instance(i32 id, const RdInstance& camera, std::vec
     return valid;
 }
 
+bool ImageResources::scene_triangles(const RdInstance& camera, std::vector<RdTriangle>& output) const {
+    output.clear();
+    if (camera.primitive_id != 1) return false;
+    std::vector<u32> points, links;
+    std::vector<RdTriangle> packets;
+    RdDrawQueue queue{};
+    rd_queue_reset(&queue);
+    for (i32 id = 1; id < instances_.table.capacity; ++id) {
+        if (!instances_.table.records[id]) continue;
+        const auto object = instance(id);
+        if (object.primitive_id < 8) continue;
+        if (!project_instance(id, camera, points)) return false;
+        const auto* surface = reinterpret_cast<const RdPrimitive*>(meshes_.records[object.primitive_id]);
+        const auto& mesh = *static_cast<const RdMeshParameters*>(surface->parameters);
+        if (!mesh.storage28 || !mesh.count12) continue;
+        if (!mesh.storage16 || !mesh.storage20 || mesh.count12 > mesh.triangle_capacity ||
+            mesh.count12 > UINT32_MAX - queue.count) return false;
+        queue.capacity = queue.count + mesh.count12;
+        links.resize(queue.capacity);
+        packets.resize(queue.capacity);
+        queue.next = links.data();
+        queue.packets = packets.data();
+        for (u32 i = 0; i < mesh.count12; ++i) {
+            const auto* face = static_cast<const u32*>(mesh.storage16) + 4*i;
+            RdScreenPoint corners[3];
+            for (int j = 0; j < 3; ++j) {
+                if (face[j+1] >= mesh.count0) return false;
+                const auto* p = points.data() + 3*face[j+1];
+                corners[j] = {static_cast<i32>(p[0]), static_cast<i32>(p[1]), static_cast<i32>(p[2])};
+            }
+            const auto material = packet(static_cast<const u32*>(mesh.storage28)[i]);
+            if (material.empty() || material[1] != 1) continue;
+            const auto* sprite = image(material[2]);
+            const RdTexture texture{static_cast<u32>(sprite->width), static_cast<u32>(sprite->height),
+                                    sprite->atlas_u, sprite->atlas_v, sprite->atlas_page};
+            const auto* uv = static_cast<const float*>(mesh.storage20) + 6*i;
+            if (!rd_queue_face(&queue, corners, uv, &texture)) return false;
+        }
+    }
+    output.resize(queue.count);
+    rd_queue_flush(&queue, output.data());
+    return true;
+}
+
 RdInstance ImageResources::instance(i32 id) const {
     RdInstance result{};
     rd_instance_copy(&instances_, &result, id);
