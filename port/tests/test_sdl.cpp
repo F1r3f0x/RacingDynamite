@@ -113,7 +113,27 @@ void test() {
     };
     using Setup = rd::hal::INetworkTransport::Setup;
     std::string address = "127.0.0.1:31990";
+    event = {};
+    event.type = SDL_EVENT_KEY_DOWN;
+    event.key.scancode = SDL_SCANCODE_RETURN;
+    event.key.down = true;
+    check(SDL_PushEvent(&event));
+    event.key.scancode = SDL_SCANCODE_A;
+    check(SDL_PushEvent(&event));
+    event.type = SDL_EVENT_KEY_UP;
+    event.key.down = false;
+    check(SDL_PushEvent(&event));
+    backend.poll();
+    check(backend.pop_key_event(key) && key.pc_scancode == 28 && key.pressed);
+    backend.submit_pcm_s16(sound);
     check(dialog({SDL_SCANCODE_ESCAPE}, address, false) == Setup::cancelled);
+    check(backend.queued_audio_bytes() == 0);
+    check(!backend.is_key_held(28));
+    check(backend.pop_key_event(key) && key.pc_scancode == 28 && !key.pressed);
+    backend.submit_pcm_s16(sound);
+    const auto queued = backend.queued_audio_bytes();
+    for (int i = 0; i < 100 && backend.queued_audio_bytes() == queued; ++i) SDL_Delay(5);
+    check(backend.queued_audio_bytes() < queued);
     check(dialog({SDL_SCANCODE_RIGHT, SDL_SCANCODE_1, SDL_SCANCODE_0, SDL_SCANCODE_PERIOD,
                   SDL_SCANCODE_0, SDL_SCANCODE_PERIOD, SDL_SCANCODE_0, SDL_SCANCODE_PERIOD,
                   SDL_SCANCODE_2, SDL_SCANCODE_TAB, SDL_SCANCODE_KP_7, SDL_SCANCODE_KP_8,
@@ -175,6 +195,14 @@ void test() {
     desc.type = SDL_JOYSTICK_TYPE_FLIGHT_STICK;
     auto id = SDL_AttachVirtualJoystick(&desc);
     check(id != 0);
+    // The modal event loop also receives controller arrival and removal.
+    check(dialog({SDL_SCANCODE_ESCAPE}, address, false) == Setup::cancelled);
+    check(backend.axes(0).present);
+    check(SDL_DetachVirtualJoystick(id));
+    id = SDL_AttachVirtualJoystick(&desc);
+    check(id != 0);
+    check(dialog({SDL_SCANCODE_RETURN}, address, true) == Setup::host);
+    check(backend.axes(0).present && !backend.axes(1).present);
     auto* stick = SDL_OpenJoystick(id);
     check(stick);
     backend.poll();

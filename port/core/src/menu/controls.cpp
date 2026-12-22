@@ -336,7 +336,12 @@ void MenuState::poll_controls(input::InputState& input, hal::INetworkTransport* 
         case 1:
         case 14: apply_action(-6, network); break;
         case 28:
-        case 156: apply_action(6, network); break;
+        case 156:
+            // Menu_ToggleScreenModeCallback reacquires the keyboard on both
+            // sides of setup. The modal dialog owns all intervening events.
+            if (active_page == multiplayer && selected_item == 1) input.reopen_keyboard();
+            apply_action(6, network);
+            break;
         case 200: apply_action(-1, network); break;
         case 203: apply_action(-3, network); break;
         case 205: apply_action(3, network); break;

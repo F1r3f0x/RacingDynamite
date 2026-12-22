@@ -32,6 +32,26 @@ def main():
         assert vm.reg_read(UC_X86_REG_EIP) == STOP
         return vm.reg_read(UC_X86_REG_EAX)
 
+    # Intercept only the DirectSound device operations.
+    actions = []
+    for address in (0x4678b0, 0x467920):
+        vm.mem_write(address, b'\xc3')
+        vm.hook_add(UC_HOOK_CODE, lambda cpu, pc, size, data: actions.append(pc),
+                    begin=address, end=address)
+    cases = list(itertools.product((0, 1), (-1, 0, 1, 2), (-1, 0, 1, 2)))
+    result = subprocess.check_output([ROOT/'port/build-san/rd_audio_tests', '--device'], text=True,
+                                     input=''.join(f'{r} {i} {d}\n' for r, i, d in cases))
+    for case, line in zip(cases, result.splitlines(), strict=True):
+        resume, initialized, disabled = case
+        put(0x50ed40, 'i', disabled)
+        put(0x4ba7a4, 'i', initialized)
+        actions.clear()
+        status = call(0x457950 if resume else 0x457920)
+        assert actions in ([], [0x467920 if resume else 0x4678b0])
+        expected = status, *read(0x4ba7a4), len(actions)
+        assert tuple(map(int, line.split())) == expected, (case, line, expected)
+    print(f'Matched {len(cases)} Windows audio suspend and resume cases.')
+
     def lookup(cpu, address, size, data):
         assert read(cpu.reg_read(UC_X86_REG_ESP) + 4, '3i') == fields[:3]
         cpu.reg_write(UC_X86_REG_EAX, sample)

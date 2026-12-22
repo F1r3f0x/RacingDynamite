@@ -14,6 +14,11 @@ def generate(source):
         start = text.index('{', text.index('@original ' + name + ' '))
         return text[start+1:text.index('\n}', start)]
 
+    # Use the device-independent part of Input_OpenKeyboard. Clear the
+    # byte arrays without aliasing them through the Windows DWORD unions.
+    first = text.index('    g_nativeCharacterQueueCursor =', text.index('int Input_OpenKeyboard(void)'))
+    end = text.index('    return 1;', first)
+    reset = text[text.index('    /* Keep the edge', first):end]
     table = text.index('unsigned char g_nativeCharacterMap[84] =')
     mapping = text[table:text.index('};', table)+2]
     poll = body('Input_PollNative')
@@ -45,6 +50,15 @@ typedef RdPollCallback InputPollCallback;
 #define g_nativeRepeatEpoch keys->epoch
 #define g_nativeRepeatDelay keys->delay
 #define g_nativeRepeatInterval keys->interval
+
+void rd_keyboard_reopen(RdKeyboard *keys) {{
+    keys->cursor = 0;
+    memset(keys->characters, 255, 64);
+    keys->characters[64] = 0;
+    memset(keys->repeat, 0, sizeof keys->repeat);
+    memset(keys->held, 0, sizeof keys->held);
+    int key;
+{reset}}}
 
 void rd_keyboard_reset_callbacks(RdKeyboard *keys) {{{body('Input_ResetCallbacks')}
 }}

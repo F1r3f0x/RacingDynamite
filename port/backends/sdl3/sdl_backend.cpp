@@ -1,4 +1,5 @@
 #include "sdl_backend.hpp"
+#include <rd/core/audio/request.h>
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -51,17 +52,30 @@ bool Backend::open() {
 }
 
 hal::INetworkTransport::Setup Backend::network_dialog(std::string& endpoint, bool retry) {
+    // SDL keeps the window and stream alive across the modal display change.
+    // Preserve an already suspended device and discard the previous menu audio.
+    int initialized = SDL_AudioStreamDevicePaused(stream_) ? 0 : 1;
+    const bool playing = initialized == 1;
+    rd_suspend_sound(&initialized, 0, [](void* p) {
+        require(SDL_PauseAudioStreamDevice(static_cast<SDL_AudioStream*>(p)));
+    }, stream_);
+    release_keyboard();
+    discard_queued_audio();
+    const auto choice = edit_endpoint(endpoint, retry);
+    if (playing) {
+        rd_resume_sound(&initialized, 0, [](void* p) {
+            require(SDL_ResumeAudioStreamDevice(static_cast<SDL_AudioStream*>(p)));
+        }, stream_);
+    }
+    return choice;
+}
+
+hal::INetworkTransport::Setup Backend::edit_endpoint(std::string& endpoint, bool retry) {
     using Setup = hal::INetworkTransport::Setup;
     const auto split = endpoint.find(':');
     std::string fields[2] = {endpoint.substr(0, split), endpoint.substr(split + 1)};
     int field = 0;
     bool replace = true;
-    // The dialog consumes key releases while the normal input pump is suspended.
-    for (unsigned i = 1; i < keys_.size(); ++i)
-        if (keys_[i]) events_.push_back({u8(i), false});
-    keys_ = {};
-    fullscreen_chord_ = {};
-    discard_queued_audio();
     auto paint = [&] {
         auto color = [&](u8 r, u8 g, u8 b) { require(SDL_SetRenderDrawColor(renderer_, r, g, b, 255)); };
         auto box = [&](float x, float y, float w, float h) {
@@ -113,6 +127,7 @@ hal::INetworkTransport::Setup Backend::network_dialog(std::string& endpoint, boo
             quit_ = true;
             return Setup::cancelled;
         }
+        device_event(e);
         if (e.type == SDL_EVENT_WINDOW_FOCUS_LOST) active_ = false;
         if (e.type == SDL_EVENT_WINDOW_FOCUS_GAINED) active_ = true;
         if (!active_ || e.type != SDL_EVENT_KEY_DOWN) continue;
@@ -217,6 +232,36 @@ void Backend::poll() {
     input_ready_ = false;
 }
 
+void Backend::release_keyboard() {
+    // Drop any unread portion of the old device buffer. The modal loop
+    // consumes releases, so end every held scan before returning to play.
+    input_ready_ = false;
+    events_.clear();
+    for (unsigned i = 1; i < keys_.size(); ++i)
+        if (keys_[i]) events_.push_back({u8(i), false});
+    keys_ = {};
+    fullscreen_chord_ = {};
+}
+
+void Backend::device_event(const SDL_Event& e) {
+    switch (e.type) {
+    case SDL_EVENT_JOYSTICK_ADDED:
+        for (auto& d : devices_) {
+            if (d.id) continue;
+            auto id = e.jdevice.which;
+            if (SDL_IsGamepad(id)) d.pad = SDL_OpenGamepad(id);
+            if (!d.pad) d.stick = SDL_OpenJoystick(id);
+            if (d.pad || d.stick) d.id = id;
+            break;
+        }
+        break;
+    case SDL_EVENT_JOYSTICK_REMOVED:
+        for (auto& d : devices_)
+            if (d.id == e.jdevice.which) d.close();
+        break;
+    }
+}
+
 void Backend::pump_events() {
     auto change = [&](u8 code, bool down) {
         if (!code || keys_[code] == down) return;
@@ -257,20 +302,7 @@ void Backend::pump_events() {
             for (unsigned i = 1; i < keys_.size(); ++i)
                 change(u8(i), false);
             break;
-        case SDL_EVENT_JOYSTICK_ADDED:
-            for (auto& d : devices_) {
-                if (d.id) continue;
-                auto id = e.jdevice.which;
-                if (SDL_IsGamepad(id)) d.pad = SDL_OpenGamepad(id);
-                if (!d.pad) d.stick = SDL_OpenJoystick(id);
-                if (d.pad || d.stick) d.id = id;
-                break;
-            }
-            break;
-        case SDL_EVENT_JOYSTICK_REMOVED:
-            for (auto& d : devices_)
-                if (d.id == e.jdevice.which) d.close();
-            break;
+        default: device_event(e); break;
         }
     }
 }

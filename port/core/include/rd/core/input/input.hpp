@@ -25,6 +25,7 @@ struct MenuDevices {
 class InputState {
   public:
     explicit InputState(u32 now = 0);
+    void reopen_keyboard() { rd_keyboard_reopen(&keyboard_); }
     void set_repeat(u32 delay_ms, u32 interval_ms);
     void poll(hal::IInputSource& source, u32 now, MenuDevices menu = {});
     KeyState key(u8 scan) const {

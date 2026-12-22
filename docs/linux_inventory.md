@@ -999,7 +999,24 @@ isolated Xwayland displays. It enters host and join through the dialog,
 checks the active race phase and six racers on both sides, holds the
 accelerator on both displays, checks both peak speeds and closes
 the client and checks the host returns to the menu. The SDL test also
-exercises cancellation, address editing and the retry screen.
+exercises cancellation, address editing and the retry screen. It attaches
+and replaces a virtual stick during setup and checks that the replacement
+drives the first input slot.
+
+The [audio replay](../port/tests/replay_requests.py) compares the return,
+initialization state and device call for Audio_SuspendSound and
+Audio_ResumeSound in 32 cases. Linux uses both C bodies. The comparison
+intercepts the two DirectSound calls. SDL pauses the stream, discards
+stale audio and resumes playback after the dialog. The native test checks
+that the queue empties on cancellation and new audio drains afterward.
+
+Setup releases held SDL scans and discards unread events. The core uses
+the reset loop from Input_OpenKeyboard to clear key edges, latches and
+repeat counters along with the character history. Host, join and cancel
+tests inject an extra held key on the same tick as Enter. The keyboard
+lifecycle remains partial. SDL retains its window and event source, so
+there is no DirectInput object teardown, timed acquisition or second
+display recreation around the dialog.
 
 The frame replay includes 114 lobby frames across six languages. Windows
 shades the previous layer before drawing the next one. The first empty layer still changes some

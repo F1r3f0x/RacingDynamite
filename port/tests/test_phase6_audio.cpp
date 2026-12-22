@@ -671,6 +671,17 @@ int main(int argc, char** argv) {
         listener_cases();
         return 0;
     }
+    if (argc == 2 && std::string_view(argv[1]) == "--device") {
+        int resume, initialized, disabled;
+        while (std::cin >> resume >> initialized >> disabled) {
+            int calls = 0;
+            auto action = [](void* p) { ++*static_cast<int*>(p); };
+            auto fn = resume ? rd_resume_sound : rd_suspend_sound;
+            const int result = fn(&initialized, disabled, action, &calls);
+            std::cout << result << ' ' << initialized << ' ' << calls << '\n';
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--requests") {
         request_cases();
         return 0;

@@ -17,6 +17,7 @@ typedef struct {
     uint32_t dwOfs, dwData;
 } RdKeyRecord;
 
+void rd_keyboard_reopen(RdKeyboard *keys);
 void rd_keyboard_reset_callbacks(RdKeyboard *keys);
 void rd_keyboard_poll(RdKeyboard *keys, uint32_t now, RdKeyRecord *records, int count);
 void rd_keyboard_tick(RdKeyboard *keys, uint32_t now, RdKeyRecord *records, int count);

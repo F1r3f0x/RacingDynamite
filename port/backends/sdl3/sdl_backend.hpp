@@ -40,6 +40,9 @@ class Backend final : public hal::IClock,
     SDL_AudioStream* stream_ = nullptr;
     u32 width_ = 0, height_ = 0;
     void pump_events();
+    void release_keyboard();
+    void device_event(const SDL_Event& event);
+    hal::INetworkTransport::Setup edit_endpoint(std::string& endpoint, bool retry);
     bool join_ = false;
     bool quit_ = false, active_ = true, input_ready_ = false;
     long long start_counter_ = 0, frequency_ = 0;

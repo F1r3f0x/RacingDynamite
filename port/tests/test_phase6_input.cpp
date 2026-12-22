@@ -357,8 +357,16 @@ void session_routes() {
         for (u8 scan : {28, 208, 28, 208, 28}) {
             for (bool pressed : {true, false}) {
                 source.push_key({scan, pressed});
+                const bool setup = now == 8;
+                if (setup) source.push_key({30, true});
                 state.poll(source, ++now);
+                if (setup) CHECK(state.key(30).held);
                 menu.process_controls(state, 0, &service);
+                if (setup) {
+                    CHECK(!state.key(30).held && !state.key(28).held);
+                    CHECK(!state.consume_press(30) && !state.consume_repeat(30));
+                    for (auto ch : state.history()) CHECK(ch == 255);
+                }
             }
         }
         CHECK(menu.session.host == -1 && menu.session.pending == 0);

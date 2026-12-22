@@ -12,7 +12,7 @@ InputState::InputState(u32 now) {
     rd_keyboard_reset_callbacks(&keyboard_);
     keyboard_.epoch = now;
     set_repeat(400, 50);
-    std::fill_n(keyboard_.characters, 64, u8(255));
+    reopen_keyboard();
 }
 void InputState::set_repeat(u32 delay_ms, u32 interval_ms) {
     keyboard_.delay = delay_ms;

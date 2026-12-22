@@ -3,7 +3,7 @@ from pathlib import Path
 import sys
 
 FUNCTIONS = ('Audio_InitSoundRequest', 'Audio_SetMasterVolume', 'Audio_ResolveVoiceHandle',
-             'Audio_PlaySoundRequest')
+             'Audio_PlaySoundRequest', 'Audio_SuspendSound', 'Audio_ResumeSound')
 
 
 def generate(text):
@@ -23,6 +23,17 @@ def generate(text):
     setup = setup.replace('sample->sample_rate', 'rate')
     generation = play[play.index('    gen = (int16_t)'):]
     return f'''#include <rd/core/audio/request.h>
+
+#define g_soundInitialized (*initialized)
+#define Audio_ShutdownDirectSound() suspend(context)
+#define Audio_InitDirectSound() resume(context)
+int32_t rd_suspend_sound(int32_t *initialized, int32_t g_soundDisabled,
+                         RdDeviceAction suspend, void *context) {{{body('Audio_SuspendSound')}
+}}
+int32_t rd_resume_sound(int32_t *initialized, int32_t g_soundDisabled,
+                        RdDeviceAction resume, void *context) {{{body('Audio_ResumeSound')}
+}}
+#undef g_soundInitialized
 
 int32_t rd_init_request(RdSoundRequest *req) {{{body(FUNCTIONS[0])}
 }}
