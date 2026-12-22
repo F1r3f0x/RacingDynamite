@@ -1266,3 +1266,36 @@ and random seed. It covers both launch and standard boost, every model,
 all 16 police light phases, and exhaust with throttle on and off. These
 checks use valid models and a particle pool with available slots. Particle
 replacement at capacity and whole-race random sequences are separate.
+
+## Race audio listeners
+
+The [voice adapter](../port/voices.py) builds the engine and road updates
+from [race.c](../decomp/src/race.c). They run after powertrain, turbo and
+periodic exhaust during control dispatch. The Linux host also silences
+wrecked cars when they skip controls. The main listener follows the
+leader until the finish camera becomes eligible. For engine and road
+loops, angle 3 or the first driver's follow flag selects the leader again.
+The second road listener uses its X coordinate twice. The ghost includes
+the second listener even with merged views. Signed road selectors use the
+preceding rate table for negative remainders.
+
+The viewport and sound code share the 21 camera records from race.c.
+Spatial effects and the ghost can address camera 3 without falling back.
+On the last track their X and Z reads reach the words at 0x4986dc and
+0x4986e4. The adapter appends the observed three words to keep those
+reads within the array. The [listener replay](../port/tests/replay_listeners.py)
+uses the original executable's table and compares 4,032 cases across all
+tracks, angles, finish gates, split modes, varied RPM curves and mute
+conditions. It checks four loop frequencies and volumes, ghost volume
+and spatial gain. The [mixer fixture](../port/tests/test_phase6_audio.cpp)
+combines these channels to test them together, including combinations
+that are separate game modes during normal play.
+
+The [scenery replay](../port/tests/replay_scenery_sound.py) compares 2,240
+Windows levels and checks 208 live loops. The host resolves handles and
+filters placements before calling the original distance and gain code.
+These checks cover valid live channels. The mixer still limits frequencies
+to 1–160,000 Hz and levels to 0–65,536. The spatial routine remains
+partial because the adapter returns the computed level and Linux callers
+assemble the rest of the sound request. The [WAV replay](../port/tests/replay_sound.py)
+checks deterministic Linux output. Complete Windows waveform parity is open.

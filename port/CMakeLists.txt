@@ -72,6 +72,11 @@ add_custom_command(OUTPUT suspension.c
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/suspension.py"
         ${suspension_sources} "${CMAKE_CURRENT_BINARY_DIR}/suspension.c"
     DEPENDS suspension.py ${suspension_sources} VERBATIM)
+add_custom_command(OUTPUT voices.c
+    COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/voices.py"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race.c"
+        "${CMAKE_CURRENT_BINARY_DIR}/voices.c"
+    DEPENDS voices.py ../decomp/src/race.c VERBATIM)
 add_custom_command(OUTPUT turbo.c
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/turbo.py"
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race.c"
@@ -211,6 +216,7 @@ add_library(rd_core STATIC
     menu_ready.c
     race_packets.c
     network_roster.c
+    voices.c
     turbo.c
     transmission.c
     remote_motion.c

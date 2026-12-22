@@ -607,7 +607,7 @@ struct RaceWorldState {
     struct FlybyPose {
         float x, y, z, pitch, yaw;
     };
-    const FlybyPose& flyby_pose(int angle) const;
+    FlybyPose flyby_pose(int angle) const;
     bool render_viewport(gfx::LisaSystem& lisa, std::size_t view, const gfx::LisaRasterContext& frame);
     void configure_viewport(gfx::LisaSystem& lisa, std::size_t view) const;
     void set_race_view(gfx::LisaCamera& camera, std::size_t view) const;
@@ -626,10 +626,9 @@ struct RaceWorldState {
     } pause;
     RaceSounds sounds;
     bool load_sounds(hal::IFileSystem& files, audio::AudioEngine& mixer);
+    void update_car_audio(std::size_t index, audio::AudioEngine& mixer) const;
     void update_sounds(audio::AudioEngine& mixer);
     void update_scenery_volumes(audio::AudioEngine& mixer) const;
-    double attenuation(double x, double z, double primary_scale, double secondary_scale,
-                       bool engine_voice = false) const;
     formats::GstGhost record_trial() const;
     bool beats_ghost(i32 best_centiseconds) const;
     std::vector<u8> export_trial() const;
@@ -654,7 +653,6 @@ struct RaceWorldState {
     void collide_cars(audio::AudioEngine* mixer = nullptr);
     void pair_effects(std::size_t i, std::size_t j, audio::AudioEngine* mixer);
     int spatial_volume(float x, float z, int volume) const;
-    std::array<double, 2> primary_listener() const;
     void update_crush(std::size_t index);
     double random_unit();
     bool update_emitters(gfx::LisaSystem& lisa, audio::AudioEngine* mixer = nullptr,

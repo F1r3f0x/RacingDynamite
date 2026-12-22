@@ -1,3 +1,4 @@
+#include <rd/core/race/voices.h>
 #include <algorithm>
 #include <cmath>
 #include <rd/core/context.hpp>
@@ -53,7 +54,7 @@ bool RaceWorldState::load_sounds(hal::IFileSystem& files, audio::AudioEngine& mi
         if (!files.read_file(load_error, bytes) || !formats::load_engine_inf(bytes, car.curves))
             return false;
         auto source = physics[i].rear_point;
-        const int volume = int(65536 * attenuation(int(source[0]), int(source[1]), .8, .8));
+        const int volume = spatial_volume(int(source[0]), int(source[1]), 65536);
         for (int k = 0; k < 2; ++k) {
             car.engine[k] = mixer.play(sounds.banks.get(2, int(i), k), {volume, 5000, -1});
             if (!car.engine[k]) return false;
@@ -71,36 +72,39 @@ bool RaceWorldState::load_sounds(hal::IFileSystem& files, audio::AudioEngine& mi
         }
     }
     if (replay.opponent_pose()) {
-        sounds.ghost_voice = mixer.play(sounds.misc(4), {0, 22000, -1});
+        sounds.ghost_voice = mixer.play(sounds.misc(4), {spatial_volume(5000, 5000, 0x5000), 22000, -1});
         if (!sounds.ghost_voice) return false;
     }
     load_error.clear();
     return true;
 }
 
-std::array<double, 2> RaceWorldState::primary_listener() const {
-    if (timing.finish >= 120 && racers[0].has_quit_or_finished == 1 &&
-        (settings.game_splitscreen != 1 || racers[1].has_quit_or_finished == 1) &&
-        results.angle >= 0 && results.angle < 3) {
-        const auto& pose = flyby_pose(results.angle);
-        return {pose.x, pose.z};
+namespace {
+RdListeners listeners(const RaceWorldState& w) {
+    RdListeners l{};
+    l.track = std::clamp<int>(w.track.index, 0, 6);
+    l.camera = std::clamp<int>(w.results.angle, 0, 3);
+    l.timer = w.timing.finish;
+    if (w.racers.empty()) return l;
+    const auto& leader = w.racers.at(w.results.leader);
+    l.leader_x = leader.pos_x;
+    l.leader_z = leader.pos_z;
+    l.finish0 = w.racers[0].has_quit_or_finished;
+    l.follow = w.racers[0].follow_finished;
+    if (w.settings.game_splitscreen == 1 && w.racers.size() > 1) {
+        l.split = 1;
+        l.merged = w.timing.merged_view;
+        l.second_x = w.racers[1].pos_x;
+        l.second_z = w.racers[1].pos_z;
+        l.finish1 = w.racers[1].has_quit_or_finished;
     }
-    const auto& leader = racers[results.leader];
-    return {leader.pos_x, leader.pos_z};
+    return l;
 }
+} // namespace
 
-// Race_PlaySpatialSound takes single-precision source coordinates and
-// suppresses the second listener while the split view is merged.
 int RaceWorldState::spatial_volume(float x, float z, int volume) const {
-    auto gain = [&](double lx, double lz) {
-        const double dx = (x - lx) * .8, dz = (z - lz) * .8;
-        return (1500. - std::sqrt(dx * dx + dz * dz)) * (1. / 1500.);
-    };
-    const auto [lx, lz] = primary_listener();
-    auto factor = std::max(0., gain(lx, lz));
-    if (settings.game_splitscreen == 1 && !timing.merged_view && racers.size() > 1)
-        factor = std::max(factor, gain(racers[1].pos_x, racers[1].pos_z));
-    return int(volume * factor);
+    const auto l = listeners(*this);
+    return rd_spatial_volume(&l, x, z, volume);
 }
 
 void RaceWorldState::play_collision(audio::AudioEngine* mixer, std::size_t index,
@@ -115,8 +119,7 @@ void RaceWorldState::play_collision(audio::AudioEngine* mixer, std::size_t index
 // squaring. The original 32-bit products wrap, even on distant sources.
 void RaceWorldState::update_scenery_volumes(audio::AudioEngine& mixer) const {
     if (sounds.scenery_voices.empty()) return;
-    const bool split = settings.game_splitscreen == 1;
-    const auto [x, z] = primary_listener();
+    const auto l = listeners(*this);
     for (std::size_t i = 0; i < sounds.scenery_voices.size(); ++i) {
         const auto handle = sounds.scenery_voices[i];
         const auto* voice = mixer.resolve(handle);
@@ -125,48 +128,54 @@ void RaceWorldState::update_scenery_volumes(audio::AudioEngine& mixer) const {
         if (settings.game_mode != 0 && !settings.obstacles_enabled && track.animations.offsets[index] != -1)
             continue;
         const auto& pos = scene.placements[index].position;
-        auto factor = [&](double listener_x, double listener_z) {
-            auto distance = [](double d) {
-                // Out-of-range x87 integer conversions have a zero low word.
-                return std::abs(d) < 0x1p63 ? u32(i64(std::abs(d))) : 0u;
-            };
-            const u32 dx = distance(pos[0] - listener_x), dz = distance(pos[2] - listener_z);
-            const auto squared = i32(dx * dx + dz * dz);
-            return (1500. - std::sqrt(double(squared))) * (1. / 1500.);
-        };
-        double gain = factor(x, z);
-        if (gain < 0) gain = 0;
-        if (split) {
-            const auto second = factor(racers[1].pos_x, racers[1].pos_z);
-            if (!(gain >= second)) gain = second;
-        }
-        const double level = track.index == 4 && i < 2 ? gain : gain * .75;
-        mixer.adjust(handle, voice->frequency, std::isfinite(level) ? i32(level * 65536) : 0);
+        mixer.adjust(handle, voice->frequency, rd_scenery_volume(&l, pos[0], pos[2], u32(i)));
     }
 }
 
-double RaceWorldState::attenuation(double x, double z, double primary_scale, double secondary_scale,
-                                   bool engine_voice) const {
-    auto gain = [&](std::size_t i, double scale) {
-        const double dx = (x - racers[i].pos_x) * scale, dz = (z - racers[i].pos_z) * scale;
-        const auto squared = dx * dx + dz * dz;
-        return (1500 - std::sqrt(engine_voice ? std::trunc(squared) : squared)) * (1. / 1500);
+void RaceWorldState::update_car_audio(std::size_t i, audio::AudioEngine& mixer) const {
+    if (i >= sounds.cars.size()) return;
+    const auto l = listeners(*this);
+    const auto& r = racers[i];
+    const auto& car = sounds.cars[i];
+    RdCarAudio state{};
+    state.x = r.pos_x;
+    state.z = r.pos_z;
+    state.wreck = r.wrecked;
+    state.rolling = r.rolling;
+    state.submerged = r.submerged;
+    state.airborne = r.airborne;
+    state.speed = r.speed_metric;
+    state.material = wheel_surfaces[i][2].hit.material;
+    state.rpm = r.rpm;
+    for (int k = 0; k < 4; ++k) state.curve[k] = car.curves.curves[k].data();
+    for (int k = 0; k < 2; ++k)
+        if (const auto* voice = mixer.resolve(car.engine[k]))
+            state.engine[k].frequency = i32(voice->frequency);
+    state.ghost = sounds.ghost_voice && i == 0 && settings.game_mode == 2;
+    if (state.ghost) {
+        state.ghost_x = replay.parts[0].position[0];
+        state.ghost_z = replay.parts[0].position[2];
+    }
+    rd_car_audio(&l, &state);
+    auto set = [&](u32 handle, RdVoice v) {
+        mixer.adjust(handle, std::clamp(v.frequency, 1, 160000), std::clamp(v.volume, 0, 65536));
     };
-    auto volume = std::max(0., gain(0, primary_scale));
-    if (settings.game_splitscreen && !timing.merged_view && racers.size() > 1)
-        volume = std::max(volume, gain(1, secondary_scale));
-    return volume;
+    for (int k = 0; k < 2; ++k) {
+        set(car.engine[k], state.engine[k]);
+        set(car.road[k], state.road[k]);
+    }
+    if (state.ghost)
+        mixer.adjust(sounds.ghost_voice, 22000, replay.parts[0].runtime_state ? state.opponent.volume : 0);
 }
 
 void RaceWorldState::update_sounds(audio::AudioEngine& mixer) {
     if (sounds.cars.empty()) return;
     for (auto [x,z] : sounds.debris_sounds)
-        mixer.play(sounds.collision(8), {int(16384 * attenuation(x,z,.8,.8)), 22000});
+        mixer.play(sounds.collision(8), {spatial_volume(x, z, 16384), 22000});
     sounds.debris_sounds.clear();
     auto effect = [&](std::size_t i, const RaceSounds::Sample& sample, int volume) {
         auto source = physics[i].rear_point;
-        double gain = attenuation(int(source[0]), int(source[1]), .8, .8);
-        mixer.play(sample, {int(volume * gain), 22000});
+        mixer.play(sample, {spatial_volume(int(source[0]), int(source[1]), volume), 22000});
     };
     for (std::size_t i = 0; i < racers.size(); ++i) {
         const auto& r = racers[i];
@@ -190,44 +199,18 @@ void RaceWorldState::update_sounds(audio::AudioEngine& mixer) {
         }
         if (r.bounce_sound) {
             if (track.index == 1 && sounds.environment(8)) {
-                const auto gain = attenuation(int(r.pos_x), int(r.pos_z), .8, .8);
-                mixer.play(sounds.environment(8), {int(65536 * gain), 22000});
+                const int level = spatial_volume(int(r.pos_x), int(r.pos_z), 65536);
+                mixer.play(sounds.environment(8), {level, 22000});
             }
             racers[i].bounce_sound = false;
         }
         if (car.crushed != bool(r.crushed_ticks)) {
             car.crushed = bool(r.crushed_ticks);
-            double gain = attenuation(int(r.pos_x), int(r.pos_z), .8, .8);
-            mixer.play(sounds.collision(car.crushed ? 6 : 7), {int(65536 * gain), 22000});
+            const int level = spatial_volume(int(r.pos_x), int(r.pos_z), 65536);
+            mixer.play(sounds.collision(car.crushed ? 6 : 7), {level, 22000});
         }
-        bool mute = r.in_wreck();
-        double gain = mute ? 0 : attenuation(r.pos_x, r.pos_z, .8, 1., true);
-        auto v = formats::evaluate_engine_voice(car.curves, r.rpm);
-        auto engine = [&](int slot, int frequency, int amplitude) {
-            if (mute) {
-                if (auto* voice = mixer.resolve(car.engine[slot]))
-                    mixer.adjust(car.engine[slot], voice->frequency, 0);
-                return;
-            }
-            mixer.adjust(car.engine[slot], std::clamp(frequency, 1, 160000),
-                         std::clamp(int(amplitude * gain * 650), 0, 65536));
-        };
-        engine(0, v.frequency0_hz, v.amp0);
-        engine(1, v.frequency1_hz, v.amp1);
-
-        // Race_UpdateSurfaceVoice truncates the distance factor to an integer.
-        // The split-screen listener compares the second player's X twice.
-        auto& first = racers[0];
-        bool near = int(std::abs(first.pos_x - r.pos_x)) < 2 && int(std::abs(first.pos_z - r.pos_z)) < 2;
-        if (settings.game_splitscreen && !timing.merged_view && racers.size() > 1)
-            near |= int(std::abs(racers[1].pos_x - r.pos_x)) == 0;
-        int material = wheel_surfaces[i][2].hit.material % 10;
-        constexpr int rates[] = {16384, 24576, 0, 24576, 0, 0, 0, 16384, 0, 0};
-        int rate = material >= 0 ? rates[material] : 0;
-        int frequency = mute || r.airborne ? 1000 : std::max(1, int(rate + r.speed_metric * 100));
-        int volume = near && !mute && !r.airborne ? std::min(65536, int(rate * r.speed_metric * .01)) : 0;
-        for (int k = 0; k < 2; ++k)
-            mixer.adjust(car.road[k], frequency, k == material ? volume : 0);
+        // Wrecked drivers skip control dispatch. Silence their existing loops.
+        if (r.in_wreck()) update_car_audio(i, mixer);
     }
     for (int i = 0; i <= settings.game_splitscreen; ++i) {
         const auto& view = scene.weather.views[i];
@@ -242,13 +225,6 @@ void RaceWorldState::update_sounds(audio::AudioEngine& mixer) {
     if (pursuit.play_sound) {
         mixer.play(sounds.collision(4), {49152, 22000});
         pursuit.play_sound = false;
-    }
-    if (sounds.ghost_voice) {
-        const auto& ghost = replay.parts[0];
-        int volume = ghost.runtime_state
-                         ? int(35000 * attenuation(ghost.position[0], ghost.position[2], 1, 1, true))
-                         : 0;
-        mixer.adjust(sounds.ghost_voice, 22000, volume);
     }
     int phase = timing.countdown >= 150                          ? 2
                 : timing.countdown >= 100                        ? 1

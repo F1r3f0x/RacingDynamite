@@ -721,7 +721,7 @@ REVIEWS = {
     'Race_UpdateGhostMotion': ('partial', 'race/replay.cpp', 'ghost rival'),
     'Race_SaveGhostAndStandings': ('partial', 'port/championship.py', 'championship awards split_awards sdl_courses save_trial profile test_sdl.cpp'),
     'Race_UpdateVehicleObjects': ('partial', 'race/replay.cpp', 'vehicle_pose lean vehicle_frames'),
-    'Race_UpdateEngineVoice': ('partial', 'race/sound.cpp', 'sound'),
+    'Race_UpdateEngineVoice': ('verified', 'port/voices.py', 'listeners sound'),
     'Race_InitSoundSystem': ('partial', 'race/sound.cpp', 'sound skid_audio sample_banks test_phase6_audio.cpp'),
     'Race_FormatLapTime': ('verified', 'port/menu_records.py', 'record_layer dial hud_motion hud_pixels'),
     'Race_QueryGroundSurface': ('partial', 'race/ground.cpp', 'ground strikes'),
@@ -764,8 +764,8 @@ REVIEWS = {
     'Race_DrawConfirmDialog': ('verified', 'race/pause.cpp', 'pause pause_layout pause_pixels sdl_pause'),
     'Race_InitGraphicsScene': ('partial', 'race/camera.cpp', 'hud_readouts scene video_modes display_keys sdl grid_arrows smoke vehicle_frames'),
     'Race_InitWeather': ('partial', 'race/scene.cpp', 'scene'),
-    'Race_UpdateSurfaceVoice': ('partial', 'race/sound.cpp', 'sound'),
-    'Race_PlaySpatialSound': ('partial', 'race/sound.cpp', 'sound pair_effects contact_effects skid_audio'),
+    'Race_UpdateSurfaceVoice': ('verified', 'port/voices.py', 'listeners sound'),
+    'Race_PlaySpatialSound': ('partial', 'port/voices.py', 'listeners sound pair_effects contact_effects skid_audio'),
     'Race_UpdateVehicleTransitionParent': ('verified', 'port/turbo.py', 'turbo exhaust packets'),
     'Race_UpdateVehicleTransition': ('verified', 'port/turbo.py', 'turbo exhaust'),
     'Race_PlayAttachedBurstVoice': ('verified', 'port/turbo.py', 'exhaust turbo sound'),
@@ -787,7 +787,7 @@ REVIEWS = {
     'Race_UpdatePaletteParticleType6': ('partial', 'race/weather.cpp', 'lightning'),
     'Race_UpdateCheckpointCollisions': ('partial', 'race/checkpoints.cpp', 'checkpoints obstacles'),
     'Race_ReflectVelocityOnNormal': ('partial', 'race/checkpoints.cpp', 'obstacles'),
-    'Race_UpdateDynamicSourceVolumes': ('partial', 'race/sound.cpp', 'scenery_sound sound'),
+    'Race_UpdateDynamicSourceVolumes': ('verified', 'port/voices.py', 'scenery_sound sound'),
     'Race_DrawTelemetryOverlay': ('missing', 'race/hud.cpp', ''),
     'Race_DrawDebugCoords': ('missing', 'race/hud.cpp', ''),
     'Race_AddNotification': ('partial', 'race/hud.cpp', 'notifications test_phase7_timing.cpp'),
@@ -843,6 +843,7 @@ def inventory():
     from port.menu_transition import FUNCTIONS as transitions
     from port.game_time import FUNCTIONS as clocks
     from port.sample_banks import FUNCTIONS as banks
+    from port.voices import FUNCTIONS as voices
     from port.turbo import FUNCTIONS as turbo
     from port.transmission import FUNCTIONS as transmission
     from port.keyboard import FUNCTIONS as keyboard
@@ -855,7 +856,7 @@ def inventory():
                                'Race_UpdateVehiclePhysics', 'Race_ResolveVehicleContacts',
                                'Race_RenderViewportFrame', 'Race_ConfigureScreenResolution', 'Race_UpdateChaseCamera', 'Race_ResetState'},
                               session, ready, packets, roster, remote_motion, matrices, reset, script, widgets, fonts, records, resources, cd_transport, lightmap, keyboard, banks, clocks, transitions,
-                              menu_panels, ghost_capture, obstacle_math, weather_c, pause_c, transmission, turbo)
+                              menu_panels, ghost_capture, obstacle_math, weather_c, pause_c, transmission, turbo, voices)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)
     if sorted(C_OWNERS) != sorted(cmake_owners):

@@ -1,3 +1,4 @@
+#include <rd/core/race/voices.h>
 #include <rd/core/gfx/hud_layout.h>
 #include "viewport.h"
 #include "chase_camera.h"
@@ -209,31 +210,9 @@ void RaceWorldState::update_finish_leader() {
 }
 
 // The viewport and scenery sound listener use the same three cameras per track.
-const RaceWorldState::FlybyPose& RaceWorldState::flyby_pose(int angle) const {
-    static constexpr FlybyPose flyby[] = {
-        {27271.0f, 1380.0f, 24168.0f, 1.0f, 1.71000004f},
-        {25496.0f, 685.0f, 29226.0f, 0.74000001f, 4.67000008f},
-        {20893.0f, 930.0f, 21161.0f, 0.860000014f, 0.460000008f},
-        {25763.0f, 2415.0f, 25466.0f, 1.09000003f, 3.95000005f},
-        {25467.0f, 580.0f, 28550.0f, 0.639999986f, 4.51999998f},
-        {27824.0f, 930.0f, 23659.0f, 0.810000002f, 5.86999989f},
-        {29574.0f, -396.0f, 24628.0f, 1.10000002f, 0.810000002f},
-        {30184.0f, -397.0f, 21494.0f, 0.949999988f, 5.84000015f},
-        {23627.0f, -745.0f, 29066.0f, 0.819999993f, 4.9000001f},
-        {19066.0f, 895.0f, 25362.0f, 0.949999988f, 2.42000008f},
-        {25317.0f, 1035.0f, 21688.0f, 1.05999994f, 4.88000011f},
-        {27566.0f, -220.0f, 32713.0f, 0.75999999f, 3.17000008f},
-        {25187.0f, 245.0f, 24708.0f, 0.939999998f, 0.270000011f},
-        {29237.0f, 155.0f, 23979.0f, 0.910000026f, 5.11000013f},
-        {23877.0f, 1265.0f, 20036.0f, 1.02999997f, 2.3499999f},
-        {26833.0f, 290.0f, 27697.0f, 0.779999971f, 0.280000001f},
-        {21149.0f, 660.0f, 26885.0f, 0.870000005f, 0.409999996f},
-        {19892.0f, 190.0f, 24149.0f, 0.75f, 5.03999996f},
-        {26307.0f, 510.0f, 28597.0f, 0.879999995f, 4.71000004f},
-        {29128.0f, 160.0f, 25507.0f, 0.649999976f, 0.74000001f},
-        {21943.0f, 475.0f, 24885.0f, 0.839999974f, 6.11999989f},
-    };
-    return flyby[track.index * 3 + angle];
+RaceWorldState::FlybyPose RaceWorldState::flyby_pose(int angle) const {
+    const auto* pose = rd_flyby + (track.index * 3 + angle) * 5;
+    return {pose[0], pose[1], pose[2], pose[3], pose[4]};
 }
 
 void RaceWorldState::set_race_view(gfx::LisaCamera& camera, std::size_t view) const {

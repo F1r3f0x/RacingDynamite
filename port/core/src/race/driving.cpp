@@ -242,6 +242,7 @@ void RaceWorldState::apply_controls(std::size_t i, DriverControls controls, inpu
     if (ai || joystick) select_gear();
     update_powertrain(i, r.gear > 0 ? throttle : -(automatic ? brake : throttle), r.gear > 0);
     update_turbo(i, 0, mixer, TurboPhase::advance);
+    if (mixer) update_car_audio(i, *mixer);
     t.finished = r.has_quit_or_finished;
     t.finish_gate = r.follow_finished;
     t.rank = r.finish_position;

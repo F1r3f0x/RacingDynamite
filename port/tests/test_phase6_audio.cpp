@@ -421,6 +421,49 @@ void scenery_voices() {
     }
 }
 
+void listener_cases() {
+    RaceWorldState w;
+    w.racers.resize(3);
+    w.wheel_surfaces.resize(3);
+    w.sounds.cars.resize(3);
+    // Keep the two listeners distinct from the source. Enable a ghost
+    // simultaneously to test its separate distance and camera rules.
+    w.results.leader = 2;
+    w.settings.game_mode = 2;
+    w.replay.parts[0].runtime_state = 1;
+    w.sounds.ghost_voice = (251u << 16) | 1;
+    auto& channels = w.sounds.cars[0];
+    channels.engine = {(255u << 16) | 1, (254u << 16) | 1};
+    channels.road = {(253u << 16) | 1, (252u << 16) | 1};
+    auto mixer = fixture(44100, 6);
+    for (int k = 0; k < 4; ++k)
+        for (int j = 0; j < 200; ++j)
+            channels.curves.curves[k][j] = (j * 3 + k * 11) % 90;
+    auto& r = w.racers[0];
+    auto& second = w.racers[1];
+    auto& leader = w.racers[2];
+    auto& ghost = w.replay.parts[0].position;
+    int volume;
+    while (std::cin >> w.track.index >> w.results.angle >> w.timing.finish >> r.has_quit_or_finished >>
+           second.has_quit_or_finished >> r.follow_finished >> w.settings.game_splitscreen >>
+           w.timing.merged_view >> leader.pos_x >> leader.pos_z >> second.pos_x >> second.pos_z >>
+           r.pos_x >> r.pos_z >> r.rpm >> r.speed_metric >> w.wheel_surfaces[0][2].hit.material >>
+           r.wrecked >> r.rolling >> r.submerged >> r.airborne >> ghost[0] >> ghost[2] >> volume) {
+        CHECK(mixer.adjust(channels.engine[0], 12345, 0));
+        CHECK(mixer.adjust(channels.engine[1], 23456, 0));
+        w.update_car_audio(0, mixer);
+        for (int k = 0; k < 4; ++k) {
+            const auto* v = mixer.resolve(k < 2 ? channels.engine[k] : channels.road[k - 2]);
+            CHECK(v);
+            std::cout << v->volume << ' ' << v->frequency << ' ';
+        }
+        const auto* opponent = mixer.resolve(w.sounds.ghost_voice);
+        CHECK(opponent && opponent->frequency == 22000);
+        std::cout << opponent->volume << ' ' << w.spatial_volume(r.pos_x, r.pos_z, volume) << '\n';
+    }
+    CHECK(std::cin.eof());
+}
+
 void race_voices() {
     RaceWorldState w;
     w.racers.resize(2);
@@ -439,7 +482,7 @@ void race_voices() {
            mute) {
         w.settings.game_splitscreen = split;
         r.wrecked = mute;
-        w.update_sounds(mixer);
+        w.update_car_audio(1, mixer);
         for (auto handle : car.engine) {
             auto* v = mixer.resolve(handle);
             std::cout << v->volume << ' ' << v->frequency << ' ';
@@ -577,6 +620,10 @@ int main(int argc, char** argv) {
     }
     if (argc == 2 && std::string_view(argv[1]) == "--scenery-voices") {
         scenery_voices();
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--listeners") {
+        listener_cases();
         return 0;
     }
     if (argc == 2 && std::string_view(argv[1]) == "--race-voices") {

@@ -1532,8 +1532,11 @@ The [test](../port/tests/replay_sound.py) compares 300 engine voice pairs
 with Windows at `0x4452c0`, including the integer conversion before the
 distance square root, mute and split screen. Seven 700-tick runs check
 repeatable WAV output, boost, mute, split screen and a live GST opponent.
-The test compares PCM between portable runs. Full Windows waveform parity,
-cinematic listeners and the remaining one-shot effects are still open.
+The test compares PCM between portable runs. The [listener comparison](../port/tests/replay_listeners.py)
+checks 4,032 Windows cases for engine, road, ghost and spatial sound,
+including cinematic listeners. Run it with the same launcher and
+`port/tests/replay_listeners.py`. Full Windows waveform parity and the
+remaining one-shot effects are still open.
 
 #### Automatic CD music
 
