@@ -15,7 +15,7 @@ namespace {
 void check(bool ok, std::source_location here = std::source_location::current()) {
     if (!ok) throw std::runtime_error("scene check failed at line " + std::to_string(here.line()));
 }
-enum class Output { none, strikes, lightning, obstacles, checkpoints, sources, textures, skids, skid_audio, scene, rays, wheels, attachment, crush, hazards, footprints, smoke, landing, dirt, exhaust, contact, recovery, fragments, pursuit, tumble, water };
+enum class Output { none, poses, strikes, lightning, obstacles, checkpoints, sources, textures, skids, skid_audio, scene, rays, wheels, attachment, crush, hazards, footprints, smoke, landing, dirt, exhaust, contact, recovery, fragments, pursuit, tumble, water };
 void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::none) {
     const bool dump = output == Output::scene;
     constexpr std::string_view names[] = {"CANADA",  "USA",     "CARIB", "BRAZIL",
@@ -41,6 +41,7 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
     w.players.resize(2);
     w.players[0].car_model_id = 7;
     w.players[1].car_model_id = 0;
+    if (output == Output::poses) check(bool(std::cin >> w.players[0].car_model_id));
     check(w.setup_vehicles(fs));
     for (int i = 0; i < 2; ++i) {
         auto& r = w.racers[i];
@@ -55,6 +56,44 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
     hal::Palette256 palette{};
     check(w.setup_scene(fs, lisa, palette));
     check(fs.read_file(base + ".SRF", bytes) && formats::load_srf_file(bytes, t.surface));
+    if (output == Output::poses) {
+        auto& car = w.scene.vehicles[0];
+        auto& r = w.racers[0];
+        w.timing.active = true;
+        std::vector<const gfx::LisaObjectDescriptor*> parts{&car.body};
+        for (auto& wheel : car.wheels) parts.push_back(&wheel);
+        if (w.players[0].car_model_id == 7) parts.push_back(&car.projection);
+        parts.push_back(&car.shadow);
+        while (std::cin >> r.pos_x >> r.pos_y >> r.pos_z >> r.ground_y >> r.pitch >> r.yaw >>
+               r.roll >> r.body_pitch >> r.body_roll >> r.wheel_angle) {
+            check(w.move_vehicle(lisa, 0));
+            for (auto d : parts) {
+                const auto& obj = lisa.spatial_objects.at(d->object.value);
+                check(obj.linked && obj.position == d->position);
+                for (auto v : d->position) std::cout << v << ' ';
+                for (int j = 0; j < 3; ++j) {
+                    check(obj.parameter[j] == u16(d->parameter[j]));
+                    std::cout << d->parameter[j] << ' ';
+                }
+                int next = -1;
+                for (std::size_t j = 0; j < parts.size(); ++j)
+                    if (obj.spatial_link == parts[j]->object) next = int(j);
+                std::cout << next << ' ';
+            }
+            std::cout << '\n';
+            auto emit = [&](const auto& part) {
+                auto mesh = lisa.spatial_objects.at(part.object.value).binding.mesh;
+                BinaryReader reader(mesh);
+                i32 count;
+                check(reader.read_i32_le(count) && count > 0 && mesh.size() >= 8 + 12u * count);
+                std::cout.write(reinterpret_cast<const char*>(mesh.data()+8), count*12);
+            };
+            emit(car.shadow);
+            for (auto& wheel : car.wheels) emit(wheel);
+        }
+        check(std::cin.eof());
+        return;
+    }
     if (output == Output::strikes) {
         w.physics.resize(2);
         auto& r = w.racers[0];
@@ -1252,6 +1291,7 @@ int main(int argc, char** argv) {
         else if (mode == "--smoke") run(fs, index, 1, Output::smoke);
         else if (mode == "--footprints") run(fs, index, 1, Output::footprints);
         else if (mode == "--hazards") run(fs, index, 1, Output::hazards);
+        else if (mode == "--poses") run(fs, index, 1, Output::poses);
         else if (mode == "--crush") run(fs, index, 1, Output::crush);
         else if (mode == "--attachment") run(fs, index, 1, Output::attachment);
         else if (mode == "--wheels") run(fs, index, 1, Output::wheels);

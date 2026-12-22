@@ -51,6 +51,12 @@ foreach(unit menu_preview menu_reset menu_panels menu_audio menu_session menu_sc
             "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/menu.c" "${CMAKE_CURRENT_BINARY_DIR}/${unit}.c"
         DEPENDS ${unit}.py ../decomp/src/menu.c VERBATIM)
 endforeach()
+add_custom_command(OUTPUT vehicle_pose.c
+    COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/vehicle_pose.py"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race_vehicle_setup.c"
+        "${CMAKE_CURRENT_BINARY_DIR}/vehicle_pose.c"
+    DEPENDS vehicle_pose.py ../decomp/src/race.c ../decomp/src/race_vehicle_setup.c VERBATIM)
 add_custom_command(OUTPUT object_matrix.c
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/object_matrix.py"
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/lisa3d.c" "${CMAKE_CURRENT_BINARY_DIR}/object_matrix.c"
@@ -178,6 +184,7 @@ add_library(rd_core STATIC
     network_roster.c
     remote_motion.c
     object_matrix.c
+    vehicle_pose.c
     menu_script.c
     keyboard.c
     obstacle_math.c

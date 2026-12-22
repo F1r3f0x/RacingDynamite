@@ -406,7 +406,7 @@ struct Checkpoint {
 
 struct VehicleObjects {
     std::array<std::size_t, 4> wheel_streams{};
-    std::size_t body_stream = 0;
+    std::size_t body_stream = 0, shadow_stream = 0;
     bool crushed = false;
     std::size_t projection_stream = 0;
     gfx::LisaObjectDescriptor body, shadow, projection;

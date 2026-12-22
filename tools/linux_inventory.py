@@ -452,8 +452,8 @@ REVIEWS = {
     'Lisa_FreeEngineMemory': ('partial', 'gfx/lisa/lisa_grid.cpp', 'scene test_phase5b_lisa3d.cpp'),
     'Lisa_InitSpatialGrid': ('partial', 'gfx/lisa/lisa_grid.cpp', 'track_frames scene test_phase5b_lisa3d.cpp'),
     'Lisa_CreateDynamicObject': ('partial', 'gfx/lisa/lisa_grid.cpp', 'track_frames scene test_phase5b_lisa3d.cpp'),
-    'Lisa_MoveDynamicObject': ('partial', 'gfx/lisa/lisa_grid.cpp', 'track_frames scene test_phase5b_lisa3d.cpp'),
-    'Lisa_UpdateObjectSpatialGrid': ('partial', 'gfx/lisa/lisa_grid.cpp', 'scene test_phase5b_lisa3d.cpp'),
+    'Lisa_MoveDynamicObject': ('verified', 'gfx/lisa/lisa_grid.cpp', 'vehicle_pose track_frames scene test_phase5b_lisa3d.cpp'),
+    'Lisa_UpdateObjectSpatialGrid': ('verified', 'gfx/lisa/lisa_grid.cpp', 'vehicle_pose scene test_phase5b_lisa3d.cpp'),
     'Lisa_SetDynamicObjectMesh': ('partial', 'gfx/lisa/lisa_grid.cpp', 'scene test_phase5b_lisa3d.cpp'),
     'Lisa_ReturnDynamicObjectSlot': ('partial', 'gfx/lisa/lisa_grid.cpp', 'scene test_phase5b_lisa3d.cpp'),
     'Lisa_RemoveObjectFromCell': ('partial', 'gfx/lisa/lisa_grid.cpp', 'scene test_phase5b_lisa3d.cpp'),
@@ -720,7 +720,7 @@ REVIEWS = {
     'Race_CaptureGhostFrame': ('verified', 'port/ghost_capture.py', 'capture save_trial rival test_phase7_timing.cpp'),
     'Race_UpdateGhostMotion': ('partial', 'race/replay.cpp', 'ghost rival'),
     'Race_SaveGhostAndStandings': ('partial', 'port/championship.py', 'championship awards split_awards sdl_courses save_trial profile test_sdl.cpp'),
-    'Race_UpdateVehicleObjects': ('partial', 'race/replay.cpp', 'lean'),
+    'Race_UpdateVehicleObjects': ('partial', 'race/replay.cpp', 'vehicle_pose lean'),
     'Race_UpdateEngineVoice': ('partial', 'race/sound.cpp', 'sound'),
     'Race_InitSoundSystem': ('partial', 'race/sound.cpp', 'sound skid_audio sample_banks test_phase6_audio.cpp'),
     'Race_FormatLapTime': ('verified', 'port/menu_records.py', 'record_layer dial hud_motion'),
@@ -848,7 +848,7 @@ def inventory():
                'Menu_GetVehiclePreviewDeltaTime', 'Menu_GetDeltaTime', 'Menu_ConsumeControlFlag'}
     extracted = preview.union({'Game_InitViewGradientTable', 'Menu_DrawTransitionWave', 'Race_DrawTransitionWave',
                                'Menu_PlaySound', 'Race_DrawPlayerHud', 'Race_InitHudAssets',
-                               'Race_UpdateVehicleVisualEffects', 'Race_UpdateResultsUi', 'Race_DrawSpeedometer',
+                               'Race_UpdateVehicleVisualEffects', 'Race_UpdateVehicleObjects', 'Race_UpdateResultsUi', 'Race_DrawSpeedometer',
                                'Race_RenderViewportFrame', 'Race_ResetState'},
                               session, ready, packets, roster, remote_motion, matrices, reset, script, widgets, fonts, records, resources, cd_transport, lightmap, keyboard, banks, clocks, transitions,
                               menu_panels, ghost_capture, obstacle_math, weather_c, pause_c)

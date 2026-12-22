@@ -1,0 +1,52 @@
+"""Extract the live body, wheel and projected shadow poses from Race_UpdateVehicleObjects."""
+from pathlib import Path
+import re
+import sys
+
+
+def generate(source, setup):
+    code = source.split('void Race_UpdateVehicleObjects(int32_t index)', 1)[1]
+    code = code[:code.index('    if (VEHICLE_WORD((volatile uint8_t *)((uint32_t)g_pGamePlayers + player_offset), 4)')]
+    # Wheel vertex deformation is handled separately by the mesh writer.
+    code = code[:code.index('    angle =')] + code[code.index('    wheel_offset ='):]
+    # The original uses byte offsets into the racer and pointer arithmetic
+    # over descriptor arrays. Bind one car at a time without host pointers.
+    fields = {0: 'x', 8: 'y', 16: 'z', 0x120: 'ground', 0x108: 'pitch', 0xf8: 'yaw',
+              0x110: 'roll', 0x584: 'body_pitch', 0x58c: 'body_roll'}
+    loads = {offset: 'car->'+name for offset, name in fields.items()}
+    for base, indexes in ((0x2fc, (0, 0, 1, 1)), (0x31c, (2, 3, 3, 2))):
+        for i, index in enumerate(indexes):
+            loads[base+i*8] = f'(bounds[{index}] * g_raceSetupBoundsScale)'
+    code = re.sub(r'\*\(const volatile double \*\)\(racer \+ (\w+)\)',
+                  lambda m: loads[int(m[1], 0)], code)
+    constants = re.findall(r'^const volatile double g_raceObject\w+ = [^;]+;', source, re.M)
+    constants += re.findall(r'^const double g_raceSetupBoundsScale=[^;]+;', setup, re.M)
+    lines = ['#include <rd/core/hal/vehicle_pose.h>']
+    for c in constants:
+        if c.split('double ')[1].split('=')[0].strip() in code:
+            lines.append('static '+c)
+    lines += ['void rd_vehicle_pose(const RdVehiclePose *car, const int32_t bounds[4], RdPartPose *body,',
+              '                     RdPartPose *wheel, RdPartPose *shadow, int32_t output[12]) {',
+              '    double delta, shadow_x, shadow_z, ground;']
+    parts = {'Car': 'body', 'Wheel': 'wheel', 'Shadow': 'shadow'}
+    written = set()
+    for line in code.splitlines():
+        line = line.strip()
+        if line.startswith(('delta =', 'shadow_x =', 'shadow_z =', 'ground =', 'if (shadow_',
+                            'if (ground <', 'output[')):
+            lines.append('    '+line)
+        if 'value = ' in line:
+            value = line.split('value = ')[1].rstrip(';')
+        match = re.search(r'g_pRace(Car|Wheel|Shadow)Descriptors, .*; descriptor->(position|parameter)_([xyz]) = (.*);', line)
+        if match:
+            part, kind, axis, expr = match.groups()
+            dest = parts[part]+'->'+('rotation' if kind == 'parameter' else kind)+'['+str('xyz'.index(axis))+']'
+            written.add(dest)
+            lines.append('    '+dest+' = '+(value if expr == 'value' else expr)+';')
+    if len(written) != 18 or sum('output[' in line for line in lines) != 9:
+        raise ValueError('Unexpected vehicle pose layout')
+    return '\n'.join(lines+['}', ''])
+
+
+if __name__ == '__main__':
+    Path(sys.argv[3]).write_text(generate(Path(sys.argv[1]).read_text(), Path(sys.argv[2]).read_text()))

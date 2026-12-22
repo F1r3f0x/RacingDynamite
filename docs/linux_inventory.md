@@ -201,6 +201,21 @@ and every indexed pixel at 320×200. The fixture uses static placements,
 one texture level and a single viewport. Moving racers, region filters,
 split screen and HUD composition still need integrated comparisons.
 
+The [vehicle pose adapter](../port/vehicle_pose.py) extracts the live body,
+wheel and shadow calculations from Race_UpdateVehicleObjects. In live races
+the shadow uses the 1.1-scaled body bounds and an additional factor of 1.2
+on Z. The four corners change order after setup. A grid crossing publishes
+the body first, then wheels, the model 7 attachment and finally the shadow.
+The [vehicle replay](../port/tests/replay_vehicle_pose.py) runs the Windows
+spatial routines on linked parts for all 11 models. It compares 1,408
+updates including cell crossings, ground limits and shadow fallbacks.
+It checks descriptor values, links between parts, wheel vertices and the
+bound shadow vertices. Verification of Lisa_MoveDynamicObject and
+Lisa_UpdateObjectSpatialGrid covers valid in-grid placement and linked
+movement. Linux rejects invalid handles and positions outside allocated
+cells. The parent routine remains partial for remote name labels and
+suppressed updates. Full race pixel comparisons remain open.
+
 The [animation clock](../port/menu_preview.py) uses Menu_GetDeltaTime from
 menu.c. The [clock replay](../port/tests/replay_preview_clock.py) checks
 2,920 binary64 results and stored timestamps against the Windows function,

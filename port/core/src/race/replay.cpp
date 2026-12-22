@@ -2,6 +2,7 @@
 #include <cmath>
 #include <rd/core/engine.hpp>
 #include <rd/core/gfx/color.hpp>
+#include <rd/core/hal/vehicle_pose.h>
 
 namespace rd {
 RdCaptureCar RacerState::capture_car() const {
@@ -239,33 +240,42 @@ bool RaceWorldState::move_vehicle(gfx::LisaSystem& lisa, std::size_t index) {
             }
         }
     }
-    // Race_UpdateGhostMotion converts radians to tenths of degrees.
-    auto angle = [](double a) { return i32(a * 57.295779513082195 * 10); };
-    auto move = [&](gfx::LisaObjectDescriptor& d) {
-        d.position = {i32(r.pos_x), i32(r.pos_y), i32(r.pos_z)};
-        if (timing.active && &d == &car.shadow) {
-            const auto height = r.pos_y - r.ground_y;
-            auto project = [height](double v) {
-                const auto projected = v + height;
-                return projected < 0 || projected > 50000 ? 28000 : i32(projected);
-            };
-            d.position = {std::abs(r.ground_y) > 2500 ? 0 : project(r.pos_x), i32(r.ground_y),
-                          project(r.pos_z)};
+    RdPartPose body{}, wheels{}, shadow{};
+    if (timing.active) {
+        const RdVehiclePose pose{r.pos_x, r.pos_y, r.pos_z, r.ground_y, r.pitch, r.yaw, r.roll,
+                                 r.body_pitch, r.body_roll};
+        i32 corners[12]{};
+        rd_vehicle_pose(&pose, models.at(players[index].car_model_id).bounds.data(),
+                        &body, &wheels, &shadow, corners);
+        auto& mesh = scene.streams.at(car.shadow_stream);
+        if (mesh.size() < 8 + sizeof(corners)) {
+            load_error = "truncated car shadow";
+            return false;
         }
-        d.parameter = {angle(r.pitch), angle(r.yaw), angle(r.roll)};
-        if (timing.active && (&d == &car.body || &d == &car.projection)) {
-            d.parameter[0] = i32(r.body_pitch);
-            d.parameter[2] = i32(r.body_roll);
-        }
+        BinaryWriter vertices(std::span<u8>(mesh).subspan(8));
+        for (auto v : corners) vertices.write_i32_le(v);
+    } else {
+        // Race_UpdateGhostMotion uses one pose for the whole vehicle.
+        auto angle = [](double a) { return i32(a * 57.295779513082195 * 10); };
+        body = {{i32(r.pos_x), i32(r.pos_y), i32(r.pos_z)}, {angle(r.pitch), angle(r.yaw), angle(r.roll)}};
+        wheels = shadow = body;
+    }
+    auto move = [&](gfx::LisaObjectDescriptor& d, const RdPartPose& pose) {
+        std::copy_n(pose.position, 3, d.position.begin());
+        std::copy_n(pose.rotation, 3, d.parameter.begin());
         if (lisa.update_object_spatial_grid(d)) return true;
         load_error = "vehicle outside track grid";
         return false;
     };
-    if (!move(car.body) || !move(car.shadow) || (players[index].car_model_id == 7 && !move(car.projection)))
-        return false;
+    // Each cell is a head-inserted list. Preserve publication order on crossings.
+    if (!move(car.body, body)) return false;
+    if (!timing.active && !move(car.shadow, shadow)) return false;
+    if (!timing.active && players[index].car_model_id == 7 && !move(car.projection, body)) return false;
     for (auto& wheel : car.wheels)
-        if (!move(wheel)) return false;
-    return true;
+        if (!move(wheel, wheels)) return false;
+    if (!timing.active) return true;
+    if (players[index].car_model_id == 7 && !move(car.projection, body)) return false;
+    return move(car.shadow, shadow);
 }
 
 bool Engine::advance_replay() {

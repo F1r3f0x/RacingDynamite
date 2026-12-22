@@ -189,6 +189,7 @@ struct Builder {
                 if (!create(car.projection, {own(std::move(mesh)), 2, 200, 0, 0xffff})) return false;
             }
             car.shadow = pose;
+            car.shadow_stream = scene.streams.size();
             const auto [x0, x1, z0, z1] = model.bounds;
             auto shadow = words(
                 {4, 2, x1, 0, z1, x0, 0, z1, x1, 0, z0, x0, 0, z0, 20, 0, 1, 3, 40, 20, 0, 3, 2, 40, 0});
