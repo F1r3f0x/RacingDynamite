@@ -1,5 +1,6 @@
 #pragma once
 #include <stdint.h>
+#include <rd/core/race/spline_stats.h>
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -16,7 +17,8 @@ typedef struct {
     char name[16];
 } RdOpponent;
 int rd_setup_opponents(RdOpponent *rows, int count, int style, double passing[11]);
-void rd_spline_tuning(int model, int tier, double values[8]);
+void rd_spline_stats(int model, int tier, const double *passing, RdSplineStats *out);
+uint32_t rd_spline_seed(double position_x);
 
 extern const int16_t g_aiLookaheadOffsets[6];
 void rd_ai_choose_fork(int track, int section, double bias, double *roll_out,

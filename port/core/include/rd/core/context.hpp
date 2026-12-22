@@ -4,6 +4,7 @@
 #include <array>
 #include <rd/core/gfx/race_notices.h>
 #include <rd/core/race/contact.h>
+#include <rd/core/race/spline_stats.h>
 #include <rd/core/audio/mixer.hpp>
 #include <rd/core/audio/sample_banks.hpp>
 #include <rd/core/formats/cdp_video.hpp>
@@ -179,21 +180,11 @@ struct DriverControls {
     i32 throttle = 0, brake = 0, steering = 0, action = 0;
 };
 
-struct RacerAiStats {
+struct RacerAiStats : RdSplineStats {
+    RacerAiStats() : RdSplineStats{} {}
     DriverControls controls;
     i32 rank_adjustment = 0;
-    f64 tuning_params[6] = {0.0, 0.0, 0.0, 0.0, 0.0, 0.0};
-    f64 curve_influence = 0.0;
-    f64 slope_influence = 0.0;
-    f64 segment_lateral_progress = 0.0;
-    f64 fork_random_roll = 0.0;
-    f64 smoothed_steering = 0.0;
     i32 sight_lookahead = 0;
-    i32 last_throttle = 0;
-    i32 stuck_recovery_ticks = 0;
-    i32 prev_section_index = 0;
-    i16 selected_fork_rail = 0;
-    i16 decision_point_mode = 0;
 };
 
 struct GamePlayerDescriptor {

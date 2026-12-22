@@ -79,12 +79,29 @@ int rd_find_spline(const void *rows, RdSplineRead read, int32_t g_TrackSplineCou
 
     yield block(loader, '#define MODEL_TUNING_ROW', 'char g_trackSplineTriPathFormat').replace(
         '#pragma data_seg(".RTEXT$2")', '').replace('#pragma data_seg()', '')
+    # Keep the original tier branches and all nine model fields. Player
+    # selection already resolved the 76-byte stride, and mutable passing
+    # values are per world instead of being written into the common table.
+    tuning = block(loader, '        if (g_gameSavedSettings.difficulty_tier', '        player_offset+=')
+    tuning = tuning.replace('g_gameSavedSettings.difficulty_tier', 'tier').replace('model=PLAYER_MODEL;', '')
+    tuning = tuning.replace('*(volatile double *)(STATS+stats_offset)', 'out->tuning_params[0]')
+    tuning = tuning.replace('*(volatile int32_t *)(STATS+stats_offset+72)', 'out->model_setting')
+    for i, offset in enumerate((0, 8, 16, 24, 32, 40, 56, 64)):
+        field = f'tuning_params[{i}]' if i < 6 else ('curve_influence' if i == 6 else 'slope_influence')
+        tuning = tuning.replace(f'COPY_TUNING({i},{offset})', f'out->{field}=g_trackSplineModelTuning[model].values[{i}].value')
     yield '''
-void rd_spline_tuning(int model, int tier, double values[8])
+void rd_spline_stats(int model, int tier, const double *passing, RdSplineStats *out)
 {
-    for (int i = 0; i < 8; ++i) values[i] = g_trackSplineModelTuning[model].values[i].value;
-    if (tier == 1) values[0] *= g_trackSplineDifficultyScaleA;
-    if (tier == 2 || tier == 3) values[0] *= g_trackSplineDifficultyScaleB;
+    memset(out, 0, sizeof(*out));'''
+    yield tuning
+    yield '''    if (passing) out->tuning_params[5] = passing[model];
+}
+uint32_t rd_spline_seed(double position_x)
+{
+    // Sign extend the low word of the truncated first racer's X position.
+    // The x87 indefinite integer also has a zero low word.
+    double x = trunc(position_x);
+    return x >= -2147483648. && x < 2147483648. ? (uint32_t)(int16_t)(int32_t)x : 0u;
 }'''
     setup = source.with_name('race_ai_setup.c').read_text()
     tables = block(setup, 'int32_t g_raceAiPreferredModels', 'typedef char RaceAiCode4')

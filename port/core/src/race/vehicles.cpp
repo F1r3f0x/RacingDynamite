@@ -119,15 +119,8 @@ bool RaceWorldState::setup_vehicles(hal::IFileSystem& fs) {
                                             origin.pos_x, origin.pos_y, origin.pos_z, start.angle, pos);
         const auto heading = normalize_angle_radians(angle);
         const auto ch = std::cos(heading), sh = std::sin(heading);
-        if (i) {
-            auto& stats = ai_stats[i];
-            double values[8];
-            rd_spline_tuning(players[i].car_model_id, settings.difficulty_tier, values);
-            values[5] = model_passing[players[i].car_model_id];
-            std::copy_n(values, 6, stats.tuning_params);
-            stats.curve_influence = values[6];
-            stats.slope_influence = values[7];
-        }
+        if (i)
+            rd_spline_stats(players[i].car_model_id, settings.difficulty_tier, model_passing.data(), &ai_stats[i]);
         r.pos_x = pos[0];
         r.pos_y = pos[1];
         r.pos_z = pos[2];
@@ -160,8 +153,7 @@ bool RaceWorldState::setup_vehicles(hal::IFileSystem& fs) {
         camera.cam_pos[1] = r.pos_y;
         camera.cam_pos[2] = r.pos_z - 200 * sh;
     }
-    const auto seed_x = std::trunc(racers.front().pos_x);
-    ai_random = seed_x >= -2147483648. && seed_x < 2147483648. ? u32(i16(i32(seed_x))) : 0u;
+    ai_random = rd_spline_seed(racers.front().pos_x);
     return true;
 }
 

@@ -680,7 +680,7 @@ REVIEWS = {
     'Race_DrawLoadingProgress': ('verified', 'port/shade_c.py', 'loading shade'),
     'Race_InitTrackSegments': ('partial', 'race/road.cpp', 'road'),
     'Race_BuildRoadSequence': ('partial', 'race/road.cpp', 'road'),
-    'Race_LoadTrackSplines': ('partial', 'race/road.cpp', 'splines vehicles opponents ai ai_field'),
+    'Race_LoadTrackSplines': ('verified', 'port/spline_c.py', 'splines vehicles opponents ai ai_field test_phase7_road.cpp test_phase7_vehicles.cpp'),
     'Race_InitSceneryObjects': ('partial', 'race/scene.cpp', 'scene'),
     'Race_InitSkidObjects': ('partial', 'race/scene.cpp', 'scene'),
     'Race_InitSceneAndCars': ('partial', 'race/scene.cpp', 'scene vehicle_frames smoke lobby network_sdl'),

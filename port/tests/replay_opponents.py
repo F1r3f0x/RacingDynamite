@@ -51,12 +51,16 @@ def main():
     put(0x5daffc, RACERS)
     put(STACK, STOP)
     inputs = list(cases())
-    script = [' '.join(map(str, [len(players), tier, *itertools.chain(*players)])) for tier, players in inputs]
+    script = [' '.join(map(str, [len(players), tier, (i * 479) % 50000 - 25000,
+                                 *itertools.chain(*players)])) for i, (tier, players) in enumerate(inputs)]
     output = subprocess.check_output([ROOT/'port/build-san/rd_vehicle_tests', '--rosters'],
                                      input='\n'.join(script), text=True)
     lines = iter(output.splitlines())
     # Reset player records and stats, retaining the process-wide model table.
+    seeds = set()
     for tier, players in inputs:
+        x_bits, seed = map(int, next(lines).split())
+        cpu.mem_write(RACERS, struct.pack('<Q', x_bits))
         put(0x6192f0, len(players))
         put(0x563ce8, tier)
         put(0x6393ac, tier)
@@ -71,17 +75,30 @@ def main():
             cpu.reg_write(UC_X86_REG_FPTAG, 0xffff)
             cpu.emu_start(entry, end, count=50000)
             assert cpu.reg_read(UC_X86_REG_EIP) == end
+        sp = cpu.reg_read(UC_X86_REG_ESP)
+        expected_seed, = struct.unpack('<I', cpu.mem_read(sp+4, 4))
+        assert seed == expected_seed, (tier, players, seed, expected_seed)
+        # Execute the original srand and stop on return to the spline loader.
+        resume, = struct.unpack('<I', cpu.mem_read(sp, 4))
+        cpu.emu_start(0x4694d0, resume, count=1000)
+        assert cpu.reg_read(UC_X86_REG_EIP) == resume
+        # Invalidate the translated helper so the next run stops on entry again.
+        cpu.ctl_remove_cache(0x4694d0, 0x4694e0)
+        assert struct.unpack('<I', cpu.mem_read(0x4bb08c, 4))[0] == seed
+        seeds.add(seed)
         for i in range(len(players)):
             model, = struct.unpack('<i', cpu.mem_read(PLAYERS+76*i, 4))
             adjustment, = struct.unpack('<i', cpu.mem_read(RACERS+0x484c*i+0x524, 4))
             name = cpu.mem_read(PLAYERS+76*i+60, 16)
-            tuning = struct.unpack('<6Q8x2Q', cpu.mem_read(STATS+124*i, 72))
+            tuning = cpu.mem_read(STATS+124*i, 124)
             ref = [model, adjustment, *name, *tuning]
             got = list(map(int, next(lines).split()))
             assert ref == got, (tier, players, i, ref, got)
         table = [struct.unpack('<Q', cpu.mem_read(0x493960+72*k+40, 8))[0] for k in range(11)]
         assert table == list(map(int, next(lines).split())), (tier, players)
     assert next(lines, None) is None
+    assert min(seeds) < 32768 and max(seeds) >= 0xffff8000
+    print(f'Matched all 124 bytes per driver and {len(seeds)} distinct CRT seeds')
     print(f'Matched {len(inputs)} Windows rosters and model tables, {sum(len(p) for _, p in inputs)} drivers.')
 
 

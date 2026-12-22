@@ -1,5 +1,6 @@
 #include "headless_backend.hpp"
 #include <bit>
+#include <cstring>
 #include <filesystem>
 #include <iomanip>
 #include <iostream>
@@ -66,7 +67,10 @@ int main(int argc, char** argv) {
     if (argc == 2 && std::string_view(argv[1]) == "--rosters") {
         int count, style;
         auto race = fixture(1, 0, 1, 0, 0, 0, 0, 0);
-        while (std::cin >> count >> style) {
+        int origin;
+        while (std::cin >> count >> style >> origin) {
+            race.track.placements.objects[0].pos_x = origin;
+            race.track.sequence[0].forward.angle = 0.37;
             check(count >= 1 && count <= 8);
             race.players.resize(count);
             race.settings.difficulty_tier = style;
@@ -75,14 +79,20 @@ int main(int argc, char** argv) {
                 player.driver_name.fill('X');
             }
             check(race.setup_vehicles(fs));
+            std::cout << std::bit_cast<u64>(race.racers[0].pos_x) << ' ' << race.ai_random << '\n';
             for (std::size_t i = 0; i < race.players.size(); ++i) {
                 const auto& player = race.players[i];
                 const auto& stats = race.ai_stats[i];
                 std::cout << player.car_model_id << ' ' << stats.rank_adjustment;
                 for (auto c : player.driver_name) std::cout << ' ' << int(c);
-                for (auto value : stats.tuning_params) std::cout << ' ' << std::bit_cast<u64>(value);
-                std::cout << ' ' << std::bit_cast<u64>(stats.curve_influence)
-                          << ' ' << std::bit_cast<u64>(stats.slope_influence) << '\n';
+                // Repack only the last two naturally aligned doubles.
+                static_assert(offsetof(RdSplineStats, prev_section_index) == 104);
+                std::array<u8, 124> row;
+                std::memcpy(row.data(), static_cast<const RdSplineStats*>(&stats), 108);
+                std::memcpy(row.data() + 108, &stats.fork_random_roll, 8);
+                std::memcpy(row.data() + 116, &stats.smoothed_steering, 8);
+                for (auto byte : row) std::cout << ' ' << int(byte);
+                std::cout << '\n';
             }
             for (auto value : race.model_passing) std::cout << std::bit_cast<u64>(value) << ' ';
             std::cout << '\n';

@@ -131,7 +131,7 @@ def tuning(pe, binary):
     for addr, value in ((0x6192f0, 2), (0x552ffc, 0x930000), (0x5daffc, 0x940000), (STACK, STOP)):
         cpu.mem_write(addr, struct.pack('<I', value))
     raw = subprocess.check_output([binary, '--tuning'])
-    assert len(raw) == 44 * 64
+    assert len(raw) == 44 * 68
     for tier in range(4):
         cpu.mem_write(0x6393ac, struct.pack('<I', tier))
         for model in range(11):
@@ -142,10 +142,10 @@ def tuning(pe, binary):
             cpu.reg_write(UC_X86_REG_FPTAG, 0xffff)
             cpu.emu_start(0x414e40, 0x4694d0, count=10000)
             assert cpu.reg_read(UC_X86_REG_EIP) == 0x4694d0
-            expected = cpu.mem_read(0x920000 + 124, 48) + cpu.mem_read(0x920000 + 180, 16)
-            offset = (tier*11 + model)*64
-            assert raw[offset:offset+64] == expected, (tier, model)
-    print('Matched eight Windows tuning values for all 44 car and difficulty combinations')
+            expected = cpu.mem_read(0x920000 + 124, 48) + cpu.mem_read(0x920000 + 180, 20)
+            offset = (tier*11 + model)*68
+            assert raw[offset:offset+68] == expected, (tier, model)
+    print('Matched nine Windows tuning values for all 44 car and difficulty combinations')
 
 
 def main():

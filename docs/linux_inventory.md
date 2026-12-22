@@ -1516,10 +1516,19 @@ the center. The original pointer cursors are local to the calculation.
 
 All 5,516 searches match the original section, rail and signed node ID,
 including both directions, both rails and wraparound. Linux bounds searches
-on malformed all-marker loops. The full loader remains partial. The replay
-checks the resulting geometry at startup precision and eight base tuning
-values per model and difficulty. It does not compare the complete racer
-stats buffer, allocation failures or random state after a race restart.
+on malformed all-marker loops. The loader matches both rails on all seven
+courses at the [original CRT startup precision](tracking/deviations.md)
+of 53 bits (0x027f). The alternate 0x037f experiment retains one-unit
+differences in some inset coordinates. The portable implementation targets
+the startup mode. Windows allocation failures and malformed files are
+outside this comparison.
+
+The [C adapter](../port/spline_c.py) uses the difficulty branches and nine
+model fields from track_spline_load.c. The ninth value converts to integer
+zero for every shipped model. The final two doubles in the
+[AI state](../port/core/include/rd/core/race/spline_stats.h) are naturally
+aligned on Linux. The vehicle test packs them at offsets 108 and 116 for
+comparison with the original 124-byte layout.
 
 The [vehicle adapter](../port/vehicle_pose.py) extracts the original C grid
 placement from [race_vehicle_setup.c](../decomp/src/race_vehicle_setup.c).
@@ -1533,7 +1542,12 @@ sequence. The Linux [adapter](../port/spline_c.py) compiles the selection,
 replacement search, names and rank adjustments from
 [race_ai_setup.c](../decomp/src/race_ai_setup.c). All 1,112 rosters
 and 6,548 drivers match for models, all 16 name bytes, rank adjustments,
-eight tuning values and the eleven model-specific passing values.
+all 124 initial stats bytes and the eleven model-specific passing values.
+The replay varies the grid origin and supplies each first car's X coordinate
+to the Windows loader. All 1,112 distinct seeds match both the signed
+argument to srand and the resulting CRT state. The grid replay separately
+checks placement. These are successive setups within a process. Later
+random draws during live restarts are outside this loader comparison.
 Local and network reservations include duplicates and interleaved AI slots.
 The model table survives races within one engine. Independent engines and
 failed loads keep their own values. Linux rejects invalid roster sizes,

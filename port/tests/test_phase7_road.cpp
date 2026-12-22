@@ -144,9 +144,12 @@ int main(int argc, char** argv) {
     } else if (argc == 2 && std::string_view(argv[1]) == "--tuning") {
         for (int tier = 0; tier < 4; ++tier)
             for (int model = 0; model < 11; ++model) {
-                double values[8];
-                rd_spline_tuning(model, tier, values);
-                for (auto value : values) output(value);
+                RdSplineStats stats;
+                rd_spline_stats(model, tier, nullptr, &stats);
+                for (auto value : stats.tuning_params) output(value);
+                output(stats.curve_influence);
+                output(stats.slope_influence);
+                output(stats.model_setting);
             }
     } else if (argc == 3 || argc == 5 || argc == 6)
         dump(argv[1], argv[2], argc >= 5 ? argv[3] : nullptr, argc >= 5 ? std::stoi(argv[4]) : -1, argc == 6);
