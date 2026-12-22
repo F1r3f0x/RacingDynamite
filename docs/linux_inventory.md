@@ -2217,6 +2217,33 @@ and after second place, Iceland after the first cup win and Japan after
 each later win. This covers the single-race selector. Completing a cup by
 driving under SDL and verifying other modes remain separate checks.
 
+### Menu navigation and locked rows
+
+The [navigation adapter](../port/menu_transition.py) reads the 25 original
+route rows and resolves destinations through the 128-entry menu page table.
+It runs the history comparison from Menu_TransitionPage, the selection and
+numeric branches of Menu_ProcessControls and the two device checks and
+language skip from Menu_ProcessPageKey. The [Windows replay](../port/tests/replay_navigation.py)
+compares 328 history prefixes, including unmatched paths and callback
+destinations. Another 1,292 cases cover enabled rows, numeric bounds,
+language choices and shared devices. The movement and numeric tests
+inject actions into a synthetic page, including actions outside the retail
+key map. Device and language tests use the Windows page records.
+
+The [menu replay](../port/tests/replay_menu.py) checks 932 ticks across 35
+paths and a no-disc run. The [input test](../port/tests/test_phase6_input.cpp)
+opens single race with a stale seventh selection on a five-course profile.
+Enter cannot start the locked race. Up skips the disabled rows and Enter
+then starts the transition on the fifth course. Windows tests the enabled
+field before matching a forward route. Numeric arrows compare the value
+after the increment or decrement, including values outside a changed range.
+
+All three functions remain partial. Linux still manages page history,
+editor state and resource callbacks in [controls.cpp](../port/core/src/menu/controls.cpp).
+The route comparison bypasses widget refresh and tests forward destinations.
+It does not verify the whole callback sequence, mutable resource pointers
+or intermediate page state during a transition.
+
 ### Menu transition callbacks
 
 The port compiles Menu_SetViewDistanceA and B with Gfx_SetViewDistance

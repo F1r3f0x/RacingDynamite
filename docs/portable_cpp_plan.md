@@ -547,6 +547,11 @@ against Windows initialization with simulated file reads and preview startup
 disabled. It also tests a scripted volume change, record and unknown byte
 preservation, invalid files and refusal to overwrite an existing file.
 
+The [navigation replay](../port/tests/replay_navigation.py) checks route
+destinations and the C control branches independently of drawing. Run it
+with the sanitizer build of rd_input_tests. The [menu replay](../port/tests/replay_menu.py)
+checks complete paths with rd_headless, including name editing and Back.
+
 #### Offline race startup
 
 The [engine](../port/core/src/engine.cpp) processes the race and quit callbacks

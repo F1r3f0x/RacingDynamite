@@ -272,6 +272,16 @@ void preview_history() {
     CHECK(menu.preview_state.saved_page_history[3] == 12);
     tap(1);
     CHECK(menu.active_page == 23 && menu.selected_item == 2);
+    // Enter single race with a stale course selection from a higher tier.
+    menu.selections[15] = 6;
+    for (auto key : {200, 200, 28, 208, 28, 28}) tap(key);
+    CHECK(menu.active_page == 15 && menu.selected_item == 6 && menu.course_count() == 5);
+    tap(28);
+    CHECK(menu.active_page == 15 && !menu.pending_callback && menu.depth == 4);
+    tap(200);
+    CHECK(menu.selected_item == 4);
+    tap(28);
+    CHECK(menu.pending_callback == 2);
 }
 
 void keyboard() {
@@ -610,6 +620,26 @@ int main(int argc, char** argv) {
             rd_menu_joysticks(devices, &previous, page, presses);
             std::cout.write(reinterpret_cast<const char*>(presses), sizeof presses);
             std::cout.write(reinterpret_cast<const char*>(&previous), sizeof previous);
+        }
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--routes") {
+        std::array<i32, 16> history{};
+        int depth;
+        while (std::cin >> depth) {
+            for (auto& n : history) CHECK(std::cin >> n);
+            std::cout << rd_menu_route(depth, history.data()) << '\n';
+        }
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--navigation") {
+        i32 page, selection, action, rows, enabled, value, minimum, maximum, first, second;
+        while (std::cin >> page >> selection >> action >> rows >> enabled >> value >> minimum >> maximum
+                        >> first >> second) {
+            rd_menu_key_options(page, selection, action, &first, &second, &value);
+            auto* field = page == 12 ? &first : page == 13 ? &second : &value;
+            selection = rd_menu_adjust(action, selection, rows, enabled, field, minimum, maximum);
+            std::cout << selection << ' ' << value << ' ' << first << ' ' << second << '\n';
         }
         return 0;
     }

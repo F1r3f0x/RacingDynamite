@@ -21,6 +21,11 @@ uint32_t rd_preview_pose(const RdPreviewCar *pass, int32_t *angle, double *camer
 double rd_menu_delta(int32_t now, double *clock);
 double rd_preview_delta(int32_t now, double *clock);
 int rd_set_view_distance(int32_t *delay, int dist);
+int rd_menu_route(int depth, const int32_t history[16]);
+int rd_menu_adjust(int action, uint32_t selection, int rows, uint32_t enabled,
+                   int32_t *value, int minimum, int maximum);
+void rd_menu_key_options(int current, int selection, int action,
+                         int32_t *first, int32_t *second, int32_t *language);
 void rd_menu_transition(int32_t *delay, double timers[2], int callback, uint8_t event);
 typedef struct {
     uint32_t saved_page_history[16], saved_selection_history[16];

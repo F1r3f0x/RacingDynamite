@@ -6,38 +6,6 @@
 
 namespace rd {
 namespace {
-// Menu_InitConfiguration page order. Destinations are resolved through first.table.
-// Zero matches any selection. Negative destinations dispatch a resource callback.
-struct Step {
-    i32 criterion = -1, destination = -1;
-};
-constexpr Step routes[25][16] = {
-    {{0, 23}, {1, 18}, {1, 17}, {0, -2}},
-    {{0, 23}, {1, 18}, {2, 17}, {0, 15}, {0, -2}},
-    {{0, 23}, {1, 18}, {3, 17}, {0, 15}, {0, -2}},
-    {{0, 23}, {1, 18}, {4, 17}, {0, 15}, {0, -2}},
-    {{0, 23}, {2, 20}, {1, 18}, {1, 17}, {0, 16}, {0, -2}},
-    {{0, 23}, {2, 20}, {1, 18}, {2, 17}, {0, 16}, {0, 15}, {0, -2}},
-    {{0, 23}, {2, 20}, {1, 18}, {3, 17}, {0, 16}, {0, 15}, {0, -2}},
-    {{0, 23}, {2, 20}, {1, 18}, {4, 17}, {0, 16}, {0, 15}, {0, -2}},
-    {{0, 23}, {2, 20}, {2, 19}, {1, 18}, {2, 17}, {0, 15}, {0, 14}, {0, -2}},
-    {{0, 23}, {2, 20}, {2, 19}, {1, 18}, {3, 17}, {0, 15}, {0, 14}, {0, -2}},
-    {{0, 23}, {2, 20}, {2, 19}, {1, 18}, {4, 17}, {0, 15}, {0, 14}, {0, -2}},
-    {{0, 23}, {2, 20}, {2, 19}, {2, 17}, {0, 14}},
-    {{0, 23}, {3, 22}, {1, 9}},
-    {{0, 23}, {3, 22}, {2, 10}},
-    {{0, 23}, {3, 22}, {3, 11}},
-    {{0, 23}, {3, 22}, {4, 12}, {5, 7}},
-    {{0, 23}, {3, 22}, {4, 12}, {6, 3}},
-    {{0, 23}, {3, 22}, {4, 12}, {7, 5}},
-    {{0, 23}, {3, 22}, {5, 13}, {5, 8}},
-    {{0, 23}, {3, 22}, {5, 13}, {6, 4}},
-    {{0, 23}, {3, 22}, {5, 13}, {7, 6}},
-    {{0, 23}, {3, 22}, {6, 1}, {1, -4}},
-    {{0, 23}, {3, 22}, {7, 2}, {1, -5}},
-    {{0, 23}, {4, 21}},
-    {{0, 23}, {5, 0}, {1, -1}},
-};
 constexpr i32 lobby = 14, race_mode = 18, multiplayer = 20, main_menu = 23, language = 24;
 using menu_data::counts;
 using menu_data::settings;
@@ -82,26 +50,18 @@ void MenuState::transition(bool forward) {
         selections[active_page] = selection_history[depth];
     } else {
         if (depth + 1 >= static_cast<i32>(page_history.size())) return;
-        for (const auto& route : routes) {
-            i32 i = 0;
-            for (; i <= depth; ++i) {
-                auto criterion = route[i].criterion;
-                if (criterion && criterion != selection_history[i] + 1) break;
-            }
-            if (i <= depth) continue;
-            auto dest = route[depth].destination;
-            if (dest < 0) {
-                save_preview();
-                callback = -dest;
-                return;
-            }
-            previous_page = active_page;
-            page_history[++depth] = dest;
-            active_page = dest;
-            // Menu_DrawPageFrame resets each confirmation to No while off-page.
-            if (dest <= 2) selections[dest] = 1;
-            break;
+        const auto dest = rd_menu_route(depth, selection_history.data());
+        if (dest == 25) return;
+        if (dest < 0) {
+            save_preview();
+            callback = -dest;
+            return;
         }
+        previous_page = active_page;
+        page_history[++depth] = dest;
+        active_page = dest;
+        // Menu_DrawPageFrame resets each confirmation to No while off-page.
+        if (dest <= 2) selections[dest] = 1;
     }
     previous_selection = selected_item = selections[active_page];
     preview_timer = preview_direction = 0;
@@ -147,37 +107,32 @@ void MenuState::apply_action(i32 action, hal::INetworkTransport* network) {
         rd_set_view_distance(&control_delay, 400);
         preview_direction = action < 0 ? -1 : 1;
     }
-    if ((active_page == 12 || active_page == 13) && selected_item == 2) {
-        const auto other = values[25 - active_page][2];
-        if (other == 1 || other == 2) {
-            if (value == 0 && action == 3) value = 2;
-            if (value == 3 && action == -3) value = 1;
-        }
-    }
-    if (active_page == language && value == 5 && action == 3) value = 4;
-    if (active_page == language && ((value == 0 && action == 3) || (value == 2 && action == -3))) value = 1;
+    rd_menu_key_options(active_page, selected_item, action, &values[12][2], &values[13][2],
+                        &values[language][0]);
+    const auto rows = counts[active_page];
+    u32 enabled = (1u << rows) - 1;
+    if (active_page == 15) enabled = (1u << course_count()) - 1;
+    if (active_page == race_mode && !championship_enabled) enabled &= ~1u;
     for (auto s : settings) {
         if (s.page != active_page || s.item != selected_item) continue;
         numeric_cache = value;
         if (active_page == 11 && selected_item == 2) s.maximum = cd_track_limit;
         if (active_page == 16 || active_page == 17) s.maximum = available_cars - 1;
         if (active_page == 9 && selected_item == 0) s.maximum = difficulty_limit_;
-        if (action == 3) value = value == s.maximum ? s.minimum : value + 1;
-        if (action == -3) value = value == s.minimum ? s.maximum : value - 1;
+        if ((action >= 3 && action <= 5) || (action <= -3 && action >= -5))
+            rd_menu_adjust(action, selected_item, rows, enabled, &value, s.minimum, s.maximum);
         break;
     }
-    if (action == 1 || action == -1) {
+    if (action == 1 || action == -1 || action == 2 || action == -2) {
         if (active_page == 15 && !preview_timer) {
             preview_slot = selected_item;
             preview_timer = 1;
         }
-        const auto count = active_page == 15 ? course_count() : counts[active_page];
-        do {
-            selected_item = (selected_item + count + action) % count;
-        } while (active_page == race_mode && selected_item == 0 && !championship_enabled);
+        selected_item = rd_menu_adjust(action, selected_item, rows, enabled, &value, 0, 0);
         selections[active_page] = selected_item;
         if (active_page == 15 && preview_timer > 200) preview_slot = selected_item;
     } else if (action == 6) {
+        if (!(enabled & (1u << selected_item))) return;
         if (active_page == language) configure_cars();
         if (active_page == main_menu) championship_enabled = true;
         if (active_page == multiplayer) {
