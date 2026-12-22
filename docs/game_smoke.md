@@ -85,7 +85,9 @@ python ../run-build-scratch.py -- uv run --frozen python port/tests/replay_sdl_c
 Use `--capture-grid` to compare frames drawn by both live executables.
 The runner pauses the default Championship near countdown 148, saves
 the 320×200 frame via F12, then returns through Pause and Quit. It retains
-the TGA and racer positions to identify pose differences at capture.
+the TGA, racer positions, camera pose, projection and scene counts.
+The opening-clock replay also compares the chase view at each matched
+update for a synchronized chase-camera capture.
 
 ```sh
 python ../run-build-scratch.py --private-wine -- uv run --frozen python tools/port_smoke.py --disc "$disc" --cd-cue ../instaladores/IGNITION.CUE --original --through return --capture-grid --seconds 36

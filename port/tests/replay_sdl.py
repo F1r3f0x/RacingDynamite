@@ -60,7 +60,7 @@ def native_race_sample(socket):
     return dict(time=frame['elapsed_ms'], countdown=clock['countdown'], seconds=clock['seconds'],
                 updates=clock['updates'], physics_steps=clock['physics_steps'],
                 track=frame['race_setup']['track'], paused=frame['scalars']['g_racePaused'],
-                racers=frame['racers'])
+                camera=frame.get('camera'), racers=frame['racers'])
 
 
 def compare_grid(windows, image, state, out):
@@ -84,6 +84,9 @@ def compare_grid(windows, image, state, out):
     print(f'Grid frames use the same track palette and differ at {different} of 64,000 indexed pixels.')
     print(f'Windows countdown {reference["countdown"]:.3f}, SDL countdown {state["countdown"]:.3f}')
     print(f'Vehicle position offsets at capture {offsets}')
+    if reference.get('camera') and state.get('camera'):
+        for label, grid in [('Windows', reference), ('SDL', state)]:
+            print(f'{label} camera {json.dumps(grid["camera"])}')
 
 
 def windows_clock_samples(folder):

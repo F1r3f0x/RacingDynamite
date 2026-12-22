@@ -23,7 +23,7 @@ from x11_test_keys import tap_key
 FRAME_SITE = 'Race_RenderViewportFrame'
 RACE_CLOCK_SCALARS = (
     'g_nativeLastFrameTime:u32', 'g_gameInRace:i32', 'g_IsAttractDemoMode:i32',
-    'g_NumRacers:i32', 'g_pGameRacerStates:ptr32', 'g_CurrentTrackIndex:i32',
+    'g_NumRacers:i32', 'g_pGameRacerStates:ptr32', 'g_pVehicleConfigs:ptr32', 'g_CurrentTrackIndex:i32',
     'g_RaceTimer_P2:f64', 'g_raceTime:f64', 'g_raceDeltaTime:f64',
     'g_raceOrderingElapsedTime:f64', 'g_physicsStepAccumulator:f64', 'g_subTickAccumulator:f64',
     'g_physicsStepToggle:u32', 'g_timerFrameDeltaAccumulator:f64', 'g_raceControlCache:u32',
@@ -45,7 +45,8 @@ def capture(out):
     exe = compile_win32_helper('tracer', TRACER_C, ['KERNEL32.LIB', 'USER32.LIB'])
     schema = load_schema(target='original')
     lines = ['FULL_PRECISION', f'BP_ONCE Menu_Tick {schema.symbol_va("Menu_Tick"):x}',
-             f'BP {FRAME_SITE} {schema.symbol_va(FRAME_SITE):x}']
+             f'BP {FRAME_SITE} {schema.symbol_va(FRAME_SITE):x}',
+             f'BP_ONCE Race_UpdateChaseCamera {schema.symbol_va("Race_UpdateChaseCamera"):x}']
     for spec in RACE_CLOCK_SCALARS:
         name, kind = spec.split(':')
         lines.append(f'SCALAR {name} {kind} {schema.symbol_va(name):x}')
@@ -122,11 +123,18 @@ def replay(folder, out, binary):
     native = out / 'native.ndjson'
     with native.open('w') as output:
         subprocess.run([binary, '--opening-clock'], input=schedule, text=True, stdout=output, check=True)
-    return dict(reference=str(folder / 'frames.ndjson'), **compare(frames, native))
+    report = dict(reference=str(folder / 'frames.ndjson'), **compare(frames, native))
+    chase_entry = next((row for row in trace if row['site'] == 'Race_UpdateChaseCamera'), None)
+    if chase_entry:
+        report['chase_fpcw'] = f"0x{chase_entry['fpcw'] & 0xffff:04x}"
+    return report
 
 
 def compare(frames, native):
     first_step, first_position = None, None
+    camera_count = 0
+    first_camera = None
+    worst_camera_pos, worst_camera_angle = 0., 0.
     worst = 0.
     with native.open() as rows:
         for i, ((state, original), line) in enumerate(zip(frames, rows, strict=True)):
@@ -138,14 +146,33 @@ def compare(frames, native):
             assert steps % 2 == state['g_physicsStepToggle']
             if steps != clock['physics_steps'] and first_step is None:
                 first_step = dict(frame=i, time=clock['seconds'], windows=steps, native=clock['physics_steps'])
+            # Both fixtures use the player-one chase view throughout launch.
+            chase = original['racers'][0].get('chase')
+            if chase is not None:
+                camera_count += 1
+                camera = port['camera']
+                position = [chase['x'], chase['height'] + chase['height_offset'], chase['z']]
+                angles = [chase['pitch_base'] + chase['smoothing'] + chase['roll_offset'], chase['yaw'], 0]
+                pos_error = math.dist(position, camera['pos'])
+                angle_error = math.dist(angles, camera['angles'])
+                worst_camera_pos = max(worst_camera_pos, pos_error)
+                worst_camera_angle = max(worst_camera_angle, angle_error)
+                if first_camera is None and (pos_error > .0001 or angle_error > .00001):
+                    first_camera = dict(frame=i, time=clock['seconds'], countdown=clock['countdown'],
+                                        windows_position=position, windows_angles=angles,
+                                        native_position=camera['pos'], native_angles=camera['angles'])
             for win, linux in zip(original['racers'], port['racers'], strict=True):
                 distance = math.dist(win['pos'], linux['pos'])
                 worst = max(worst, distance)
                 # Native snapshots round the coordinates to nine significant digits.
                 if distance > .0001 and first_position is None:
                     first_position = dict(frame=i, time=clock['seconds'], racer=win['i'], distance=distance)
-    return dict(frames=len(frames), fpcw=sorted({f"0x{row['fpcw'] & 0xffff:04x}" for _, row in frames}),
-                first_step=first_step, first_position=first_position, largest_position_offset=worst)
+    report = dict(frames=len(frames), fpcw=sorted({f"0x{row['fpcw'] & 0xffff:04x}" for _, row in frames}),
+                  first_step=first_step, first_position=first_position, largest_position_offset=worst)
+    if camera_count:
+        report['camera'] = dict(frames=camera_count, first_difference=first_camera,
+                                largest_position_offset=worst_camera_pos, largest_angle_offset=worst_camera_angle)
+    return report
 
 
 if __name__ == '__main__':
@@ -153,7 +180,7 @@ if __name__ == '__main__':
     parser.add_argument('folder', type=Path, help='Directory for the frame and replay evidence')
     parser.add_argument('--capture', action='store_true', help='Obtain a fresh Windows reference in a private Wine prefix')
     parser.add_argument('--out', type=Path, help='Store a new replay separately from the reference')
-    parser.add_argument('--require-match', action='store_true', help='Fail if step counts or recorded positions differ')
+    parser.add_argument('--require-match', action='store_true', help='Fail if recorded step counts, positions or camera pose differ')
     parser.add_argument('--binary', type=Path, default=ROOT / 'port/build-san/rd_camera_tests')
     args = parser.parse_args()
     folder = args.folder.resolve()
@@ -165,5 +192,6 @@ if __name__ == '__main__':
     summary = json.dumps(report, indent=2) + '\n'
     (out / 'comparison.json').write_text(summary)
     print(summary, end='')
-    if args.require_match and (report['first_step'] is not None or report['first_position'] is not None):
+    difference = report['first_step'] or report['first_position'] or report.get('camera', {}).get('first_difference')
+    if args.require_match and difference:
         sys.exit(1)

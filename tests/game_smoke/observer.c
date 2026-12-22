@@ -43,6 +43,24 @@ static LONG car_word(const unsigned char *car, int offset)
     return value;
 }
 
+static void sample_camera(FILE *trace, HANDLE process, const DWORD *addresses)
+{
+    unsigned char camera[0xa8];
+    DWORD base;
+    LONG region;
+    if (!addresses[0] || !read_game(process, addresses[0], &base, sizeof(base)) || !base ||
+        !read_game(process, base, camera, sizeof(camera)) ||
+        !read_game(process, addresses[1], &region, sizeof(region))) return;
+    fprintf(trace, ",\"camera\":{\"pos\":[%.17g,%.17g,%.17g],\"angles\":[%.17g,%.17g,%.17g],"
+                   "\"zoom\":%.17g,\"projection\":[%ld,%ld,%ld,%ld,%ld,%ld],\"region\":%ld,"
+                   "\"counts\":[%ld,%ld,%ld,%ld]}",
+            car_double(camera, 0), car_double(camera, 8), car_double(camera, 16),
+            car_double(camera, 24), car_double(camera, 32), car_double(camera, 40),
+            car_double(camera, 48), car_word(camera, 0x80), car_word(camera, 0x84),
+            car_word(camera, 0x88), car_word(camera, 0x9c), car_word(camera, 0xa0), car_word(camera, 0xa4),
+            region, car_word(camera, 0x5c), car_word(camera, 0x60), car_word(camera, 0x68), car_word(camera, 0x6c));
+}
+
 static void sample_race(FILE *trace, HANDLE process, const DWORD *state, const DWORD *addresses)
 {
     unsigned char cars[8][0x368];
@@ -70,7 +88,9 @@ static void sample_race(FILE *trace, HANDLE process, const DWORD *state, const D
                 car_double(car, 0xf8), car_word(car, 0x27c), car_double(car, 0x288),
                 car_word(car, 0x364));
     }
-    fputs("]}\n", trace);
+    fputc(']', trace);
+    if (paused) sample_camera(trace, process, addresses + 5);
+    fputs("}\n", trace);
     fflush(trace);
 }
 
@@ -79,17 +99,17 @@ int main(int argc, char **argv)
     STARTUPINFOA startup;
     PROCESS_INFORMATION process;
     DWORD start, now, elapsed, limit, exit_code, count, reply;
-    DWORD addresses[8], race_addresses[5], values[8], previous[8];
+    DWORD addresses[8], race_addresses[7] = {0}, values[8], previous[8];
     int i, ready, last_ready = -1;
     char command[] = "IGN_WIN.EXE";
     FILE *trace, *race_trace = NULL;
-    if (argc != 10 && argc != 15) return 10;
+    if (argc != 10 && argc != 15 && argc != 17) return 10;
     limit = strtoul(argv[1], NULL, 10) * 1000;
     for (i = 0; i < 8; ++i) addresses[i] = strtoul(argv[i+2], NULL, 16);
     trace = fopen("states.txt", "w");
     if (!trace) return 11;
-    if (argc == 15) {
-        for (i = 0; i < 5; ++i) race_addresses[i] = strtoul(argv[i+10], NULL, 16);
+    if (argc > 10) {
+        for (i = 0; i < argc - 10; ++i) race_addresses[i] = strtoul(argv[i+10], NULL, 16);
         race_trace = fopen("race-samples.ndjson", "w");
         if (!race_trace) return 11;
     }

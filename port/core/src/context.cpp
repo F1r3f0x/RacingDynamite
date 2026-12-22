@@ -171,6 +171,17 @@ std::string EngineContext::to_trace_json(u64 tick, std::string_view site, u64 el
            << ",\"start_signal\":" << world.racers.front().start_signal << '}';
     }
     if (world.timing.active && world.timing.updates) {
+        const auto& c = lisa.camera;
+        os << ",\"camera\":{\"pos\":[";
+        write_f64(os, c.position[0]); os << ','; write_f64(os, c.position[1]); os << ','; write_f64(os, c.position[2]);
+        os << "],\"angles\":[";
+        write_f64(os, c.rotation[0]); os << ','; write_f64(os, c.rotation[1]); os << ','; write_f64(os, c.rotation[2]);
+        os << "],\"zoom\":";
+        write_f64(os, c.zoom);
+        os << ",\"projection\":[" << c.projection_scale_x << ',' << c.projection_scale_y << ',' << c.depth_bias
+           << ',' << c.screen_center_x << ',' << c.screen_center_y << ',' << c.projection_mode
+           << "],\"region\":" << lisa.visibility_region << ",\"counts\":[" << c.transformed_vertex_count
+           << ',' << c.visible_object_count << ',' << c.depth_command_count << ',' << c.secondary_command_count << "]}";
         const int views = world.settings.game_splitscreen && !world.timing.merged_view ? 2 : 1;
         os << ",\"view_hashes\":[";
         for (int i = 0; i < views; ++i) {

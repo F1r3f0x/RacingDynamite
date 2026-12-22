@@ -28,6 +28,7 @@ ORIGINAL = dict(g_nativeStage=0x493734, g_gameMainState=0x639394,
                 g_NumRacers=0x6192F0, g_nativeLastFrameTime=0x49373C)
 RACE_SAMPLES = dict(g_pGameRacerStates=0x5daffc, g_RaceTimer_P2=0x552e48,
                     g_raceTime=0x553090, g_CurrentTrackIndex=0x552fc4, g_racePaused=0x494990)
+GRID_CAMERA = dict(g_lisaCamera=0x63c5f0, g_lisaVisibilityRegion=0x63c5d8)
 STEPS = ('startup', 'menu', 'load', 'race', 'return')
 DISC_SHA256 = 'c807b05a06b8e0ec2b4efc72e07d98e31db62b79d60c51e186b968bb8d3fc179'
 
@@ -441,6 +442,8 @@ def main():
     original = Path(os.environ.get('IGNITION_ORIGINAL', ROOT/'Ignition/Ignition/IGN_WIN.EXE'))
     disc = IgnitionDisc(args.disc, target=original)
     observed = ORIGINAL | RACE_SAMPLES if args.drive_start or args.capture_grid else ORIGINAL
+    if args.capture_grid:
+        observed |= GRID_CAMERA
     image, addresses = original, observed
     tree = subprocess.check_output(['git', 'rev-parse', 'HEAD^{tree}'], cwd=ROOT, text=True).strip()
     if not args.original:

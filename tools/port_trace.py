@@ -120,6 +120,24 @@ static void write_f64_json(FILE *fp, double v) {
     }
 }
 
+static double chase_value(const unsigned char *record, int offset) {
+    double value;
+    memcpy(&value, record + offset, sizeof(value));
+    return value;
+}
+
+static void dump_chase(FILE *fp, HANDLE proc, int i) {
+    unsigned char chase[0xc8];
+    DWORD base;
+    if (!g_cam_ptr_va || !read_mem(proc, g_cam_ptr_va, &base, 4) || !base ||
+        !read_mem(proc, base + (DWORD)i * sizeof(chase), chase, sizeof(chase))) return;
+    fprintf(fp, ",\"chase\":{\"height\":%.17g,\"height_offset\":%.17g,\"pitch_base\":%.17g,"
+                "\"smoothing\":%.17g,\"roll_offset\":%.17g,\"yaw\":%.17g,\"x\":%.17g,\"z\":%.17g}",
+            chase_value(chase, 0x00), chase_value(chase, 0x38), chase_value(chase, 0x30),
+            chase_value(chase, 0x40), chase_value(chase, 0x48), chase_value(chase, 0x68),
+            chase_value(chase, 0x78), chase_value(chase, 0x88));
+}
+
 static void dump_tick(FILE *fp, HANDLE proc, DWORD tick, DWORD bp_idx, DWORD elapsed_ms, DWORD fpcw) {
     int i;
     DWORD ptr, nr = 0;
@@ -187,6 +205,7 @@ static void dump_tick(FILE *fp, HANDLE proc, DWORD tick, DWORD bp_idx, DWORD ela
                 }
                 if (read_mem(proc, base + 0x374, &laps, 4)) fprintf(fp, ",\"laps\":%d", laps);
                 if (read_mem(proc, base + 0x39C, &rank, 4)) fprintf(fp, ",\"rank\":%d", rank);
+                if (g_full_precision) dump_chase(fp, proc, i);
                 fputc('}', fp);
             }
             fputc(']', fp);

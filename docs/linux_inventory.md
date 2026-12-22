@@ -1412,6 +1412,16 @@ the effects of the independent pause times and scene rendering.
 [Windows grid metadata](../build/game-smoke/67a36bc198558c4c52f36a231e160b0df630a89b/2ac60827fb014ab6a5081f80ecb1c5ba/paused-grid.json)
 [SDL grid comparison](../build/live-session/paired-paused-grid/replay.log)
 
+The live camera check measured the same projection, visibility region,
+2,402 transformed vertices, 108 visible objects and 330 depth commands.
+The camera height differed by about 0.10 world units, and the pitch
+differed by 0.31 camera angle units. In a separate replay of 260 updates
+using the Windows timestamps, the chase positions and angles agreed
+within the precision of the native trace. The Windows chase entry and
+viewport both recorded x87 control word `0x037f`.
+[Independent camera comparison](../build/live-session/paused-grid-camera/replay.log)
+[Matched chase comparison](../build/live-session/opening-camera-baseline/comparison.json)
+
 ## Surface, sprite and resource paths
 
 Menu and loading frames pass through the first type-1 buffer before
