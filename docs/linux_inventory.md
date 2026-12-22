@@ -730,6 +730,19 @@ a 32-bit address. The comparison covers valid bucket indices. Windows
 writes below the array on an unbiased negative bucket while Linux
 retains its lower bound of zero.
 
+The scene adapter also compiles the two indexed triangle emitters, shadow
+emitter, two billboard emitters and four calls into the shared depth blend
+routine. The packet replay checks 14,400 polygons against Windows at the
+game's 53-bit precision. It checks culling, depth buckets, packet strides,
+texture offsets, shade and transparency selection, UVs, interpolated depths
+and untouched words. Tests cover both winding directions, material ranges,
+the perspective override in header 0x004D, and depths on either side of
+480 and 720. The shadow material bias is 76 buckets. The indexed and
+blended routines use 92, with a further 80 for the biased blend calls.
+The scene reader validates vertex indices and resolves Windows pointers
+as offsets or lookup identifiers. The comparison excludes overlapping
+packet and input storage and does not cover opaque textured batches.
+
 The three line handlers reuse the C clipping, interpolation and drawing
 loops. The replay compares all pixels in 384 Windows frames containing
 14,976 flat, shaded and lookup lines. Cases include reversed endpoints,

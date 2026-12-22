@@ -183,8 +183,13 @@ void procedural_packets() {
     CHECK(p[4].bucket == 587 && p[5].payload == 34);
     CHECK(p[6].line_attributes[0] == 61 && p[6].line_attributes[1] == 62 && p[6].payload == 35);
     CHECK(p[7].opcode == 15 && p[8].opcode == 16 && p[9].opcode == 19 && p[9].payload == 57);
+    CHECK(p[7].payload == 55 && p[8].payload == 56 && p[9].lookup == LisaLookup::active_shade);
+    CHECK(p[2].lookup == LisaLookup::active_shade && p[2].width == 1);
     CHECK(p[10].opcode == 20 && p[10].vertices[0].depth == 3100 && p[10].vertices[2].depth == 3300);
     CHECK(p[11].opcode == 18 && p[12].bucket == 520 && p[13].opcode == 21);
+    CHECK(p[11].lookup == LisaLookup::transparency && p[13].lookup == LisaLookup::transparency);
+    CHECK(p[11].uv == p[13].uv && p[11].uv[3] == 256 && p[13].uv[4] == 256);
+    CHECK(p[13].vertices[0].depth == 3100 && p[13].vertices[2].depth == 3300);
     CHECK(s.draw_commands.front() == 11); // last entry at depth 600
     s.spatial_objects[0].binding.option_a = 210;
     CHECK(s.render_scene(viewport));

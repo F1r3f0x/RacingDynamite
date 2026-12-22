@@ -4,7 +4,8 @@ import struct
 import subprocess
 
 from unicorn import UC_HOOK_CODE
-from replay_lisa import (ROOT, COMMANDS, LIST, CTX, FRAME, TABLE, SHADE, TEXTURE, UC_X86_REG_ESI,
+from unicorn.x86_const import UC_X86_REG_FPCW
+from replay_lisa import (ROOT, COMMANDS, LIST, CTX, FRAME, TABLE, SHADE, TRANSPARENT, TEXTURE, UC_X86_REG_ESI,
                          UC_X86_REG_ESP, machine, pefile, load_target, run, words)
 
 
@@ -51,6 +52,91 @@ def emitters():
     for row, line, want in zip(inputs, output.splitlines(), expected, strict=True):
         assert tuple(map(int, line.split())) == want, (row, line, want)
     print(f'Matched {len(inputs)} Windows point and line emission decisions, packets and depth buckets.')
+
+
+def scene():
+    vm = machine(pefile.PE(data=load_target(ROOT)[1]))
+    vm.reg_write(UC_X86_REG_FPCW, 0x27f)
+    vertices, polygon, obj, cursor, packet, buckets = (0x960000, 0x961000, 0x962000, 0x963000, 0x964000, 0x966000)
+    camera, mips = 0x970000, 0x971020
+    for address, value in ((0x50dd8c, vertices), (0x50dd28, obj), (0x63b5e8, buckets), (0x63b5f0, SHADE),
+                           (0x63c5f4, TABLE), (0x63c5b4, TRANSPARENT), (0x63c5f0, camera), (0x4cdc28, mips), (mips-20, TEXTURE)):
+        vm.mem_write(address, words(value))
+
+    def read(address):
+        return int.from_bytes(vm.mem_read(address, 4), 'little')
+
+    rng = random.Random(0x44b690)
+    inputs, expected = [], []
+    for op, entry in ((7, 0x44d0f0), (8, 0x44d230), (15, 0x44b770), (16, 0x44b980), (20, 0x44cf00),
+                      (18, 0x44caa0), (19, 0x44cac0), (22, 0x44cae0), (23, 0x44cb00)):
+        assert read(0x49c8e0 + 4*op) == entry
+        sprite = op in (7, 8)
+        blend = op in (18, 19, 22, 23)
+        sizes = set()
+        for material in (-1, 99, 100, 199, 200, 210, 299, 300, 302, 303):
+            for i in range(160):
+                projection = (164, 207, 425, 550)[i % 4]
+                mask = 0xffffffff if i & 1 else 0
+                clip = (16*256, 3*256, 288*256, 186*256)
+                xyz = [rng.randrange(-40000, 120000) for _ in range(9)]
+                xyz[2::3] = [rng.randrange(64000) for _ in range(3)]
+                if i < 24:
+                    z = (199, 200, 201, 405, 490, 491, 32000, 54000)[i//3]
+                    x = (clip[0]-512, clip[2], clip[2]+1)[i%3]
+                    xyz = [x, 1000, z, x, 4000, z, x+512, 1000, z]
+                elif i < 48:
+                    xyz[::3] = [rng.randrange(-2**31, 2**31) for _ in range(3)]
+                header = (rng.getrandbits(24) << 8) | op
+                perspective = (i // 2) % 2
+                if blend and 48 <= i < 144:
+                    depth = (38, 79, 479, 480, 481, 600, 719, 720, 721, 5999, 6000, 9000)[(i-48)//8]
+                    if i % 8 >= 4:
+                        header = 0x4d0000 | op
+                    xyz = [5000, 5000, 201, 5000, 12000, 202, 13000, 5000, depth*16-403]
+                    if mask:
+                        xyz[3:6], xyz[6:9] = xyz[6:9], xyz[3:6]
+                payload = [rng.getrandbits(32) for _ in range(7)]
+                inputs.append((header, material, *clip, projection, mask, SHADE, TABLE, TRANSPARENT, perspective, *xyz, *payload))
+                vm.mem_write(0x49ca2c, words(*clip))
+                vm.mem_write(0x49c9a8, words(mask))
+                vm.mem_write(camera+0x84, words(projection))
+                vm.mem_write(camera+0x58, words(perspective))
+                vm.mem_write(0x50dddc, words(polygon))
+                vm.mem_write(0x4cdc84, words(cursor))
+                vm.mem_write(cursor, words(packet, 0, 0))
+                vm.mem_write(packet, b'\xab'*72)
+                vm.mem_write(obj+30, struct.pack('<h', material))
+                vm.mem_write(vertices, words(*xyz))
+                vm.mem_write(polygon, words(header, 0, *([] if sprite else [1, 2]), *payload))
+                run(vm, entry)
+                assert read(0x50dddc) == polygon + (36 if sprite else 44 if blend else 20)
+                raw = list(struct.unpack('<18I', vm.mem_read(packet, 72)))
+                size, bucket = 0, -1
+                if read(0x4cdc84) != cursor:
+                    assert read(0x4cdc84) == cursor + 8
+                    size = read(cursor+8) - packet
+                    bucket = vm.mem_read(buckets, 24000).find(words(cursor)) // 4
+                    assert 0 <= bucket < 6000
+                    vm.mem_write(buckets+4*bucket, words(0))
+                    if sprite:
+                        raw[1] -= packet
+                        raw[2] -= packet
+                        raw[11] = (raw[11]-TEXTURE) & 0xffffffff
+                    elif blend:
+                        if size == 40:
+                            raw[7] -= polygon
+                            raw[8] = (raw[8]-TEXTURE) & 0xffffffff
+                        else:
+                            raw[1] = (raw[1]-TEXTURE) & 0xffffffff
+                sizes.add(size)
+                expected.append((size, bucket, *raw))
+        assert sizes == ({0, 40, 72} if blend else {0, {7: 68, 8: 68, 15: 48, 16: 56, 20: 36}[op]})
+    output = subprocess.check_output([ROOT / 'port/build-san/rd_raster_tests', '--scene'], text=True,
+                                     input=''.join(' '.join(map(str, row))+'\n' for row in inputs))
+    for row, line, want in zip(inputs, output.splitlines(), expected, strict=True):
+        assert tuple(map(int, line.split())) == want, (row, line, want)
+    print(f'Matched {len(inputs)} Windows triangle and billboard emissions including untouched words.')
 
 
 def cases():
@@ -160,6 +246,7 @@ def points():
 
 def main():
     emitters()
+    scene()
     points()
     lines()
     vm = machine(pefile.PE(data=load_target(ROOT)[1]))

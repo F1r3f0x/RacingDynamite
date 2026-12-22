@@ -210,6 +210,26 @@ void raster_bounds() {
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--scene") {
+        u32 header, payload[7];
+        i32 xyz[9];
+        i16 material;
+        RdSceneView view{};
+        while (std::cin >> header >> material >> view.left >> view.top >> view.right >> view.bottom >>
+               view.projection_y >> view.orientation >> view.active_shade >> view.shade >>
+               view.transparency >> view.perspective) {
+            for (auto& word : xyz) CHECK(std::cin >> word);
+            for (auto& word : payload) CHECK(std::cin >> word);
+            u32 packet[18];
+            std::ranges::fill(packet, 0xababababu);
+            i32 bucket = -1;
+            int bytes = rd_emit_scene(&view, header, material, xyz, payload, packet, &bucket);
+            std::cout << bytes << ' ' << bucket;
+            for (auto word : packet) std::cout << ' ' << word;
+            std::cout << '\n';
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--emit") {
         u32 header, xyz[6], payload[3], shade;
         i16 material;

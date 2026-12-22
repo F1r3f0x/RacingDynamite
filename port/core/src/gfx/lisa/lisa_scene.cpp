@@ -1,4 +1,3 @@
-#include "lisa_numeric.hpp"
 #include <rd/core/gfx/lisa/lisa_packets.h>
 #include <rd/core/gfx/lisa/lisa_grid.hpp>
 
@@ -53,9 +52,7 @@ bool LisaSystem::triangle_visible(const LisaRasterCommand& t, int shift) const {
 
 bool LisaSystem::emit_primitive(LisaRasterCommand t, u32 header, i16 material, BinaryReader& reader) {
     const u8 opcode = u8(header);
-    t.opcode = header & 0xffff;
     auto& [a, b, c] = t.vertices;
-    i32 bias = material >= 100 ? 92 : 0;
     i32 depth = 0;
     switch (opcode) {
     case 1:
@@ -76,55 +73,67 @@ bool LisaSystem::emit_primitive(LisaRasterCommand t, u32 header, i16 material, B
         if (opcode == 13) t.lookup = LisaLookup::active_shade;
         t.shading_word = opcode == 1 ? packet[5] : packet[8];
         t.line_attributes = {packet[8], packet[9]};
-        // The C emitter already applied the material bias and upper limit.
-        t.bucket = std::max(0, depth);
-        raster_packet_storage.push_back(t);
-        return true;
-    }
-    case 7:
-    case 8: {
-        for (int i = 0; i < 4; ++i)
-            if (!reader.read_i32_le(t.uv[i])) return false;
-        i32 width, height;
-        if (!reader.read_u32_le(t.page_offset) || !reader.read_i32_le(width) || !reader.read_i32_le(height))
-            return false;
-        if (a.depth <= 200) return true;
-        if (texture_page(t).empty()) return false;
-        t.opcode = 7;
-        auto half = [](i32 a, i32 b) { return i32(u32(i32(u32(a) + b) / 2) - a); };
-        t.half_u = half(t.uv[0], t.uv[2]);
-        t.half_v = half(t.uv[1], t.uv[3]);
-        if (opcode == 7) {
-            t.lookup = LisaLookup::active_shade;
-            t.width = lisa::trunc_word(width * (4.0 / a.depth));
-            t.height = lisa::trunc_word(height * (4.0 / a.depth));
-        } else {
-            a.x &= ~255;
-            a.y &= ~255;
-            t.lookup = LisaLookup::shade;
-            t.width = lisa::trunc_word(f64(0.003952569328248501f) * camera.projection_scale_y * width);
-            t.height = lisa::trunc_word(0.004820206304829848 * camera.projection_scale_y * height);
-        }
-        depth = lisa::trunc_word(a.depth * 2.8) >> 4;
         break;
     }
+    case 7:
+    case 8:
     case 15:
     case 16:
-    case 20: {
-        if (!reader.read_u32_le(t.payload)) return false;
-        const i32 sum = i32(u32(a.depth) + b.depth + c.depth);
-        if (sum <= 600 || !triangle_visible(t, 0)) return true;
-        if (opcode == 20) {
-            t.opcode = 19;
-            t.lookup = LisaLookup::active_shade;
-            if (material >= 100) bias = 76;
+    case 18:
+    case 19:
+    case 20:
+    case 22:
+    case 23: {
+        const RdSceneView view{raster_clip_left_fixed, raster_clip_top_bound, raster_clip_right_bound,
+                               raster_clip_bottom_bound, camera.projection_scale_y, mirrored_ ? ~0u : 0u,
+                               u32(LisaLookup::active_shade), u32(LisaLookup::shade),
+                               u32(LisaLookup::transparency), camera.render_pass_options[8]};
+        const i32 xyz[] = {a.x, a.y, a.depth, b.x, b.y, b.depth, c.x, c.y, c.depth};
+        u32 payload[7]{}, packet[18]{};
+        const bool billboard = opcode == 7 || opcode == 8;
+        const bool blend = opcode == 18 || opcode == 19 || opcode == 22 || opcode == 23;
+        for (int i = 0; i < (billboard || blend ? 7 : 1); ++i)
+            if (!reader.read_u32_le(payload[i])) return false;
+        if (!rd_emit_scene(&view, header, material, xyz, payload, packet, &depth)) return true;
+        t.opcode = packet[0];
+        if (billboard) {
+            a.x = i32(packet[3]);
+            a.y = i32(packet[4]);
+            t.half_u = i32(packet[5]);
+            t.half_v = i32(packet[6]);
+            std::copy_n(packet + 7, 4, t.uv.begin());
+            t.page_offset = packet[11];
+            if (texture_page(t).empty()) return false;
+            t.lookup = LisaLookup(packet[12]);
+            t.width = i32(packet[13]);
+            t.height = i32(packet[16]);
+        } else if (blend) {
+            if (t.opcode == 21) {
+                for (int i = 0; i < 3; ++i) t.vertices[i].depth = i32(packet[4 + i*3]);
+                std::copy_n(packet + 11, 6, t.uv.begin());
+                t.page_offset = packet[1];
+                t.lookup = LisaLookup(packet[17]);
+            } else {
+                std::copy_n(payload, 6, t.uv.begin());
+                t.page_offset = packet[8];
+                t.lookup = LisaLookup(packet[9]);
+            }
+            if (texture_page(t).empty()) return false;
+        } else if (opcode == 20) {
+            t.payload = packet[7];
+            t.lookup = LisaLookup(packet[8]);
+        } else if (opcode == 16) {
+            t.vertex_shades = {packet[4], packet[8], packet[12]};
+            t.payload = packet[13];
+        } else {
+            t.payload = packet[10];
+            t.shading_word = packet[11];
         }
-        depth = sum >> 4;
         break;
     }
     default: return false;
     }
-    t.bucket = std::clamp(depth - bias, 0, 5999);
+    t.bucket = std::max(0, depth);
     raster_packet_storage.push_back(t);
     return true;
 }
@@ -135,43 +144,33 @@ bool LisaSystem::emit_textured_triangle(LisaRasterCommand t, u32 header, i16 mat
     if (sum <= 600 || !triangle_visible(t, 4)) return true;
     const i32 depth = sum >> 4;
     const u8 opcode = u8(header);
-    const bool composite = opcode != 17 && opcode != 21;
     const bool eligible = material < 100 || material == 200 || (material >= 300 && material <= 302);
     const bool adaptive_extended = opcode == 21 && adaptive;
-    const bool perspective = (camera.render_pass_options[8] || adaptive_extended) && eligible &&
-                             depth <= 720 && !(composite && (header >> 16) == 0x4d);
-    if (composite) {
-        t.lookup = (opcode == 18 || opcode == 22) ? LisaLookup::transparency : LisaLookup::active_shade;
-        t.opcode = perspective ? 21 : 18;
-    } else {
-        if (t.sheet >= textures.sheets.size()) return false;
-        const auto& sheet = textures.sheets[t.sheet];
-        t.opcode = perspective ? 20 : 17;
-        if (textures.mip_batches()) t.mip = select_mip(t, adaptive);
-        if (adaptive && sheet.expanded() && !t.mip) {
-            const i32 column = t.uv[0] >> 14, row = t.uv[1] >> 14;
-            if (column < 0 || column >= 4 || row < 0 || row >= 4) return false;
-            t.expanded_slot = column * 4;
-            t.page_offset = (t.page_offset + (u32(row) << 14)) << 2;
-            if (perspective) {
-                for (auto& uv : t.uv)
-                    uv = (uv & 0x3fff) << 2;
-            } else
-                t.opcode = 22;
-        }
+    const bool perspective = (camera.render_pass_options[8] || adaptive_extended) && eligible && depth <= 720;
+    if (t.sheet >= textures.sheets.size()) return false;
+    const auto& sheet = textures.sheets[t.sheet];
+    t.opcode = perspective ? 20 : 17;
+    if (textures.mip_batches()) t.mip = select_mip(t, adaptive);
+    if (adaptive && sheet.expanded() && !t.mip) {
+        const i32 column = t.uv[0] >> 14, row = t.uv[1] >> 14;
+        if (column < 0 || column >= 4 || row < 0 || row >= 4) return false;
+        t.expanded_slot = column * 4;
+        t.page_offset = (t.page_offset + (u32(row) << 14)) << 2;
+        if (perspective) {
+            for (auto& uv : t.uv)
+                uv = (uv & 0x3fff) << 2;
+        } else
+            t.opcode = 22;
     }
     if (texture_page(t).empty()) return false;
     if (perspective && depth > 480) {
-        // Opaque packets spill the factor to binary32. Lookup packets keep
-        // the product of the binary32 step and integer interval in binary64.
         const i32 mean = sum / 3;
-        f64 factor = f64(720 - depth) * 0.004166666883975267f;
-        if (!composite) factor = f32(factor);
+        const f64 factor = f32(f64(720 - depth) * 0.004166666883975267f);
         for (auto& v : t.vertices)
             v.depth = mean + i32((v.depth - mean) * factor);
     }
     i32 bias = opcode >= 21 ? 80 : 0;
-    if (material >= 100) bias += !composite && material == 210 ? 84 : 92;
+    if (material >= 100) bias += material == 210 ? 84 : 92;
     t.bucket = std::clamp(depth - bias, 0, 5999);
     raster_packet_storage.push_back(t);
     return true;
@@ -239,7 +238,7 @@ bool LisaSystem::render_visible_submeshes() {
             if (opcode != 17) extended_run = opcode == 21 && adaptive;
             if (extended_run) header = 21;
             const auto material = i16(obj->binding.option_a);
-            if (opcode < 17 || opcode == 20) {
+            if (opcode != 17 && opcode != 21) {
                 if (!emit_primitive(packet, header, material, reader)) return fail();
             } else {
                 for (auto& coord : packet.uv)

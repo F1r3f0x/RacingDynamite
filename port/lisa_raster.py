@@ -4,7 +4,15 @@ import sys
 
 EMITTERS = {1: 'Lisa_EmitPointPacket', 2: 'Lisa_EmitShadedPointPacket',
             11: 'Lisa_EmitLinePacket', 12: 'Lisa_EmitZeroTailLinePacket', 13: 'Lisa_EmitPayloadLinePacket'}
-FUNCTIONS = (*EMITTERS.values(), 'Lisa_DrawRasterTransformedQuad', 'Lisa_DrawRasterPoint', 'Lisa_DrawRasterLookupPoint',
+SCENE = {7: ('Lisa_EmitShadedBillboard', 'LisaSceneBillboardPacket'),
+         8: ('Lisa_EmitLookupBillboard', 'LisaSceneBillboardPacket'),
+         15: ('Lisa_EmitIndexedTriangle48', 'LisaIndexedTrianglePacket'),
+         16: ('Lisa_EmitIndexedTriangle56', 'LisaZeroedTrianglePacket'),
+         20: ('Lisa_EmitShadowTriangle', 'LisaShadowTrianglePacket')}
+BLEND = {18: 'Lisa_EmitTransparentDepthBlendTriangle', 19: 'Lisa_EmitShadedDepthBlendTriangle',
+         22: 'Lisa_EmitBiasedTransparentDepthBlendTriangle', 23: 'Lisa_EmitBiasedShadedDepthBlendTriangle'}
+FUNCTIONS = ('Lisa_EmitDepthBlendTriangle', *BLEND.values(), *EMITTERS.values(), *[name for name, _ in SCENE.values()],
+             'Lisa_DrawRasterTransformedQuad', 'Lisa_DrawRasterPoint', 'Lisa_DrawRasterLookupPoint',
              'Lisa_DrawRasterFlatLine', 'Lisa_DrawRasterShadedLine', 'Lisa_DrawRasterLookupLine')
 
 
@@ -173,9 +181,148 @@ int rd_emit_primitive(uint32_t header, int16_t material, const uint32_t xyz[6],
     return result + '    }\n    return 0;\n}\n'
 
 
+def scene_coordinates(body):
+    for axis, i in zip('xyz', range(3)):
+        body = body.replace(f'vertex->{axis}', f'xyz[{i}]')
+        for vertex in ('first', 'second', 'third'):
+            body = body.replace(f'{vertex}->{axis}', f'{vertex}[{i}]')
+    for side, field in zip(('LeftFixed', 'TopBound', 'RightBound', 'BottomBound'),
+                           ('left', 'top', 'right', 'bottom')):
+        body = body.replace('g_lisaRasterClip' + side, 'view->' + field)
+    body = body.replace('g_lisaSceneOrientationMask', 'view->orientation')
+    return body
+
+
+def depth_blend(source):
+    start = source.index('typedef struct LisaBatchTrianglePacket')
+    types = source[start:source.index('enum {', start)]
+    for field in ('const int32_t *uv', 'uint8_t *texture', 'void *lookup'):
+        types = types.replace(field, 'uint32_t ' + field.split('*')[1])
+    constant = next(line for line in source.splitlines() if line.startswith('const float g_lisaSceneDepthBlendStep ='))
+    start = source.index('void Lisa_EmitDepthBlendTriangle(void *lookup')
+    text = source[start:source.index('    buckets =', start)]
+    body = text[text.index('    first_x = first->x;'):]
+    skip = ('cursor =', 'object =', 'packet =', 'material =', 'camera =', 'mips =', 'texture_base =',
+            'next_cursor =', 'packet_end =', '*(volatile uint32_t *)', 'expanded_packet =', 'direct_packet =')
+    body = '\n'.join(line.rstrip() for line in body.splitlines() if not line.strip().startswith(skip))
+    body = scene_coordinates(body).replace('goto consume_polygon;', 'return 0;')
+    body = body.replace('camera->render_pass_options[8]', 'view->perspective')
+    body = body.replace('polygon->opcode', 'header').replace('polygon->uv', 'payload_words')
+    body = body.replace('polygon->texture_offset', 'payload_words[6]')
+    body = body.replace('(uint32_t)(uintptr_t)polygon + 16u', '16u')
+    body = body.replace('(const int32_t *)(uintptr_t)uv0', 'uv0')
+    body = body.replace('(uint8_t *)(uintptr_t)', '').replace('(int64_t)', '(long long)')
+    assert 'uintptr_t' not in body
+    declarations = text[text.index('    volatile uint32_t first_x'):text.index('    polygon =')]
+    declarations = declarations.replace(', object, next_cursor, packet_end', '').replace(', previous', '')
+    declarations = declarations.replace(', material,', ',').replace('texture_base,', 'texture_base = 0,')
+    return types + 'static ' + constant + """
+static int blend(const RdSceneView *view, uint32_t header, int16_t material, const int32_t xyz[9],
+                 const uint32_t payload_words[7], uint32_t output[18], int32_t *bucket,
+                 uint32_t lookup, int32_t bias)
+{
+    const int32_t *first = xyz, *second = xyz + 3, *third = xyz + 6;
+    LisaExpandedTrianglePacket expanded_storage, *expanded_packet = &expanded_storage;
+    LisaLookupTrianglePacket direct_storage, *direct_packet = &direct_storage;
+    _Static_assert(sizeof(expanded_storage) == 72 && sizeof(direct_storage) == 40, "blend stride");
+""" + declarations + body + """
+    *bucket = (int32_t)depth;
+    if (expanded) {
+        memcpy(output, expanded_packet, sizeof(expanded_storage));
+        return sizeof(expanded_storage);
+    }
+    memcpy(output, direct_packet, sizeof(direct_storage));
+    return sizeof(direct_storage);
+}
+"""
+
+
+def scene(source):
+    # Replace Windows pointer slots by 32-bit offsets or table identifiers.
+    result = '#include <string.h>\n'
+    for kind in dict.fromkeys(kind for _, kind in SCENE.values()):
+        start = source.index('typedef struct ' + kind + ' {')
+        end = source.index('} ' + kind + ';', start)
+        decl = source[start:source.index(';', end)+1]
+        decl = decl.replace('int32_t *rectangle, *extent;', 'uint32_t rectangle, extent;')
+        for field in ('uint8_t *texture', 'void *lookup', 'void *shade'):
+            decl = decl.replace(field, 'uint32_t ' + field.split('*')[1])
+        result += decl + '\n'
+    result += depth_blend(source)
+    result += 'static ' + next(line for line in source.splitlines()
+                               if line.startswith('const volatile double g_lisaBillboardDepthScale ='))
+    result += """
+int rd_emit_scene(const RdSceneView *view, uint32_t header, int16_t material,
+                  const int32_t xyz[9], const uint32_t payload_words[7],
+                  uint32_t output[18], int32_t *bucket)
+{
+    switch (header & 255u) {
+"""
+    for op, name in BLEND.items():
+        line = next(line for line in source.splitlines() if line.startswith('void ' + name + '(void) {'))
+        args = line.split('Lisa_EmitDepthBlendTriangle(')[1].split(')')[0]
+        args = args.replace('g_pLisaTransparencyLUT', 'view->transparency').replace('g_lisaActiveShadeTable', 'view->active_shade')
+        result += f'    case {op}: return blend(view, header, material, xyz, payload_words, output, bucket, {args});\n'
+    for op, (name, kind) in SCENE.items():
+        start = source.index(f'void {name}(void)')
+        text = source[start:source.index('consume_polygon:', start)]
+        sprite = op in (7, 8)
+        depth = 'depth_value' if sprite else 'depth'
+        size = {7: 68, 8: 68, 15: 48, 16: 56, 20: 36}[op]
+        result += f"""    case {op}: {{
+        {kind} storage, *packet = &storage;
+        _Static_assert(sizeof(storage) == {size}, "Lisa packet stride");
+        memcpy(packet, output, sizeof(storage));
+"""
+        if sprite:
+            result += ''.join('    ' + line + '\n' for line in text.splitlines()
+                              if 'static const volatile' in line or line.startswith('    double '))
+            result += """        uint32_t depth_z, u0, u1, v0, v1, sum, sign, half, x, y;
+        uint32_t width_input, height_input, width_value, height_value;
+        uint32_t depth_value, texture_offset, texture = 0, shade;
+"""
+            begin = text.index('    depth_z =')
+        else:
+            result += """        const int32_t *first = xyz, *second = xyz + 3, *third = xyz + 6;
+        uint32_t depth, winding, mask, payload;
+        int32_t first_x, second_x, third_x, first_y, second_y, third_y;
+        int32_t minimum, maximum, bound;
+"""
+            result += '        uint32_t cross0, cross1, delta_x, delta_y, shade;\n' if op == 20 else '        uint32_t opcode;\n'
+            begin = text.index('    first_x =')
+            if op == 20:
+                text = text[:text.index('    third_index = polygon[3];', begin)] + text[text.index('    second_x = second->x;', begin):]
+        # Publication uses the Linux bucket vector after the native depth clamp.
+        body = text[begin:text.index('    buckets =', begin)]
+        skip = ('cursor =', 'packet =', 'polygon =', 'object =', 'material =', 'camera =',
+                'mips =', 'texture =', 'next_cursor =', 'cursor[2]', '*(volatile uint32_t *)',
+                '(uint32_t)(uintptr_t)packet +', 'projection_y =')
+        body = '\n'.join('    ' + line.rstrip() for line in body.splitlines()
+                         if line.strip() and not line.strip().startswith(skip))
+        body = body.replace('goto consume_polygon;', 'return 0;')
+        body = scene_coordinates(body)
+        body = body.replace('polygon[0]', 'header')
+        for i in range(7):
+            body = body.replace(f'polygon[{i + (2 if sprite else 4)}]', f'payload_words[{i}]')
+        body = body.replace('(uint32_t)(uintptr_t)g_lisaActiveShadeTable', 'view->active_shade')
+        body = body.replace('(uint32_t)(uintptr_t)g_pLisaShadeTable', 'view->shade')
+        body = body.replace('projection_y', 'view->projection_y').replace('(int64_t)', '(long long)')
+        for offset in (20, 52):
+            body = body.replace(f'(int32_t *)((uint8_t *)packet + {offset}u)', f'{offset}u')
+        body = body.replace('(void *)(uintptr_t)shade', 'shade').replace('(uint8_t *)(uintptr_t)texture', 'texture')
+        assert 'uintptr_t' not in body and 'polygon[' not in body, (name, [l for l in body.splitlines() if 'uintptr_t' in l or 'polygon[' in l])
+        result += body + f"""
+        *bucket = (int32_t){depth};
+        memcpy(output, packet, sizeof(storage));
+        return sizeof(storage);
+    }}
+"""
+    return result + '    }\n    return 0;\n}\n'
+
+
 if __name__ == '__main__':
     path = Path(sys.argv[1])
     source = path.read_text()
     header = (path.parents[1] / 'include/lisa3d.h').read_text()
     Path(sys.argv[2]).write_text('#include <rd/core/gfx/lisa/lisa_packets.h>\n' +
-                                 quad(source, header) + points(source, header) + lines(source, header) + emitters(source))
+                                 quad(source, header) + points(source, header) + lines(source, header) + emitters(source) + scene(source))

@@ -4,6 +4,15 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+typedef struct {
+    int32_t left, top, right, bottom, projection_y;
+    uint32_t orientation, active_shade, shade, transparency;
+    int32_t perspective;
+} RdSceneView;
+// Rectangle and extent are packet-relative offsets, texture is sheet-relative.
+int rd_emit_scene(const RdSceneView *view, uint32_t header, int16_t material,
+                  const int32_t xyz[9], const uint32_t payload[7],
+                  uint32_t output[18], int32_t *bucket);
 // Input vertices are in polygon order. Return the emitted byte count or
 // zero when culled. The caller owns the draw list and texture bindings.
 int rd_emit_primitive(uint32_t header, int16_t material, const uint32_t xyz[6],
