@@ -23,8 +23,13 @@ def generate(source):
     if copies != 7:
         raise ValueError('Unexpected chase double copies')
     body = body.replace('.value', '').replace('road->', '')
-    # Keep the original double expression. The game's startup control
-    # word selects a 53-bit significand, including the distance update.
+    # During a race the original retains the extended x87 result through
+    # the distance-to-integer conversion. A double rounding can cross it.
+    body = body.replace('double old_distance = (double)cfg->distance;',
+                        'long double old_distance = cfg->distance;')
+    body = body.replace('cfg->distance = (int32_t)(((lookahead *',
+                        'cfg->distance = (int32_t)((((long double)lookahead *')
+    assert '(long double)lookahead' in body
     return '''#include "chase_camera.h"
 #include <math.h>
 ''' + constants.replace('const volatile double', 'static const double') + '''

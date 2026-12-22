@@ -641,9 +641,10 @@ The [chase adapter](../port/chase_camera.py) compiles the update from
 selects a valid racer and road link. The adapter replaces the packed
 record accesses and paired word copies with native fields. It preserves
 the forward and rear targets, smoothing, terrain adjustment, spin and
-wreck branches and distance calculation. The game runs with a 53-bit
-significand. With zero lookahead a distance of 500 becomes 490. Extended
-precision gives 489 and was the source of a Linux discrepancy.
+wreck branches and distance calculation. The native distance update keeps
+the extended intermediate until truncation, matching the live Windows
+chase routine at control word `0x037f`. With zero lookahead a distance of
+500 becomes 489. Rounding that intermediate to binary64 made it 490.
 
 [Camera replay](../port/tests/replay_camera.py) checks 726 individual cases
 and 1,500 consecutive camera updates from Canada, with one solo view and
@@ -651,8 +652,11 @@ two split views. After a shared checkpoint the Windows and Linux cameras
 each keep their own state. The replay checks distance, shake and 17
 floating-point values per update. Linux supplies the racer and road
 inputs, so the comparison verifies the camera calculation independently
-of physics and initial grid setup. It excludes invalid road references,
-aliasing of Windows records and alternate floating-point control modes.
+of physics and initial grid setup at the observed precision. It excludes
+invalid road references, aliasing of Windows records and alternate
+floating-point control modes. The corrected distance calculation also
+passes the 260-frame synchronized launch comparison.
+[Chase replay after the correction](../build/live-session/opening-camera-corrected/comparison.json)
 
 ### Starting grid arrows
 

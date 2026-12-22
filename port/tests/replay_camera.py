@@ -23,7 +23,7 @@ def live(binary, oracle, split):
     for _ in range(1+split):
         vm = oracle.engine(None)
         oracle.observe(vm, True, **CASES[0][1])
-        vm.uc.reg_write(UC_X86_REG_FPCW, 0x27f)
+        vm.uc.reg_write(UC_X86_REG_FPCW, 0x037f)
         height, distance, shake, *state = map(float, next(rows).split())
         vm.write(CONFIGS+0x50, words(int(height), int(distance)))
         vm.write(0x4949e0, words(int(shake)))
@@ -70,10 +70,9 @@ def main(binary):
     oracle = ChaseCameraOracle()
     vm = oracle.engine(None)
     expected, commands = [], []
-    # The emulator resets to extended precision between isolated calls.
-    # Restore the game startup precision at the actual function entry.
+    # The live game enters this routine with extended x87 precision.
     def configure(cpu, address, size, user):
-        cpu.reg_write(UC_X86_REG_FPCW, 0x27f)
+        cpu.reg_write(UC_X86_REG_FPCW, 0x037f)
         cpu.mem_write(RACERS+0x358, words(water, rolling))
 
     vm.uc.hook_add(UC_HOOK_CODE, configure, begin=ENTRY, end=ENTRY)
