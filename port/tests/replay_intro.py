@@ -82,6 +82,8 @@ def main(folder):
     assert n == 522 and frames[n]['tick'] == 2218
     assert 'intro' not in rows[-1] and rows[-1]['menu']['page'] == 23
     assert any(pcm) and not any(pcm[:49*16*44100//1000*4])
+    early, silent = playback(folder, 'early', '--ticks', '96', '--hold', '28', '12', '15')
+    assert early[12]['intro']['pixels'] == 0 and not any(silent)
     short, interrupted = playback(folder, 'skip', '--ticks', '350',
                                   '--hold', '28', '150', '154', '--hold', '28', '300', '302',
                                   '--hold', '28', '325', '327')

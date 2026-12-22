@@ -127,16 +127,30 @@ i32 find_nearest_color_banded(const ColorState& state, const i32* target_rgb3,
     const i32 green = target_rgb3[1];
     const i32 blue = target_rgb3[2];
     const i32 sum = static_cast<i32>(static_cast<u32>(red) + static_cast<u32>(green) + static_cast<u32>(blue));
-    const i32 chroma = (sum != 0) ? static_cast<i32>(255u * static_cast<u32>(red)) / sum : 85;
-    const i32 lower = (chroma < 20) ? 0 : (chroma - 20);
-    const i32 upper = static_cast<i32>(static_cast<u32>(chroma) + 20u);
     i32 band = ((sum >> 1) + (sum >> 2)) >> 6;
     if (band > 3) band = 3;
     if (band < 0) band = 0;
 
     i32 best = kInitialDistance;
     i32 nearest = 0;
-    const i32* entry = state.palette_bands_flat.data() + static_cast<std::size_t>(band) * ColorState::kBandStride;
+    const auto base = static_cast<std::size_t>(band) * ColorState::kBandStride;
+    const i32* entry = state.palette_bands_flat.data() + base;
+    // The C search reads one band and the red chromaticity array. Restore
+    // both under the same lock as the table builders. Never let a full or
+    // uninitialized row walk into an unrelated allocation.
+    if (state.squares_initialized && byte_rgb(target_rgb3)) {
+        const auto* stop = std::find_if(entry, entry + ColorState::kBandStride,
+                                        [](i32 index) { return index < 0 || index >= kPaletteEntries; });
+        if (stop != entry + ColorState::kBandStride && *stop < 0) {
+            std::lock_guard lock(palette_mutex);
+            std::copy(entry, stop + 1, g_paletteBands[band]);
+            std::copy(state.chromaticity_red.begin(), state.chromaticity_red.end(), g_paletteChromaticityRed);
+            return Color_FindNearestColorBanded(target_rgb3, palette_rgb768, 0);
+        }
+    }
+    const i32 chroma = (sum != 0) ? static_cast<i32>(255u * static_cast<u32>(red)) / sum : 85;
+    const i32 lower = (chroma < 20) ? 0 : (chroma - 20);
+    const i32 upper = static_cast<i32>(static_cast<u32>(chroma) + 20u);
     const auto* end = state.palette_bands_flat.data() + state.palette_bands_flat.size();
     for (; entry < end && *entry >= 0; ++entry) {
         const i32 index = *entry;

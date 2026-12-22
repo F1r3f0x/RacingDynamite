@@ -386,16 +386,30 @@ def credits(source):
     wave = wave.replace('timer *', '(long double)timer *')
     idle = timer_block('double t = g_menuTimer598.value +', '\n                }')
     start = source.index('        if (!Menu_LtOrUnord(g_menuTimer850.value, c[1])', source.index('int32_t Menu_Tick(void)'))
-    fade = source[start:source.index(' else if (g_menuStartupTables.resources.flag_47dc48', start)]
+    audio = source.index(' else if (g_menuStartupTables.resources.flag_47dc48', start)
+    fade = source[start:audio]
+    # The audio branch follows the second blend decision, even on a tick
+    # that also blends white into the first movie palette.
+    start_audio = source[audio:source.index('\n        }', audio)]
+    sounds = re.findall(r'Menu_PlaySound\(0, (.*?), (.*?), (.*?)\);', start_audio)
+    assert len(sounds) == 2 and sounds[0] == sounds[1]
+    start_audio = start_audio[:start_audio.index('{')].replace('g_menuStartupTables.resources.flag_47dc48', 'pending')
+    start_audio += '''{
+            out.start = 1;
+            out.sample = %s;
+            out.volume = %s;
+            out.rate = %s;
+        }''' % sounds[0]
     for token, replacement in [('g_menuTimer850.value', '(long double)elapsed'),
                                ('g_menuPaletteBufferPrimary', 'RD_FADE_WHITE'),
                                ('g_menuCdpStream.palette', 'RD_FADE_MOVIE'),
                                ('g_menuActivePalette', 'RD_FADE_MENU'),
                                ('g_menuPaletteData', 'RD_FADE_BLACK')]:
         fade = fade.replace(token, replacement)
-    fade = re.sub(r'Color_BlendPalette\((.*?), g_menuPaletteBufferSecondary,\s+(.*)\);\s*Gfx_SetPaletteNative\(g_menuPaletteBufferSecondary\);',
-                  r'return (RdMenuFade){\1, \2};', fade)
-    assert fade.count('return (RdMenuFade)') == 4
+    fade = re.sub(r'Color_BlendPalette\((.*?), (.*?), g_menuPaletteBufferSecondary,\s+(.*)\);\s*Gfx_SetPaletteNative\(g_menuPaletteBufferSecondary\);',
+                  r'out = (RdMenuFade){.from=\1, .to=\2, .factor=\3};', fade)
+    assert fade.count('out = (RdMenuFade)') == 4
+    fade += start_audio
     yield '''
 const char *rd_menu_message(int language, int index) {
     return resources.messages[language][index];
@@ -421,12 +435,13 @@ int rd_menu_step(double *intro, double *frame, double *idle, double step, int pa
     }
     return flags;
 }
-RdMenuFade rd_menu_fade(double elapsed) {
+RdMenuFade rd_menu_fade(double elapsed, int pending) {
+    RdMenuFade out = {0};
     const double *c = g_menuTickCoefficients;
     if (elapsed != 0) {
 ''' + fade + '''
     }
-    return (RdMenuFade){0};
+    return out;
 }
 double rd_menu_opening_step(double timer, double delta) {
     const double *c = g_menuTickCoefficients;

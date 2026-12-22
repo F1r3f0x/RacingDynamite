@@ -118,7 +118,7 @@ stay out of the C++ system include path.
 | [race_torque_builder.c](../decomp/src/race_torque_builder.c) | [vehicles.cpp](../port/core/src/race/vehicles.cpp) | [vehicles](../port/tests/replay_vehicles.py) compares 72,600 integer torque samples over 11 starting grids at each of two x87 precisions. This covers the shipped curves used by those grids. |
 | [scalar_math.c](../decomp/src/scalar_math.c) | [scalar_math.cpp](../port/core/src/math/scalar_math.cpp) | [math](../port/tests/replay_math.py) compares all five routines for 259 finite inputs. The native wrapper retains a guard against nonpositive ranges. The game uses the C routines in race setup, driving, collisions, HUD and ghost capture. |
 | [vector_math.c](../decomp/src/vector_math.c) | [vec3.cpp](../port/core/src/math/vec3.cpp) | The same comparison covers all 12 vector routines, including zero length and the return pointer from addition. These are library and lightmap paths. Live rendering coverage remains open. |
-| [color.c](../decomp/src/color.c) | [color.cpp](../port/core/src/gfx/color.cpp) | [color](../port/tests/replay_color.py) compares 145,524 output bytes using the menu palette, including all 65,536 entries of a blend table. [intro](../port/tests/replay_intro.py) exercises the native movie fades. |
+| [color.c](../decomp/src/color.c) | [color.cpp](../port/core/src/gfx/color.cpp) | [color](../port/tests/replay_color.py) compares 605,648 output bytes using the menu palette and its reverse, including all 65,536 entries of a blend table. [intro](../port/tests/replay_intro.py) exercises the native movie fades. |
 | [random.c](../decomp/src/random.c) | [random.cpp](../port/core/src/foundation/random.cpp) | [Foundation tests](../port/tests/test_phase4_formats.cpp) interleave two callers for 4,096 draws. The C function owns the 14-bit mask and scaling. Linux supplies the 15-bit CRT generator and exposes the range diagnostic to the caller. |
 
 The color adapters initialize the shared square table once. They serialize
@@ -572,7 +572,7 @@ below separate from whole-function credit.
 | Phase | Player behavior | State | Portable code | Evidence and remaining check |
 |---|---|---|---|---|
 | 7 | Flags stay black until confirmation | Partial | menu/draw.cpp | pages checks a 160-tick wait and compares playback after immediate and delayed confirmation |
-| 7 | Movie decoding and menu scene playback | Partial | menu/intro.cpp, menu/backdrop.cpp | cdp, intro, backdrop, menu_clock. Compare the composed fade and audio timing |
+| 7 | Movie decoding and menu scene playback | Partial | menu/intro.cpp, menu/backdrop.cpp | cdp, intro, backdrop, menu_clock, intro_palettes. Compare device output timing and loading screens |
 | 7 | Enter, C, Enter changes either default name to PLC and Escape cancels | Verified | menu/controls.cpp | menu compares both names to the original input routine |
 | 7 | Key editor and device selection | Partial | menu/controls.cpp | menu compares reserved keys and cross-player conflicts. Verify labels and physical calibration |
 | 7 | Course locks and car availability | Partial | menu/settings.cpp, menu/controls.cpp | widgets, pages, models, race_start, awards, split_awards. All seven titles remain visible. Locked rows use font 4 and navigation skips them. Injected finishes cover tier changes and settings reload. sdl_courses checks the last accessible single race after six native launches |
@@ -1329,3 +1329,33 @@ Linux reads unaligned little-endian words explicitly, bounds pixel writes and
 closes truncated streams. Windows pointer aliasing, changes to the dispatch
 table at runtime and out-of-bounds memory effects are outside this comparison.
 The intro fades, sound timing and moving menu background are separate checks.
+
+## Color tables and intro fades
+
+The [color replay](../port/tests/replay_color.py) exercises the original
+[color routines](../decomp/src/color.c) through the Linux API. It compares
+all 599 written squares, four brightness bands and both chromaticity arrays
+after each of two classifications. For each palette entry it compares the
+mean, paired mean, interpolation at eight factors and two nearest-color
+queries. A second Linux context changes the shared tables between classification
+and lookup. The adapter restores the selected row and red chromaticity
+under the same lock used by the table builders.
+
+The comparison covers the entire transparency table, the 128 blend table,
+16 by 19 exact and banded shading tables, every step and blend factor from
+−1 through 257 and five positive scanline divisors. Scope is initialized
+tables, ordinary byte colors and separate buffers. Linux bounds invalid
+channels and returns zero for a zero divisor. Banded search and shading
+remain partial because a completely full band can continue into adjacent
+storage on Windows. Linux uses a bounded fallback for such rows.
+
+The [intro palette replay](../port/tests/replay_intro_palettes.py) compares
+6,121 complete engine palettes at 16, 17, 33, 100 and 300 ms per tick.
+It runs Windows Menu_Tick with decoder calls recorded, supplies the six
+retail palette blocks by frame index and executes Windows Color_BlendPalette
+for all 525 blends. The startup flag triggers two slot 3 requests after the
+tick's decoding and palette changes. This can clear an already decoded
+frame on a slow tick. The replay checks the startup tick and Windows request
+parameters. It does not measure sound reaching the speakers or SDL display
+latency. The [intro test](../port/tests/replay_intro.py) separately checks
+that skipping before startup leaves Linux audio silent.

@@ -125,14 +125,17 @@ def main():
     for movie, accumulator, idle, dt, page in cases():
         vm.uc.reg_write(UC_X86_REG_FPCW, 0x37f)
         obs = oracle.observe(vm, True, page_slot={14: 8, 23: 0, 24: 21}[page],
-                             t850=movie, t560=accumulator, t598=idle, dt=dt)
+                             t850=movie, t560=accumulator, t598=idle, dt=dt, intro_flag=1)
         clocks = [struct.unpack('<d', vm.uc.mem_read(addr, 8))[0] for addr in (0x4be850, 0x4be560, 0x4be598)]
         palettes = {0x550100: 1, 0x550200: 2, 0x550500: 3, 0x550000: 4}
         fades = [(palettes[a], palettes[b], factor) for name, *args in obs['accesses']
                  if name == 'blend' for a, b, dest, factor in [args]]
         assert len(fades) <= 1
+        sounds = [args for name, *args in obs['accesses'] if name == 'play_snd']
+        assert not sounds or (len(sounds) == 2 and sounds[0] == sounds[1] and sounds[0][0] == 0)
+        audio = [1, *sounds[0][1:]] if sounds else [0] * 4
         expected.append([*clocks, sum(e[0] == 'cdp_dec' for e in obs['accesses']),
-                         obs['final']['flags'][1], *(fades or [(0, 0, 0)])[0]])
+                         obs['final']['flags'][1], *(fades or [(0, 0, 0)])[0], *audio])
         rows.append(f'{movie} {accumulator} {idle} {dt} {page}')
     binary = sys.argv[1] if len(sys.argv) > 1 else ROOT / 'port/build-san/rd_camera_tests'
     return_path(oracle, vm, binary)

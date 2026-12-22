@@ -24,23 +24,35 @@ def main():
                                      input=palette+target)
     cursor = 0
 
-    def compare(addr, length, *args):
+    def compare(addr, length, *args, output=TABLE):
         nonlocal cursor
         cpu.mem_write(STACK, struct.pack('<I' + 'i'*len(args), STOP, *args))
         cpu.reg_write(UC_X86_REG_ESP, STACK)
         cpu.emu_start(addr, STOP, count=600_000_000)
         assert cpu.reg_read(UC_X86_REG_EIP) == STOP, hex(addr)
-        expected = (cpu.mem_read(TABLE, length) if length != 4 else
+        expected = (cpu.mem_read(output, length) if length != 4 else
                     struct.pack('<I', cpu.reg_read(UC_X86_REG_EAX)))
         for i, (win, linux) in enumerate(zip(expected, actual[cursor:cursor+length], strict=True)):
             assert win == linux, (hex(addr), args, i, win, linux)
         cursor += length
 
+    compare(0x402260, 599 * 4, output=0x63acd0 - 299 * 4)
+    for colors in (PALETTE, TARGET):
+        compare(0x4024e0, 6144, colors, output=0x4bcd60)
+        for i in range(256):
+            a, b = colors + i * 3, colors + (255 - i) * 3
+            compare(0x402690, 4, a)
+            compare(0x402810, 12, a, b, TABLE)
+            for alpha in (-1, 0, 1, 127, 128, 255, 256, 301):
+                compare(0x402850, 12, a, b, TABLE, alpha)
+            cpu.mem_write(TABLE, struct.pack('<3i', i, i * 37 & 255, i * 163 & 255))
+            compare(0x4028a0, 4, TABLE, colors, 0)
+            compare(0x4026c0, 4, TABLE, colors, 0)
     compare(0x402940, 65536, TABLE)
     compare(0x402450, 65536, PALETTE, TABLE, 128)
     for entry in (0x402320, 0x4023b0):
         compare(entry, 16*19, PALETTE, 16, TARGET, 19, TABLE, PALETTE, 0)
-    for factor in (-1, 0, 1, 12, 127, 128, 255, 256, 301):
+    for factor in range(-1, 258):
         compare(0x446480, 768, PALETTE, TARGET, TABLE, factor)
         compare(0x4464f0, 768, PALETTE, TARGET, TABLE, factor)
     for divisor in (256, 8192, 32768, 65536, 65537):

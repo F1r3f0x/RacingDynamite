@@ -1614,8 +1614,11 @@ as in `Menu_Tick`. Only steps strictly between 28.8 and 1,278 contribute
 to decoding. At 17, 33, 100 and 300 ms the fade starts after frame 521.
 The test checks the frame counter at every update for all five intervals.
 The transition uses the menu clock
-and palette blends. Intro audio timing and fades still need a full Windows
-trace comparison. Truncated frame data now stops decoding with an error.
+and palette blends. The [palette replay](../port/tests/replay_intro_palettes.py)
+checks all 768 palette bytes on every update at those five intervals and
+compares the intro voice startup tick. Physical output latency and the
+loading-screen flips still need comparison. Truncated frame data stops
+decoding with an error.
 
 #### Indexed menu pages
 

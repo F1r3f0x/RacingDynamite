@@ -618,6 +618,32 @@ int dump_color() {
         std::fread(target.data(), 1, 768, stdin) != 768) return 1;
     auto send = [](const auto& a) { std::fwrite(a.data(), 1, sizeof(a), stdout); };
     std::array<u8, 65536> table{};
+    init_table_of_squares(state);
+    std::fwrite(state.table_of_squares_storage.data() + 1, sizeof(i32), 599, stdout);
+    ColorState other{};
+    for (const auto* colors : {palette.data(), target.data()}) {
+        classify_palette_bands(state, colors);
+        std::fwrite(state.palette_bands_flat.data(), sizeof(i32), 1024, stdout);
+        send(state.chromaticity_green);
+        send(state.chromaticity_red);
+        // A second context overwrites the shared tables before each search batch.
+        classify_palette_bands(other, colors == palette.data() ? target.data() : palette.data());
+        for (int i = 0; i < 256; ++i) {
+            const auto* a = colors + i * 3;
+            const auto* b = colors + (255 - i) * 3;
+            send(std::array<i32, 1>{average_rgb(a)});
+            std::array<i32, 3> result{};
+            average_rgb_pair(a, b, result.data());
+            send(result);
+            for (int alpha : {-1, 0, 1, 127, 128, 255, 256, 301}) {
+                interpolate_rgb(a, b, result.data(), alpha);
+                send(result);
+            }
+            result = {i, (i * 37) & 255, (i * 163) & 255};
+            send(std::array<i32, 2>{find_nearest_color(state, result.data(), colors),
+                                    find_nearest_color_banded(state, result.data(), colors)});
+        }
+    }
     generate_transparency_table(table.data());
     send(table);
     build_blend_table(state, palette.data(), table.data(), 128);
@@ -627,7 +653,7 @@ int dump_color() {
     send(shade);
     build_shading_table_banded(state, palette.data(), 16, target.data(), 19, shade.data(), palette.data());
     send(shade);
-    for (int factor : {-1, 0, 1, 12, 127, 128, 255, 256, 301}) {
+    for (int factor = -1; factor <= 257; ++factor) {
         step_palette(palette.data(), target.data(), buffer.data(), factor);
         send(buffer);
         blend_palette(palette.data(), target.data(), buffer.data(), factor);

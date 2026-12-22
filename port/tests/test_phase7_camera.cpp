@@ -21,6 +21,11 @@
 
 using namespace rd;
 namespace {
+struct TestOutput : hal::IAudioOutput {
+    u32 sample_rate() const noexcept override { return 22050; }
+    void submit_pcm_s16(std::span<const i16>) override {}
+};
+
 void check(bool ok, std::source_location location = std::source_location::current()) {
     if (!ok) throw std::runtime_error("camera check failed at line " + std::to_string(location.line()));
 }
@@ -974,8 +979,9 @@ int main(int argc, char** argv) {
             }
             std::cout << std::setprecision(17) << intro << ' ' << frame << ' ' << idle << ' '
                       << decodes << ' ' << redraw;
-            const auto fade = rd_menu_fade(intro);
-            std::cout << ' ' << fade.from << ' ' << fade.to << ' ' << fade.factor << '\n';
+            const auto fade = rd_menu_fade(intro, 1);
+            std::cout << ' ' << fade.from << ' ' << fade.to << ' ' << fade.factor
+                      << ' ' << fade.start << ' ' << fade.sample << ' ' << fade.volume << ' ' << fade.rate << '\n';
         }
         return 0;
     }
@@ -1031,7 +1037,8 @@ int main(int argc, char** argv) {
         check(rd_menu_bounds(23, 0, m.idle_time, 500).bottom == 191);
         return 0;
     }
-    if (argc == 3 && std::string_view(argv[1]) == "--intro-step") {
+    if (argc == 3 && (std::string_view(argv[1]) == "--intro-step" ||
+                      std::string_view(argv[1]) == "--intro-palettes")) {
         headless::FixedStepClock clock(std::stoi(argv[2]));
         headless::HeadlessInputSource source;
         headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
@@ -1039,6 +1046,9 @@ int main(int argc, char** argv) {
         ctx.services.clock = &clock;
         ctx.services.vfs = &files;
         ctx.services.input = &source;
+        const bool palettes = std::string_view(argv[1]) == "--intro-palettes";
+        TestOutput output;
+        if (palettes) ctx.services.audio = &output;
         Engine game(ctx);
         check(game.init());
         ctx.intro.requested = true;
@@ -1046,9 +1056,25 @@ int main(int argc, char** argv) {
         check(game.tick() && ctx.intro.elapsed > 0);
         source.push_key({28, false});
         while (ctx.intro.elapsed) {
+            const bool was_started = ctx.intro.started;
             clock.advance();
             check(game.tick());
-            std::cout << ctx.intro.frame << '\n';
+            if (palettes) {
+                if (!was_started && ctx.intro.started)
+                    check(std::ranges::all_of(ctx.primary_surface.pixels, [](u8 pixel) { return pixel == 0; }));
+                if (ctx.intro.started) {
+                    check(ctx.intro.voices[0] != ctx.intro.voices[1]);
+                    for (auto handle : ctx.intro.voices) {
+                        const auto* voice = ctx.mixer.resolve(handle);
+                        check(voice && voice->sample == ctx.menu_samples.get(0, 0, 3));
+                        check(voice->volume == 65000 && voice->frequency == 22050);
+                    }
+                }
+                std::cout.write(reinterpret_cast<const char*>(ctx.primary_surface.palette.data()), 768);
+                std::cout.put(char(ctx.intro.started));
+            } else {
+                std::cout << ctx.intro.frame << '\n';
+            }
         }
         return 0;
     }
@@ -1343,10 +1369,7 @@ int main(int argc, char** argv) {
         return 0;
     }
     if (argc == 3 && std::string_view(argv[1]) == "--weather-live") {
-        struct Output : hal::IAudioOutput {
-            u32 sample_rate() const noexcept override { return 22050; }
-            void submit_pcm_s16(std::span<const i16>) override {}
-        } output;
+        TestOutput output;
         headless::FixedStepClock clock(16);
         headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
         EngineContext ctx;
