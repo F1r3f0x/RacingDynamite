@@ -62,7 +62,7 @@ bool LisaSystem::transform_vertices() {
             base[i] = i32(u32(dot(translation, i, relative)) - origin[i]);
         Matrix m = translation;
         if (obj.parameter != std::array<u16, 3>{})
-            rd_object_matrix(obj.parameter.data(), sine.data(), camera_matrix.data(), m.data());
+            rd_object_matrix(obj.parameter.data(), sine.data(), camera_matrix.data(), panorama, m.data());
         else
             for (int i : {1, 4, 7})
                 m[i] = i32(0u - m[i]);

@@ -152,6 +152,33 @@ void transform_cases() {
     CHECK(!s.transform_vertices() && s.vertices.empty() && s.visible_submeshes.empty());
 }
 
+void panorama_coefficient_precision() {
+    LisaSystem s;
+    s.init_engine_memory();
+    CHECK(s.init_spatial_grid(32768, 32768, 1));
+    auto& c = s.camera;
+    c.position = {19968.47603795479, -1151.578177133407, 30466.624644466814};
+    c.rotation = {525.3107964169018, 1286.914109974452, 0};
+    c.projection_scale_x = c.projection_scale_y = 550;
+    c.depth_bias = 10;
+    c.screen_center_x = 200;
+    c.screen_center_y = 300;
+
+    std::array<u8, 20> mesh{};
+    BinaryWriter writer(mesh);
+    for (i32 value : {1, 0, -19, -12, 8})
+        CHECK(writer.write_i32_le(value));
+    LisaObjectDescriptor wheel;
+    wheel.position = {19983, -1606, 30454};
+    wheel.parameter = {0, 3213, 0};
+    CHECK(s.create_dynamic_object(wheel, {.mesh = mesh}));
+    s.visible_objects = {wheel.object};
+    CHECK(s.transform_vertices() && s.vertices.size() == 1);
+    const auto& v = s.vertices.front();
+    // The original x87 coefficient is just below 85653 on this Caribbean wheel.
+    CHECK(v.x == 54016 && v.y == 181628 && v.depth == 1445);
+}
+
 void procedural_packets() {
     LisaSystem s;
     CHECK(s.init_spatial_grid(512, 512, 1));
@@ -990,6 +1017,7 @@ int main(int argc, char** argv) {
     lifecycle();
     camera_and_culling();
     transform_cases();
+    panorama_coefficient_precision();
     procedural_packets();
     mixed_sheet_batches();
     billboard_and_shadow_pixels();

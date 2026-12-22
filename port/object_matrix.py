@@ -35,12 +35,24 @@ def generate(source):
     declarations = declarations.replace('float cy, cr, cp, sy, sr, sp, t0, t1;',
                                         'double cy, cr, cp, sy, sr, sp, t1; float t0;')
     steps = steps.replace('sr * sp + t1 * cp', 'sr * sp + (float)t1 * cp')
-    # On x87 the products accumulate before integer conversion. Preserve the
-    # binary32 rotation stores but promote the final dot products to double.
+    # Keep the binary32 rotation stores and use x87 precision until conversion.
+    # Summing in binary64 can round a coefficient just below an integer up to it.
     declarations = declarations.replace('    int32_t m00, m01, m02, m10, m11, m12, m20, m21, m22;', '')
+    # Preserve the accumulation order in the two Windows projection routines.
+    for before, after in (
+        ('r22 * cm[2] + r12 * cm[1] + r02 * cm[0]', 'r22 * cm[2] + r02 * cm[0] + r12 * cm[1]'),
+        ('r21 * cm[5] + r11 * cm[4] + r01 * cm[3]', 'r21 * cm[5] + r01 * cm[3] + r11 * cm[4]'),
+        ('r22 * cm[5] + r12 * cm[4] + r02 * cm[3]', 'r22 * cm[5] + r02 * cm[3] + r12 * cm[4]'),
+        ('r22 * cm[8] + r12 * cm[7] + r02 * cm[6]', 'r02 * cm[6] + r22 * cm[8] + r12 * cm[7]'),
+    ):
+        steps = steps.replace(before, after)
+    steps = steps.replace(
+        'r21 * cm[8] + r11 * cm[7] + r01 * cm[6]',
+        'panorama ? r01 * cm[6] + r21 * cm[8] + r11 * cm[7]\n'
+        '                               : r01 * cm[6] + r11 * cm[7] + r21 * cm[8]')
     for i in range(9):
         steps = steps.replace(f'm{i//3}{i%3} = (int32_t)(', f'output[{i}] = truncate_word(')
-        steps = steps.replace(f'* cm[{i}]', f'* (double)camera[{i}]')
+        steps = steps.replace(f'* cm[{i}]', f'* (long double)camera[{i}]')
     visibility = source.split('void Lisa_BuildVisibilityMatrix(', 1)[1]
     visibility = visibility[visibility.index('    double radians'):visibility.index('\n}')]
     for i in range(3):
@@ -56,7 +68,7 @@ void rd_camera_matrix(const double rotation[3], double zoom, int32_t scale_x, in
     double sx_scale, sy_scale, sx_sy, sx_cy, cz_f;
 ''' + setup + projection + '''}
 
-static int32_t truncate_word(double value) {
+static int32_t truncate_word(long double value) {
     if (value >= -2147483648.0 && value < 2147483648.0) return (int32_t)value;
     return (-2147483647 - 1);
 }
@@ -65,7 +77,7 @@ void rd_visibility_matrix(const double rotation[3], int32_t matrix[9]) {
 ''' + visibility + '''
 }
 void rd_object_matrix(uint16_t angles[3], const float *g_lisaSineBacking,
-                      const float camera[9], int32_t output[9]) {
+                      const float camera[9], int panorama, int32_t output[9]) {
     const float *g_lisaCosineBacking = g_lisaSineBacking + 900;
 ''' + declarations + steps + '}\n' + camera_code(source)
 
