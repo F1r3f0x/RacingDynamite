@@ -2,6 +2,8 @@
 #include <rd/core/formats/menu_3d_formats.hpp>
 #include <rd/core/gfx/lisa/lisa_grid.hpp>
 
+struct RdMenuIO;
+
 namespace rd::gfx {
 class MenuBackdrop {
   public:
@@ -10,7 +12,7 @@ class MenuBackdrop {
     MenuBackdrop(const MenuBackdrop&) = delete;
     MenuBackdrop& operator=(const MenuBackdrop&) = delete;
     bool load(hal::IFileSystem& files);
-    bool advance(double delta, std::span<const u8> lookup);
+    bool advance(double delta, std::span<const u8> lookup, RdMenuIO* audio = nullptr);
     std::span<const u8> pixels() const { return pixels_; }
 
   private:

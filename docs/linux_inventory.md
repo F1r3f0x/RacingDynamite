@@ -396,6 +396,26 @@ loading, palette presentation and audio. The car pages have a separate replay.
 The model replay checks the full logo and banner over five moving
 frames. The backdrop replay checks the main menu shading bounds.
 
+### Menu layer lifetime
+
+The [menu renderer](../port/core/src/menu/draw.cpp) keeps the indexed panel
+layer between calls. The [widget adapter](../port/menu_widgets.py) extracts
+the page key redraw condition from Menu_ProcessPageKey. Key actions,
+editing, conflict expiry, cheat codes, credit changes and credit dismissal
+can request another draw. A new page or a released scene invalidates the
+layer. The script, preview sprites, car geometry, shade rectangle and lobby
+roster still update independently. Menu_DrawPageBackground polls the mixer
+on a redraw. Menu_RenderScriptPlayerFrame polls it when advancing the script.
+
+The [cache replay](../port/tests/replay_page_cache.py) compares 458 complete
+indexed frames across both players' name and key editors. The Windows
+control poll supplies the editor mode, draft and redraw request. Menu_Tick
+advances each duplicate-key warning through expiry. Windows redraws 117
+layers and retains 341. The replay compares mixer call counts after the
+initial language transition, including the preview poll and flip. Both
+renderers use the same backdrop and profile image. It does not compare
+device latency, asynchronous lobby changes or the PCM waveform.
+
 The [preview adapter](../port/menu_preview.py) extracts the C car draw order,
 zoom, rotation and centers from Menu_DrawPageFrame. The model replay checks
 the resulting passes and compares animated banner and exposed track pixels
@@ -2164,7 +2184,7 @@ each code, the resulting car map, the course count derived from the difficulty
 limit, and the requested sample and volume. All 128 flag combinations
 are compared for the two car limits, car list, difficulty and both redraw
 requests. This verifies Menu_UpdateCheatCodes through its output requests.
-Linux redraws each frame. The replay also compares 127 camera poses
+Linux forwards both requests to the renderer. The replay also compares 127 camera poses
 with orbit and wave enabled. The vehicle replay accepts `--tall` to compare
 the modified body vertices against Windows. Check the combined effects in
 live split-screen races and after returning to the menu. No consumer for
@@ -2698,7 +2718,7 @@ The [audio test](../port/tests/test_phase6_audio.cpp) checks that the
 track selector can queue Right during the fade and the next control poll
 consumes it after this release. Menu_Tick and both page routines remain
 partial. The tests supply device services and do not establish equivalence
-for arbitrary input sequences, page caching or network events.
+for arbitrary input sequences or network events.
 
 ## Color tables and intro fades
 

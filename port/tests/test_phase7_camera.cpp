@@ -1186,6 +1186,40 @@ int main(int argc, char** argv) {
         }
         return 0;
     }
+    if (argc == 2 && std::string_view(argv[1]) == "--page-cache") {
+        struct Output : TestOutput {
+            u32 fills = 0;
+            void fill_audio(Engine&) override { ++fills; }
+        } output;
+        headless::FixedStepClock clock(16);
+        headless::HeadlessInputSource keys;
+        headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
+        EngineContext ctx;
+        ctx.services.clock = &clock;
+        ctx.services.vfs = &files;
+        ctx.services.input = &keys;
+        ctx.services.audio = &output;
+        Engine game(ctx);
+        check(game.init());
+        int scan;
+        while (std::cin >> scan) {
+            for (bool down : {true, false}) {
+                if (scan) keys.push_key({u8(scan), down});
+                output.fills = 0;
+                check(game.tick());
+                const auto& menu = ctx.menu;
+                const auto& graphics = ctx.menu_graphics;
+                gfx::MenuBackdropTrace::word(menu.active_page);
+                gfx::MenuBackdropTrace::word(menu.selected_item);
+                gfx::MenuBackdropTrace::word(output.fills);
+                gfx::MenuBackdropTrace::bytes(menu.export_settings());
+                gfx::MenuBackdropTrace::bytes(graphics.backdrop->pixels());
+                gfx::MenuBackdropTrace::bytes(ctx.primary_surface.pixels);
+                clock.advance();
+            }
+        }
+        return 0;
+    }
     const bool fade_pages = argc == 2 && std::string_view(argv[1]) == "--fade-pages";
     if (fade_pages || (argc == 2 && std::string_view(argv[1]) == "--menu-frames")) {
         headless::FixedStepClock clock(16);
@@ -1235,6 +1269,8 @@ int main(int argc, char** argv) {
             }
             menu.editing_name = variant == 1;
             menu.motion = {};
+            // Independent snapshots bypass the key that requests this draw.
+            menu.motion.redraw = page != 14;
             menu.motion.conflict = variant == 2;
             menu.motion.track = variant >= 100 ? variant - 100 : 0;
             menu.preview_slot = menu.motion.track >= 200 ? selected : 0;
@@ -1373,8 +1409,8 @@ int main(int argc, char** argv) {
         Engine game(ctx);
         check(game.init());
         auto& m = ctx.menu;
-        check(rd_menu_idle(0, 1100, 24) == 0 && rd_menu_idle(0, 1100, 14) == 0);
-        check(rd_menu_idle(3779.5, 1.25, 23) == 1080.25);
+        check(rd_menu_idle(0, 1100, 24, &m.motion.redraw) == 0 && rd_menu_idle(0, 1100, 14, &m.motion.redraw) == 0);
+        check(rd_menu_idle(3779.5, 1.25, 23, &m.motion.redraw) == 1080.25);
         source.push_key({28, true});
         check(game.tick() && m.active_page == 23);
         source.push_key({28, false});

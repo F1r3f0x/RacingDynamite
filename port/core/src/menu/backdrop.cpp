@@ -1,3 +1,4 @@
+#include <rd/core/audio/menu_audio.h>
 #include <rd/core/gfx/menu_script.h>
 #include <algorithm>
 #include <rd/core/gfx/menu_widgets.h>
@@ -120,9 +121,10 @@ bool MenuBackdrop::decode(Frame frame) {
                            u32(frame.points.size() / 4), this, submit);
 }
 
-bool MenuBackdrop::advance(double delta, std::span<const u8> lookup) {
+bool MenuBackdrop::advance(double delta, std::span<const u8> lookup, RdMenuIO* audio) {
     if (sequences_.empty()) return false;
     if (!rd_menu_advance_script(&phase_, delta)) return true;
+    if (audio) rd_menu_update_audio(audio);
     const auto& s = sequences_[sequence_];
     const auto frame = rd_script_next(s.start_frame, s.frame_count, i32(sequences_.size()),
                                       &sequence_, &offset_);

@@ -50,7 +50,7 @@ typedef struct { int from, to, factor, start, sample, volume, rate; } RdMenuFade
 RdMenuFade rd_menu_fade(double elapsed, int pending);
 enum { RD_MENU_DECODE = 1, RD_MENU_REDRAW = 2, RD_MENU_RELEASE_CONTROLS = 4 };
 int rd_menu_step(double *intro, double *frame, double *idle, double step, int page);
-double rd_menu_idle(double timer, double delta, int page);
+double rd_menu_idle(double timer, double delta, int page, int32_t *dirty);
 double rd_menu_opening_step(double timer, double delta);
 double rd_menu_opening_progress(double timer);
 int rd_menu_credits(RdCredits *out, double timer, int language);
@@ -59,7 +59,8 @@ RdMenuBounds rd_menu_bounds(int page, int lang, double timer, int32_t now, doubl
 void rd_menu_actions(uint8_t keys[256], int page, int editing, const uint8_t bindings[8]);
 /* -1 conflict, 0 reserved, 1 assigned */
 int rd_menu_bind(uint8_t own[8], const uint8_t other[8], int value, uint8_t scan);
-int rd_menu_wake(double *timer, double *intro);
+void rd_menu_key_redraw(int32_t *dirty, int action, int editor);
+int rd_menu_wake(double *timer, double *intro, int32_t *dirty);
 
 typedef struct MenuWidgetVisual {
     const void *picture;

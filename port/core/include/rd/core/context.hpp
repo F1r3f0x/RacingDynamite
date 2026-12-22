@@ -779,7 +779,8 @@ struct MenuModels {
 struct MenuGraphics {
     std::unique_ptr<gfx::MenuBackdrop> backdrop;
     std::unique_ptr<MenuModels> models;
-    bool ready = false, lobby_layer = false;
+    bool ready = false;
+    int panel_page = -1;
     hal::Palette256 palette{};
     std::vector<u8> cars, tracks, lookup, shade, panel_tiles, panel_layer;
     std::vector<u8> system_picture, podium_pixels;

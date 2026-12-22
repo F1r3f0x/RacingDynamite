@@ -529,11 +529,21 @@ def credits(source):
     predicate = predicate.replace('g_menuTimer850.value <=', '*intro <=')
     predicate = predicate.replace('Menu_ReadKeyTimer(&g_menuTimer850.value)', '*intro')
     predicate = predicate.replace('g_menuPageKeyTimers.preview_time', 'limits[1]')
-    yield '''int rd_menu_wake(double *timer, double *intro) {
+    start = source.index('    magnitude = action < 0 ?', source.index('int32_t Menu_ProcessPageKey('))
+    redraw = source[start:source.index('    current = KEY_CURRENT();', start)]
+    redraw = redraw.replace('g_menuPageRuntime.saved_editor_mode', 'editor').replace('g_menuPageRedrawRequired', '*dirty')
+    yield '''void rd_menu_key_redraw(int32_t *dirty, int action, int editor) {
+    int magnitude;
+''' + redraw + '''
+}
+int rd_menu_wake(double *timer, double *intro, int32_t *dirty) {
     static const double limits[] = {''' + thresholds + '''};
     int active = *timer >= limits[0];
     *timer = 0;
-    if (active) return 1;
+    if (active) {
+        *dirty = 1;
+        return 1;
+    }
     if (intro && ''' + predicate + ''') {
         *intro = g_menuTickCoefficients[2];
         return 1;
@@ -635,10 +645,12 @@ double rd_menu_opening_progress(double timer) {
 #undef Menu_LtOrUnord
 #undef Menu_LeOrUnord
 
-double rd_menu_idle(double timer, double delta, int page) {
+double rd_menu_idle(double timer, double delta, int page, int32_t *dirty) {
     double intro = 0, frame = 0;
-    for (int i = 0; i <= (int)delta; ++i)
-        rd_menu_step(&intro, &frame, &timer, i == (int)delta ? delta - i : 1.0, page);
+    for (int i = 0; i <= (int)delta; ++i) {
+        int flags = rd_menu_step(&intro, &frame, &timer, i == (int)delta ? delta - i : 1.0, page);
+        if (flags & RD_MENU_REDRAW) *dirty = 1;
+    }
     return timer;
 }
 

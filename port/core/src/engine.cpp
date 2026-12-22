@@ -565,7 +565,7 @@ bool Engine::tick() {
         menu.advance_preview(frame_delta);
         menu.opening_timer = rd_menu_opening_step(menu.opening_timer, frame_delta);
         if (!ctx_.intro.elapsed)
-            menu.idle_time = rd_menu_idle(menu.idle_time, frame_delta, menu.active_page);
+            menu.idle_time = rd_menu_idle(menu.idle_time, frame_delta, menu.active_page, &menu.motion.redraw);
         if (ctx_.intro.elapsed > 0) {
             if (!update_intro(frame_delta, control_delta)) return false;
         } else if (!menu.pending_callback) {

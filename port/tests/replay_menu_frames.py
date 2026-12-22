@@ -11,7 +11,7 @@ FRAME, LAYER, BG, SHADE = 0x9c0000, 0x9d0000, 0x9e0000, 0x9f0000
 ART = DATA / 'BALTAZAR/DATA'
 
 
-def reference(cars=None, script=None):
+def reference(cars=None, script=None, audio=None):
     cpu, write, live = sprite_machine(styles(), mini=True)
     cpu.reg_write(UC_X86_REG_FPCW, 0x37f)
     cpu.reg_write(UC_X86_REG_FPTAG, 0xffff)
@@ -80,9 +80,14 @@ def reference(cars=None, script=None):
             cpu.mem_write(BG, script())
 
         cpu.hook_add(UC_HOOK_CODE, advance, begin=0x40c740, end=0x40c740)
+    if audio is not None:
+        from unicorn import UC_HOOK_CODE
+        for pc in (0x403e70, 0x40c740):
+            cpu.hook_add(UC_HOOK_CODE, lambda cpu, address, *_: audio.append(address), begin=pc, end=pc)
     previous = None
 
-    def render(lang, page, selected, variant, timer, now, profile, background, *, intro=0., delta=0.):
+    def render(lang, page, selected, variant, timer, now, profile, background, *, intro=0., delta=0.,
+               redraw=None, draft=b'ABZ'):
         addr = [ROOTS[lang] - (24-i)*24 for i in range(25)]
         addr[24] = ROOTS[0]
         write(0x4be768, *(addr[i] for i in slots))
@@ -94,10 +99,10 @@ def reference(cars=None, script=None):
         edit = variant if variant in (1, 3) else 0
         cpu.mem_write(STATE+0x36c, struct.pack('<H', edit))
         write(MODE, edit)
-        cpu.mem_write(STATE, b'ABZ\0' if edit == 1 else bytes(4))
-        write(STATE+0x174, 3 if edit == 1 else 0)
+        cpu.mem_write(STATE, draft + b'\0' if edit == 1 else bytes(4))
+        write(STATE+0x174, len(draft) if edit == 1 else 0)
         nonlocal previous
-        write(0x4be58c, int(page != 14 or previous != 14))
+        write(0x4be58c, int(page != 14 or previous != 14) if redraw is None else redraw)
         previous = page
         write(STATE+0x104, selected, 320, 200)
         write(STATE+0x130, FONTS, 1, 0)
@@ -124,7 +129,7 @@ def reference(cars=None, script=None):
         if page in (16, 17):
             cars.prepare(addr, struct.unpack_from("<i", profile, 64 + 4*(17-page))[0], variant)
         cpu.mem_write(0x4be850, struct.pack('<d', intro))
-        if script:
+        if script or audio is not None:
             cpu.mem_write(0x4beb40, struct.pack('<d', delta))
         cpu.mem_write(BG, background)
         run(cpu, 0x409fb0)

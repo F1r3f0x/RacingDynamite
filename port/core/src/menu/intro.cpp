@@ -39,6 +39,7 @@ bool Engine::update_intro(double delta, double control_delta) {
     for (int i = 0; i <= int(delta); ++i) {
         const double step = i == int(delta) ? delta - i : 1.;
         const int flags = rd_menu_step(&t, &v.accumulator, &ctx_.menu.idle_time, step, ctx_.menu.active_page);
+        if (flags & RD_MENU_REDRAW) ctx_.menu.motion.redraw = 1;
         if (flags & RD_MENU_RELEASE_CONTROLS) rd_set_view_distance(&ctx_.menu.control_delay, 0);
         if (flags & RD_MENU_DECODE) {
             rd_menu_update_audio(&menu_io_);

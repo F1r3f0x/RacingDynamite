@@ -109,7 +109,7 @@ def controls_machine(pe, tracks):
     return cpu, read, callback
 
 
-def reference(pe, taps, tracks, names=None, bindings=None):
+def reference(pe, taps, tracks, names=None, bindings=None, redraws=None):
     from replay_settings import SETTINGS, prepare_names
     cpu, read, callback = controls_machine(pe, tracks)
     tick = 0
@@ -131,6 +131,13 @@ def reference(pe, taps, tracks, names=None, bindings=None):
             if names is not None:
                 # Menu_DrawPageFrame repairs two empty slots after the input pass.
                 prepare_names(cpu)
+            if redraws is not None:
+                mode, = struct.unpack('<H', cpu.mem_read(0x4c4e58, 2))
+                draft = bytes(cpu.mem_read(STATE, read(STATE + 0x174))) if mode == 1 else b''
+                redraws.append((read(0x4be58c), mode, draft, read(0x4bf564)))
+                # The separate Menu_Tick oracle advances the conflict timer.
+                cpu.mem_write(0x4bf564, words(0))
+                cpu.mem_write(0x4be58c, words(0))
             page = read(STATE + 0x2d0)
             selection = read(STATE + 0x104)
             value = read(read(page + 16) + selection * 28)

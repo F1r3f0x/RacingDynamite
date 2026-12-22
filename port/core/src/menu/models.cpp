@@ -56,6 +56,7 @@ bool Engine::prepare_menu_scene() {
 
 void Engine::release_menu_scene() {
     auto& g = ctx_.menu_graphics;
+    g.panel_page = -1;
     g.models.reset();
     g.backdrop.reset();
     if (g.preview) ctx_.sprites.handle_op(nullptr, g.preview);

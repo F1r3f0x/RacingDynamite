@@ -151,6 +151,7 @@ void MenuState::poll_codes(input::InputState& input) {
                       static_cast<Poll*>(ptr)->menu.sound_events.emplace_back(u8(slot), volume);
                   });
     motion.track_dirty |= limits.preview_dirty;
+    motion.redraw |= limits.redraw;
     difficulty_limit_ = limits.limit;
     available_cars = limits.count;
 }
@@ -200,8 +201,10 @@ void MenuState::poll_controls(input::InputState& input, hal::INetworkTransport* 
         if (!pressed) continue;
         save_preview();
         poll_codes(input);
-        if (rd_menu_wake(&idle_time, intro)) continue;
+        if (rd_menu_wake(&idle_time, intro, &motion.redraw)) continue;
         const int action = i8(actions[scan]);
+        if (active_page != lobby || (action == 6 && session.mode == 3 && session.peers > 0))
+            rd_menu_key_redraw(&motion.redraw, action, editing_name || binding_key);
         const bool enter = action == 6;
         const bool back = action == -6;
         const bool horizontal = action == -3 || action == 3;
