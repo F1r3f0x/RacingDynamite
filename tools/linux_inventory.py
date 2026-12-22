@@ -104,12 +104,12 @@ REVIEWS = {
     'Menu_WaitForStartReady': ('verified', 'port/menu_ready.py', 'ready lobby'),
     'Menu_ReceiveRaceState': ('verified', 'port/race_packets.py', 'packets lobby'),
     'Menu_SendRaceState': ('verified', 'port/race_packets.py', 'packets lobby'),
-    'Menu_LoadSpatialGrid': ('partial', 'formats/track_formats.cpp', 'ground'),
+    'Menu_LoadSpatialGrid': ('partial', 'formats/track_formats.cpp', 'surface'),
     'Menu_FreeSpatialGrid': ('partial', 'formats/track_formats.cpp', 'ground'),
-    'Menu_RaycastSpatialGrid': ('partial', 'race/ground.cpp', 'ground'),
-    'Menu_ComputeSpatialTriangleHeight': ('partial', 'race/ground.cpp', 'ground'),
-    'Menu_TestSpatialPositiveDZ': ('partial', 'race/ground.cpp', 'ground'),
-    'Menu_TestSpatialNegativeDZ': ('partial', 'race/ground.cpp', 'ground'),
+    'Menu_RaycastSpatialGrid': ('verified', 'port/spatial_query.py', 'surface test_phase7_ground.cpp'),
+    'Menu_ComputeSpatialTriangleHeight': ('verified', 'port/spatial_query.py', 'surface test_phase7_ground.cpp'),
+    'Menu_TestSpatialPositiveDZ': ('verified', 'port/spatial_query.py', 'surface test_phase7_ground.cpp'),
+    'Menu_TestSpatialNegativeDZ': ('verified', 'port/spatial_query.py', 'surface test_phase7_ground.cpp'),
     'Menu_Div16': ('partial', 'race/ground.cpp', 'ground'),
     'Menu_SaveSpatialGrid': ('missing', 'race/ground.cpp', ''),
     'Menu_BuildSpatialGrid': ('missing', 'race/ground.cpp', ''),
@@ -836,6 +836,7 @@ def inventory():
     from port.remote_motion import FUNCTIONS as remote_motion
     from port.network_roster import FUNCTIONS as roster
     from port.menu_reset import FUNCTIONS as reset
+    from port.spatial_query import FUNCTIONS as spatial_query
     from port.standings import FUNCTIONS as standings
     from port.race_notices import FUNCTIONS as race_notices
     from port.resource_draw import FUNCTIONS as resource_draw
@@ -867,7 +868,7 @@ def inventory():
                                'Race_UpdateVehicleVisualEffects', 'Race_UpdateVehicleObjects', 'Race_UpdateResultsUi', 'Race_DrawSpeedometer',
                                'Race_UpdateVehiclePhysics', 'Race_ResolveVehicleContacts',
                                'Race_RenderViewportFrame', 'Race_UpdateLeader', 'Race_ConfigureScreenResolution', 'Race_UpdateChaseCamera', 'Race_ResetState'},
-                              session, ready, packets, roster, remote_motion, matrices, raster_packets, texture_groups, reset, script, widgets, fonts, records, resources, projection, queue, resource_draw, race_notices, standings, cd_transport, lightmap, keyboard, banks, clocks, transitions,
+                              session, ready, packets, roster, remote_motion, matrices, raster_packets, texture_groups, reset, script, widgets, fonts, records, resources, projection, queue, resource_draw, race_notices, standings, spatial_query, cd_transport, lightmap, keyboard, banks, clocks, transitions,
                               menu_panels, shade_c, cdp, ghost_capture, obstacle_math, particle_c, spline_c, weather_c, pause_c, transmission, turbo, voices, sound_requests)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)

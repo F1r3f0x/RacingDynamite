@@ -12,6 +12,18 @@ Test names resolve to `port/tests/replay_NAME.py`. Names ending in `.cpp`
 are native test files in `port/tests/`. A related test exercises the
 subsystem and may cover only a subset of each routine.
 
+## Track surface queries
+
+The [surface adapter](../port/spatial_query.py) takes both signed span
+tests, the height quotient and candidate scoring from menu.c. Linux checks
+serialized references, decodes vertices and writes the selected normal,
+translated triangle and object fields in race/ground.cpp.
+The [surface replay](../port/tests/replay_surface.py) checks all 16 output
+words for 29,139 queries across seven tracks, including 17,392 overlapping
+hits, edge probes and extreme vertical positions. It requires both Windows
+span routines and the height helper to run on each track. This covers queries
+on loaded retail grids. Grid generation and saving remain open.
+
 ## Finish camera and leader selection
 
 The [viewport adapter](../port/viewport_c.py) now uses the C orbit, zoom

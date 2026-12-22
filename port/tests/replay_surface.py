@@ -56,6 +56,13 @@ def queries(srf):
         yield x, 0, z
         dz = int(span/2)
         middle = x + ((left*dz >> 16) + (right*dz >> 16))//2
+        if i % 130 == 0:
+            for y in (-2147483648, 2147483647):
+                yield middle, y, z+dz
+            for edge in (left, right):
+                boundary = x + (edge*dz >> 16)
+                for offset in (-1, 0, 1):
+                    yield boundary+offset, 0, z+dz
         for y in (-500, 50, 800):
             yield middle, y, z+dz
     yield 0, 0, 0
@@ -67,6 +74,13 @@ def main():
     for index, name in enumerate(('CANADA', 'USA', 'CARIB', 'BRAZIL', 'AUSTRIA', 'ICELAND', 'JAPAN')):
         base = ROOT / 'build/port-assets/data/LEVELS' / name / name
         cpu, call, srf = original(pe, base)
+        visits = dict.fromkeys((0x446578, 0x4465e1, 0x413380), 0)
+
+        def visit(machine, address, size, user):
+            visits[address] += 1
+
+        for entry in visits:
+            cpu.hook_add(UC_HOOK_CODE, visit, begin=entry, end=entry)
         points = list(queries(srf))
         commands = ''.join(f'{x} {y} {z}\n' for x, y, z in points)
         output = subprocess.check_output([binary, str(index), '--rays'], cwd=ROOT, input=commands, text=True)
@@ -80,6 +94,8 @@ def main():
             actual = list(map(int, line.split()))
             if expected != actual:
                 raise ValueError(f'{name} {point} Windows {expected} vs portable {actual}')
+        if not all(visits.values()):
+            raise ValueError(f'{name} incomplete spatial coverage {visits}')
         if not multi:
             raise ValueError(f'{name} no overlapping surfaces tested')
         print(f'{name} matched {len(points)} raycasts including {multi} multi-hit queries')

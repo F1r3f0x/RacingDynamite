@@ -1,6 +1,7 @@
 #include "weather_c.h"
 #include <cmath>
 #include <rd/core/context.hpp>
+#include <rd/core/race/spatial_query.h>
 
 namespace rd {
 namespace {
@@ -172,7 +173,7 @@ bool RaceWorldState::raycast(const gfx::LisaSystem& lisa, i32 x, i32 y, i32 z) {
     const auto index = std::size_t(row) * grid.grid_stride_x + col;
     if (index >= grid.cells.size()) return false;
     const auto& cell = grid.cells[index];
-    i32 best = 1000000000, best_kind = 79;
+    RdSpatialRank rank{1000000000, 79};
     bool found = false;
     GroundResult selected;
     auto scan = [&](const std::vector<i32>& indices, i32 offset, i32 count, bool positive) {
@@ -183,11 +184,8 @@ bool RaceWorldState::raycast(const gfx::LisaSystem& lisa, i32 x, i32 y, i32 z) {
             const auto id = std::size_t(indices[offset / 4 + i]);
             if (id >= grid.triangles.size()) return false;
             const auto& t = grid.triangles[id];
-            const auto end = add(t.z_base, t.flags_dz);
-            if (positive ? (z < t.z_base || z > end) : (z > t.z_base || z < end)) continue;
-            const auto dz = sub(z, t.z_base);
-            if (x < add(t.x_base, mul(dz, t.slope1) >> 16) || x > add(t.x_base, mul(dz, t.slope2) >> 16))
-                continue;
+            const RdSpatialSpan span{t.x_base, t.z_base, t.slope1, t.slope2, t.flags_dz};
+            if (!rd_spatial_contains(&span, positive, x, z)) continue;
             const auto owner = std::size_t(t.object_index());
             if (t.v_ptr < 0 || t.v_ptr % 42 || owner >= lisa.spatial_objects.size()) return false;
             const auto& obj = lisa.spatial_objects[owner];
@@ -213,17 +211,9 @@ bool RaceWorldState::raycast(const gfx::LisaSystem& lisa, i32 x, i32 y, i32 z) {
                     coords.read_i32_le(value);
             }
             const auto& pos = obj.position;
-            const auto height = add(pos[1], add(add(v[0][1], v[1][1]), v[2][1]) / -3);
-            const auto delta = sub(height, y);
-            const auto score = delta < 0 ? sub(0, delta) : mul(delta, delta);
-            auto low = [](i32 material) { return material >= 40 && material <= 79; };
-            const bool choose =
-                low(kind) ? (score < best && low(best_kind)) : (score < best || low(best_kind));
-            if (choose) {
-                best = score;
-                best_kind = kind;
-            } else if (found)
-                continue;
+            const auto height = rd_spatial_height(pos[1], v[0][1], v[1][1], v[2][1]);
+            // Windows defaults to the first hit even when no score beats the initial limit.
+            if (!rd_spatial_choose(&rank, kind, height, y) && found) continue;
             found = true;
             const auto normal = plane_normal(v);
             for (auto& point : v) {
