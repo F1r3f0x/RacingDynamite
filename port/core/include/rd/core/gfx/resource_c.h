@@ -5,6 +5,18 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+// Zero-initialize in place. The center points into the owning span.
+typedef struct {
+    int32_t span[599];
+    int32_t *center;
+} RdResourceSquares;
+void rd_resource_squares(RdResourceSquares *state);
+// Requires initialized squares and three byte-range target components.
+int32_t rd_resource_nearest(const RdResourceSquares *state, const int32_t target[3], const uint8_t *palette);
+void rd_resource_cube(RdResourceSquares *state, const uint8_t *palette, uint8_t *output);
+void rd_resource_rgb565(const uint8_t *source, int32_t width, int32_t height, int32_t source_pitch,
+                        uint8_t *destination, int32_t destination_pitch);
+
 // Keep the original signed capacity and 32-bit cursor, with full host addresses.
 typedef struct RdResourceTable {
     uint32_t cursor, high_water;

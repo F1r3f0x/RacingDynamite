@@ -7,7 +7,6 @@
 namespace rd::gfx {
 
 namespace {
-constexpr i32 kInitialColorDist = 0x7F000000;
 
 template <typename Node>
 void link_node(Node* prev, Node* cur, Node* next) noexcept {
@@ -479,65 +478,13 @@ i32 NamePairTable::find_name(std::string_view name) const noexcept {
 
 void convert_rgb24_to_565(const u8* src, i32 width, i32 height, i32 src_pitch,
                           u8* dst, i32 dst_pitch) noexcept {
-    if (height <= 0 || src == nullptr || dst == nullptr) {
-        return;
-    }
-    const u8* src_row = src;
-    u8* dst_row = dst;
-    for (i32 row = 0; row < height; ++row) {
-        const u8* rgb = src_row;
-        for (i32 x = 0; x < width; ++x) {
-            const u32 red = rgb[0];
-            const u32 green = rgb[1];
-            const u32 blue = rgb[2];
-            const u16 packed = static_cast<u16>(
-                ((red & 0xF8u) << 8) | ((green & 0xFCu) << 3) | (blue >> 3));
-            std::memcpy(dst_row + static_cast<std::size_t>(x) * 2u, &packed, sizeof(u16));
-            rgb += 3;
-        }
-        src_row += src_pitch;
-        dst_row += dst_pitch;
-    }
+    if (src && dst && width > 0 && height > 0)
+        rd_resource_rgb565(src, width, height, src_pitch, dst, dst_pitch);
 }
 
 void build_resource_color_cube(const u8* palette_rgb768, u8* out_cube_32k) noexcept {
-    std::array<i32, 599> squares{};
-    constexpr i32 kCenter = 299;
-    for (i32 i = 0; i < 300; ++i) {
-        const i32 sq = i * i;
-        squares[static_cast<std::size_t>(kCenter + i)] = sq;
-        squares[static_cast<std::size_t>(kCenter - i)] = sq;
-    }
-
-    auto sq_dist = [&](i32 value, u8 sample) -> i32 {
-        i32 idx = kCenter + (value - static_cast<i32>(sample));
-        if (idx < 0) idx = 0;
-        if (idx > 598) idx = 598;
-        return squares[static_cast<std::size_t>(idx)];
-    };
-
-    u8* out = out_cube_32k;
-    for (i32 red = 0; red < 256; red += 8) {
-        for (i32 green = 0; green < 256; green += 8) {
-            for (i32 blue = 0; blue < 256; blue += 8) {
-                i32 best_index = 0;
-                i32 best_distance = kInitialColorDist;
-                for (i32 idx = 0; idx < 256; ++idx) {
-                    const u8* rgb = palette_rgb768 + static_cast<std::size_t>(idx) * 3u;
-                    i32 dist = sq_dist(red, rgb[0]);
-                    if (dist >= best_distance) continue;
-                    dist += sq_dist(green, rgb[1]);
-                    if (dist >= best_distance) continue;
-                    dist += sq_dist(blue, rgb[2]);
-                    if (dist < best_distance) {
-                        best_distance = dist;
-                        best_index = idx;
-                    }
-                }
-                *out++ = static_cast<u8>(best_index);
-            }
-        }
-    }
+    RdResourceSquares squares{};
+    rd_resource_cube(&squares, palette_rgb768, out_cube_32k);
 }
 
 } // namespace rd::gfx

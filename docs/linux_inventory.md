@@ -902,6 +902,18 @@ but retains its PIC decoder. The legacy mesh loader sign-extends each byte
 of the dimensions independently. Indexed TGA pixel offsets use the total
 palette bit count divided by eight.
 
+The [resource color replay](../port/tests/replay_resource_colors.py) checks
+the [C adapter](../port/resource_c.py) against Windows at 0x463b00 through
+0x463c60. It compares all 599 square entries before and after a repeated
+initialization, three complete 32,768-byte cubes including MENU.COL and a
+tie-heavy palette, 768 individual lookups, and 36 RGB565 layouts covering
+all packed values, odd addresses, row padding and positive, negative and
+zero pitches. Linux keeps the square table in the owning call. Verification
+assumes valid byte colors, initialized squares and accessible row buffers.
+Those inputs always produce a winning palette index. The Windows stale stack
+read for a corrupt table is omitted. This exercises the resource color
+helpers independently of the outstanding scene baking path.
+
 The [name replay](../port/tests/replay_resource_names.py) compares 94 full
 table snapshots, including duplicate keys, signed name bytes, wrapped
 collisions and nested growth. Windows increments the count on reinsertion.

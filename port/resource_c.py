@@ -2,7 +2,8 @@
 from pathlib import Path
 import sys
 
-FUNCTIONS = ('Gfx_LoadFileBuffer', 'Gfx_LoadLegacyImageResource', 'Gfx_LoadTgaImageResource',
+FUNCTIONS = ('Gfx_ConvertRgb24To565', 'Gfx_InitResourceSquares', 'Gfx_FindNearestResourceColor',
+             'Gfx_BuildResourceColorCube', 'Gfx_LoadFileBuffer', 'Gfx_LoadLegacyImageResource', 'Gfx_LoadTgaImageResource',
              'Gfx_HashResourceName', 'Gfx_InitResourceLists', 'Gfx_AppendResourceId',
              'Gfx_FreeResourceLists', 'Gfx_InitPairStorageControl', 'Gfx_InsertNamePair',
              'Gfx_GrowNamePairs', 'Gfx_ShrinkNamePairs', 'Gfx_RemoveNamePair',
@@ -12,6 +13,42 @@ FUNCTIONS = ('Gfx_LoadFileBuffer', 'Gfx_LoadLegacyImageResource', 'Gfx_LoadTgaIm
              'Gfx_InitNamedPrimitiveDefault', 'Gfx_CopyAllocatedString', 'Gfx_CopyPrimitiveParameters',
              'Gfx_CopyNamedPrimitiveDefault', 'Gfx_CopyNamedPrimitiveDescriptor',
              'Gfx_FreeNamedPrimitiveDescriptor', 'Gfx_NamedPrimitiveOpNative')
+
+
+def color_resources(body):
+    init = body('InitResourceSquares').replace('g_resourceSquareSpan', 'state->span')
+    init = init.replace('g_resourceSquareTable', 'state->center')
+    search = body('FindNearestResourceColor')
+    # A valid squared byte distance is always less than the starting
+    # threshold. Remove the x86 stack read used for a corrupt table.
+    search = '    int32_t best_index = 0;\n' + search[search.index('    int32_t best_distance'):]
+    search = search.replace('    /* Keep the last cursor in the fallback slot for a repeated call. */', '')
+    search = search.replace('    (void)output_slot;', '').replace('g_resourceSquareTable', 'state->center')
+    search = search.replace('Gfx_ResourceDistance(scan.table, scan.component, sample)',
+                            '(uint32_t)scan.table[scan.component - sample]')
+    cube = body('BuildResourceColorCube').replace('Gfx_InitResourceSquares()', 'rd_resource_squares(state)')
+    cube = cube.replace('Gfx_FindNearestResourceColor(rgb, palette, output)', 'rd_resource_nearest(state, rgb, palette)')
+    # Signed pitches can step backwards. Preserve x86 byte order on odd
+    # addresses without using an unaligned uint16_t store.
+    pack = body('ConvertRgb24To565')
+    pack = pack.replace('volatile uint16_t *pixel = (volatile uint16_t *)destination;', 'uint8_t *pixel = destination;')
+    pack = pack.replace('*pixel++ = (uint16_t)', 'uint16_t packed = (uint16_t)')
+    pack = pack.replace('rgb += 3;', '*pixel++ = (uint8_t)packed;\n                *pixel++ = (uint8_t)(packed >> 8);\n                rgb += 3;')
+    pack = pack.replace('(uint32_t)source_pitch', '(uintptr_t)(intptr_t)source_pitch')
+    pack = pack.replace('(uint32_t)count', '(uintptr_t)(intptr_t)count')
+    return f"""void rd_resource_squares(RdResourceSquares *state) {{
+{init}
+}}
+int32_t rd_resource_nearest(const RdResourceSquares *state, const int32_t target_rgb[3], const uint8_t *palette) {{
+{search}
+}}
+void rd_resource_cube(RdResourceSquares *state, const uint8_t *palette, uint8_t *output) {{
+{cube}
+}}
+void rd_resource_rgb565(const uint8_t *source, int32_t width, int32_t height, int32_t source_pitch,
+                        uint8_t *destination, int32_t destination_pitch) {{
+{pack}
+}}"""
 
 
 def named_registry(body):
@@ -215,6 +252,8 @@ def generate(source, ids, walk):
     return f'''#include <rd/core/gfx/resource_c.h>
 #include <stdlib.h>
 #include <string.h>
+
+{color_resources(body)}
 
 int rd_table_grow(RdResourceTable *control) {{
 {growth}

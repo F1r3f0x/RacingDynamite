@@ -896,7 +896,41 @@ static int dump_text() {
     return 0;
 }
 
+static int dump_resource_colors() {
+    RdResourceSquares squares{};
+    rd_resource_squares(&squares);
+    if (squares.center != squares.span + 299) return 1;
+    std::fwrite(squares.span, sizeof(squares.span), 1, stdout);
+    squares.center[-299] = 47;
+    rd_resource_squares(&squares);
+    std::fwrite(squares.span, sizeof(squares.span), 1, stdout);
+    std::array<u8, 768> palette{};
+    std::array<u8, 32770> cube{};
+    for (int i = 0; i < 3; ++i) {
+        if (std::fread(palette.data(), palette.size(), 1, stdin) != 1) return 1;
+        cube.fill(0xa5);
+        build_resource_color_cube(palette.data(), cube.data() + 1);
+        std::fwrite(cube.data(), cube.size(), 1, stdout);
+        for (int j = 0; j < 256; ++j) {
+            const i32 target[] = {j, 255 - j, j ^ 0x55};
+            std::putchar(rd_resource_nearest(&squares, target, palette.data()));
+        }
+    }
+    std::vector<u8> pixels(256 * 771 + 2);
+    if (std::fread(pixels.data(), pixels.size(), 1, stdin) != 1) return 1;
+    for (int width : {256, 17, 0, -1})
+        for (int src : {771, -771, 0})
+            for (int dst : {515, -515, 0}) {
+                std::vector<u8> out(256 * 515 + 2, 0xa5);
+                convert_rgb24_to_565(pixels.data() + 1 + (src < 0 ? 255 * 771 : 0), width, 256, src,
+                                     out.data() + 1 + (dst < 0 ? 255 * 515 : 0), dst);
+                std::fwrite(out.data(), out.size(), 1, stdout);
+            }
+    return std::ferror(stdout) != 0;
+}
+
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--resource-colors") return dump_resource_colors();
     if (argc == 2 && std::string_view(argv[1]) == "--text") return dump_text();
     if (argc == 2 && std::string_view(argv[1]) == "--fonts") return dump_fonts();
     if (argc == 2 && std::string_view(argv[1]) == "--named") return dump_named();
