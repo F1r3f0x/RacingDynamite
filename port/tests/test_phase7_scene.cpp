@@ -920,8 +920,12 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
                 motion.front_delta = {7, -4};
                 motion.rear_delta = {8, 3};
                 w.cameras[0].terrain_offset = -35;
+                w.ground.result.material = 350;
                 check(w.reset_vehicle(lisa, 0) && !r.reset_to_road && r.recoveries == 1);
                 check(w.cameras[0].terrain_offset == 0);
+                check(w.ground.result.material >= 0 && w.ground.result.material < 350);
+                for (const auto& wheel : wheels)
+                    check(wheel.cached_material == w.ground.result.material);
                 motion.snapshot_midpoint();
                 check(motion.midpoint_velocity[0] == 0 && motion.midpoint_velocity[1] == 0);
             }

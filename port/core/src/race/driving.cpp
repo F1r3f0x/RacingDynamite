@@ -451,19 +451,21 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, input::InputState& keys
             auto& r = racers[i];
             auto& p = physics[i];
             if (!remote(i) && p.check_wall && !r.in_wreck() && !r.reset_to_road) {
+                const auto section = r.road_section_index;
+                const auto step = section < 0 ? 0u - u32(section) : u32(section);
+                lisa.visibility_region = 0;
+                if (timing.finish < 120 && step < track.sequence.size()) {
+                    const auto& road = track.sequence[step];
+                    const auto id = (section < 0 ? road.alternate : road.forward).placement;
+                    if (std::size_t(id) < track.attributes.size())
+                        lisa.visibility_region = track.attributes[id].nibble_12_15;
+                }
+                lisa.camera.position = {r.pos_x, r.pos_y + 500, r.pos_z};
+                lisa.camera.rotation = {850, 0, 0};
+                // Special probes on the next half-step use the visible list
+                // from this pass, even when the clearance segments are cached.
+                lisa.collect_orthographic_visible_objects();
                 if (std::abs(r.pos_x - p.edge_x) >= 150 || std::abs(r.pos_z - p.edge_z) >= 150) {
-                    const auto section = r.road_section_index;
-                    const auto step = section < 0 ? 0u - u32(section) : u32(section);
-                    lisa.visibility_region = 0;
-                    if (timing.finish < 120 && step < track.sequence.size()) {
-                        const auto& road = track.sequence[step];
-                        const auto id = (section < 0 ? road.alternate : road.forward).placement;
-                        if (std::size_t(id) < track.attributes.size())
-                            lisa.visibility_region = track.attributes[id].nibble_12_15;
-                    }
-                    lisa.camera.position = {r.pos_x, r.pos_y + 500, r.pos_z};
-                    lisa.camera.rotation = {850, 0, 0};
-                    lisa.collect_orthographic_visible_objects();
                     if (!p.collect_edges(lisa, track.index, i32(r.pos_x), i32(r.pos_y), i32(r.pos_z))) {
                         load_error = "invalid track collision geometry";
                         return false;

@@ -259,13 +259,13 @@ bool RaceWorldState::reset_vehicle(gfx::LisaSystem& lisa, std::size_t index) {
     lisa.camera.rotation = {850, 0, 0};
     lisa.visibility_region = track.attributes.at(d.placement).nibble_12_15;
     lisa.collect_orthographic_visible_objects();
-    GroundQuery query;
-    if (!query.run(lisa, d.point, true, 50)) return false;
-    if (query.result.material == -1) {
+    // The same result packet gates later lightning and other special probes.
+    if (!ground.run(lisa, d.point, true, 50)) return false;
+    if (ground.result.material == -1) {
         x -= 20;
-        if (!query.run(lisa, d.point, true, 50)) return false;
+        if (!ground.run(lisa, d.point, true, 50)) return false;
     }
-    const auto& hit = query.result;
+    const auto& hit = ground.result;
     // Race_ResetVehicleToRoad seeds the four saved packets independently
     // of the raw material array, which starts the next tick at -1.
     wheel_surfaces.resize(racers.size());

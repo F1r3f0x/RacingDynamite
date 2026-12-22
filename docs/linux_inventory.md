@@ -1709,10 +1709,29 @@ through the first Windows results page. After correcting the weather
 cadence, both builds agree on the clock, physics step counts, lap counters
 and when the board opens. The first racer position difference above
 0.0001 moves from slot 2 at 25.042 seconds to slot 0 at 112.542 seconds,
-where Windows records a height eight units above Linux. The full race
-still needs driving and rendered-frame comparisons beyond this point.
+where Windows records a height eight units above Linux.
 [Before the weather change](../build/live-session/full-single-race/synchronized-comparison.json)
 [After the weather change](../build/live-session/full-single-race/step-diagnostics/synchronized-comparison-weather.json)
+
+The road reset now updates the same ground result packet used by later
+lightning probes. A race reload preserves that packet, as the original
+does across races. At half-step 8503 the latest road reset leaves
+material 7. Both builds then return material 301 for the bolt at
+`(24794, -134, 26161)` and apply the upward impulse in that half-step.
+The wall pass also refreshes the shared visible list when it can reuse
+cached clearance segments. Some later probes still see different
+visible lists and return different materials.
+[Original and native lightning queries](../build/live-session/full-single-race/step-diagnostics/road-reset-lightning-comparison.json)
+
+The full-precision comparison covers 5,552 frames through the first
+two results frames. It agrees on the race clock, physics step counts,
+lap counters and the board transition. Both 320×200 indexed results
+frames match byte for byte. The largest racer position
+distance is 0.0001012 world units and the largest camera position
+distance is 0.000001188. The first position above 0.0001 is slot 4 at
+116.882 seconds. The replay covers Canada with both builds' computer
+drivers and the recorded Windows frame schedule.
+[Full-precision Single Race comparison](../build/live-session/full-single-race/step-diagnostics/single-race-finish-comparison.json)
 
 ### Longer synchronized starts
 

@@ -91,13 +91,14 @@ bool Engine::leave_race(bool restart, bool advance) {
             if (engine.on_menu_settings_applied) engine.on_menu_settings_applied();
             break;
         case RD_Mem_DestroyPool: {
-            // Release the old track before the next allocation. Preserve the
-            // settings and the three globals read during restart in start_race.
+            // Release the old track. Keep the saved settings and the original
+            // process-wide state that the next race reads during startup.
             RaceWorldState next;
             next.settings = world.settings;
             next.ai_random = world.ai_random;
             next.model_passing = world.model_passing;
             next.scene.texture_ticks = world.scene.texture_ticks;
+            next.ground.result = world.ground.result;
             world = std::move(next);
             break;
         }
