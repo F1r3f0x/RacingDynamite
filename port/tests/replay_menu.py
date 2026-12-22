@@ -40,7 +40,7 @@ def setup_callback(cpu, mode=0):
         cpu.mem_write(address, b'\xc7\x05' + words(0x50f9e4, value) + b'\xc3')
 
 
-def reference(pe, taps, tracks, names=None, bindings=None):
+def controls_machine(pe, tracks):
     cpu = Uc(UC_ARCH_X86, UC_MODE_32)
     cpu.mem_map(pe.OPTIONAL_HEADER.ImageBase, pe.OPTIONAL_HEADER.SizeOfImage)
     cpu.mem_write(pe.OPTIONAL_HEADER.ImageBase, pe.get_memory_mapped_image())
@@ -66,16 +66,15 @@ def reference(pe, taps, tracks, names=None, bindings=None):
     cpu.mem_write(STATE + 0x2d0, words(ROOT_PAGE, 0))
     cpu.mem_write(0x4c4e54, words(KEYS))
     # Observe forward route callbacks. Item callback 3 handles display mode separately.
-    callback = 0
+    callback = [0]
     # Keep both real reset callbacks. They queue Escape for the next poll.
     callbacks = {0x4045b0: 1, 0x4045e0: 2, 0x404740: 4, 0x404790: 5}
     cpu.mem_write(0x457660, b'\xc3')  # File_Delete
 
     def record(machine, address, size, data):
-        nonlocal callback
         sp = machine.reg_read(UC_X86_REG_ESP)
         if read(sp + 8) == 6:
-            callback = callbacks[address]
+            callback[0] = callbacks[address]
 
     for address, slot in callbacks.items():
         cpu.mem_write(0x900000 + 4 * (slot - 1), words(address))
@@ -88,7 +87,7 @@ def reference(pe, taps, tracks, names=None, bindings=None):
         cpu.mem_write(ROOT_PAGE - (24-index)*24 + 20, words(1))
     for index in (5, 6):
         cpu.mem_write(courses + index * 28 + 26, bytes(2))
-    from replay_settings import SETTINGS, prepare_names
+    from replay_settings import SETTINGS
     cpu.mem_write(SETTINGS + 383, bytes([203,205,200,208,53,52,54,40,46,48,33,47,43,42,44,31]))
     for offset, value in ((108, b'PL1'), (228, b'PL2')):
         cpu.mem_write(SETTINGS + offset, value + bytes(1))
@@ -107,10 +106,16 @@ def reference(pe, taps, tracks, names=None, bindings=None):
     cpu.mem_write(0x50f070, words(tracks))
     cpu.emu_start(0x40a0c1, 0x40a10f, count=50)
     assert cpu.reg_read(UC_X86_REG_EIP) == 0x40a10f
+    return cpu, read, callback
+
+
+def reference(pe, taps, tracks, names=None, bindings=None):
+    from replay_settings import SETTINGS, prepare_names
+    cpu, read, callback = controls_machine(pe, tracks)
     tick = 0
     for scan in taps:
         for pressed in (1, 0):
-            callback = 0
+            callback[0] = 0
             # Drawing changes Backspace from Back to a text edit while capturing.
             editing = cpu.mem_read(0x4c4e58, 2) != bytes(2)
             cpu.mem_write(KEYS + 14, bytes([0 if editing else 250]))
@@ -130,7 +135,7 @@ def reference(pe, taps, tracks, names=None, bindings=None):
             selection = read(STATE + 0x104)
             value = read(read(page + 16) + selection * 28)
             yield (24 - (ROOT_PAGE - page) // 24, selection, read(STATE + 0x2d4),
-                   struct.unpack('<i', cpu.mem_read(value, 4))[0] if value else 0, callback, read(0x4c4e5c))
+                   struct.unpack('<i', cpu.mem_read(value, 4))[0] if value else 0, callback[0], read(0x4c4e5c))
 
 
     if bindings is not None:

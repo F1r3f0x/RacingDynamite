@@ -40,6 +40,9 @@ double rd_menu_opening_progress(double timer);
 int rd_menu_credits(RdCredits *out, double timer, int language);
 typedef struct { int left, top, right, bottom; } RdMenuBounds;
 RdMenuBounds rd_menu_bounds(int page, int lang, double timer, int32_t now);
+int rd_menu_action(uint8_t scan, int editing);
+/* -1 conflict, 0 reserved, 1 assigned */
+int rd_menu_bind(uint8_t own[8], const uint8_t other[8], int value, uint8_t scan);
 int rd_menu_wake(double *timer, double *intro);
 
 typedef struct RdWidgetPage {

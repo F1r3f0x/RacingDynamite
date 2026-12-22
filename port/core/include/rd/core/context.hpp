@@ -246,6 +246,7 @@ struct MenuState {
     bool championship_enabled = true;
     std::array<i32, 16> page_history{24}, selection_history{};
     RdPreviewSnapshot preview_state{};
+    RdPreviewSteps preview_steps{};
     RdMenuNotices notices{};
     RdMenuSession session{};
     i32 previous_page = 24, previous_selection = 0;

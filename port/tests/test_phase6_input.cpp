@@ -652,16 +652,39 @@ int main(int argc, char** argv) {
         }
         return 0;
     }
+    if (argc == 2 && std::string_view(argv[1]) == "--bindings") {
+        int driver, slot, scan, second;
+        while (std::cin >> driver >> slot >> scan >> second) {
+            MenuState menu;
+            menu.active_page = 7 + driver;
+            menu.selected_item = menu.selections[menu.active_page] = slot;
+            menu.binding_key = true;
+            input::InputState state;
+            HeadlessInputSource source;
+            source.push_key({u8(scan), true});
+            if (second >= 0) source.push_key({u8(second), true});
+            state.poll(source, 1);
+            menu.process_controls(state);
+            for (auto& keys : menu.saved_settings().key_bindings)
+                for (auto key : keys) std::cout << int(key) << ' ';
+            std::cout << menu.binding_key << ' ' << menu.key_conflict << ' ' << menu.control_delay << ' '
+                      << (second >= 0 && state.consume_menu_flag(u8(second))) << '\n';
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--preview-clock") {
         i32 now, delay;
         u64 bits;
         while (std::cin >> now >> bits >> delay) {
             double prior = std::bit_cast<double>(bits);
             const auto delta = rd_preview_delta(now, &prior);
-            int polls = 0;
-            rd_preview_controls(delta, &delay, [](void* n) { ++*static_cast<int*>(n); }, &polls);
+            RdPreviewSteps steps{0, 0.375};
+            rd_preview_controls(delta, &delay, &steps, [](void* ptr) {
+                const auto& current = *static_cast<RdPreviewSteps*>(ptr);
+                std::cout << current.step_index << ' ' << std::bit_cast<u64>(current.fraction) << ' ';
+            }, &steps);
             std::cout << std::bit_cast<u64>(delta) << ' ' << std::bit_cast<u64>(prior) << ' '
-                      << delay << ' ' << polls << '\n';
+                      << delay << ' ' << steps.step_index << ' ' << std::bit_cast<u64>(steps.fraction) << '\n';
         }
         return 0;
     }

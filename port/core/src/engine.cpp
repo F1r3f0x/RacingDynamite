@@ -479,7 +479,7 @@ bool Engine::tick() {
             }
         } else {
             menu.callback = 0;
-            rd_preview_controls(control_delta, &menu.control_delay, nullptr, nullptr);
+            rd_preview_controls(control_delta, &menu.control_delay, &menu.preview_steps, nullptr, nullptr);
             auto& timer = menu.transition_timers[menu.pending_callback - 1];
             timer += frame_delta;
             if (timer >= 28.8) {

@@ -488,18 +488,28 @@ clocks on return from a time trial.
 
 The [input clock](../port/menu_preview.py) uses Menu_GetVehiclePreviewDeltaTime
 and the polling loop of Menu_UpdateVehiclePreview. The clock replay
-compares the binary64 result and next timestamp, remaining delay and number
-of polls with Windows for 819 cases. It also exercises released and held
-presses. The key conflict replaces both binding columns until the message
-expires. The separate car replay covers mesh projection.
+compares the binary64 result, next timestamp, remaining delay, step index
+and fraction with Windows for 819 cases. It records the index and fraction
+at every poll and after the loop, including cases where no poll runs.
+It also exercises released and held presses. The separate car replay
+covers mesh projection.
+
+The [binding replay](../port/tests/replay_bindings.py) calls Windows
+Menu_ProcessControls directly for 11,504 polls across both drivers, eight
+slots and all 256 scans. It checks all 16 saved bytes, capture mode,
+conflict timer, input delay and pending edges with a second key on the
+same frame. The [adapter](../port/menu_widgets.py) uses both C scan tables
+and the conflict loop from Menu_ProcessPageKey. A conflict continues the
+scan and sets the delay. Reserved and accepted keys end the poll, leaving
+higher scans pending. A successful binding preserves a prior conflict
+until its timer expires.
 
 The [C adapter](../port/menu_preview.py) also uses Menu_SaveVehiclePreviewState.
 The clock replay compares all 38 saved fields in 80 Windows snapshots across
 16 route depths. The [input test](../port/tests/test_phase6_input.cpp)
 changes a parent page default while its child is open and checks that Back
 restores the selection captured on entry. Linux represents pages by index.
-The full Windows callback sequence and the fractional-step global remain
-outside this comparison.
+The full Windows callback sequence remains outside this comparison.
 
 The name editor uses the Menu_ProcessControls scan table and edit branch.
 On confirmation, only bytes up to and including the first zero are copied.

@@ -10,7 +10,7 @@ from unicorn import UC_HOOK_CODE
 from unicorn.x86_const import UC_X86_REG_ESP, UC_X86_REG_EIP, UC_X86_REG_FPCW, UC_X86_REG_FPTAG
 
 sys.path[:0] = [str(ROOT / 'tools'), str(ROOT / 'tests')]
-from menu_vehicle_update.oracle import (Oracle, ENTRY, CLOCK, STATE, DELTA, DISTANCE,
+from menu_vehicle_update.oracle import (Oracle, ENTRY, CLOCK, STATE, DELTA, DISTANCE, STEP, FRAC,
                                         PAGE, DATA, CALLS, STACK, STOP, words)
 
 
@@ -77,11 +77,10 @@ def clock_cases():
     controls = CALLS['_Menu_ProcessControls']
     cpu.mem_write(controls, b'\xc3')
     cpu.mem_write(CALLS['_Menu_PollAudio'], b'\xc3')
-    polls = 0
 
     def poll(*_):
-        nonlocal polls
-        polls += 1
+        polls.extend(int.from_bytes(cpu.mem_read(addr, size), 'little')
+                     for addr, size in ((STEP, 4), (FRAC, 8)))
 
     cpu.hook_add(UC_HOOK_CODE, poll, begin=controls, end=controls)
     cases = []
@@ -93,7 +92,8 @@ def clock_cases():
         now = (start + elapsed + 2**31) % 2**32 - 2**31
         prior = struct.pack('<d', start * .04)
         cases.append((now, int.from_bytes(prior, 'little'), delay))
-        polls = 0
+        polls = []
+        cpu.mem_write(FRAC, struct.pack('<d', 0.375))
         cpu.mem_write(STATE, bytes(0x372))
         cpu.mem_write(STATE+0x2d0, words(PAGE))
         cpu.mem_write(STATE+0x2c8, prior)
@@ -105,13 +105,14 @@ def clock_cases():
         cpu.reg_write(UC_X86_REG_FPTAG, 0xffff)
         cpu.emu_start(ENTRY, STOP, count=5000)
         assert cpu.reg_read(UC_X86_REG_EIP) == STOP
-        expected.append(tuple(int.from_bytes(cpu.mem_read(addr, size), 'little')
-                              for addr, size in ((DELTA, 8), (STATE+0x2c8, 8), (DISTANCE, 4))) + (polls,))
+        expected.append(tuple(polls) + tuple(int.from_bytes(cpu.mem_read(addr, size), 'little')
+                              for addr, size in ((DELTA, 8), (STATE+0x2c8, 8), (DISTANCE, 4),
+                                                 (STEP, 4), (FRAC, 8))))
     output = subprocess.check_output([BINARY.with_name('rd_input_tests'), '--preview-clock'],
                                      input=''.join('%d %d %d\n' % case for case in cases), text=True)
     for case, actual, ref in zip(cases, output.splitlines(), expected, strict=True):
         assert tuple(map(int, actual.split())) == ref, (case, actual, ref)
-    print(f'Matched {len(cases)} Windows input deltas, clock updates, delays and poll counts.')
+    print(f'Matched {len(cases)} Windows input deltas, clock updates, delays, poll indices and fractions.')
 
 
 def held_keys():

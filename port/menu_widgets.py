@@ -176,6 +176,24 @@ void rd_lobby_position(int count, int slot, int *x, int *y) {
     yield 'static ' + declaration('char *g_menuCheatStrings[7] =')
     yield unlocks(body('void Menu_UpdateCheatCodes(void)'), body('int32_t Menu_ProcessPageKey('),
                   text.split('void Menu_DrawPageFrame(void)\n{', 1)[1])
+    for table in ('Keys', 'AcceptedKeys'):
+        yield 'static const ' + declaration('uint8_t g_menuResource' + table + '[256] =')
+    yield '''int rd_menu_action(uint8_t scan, int editing) {
+    return editing && scan == 14 ? 0 : (int8_t)g_menuResourceKeys[scan];
+}'''
+    # Use profile bytes in place of the two pages' editor pointers.
+    start = text.index('            for (index = 0; index < count; index++)', text.index('for (own = 13; own <= 14; own++)'))
+    loop = text[start:text.index('\n        }', start)]
+    loop = re.sub(r'item = KEY_ITEM\(KEY_PAGE\((own|other)\), index\);\s+editor = [^;]+;\s+'
+                  r'if \(\*\(volatile uint8_t \*\)\(uintptr_t\)editor->text == scan\) {[^}]+}',
+                  r'if (\1[index] == scan) return -1;', loop)
+    yield '''int rd_menu_bind(uint8_t own[8], const uint8_t other[8], int value, uint8_t scan) {
+    int index, count = 8;
+''' + '\n'.join(line[8:] for line in loop.splitlines()) + '''
+    if (!g_menuResourceAcceptedKeys[scan]) return 0;
+    own[value] = scan;
+    return 1;
+}'''
     yield from credits(text)
     yield from sprites(text)
     yield re.search(r'MenuAudioChoiceLabels g_menuAudioChoiceLabels = .*?;', memory.read_text())[0]

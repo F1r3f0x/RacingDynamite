@@ -27,9 +27,13 @@ def generate(source):
     update = text.index('int32_t Menu_UpdateVehiclePreview(void)')
     step = text.index('    next_delta = Menu_ReadVehiclePreviewDeltaTime();', update)
     loop = text[step:text.index('    if (g_menuPageRuntime.exit_flag)', step)]
-    # The step fraction is never read by the Linux input poll. Keep the
-    # full and fractional poll schedule, without the x86 word stores.
-    loop = loop[:loop.index('            integral =')] + loop[loop.index('            distance ='):]
+    # Publish the full double directly instead of writing two x86 words.
+    loop = (loop[:loop.index('                /* The original full step')] +
+            '                g_menuVehiclePreviewStepFraction = 1.0;\n' +
+            loop[loop.index('            }\n            distance ='):])
+    loop = loop.replace('g_menuPageRuntime.delta_time', 'delta')
+    loop = loop.replace('g_menuPageRuntime.step_index', 'steps->step_index')
+    loop = loop.replace('g_menuVehiclePreviewStepFraction', 'steps->fraction')
     sticks = text.index('            for (j = 0; j < 2; ++j) {', text.index('int32_t Menu_Tick(void)'))
     buttons = text[sticks:text.index('            Input_PollNative();', sticks)]
     factors = text.index('typedef struct MenuFrameRotationFactors {')
@@ -128,9 +132,8 @@ void rd_preview_save(RdPreviewSnapshot *state, const int32_t pages[16], const in
 #define Menu_ReadVehiclePreviewDeltaTime() delta
 #define g_viewDistance (*remaining)
 #define Menu_ProcessControls() do {{ if (poll) poll(context); }} while (0)
-void rd_preview_controls(double delta, int32_t *remaining, RdPreviewPoll poll, void *context)
+void rd_preview_controls(double delta, int32_t *remaining, RdPreviewSteps *steps, RdPreviewPoll poll, void *context)
 {{
-    struct {{ int32_t step_index; }} g_menuPageRuntime;
     int32_t integral, step, distance;
     double next_delta;
 {loop}

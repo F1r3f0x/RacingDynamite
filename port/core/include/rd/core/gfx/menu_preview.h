@@ -34,7 +34,11 @@ void rd_preview_save(RdPreviewSnapshot *out, const int32_t pages[16], const int3
                      uint32_t page, uint32_t previous, uint32_t depth, uint32_t selection,
                      uint32_t previous_selection, uint16_t mode);
 typedef void (*RdPreviewPoll)(void *context);
-void rd_preview_controls(double delta, int32_t *remaining, RdPreviewPoll poll, void *context);
+typedef struct {
+    int32_t step_index;
+    double fraction;
+} RdPreviewSteps;
+void rd_preview_controls(double delta, int32_t *remaining, RdPreviewSteps *steps, RdPreviewPoll poll, void *context);
 int rd_preview_cars(RdPreviewCar out[4], const int32_t *map, int32_t available, int32_t selected,
                     int32_t timer, int32_t direction, double delta);
 #ifdef __cplusplus

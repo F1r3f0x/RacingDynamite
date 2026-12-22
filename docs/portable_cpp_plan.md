@@ -1855,6 +1855,7 @@ uses that routine to exercise both blocked and spaced inputs.
 
 ```sh
 python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_preview_clock.py
+python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_bindings.py
 ```
 
 #### Pursue eliminations

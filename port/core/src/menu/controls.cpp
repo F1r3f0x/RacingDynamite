@@ -226,7 +226,7 @@ void MenuState::process_controls(input::InputState& input, double delta, hal::IN
         hal::INetworkTransport* network;
         double* intro;
     } state{*this, input, network, intro};
-    rd_preview_controls(delta, &control_delay, [](void* ptr) {
+    rd_preview_controls(delta, &control_delay, &preview_steps, [](void* ptr) {
         auto& s = *static_cast<Poll*>(ptr);
         s.menu.poll_controls(s.keys, s.network, s.intro);
     }, &state);
@@ -254,9 +254,10 @@ void MenuState::poll_controls(input::InputState& input, hal::INetworkTransport* 
         save_preview();
         poll_codes(input);
         if (rd_menu_wake(&idle_time, intro)) continue;
-        const bool enter = scan == 28 || scan == 156;
-        const bool back = scan == 1 || (scan == 14 && !editing_name && !binding_key);
-        const bool horizontal = scan == 203 || scan == 205;
+        const int action = rd_menu_action(u8(scan), editing_name || binding_key);
+        const bool enter = action == 6;
+        const bool back = action == -6;
+        const bool horizontal = action == -3 || action == 3;
         if (preview_state.saved_current_page == 9 && !preview_state.saved_selection &&
             !difficulty_limit_ && horizontal) {
             sound_events.emplace_back(2, 65000);
@@ -275,26 +276,19 @@ void MenuState::poll_controls(input::InputState& input, hal::INetworkTransport* 
             else if (horizontal || scan == 200 || scan == 208) sound_events.push_back(1);
         }
         if (binding_key) {
-            // Menu_ProcessPageKey checks both drivers before the editor consumes
-            // a scan. The reserved keys stay in capture mode.
-            if (scan == 1 || scan == 12 || scan == 13 || scan == 25 || (scan >= 59 && scan <= 68) ||
-                scan == 74 || scan == 78 || scan == 87 || scan == 88)
-                continue;
-            auto& target = settings_.key_bindings[active_page - 7][selected_item];
-            bool conflict = false;
-            for (auto& driver : settings_.key_bindings)
-                for (auto& mapped : driver)
-                    if (&mapped != &target && mapped == scan) conflict = true;
-            if (conflict) {
+            auto& keys = settings_.key_bindings;
+            const int driver = active_page - 7;
+            const int result = rd_menu_bind(keys[driver].data(), keys[1 - driver].data(), selected_item, u8(scan));
+            if (result < 0) {
                 sound_events.emplace_back(2, 65000);
                 key_conflict = 1;
                 rd_set_view_distance(&control_delay, 1100);
                 continue;
             }
-            key_conflict = 0;
-            target = static_cast<u8>(scan);
-            binding_key = false;
-            continue;
+            // Both reserved and accepted keys end this poll. Later edges
+            // belong to the next poll, even when capture has just ended.
+            binding_key = result == 0;
+            return;
         }
         if (enter && (active_page == 7 || active_page == 8)) {
             binding_key = true;
@@ -323,8 +317,7 @@ void MenuState::poll_controls(input::InputState& input, hal::INetworkTransport* 
                 continue;
             }
         }
-        if (active_page == 16 && scan != 1 && scan != 14 && scan != 28 && scan != 156 &&
-            scan != 200 && scan != 203 && scan != 205 && scan != 208) {
+        if (active_page == 16 && !action) {
             constexpr int directions[] = {-3, 3, -1, 1};
             for (int i = 0; i < 4; ++i)
                 if (scan == settings_.key_bindings[1][i]) {
@@ -334,21 +327,9 @@ void MenuState::poll_controls(input::InputState& input, hal::INetworkTransport* 
                 }
             continue;
         }
-        switch (scan) {
-        case 1:
-        case 14: apply_action(-6, network); break;
-        case 28:
-        case 156:
-            // Menu_ToggleScreenModeCallback reacquires the keyboard on both
-            // sides of setup. The modal dialog owns all intervening events.
-            if (active_page == multiplayer && selected_item == 1) input.reopen_keyboard();
-            apply_action(6, network);
-            break;
-        case 200: apply_action(-1, network); break;
-        case 203: apply_action(-3, network); break;
-        case 205: apply_action(3, network); break;
-        case 208: apply_action(1, network); break;
-        }
+        // The modal setup dialog owns all intervening keyboard events.
+        if (enter && active_page == multiplayer && selected_item == 1) input.reopen_keyboard();
+        if (action) apply_action(action, network);
     }
     if (!pending_callback && (callback == 1 || callback == 2)) {
         rd_menu_transition(&control_delay, transition_timers.data(), callback, 6);
