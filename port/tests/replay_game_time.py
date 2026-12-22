@@ -177,6 +177,27 @@ def main():
         expected.append(trace + [read(0x54f9a0, 'Q')])
     compare('--race-ticks', cases, expected)
 
+    # Run the following block through the last instruction before rendering.
+    cpu.mem_write(0x4357a0, b'\xc3')
+    cpu.hook_add(UC_HOOK_CODE, lambda *args: moves.append(1), begin=0x4357a0, end=0x4357a0)
+    cases, expected = [], []
+    for tick, origin, prior, elapsed in product(
+            (0, 1, 27, 28, 55, 56, 250, 1000, 0xffffffff), (0, 0xfffffff0),
+            (0., .25, .9999999999999999), (0., 1., -.25, 35.5)):
+        moves = []
+        put(TICK, tick)
+        put(ORIGIN, origin)
+        put(0x563bd0, prior, 'd')
+        put(0x563d48, elapsed, 'd')
+        cpu.reg_write(UC_X86_REG_ESP, STACK)
+        cpu.reg_write(UC_X86_REG_FPCW, 0x027f)
+        cpu.reg_write(UC_X86_REG_FPTAG, 0xffff)
+        cpu.emu_start(0x417946, 0x4179cb, count=10000)
+        assert cpu.reg_read(UC_X86_REG_EIP) == 0x4179cb
+        cases.append([tick, origin, bits(prior), bits(elapsed)])
+        expected.append([len(moves), read(0x563bd0, 'Q'), read(0x563d48, 'Q')])
+    compare('--pos-ticks', cases, expected)
+
 
 if __name__ == '__main__':
     main()

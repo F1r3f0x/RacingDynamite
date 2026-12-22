@@ -12,6 +12,18 @@ Test names resolve to `port/tests/replay_NAME.py`. Names ending in `.cpp`
 are native test files in `port/tests/`. A related test exercises the
 subsystem and may cover only a subset of each routine.
 
+## Animated scenery
+
+The [POS adapter](../port/pos_frames.py) uses the preparation and playback
+loops from pos_animation.c. The [keyframe replay](../port/tests/replay_pos.py)
+compares 22,447 frames in 73 streams with Windows, including positions,
+rotations and cursor changes at loop boundaries. A separate failure case
+checks that a rejected grid move logs the error and advances the cursor.
+The [scene replay](../port/tests/replay_scene.py) exercises the live grid.
+The [clock replay](../port/tests/replay_game_time.py) compares playback counts
+and both accumulator values in 216 cases, including millisecond wraparound.
+Linux runs this 36 Hz loop after particle updates and before rendering.
+
 ## Race settings and grid lifetime
 
 The [settings adapter](../port/race_settings.py) uses Race_SaveSettings from

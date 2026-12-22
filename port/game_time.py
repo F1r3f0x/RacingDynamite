@@ -24,6 +24,25 @@ int rd_host_ticks(int32_t *quit, int32_t *restart, double g_raceDeltaTime)
 """
 
 
+def pos_ticks(source):
+    text = source.with_name('game_state.c').read_text()
+    constants = text.split('const volatile GameStateNumeric g_stateDispatcherNumeric = {', 1)[1].split('};', 1)[0]
+    start = text.index('                int32_t elapsed_ticks =')
+    end = text.index('\n            }', start)
+    body = indent(dedent(text[start:end]), '    ')
+    body = body.replace('g_stateDispatcherNumeric.tick_scale', constants.split(',')[3].strip())
+    body = body.replace('g_nativeLastFrameTime', 'now').replace('g_racePauseElapsedMilliseconds', 'origin')
+    body = body.replace('g_cameraTickAccumulator', '(*fraction)').replace('g_cameraTickTimeElapsed', '(*elapsed)')
+    return '''
+int rd_pos_ticks(uint32_t now, uint32_t origin, double *fraction, double *elapsed)
+{
+    int steps = 0;
+''' + body.replace('PosAnim_UpdatePlayback();', '++steps;') + '''
+    return steps;
+}
+'''
+
+
 def race_ticks(source):
     text = source.with_name('game_state.c').read_text()
     start = text.index('            if ((g_subTickAccumulator +=')
@@ -252,7 +271,7 @@ static int32_t low_word(double value) {
 #define g_frameRateSampleCount clock->count
 #define g_racePauseElapsedMilliseconds clock->origin
 #define g_raceTime clock->seconds
-''' + timer + '\n' + motion(source) + host_ticks(source) + race_ticks(source) + ai_dispatch(source) + countdown(source) + display(source)
+''' + timer + '\n' + motion(source) + host_ticks(source) + race_ticks(source) + ai_dispatch(source) + countdown(source) + display(source) + pos_ticks(source)
 
 
 if __name__ == '__main__':

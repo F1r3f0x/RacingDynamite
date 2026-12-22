@@ -780,8 +780,8 @@ REVIEWS = {
     'Race_FindGroundTriangle': ('partial', 'race/ground.cpp', 'ground hazards'),
     'Race_UpdateVehiclePhysics': ('partial', 'race/ground.cpp', 'suspension contact vertical strikes hazards recovery'),
     'Race_DrawTransitionWave': ('verified', 'port/wave_c.py', 'wave'),
-    'PosAnim_UpdatePlayback': ('partial', 'race/scene.cpp', 'scene'),
-    'PosAnim_PrepareKeyframes': ('partial', 'race/startup.cpp', 'scene'),
+    'PosAnim_UpdatePlayback': ('verified', 'port/pos_frames.py', 'pos scene game_time test_phase7_scene.cpp'),
+    'PosAnim_PrepareKeyframes': ('verified', 'port/pos_frames.py', 'pos scene game_time test_phase7_scene.cpp'),
     'Race_CaptureImpactParticles': ('partial', 'race/collisions.cpp', 'pair_effects fragments'),
     'Race_UpdatePointParticleType2': ('verified', 'port/weather_c.py', 'shapes lightning'),
     'Race_UpdatePaletteParticleType6': ('partial', 'race/weather.cpp', 'lightning'),
@@ -836,6 +836,7 @@ def inventory():
     from port.remote_motion import FUNCTIONS as remote_motion
     from port.network_roster import FUNCTIONS as roster
     from port.menu_reset import FUNCTIONS as reset
+    from port.pos_frames import FUNCTIONS as pos_frames
     from port.spatial_query import FUNCTIONS as spatial_query
     from port.race_settings import FUNCTIONS as race_settings
     from port.standings import FUNCTIONS as standings
@@ -869,7 +870,7 @@ def inventory():
                                'Race_UpdateVehicleVisualEffects', 'Race_UpdateVehicleObjects', 'Race_UpdateResultsUi', 'Race_DrawSpeedometer',
                                'Race_UpdateVehiclePhysics', 'Race_ResolveVehicleContacts',
                                'Race_RenderViewportFrame', 'Race_UpdateLeader', 'Race_ConfigureScreenResolution', 'Race_UpdateChaseCamera', 'Race_ResetState'},
-                              session, ready, packets, roster, remote_motion, matrices, raster_packets, texture_groups, reset, script, widgets, fonts, records, resources, projection, queue, resource_draw, race_notices, standings, race_settings, spatial_query, cd_transport, lightmap, keyboard, banks, clocks, transitions,
+                              session, ready, packets, roster, remote_motion, matrices, raster_packets, texture_groups, reset, script, widgets, fonts, records, resources, projection, queue, resource_draw, race_notices, standings, race_settings, spatial_query, pos_frames, cd_transport, lightmap, keyboard, banks, clocks, transitions,
                               menu_panels, shade_c, cdp, ghost_capture, obstacle_math, particle_c, spline_c, weather_c, pause_c, transmission, turbo, voices, sound_requests)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)

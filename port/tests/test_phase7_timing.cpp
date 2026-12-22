@@ -284,6 +284,18 @@ int main(int argc, char** argv) {
                                         countdown) << '\n';
         return 0;
     }
+    if (argc == 2 && std::string_view(argv[1]) == "--pos-ticks") {
+        u32 tick, origin;
+        u64 prior, previous;
+        while (std::cin >> tick >> origin >> prior >> previous) {
+            auto fraction = std::bit_cast<double>(prior);
+            auto elapsed = std::bit_cast<double>(previous);
+            auto steps = rd_pos_ticks(tick, origin, &fraction, &elapsed);
+            std::cout << steps << ' ' << std::bit_cast<u64>(fraction) << ' '
+                      << std::bit_cast<u64>(elapsed) << '\n';
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--race-ticks") {
         double prior, delta;
         int count;

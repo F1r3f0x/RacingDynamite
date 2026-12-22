@@ -61,6 +61,7 @@ typedef enum {
 } RdTickEvent;
 typedef RdTickDriver (*RdReadDriver)(void *, int32_t);
 typedef int (*RdRunEvent)(void *, RdTickEvent, int32_t);
+int rd_pos_ticks(uint32_t now, uint32_t origin, double *fraction, double *elapsed);
 int rd_race_ticks(double *accumulator, double delta, int32_t count, void *context,
                   RdReadDriver read_driver, RdRunEvent run_event);
 

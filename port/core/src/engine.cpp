@@ -406,11 +406,6 @@ bool Engine::tick() {
     }
     if (advanced) {
         if (!ctx_.world.step_drivers(ctx_.lisa, ctx_.input, &ctx_.mixer)) return false;
-        ctx_.world.animation_start = ctx_.world.timing.origin_ms;
-        if (!ctx_.world.advance_scenery(ctx_.lisa, ctx_.platform.last_frame_time_ms)) {
-            ctx_.world.load_error = "animated scenery";
-            return false;
-        }
         auto& w = ctx_.world;
         auto& weather = w.scene.weather;
         const auto locals = std::span(w.racers).first(1 + w.settings.game_splitscreen);
@@ -424,6 +419,11 @@ bool Engine::tick() {
         if (ctx_.services.audio) ctx_.world.update_sounds(ctx_.mixer);
         if (!w.update_emitters(ctx_.lisa, &ctx_.mixer, &ctx_.primary_surface.palette, &ctx_.input)) {
             w.load_error = "particle update";
+            return false;
+        }
+        w.animation_start = w.timing.origin_ms;
+        if (!w.advance_scenery(ctx_.lisa, ctx_.platform.last_frame_time_ms)) {
+            w.load_error = "animated scenery";
             return false;
         }
         const bool reduced = !w.results.page && w.settings.screen_size != 0;

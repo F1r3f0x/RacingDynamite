@@ -1,5 +1,7 @@
+#include <rd/core/hal/game_time.h>
 #include "particle_c.h"
 #include <algorithm>
+#include <cstdio>
 #include <rd/core/hal/vehicle_pose.h>
 #include <rd/core/context.hpp>
 #include <rd/core/race/texture_groups.h>
@@ -384,24 +386,25 @@ void RaceWeather::update_bounds(u32 view, i32 section) {
 
 bool RaceWorldState::advance_scenery(gfx::LisaSystem& lisa, u32 now) {
     // GameState_Dispatch uses a separate 36 Hz camera/animation accumulator.
-    const double elapsed = i32(now - animation_start) * 0.036;
-    animation_fraction += elapsed - animation_elapsed;
-    animation_elapsed = elapsed;
-    while (animation_fraction >= 1) {
+    int steps = rd_pos_ticks(now, animation_start, &animation_fraction, &animation_elapsed);
+    while (steps-- > 0) {
         for (auto& t : track.animations.tracks) {
             if (t.object_index >= scene.placements.size()) return false;
             auto& d = scene.placements[t.object_index];
             if (d.runtime_state != 1) continue;
-            if (t.current_frame == t.frame_count) t.current_frame = 0;
-            if (std::size_t(t.current_frame) >= t.frames.size()) return false;
-            const auto& f = t.frames[t.current_frame++];
-            auto angle = [](i32 a) { return a >= 3600 ? a - 3600 : a; };
-            d.position = {i32(u32(d.position[0]) - u32(f.pos_x)), i32(u32(d.position[1]) - u32(f.pos_y)),
-                          i32(u32(d.position[2]) - u32(f.pos_z))};
-            d.parameter = {angle(f.rot_x), angle(f.rot_y), angle(f.rot_z)};
-            if (!lisa.update_object_spatial_grid(d)) return false;
+            if (t.frame_count <= 0 || std::size_t(t.frame_count) != t.frames.size() ||
+                t.current_frame < 0 || t.current_frame > t.frame_count)
+                return false;
+            struct Move {
+                gfx::LisaSystem& grid;
+                gfx::LisaObjectDescriptor& descriptor;
+            } move{lisa, d};
+            rd_pos_step(t.frames.data(), t.frame_count, &t.current_frame, d.position.data(), d.parameter.data(),
+                        &move, [](void* context) {
+                            auto& m = *static_cast<Move*>(context);
+                            return int(!m.grid.update_object_spatial_grid(m.descriptor));
+                        }, [](const char* message) { std::fputs(message, stderr); });
         }
-        animation_fraction -= 1;
     }
     return true;
 }

@@ -2,6 +2,7 @@
 #define RD_CORE_FORMATS_TRACK_FORMATS_HPP
 
 #include <array>
+#include <rd/core/formats/pos_frames.h>
 #include <rd/core/types.hpp>
 #include <span>
 #include <vector>
@@ -106,10 +107,7 @@ struct SrfFile {
 bool load_srf_file(std::span<const u8> data, SrfFile& out);
 std::vector<u8> save_srf_file(const SrfFile& grid);
 
-struct PosKeyframe {
-    i32 pos_x = 0, pos_y = 0, pos_z = 0;
-    i32 rot_x = 0, rot_y = 0, rot_z = 0;
-};
+using PosKeyframe = RdPosKeyframe;
 
 struct PosTrack {
     u32 object_index = 0;

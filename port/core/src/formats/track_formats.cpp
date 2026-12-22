@@ -240,19 +240,7 @@ bool load_pos_file(std::span<const u8> data, u32 plc_object_count, PosFile& out)
 }
 
 void prepare_pos_cyclic_deltas(PosTrack& track) noexcept {
-    if (track.frames.empty()) return;
-    const i32 first_x = track.frames[0].pos_x;
-    const i32 first_y = track.frames[0].pos_y;
-    const i32 first_z = track.frames[0].pos_z;
-    for (std::size_t i = 0; i < track.frames.size(); ++i) {
-        const bool last = (i + 1u == track.frames.size());
-        const i32 nx = last ? first_x : track.frames[i + 1u].pos_x;
-        const i32 ny = last ? first_y : track.frames[i + 1u].pos_y;
-        const i32 nz = last ? first_z : track.frames[i + 1u].pos_z;
-        track.frames[i].pos_x = static_cast<i32>(static_cast<u32>(track.frames[i].pos_x) - static_cast<u32>(nx));
-        track.frames[i].pos_y = static_cast<i32>(static_cast<u32>(track.frames[i].pos_y) - static_cast<u32>(ny));
-        track.frames[i].pos_z = static_cast<i32>(static_cast<u32>(track.frames[i].pos_z) - static_cast<u32>(nz));
-    }
+    rd_pos_prepare(track.frames.data(), i32(track.frames.size()));
 }
 
 } // namespace rd::formats

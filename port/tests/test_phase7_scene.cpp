@@ -1482,8 +1482,67 @@ void texture_group_bounds() {
     scene.tick_textures(track);
     check(scene.texture_ticks == 1);
 }
+void pos_cycles() {
+    formats::PosTrack stream;
+    int failed;
+    while (std::cin >> stream.frame_count >> stream.current_frame >> failed) {
+        check(stream.frame_count > 0 && stream.frame_count <= 100000 && stream.current_frame >= 0 &&
+              stream.current_frame <= stream.frame_count);
+        stream.frames.resize(stream.frame_count);
+        for (auto& f : stream.frames)
+            check(bool(std::cin >> f.pos_x >> f.pos_y >> f.pos_z >> f.rot_x >> f.rot_y >> f.rot_z));
+        formats::prepare_pos_cyclic_deltas(stream);
+        for (const auto& f : stream.frames)
+            std::cout << f.pos_x << ' ' << f.pos_y << ' ' << f.pos_z << ' '
+                      << f.rot_x << ' ' << f.rot_y << ' ' << f.rot_z << '\n';
+        std::array<i32, 3> position{25600, -127, 25600}, angles{};
+        struct Target {
+            i32* current;
+            int fail;
+            int moved_at;
+        } target{&stream.current_frame, failed, -1};
+        for (int i = 0; i <= stream.frame_count; ++i) {
+            target.moved_at = -1;
+            rd_pos_step(stream.frames.data(), stream.frame_count, &stream.current_frame,
+                        position.data(), angles.data(), &target,
+                        [](void* p) {
+                            auto& t = *static_cast<Target*>(p);
+                            t.moved_at = *t.current;
+                            return t.fail;
+                        },
+                        [](const char* text) { std::cout << text; });
+            std::cout << target.moved_at << ' ' << stream.current_frame;
+            for (auto value : position) std::cout << ' ' << value;
+            for (auto value : angles) std::cout << ' ' << value;
+            std::cout << '\n';
+        }
+    }
+    check(std::cin.eof());
+}
+
+void pos_bounds() {
+    RaceWorldState w;
+    gfx::LisaSystem lisa;
+    auto& track = w.track.animations.tracks.emplace_back();
+    track.frame_count = 1;
+    track.frames.resize(1);
+    auto& object = w.scene.placements.emplace_back();
+    check(w.advance_scenery(lisa, 28) && !track.current_frame);
+    object.runtime_state = 1;
+    track.current_frame = 2;
+    check(!w.advance_scenery(lisa, 56));
+    track.current_frame = 0;
+    track.frames.clear();
+    check(!w.advance_scenery(lisa, 84));
+}
+
 } // namespace
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--pos") {
+        pos_cycles();
+        return 0;
+    }
+    if (argc == 1) pos_bounds();
     if (argc == 1) texture_group_bounds();
     const std::filesystem::path root = "build/port-assets/data";
     headless::PosixCaseInsensitiveVfs fs(root);
