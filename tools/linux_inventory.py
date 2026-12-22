@@ -105,7 +105,7 @@ REVIEWS = {
     'Menu_ReceiveRaceState': ('verified', 'port/race_packets.py', 'packets lobby'),
     'Menu_SendRaceState': ('verified', 'port/race_packets.py', 'packets lobby'),
     'Menu_LoadSpatialGrid': ('partial', 'formats/track_formats.cpp', 'surface'),
-    'Menu_FreeSpatialGrid': ('partial', 'formats/track_formats.cpp', 'ground'),
+    'Menu_FreeSpatialGrid': ('verified', 'race/pause.cpp', 'test_phase7_camera.cpp pause'),
     'Menu_RaycastSpatialGrid': ('verified', 'port/spatial_query.py', 'surface test_phase7_ground.cpp'),
     'Menu_ComputeSpatialTriangleHeight': ('verified', 'port/spatial_query.py', 'surface test_phase7_ground.cpp'),
     'Menu_TestSpatialPositiveDZ': ('verified', 'port/spatial_query.py', 'surface test_phase7_ground.cpp'),
@@ -774,9 +774,9 @@ REVIEWS = {
     'Race_PresentScreen': ('partial', 'engine.cpp', 'sdl'),
     'Race_PresentScreenThunk': ('partial', 'engine.cpp', 'sdl'),
     'Race_ResetState': ('partial', 'race/timing.cpp', 'timing race_start finish_hud'),
-    'Race_Teardown': ('partial', 'race/pause.cpp', 'retry pause'),
+    'Race_Teardown': ('partial', 'race/pause.cpp', 'retry pause test_phase7_camera.cpp profile cd_transport'),
     'Race_LoadGhostData': ('partial', 'race/replay.cpp', 'ghost rival'),
-    'Race_SaveSettings': ('partial', 'race/results.cpp', 'profile records display_keys sdl'),
+    'Race_SaveSettings': ('verified', 'port/race_settings.py', 'race_settings test_phase7_camera.cpp profile records display_keys sdl'),
     'Race_FindGroundTriangle': ('partial', 'race/ground.cpp', 'ground hazards'),
     'Race_UpdateVehiclePhysics': ('partial', 'race/ground.cpp', 'suspension contact vertical strikes hazards recovery'),
     'Race_DrawTransitionWave': ('verified', 'port/wave_c.py', 'wave'),
@@ -837,6 +837,7 @@ def inventory():
     from port.network_roster import FUNCTIONS as roster
     from port.menu_reset import FUNCTIONS as reset
     from port.spatial_query import FUNCTIONS as spatial_query
+    from port.race_settings import FUNCTIONS as race_settings
     from port.standings import FUNCTIONS as standings
     from port.race_notices import FUNCTIONS as race_notices
     from port.resource_draw import FUNCTIONS as resource_draw
@@ -868,7 +869,7 @@ def inventory():
                                'Race_UpdateVehicleVisualEffects', 'Race_UpdateVehicleObjects', 'Race_UpdateResultsUi', 'Race_DrawSpeedometer',
                                'Race_UpdateVehiclePhysics', 'Race_ResolveVehicleContacts',
                                'Race_RenderViewportFrame', 'Race_UpdateLeader', 'Race_ConfigureScreenResolution', 'Race_UpdateChaseCamera', 'Race_ResetState'},
-                              session, ready, packets, roster, remote_motion, matrices, raster_packets, texture_groups, reset, script, widgets, fonts, records, resources, projection, queue, resource_draw, race_notices, standings, spatial_query, cd_transport, lightmap, keyboard, banks, clocks, transitions,
+                              session, ready, packets, roster, remote_motion, matrices, raster_packets, texture_groups, reset, script, widgets, fonts, records, resources, projection, queue, resource_draw, race_notices, standings, race_settings, spatial_query, cd_transport, lightmap, keyboard, banks, clocks, transitions,
                               menu_panels, shade_c, cdp, ghost_capture, obstacle_math, particle_c, spline_c, weather_c, pause_c, transmission, turbo, voices, sound_requests)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)

@@ -244,6 +244,25 @@ void dump_elimination_calls(const RaceWorldState& world) {
 }
 } // namespace
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--save-settings") {
+        RaceWorldState w;
+        MenuState menu;
+        auto& s = w.settings;
+        int count;
+        while (std::cin >> s.game_mode >> count >> s.multiplayer_mode >> w.ai_random >>
+               s.screen_size >> s.resolution_mode) {
+            w.racers.resize(count);
+            for (int i = 0; i < 8; ++i) s.driver_order[i] = 0x13570000 + i;
+            check(menu.sync_race_settings(w));
+            formats::BtzSettings saved;
+            check(formats::load_btz_settings(menu.export_settings(), saved));
+            check(saved.driver_order == s.driver_order);
+            std::cout << w.ai_random << ' ' << saved.screen_size << ' ' << saved.resolution_mode;
+            for (auto slot : saved.driver_order) std::cout << ' ' << slot;
+            std::cout << '\n';
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--midpoint") {
         RacerPhysics p;
         u64 rx, rz, fx, fz;

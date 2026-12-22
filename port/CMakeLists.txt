@@ -154,6 +154,10 @@ add_custom_command(OUTPUT spatial_query.c
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/spatial_query.py"
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/menu.c" "${CMAKE_CURRENT_BINARY_DIR}/spatial_query.c"
     DEPENDS spatial_query.py ../decomp/src/menu.c VERBATIM)
+add_custom_command(OUTPUT race_settings.c
+    COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/race_settings.py"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race_teardown.c" "${CMAKE_CURRENT_BINARY_DIR}/race_settings.c"
+    DEPENDS race_settings.py ../decomp/src/race_teardown.c VERBATIM)
 add_custom_command(OUTPUT standings.c
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/standings.py"
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race.c" "${CMAKE_CURRENT_BINARY_DIR}/standings.c"
@@ -250,6 +254,7 @@ add_library(rd_core STATIC
     menu_transition.c
     hud_motion.c
     spatial_query.c
+    race_settings.c
     standings.c
     race_notices.c
     hud_layout.c

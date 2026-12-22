@@ -12,6 +12,20 @@ Test names resolve to `port/tests/replay_NAME.py`. Names ending in `.cpp`
 are native test files in `port/tests/`. A related test exercises the
 subsystem and may cover only a subset of each routine.
 
+## Race settings and grid lifetime
+
+The [settings adapter](../port/race_settings.py) uses Race_SaveSettings from
+race_teardown.c. Local races outside championship mode shuffle driver slots
+when more than one racer participates. The [settings replay](../port/tests/replay_race_settings.py)
+checks the saved order, screen size, resolution and next random seed against
+288 Windows saves. The SDL profile callback handles the file write.
+The [championship test](../port/tests/test_phase7_camera.cpp) checks the
+advanced stage and order at fade-out and teardown, with the surface grid
+released between saves and reloaded on restart. Linux releases the grid's
+owned vectors in place of freeing one relocated Windows allocation.
+The complete teardown sequence remains partial, including presentation
+and the ordering of individual HUD releases.
+
 ## Track surface queries
 
 The [surface adapter](../port/spatial_query.py) takes both signed span

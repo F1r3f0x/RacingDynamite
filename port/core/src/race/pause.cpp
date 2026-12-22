@@ -6,13 +6,30 @@
 #include <algorithm>
 #include <rd/core/championship.h>
 #include <rd/core/engine.hpp>
+#include <rd/core/foundation/random.hpp>
+#include <rd/core/race/race_settings.h>
 #include <rd/core/formats/images.hpp>
 
 namespace rd {
 
+bool MenuState::sync_race_settings(RaceWorldState& world) {
+    auto& s = world.settings;
+    if (world.racers.size() > s.driver_order.size()) return false;
+    rd_save_race_settings(s.game_mode, int(world.racers.size()), s.multiplayer_mode,
+                          s.driver_order.data(), &world.ai_random,
+                          [](u32* seed) { return random_unit_float(*seed); },
+                          s.screen_size, s.resolution_mode, &settings_.screen_size, &settings_.resolution_mode);
+    settings_.driver_order = s.driver_order;
+    if (!s.game_mode) settings_.track_index = s.track_index;
+    values[10][0] = settings_.resolution_mode;
+    values[10][1] = 3 - settings_.screen_size;
+    values[11][2] = s.cd_track_mode;
+    return true;
+}
+
 bool Engine::leave_race(bool restart, bool advance) {
     auto& w = ctx_.world;
-    auto settings = w.settings;
+    auto& settings = w.settings;
     auto scores = w.results.scores;
     if (advance) {
         std::array<i32, 8> places{};
@@ -22,8 +39,18 @@ bool Engine::leave_race(bool restart, bool advance) {
         settings.track_index = rd_advance_round(settings.track_index, int(w.racers.size()), places.data(),
                                                 scores.data(), settings.driver_order.data());
     }
+    // Race_SaveGhostAndStandings saves after updating the grid at fade-out.
+    // Race_Teardown saves again, including on direct pause-menu exits.
+    auto save = [&] {
+        if (!ctx_.menu.sync_race_settings(w)) return false;
+        if (on_menu_settings_applied) on_menu_settings_applied();
+        return true;
+    };
+    if (w.results.fade <= 0 && !save()) return false;
     auto opponent = std::move(w.replay.opponent);
     const int credits = ctx_.game.championship_credits;
+    stop_cd();
+    w.track.surface = {};
     for (const auto& group : w.instruments)
         for (auto font : group)
             if (font >= 0) ctx_.fonts.unload(ctx_.sprites, font);
@@ -31,11 +58,8 @@ bool Engine::leave_race(bool restart, bool advance) {
     ctx_.platform.race_paused = 0;
     ctx_.game.in_race = 0;
     ctx_.game.num_racers = 0;
-    // Race_SaveSettings persists the preferred size, even after results
-    // temporarily expanded the viewport to the full screen.
-    ctx_.menu.values[10][0] = settings.resolution_mode;
-    ctx_.menu.values[10][1] = 3 - settings.screen_size;
-    ctx_.menu.values[11][2] = settings.cd_track_mode;
+    if (!save()) return false;
+    const auto next_settings = settings;
     if (!set_display_mode(0)) return false;
     if (!ctx_.mixer.configure(ctx_.mixer.sample_rate(), 2)) return false;
     if (restart) {
@@ -45,7 +69,7 @@ bool Engine::leave_race(bool restart, bool advance) {
             session.retry = 0;
             std::ranges::fill(session.active, 0);
         }
-        if (!start_race(settings)) return false;
+        if (!start_race(next_settings)) return false;
         ctx_.game.championship_credits = credits;
         ctx_.world.results.scores = scores;
         const auto& saved = ctx_.world.replay.opponent;

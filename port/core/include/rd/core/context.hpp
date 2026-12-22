@@ -277,6 +277,7 @@ struct MenuState {
     const formats::BtzSettings& saved_settings() const { return settings_; }
     bool load_settings(std::span<const u8> bytes);
     void sync_unlocks(const formats::BtzSettings& source);
+    bool sync_race_settings(struct RaceWorldState& world);
     void sync_records(const formats::BtzSettings& source) { settings_.track_records = source.track_records; }
     SettingsImage export_settings() const;
     void prepare_names();

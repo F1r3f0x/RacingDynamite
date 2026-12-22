@@ -622,8 +622,19 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
     check(w.results.page == 3 && w.results.angle == 1);
     press(28);
     check(w.results.page == 5 && w.results.angle == 2);
+    int saves = 0;
+    game.on_menu_settings_applied = [&] {
+        formats::BtzSettings saved;
+        check(formats::load_btz_settings(ctx.menu.export_settings(), saved));
+        check(saved.track_index == 1 && saved.driver_order[0] == 5 && saved.driver_order[5] == 0);
+        check(saved.screen_size == w.settings.screen_size && saved.resolution_mode == w.settings.resolution_mode);
+        check(w.track.surface.cells.empty() == (saves == 1));
+        ++saves;
+    };
     press(28);
     ticks(120);
+    check(saves == 2 && !w.track.surface.cells.empty());
+    game.on_menu_settings_applied = {};
     check(w.track.index == 1 && w.results.scores[0] == 10 && w.results.scores[5] == 1);
     check(w.settings.driver_order[0] == 5 && w.settings.driver_order[5] == 0);
     if (!joystick) {
