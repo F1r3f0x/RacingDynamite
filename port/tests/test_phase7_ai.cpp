@@ -105,7 +105,7 @@ int main(int argc, char** argv) {
         r.motion_heading = motion;
         r.speed_metric = metric;
         r.turbo_charge = charge;
-        r.transform_timer = timer;
+        r.crushed_ticks = timer;
         w.physics[0].speed = speed;
         w.physics[0].front_point = {px, pz};
         a.tuning_params[0] = .5;
@@ -127,6 +127,11 @@ int main(int argc, char** argv) {
         auto c = a.controls;
         if (argc == 1) {
             if (c.throttle != 100 || c.brake || c.steering >= 0 || a.sight_lookahead != 8) return 2;
+            r.crushed_ticks = 32;
+            if (!w.decide_ai(0) || a.controls.steering != -c.steering) return 11;
+            r.crushed_ticks = 33;
+            if (!w.decide_ai(0) || a.controls.steering != c.steering) return 12;
+            r.crushed_ticks = 0;
             w.physics[0].speed = 0;
             a.stuck_recovery_ticks = 60;
             if (!w.decide_ai(0) || a.controls.brake != 100 || a.controls.steering != 70) return 3;

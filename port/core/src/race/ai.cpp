@@ -156,7 +156,7 @@ bool RaceWorldState::decide_ai(std::size_t i) {
     if (side && best > 2 && curvature < 2 &&
         std::abs(wrap(double(look[0]->heading[1]) - cur->heading[1])) < .3)
         steer += ((curvature - 1) * (-side * 50) - steer) / (2.5 * std::max(1., progress * -side));
-    if (r.transform_timer && r.transform_timer < 32.4 - tier * 9) steer = -steer;
+    if (r.crushed_ticks && r.crushed_ticks < 32.4 - tier * 9) steer = -steer;
     bool zone = (id == 1 && sec > 84 && sec < 95 && progress <= 0) ||
                 (id == 4 && section > 61 && section < 65) || (id == 5 && sec >= 146 && sec <= 148);
     auto& ticks = a.stuck_recovery_ticks;

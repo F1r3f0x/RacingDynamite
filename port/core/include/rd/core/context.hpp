@@ -82,7 +82,6 @@ struct RacerState {
     bool splash_sound = false;
     f64 turbo_charge = 0.0;
     f64 motion_heading = 0;
-    i32 transform_timer = 0;
     i32 airborne = 0;
     i32 landing_impact = 0, dirt_contact = 0;
     i32 water_spray_ticks = 0;

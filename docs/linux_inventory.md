@@ -2055,6 +2055,32 @@ previous bytes.
 [Native CMake tests](../build/live-session/pro-yodel-qualifier-inputs/fallback-ctest.log)
 [Canada results frames](../build/live-session/pro-yodel-qualifier-inputs/canada-fallback-check.log)
 
+### Opponent steering after a crush
+
+On the third Pro Yodel Peaks attempt, the 500-frame comparison first
+shows a pose difference at 100.324 seconds. All 143 same-input dynamics
+replays match their sampled outputs. The first difference in an input
+used by the integrator is slot 1's steering on half-step 7623. The live
+controller had requested `+1` in Windows and `-1` in Linux at 100.296
+seconds, the first different control in 109 joined decisions. The
+original's crush timer is 14 at that decision, inside the Pro reversal
+window of 14.4 ticks. The native AI used a timer that the test fixture
+could set. It now reads `crushed_ticks`, the field already advanced by
+the live collision and terrain updates. The native AI test checks both
+sides of the novice reversal threshold. All 17 CMake tests pass. The
+course and successive field replays match 9,390 and 6,825 Windows AI
+decisions respectively across the seven courses. Both Canada results
+frames retain their previous bytes.
+
+[Dense frame comparison](../build/live-session/pro-yodel-late-qualifier/frame-comparison.json)
+[Same-input dynamics](../build/live-session/pro-yodel-late-qualifier/dynamics-comparison.json)
+[Original and native control decisions](../build/live-session/pro-yodel-late-qualifier/ai-comparison.json)
+[Original crush timer trace](../build/live-session/pro-yodel-late-qualifier/windows-transform/frames.ndjson)
+[Course replay](../build/live-session/pro-yodel-late-qualifier/crush-steering-course-replay.log)
+[Successive field replay](../build/live-session/pro-yodel-late-qualifier/crush-steering-field-replay.log)
+[CMake tests with SDL](../build/live-session/pro-yodel-late-qualifier/crush-steering-sdl-ctest.log)
+[Canada results frames](../build/live-session/pro-yodel-late-qualifier/canada-crush-steering-check.log)
+
 ### Longer synchronized starts
 
 The replay holds acceleration for at least 8.5 seconds after green.
