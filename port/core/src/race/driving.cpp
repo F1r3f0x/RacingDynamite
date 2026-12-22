@@ -241,7 +241,7 @@ void RaceWorldState::apply_controls(std::size_t i, DriverControls controls, inpu
     };
     if (ai || joystick) select_gear();
     update_powertrain(i, r.gear > 0 ? throttle : -(automatic ? brake : throttle), r.gear > 0);
-    update_turbo(i, action);
+    update_turbo(i, 0, mixer, TurboPhase::advance);
     t.finished = r.has_quit_or_finished;
     t.finish_gate = r.follow_finished;
     t.rank = r.finish_position;
@@ -253,12 +253,19 @@ void RaceWorldState::apply_controls(std::size_t i, DriverControls controls, inpu
     if (automatic) {
         rd_drive_direction(&t, throttle, brake);
         publish();
-        if (!ai && !joystick) select_gear();
     } else {
         rd_brake(&t, brake);
     }
     p.drift_mode = t.drift_mode;
     r.skid_ticks = t.event_2f8;
+    // Vehicle setup initializes the wheel filter at racer offset 0xa8 to 10.
+    RdSteering filter{player.car_model_id, player.controller_kind, player.input_device,
+                      10., r.wheel_angle, r.speed_metric, r.grip, p.smoothed_steering};
+    rd_steer(&filter, steering);
+    r.wheel_angle = filter.filtered_b0;
+    p.smoothed_steering = filter.steering;
+    if (action) update_turbo(i, action, mixer, TurboPhase::activate);
+    if (!ai && !joystick) select_gear();
     if (!automatic && !joystick) {
         for (int k : {4, 5}) {
             if (held(k) && r.shift_latch != player.key_bindings[k]) {
@@ -268,13 +275,6 @@ void RaceWorldState::apply_controls(std::size_t i, DriverControls controls, inpu
         }
         if (!held(4) && !held(5)) r.shift_latch = 0;
     }
-
-    // Vehicle setup initializes the wheel filter at racer offset 0xa8 to 10.
-    RdSteering filter{player.car_model_id, player.controller_kind, player.input_device,
-                      10., r.wheel_angle, r.speed_metric, r.grip, p.smoothed_steering};
-    rd_steer(&filter, steering);
-    r.wheel_angle = filter.filtered_b0;
-    p.smoothed_steering = filter.steering;
 }
 
 // Random_GetUnitFloat uses the low 14 bits of the CRT result.
@@ -516,7 +516,10 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, input::InputState& keys
         if (!update_skids(lisa, i, mixer)) return false;
         wheel_particles(i);
         racers[i].ease_body_angles();
-        if (remote(i)) continue;
+        if (remote(i)) {
+            if (players[i].controller_kind == 2) update_turbo(i, 0, mixer);
+            continue;
+        }
         if ((players[i].controller_kind == 0 || players[i].controller_kind == 2) &&
             players[i].input_device >= 0 && players[i].input_device <= 3)
             apply_controls(i, {}, keys, mixer);

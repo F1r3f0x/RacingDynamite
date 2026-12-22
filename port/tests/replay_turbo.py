@@ -1,5 +1,8 @@
 """Check turbo charge, force and velocity against Windows and exercise the live controls."""
+import itertools
 import math
+import struct
+from unicorn import UC_HOOK_CODE
 import subprocess
 import sys
 
@@ -7,9 +10,54 @@ from replay_driving import ROOT, ENTER, UP, run
 
 sys.path.insert(0, str(ROOT / 'tests'))
 from race_transition_parent.run import TransitionParentOracle
+from race_control_sink.run import ControlSinkOracle, ENTRY, PLAYERS, RACERS, VOICE
+
+
+def audio():
+    oracle = ControlSinkOracle()
+    vm = oracle.engine(None)
+    rows, expect = [], []
+
+    def seed(cpu, address, size, data):
+        # The shared fixture observes +0x34. SoundVoice.frequency is +0x10.
+        vm.write(VOICE + 0x10, struct.pack('<i', 22050))
+        for address, value in [(RACERS + 0x53c, active), (RACERS + 0x548, cooldown),
+                               (RACERS + 0x528, finished), (PLAYERS + 4, ai)]:
+            vm.write(address, struct.pack('<i', value))
+
+    vm.uc.hook_add(UC_HOOK_CODE, seed, begin=ENTRY, end=ENTRY)
+    for action, energy, timer, active, cooldown, finished, ai in itertools.product(
+            range(3), (19, 19.45, 20.1, 98, 100), (-1, 0), (0, 1), (0, 1, 29), (0, 1), (0, 1)):
+        # The control fixture stubs the parent. Account for its decay or
+        # model-zero recharge before asking Windows about activation.
+        after = energy - 2.5 if active else min(100, energy + .55)
+        ref = oracle.observe(vm, True, action=action, energy=after, timer=timer, handle=42)
+        state = ref['final']
+        sound = (-1, 5000, 22050)
+        for event in ref['accesses']:
+            if event[0] == 'sound':
+                assert event[1] == 3
+                sound = (event[2], event[3], 22000)
+        rows.append((0, action, energy, timer, active, cooldown, finished, ai, 0, 0))
+        old_frequency, = struct.unpack('<i', vm.uc.mem_read(VOICE + 0x10, 4))
+        expect.append([state['st'], state['cd'], old_frequency, *sound, 0])
+
+    for index, split in itertools.product(range(3), (0, 1)):
+        rows.append((index, 0, 100.5, -1, 0, 0, 0, 0, split, 0))
+        sound = (2, 65536, 22000) if index == 0 or (index == 1 and split) else (-1, 5000, 22050)
+        expect.append([0, 0, 22050, *sound, 0])
+    rows.append((1, 0, 80, -1, 1, 0, 0, 2, 0, 1))
+    expect.append([1, 0, 0, 0, 40960, 22000, 0])
+    lines = subprocess.check_output([ROOT / 'port/build-san/rd_dynamics_tests', '--turbo-audio'],
+                                    text=True, input=''.join(' '.join(map(str, r)) + '\n' for r in rows))
+    for row, expected, line in zip(rows, expect, lines.splitlines(), strict=True):
+        assert list(map(int, line.split())) == expected, (row, expected, line)
+    print(f'Checked {len(rows)} turbo mixer and cooldown cases.')
+
 
 
 def main():
+    audio()
     oracle = TransitionParentOracle()
     vm = oracle.engine(None)
     inputs, expected = [], []

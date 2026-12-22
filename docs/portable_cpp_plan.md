@@ -1340,18 +1340,23 @@ The [turbo replay](../port/tests/replay_turbo.py) compares energy, mode,
 engine force and both velocity components in 220 cases at Windows
 `0x442ec0`. Live runs check launch and standard activation, exhaustion,
 an attempted restart during recharge, full recovery and opponent use.
-Burst sounds play through the mixer. Both activation modes emit ten
-sprites from the rear of the vehicle. Model 8 also checks each exhaust
-pipe separately when the elapsed race clock modulo three is below one.
-It samples both chances before turbo activation, even at low throttle.
+The [C adapter](../port/turbo.py) advances existing turbo before braking
+and steering and dispatches new actions afterward. The mixer plays a
+model-specific burst and a separate activation cue. Model 3 requests a
+siren if its previous handle no longer resolves. The warning cooldown
+decrements only on action 1. A charge above 100 on an idle update plays
+the ready sound for player one or the second split-screen player before
+clamping to 100.
 
-The [exhaust comparison](../port/tests/replay_exhaust.py) captures the
-original exhaust and burst packets at `0x444450` and `0x443320` with a
-common vehicle pose. It feeds those packets to the Windows sprite update
-and compares the texture, pose and complete mesh over 1,350 updates.
-Ten cases cover timing, throttle, speed, one or both pipes, standard
-turbo and launch. The combined case checks that the burst continues the
-random sequence after both pipes. The test stubs sound and scene calls.
+The [exhaust comparison](../port/tests/replay_exhaust.py) captures Windows
+packets from periodic exhaust, initial bursts and active trails at
+0x444450, 0x443320 and 0x443640. It compares the random seed, counter,
+texture, pose and mesh over 9,786 sprite updates in 59 cases. Model 8 checks
+both pipes on eligible clock ticks before activation and separately checks
+four chances during active turbo. Model 3 alternates two sets of four light
+frames. The launch burst adds ten sprites when both counter bits in mask
+0x0a are set. See the [inventory](linux_inventory.md#turbo-exhaust-and-burst-audio)
+for the limits of these comparisons.
 
 #### Road signs
 

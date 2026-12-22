@@ -88,6 +88,8 @@ struct RacerState {
     i32 current_standing_rank = 0;
     i32 has_quit_or_finished = 0;
     i32 turbo_active = 0, previous_action = 0;
+    i32 turbo_pending = 0, turbo_cooldown = 0;
+    u32 turbo_counter = 0, turbo_voice = 0, siren_voice = 0;
     bool rear_view = false;
     f64 needle_angle = 0;
     std::array<gfx::LisaVertex,3> update_needle(i32 right, int bottom = 200, int layout = 0);
@@ -555,7 +557,6 @@ struct RaceSounds {
         formats::EngineInfCurves curves;
         std::array<u32, 2> engine{}, road{};
         u32 skid = 0;
-        int last_turbo = 0;
         bool crushed = false;
     };
     std::vector<Car> cars;
@@ -670,8 +671,6 @@ struct RaceWorldState {
     bool advance_wreck(gfx::LisaSystem& lisa, RaceParticle& wreck);
     bool reset_vehicle(gfx::LisaSystem& lisa, std::size_t index);
     bool advance_debris(gfx::LisaSystem& lisa, std::size_t slot);
-    void exhaust_particles(std::size_t index);
-    void turbo_particles(std::size_t index);
     bool update_skids(gfx::LisaSystem& lisa, std::size_t index, audio::AudioEngine* mixer = nullptr);
     void wheel_particles(std::size_t index);
     bool publish_particle(const RaceParticle& particle);
@@ -686,7 +685,9 @@ struct RaceWorldState {
     DriverControls joystick_controls(std::size_t index, input::InputState& keys);
     void apply_controls(std::size_t index, DriverControls controls, input::InputState& keys,
                         audio::AudioEngine* mixer);
-    void update_turbo(std::size_t index, i32 action);
+    enum class TurboPhase { advance, activate, both };
+    void update_turbo(std::size_t index, i32 action, audio::AudioEngine* mixer = nullptr,
+                      TurboPhase phase = TurboPhase::both);
     void update_powertrain(std::size_t index, i32 throttle, bool remap, bool boost_enabled = true);
     void update_lap(std::size_t index, f64 seconds);
     GroundResult ray_result;

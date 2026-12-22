@@ -1239,3 +1239,30 @@ across all models and three joystick modes. A [live race test](../port/tests/tes
 checks that centering a joystick clears steering on the next physics update.
 These comparisons cover valid driver state and individual updates. They do
 not verify a complete lap trajectory.
+
+## Turbo, exhaust and burst audio
+
+The [adapter](../port/turbo.py) binds the transition parent, active trail,
+periodic exhaust and attached burst in [race.c](../decomp/src/race.c) to
+one live driver. It also uses the control sink's action branches. Remote
+players consume the pending burst flag at 0x550 from the packet adapter.
+The control sink remains partial because the tests isolate earlier engine
+and surface audio calls and do not verify the entire cached input path.
+
+The [turbo replay](../port/tests/replay_turbo.py) compares 220 Windows
+force and charge updates and 720 Windows control cases, then checks six
+recharge scenarios and one pending network burst. The Windows fixture
+observes a word at voice offset 0x34. The Linux replay separately seeds
+and reads the prior voice's frequency at 0x10 as laid out in
+[audio.h](../decomp/include/audio.h). The [native mixer test](../port/tests/test_phase7_dynamics.cpp)
+checks repeated bursts for all eleven models, attenuation, the siren's
+loop count and handle reuse. The [audio replay](../port/tests/replay_sound.py)
+checks stereo output in the running port. It does not compare the complete
+waveform to a Windows recording.
+
+The [sprite replay](../port/tests/replay_exhaust.py) compares 9,786 Windows
+updates, including each sprite's final frame, with the same initial pose
+and random seed. It covers both launch and standard boost, every model,
+all 16 police light phases, and exhaust with throttle on and off. These
+checks use valid models and a particle pool with available slots. Particle
+replacement at capacity and whole-race random sequences are separate.

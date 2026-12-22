@@ -1,3 +1,4 @@
+#include <rd/core/race/turbo.h>
 #include <rd/core/race/transmission.h>
 #include <algorithm>
 #include <cmath>
@@ -179,36 +180,105 @@ bool RaceWorldState::setup_vehicles(hal::IFileSystem& fs) {
 
 // Race_UpdateVehicleTransitionParent (0x442ec0) advances the existing burst
 // before Race_ApplyVehicleControlSink accepts a new activation.
-void RaceWorldState::update_turbo(std::size_t i, i32 action) {
-    constexpr int force[] = {110, 250, 125, 280, 220, 210, 370, 200, 190, 375, 380, 145};
-    constexpr double recovery[] = {.55, .4, .6, .4, .45, .4, .4, .5, .55, .4, .4};
+void RaceWorldState::update_turbo(std::size_t i, i32 action, audio::AudioEngine* mixer, TurboPhase phase) {
     auto& r = racers.at(i);
     auto& p = physics.at(i);
     const auto& driver = players.at(i);
     const auto model = driver.car_model_id;
     if (model < 0 || model >= 11) return;
-    auto& energy = r.turbo_charge;
-    if (r.turbo_active) {
-        energy = std::max(0., energy - 2.5);
-        if (!energy) r.turbo_active = 0;
-        const float correction = float(std::max(0., (20 - p.speed) * 10000));
-        if (r.turbo_active == 1) {
-            p.engine_force += force[driver.controller_kind == 1 ? 11 : model] * energy + correction;
-        } else if (r.turbo_active == 2) {
-            p.engine_force += energy * 20000 + correction;
-            p.velocity_x += std::cos(r.yaw) * energy * .01;
-            p.velocity_z += std::sin(r.yaw) * energy * .01;
+    struct Context {
+        RaceWorldState& world;
+        std::size_t index;
+        audio::AudioEngine* mixer;
+    } context{*this, i, mixer};
+    RdTurbo t{};
+    t.context = &context;
+    t.index = i32(i);
+    t.split = settings.game_splitscreen;
+    t.model = model;
+    t.controller = driver.controller_kind;
+    t.finished = r.has_quit_or_finished;
+    t.active = r.turbo_active;
+    t.pending = r.turbo_pending;
+    t.cooldown = r.turbo_cooldown;
+    t.rear = models[model].bounds[0];
+    t.counter = r.turbo_counter;
+    t.handle = r.turbo_voice;
+    t.siren = r.siren_voice;
+    t.high = r.high_throttle;
+    t.elapsed = timing.elapsed;
+    t.rear_x = p.rear_point[0];
+    t.rear_z = p.rear_point[1];
+    t.energy = r.turbo_charge;
+    t.countdown = timing.countdown;
+    t.speed = p.speed;
+    t.force = p.engine_force;
+    t.vx = p.velocity_x;
+    t.vz = p.velocity_z;
+    t.x = r.pos_x;
+    t.y = r.pos_y;
+    t.z = r.pos_z;
+    t.dx = r.vel_x;
+    t.dz = r.vel_z;
+    t.yaw = r.yaw;
+    t.pitch = r.pitch;
+    t.roll = r.roll;
+    t.random = [](void* ctx) { return static_cast<Context*>(ctx)->world.random_unit(); };
+    t.publish = [](void* ctx, const u32* packet) {
+        RaceParticle particle;
+        for (int axis = 0; axis < 3; ++axis) {
+            particle.position[axis] = i32(packet[1 + axis]);
+            particle.velocity[axis] = i32(packet[4 + axis]);
+            particle.vertex[axis] = i32(packet[15 + axis]);
+            particle.rotation[axis] = i32(packet[18 + axis]);
         }
-    } else {
-        // Overshoot lasts one update before the full-charge clamp.
-        energy = energy < 100 ? energy + recovery[model] : 100;
+        particle.drag = packet[7];
+        particle.gravity = packet[8];
+        particle.texture = packet[9];
+        particle.frame = packet[10];
+        particle.frame_step = packet[11];
+        particle.size = packet[12];
+        particle.growth = packet[13];
+        particle.first_frame = packet[14];
+        particle.lifetime = packet[22];
+        static_cast<Context*>(ctx)->world.publish_particle(particle);
+    };
+    t.live = [](void* ctx, u32 handle) -> int {
+        auto* audio = static_cast<Context*>(ctx)->mixer;
+        return audio && audio->resolve(handle);
+    };
+    t.spatial = [](void* ctx, int sample, int loops, int volume, int rate, int priority,
+                   float x, float z) -> u32 {
+        auto& c = *static_cast<Context*>(ctx);
+        if (!c.mixer) return 0;
+        return c.mixer->play(c.world.sounds.boost(sample),
+                             {c.world.spatial_volume(x, z, volume), u32(rate), loops, priority});
+    };
+    t.stop = [](void* ctx, u32 handle) {
+        if (auto* audio = static_cast<Context*>(ctx)->mixer) audio->stop(handle);
+    };
+    t.play = [](void* ctx, int sample, int volume) -> u32 {
+        auto& c = *static_cast<Context*>(ctx);
+        if (!c.mixer) return 0;
+        const auto& rear = c.world.physics[c.index].rear_point;
+        const auto level = c.world.spatial_volume(int(rear[0]), int(rear[1]), volume);
+        return c.mixer->play(c.world.sounds.boost(sample), {level, 22000});
+    };
+    if (phase != TurboPhase::activate) {
+        rd_turbo_step(&t);
+        if (model == 8) rd_exhaust(&t);
     }
-    if (model == 8) exhaust_particles(i);
-    if (action == 2 || (action == 1 && energy >= 100 && !r.turbo_active &&
-                        timing.countdown < 0 && !r.has_quit_or_finished)) {
-        r.turbo_active = action;
-        turbo_particles(i);
-    }
+    if (phase != TurboPhase::advance) rd_turbo_action(&t, action);
+    r.turbo_active = t.active;
+    r.turbo_pending = t.pending;
+    r.turbo_cooldown = t.cooldown;
+    r.turbo_counter = t.counter;
+    r.turbo_voice = t.handle;
+    r.siren_voice = t.siren;
+    r.turbo_charge = t.energy;
+    p.engine_force = t.force;
+    p.velocity_x = t.vx;
+    p.velocity_z = t.vz;
 }
 
 // Race_UpdateVehiclePowertrain (0x442670). Torque uses the selected model,

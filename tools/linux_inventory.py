@@ -697,7 +697,7 @@ REVIEWS = {
     'Race_IntegrateVerticalBody': ('verified', 'race/driving.cpp', 'vertical water contact_effects awards'),
     'Race_HandleVehicleLanding': ('verified', 'port/remote_motion.py', 'remote lobby'),
     'Race_ClampBodyAcceleration': ('verified', 'race/driving.cpp', 'lean vehicle_frames'),
-    'Race_ApplyVehicleControlSink': ('partial', 'race/driving.cpp', 'transmission driving'),
+    'Race_ApplyVehicleControlSink': ('partial', 'race/driving.cpp', 'transmission driving turbo'),
     'Race_StepPhysicsFrame': ('partial', 'race/driving.cpp', 'driving skids math pair_effects contact_effects remote lobby network_sdl'),
     'Race_UpdateCameraSmoothing': ('verified', 'port/transmission.py', 'transmission driving joystick'),
     'Race_TransformFourPoints': ('verified', 'race/collisions.cpp', 'pairs walls'),
@@ -711,7 +711,7 @@ REVIEWS = {
     'Race_SpawnLandingPuffParticles': ('partial', 'race/particles.cpp', 'landing'),
     'Race_SpawnTireSmokeParticles': ('partial', 'race/particles.cpp', 'smoke'),
     'Race_UpdateSpriteParticleType1': ('partial', 'race/particles.cpp', 'smoke'),
-    'Race_SpawnPeriodicExhaustParticles': ('partial', 'race/particles.cpp', 'exhaust'),
+    'Race_SpawnPeriodicExhaustParticles': ('verified', 'port/turbo.py', 'exhaust turbo'),
     'Race_PublishSceneryParticle': ('partial', 'race/particles.cpp', 'smoke fragments environment'),
     'Race_UpdateSceneryParticles': ('partial', 'race/particles.cpp', 'smoke fragments environment'),
     'Race_UpdateWeatherGeometry': ('partial', 'race/weather.cpp', 'weather lightning smoke'),
@@ -766,9 +766,9 @@ REVIEWS = {
     'Race_InitWeather': ('partial', 'race/scene.cpp', 'scene'),
     'Race_UpdateSurfaceVoice': ('partial', 'race/sound.cpp', 'sound'),
     'Race_PlaySpatialSound': ('partial', 'race/sound.cpp', 'sound pair_effects contact_effects skid_audio'),
-    'Race_UpdateVehicleTransitionParent': ('partial', 'race/vehicles.cpp', 'turbo'),
-    'Race_UpdateVehicleTransition': ('partial', 'race/vehicles.cpp', 'turbo'),
-    'Race_PlayAttachedBurstVoice': ('partial', 'race/particles.cpp', 'exhaust'),
+    'Race_UpdateVehicleTransitionParent': ('verified', 'port/turbo.py', 'turbo exhaust packets'),
+    'Race_UpdateVehicleTransition': ('verified', 'port/turbo.py', 'turbo exhaust'),
+    'Race_PlayAttachedBurstVoice': ('verified', 'port/turbo.py', 'exhaust turbo sound'),
     'Race_SpawnEliminationParticles': ('partial', 'race/particles.cpp', 'elimination'),
     'Race_ShadeBlit': ('verified', 'port/shade_c.py', 'shade loading pause boards awards retry split_awards pages models backdrop'),
     'Race_PresentScreen': ('partial', 'engine.cpp', 'sdl'),
@@ -843,6 +843,7 @@ def inventory():
     from port.menu_transition import FUNCTIONS as transitions
     from port.game_time import FUNCTIONS as clocks
     from port.sample_banks import FUNCTIONS as banks
+    from port.turbo import FUNCTIONS as turbo
     from port.transmission import FUNCTIONS as transmission
     from port.keyboard import FUNCTIONS as keyboard
     preview = {'Menu_DrawCarModel', 'Menu_SaveVehiclePreviewState', 'Menu_ProcessControls', 'Menu_UpdateVehiclePreview',
@@ -854,7 +855,7 @@ def inventory():
                                'Race_UpdateVehiclePhysics', 'Race_ResolveVehicleContacts',
                                'Race_RenderViewportFrame', 'Race_ConfigureScreenResolution', 'Race_UpdateChaseCamera', 'Race_ResetState'},
                               session, ready, packets, roster, remote_motion, matrices, reset, script, widgets, fonts, records, resources, cd_transport, lightmap, keyboard, banks, clocks, transitions,
-                              menu_panels, ghost_capture, obstacle_math, weather_c, pause_c, transmission)
+                              menu_panels, ghost_capture, obstacle_math, weather_c, pause_c, transmission, turbo)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)
     if sorted(C_OWNERS) != sorted(cmake_owners):

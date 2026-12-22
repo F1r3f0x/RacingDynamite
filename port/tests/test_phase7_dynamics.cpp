@@ -267,6 +267,74 @@ int main(int argc, char** argv) {
         }
         return 0;
     }
+    if (argc == 2 && std::string_view(argv[1]) == "--turbo-audio") {
+        RaceWorldState w;
+        w.racers.resize(3);
+        w.physics.resize(3);
+        w.players.resize(3);
+        for (int i = 0; i < 16; ++i) {
+            auto sample = std::make_shared<formats::SoundSampleData>();
+            sample->length = 4;
+            sample->pcm.resize(4);
+            sample->sample_rate = 16000;
+            sample->loop_length = 4;
+            if (!w.sounds.banks.store(0, 3, i, sample)) return 1;
+        }
+        for (int model = 0; model < 11; ++model) {
+            audio::AudioEngine mixer;
+            if (!mixer.configure(44100, 6)) return 1;
+            w.players[0].car_model_id = model;
+            auto& r = w.racers[0];
+            r.turbo_voice = r.siren_voice = 0;
+            r.turbo_charge = 100;
+            w.physics[0].rear_point = {300.8, -400.1};
+            w.update_turbo(0, 2, &mixer);
+            const u32 siren = r.siren_voice;
+            w.update_turbo(0, 2, &mixer);
+            if (siren != r.siren_voice || bool(siren) != (model == 3)) return 1;
+            int specific = 0, loops = 0;
+            for (auto slot : mixer.active_slots()) {
+                const auto* voice = mixer.resolve((u32(slot) << 16) | 1);
+                if (!voice) return 1;
+                if (voice->sample == w.sounds.boost(model + 4)) {
+                    ++specific;
+                    if (voice->frequency != 22000 || voice->volume != 48059) return 1;
+                }
+                if (voice->sample == w.sounds.boost(3)) {
+                    ++loops;
+                    if (voice->loop_remaining != 1 || voice->frequency != 16000 ||
+                        voice->volume != 0xe000) return 1;
+                }
+            }
+            if (specific != 2 || loops != (model == 3)) return 1;
+        }
+        w.players[0].car_model_id = 0;
+        w.physics[0].rear_point = {};
+        int index, action;
+        while (std::cin >> index >> action) {
+            audio::AudioEngine mixer;
+            if (!mixer.configure(44100, 6)) return 1;
+            auto& r = w.racers[index];
+            if (!(std::cin >> r.turbo_charge >> w.timing.countdown >> r.turbo_active >> r.turbo_cooldown
+                  >> r.has_quit_or_finished >> w.players[index].controller_kind >> w.settings.game_splitscreen
+                  >> r.turbo_pending)) return 1;
+            r.turbo_counter = 0;
+            r.turbo_voice = mixer.play(w.sounds.boost(1), {5000, 22050});
+            const u32 previous = r.turbo_voice;
+            w.update_turbo(index, action, &mixer);
+            const auto* old = mixer.resolve(previous);
+            const auto* voice = mixer.resolve(r.turbo_voice);
+            if (!voice) return 1;
+            int sample = -1;
+            if (previous != r.turbo_voice)
+                for (int i : {0, 1, 2, 15})
+                    if (voice->sample == w.sounds.boost(i)) sample = i;
+            std::cout << r.turbo_active << ' ' << r.turbo_cooldown << ' ' << (old ? old->frequency : 0)
+                      << ' ' << sample << ' ' << voice->volume << ' ' << voice->frequency
+                      << ' ' << r.turbo_pending << '\n';
+        }
+        return std::cin.eof() ? 0 : 1;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--turbo") {
         RaceWorldState w;
         w.racers.resize(1);

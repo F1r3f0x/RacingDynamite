@@ -228,11 +228,6 @@ void RaceWorldState::update_sounds(audio::AudioEngine& mixer) {
         int volume = near && !mute && !r.airborne ? std::min(65536, int(rate * r.speed_metric * .01)) : 0;
         for (int k = 0; k < 2; ++k)
             mixer.adjust(car.road[k], frequency, k == material ? volume : 0);
-        if (r.turbo_active && !car.last_turbo) {
-            bool launch = r.turbo_active == 2;
-            effect(i, sounds.boost(launch ? 15 : 0), launch ? 65536 : 40960);
-        }
-        car.last_turbo = r.turbo_active;
     }
     for (int i = 0; i <= settings.game_splitscreen; ++i) {
         const auto& view = scene.weather.views[i];

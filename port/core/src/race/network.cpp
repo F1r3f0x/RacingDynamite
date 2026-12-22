@@ -30,6 +30,7 @@ void transfer(u8* car, u8* body, RacerState& r, RacerPhysics& p, bool read) {
     field(car, 0x3a4, r.race_time_snapshot, read);
     field(car, 0x528, r.has_quit_or_finished, read);
     field(car, 0x53c, r.turbo_active, read);
+    field(car, 0x550, r.turbo_pending, read);
     bool transformed = r.crushed_ticks != 0;
     flag(car, 0x560, transformed);
     if (read && transformed != bool(r.crushed_ticks)) r.crushed_ticks = transformed;

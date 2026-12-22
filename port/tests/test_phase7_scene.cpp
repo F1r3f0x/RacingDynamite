@@ -850,19 +850,18 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
         while (std::cin >> model >> w.timing.elapsed >> w.physics[0].speed >> r.high_throttle >> action) {
             w.players[0].car_model_id = model;
             w.models.at(model).bounds[0] = -6;
-            r.turbo_active = 0;
-            r.turbo_charge = 100;
-            w.ai_random = 12345;
+            check(bool(std::cin >> r.turbo_active >> r.turbo_counter >> r.turbo_charge >> w.ai_random));
             w.update_turbo(0, action);
             const auto count = std::count_if(s.particle_pool.begin(), s.particle_pool.end(),
                                              [](const auto& p) { return p.lifetime != 0; });
-            std::cout << count << ' ' << w.ai_random << '\n';
+            std::cout << count << ' ' << w.ai_random << ' ' << r.turbo_counter << '\n';
             for (int age = 0; age < 50; ++age) {
                 check(w.advance_particles(lisa));
                 for (int i = 0; i < count; ++i) {
                     const auto& d = s.scenery_particles[i];
                     const auto& obj = lisa.spatial_objects.at(d.object.value);
-                    check(obj.linked == (age < 49));
+                    if (s.particle_pool[i].age != age + 1) continue;
+                    check(obj.linked == bool(s.particle_pool[i].lifetime));
                     std::cout << obj.binding.texture_sheet;
                     for (int x : d.position) std::cout << ' ' << x;
                     for (int x : d.parameter) std::cout << ' ' << x;
