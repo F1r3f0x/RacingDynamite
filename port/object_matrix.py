@@ -2,7 +2,7 @@
 from pathlib import Path
 import sys
 
-FUNCTIONS = ('Lisa_TransformVertices', 'Lisa_TransformVerticesPanorama',
+FUNCTIONS = ('Lisa_BuildVisibilityMatrix', 'Lisa_TransformVertices', 'Lisa_TransformVerticesPanorama',
              'Lisa_TransformObjectVertices', 'Lisa_TransformObjectVerticesPanorama')
 
 
@@ -39,6 +39,12 @@ def generate(source):
     for i in range(9):
         steps = steps.replace(f'm{i//3}{i%3} = (int32_t)(', f'output[{i}] = truncate_word(')
         steps = steps.replace(f'* cm[{i}]', f'* (double)camera[{i}]')
+    visibility = source.split('void Lisa_BuildVisibilityMatrix(', 1)[1]
+    visibility = visibility[visibility.index('    double radians'):visibility.index('\n}')]
+    for i in range(3):
+        visibility = visibility.replace(f'camera->rotation[{i}].value', f'rotation[{i}]')
+    visibility = visibility.replace('(int32_t)(', 'truncate_word(')
+    scale = next(line for line in source.splitlines() if line.startswith('const volatile double g_lisaVisibilityScale ='))
     return '''#include <rd/core/gfx/lisa/object_matrix.h>
 #include <math.h>
 
@@ -51,6 +57,10 @@ void rd_camera_matrix(const double rotation[3], double zoom, int32_t scale_x, in
 static int32_t truncate_word(double value) {
     if (value >= -2147483648.0 && value < 2147483648.0) return (int32_t)value;
     return (-2147483647 - 1);
+}
+void rd_visibility_matrix(const double rotation[3], int32_t matrix[9]) {
+    static ''' + scale + '''
+''' + visibility + '''
 }
 void rd_object_matrix(uint16_t angles[3], const float *g_lisaSineBacking,
                       const float camera[9], int32_t output[9]) {

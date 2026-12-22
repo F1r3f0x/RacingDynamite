@@ -9,6 +9,7 @@
 #include <rd/core/formats/track_formats.hpp>
 #include <rd/core/foundation/vfs_file.hpp>
 #include <rd/core/gfx/color.hpp>
+#include <rd/core/gfx/lisa/object_matrix.h>
 #include <stdexcept>
 #include <string_view>
 
@@ -409,9 +410,7 @@ struct TrackVideo final : hal::IVideoOutput {
 
 // Optional input for the original Windows rasterizer replay. Emit logical
 // packet fields in draw order, never host pointers or padded structs.
-void export_frame(std::ostream& out, const LisaSystem& s, const SurfaceState& surface, const char* track,
-                  u32 pass) {
-    out << track << ' ' << pass << ' ' << s.draw_commands.size() << '\n';
+void export_packets(std::ostream& out, const LisaSystem& s) {
     for (auto index : s.draw_commands) {
         const auto& p = s.raster_packet_storage.at(index);
         CHECK(p.sheet == 0 && p.mip == 0 && p.expanded_slot == -1);
@@ -422,11 +421,71 @@ void export_frame(std::ostream& out, const LisaSystem& s, const SurfaceState& su
             out << ' ' << coord;
         out << '\n';
     }
+}
+
+void export_frame(std::ostream& out, const LisaSystem& s, const SurfaceState& surface, const char* track,
+                  u32 pass) {
+    out << track << ' ' << pass << ' ' << s.draw_commands.size() << '\n';
+    export_packets(out, s);
     for (auto c : surface.palette)
         out << c.r << c.g << c.b;
     for (auto pixel : surface.pixels)
         out << pixel;
     CHECK(out.good());
+}
+
+u32 load_placements(FileService& fs, const std::string& base, std::vector<u8>& bytes,
+                    formats::PlcFile& plc, LisaSystem& s) {
+    CHECK(fs.load_to_memory(base + ".PLC", bytes) && formats::load_plc_file(bytes, plc));
+    CHECK(fs.load_to_memory(base + ".MSH", bytes));
+    CHECK(s.init_spatial_grid(51200, 51200, 1500));
+    s.camera.position = {25600, 0, 25600};
+    u32 total = 0;
+    for (auto& p : plc.objects) {
+        LisaObjectDescriptor d;
+        d.position = {25600 + p.pos_x, p.pos_y, 25600 + p.pos_z};
+        auto start = std::size_t(p.submesh_offset) * 4;
+        CHECK(start < bytes.size());
+        CHECK(s.create_dynamic_object(d, {.mesh = std::span(bytes).subspan(start), .radius = 0xffff}));
+        CHECK(s.move_dynamic_object(d));
+        total += s.spatial_objects[d.object.value].binding.radius;
+    }
+    return total;
+}
+
+void track_frames() {
+    headless::PosixCaseInsensitiveVfs vfs("build/port-assets/data");
+    FileService fs(&vfs);
+    std::string name;
+    CHECK(std::cin >> name);
+    const auto base = "LEVELS/" + name + "/" + name;
+    std::vector<u8> bytes, texture, shade, table, transparent(65536), pixels(64000);
+    formats::PlcFile plc;
+    EngineContext engine;
+    auto& s = engine.lisa;
+    load_placements(fs, base, bytes, plc, s);
+    CHECK(fs.load_to_memory(base + ".TEX", texture));
+    CHECK(s.textures.generate_mipmaps(0, texture, 0));
+    CHECK(fs.load_to_memory(base + ".SHD", shade));
+    CHECK(fs.load_to_memory(base + ".TAB", table));
+    generate_transparency_table(transparent.data());
+    CHECK(s.init_rasterizer_tables(320, 200));
+    s.set_camera_viewport(320, 200);
+    LisaRasterContext ctx{pixels, {0, 0, 319, 199}, table, shade, shade, transparent};
+    auto& c = s.camera;
+    c.render_pass_options[0] = 0;
+    while (std::cin >> c.position[0] >> c.position[1] >> c.position[2] >> c.rotation[0] >>
+           c.rotation[1] >> c.rotation[2] >> c.zoom >> c.projection_mode >> c.render_pass_options[8]) {
+        std::fill(pixels.begin(), pixels.end(), 0);
+        CHECK(s.render_scene(ctx.clip) && s.execute_raster_commands(ctx));
+        std::cout << c.candidate_count << ' ' << s.draw_commands.size();
+        for (auto h : s.visible_objects)
+            std::cout << ' ' << h.value;
+        std::cout << '\n';
+        export_packets(std::cout, s);
+        std::cout.write(reinterpret_cast<const char*>(pixels.data()), pixels.size());
+    }
+    CHECK(std::cin.eof() && std::cout.good());
 }
 
 void retail_tracks(std::ofstream& replay) {
@@ -513,22 +572,9 @@ void retail_tracks(std::ofstream& replay) {
         const auto base = std::string("LEVELS/") + track.name + "/" + track.name;
         std::vector<u8> bytes;
         formats::PlcFile plc;
-        CHECK(fs.load_to_memory(base + ".PLC", bytes) && formats::load_plc_file(bytes, plc));
-        CHECK(fs.load_to_memory(base + ".MSH", bytes));
         EngineContext engine;
         auto& s = engine.lisa;
-        CHECK(s.init_spatial_grid(51200, 51200, 1500));
-        s.camera.position = {25600, 0, 25600};
-        u32 total = 0;
-        for (auto& p : plc.objects) {
-            LisaObjectDescriptor d;
-            d.position = {25600 + p.pos_x, p.pos_y, 25600 + p.pos_z};
-            auto start = std::size_t(p.submesh_offset) * 4;
-            CHECK(start < bytes.size());
-            CHECK(s.create_dynamic_object(d, {.mesh = std::span(bytes).subspan(start), .radius = 0xffff}));
-            CHECK(s.move_dynamic_object(d));
-            total += s.spatial_objects[d.object.value].binding.radius;
-        }
+        const auto total = load_placements(fs, base, bytes, plc, s);
         CHECK(total == track.radii);
         s.collect_orthographic_visible_objects();
         u32 order = 0;
@@ -606,6 +652,20 @@ void retail_tracks(std::ofstream& replay) {
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--visibility-matrix") {
+        double rotation[3];
+        i32 matrix[9];
+        while (std::cin >> rotation[0] >> rotation[1] >> rotation[2]) {
+            rd_visibility_matrix(rotation, matrix);
+            std::cout.write(reinterpret_cast<const char*>(matrix), sizeof(matrix));
+        }
+        CHECK(std::cin.eof() && std::cout.good());
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--track-frames") {
+        track_frames();
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--projection") {
         LisaSystem s;
         s.init_engine_memory();

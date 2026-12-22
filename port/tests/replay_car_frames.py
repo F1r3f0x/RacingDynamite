@@ -16,26 +16,8 @@ CONTEXT = 0x498730
 class Cars:
     def __init__(self, stream, precision=0x027f):
         self.stream = stream
-        self.raster = lisa.machine(lisa.pefile.PE(data=lisa.load_target(ROOT)[1]))
+        self.raster, self.camera = lisa.init_scene(precision)
         cpu = self.raster
-        # Keep the scene in a separate Windows image so the menu font
-        # allocator and its scratch regions cannot overlap the Lisa heap.
-        cpu.reg_write(lisa.UC_X86_REG_FPCW, precision)
-        cpu.mem_map(PLACEMENTS, 0x400000)
-        heap = 0x1600000
-
-        def allocate(cpu, pc, size, data):
-            nonlocal heap
-            count, stride = struct.unpack('<II', cpu.mem_read(cpu.reg_read(UC_X86_REG_ESP)+4, 8))
-            cpu.reg_write(lisa.UC_X86_REG_EAX, heap)
-            heap += (count*stride+15) & ~15
-            assert heap < 0x1900000
-
-        cpu.mem_write(0x4692c0, b'\xc3')
-        cpu.hook_add(UC_HOOK_CODE, allocate, begin=0x4692c0, end=0x4692c0)
-        lisa.run(cpu, 0x4468d0)
-        self.camera = cpu.reg_read(lisa.UC_X86_REG_EAX)
-        assert self.camera
         lisa.run(cpu, 0x446ca0, 2000, 2000, 11)
         cpu.mem_write(self.camera+60, words(0))
         cpu.mem_write(self.camera, struct.pack('<3d', 1000., 1100., 800.))
@@ -102,16 +84,7 @@ class Cars:
         pointers = struct.unpack(f'<{count+1}I', cpu.mem_read(commands, (count+1)*4))
         assert not pointers[-1] and all(pointers[:-1]), (self.poses, model, count)
         for ptr in pointers[:-1]:
-            op, offset, lookup, *data = map(int, self.stream.readline().split())
-            assert op in (17, 20) and lookup == 0, (op, lookup)
-            if op == 17:
-                command, *xy, uv, texture = struct.unpack('<9i', cpu.mem_read(ptr, 36))
-                expected = (command, texture, *xy, *struct.unpack('<6i', cpu.mem_read(uv, 24)))
-                data = [v for j, v in enumerate(data) if j >= 9 or j % 3 != 2]
-            else:
-                expected = struct.unpack('<17i', cpu.mem_read(ptr, 68))
-            actual = (op, lisa.TEXTURE+offset, *data)
-            assert actual == expected, (self.poses, model, actual, expected)
+            lisa.compare_packet(cpu, ptr, self.stream)
         page.mem_write(FRAME, bytes(cpu.mem_read(lisa.FRAME, 64000)))
         self.draws += bool(count)
         self.triangles += count

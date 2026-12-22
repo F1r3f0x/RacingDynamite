@@ -1,3 +1,4 @@
+#include <rd/core/gfx/lisa/object_matrix.h>
 #include "lisa_numeric.hpp"
 #include <rd/core/gfx/lisa/lisa_grid.hpp>
 
@@ -113,22 +114,8 @@ void LisaSystem::collect_orthographic_visible_objects() { collect_candidates(0);
 void LisaSystem::collect_visible_objects() {
     collect_candidates(camera.projection_mode);
     const auto& c = camera;
-    const auto [p, y, r] = c.rotation;
-    const f64 cx = std::cos(-p * radians), sx = std::sin(-p * radians);
-    const f64 cy = std::cos(-y * radians), sy = std::sin(-y * radians);
-    const f64 cz = std::cos(-r * radians), sz = std::sin(-r * radians);
-    const f64 m[] = {cz * cy - sx * sy * sz,
-                     -cx * sz,
-                     cz * sy + sx * cy * sz,
-                     cy * sz + cz * (sx * sy),
-                     cz * cx,
-                     sy * sz - cz * (sx * cy),
-                     -cx * sy,
-                     sx,
-                     cx * cy};
     std::array<i32, 9> matrix{};
-    for (int i = 0; i < 9; ++i)
-        matrix[i] = trunc_word(m[i] * 16384);
+    rd_visibility_matrix(c.rotation.data(), matrix.data());
     std::erase_if(visible_objects, [&](LisaHandle h) {
         const auto& obj = spatial_objects[h.value];
         auto dot = [&](int row) {

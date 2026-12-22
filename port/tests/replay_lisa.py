@@ -8,7 +8,7 @@ import sys
 import tempfile
 
 import pefile
-from unicorn import Uc, UC_ARCH_X86, UC_MODE_32
+from unicorn import Uc, UC_HOOK_CODE, UC_ARCH_X86, UC_MODE_32
 from unicorn.x86_const import (
     UC_X86_REG_EAX, UC_X86_REG_EBX, UC_X86_REG_EIP, UC_X86_REG_ESI,
     UC_X86_REG_ESP, UC_X86_REG_FPCW, UC_X86_REG_FPTAG,
@@ -57,6 +57,29 @@ def machine(pe):
     return cpu
 
 
+def init_scene(precision=0x027f):
+    cpu = machine(pefile.PE(data=load_target(ROOT)[1]))
+    # Keep the scene in a separate Windows image so the menu font
+    # allocator and its scratch regions cannot overlap the Lisa heap.
+    cpu.reg_write(UC_X86_REG_FPCW, precision)
+    cpu.mem_map(0x1500000, 0x400000)
+    heap = 0x1600000
+
+    def allocate(cpu, pc, size, data):
+        nonlocal heap
+        count, stride = struct.unpack('<II', cpu.mem_read(cpu.reg_read(UC_X86_REG_ESP)+4, 8))
+        cpu.reg_write(UC_X86_REG_EAX, heap)
+        heap += (count*stride+15) & ~15
+        assert heap < 0x1900000
+
+    cpu.mem_write(0x4692c0, b'\xc3')
+    cpu.hook_add(UC_HOOK_CODE, allocate, begin=0x4692c0, end=0x4692c0)
+    run(cpu, 0x4468d0)
+    camera = cpu.reg_read(UC_X86_REG_EAX)
+    assert camera
+    return cpu, camera
+
+
 def bind_track(cpu, track):
     base = ASSETS / track / track
     tex = base.with_suffix('.TEX').read_bytes()
@@ -78,6 +101,26 @@ def bind_track(cpu, track):
     run(cpu, 0x45c6d0, 0x915000, stop=0x45c718)
     entries = cpu.mem_read(0x512450, 1024)
     return len(tex), bytes(v for i, v in enumerate(entries) if i % 4 != 3)
+
+
+def compare_packet(cpu, ptr, stream):
+    op, offset, lookup, *data = map(int, stream.readline().split())
+    lut = (0, TRANSPARENT, SHADE, SHADE)[lookup]
+    assert op in (17, 18, 20, 21, 22) and len(data) == 15
+    assert cpu.mem_read(ptr, 4) == words(op), (ptr, op, cpu.mem_read(ptr, 4))
+    if op in (17, 18, 22):
+        command, *xy, uv, texture = struct.unpack('<9i', cpu.mem_read(ptr, 36))
+        expected = (command, texture, *xy, *struct.unpack('<6i', cpu.mem_read(uv, 24)))
+        data = [v for j, v in enumerate(data) if j >= 9 or j % 3 != 2]
+        tail = ptr+36
+    else:
+        expected = struct.unpack('<17i', cpu.mem_read(ptr, 68))
+        tail = ptr+68
+    actual = (op, TEXTURE+offset, *data)
+    assert actual == expected, (actual, expected)
+    assert bool(lut) == (op in (18, 21, 22))
+    if lut:
+        assert cpu.mem_read(tail, 4) == words(lut), (op, lookup, cpu.mem_read(tail, 4))
 
 
 def submit(cpu, stream, count, size):

@@ -189,6 +189,18 @@ unrotated and rotated meshes, and projection scales 300 and 301 on opposite
 sides of the panorama switch. Verification covers valid mesh streams.
 Linux checks bounds before rendering and retains native handles.
 
+The same adapter now extracts Lisa_BuildVisibilityMatrix. The
+[track replay](../port/tests/replay_track_frames.py) compares all nine
+fixed-point entries for 5,392 rotations at each Windows precision. This
+includes the full ten-degree pitch and yaw grid and 4,096 fractional
+rotations with roll. For each of seven courses the replay creates the
+placement grid independently on Windows and Linux, then renders 36 poses
+in both affine and perspective modes. Across 504 frames it compares
+candidate counts, 19,062 ordered visible objects, 86,550 triangle commands
+and every indexed pixel at 320×200. The fixture uses static placements,
+one texture level and a single viewport. Moving racers, region filters,
+split screen and HUD composition still need integrated comparisons.
+
 The [animation clock](../port/menu_preview.py) uses Menu_GetDeltaTime from
 menu.c. The [clock replay](../port/tests/replay_preview_clock.py) checks
 2,920 binary64 results and stored timestamps against the Windows function,
