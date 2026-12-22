@@ -45,6 +45,7 @@ foreach(unit spline_c obstacle_math particle_c weather_c pause_c shade_c viewpor
         set(owner race_chase_camera)
     elseif(unit STREQUAL "viewport_c")
         set(owner race_viewport)
+        set(extra_owner ../decomp/src/race.c)
     elseif(unit STREQUAL "race_joystick" OR unit STREQUAL "race_display" OR unit STREQUAL "keyboard")
         set(owner input)
     endif()

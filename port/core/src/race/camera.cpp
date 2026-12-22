@@ -147,11 +147,18 @@ bool Engine::prepare_raster(bool refresh) {
     return true;
 }
 
-void ChaseCameraConfig::set_view(gfx::LisaCamera& camera, bool rear) const {
-    const auto* point = rear ? reverse_pos.data() : cam_pos;
-    camera.position = {point[0], cam_height + height_offset, point[2]};
-    camera.rotation = {elevation_smooth_offset + pitch_base + roll_offset,
-                       rear ? converted_reverse : converted_yaw, 0};
+void ChaseCameraConfig::set_view(gfx::LisaCamera& camera, bool rear, bool secondary) const {
+    RdVehicleCamera cfg{};
+    cfg.height = cam_height;
+    cfg.height_offset = height_offset;
+    cfg.smoothing = elevation_smooth_offset;
+    cfg.pitch = pitch_base;
+    cfg.roll = roll_offset;
+    cfg.yaw = converted_yaw;
+    cfg.rear_yaw = converted_reverse;
+    std::ranges::copy(cam_pos, cfg.forward);
+    std::ranges::copy(reverse_pos, cfg.rear);
+    rd_viewport_chase(camera.position.data(), camera.rotation.data(), &cfg, rear, secondary);
 }
 
 void RaceWorldState::begin_finish() {
@@ -174,11 +181,12 @@ void RaceWorldState::update_finish_leader() {
 
 void RaceWorldState::set_race_view(gfx::LisaCamera& camera, std::size_t view) const {
     if (!results.cinematic || (view && results.angle == 3)) {
-        const auto& r = racers[view];
+        const auto driver = view ? view : std::size_t(results.leader);
+        const auto& r = racers[driver];
         if (orbit_view) {
             rd_viewport_orbit(camera.position.data(), camera.rotation.data(), r.pos_x, r.pos_y, r.pos_z, r.yaw);
         } else {
-            cameras[view].set_view(camera, r.rear_view);
+            cameras[driver].set_view(camera, r.rear_view, view != 0);
         }
         return;
     }

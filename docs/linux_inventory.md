@@ -195,6 +195,26 @@ keeps object and cell offsets and converts the two node lists to indices.
 The serializer returns bytes to its caller. There is no known retail save
 call site. Building new grids from meshes remains open.
 
+## Vehicle camera setup and view selection
+
+The [viewport adapter](../port/viewport_c.py) compiles the vehicle camera
+initializer from race.c. Linux supplies storage for a stable roster of one
+to eight racers. The [setup replay](../port/tests/replay_view_setup.py)
+compares every byte of each 200-byte record, six global camera values
+and the reset flag with Windows. It checks the records again after calling
+Race_UpdateIntroCamera for every active slot at seven times, including
+both sides of the strict 30 and 120 boundaries. All 252 cases use the
+game's 53-bit precision. This excludes Windows pool accounting, allocation
+failure and roster changes during allocation.
+
+The intro helper is verified in isolation. No gameplay caller was identified,
+so Linux does not schedule it. The same replay compares 24 rendered camera
+poses using different driver positions and independent rear-view switches.
+The primary view follows the leader. The secondary view follows driver two.
+Large cancelling pitch terms distinguish the original addition orders.
+Race_RenderViewportFrame remains partial because these tests cover only
+part of the frame, including neither the debug controls nor every HUD path.
+
 ## Finish camera and leader selection
 
 The [viewport adapter](../port/viewport_c.py) now uses the C orbit, zoom

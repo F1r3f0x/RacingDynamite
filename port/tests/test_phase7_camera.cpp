@@ -1745,6 +1745,59 @@ int main(int argc, char** argv) {
         }
         return 0;
     }
+    if (argc == 2 && std::string_view(argv[1]) == "--camera-init") {
+        int count, active;
+        double clock;
+        while (std::cin >> count >> active >> clock) {
+            if (count > 8 || active < 0 || active >= count) return 2;
+            RdCameraSource drivers[8]{};
+            RdVehicleCamera configs[8]{};
+            double free_view[6]{};
+            int32_t debug = 1;
+            for (int i = 0; i < count; ++i) {
+                auto& r = drivers[i];
+                if (!(std::cin >> r.x >> r.y >> r.z >> r.heading >> r.angle)) return 2;
+            }
+            rd_camera_init(configs, drivers, count, free_view, &debug);
+            std::cout.write(reinterpret_cast<char*>(configs), count * sizeof(*configs));
+            std::cout.write(reinterpret_cast<char*>(free_view), sizeof(free_view));
+            std::cout.write(reinterpret_cast<char*>(&debug), sizeof(debug));
+            drivers[active].heading += 0.75;
+            rd_camera_intro(&configs[active], &drivers[active], clock);
+            std::cout.write(reinterpret_cast<char*>(configs), count * sizeof(*configs));
+        }
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--chase-views") {
+        RaceWorldState world;
+        world.racers.resize(2);
+        world.cameras.resize(2);
+        for (int i = 0; i < 2; ++i) {
+            auto& c = world.cameras[i];
+            c.cam_height = 1 + i;
+            c.height_offset = 3;
+            c.pitch_base = 1e20;
+            c.elevation_smooth_offset = -1e20;
+            c.roll_offset = 2;
+            c.cam_pos[0] = 30 + i;
+            c.cam_pos[2] = 50 + i;
+            c.reverse_pos = {60. + i, 70., 80. + i};
+            c.converted_yaw = 10 + i;
+            c.converted_reverse = 20 + i;
+        }
+        int split, rear0, rear1;
+        while (std::cin >> split >> world.results.leader >> rear0 >> rear1) {
+            world.racers[0].rear_view = rear0;
+            world.racers[1].rear_view = rear1;
+            for (int i = 0; i <= split; ++i) {
+                gfx::LisaCamera camera{};
+                world.set_race_view(camera, i);
+                for (double v : camera.position) std::cout << v << ' ';
+                std::cout << camera.rotation[0] << ' ' << camera.rotation[1] << '\n';
+            }
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--views") {
         ChaseCameraConfig c;
         c.cam_height = 1;

@@ -22,10 +22,9 @@ int RaceWorldState::points(std::size_t index) const {
 // The retail viewport advances from exactly zero, including the frame that
 // starts the timer. Both split-screen drivers must finish before results.
 void RaceWorldState::update_results() {
-    results.cinematic =
-        timing.finish >= 120 && results.page != 7 && !racers.empty() &&
-        racers.front().has_quit_or_finished == 1 &&
-        (!settings.game_splitscreen || (racers.size() > 1 && racers[1].has_quit_or_finished == 1));
+    const int first = racers.empty() ? 0 : racers[0].has_quit_or_finished;
+    const int second = racers.size() < 2 ? 0 : racers[1].has_quit_or_finished;
+    results.cinematic = rd_viewport_cinematic(settings.game_splitscreen, first, second, timing.finish, results.page);
     if (results.cinematic && results.angle == 3) update_finish_leader();
     rd_finish_advance(&finish_hud, timing.finish, timing.delta,
                       !racers.empty() && racers[0].has_quit_or_finished == 1,
@@ -35,11 +34,8 @@ void RaceWorldState::update_results() {
         results.fade = int(results.fade - timing.delta);
         return;
     }
-    // The Windows debug camera is inactive in ordinary races.
-    if (!rd_viewport_results(settings.game_splitscreen,
-                             racers.empty() ? 0 : racers[0].has_quit_or_finished,
-                             racers.size() < 2 ? 0 : racers[1].has_quit_or_finished,
-                             timing.finish, timing.trial_limit, 0))
+    if (!rd_viewport_results(settings.game_splitscreen, first, second,
+                             timing.finish, timing.trial_limit, debug_camera))
         return;
     if (!results.page) results.page = 1;
     if (results.page == 7 && results.reject_phase < 1.57) results.reject_phase += .1;

@@ -157,7 +157,7 @@ struct RacerPhysics {
 
 struct ChaseCameraConfig {
     f64 pitch_base = 420, height_offset = 0;
-    void set_view(gfx::LisaCamera& camera, bool rear) const;
+    void set_view(gfx::LisaCamera& camera, bool rear, bool secondary = false) const;
     f64 cam_height = 0.0;
     f64 camera_yaw = 0.0;
     f64 camera_pitch = 0.0;
@@ -732,6 +732,8 @@ struct RaceWorldState {
     std::vector<RacerState> racers;
     std::vector<RacerPhysics> physics;
     std::vector<ChaseCameraConfig> cameras;
+    std::array<double, 6> free_camera{};
+    i32 debug_camera = 0;
     // The original tuning table survives roster and race changes.
     std::array<double, 11> model_passing{};
     std::vector<RacerAiStats> ai_stats;

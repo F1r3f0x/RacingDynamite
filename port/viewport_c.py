@@ -1,6 +1,101 @@
 """Use the track projection, fills and final split divider from Race_RenderViewportFrame."""
 from pathlib import Path
 import sys
+import re
+
+
+FUNCTIONS = ('Race_InitVehicleConfigs', 'Race_UpdateIntroCamera', 'Race_RenderViewportFrame')
+
+
+def setup(race):
+    # Keep the original packed stores private to C. The engine owns the
+    # checked roster, so no game memory pool or 32-bit pointers are needed.
+    a = race.index('typedef union RaceConfigDouble')
+    types = race[a:race.index('typedef struct RaceConfigRacerView', a)]
+    a = race.index('typedef struct VehicleConfigNumericView')
+    numbers = race[a:race.index('#define RACE_CONFIG(i)', a)]
+    a = race.index('    for (i = 0;', race.index('void Race_InitVehicleConfigs(void)'))
+    stores = race[a:race.index('\n}', a)]
+    stores = stores.replace('*(volatile int32_t *)&g_NumRacers', 'count')
+    stores = stores.replace('        RACE_CONFIG(i)->distance50', '''        RaceVehicleConfig record = {0};
+        RaceVehicleConfig *config = &record;
+        const RdCameraSource *racer = drivers + i;
+        RACE_CONFIG(i)->distance50''')
+    stores = stores.replace('RACE_CONFIG(i)->', 'config->')
+    stores = re.sub(r'^        (?:racer = RACE_CONFIG_SOURCE|config = RACE_CONFIG)\(i\);\n', '', stores, flags=re.M)
+    stores = stores.replace('racer->position_y.value', 'racer->y').replace('racer->position_x', 'racer->x').replace('racer->position_z', 'racer->z')
+    stores = stores.replace('racer->position_y', 'racer->y')
+    stores = re.sub(r'COPY_CONFIG_DOUBLE\(config->(\w+), racer->(\w+)\);', r'memcpy(&config->\1, &racer->\2, sizeof(double));', stores)
+    stores = stores.replace('        heading_high = racer->heading.words.high;\n', '')
+    stores = stores.replace('''        config->heading_copy.words.high = heading_high;
+        config->heading_copy.words.low = racer->heading.words.low;''', '        config->heading_copy = config->heading;')
+    stores = stores.replace('    }\n\n    /* Reset', '''        memcpy(out + i, config, sizeof(record));
+    }
+
+    /* Reset''')
+    for i, field in enumerate(('PosX', 'PosY', 'PosZ', 'AngleX', 'AngleY', 'AngleZ')):
+        stores = stores.replace(f'CAMERA_WORDS(g_Camera{field})', f'camera[{i}].words')
+    stores = stores.replace('g_raceConfirmDialogActive = 0;', 'memcpy(free_view, camera, sizeof(camera));\n    *debug = 0;')
+    a = race.index('const double g_raceIntroCameraCoefficients')
+    constants = race[a:race.index('\n', a)]
+    a = race.index('    if (!(*timer > constants[0])')
+    intro = race[a:race.index('    id = g_ActiveVehicleIndex;\n    dest =', a)]
+    intro = re.sub(r'^    (?:id|config|racer) = g_.*;\n', '', intro, flags=re.M)
+    for offset, field in (('0x54', 'distance'), ('8', 'heading'), ('0x78', 'forward[0]'), ('0x88', 'forward[2]')):
+        intro = re.sub(r'\*\(volatile (?:int32_t|double) \*\)\(config \+ ' + offset + r'\)', 'config->' + field, intro)
+    intro = intro.replace('*(const volatile double *)(racer + 0x10)', 'racer->z').replace('*(const volatile double *)racer', 'racer->x')
+    return '''#include <string.h>
+#include <stddef.h>
+''' + types + numbers + '''
+_Static_assert(sizeof(RaceVehicleConfig) == 200 && sizeof(RdVehicleCamera) == 200, "camera layout");
+_Static_assert(offsetof(RdVehicleCamera, forward) == 0x78 && offsetof(RdVehicleCamera, desired) == 0xa8, "camera fields");
+void rd_camera_init(RdVehicleCamera *out, const RdCameraSource *drivers, int count,
+                    double free_view[6], int32_t *debug) {
+    int32_t i, distance;
+    double heading;
+    RaceConfigDouble camera[6];
+    const VehicleConfigNumericView *numbers = &g_raceVehicleConfigNumbers;
+''' + stores + '''
+}
+static ''' + constants + '''
+void rd_camera_intro(RdVehicleCamera *config, const RdCameraSource *racer, double clock) {
+    const double *constants = g_raceIntroCameraCoefficients;
+    const double *timer = &clock;
+    int32_t distance;
+    double target;
+''' + intro + '''    memcpy(&config->desired, &racer->heading, sizeof(double));
+}
+'''
+
+
+def chase(text, store):
+    a = text.index('    if (*(int32_t *)(racer0 + 0x5a4)')
+    primary = text[a:text.index('    if (g_gameStateArray[5]', a)]
+    a = text.index('        if (*(int32_t *)(g_pGameRacerStates + 0x4df0)')
+    second = text[a:text.index('        if (g_gameStateArray[5]', a)]
+    primary = primary.replace('*(int32_t *)(racer0 + 0x5a4)', 'rear')
+    second = second.replace('*(int32_t *)(g_pGameRacerStates + 0x4df0)', 'rear')
+    poses = '    if (secondary) {\n' + second.replace('sec_', 'prim_') + '    } else ' + primary.lstrip()
+    for offset, field in ((0, 'height'), (0x30, 'roll'), (0x38, 'height_offset'), (0x40, 'pitch'),
+                          (0x48, 'smoothing'), (0x68, 'yaw'), (0x70, 'rear_yaw'), (0x78, 'forward[0]'),
+                          (0x88, 'forward[2]'), (0x90, 'rear[0]'), (0xa0, 'rear[2]')):
+        poses = re.sub(r'\*\(double \*\)\(cfg1? \+ 0x%02x\)' % offset, 'cfg->' + field, poses)
+    a = text.index('        int32_t ready = 0;')
+    ready = text[a:text.index('        if (ready)', a)]
+    ready = ready.replace('        uint8_t *rs = g_pGameRacerStates;\n', '')
+    ready = ready.replace('*(int32_t *)(rs + 0x528)', 'first').replace('*(int32_t *)(rs + 0x4d74)', 'second')
+    return '''void rd_viewport_chase(double position[3], double rotation[3], const RdVehicleCamera *cfg,
+                       int rear, int secondary) {
+    double prim_x, prim_y, prim_z, prim_pitch, prim_yaw;
+''' + poses + store + '''
+}
+int rd_viewport_cinematic(int g_IsSplitScreen, int first, int second, double finish, int page) {
+    if (page != 7 && finish >= g_viewportFinishThreshold) {
+''' + ready + '''        return ready;
+    }
+    return 0;
+}
+'''
 
 
 def generate(source):
@@ -88,7 +183,8 @@ void rd_viewport_flyby(double position[3], double rotation[3], int g_CurrentTrac
 
 static const {colors}
 {constants}
-
+{setup(source.with_name('race.c').read_text())}
+{chase(text, store)}
 int rd_viewport_results(int g_IsSplitScreen, int first, int second, double g_RaceTimer,
                         int g_raceTrialLimitFlag, int g_raceConfirmDialogActive)
 {{

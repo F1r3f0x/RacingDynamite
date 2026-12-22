@@ -1,3 +1,4 @@
+#include "viewport.h"
 #include <rd/core/hal/vehicle_pose.h>
 #include "spline_c.h"
 #include <rd/core/race/turbo.h>
@@ -114,6 +115,8 @@ bool RaceWorldState::setup_vehicles(hal::IFileSystem& fs) {
     models = std::move(setup.models);
     racers.assign(players.size(), {});
     cameras.assign(players.size(), {});
+    std::array<RdCameraSource, 8> drivers{};
+    std::array<RdVehicleCamera, 8> seeds{};
     physics.assign(players.size(), {});
     constexpr i32 mass[] = {500, 570, 750, 570, 600, 1000, 1000, 500, 1000, 600, 500};
     constexpr f64 scale = 0.04596;
@@ -152,13 +155,24 @@ bool RaceWorldState::setup_vehicles(hal::IFileSystem& fs) {
         p.rear_point = {r.pos_x - ch * rear, r.pos_z - sh * rear};
         for (int j = 0; j < 4; ++j)
             p.bounds[j] = model.bounds[j] * 0.050556000000000004;
-        auto& camera = cameras[i];
-        camera.cam_height = r.pos_y + 1400.;
-        camera.camera_yaw = camera.camera_yaw_desired = heading;
-        camera.chase_camera_distance = 400;
-        camera.cam_pos[0] = r.pos_x - 200 * ch;
-        camera.cam_pos[1] = r.pos_y;
-        camera.cam_pos[2] = r.pos_z - 200 * sh;
+        drivers.at(i) = {r.pos_x, r.pos_y, r.pos_z, r.yaw, r.roll};
+    }
+    rd_camera_init(seeds.data(), drivers.data(), int(players.size()), free_camera.data(), &debug_camera);
+    for (std::size_t i = 0; i < players.size(); ++i) {
+        auto& c = cameras[i];
+        const auto& seed = seeds[i];
+        c.cam_height = seed.height;
+        c.camera_yaw = seed.heading;
+        c.camera_yaw_desired = seed.desired;
+        c.target_pitch = seed.target_pitch;
+        c.pitch_base = seed.pitch;
+        c.elevation_smooth_offset = seed.smoothing;
+        c.chase_target_height = seed.minimum_height;
+        c.chase_camera_distance = seed.distance;
+        c.viewport_w = seed.scale_x;
+        c.viewport_h = seed.scale_y;
+        c.camera_fov_preset = i32(seed.bias);
+        std::ranges::copy(seed.forward, c.cam_pos);
     }
     ai_random = rd_spline_seed(racers.front().pos_x);
     return true;

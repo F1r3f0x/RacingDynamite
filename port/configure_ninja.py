@@ -205,6 +205,7 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
         source = {'spline_c': 'track_spline_load', 'keyboard': 'input', 'game_time': 'platform', 'skid_audio': 'race_vehicle_effects', 'viewport_c': 'race_viewport', 'chase_camera': 'race_chase_camera', 'race_joystick': 'input', 'race_display': 'input'}.get(unit, 'race')
         lines += [
             f'build {unit}.c: race_c {PORT_ROOT}/{unit}.py {PORT_ROOT.parent}/decomp/src/{source}.c'
+            + (f' | {PORT_ROOT.parent}/decomp/src/race.c' if unit == 'viewport_c' else '')
             + (f' | {PORT_ROOT.parent}/decomp/src/menu.c' if unit in ('obstacle_math', 'spline_c') else '')
             + (f' {PORT_ROOT.parent}/decomp/src/race_ai_setup.c {PORT_ROOT.parent}/decomp/src/race_ai_control.c {PORT_ROOT.parent}/decomp/include/race_ai_control.h'
                if unit == 'spline_c' else '')
