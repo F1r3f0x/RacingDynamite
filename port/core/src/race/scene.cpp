@@ -338,6 +338,43 @@ bool RaceWorldState::draw_driver_names(gfx::LisaSystem& lisa, gfx::FontSystem& f
     return ok && lisa.textures.generate_mipmaps(8, sheet, 0);
 }
 
+extern "C" int rd_texture_pages(void*, const char*, int (*)(void*, const char*, u32*),
+                                int (*)(void*, const char*, int, u32, u32));
+
+bool RaceLoading::load_pages(hal::IFileSystem& fs, const std::string& track_file, std::string& error) {
+    struct Request {
+        hal::IFileSystem& files;
+        std::string& error;
+        std::array<std::vector<u8>, 8> pages;
+    } request{fs, error, {}};
+    auto measure = [](void* context, const char* path, u32* bytes) -> int {
+        auto& r = *static_cast<Request*>(context);
+        std::size_t size;
+        if (!r.files.file_size(path, size) || !size || size > 0xffff0000u) {
+            r.error = path;
+            return 0;
+        }
+        *bytes = u32(size);
+        return 1;
+    };
+    auto read = [](void* context, const char* path, int slot, u32 length, u32 capacity) -> int {
+        auto& r = *static_cast<Request*>(context);
+        auto& page = r.pages[slot];
+        if (!r.files.read_file(path, page)) {
+            r.error = path;
+            return 0;
+        }
+        // The original reads into zeroed 64 KiB pages. Only the track
+        // requests its rounded length when a file grows between passes.
+        if (page.size() > length) page.resize(length);
+        page.resize(capacity);
+        return 1;
+    };
+    if (!rd_texture_pages(&request, track_file.c_str(), measure, read)) return false;
+    pages = std::move(request.pages);
+    return true;
+}
+
 bool RaceWorldState::setup_scene(hal::IFileSystem& fs, gfx::LisaSystem& lisa, hal::Palette256& palette,
                                  hal::IFileSystem* texture_cache) {
     Builder b;
@@ -346,24 +383,23 @@ bool RaceWorldState::setup_scene(hal::IFileSystem& fs, gfx::LisaSystem& lisa, ha
     b.grid.camera.render_pass_options[8] = settings.perspective_detail;
     const auto name = std::string(track.name);
     const auto base = "LEVELS/" + name + "/" + name;
-    std::vector<u8> bytes;
     hal::Palette256 colors{};
     load_error = base + ".COL";
-    if (!fs.read_file(load_error, bytes) || !formats::load_col_palette(bytes, colors)) return false;
+    // Standalone scene probes can also enter without the first loading stage.
+    RaceLoading local;
+    auto& assets = loading.pages[0].empty() ? local : loading;
+    if ((assets.colors.empty() && !fs.read_file(load_error, assets.colors)) ||
+        !formats::load_col_palette(assets.colors, colors))
+        return false;
+    if (assets.pages[0].empty() && !assets.load_pages(fs, base + ".TEX", load_error)) return false;
     auto& textures = b.grid.textures;
     if (settings.mipmapping_enabled)
-        textures.load_or_create_shading_table(gfx::LisaPalette(bytes.data() + 8, 768), texture_cache);
-    const std::string files[] = {base + ".TEX",       "CARS/CARS.TEX",      "GENERAL/DIVSPR.TEX",
-                                 "GENERAL/LIGHT.TEX", "GENERAL/SMOKE.TEX",  "GENERAL/DARKSMOK.TEX",
-                                 "GENERAL/BOOM.TEX",  "GENERAL/EXSMOKE.TEX"};
-    for (u32 i = 0; i < 8; ++i) {
-        load_error = files[i];
-        if (!fs.read_file(load_error, bytes) || bytes.empty()) return false;
-        // Race_LoadTexturePages reads into zeroed, whole 256x256 pages.
-        bytes.resize((bytes.size() + 65535) & ~std::size_t(65535));
-        if (!textures.generate_mipmaps(i, bytes, i == 0 && settings.mipmapping_enabled ? 3 : 0)) return false;
-    }
-    bytes.assign(65536, 0);
+        textures.load_or_create_shading_table(gfx::LisaPalette(assets.colors.data() + 8, 768), texture_cache);
+    load_error = "race texture pages";
+    for (u32 i = 0; i < assets.pages.size(); ++i)
+        if (!textures.generate_mipmaps(i, assets.pages[i], i == 0 && settings.mipmapping_enabled ? 3 : 0))
+            return false;
+    std::vector<u8> bytes(65536);
     load_error = "race scene objects";
     if (!textures.generate_mipmaps(8, bytes, 0) || !b.grid.init_spatial_grid(51200, 51200, 1500) ||
         !b.world_objects(track, settings.game_mode == 0 || settings.obstacles_enabled) || !b.cars(*this) ||

@@ -38,12 +38,10 @@ bool assign_opponents(RaceWorldState& w) {
     return true;
 }
 
-bool load_models(RaceWorldState& w, hal::IFileSystem& fs) {
-    std::vector<u8> bytes;
+bool load_models(RaceWorldState& w, const RaceLoading& loading) {
+    const auto& bytes = loading.car_meshes;
     formats::PlcFile cars;
-    if (!fs.read_file("CARS/CARS.PLC", bytes) || !formats::load_plc_file(bytes, cars) ||
-        !fs.read_file("CARS/CARS.MSH", bytes))
-        return false;
+    if (!formats::load_plc_file(loading.car_placements, cars)) return false;
     auto find = [&](i32 tag) -> const formats::PlcObject* {
         for (const auto& part : cars.objects)
             if (part.model_type == tag) return &part;
@@ -100,7 +98,16 @@ bool RaceWorldState::setup_vehicles(hal::IFileSystem& fs) {
     setup.players = players;
     setup.model_passing = model_passing;
     setup.ai_stats.resize(players.size());
-    if (!assign_opponents(setup) || !load_models(setup, fs)) return false;
+    if (!assign_opponents(setup)) return false;
+    const auto* assets = &loading;
+    if (loading.pages[0].empty()) {
+        // Vehicle-only callers have no preceding race loading stage.
+        assets = &setup.loading;
+        if (!fs.read_file("CARS/CARS.PLC", setup.loading.car_placements) ||
+            !fs.read_file("CARS/CARS.MSH", setup.loading.car_meshes))
+            return false;
+    }
+    if (!load_models(setup, *assets)) return false;
     players = std::move(setup.players);
     model_passing = setup.model_passing;
     ai_stats = std::move(setup.ai_stats);

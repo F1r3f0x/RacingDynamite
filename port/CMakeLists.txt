@@ -158,6 +158,10 @@ add_custom_command(OUTPUT lisa_mips.c
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/lisa_mips.py"
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/lisa3d.c" "${CMAKE_CURRENT_BINARY_DIR}/lisa_mips.c"
     DEPENDS lisa_mips.py ../decomp/src/lisa3d.c VERBATIM)
+add_custom_command(OUTPUT texture_pages.c
+    COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/texture_pages.py"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race.c" "${CMAKE_CURRENT_BINARY_DIR}/texture_pages.c"
+    DEPENDS texture_pages.py ../decomp/src/race.c VERBATIM)
 add_custom_command(OUTPUT spatial_query.c
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/spatial_query.py"
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/menu.c" "${CMAKE_CURRENT_BINARY_DIR}/spatial_query.c"
@@ -263,6 +267,7 @@ add_library(rd_core STATIC
     hud_motion.c
     pos_frames.c
     lisa_mips.c
+    texture_pages.c
     spatial_query.c
     race_settings.c
     standings.c

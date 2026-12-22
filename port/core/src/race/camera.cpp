@@ -75,10 +75,7 @@ bool Engine::prepare_raster(bool refresh) {
         return false;
     const auto name = std::string(w.track.name);
     const auto base = "LEVELS/" + name + "/" + name;
-    if ((!refresh && (!ctx_.services.vfs->read_file(base + ".TAB", tables.table) ||
-                      !ctx_.services.vfs->read_file(base + ".SHD", tables.shade) ||
-                      (tables.panel_lookup.empty() &&
-                       !ctx_.services.vfs->read_file(base + ".PAN", tables.panel_lookup)))) ||
+    if (tables.table.size() != 65536 || tables.shade.size() != 65536 || tables.panel_lookup.size() != 65536 ||
         !ctx_.lisa.init_rasterizer_bridge(display.width, display.height)) {
         w.load_error = base + " raster tables";
         return false;

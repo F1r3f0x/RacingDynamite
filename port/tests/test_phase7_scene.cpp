@@ -1,3 +1,4 @@
+#include <rd/core/engine.hpp>
 #include "../core/src/race/weather_c.h"
 #include "../core/src/race/skid_audio.h"
 #include "../core/src/race/shade_c.h"
@@ -1528,6 +1529,101 @@ void pos_cycles() {
     check(std::cin.eof());
 }
 
+struct AssetTrace final : hal::IFileSystem {
+    headless::PosixCaseInsensitiveVfs assets{"build/port-assets/data"};
+    mutable std::vector<std::string> paths;
+    int fail = 0;
+    bool active = false, changing = false;
+    bool request(std::string_view path) const {
+        if (!active || !(path.starts_with("LEVELS/") || path == "CARS/CARS.MSH" ||
+                         path == "CARS/CARS.PLC" || path.ends_with(".TEX")))
+            return true;
+        if (paths.empty() && !path.ends_with(".COL")) return true;
+        paths.emplace_back(path);
+        return int(paths.size()) != fail;
+    }
+    bool exists(std::string_view path) const override { return assets.exists(path); }
+    bool file_size(std::string_view path, std::size_t& size) const override {
+        if (changing) {
+            size = 65537;
+            return true;
+        }
+        return request(path) && assets.file_size(path, size);
+    }
+    bool read_file(std::string_view path, std::vector<u8>& bytes) const override {
+        if (changing) {
+            bytes.assign(path == "GENERAL/BOOM.TEX" ? 2 : 65539, 23);
+            return true;
+        }
+        return request(path) && assets.read_file(path, bytes);
+    }
+    bool write_user_file(std::string_view, std::span<const u8>) override { return false; }
+    std::vector<std::string> list_dir(std::string_view path) const override { return assets.list_dir(path); }
+};
+
+void asset_order(int track, int failure) {
+    AssetTrace files;
+    headless::FixedStepClock clock(16);
+    EngineContext ctx;
+    ctx.services.clock = &clock;
+    ctx.services.vfs = &files;
+    Engine game(ctx);
+    formats::GstGhost ghost;
+    ghost.track = track;
+    ghost.records.resize(formats::kGstRecordCount);
+    check(game.init());
+    files.fail = failure;
+    files.active = true;
+    const bool loaded = game.start_trial(formats::save_gst_ghost(ghost));
+    check(loaded == !failure);
+    for (const auto& path : files.paths) std::cout << path << '\n';
+    if (failure) {
+        check(!ctx.game.race_load_stage && ctx.world.load_error == files.paths.back());
+        std::cout << "failed " << ctx.world.load_error << '\n';
+    } else {
+        check(ctx.game.race_load_stage == 2);
+        const auto count = files.paths.size();
+        check(count == 26);
+        std::vector<u8> raw;
+        const auto& staged = ctx.world.loading;
+        check(files.assets.read_file(files.paths[6], raw) && raw == staged.car_placements);
+        check(files.assets.read_file(files.paths[7], raw) && raw == ctx.world.track.meshes);
+        check(files.assets.read_file(files.paths[8], raw) && raw == staged.car_meshes);
+        constexpr int slots[] = {0, 1, 3, 4, 5, 6, 7, 2};
+        for (int i = 0; i < 8; ++i) {
+            check(files.assets.read_file(files.paths[17 + i], raw));
+            raw.resize((raw.size() + 65535) & ~std::size_t(65535));
+            check(staged.pages[slots[i]] == raw);
+        }
+        for (int i = 0; i < 2; ++i) {
+            clock.advance();
+            check(game.tick());
+        }
+        check(!ctx.game.race_load_stage && ctx.game.in_race);
+        for (std::size_t i = count; i < files.paths.size(); ++i)
+            check(std::find(files.paths.begin(), files.paths.begin() + count, files.paths[i]) ==
+                  files.paths.begin() + count);
+        for (const auto& page : ctx.world.loading.pages) check(page.empty());
+    }
+    game.shutdown();
+    std::cout << "end\n";
+}
+
+void page_lengths() {
+    RaceLoading loading;
+    AssetTrace files;
+    files.changing = true;
+    std::string error;
+    check(loading.load_pages(files, "TEST.TEX", error));
+    for (int i = 0; i < 8; ++i) {
+        const auto& page = loading.pages[i];
+        const auto used = i == 0 ? 65539 : i == 6 ? 2 : 65537;
+        check(page.size() == 131072);
+        check(std::all_of(page.begin(), page.begin() + used, [](u8 b) { return b == 23; }));
+        check(std::all_of(page.begin() + used, page.end(), [](u8 b) { return b == 0; }));
+    }
+}
+
 void pos_bounds() {
     RaceWorldState w;
     gfx::LisaSystem lisa;
@@ -1550,6 +1646,12 @@ int main(int argc, char** argv) {
         pos_cycles();
         return 0;
     }
+    if (argc == 2 && std::string_view(argv[1]) == "--asset-order") {
+        int track, failure;
+        while (std::cin >> track >> failure) asset_order(track, failure);
+        return 0;
+    }
+    if (argc == 1) page_lengths();
     if (argc == 1) pos_bounds();
     if (argc == 1) texture_group_bounds();
     const std::filesystem::path root = "build/port-assets/data";

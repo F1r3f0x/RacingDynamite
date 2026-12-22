@@ -181,7 +181,8 @@ void test_menu_navigation() {
     clock.set_ms(2500);
     if (engine.tick()) throw std::runtime_error("missing track accepted");
     if (commits != 1) throw std::runtime_error("expected a single save even if loading fails");
-    assert(ctx.world.load_error == "LEVELS/CANADA/CANADA.PLC");
+    if (ctx.world.load_error != "LEVELS/CANADA/CANADA.COL")
+        throw std::runtime_error("race loading must request the track palette first");
     assert(ctx.world.track.index == -1 && ctx.world.players.empty() && ctx.game.num_racers == 0);
     engine.shutdown();
 }

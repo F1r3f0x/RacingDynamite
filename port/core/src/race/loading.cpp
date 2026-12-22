@@ -18,7 +18,7 @@ bool Engine::prepare_loading(RaceWorldState& world, const std::string& base) {
         return fs.read_file(file, dest);
     };
     formats::PicImage picture, system;
-    if (!read(base + ".COL", bytes) || !formats::load_col_palette(bytes, s.palette) ||
+    if (!read(base + ".COL", loading.colors) || !formats::load_col_palette(loading.colors, s.palette) ||
         !read(base + ".PAN", shade) || shade.size() != 65536 || !read(base + ".PIC", bytes) ||
         !formats::load_pic_image(bytes, picture) || picture.width != 320 || picture.height != 200)
         return false;

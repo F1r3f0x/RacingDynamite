@@ -190,9 +190,12 @@ def main():
         shade = Path('LEVELS/CANADA/CANADA.SHD')
         (folder / 'data' / shade.parent).mkdir(parents=True)
         (folder / 'data' / shade).symlink_to(ROOT / 'build/port-assets/data' / shade)
-        missing = subprocess.run(missing.args, capture_output=True)
-        if missing.returncode != 1 or b'CANADA.PLC' not in missing.stderr:
-            raise ValueError('missing track not reported')
+        for suffix in ('COL', 'PAN', 'PIC', 'TAB', 'PLC'):
+            path = shade.with_suffix('.' + suffix)
+            missing = subprocess.run(missing.args, capture_output=True)
+            if missing.returncode != 1 or path.name.encode() not in missing.stderr:
+                raise ValueError((path, missing.stderr))
+            (folder / 'data' / path).symlink_to(ROOT / 'build/port-assets/data' / path)
     print('Matched 12 Windows settings images and checked seven tracks, four modes and quit')
 
 

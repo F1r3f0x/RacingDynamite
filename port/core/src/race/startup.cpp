@@ -44,14 +44,24 @@ bool Engine::start_race(const formats::BtzSettings& s, bool viewer) {
     const std::string name(track.name);
     const auto base = "LEVELS/" + name + "/" + name;
     std::vector<u8> bytes;
-    if (!fs || !fs->read_file(base + ".PLC", bytes) || !formats::load_plc_file(bytes, track.placements) ||
+    if (!fs) return fail(base + ".COL");
+    if (!viewer) {
+        if (!prepare_loading(world, base)) return false;
+    } else {
+        if (!fs->read_file(base + ".COL", world.loading.colors)) return fail(base + ".COL");
+        if (!fs->read_file(base + ".PAN", world.raster.panel_lookup)) return fail(base + ".PAN");
+    }
+    if (!fs->read_file(base + ".SHD", world.raster.shade)) return fail(base + ".SHD");
+    if (!fs->read_file(base + ".TAB", world.raster.table)) return fail(base + ".TAB");
+    draw_loading(world, 5);
+    if (!fs->read_file(base + ".PLC", bytes) || !formats::load_plc_file(bytes, track.placements) ||
         !track.placements.object_count)
         return fail(base + ".PLC");
-    if (!viewer && !prepare_loading(world, base)) return false;
-    draw_loading(world, 5);
+    if (!fs->read_file("CARS/CARS.PLC", world.loading.car_placements)) return fail("CARS/CARS.PLC");
     track.attributes = formats::unpack_plc_segments(track.placements);
     draw_loading(world, 12);
     if (!fs->read_file(base + ".MSH", track.meshes)) return fail(base + ".MSH");
+    if (!fs->read_file("CARS/CARS.MSH", world.loading.car_meshes)) return fail("CARS/CARS.MSH");
     formats::MshSubmesh mesh;
     for (const auto& obj : track.placements.objects) {
         // Road meshes are decoded and checked during recentering.
@@ -60,6 +70,7 @@ bool Engine::start_race(const formats::BtzSettings& s, bool viewer) {
             return fail(base + ".MSH");
     }
     draw_loading(world, 18);
+    if (!world.loading.load_pages(*fs, base + ".TEX", ctx_.world.load_error)) return false;
     draw_loading(world, 25);
     if (!fs->read_file(base + ".POS", bytes) ||
         !formats::load_pos_file(bytes, track.placements.object_count, track.animations))

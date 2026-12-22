@@ -105,6 +105,14 @@ bool PosixCaseInsensitiveVfs::exists(std::string_view rel_path) const {
     return !resolved.empty() && std::filesystem::exists(resolved, ec) && !ec;
 }
 
+bool PosixCaseInsensitiveVfs::file_size(std::string_view path, std::size_t& size) const {
+    std::ifstream file(resolve_case_insensitive(path), std::ios::binary | std::ios::ate);
+    const std::streamoff end = file.tellg();
+    if (!file || end < 0 || static_cast<std::uintmax_t>(end) > SIZE_MAX) return false;
+    size = static_cast<std::size_t>(end);
+    return true;
+}
+
 bool PosixCaseInsensitiveVfs::read_file(std::string_view rel_path, std::vector<u8>& out) const {
     const auto resolved = resolve_case_insensitive(rel_path);
     if (resolved.empty()) return false;

@@ -684,7 +684,7 @@ REVIEWS = {
     'Race_InitSceneryObjects': ('partial', 'race/scene.cpp', 'scene'),
     'Race_InitSkidObjects': ('partial', 'race/scene.cpp', 'scene'),
     'Race_InitSceneAndCars': ('partial', 'race/scene.cpp', 'scene vehicle_frames smoke lobby network_sdl'),
-    'Race_LoadTexturePages': ('partial', 'race/scene.cpp', 'scene mips test_phase7_scene.cpp'),
+    'Race_LoadTexturePages': ('verified', 'port/texture_pages.py', 'asset_order scene mips test_phase7_scene.cpp'),
     'Race_InitVehicleConfigs': ('partial', 'race/vehicles.cpp', 'vehicles'),
     'Race_SetupAiOpponents': ('verified', 'port/spline_c.py', 'opponents vehicles ai_field'),
     'Race_SetupVehicles': ('partial', 'race/vehicles.cpp', 'vehicles vehicle_frames opponents ai_field'),
@@ -732,10 +732,10 @@ REVIEWS = {
     'Race_UpdateAiController': ('partial', 'race/ai.cpp', 'ai ai_courses ai_field'),
     'Race_RenderViewportFrame': ('partial', 'race/camera.cpp', 'track_frames views flyby video_modes results results_resize codes finish_hud grid_arrows vehicle_frames'),
     'Race_LoadStage1': ('partial', 'race/startup.cpp', 'race_start loading'),
-    'Race_LoadTrackAssets': ('partial', 'race/startup.cpp', 'race_start loading'),
+    'Race_LoadTrackAssets': ('partial', 'race/startup.cpp', 'asset_order race_start loading'),
     'Race_ResolveTrackNames': ('partial', 'race/startup.cpp', 'race_start loading'),
-    'Race_LoadTrackPlacements': ('partial', 'race/startup.cpp', 'race_start loading'),
-    'Race_LoadMeshFiles': ('partial', 'race/startup.cpp', 'race_start loading'),
+    'Race_LoadTrackPlacements': ('verified', 'race/startup.cpp', 'asset_order vehicles race_start test_phase7_scene.cpp'),
+    'Race_LoadMeshFiles': ('verified', 'race/startup.cpp', 'asset_order vehicles race_start test_phase7_scene.cpp'),
     'Race_LoadStage2': ('partial', 'race/startup.cpp', 'loading race_start sound ghost lobby'),
     'Race_LoadStage3': ('partial', 'race/startup.cpp', 'loading race_start sound ghost lobby'),
     'Race_LoadSavedSettings': ('partial', 'race/startup.cpp', 'race_start music'),
@@ -837,6 +837,7 @@ def inventory():
     from port.remote_motion import FUNCTIONS as remote_motion
     from port.network_roster import FUNCTIONS as roster
     from port.menu_reset import FUNCTIONS as reset
+    from port.texture_pages import FUNCTIONS as texture_pages
     from port.pos_frames import FUNCTIONS as pos_frames
     from port.spatial_query import FUNCTIONS as spatial_query
     from port.race_settings import FUNCTIONS as race_settings
@@ -871,7 +872,7 @@ def inventory():
                                'Race_UpdateVehicleVisualEffects', 'Race_UpdateVehicleObjects', 'Race_UpdateResultsUi', 'Race_DrawSpeedometer',
                                'Race_UpdateVehiclePhysics', 'Race_ResolveVehicleContacts',
                                'Race_RenderViewportFrame', 'Race_UpdateLeader', 'Race_ConfigureScreenResolution', 'Race_UpdateChaseCamera', 'Race_ResetState'},
-                              session, ready, packets, roster, remote_motion, matrices, raster_packets, mips, texture_groups, reset, script, widgets, fonts, records, resources, projection, queue, resource_draw, race_notices, standings, race_settings, spatial_query, pos_frames, cd_transport, lightmap, keyboard, banks, clocks, transitions,
+                              session, ready, packets, roster, remote_motion, matrices, raster_packets, mips, texture_groups, reset, script, widgets, fonts, records, resources, projection, queue, resource_draw, race_notices, standings, race_settings, spatial_query, pos_frames, texture_pages, cd_transport, lightmap, keyboard, banks, clocks, transitions,
                               menu_panels, shade_c, cdp, ghost_capture, obstacle_math, particle_c, spline_c, weather_c, pause_c, transmission, turbo, voices, sound_requests)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)

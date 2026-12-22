@@ -768,11 +768,26 @@ These cover one-pixel tiles, incomplete tile rows and columns, and expansion
 through a full 256 by 256 page. The Windows allocation bookkeeping and
 private progress delay are outside this comparison.
 
-Race_LoadTexturePages rounds each file up to a zero-filled 64 KiB page.
-Linux now retains these bytes before filtering. The [scene tests](../port/tests/test_phase7_scene.cpp)
-check the page boundaries on all nine slots and the zero tails on the car
-and dark smoke sheets. The loader remains partial pending a separate review
-of its file operations and failure handling.
+The [stage-one replay](../port/tests/replay_asset_order.py) runs the original
+Race_LoadTrackAssets with its placement, mesh and texture loaders intact.
+It supplies file services, allocations and display callbacks. All seven
+courses agree on the order of 26 requests from COL through POS. The replay
+also fails each request in turn on Canada and compares the first failing
+path. Windows logs it and exits. Linux returns a startup failure with that
+path and leaves the next stage unpublished. HUD asset loading and display
+rebuild failures are outside this comparison, so Race_LoadTrackAssets
+remains partial.
+
+The [texture adapter](../port/texture_pages.py) takes the general sheet names,
+both pass orders and page rounding from race.c. Linux measures each file
+once per sizing pass and stores the eight sheets separately. Windows queries
+some lengths twice on the same open handle. Only the track read requests
+its rounded size. The [scene tests](../port/tests/test_phase7_scene.cpp)
+check shorter and longer second reads, all padded sheets, both mesh files,
+car placements and reuse through stages two and three. The loading buffers
+are released by stage three. Verification covers retail files and missing
+paths. It excludes allocator failures, invalid asset formats, zero-length
+sheets and changes between length queries on one open handle.
 
 Linux reuses [Color_FindNearestColor](../decomp/src/color.c) with the C
 squares table initialized. The caller supplies multiples of four from 0

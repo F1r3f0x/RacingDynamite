@@ -570,6 +570,9 @@ struct RaceSounds {
 };
 
 struct RaceLoading {
+    std::vector<u8> colors, car_placements, car_meshes;
+    std::array<std::vector<u8>, 8> pages;
+    bool load_pages(hal::IFileSystem& fs, const std::string& track_file, std::string& error);
     std::vector<u8> top;
     int label_width = 0;
 };
