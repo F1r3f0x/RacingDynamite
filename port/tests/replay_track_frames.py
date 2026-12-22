@@ -148,5 +148,5 @@ if __name__ == '__main__':
         matrices(binary, precision)
     layouts = split_views()
     totals = tuple(map(sum, zip(*(compare(binary, name, layouts) for name in lisa.TRACKS))))
-    assert totals == (672, 25825, 113466), totals
+    assert totals == (672, 25824, 113369), totals
     print('Matched %d track passes, %d visible objects and %d triangles.' % totals)

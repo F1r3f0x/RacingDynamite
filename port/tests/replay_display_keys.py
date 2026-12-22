@@ -1,6 +1,7 @@
 """Compare live race display shortcuts with the Windows hotkeys and HUD selectors."""
 from itertools import product
 import json
+import math
 import os
 from pathlib import Path
 import struct
@@ -129,7 +130,15 @@ def live(folder, split, binary=BINARY):
         assert row['scalars']['g_racePaused'] == paused
         if paused:
             assert row['race_clock']['updates'] == rows[start-1]['race_clock']['updates']
-            assert row['view_hashes'] == rows[start]['view_hashes']
+            assert row['race_clock']['physics_steps'] == rows[start-1]['race_clock']['physics_steps']
+            for last, current in zip(rows[start]['racers'], row['racers'], strict=True):
+                assert (last['pos'], last['vel'], last['yaw']) == (current['pos'], current['vel'], current['yaw'])
+            # The Windows local pause redraws the viewport every frame.
+            # The dial still smooths toward its target while physics is frozen.
+            for last, current in zip(rows[stop-1]['racers'][:1+split], row['racers'][:1+split], strict=True):
+                angle = last['needle_angle']
+                expected = min(270, angle + (current['rpm'] * 2.7 - angle) * .25)
+                assert math.isclose(current['needle_angle'], expected, abs_tol=1e-6)
     assert rows[-1]['pause']['credits'] == 2
     assert rows[-1]['race_setup']['viewports'] == rectangles(scene, width, height, split, size)
     assert struct.unpack_from('<ii', save.read_bytes(), 0x107) == (size, mode)

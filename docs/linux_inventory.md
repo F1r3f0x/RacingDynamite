@@ -474,8 +474,8 @@ in both affine and perspective modes. It also draws both players’ views onto o
 buffer in all four split layouts with finish timer values 119.5, 120 and
 121. The Windows viewport routine supplies both clip rectangles, centers
 and region filters. Only the primary view drops its filter at 120.
-Across 672 passes the replay compares candidate counts, 25,825 ordered
-visible objects, 113,466 triangle commands and every indexed pixel at
+Across 672 passes the replay compares candidate counts, 25,824 ordered
+visible objects, 113,369 triangle commands and every indexed pixel at
 320×200. This covers static placements and one texture level. Moving
 racers and HUD composition still need integrated pixel comparisons.
 
@@ -1271,7 +1271,7 @@ below separate from whole-function credit.
 | 7 | Course locks and car availability | Partial | menu/settings.cpp, menu/controls.cpp | widgets, pages, models, race_start, awards, split_awards. All seven titles remain visible. Locked rows use font 4 and navigation skips them. Injected finishes cover tier changes and settings reload. sdl_courses checks the last accessible single race after six native launches |
 | 7 | Restore defaults and clear ghost | Callbacks verified | menu/controls.cpp | Yes and No return to Settings. profile_reset checks both prompts through SDL. |
 | 7 | Display hotkeys during race and pause | Partial | race/pause.cpp, race/camera.cpp | display_keys compares 6,912 Windows cases, including the finish timer and held keys. sdl --display-keys checks live dimensions and saved preferences. display_keys compares 146 resolution palettes and paused solo and split hotkeys. Compare device timing. |
-| 7 | Resolution and viewport size | Partial | race/camera.cpp | video_modes checks all 24 HUD choices, dimensions and viewport edges at Windows startup precision (53 bits), plus 48 section visibility cases and 48 pixel comparisons of the sky strip, orbit fills and split divider. vehicle_frames compares one and six moving cars across all modes. Compare full races under live control |
+| 7 | Resolution and viewport size | Partial | race/camera.cpp | video_modes checks all 24 HUD choices, dimensions and viewport edges at live Windows precision, plus 48 section visibility cases and 48 pixel comparisons of the sky strip, orbit fills and split divider. vehicle_frames compares one and six moving cars across all modes. Compare full races under live control |
 | 7 | Perspective and mipmapping | Partial | race/scene.cpp | video_modes changes both switches through the menu, checks the saved fields and reloads all four combinations at each resolution. Frame 400 differs in all four cases. lisa checks 896,000 Windows raster pixels from Linux commands. Compare original command selection at matching poses. |
 | 7 | Track smoke, spurs and drops | Partial | race/particles.cpp | environment compares 1,296 source cases with Windows, including 336 emitted packets. Compare on-track visibility and animation |
 | 7 | Menu sound | Partial | engine.cpp | sound and intro check selection, movement, rejection and silent language input. Compare timing against original output |
@@ -1502,6 +1502,19 @@ vertex arrays still match, while up to 3,201 indexed pixels differ in
 each frame. The largest differences appear around the clipped edges
 and the HUD inside the reduced viewport.
 [Reduced viewport baseline](../build/live-session/opening-modes-800x600-baseline/comparison.json)
+
+The viewport size calculation now truncates the scale products at the
+precision the live Windows dispatcher uses. For example, the 60% width
+at 320×200 truncates to 191 before centering. The reduced viewport no
+longer draws the two extra columns. At screen size 3 the same correction
+applies to the 83% height. All four 320×200 screen sizes now match in the
+opening replay. Reduced viewports also match all indexed frames at
+640×480 (size 2) and 800×600 (size 3). At 640×480, two projected vertex
+arrays still differ without changing the displayed pixels.
+[320×200 size 2](../build/live-session/opening-viewport-screen2/comparison.json)
+[320×200 size 3](../build/live-session/opening-viewport-screen3/comparison.json)
+[640×480 size 2](../build/live-session/opening-640x480-screen2-strict/comparison.json)
+[800×600 size 3](../build/live-session/opening-800x600-screen3-strict/comparison.json)
 
 ## Surface, sprite and resource paths
 

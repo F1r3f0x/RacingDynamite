@@ -21,6 +21,10 @@ def display_setup(race):
     sizes = init[init.index('    scale = &'):init.index('    projection = (int32_t)(width * g_raceSceneFactors[1]')]
     sizes = sizes.replace('    height = *game_height;\n', '').replace('    width = *game_width;\n', '')
     sizes = sizes.replace('g_ScreenSizeSetting', 'size')
+    # The live x87 keeps both scale products until conversion. A double
+    # rounded up here can move both edges of a reduced viewport.
+    sizes = sizes.replace('width * scale->x', 'width * (long double)scale->x')
+    sizes = sizes.replace('height * scale->y', 'height * (long double)scale->y')
     start = init.index('    if (split && g_SplitScreenMode != 1)')
     views = init[start:init.index('    split = g_IsSplitScreen &&', start)]
     views = views.replace('split && g_SplitScreenMode != 1', 'split')

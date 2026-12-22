@@ -20,10 +20,9 @@ from unicorn import UC_HOOK_CODE
 
 
 def rectangles(scene, width, height, split, size):
-    # CRT startup sets the x87 precision to 53 bits. The extended default
-    # would shift the 60% width and some 83% height boundaries by one pixel.
+    # Match the extended precision of the live race viewport setup.
     result = scene.observe(None, 'retail', width=width, height=height, split=int(split),
-                           size=size, control=0x027f)
+                           size=size, control=0x037f)
     writes = {event[1]: event[3] for event in result['accesses'] if event[0] == 'w'}
     return [[writes[PLAYER + i * 76 + off] for off in (44, 48, 52, 56)] for i in range(1 + split)]
 
