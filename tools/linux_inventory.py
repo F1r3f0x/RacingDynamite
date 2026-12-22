@@ -72,7 +72,7 @@ REVIEWS = {
     'Menu_TestPointInBounds': ('partial', 'race/scene.cpp', 'textures'),
     'Menu_InitModelDataThunk': ('partial', 'menu/models.cpp', 'models'),
     'Menu_InitModelData': ('partial', 'menu/models.cpp', 'models'),
-    'Menu_InitVehiclePreview': ('partial', 'menu/models.cpp', 'models menu_clock'),
+    'Menu_InitVehiclePreview': ('partial', 'menu/models.cpp', 'models car_frames menu_clock'),
     'Menu_UpdateVehiclePreview': ('partial', 'port/menu_preview.py', 'preview_clock menu models'),
     'Menu_DestroyVehicleSprites': ('partial', 'menu/models.cpp', 'models'),
     'Menu_GetVehiclePreviewDeltaTime': ('verified', 'port/menu_preview.py', 'preview_clock menu'),
@@ -504,7 +504,7 @@ REVIEWS = {
     'Lisa_EmitAdaptiveExtendedPerspectiveBatch': ('partial', 'gfx/lisa/lisa_scene.cpp', 'lisa test_phase5b_lisa3d.cpp'),
     'Lisa_InitRasterizerTables': ('partial', 'gfx/lisa/lisa_raster_prim.cpp', 'lisa test_phase5b_raster.cpp'),
     'Lisa_InitRasterizerBridge': ('partial', 'gfx/lisa/lisa_raster_prim.cpp', 'lisa test_phase5b_raster.cpp'),
-    'Lisa_ExecuteRasterCommands': ('partial', 'gfx/lisa/lisa_raster_prim.cpp', 'lisa test_phase5b_raster.cpp'),
+    'Lisa_ExecuteRasterCommands': ('partial', 'gfx/lisa/lisa_raster_prim.cpp', 'lisa car_frames test_phase5b_raster.cpp'),
     'Lisa_InitRasterizerWidthStepsC': ('partial', 'gfx/lisa/lisa_raster_prim.cpp', 'lisa test_phase5b_raster.cpp'),
     'Lisa_DrawRasterLookupLine': ('partial', 'gfx/lisa/lisa_raster_prim.cpp', 'lisa test_phase5b_raster.cpp'),
     'Lisa_InitRasterizerWorkspacePrimary': ('partial', 'gfx/lisa/lisa_raster_prim.cpp', 'lisa test_phase5b_raster.cpp'),
@@ -650,7 +650,7 @@ REVIEWS = {
     'Menu_PollAudio': ('partial', 'engine.cpp', 'music'),
     'Menu_CdpOpenFile': ('partial', 'formats/cdp_video.cpp', 'intro'),
     'Menu_CdpDecodeFrame': ('partial', 'formats/cdp_video.cpp', 'intro'),
-    'Menu_DrawCarModel': ('partial', 'menu/models.cpp', 'models'),
+    'Menu_DrawCarModel': ('verified', 'menu/models.cpp', 'models car_frames'),
     'Menu_DrawTransitionWave': ('verified', 'port/wave_c.py', 'wave'),
     'Menu_DrawBackground': ('verified', 'port/menu_panels.py', 'menu_panels'),
     'Menu_DrawTrackRecords': ('verified', 'port/menu_records.py', 'record_layer pages records'),
@@ -667,7 +667,7 @@ REVIEWS = {
     'Menu_DrawWidgetElement': ('partial', 'port/menu_widgets.py', 'widgets pages menu_frames'),
     'Menu_TransitionPage': ('partial', 'menu/controls.cpp', 'menu test_phase6_input.cpp'),
     'Menu_ProcessPageKey': ('partial', 'menu/controls.cpp', 'menu pages preview_clock credits menu_clock codes'),
-    'Menu_DrawPageFrame': ('partial', 'menu/draw.cpp', 'widgets pages backdrop models credits menu_clock menu_frames codes settings menu network_sdl'),
+    'Menu_DrawPageFrame': ('partial', 'menu/draw.cpp', 'widgets pages backdrop models car_frames credits menu_clock menu_frames codes settings menu network_sdl'),
     'Menu_ProcessControls': ('partial', 'menu/controls.cpp', 'menu test_phase6_input.cpp preview_clock profile'),
     'Menu_ApplySettings': ('verified', 'port/menu_reset.py', 'race_start sdl_courses sdl'),
     'Menu_UpdateCheatCodes': ('verified', 'port/menu_widgets.py', 'codes'),
@@ -843,7 +843,7 @@ def inventory():
     from port.game_time import FUNCTIONS as clocks
     from port.sample_banks import FUNCTIONS as banks
     from port.keyboard import FUNCTIONS as keyboard
-    preview = {'Menu_SaveVehiclePreviewState', 'Menu_ProcessControls', 'Menu_UpdateVehiclePreview',
+    preview = {'Menu_DrawCarModel', 'Menu_SaveVehiclePreviewState', 'Menu_ProcessControls', 'Menu_UpdateVehiclePreview',
                'Menu_GetVehiclePreviewDeltaTime', 'Menu_GetDeltaTime', 'Menu_ConsumeControlFlag'}
     extracted = preview.union({'Game_InitViewGradientTable', 'Menu_DrawTransitionWave', 'Race_DrawTransitionWave',
                                'Menu_PlaySound', 'Race_DrawPlayerHud', 'Race_InitHudAssets',

@@ -11,7 +11,7 @@ FRAME, LAYER, BG, SHADE = 0x9c0000, 0x9d0000, 0x9e0000, 0x9f0000
 ART = DATA / 'BALTAZAR/DATA'
 
 
-def reference():
+def reference(cars=None):
     cpu, write, live = sprite_machine(styles(), mini=True)
     cpu.reg_write(UC_X86_REG_FPCW, 0x37f)
     cpu.reg_write(UC_X86_REG_FPTAG, 0xffff)
@@ -26,7 +26,7 @@ def reference():
     write(0x4be81c, BG)
     write(0x4be610, SHADE)
     cpu.mem_write(SHADE, (ART / 'MENU.TAB').read_bytes())
-    cpu.mem_map(0x1100000, 48*65536)
+    cpu.mem_map(0x1100000, 52*65536)
     # Edge buffers for the Windows scaled sprite rasterizer.
     cpu.mem_map(0x760000, 0x20000)
     write(0x51aa5c, 0x761000, 0x764000, 0x767000)
@@ -67,6 +67,8 @@ def reference():
         cpu.mem_write(address, bytes([0xc3]))
     slots = (23, 22, 20, 18, 17, 16, 15, 19, 14, 10, 11, 12, 13, 7, 8, 9, 21, 3, 4, 5, 6, 24, 0, 1, 2)
 
+    if cars:
+        cars.install(cpu, sprite, write)
     previous = None
 
     def render(lang, page, selected, variant, timer, now, profile, background):
@@ -108,6 +110,8 @@ def reference():
             options, = struct.unpack('<I', cpu.mem_read(addr[9]+16, 4))
             write(options+8, profile[0x587])
             write(0x4be728, 1)
+        if page in (16, 17):
+            cars.prepare(addr, struct.unpack_from("<i", profile, 64 + 4*(17-page))[0], variant)
         cpu.mem_write(BG, background)
         run(cpu, 0x409fb0)
         run(cpu, 0x4010f0)

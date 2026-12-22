@@ -664,10 +664,24 @@ int main(int argc, char** argv) {
                 profile.menu_setting_player_count = variant == 5 ? 1 : variant == 6 ? 2 : 0;
                 menu.sync_unlocks(profile);
             }
+            if (page == 16 || page == 17) {
+                menu.available_cars = 11;
+                for (int i = 0; i < 11; ++i) menu.car_map[i] = i;
+                menu.values[page][0] = selected;
+                menu.selected_item = menu.selections[page] = 0;
+                menu.selections[23] = 1;
+                menu.selections[20] = 0;
+            }
             menu.editing_name = variant == 1;
             menu.key_conflict = variant == 2;
             menu.preview_timer = variant >= 100 ? variant - 100 : 0;
             menu.preview_slot = menu.preview_timer >= 200 ? selected : 0;
+            if (page == 16 || page == 17) {
+                menu.preview_direction = variant >= 600 ? -1 : 1;
+                menu.preview_timer = variant ? variant % 500 - 100 : 0;
+                menu.preview_slot = menu.preview_timer >= 160 ? selected :
+                    (selected - menu.preview_direction + 11) % 11;
+            }
             menu.binding_key = variant == 3;
             menu.championship_enabled = variant != 4;
             if (menu.editing_name) std::copy_n("ABZ", 4, menu.draft_name.data());
@@ -681,6 +695,34 @@ int main(int argc, char** argv) {
             if (page != 24) {
                 auto background = ctx.menu_graphics.backdrop->pixels();
                 std::cout.write(reinterpret_cast<const char*>(background.data()), 64000);
+            }
+            if (page == 16 || page == 17) {
+                // Reproject at the fixed Windows center. The reference moves
+                // the raster target independently for each car.
+                auto& g = *ctx.menu_graphics.models;
+                auto& scene = g.scene;
+                for (int i = 0; i < g.pass_count; ++i) {
+                    const auto& pass = g.passes[i];
+                    const auto d = pass.distance;
+                    scene.camera.position = {1000., double(int(240 / d + 1000)), double(int(-460 / d + 1000))};
+                    scene.camera.screen_center_x = 160;
+                    scene.camera.screen_center_y = 100;
+                    scene.visible_objects.assign(1, g.cars[pass.model].object);
+                    scene.camera.visible_object_count = 1;
+                    check(scene.render_scene({0, 0, 319, 199}));
+                    std::cout << pass.model << ' ' << pass.x << ' ' << pass.y << ' '
+                              << g.cars[pass.model].parameter[1] << ' ' << int(scene.camera.position[1])
+                              << ' ' << int(scene.camera.position[2]) << ' ' << scene.draw_commands.size() << '\n';
+                    for (auto index : scene.draw_commands) {
+                        const auto& packet = scene.raster_packet_storage.at(index);
+                        check(!packet.sheet && !packet.mip && packet.expanded_slot == -1);
+                        std::cout << packet.opcode << ' ' << packet.page_offset << ' ' << int(packet.lookup);
+                        for (auto v : packet.vertices)
+                            std::cout << ' ' << v.x << ' ' << v.y << ' ' << v.depth;
+                        for (auto coord : packet.uv) std::cout << ' ' << coord;
+                        std::cout << '\n';
+                    }
+                }
             }
         }
         return 0;

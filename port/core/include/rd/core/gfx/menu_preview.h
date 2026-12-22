@@ -10,6 +10,7 @@ typedef struct {
     int32_t x, y;
 } RdPreviewCar;
 
+uint32_t rd_preview_pose(const RdPreviewCar *pass, int32_t *angle, double *camera_y, double *camera_z);
 double rd_menu_delta(int32_t now, double *clock);
 double rd_preview_delta(int32_t now, double *clock);
 int rd_set_view_distance(int32_t *delay, int dist);

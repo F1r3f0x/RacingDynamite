@@ -741,6 +741,7 @@ struct MenuIntro {
 
 struct MenuModels {
     std::array<RdPreviewCar, 4> passes{};
+    std::array<u8, 320 * 200> raster_target{};
     int pass_count = 0;
     std::vector<u8> meshes, transparency;
     std::array<gfx::LisaObjectDescriptor, 11> cars{};

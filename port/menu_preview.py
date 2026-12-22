@@ -35,6 +35,17 @@ def generate(source):
     macros = text.index('#define FRAME_FTOL', end)
     body = text.index('            count = moving > 0 ? 4 : 3;', macros)
     finish = text.rindex('        }', body, text.index('#undef FRAME_ROTATE', body))
+    # Resolve the Windows framebuffer displacement without manufacturing
+    # pointers outside the Linux surface. Placement lookup is done at load.
+    coefficients = text.index('const double g_menuCarCameraCoefficients[3] =')
+    constants = text[coefficients:text.index(';', coefficients)+1]
+    model = text.index('int32_t Menu_DrawCarModel(int32_t car_id')
+    offset = text[text.index('    row_offset =', model):text.index('    frame_address =', model)]
+    pose = text[text.index('    negative_y_scale =', model):text.index('    Lisa_UpdateObjectSpatialGrid(descriptor);', model)]
+    pose = '\n'.join(line for line in pose.splitlines() if not line.strip().startswith(
+        ('g_menuRasterContext.', 'camera =', 'descriptor =', '((uintptr_t)g_menuModelObjects')))
+    pose = pose.replace('camera->position[1]', '*camera_y_out').replace('camera->position[2]', '*camera_z_out')
+    pose = pose.replace('descriptor->parameter_y', '*angle')
     return f"""#include <rd/core/gfx/menu_preview.h>
 #include <rd/core/input/menu_joystick.h>
 #include <stddef.h>
@@ -110,6 +121,20 @@ void rd_menu_joysticks(RdMenuJoystick g_joystickDevices[2], RdMenuJoystickLatche
 }}
 {text[factors:end]}
 {text[macros:text.index('    editing =', macros)].replace('int64_t', 'long long')}
+static {constants}
+uint32_t rd_preview_pose(const RdPreviewCar *pass, int32_t *angle, double *camera_y_out, double *camera_z_out) {{
+    const int32_t width = 320, height = 200, center_y = pass->y, center_x = pass->x;
+    const double distance = pass->distance;
+    const int32_t rotation_delta = pass->rotation;
+    uint32_t row_offset;
+    int32_t area, rotation, camera_y, camera_z;
+    volatile double negative_y_scale, negative_z_scale, negative_bias, y_scale, z_scale, z_bias;
+    double z_value;
+{offset}
+{pose}
+    return row_offset + (uint32_t)center_x;
+}}
+
 #define Menu_DrawCarModel(...) out[used++] = (RdPreviewCar){{__VA_ARGS__}}
 int rd_preview_cars(RdPreviewCar out[4], const int32_t *g_carIndexMap, int32_t g_menuAvailableCarCount,
                     int32_t selected_car, int32_t moving, int32_t direction, double g_menuDeltaTime)

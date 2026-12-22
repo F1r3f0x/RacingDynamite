@@ -148,7 +148,7 @@ track previews, records, credits and lobbies. Both sides receive the same profil
 page state and backdrop. Sprite handles are preloaded. The replay sets the
 redraw flag on lobby entry and retains the prior layer on later lobby ticks.
 This isolates composition from navigation, animation timing, file
-loading, palette presentation and audio. The 3D car pages are excluded.
+loading, palette presentation and audio. The car pages have a separate replay.
 The model replay checks the full logo and banner over five moving
 frames. The backdrop replay checks the main menu shading bounds.
 
@@ -156,6 +156,21 @@ The [preview adapter](../port/menu_preview.py) extracts the C car draw order,
 zoom, rotation and centers from Menu_DrawPageFrame. The model replay checks
 the resulting passes and compares animated banner and exposed track pixels
 with the Windows sprite rasterizer.
+
+[Car selection](../port/tests/replay_car_frames.py) compares 468 complete
+320×200 frames for both players, six languages, all eleven models and
+slides in both directions. The Windows page and car routines choose the
+visible object, angle, camera position and framebuffer offset for 1,740
+passes. The Windows rasterizer draws 1,716 nonempty lists. Linux supplies
+centered mesh commands and the backdrop. The Windows comparison ends at
+the Lisa service boundary for geometry, so it does not verify independent
+mesh transformation or triangle selection.
+
+Linux now extracts the displacement, camera arithmetic and single rotation
+wrap from Menu_DrawCarModel. Projection stays at (160, 100). The visible
+part of each displaced target is copied through a reusable 64,000-byte
+buffer. Moving the projection center instead changed a pixel at (88, 154)
+on the first language's player-one page with car 6 and timer 379.
 
 The [animation clock](../port/menu_preview.py) uses Menu_GetDeltaTime from
 menu.c. The [clock replay](../port/tests/replay_preview_clock.py) checks
@@ -171,7 +186,7 @@ and the polling loop of Menu_UpdateVehiclePreview. The clock replay
 compares the binary64 result and next timestamp, remaining delay and number
 of polls with Windows for 819 cases. It also exercises released and held
 presses. The key conflict replaces both binding columns until the message
-expires. Full model pixels remain open.
+expires. Independent Windows mesh projection remains open.
 
 The [C adapter](../port/menu_preview.py) also uses Menu_SaveVehiclePreviewState.
 The clock replay compares all 38 saved fields in 80 Windows snapshots across
@@ -646,8 +661,7 @@ caption bytes, draw coordinates, fonts and panel measurement inputs, including
 key bindings, name editing and CD tracks. It checks panel positions only at
 native menu resolution. The Windows frame routine keeps the course shade
 rectangle at (0, 59) through (319, 197) for all three unlock counts. The pages
-replay checks which rendered rows change and where navigation wraps. Picture
-widgets and the 3D car frames still need separate comparison.
+replay checks which rendered rows change and where navigation wraps. The car frame replay covers the banners, selection art and model rasterization.
 
 Menu panels use the original linked list for each drawing batch. The Windows
 comparison runs the add, draw and clear routines with only CRT allocation

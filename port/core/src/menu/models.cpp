@@ -41,8 +41,8 @@ bool prepare_models(EngineContext& ctx) {
 }
 } // namespace
 
-// Menu_DrawCarModel submits exactly one visible object per pass. Move the
-// projection center instead of offsetting the framebuffer outside its span.
+// Windows keeps projection centered and moves the framebuffer base. Moving
+// the camera center instead changes fixed-point rounding on triangle edges.
 bool Engine::draw_menu_models(double delta) {
     if (!ctx_.menu_graphics.models && !prepare_models(ctx_)) return false;
     auto& g = *ctx_.menu_graphics.models;
@@ -54,21 +54,26 @@ bool Engine::draw_menu_models(double delta) {
     if (count < 1) return false;
     g.pass_count = rd_preview_cars(g.passes.data(), m.car_map.data(), count, m.values[m.active_page][0],
                                    m.preview_timer, m.preview_direction, delta);
+    auto& pixels = ctx_.primary_surface.pixels;
+    auto& target = g.raster_target;
+    const auto area = target.size();
+    if (pixels.size() < area) return false;
     for (int i = 0; i < g.pass_count; ++i) {
         const auto& pass = g.passes[i];
         auto& car = g.cars[pass.model];
-        const double distance = pass.distance;
-        car.parameter[1] = (car.parameter[1] + pass.rotation) % 3600;
-        if (!scene.update_object_spatial_grid(car)) return false;
-        camera.position = {1000., double(int(240 / distance + 1000)), double(int(-460 / distance + 1000))};
-        camera.screen_center_x = pass.x;
-        camera.screen_center_y = pass.y;
+        camera.position[0] = 1000;
+        const auto offset = rd_preview_pose(&pass, &car.parameter[1], &camera.position[1], &camera.position[2]);
+        if (offset >= area || !scene.update_object_spatial_grid(car)) return false;
+        // Only the intersection with the 320x200 screen is visible. Keep the
+        // rest of the raster target writable for the original clipping bounds.
+        std::copy_n(pixels.begin() + offset, area - offset, target.begin());
         scene.visible_objects.assign(1, car.object);
         camera.visible_object_count = 1;
         auto& shade = ctx_.menu_graphics.shade;
         gfx::LisaRasterContext frame{
-            ctx_.primary_surface.pixels, {0, 0, 319, 199}, shade, shade, shade, g.transparency};
+            target, {0, 0, 319, 199}, shade, shade, shade, g.transparency};
         if (!scene.render_scene(frame.clip) || !scene.execute_raster_commands(frame)) return false;
+        std::copy_n(target.begin(), area - offset, pixels.begin() + offset);
     }
     return true;
 }
