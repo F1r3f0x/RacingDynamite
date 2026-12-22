@@ -71,7 +71,7 @@ bool row_pixels(const LisaRasterTables& tables, const LisaRasterContext& ctx, st
     const bool blocks = x - start > 16;
     i32 pos = begin;
     while (x - start > 16) {
-        pos += 4096;
+        pos += tables.perspective_scale;
         const Real t = factor(Real(pos));
         const u32 next_u = u32(right.u) + rounded(t * du), next_v = u32(right.v) + rounded(t * dv);
         const u32 step = pack(i32(next_u - (current >> 16)) >> 4, i32(next_v - (current & 65535)) >> 4);

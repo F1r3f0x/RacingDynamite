@@ -157,7 +157,12 @@ void raster_bounds() {
     CHECK(!s.init_rasterizer_tables(-1, 5));
     CHECK(!s.init_rasterizer_tables(1401, 1));
     CHECK(!s.init_rasterizer_tables(1, 601));
+    CHECK(s.init_rasterizer_bridge(-3, 0));
+    CHECK(!s.execute_raster_commands(ctx, {&clear, 1}));
     CHECK(s.init_rasterizer_tables(8, 5));
+    // The wrapper reports success on rejection and leaves the old stride live.
+    CHECK(s.init_rasterizer_bridge(1401, 1));
+    CHECK(s.init_rasterizer_bridge(1, 601));
     // A clip narrower than one 16-byte block would underflow the C loop.
     CHECK(s.execute_raster_commands(ctx, {&clear, 1}));
     for (int y = 0; y < 5; ++y)
@@ -210,6 +215,20 @@ void raster_bounds() {
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--tables") {
+        RdRasterState state{};
+        std::vector<u32> reciprocals(15002);
+        i32 bridge, width, height, mode;
+        while (std::cin >> bridge >> width >> height >> mode) {
+            auto init = bridge ? rd_raster_bridge : rd_raster_tables;
+            i32 result = init(&state, reciprocals.data(), width, height, mode);
+            static_assert(sizeof(state) == (2 + 600 + 6 + 17 + 17 + 1) * 4);
+            std::cout.write(reinterpret_cast<const char*>(&result), sizeof(result));
+            std::cout.write(reinterpret_cast<const char*>(&state), sizeof(state));
+            std::cout.write(reinterpret_cast<const char*>(reciprocals.data()), 15002 * sizeof(u32));
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--opaque") {
         i32 bias, mode, batch, reset, op, material, expanded, xyz[9], uv[6];
         u32 offset;

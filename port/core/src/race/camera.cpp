@@ -80,7 +80,7 @@ bool Engine::prepare_raster(bool refresh) {
                       !ctx_.services.vfs->read_file(base + ".SHD", tables.shade) ||
                       (tables.panel_lookup.empty() &&
                        !ctx_.services.vfs->read_file(base + ".PAN", tables.panel_lookup)))) ||
-        !ctx_.lisa.init_rasterizer_tables(display.width, display.height)) {
+        !ctx_.lisa.init_rasterizer_bridge(display.width, display.height)) {
         w.load_error = base + " raster tables";
         return false;
     }

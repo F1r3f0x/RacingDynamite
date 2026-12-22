@@ -5,6 +5,20 @@
 extern "C" {
 #endif
 typedef struct {
+    int32_t step_forward, step_backward;
+} RdWidthSteps;
+typedef struct {
+    int32_t width, height, rows[600];
+    RdWidthSteps steps[3];
+    int32_t perspective_steps[17];
+    float perspective_reciprocals[17], perspective_scale;
+} RdRasterState;
+int32_t rd_raster_tables(RdRasterState *state, uint32_t reciprocals[15002],
+                         int32_t width, int32_t height, int32_t mode);
+int32_t rd_raster_bridge(RdRasterState *state, uint32_t reciprocals[15002],
+                         int32_t width, int32_t height, int32_t mode);
+
+typedef struct {
     int32_t left, top, right, bottom, projection_y;
     uint32_t orientation, active_shade, shade, transparency;
     int32_t perspective;
@@ -45,6 +59,7 @@ typedef struct {
     const int32_t *rows;
     int32_t width, left, top, right, bottom;
 } RdLineTarget;
+void rd_raster_clear(const RdLineTarget *target, uint32_t color, uint32_t shading);
 void rd_raster_line(const RdLineTarget *target, uint32_t opcode,
                     int32_t x0, int32_t y0, int32_t x1, int32_t y1,
                     uint32_t color, uint32_t shading, const uint32_t attributes[2]);

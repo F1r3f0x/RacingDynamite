@@ -4,9 +4,40 @@ import struct
 import subprocess
 
 from unicorn import UC_HOOK_CODE
-from unicorn.x86_const import UC_X86_REG_FPCW
+from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_EBX, UC_X86_REG_FPCW
 from replay_lisa import (ROOT, COMMANDS, LIST, CTX, FRAME, TABLE, SHADE, TRANSPARENT, TEXTURE, UC_X86_REG_ESI,
                          UC_X86_REG_ESP, machine, pefile, load_target, run, words)
+
+
+
+def tables():
+    vm = machine(pefile.PE(data=load_target(ROOT)[1]))
+    # Dump in RdRasterState order, excluding the host-specific scratch pointers.
+    regions = ((0x49ca3c, 602), (0x4b3cd6, 2), (0x4ba41c, 2), (0x4afd80, 2),
+               (0x4b6498, 17), (0x4b6448, 17), (0x4b6318, 1), (0x49d3a8, 15002))
+    dimensions = [(320, 200), (640, 480), (800, 600), (1400, 600), (1401, 600),
+                  (320, 601), (1, 1), (0, 0), (-3, 0), (-2147483648, -1), (320, 200)]
+    cases = [(bridge, w, h, mode) for mode in (0, -1, 8) for bridge in (0, 1, 2) for w, h in dimensions]
+    data = subprocess.check_output([ROOT / 'port/build-san/rd_raster_tests', '--tables'],
+                                   input=''.join(' '.join(map(str, row))+'\n' for row in cases).encode())
+    pos = 0
+    for case in cases:
+        bridge, w, h, mode = case
+        if bridge:
+            run(vm, 0x43e6a0 if bridge == 1 else 0x402be0, w, h, mode)
+        else:
+            vm.reg_write(UC_X86_REG_EAX, w)
+            vm.reg_write(UC_X86_REG_EBX, h)
+            vm.reg_write(UC_X86_REG_ESI, mode)
+            run(vm, 0x44f070)
+        assert data[pos:pos+4] == words(vm.reg_read(UC_X86_REG_EAX)), case
+        pos += 4
+        for address, count in regions:
+            end = pos + count*4
+            assert data[pos:end] == vm.mem_read(address, count*4), (case, hex(address))
+            pos = end
+    assert pos == len(data)
+    print(f'Matched {len(cases)} Windows raster initializations including repeated and rejected modes.')
 
 
 def emitters():
@@ -276,6 +307,30 @@ def compare(inputs, expected):
         raise AssertionError((pos // 64000, pos % 320, pos % 64000 // 320, actual[pos], expected[pos]))
 
 
+
+def clears():
+    vm = machine(pefile.PE(data=load_target(ROOT)[1]))
+    vm.mem_write(TABLE, bytes(((i >> 8)*37 + i*13) & 255 for i in range(65536)))
+    vm.mem_write(LIST, words(COMMANDS, 0))
+    frame = bytes(i*7 & 255 for i in range(64000))
+    rng = random.Random(0x44f070)
+    inputs, expected = [], bytearray()
+    for width in range(16, 321):
+        left = rng.randrange(321-width)
+        top = rng.randrange(200)
+        clip = (left, top, left+width-1, rng.randrange(top, 200))
+        color, shade = rng.getrandbits(32), rng.getrandbits(24)
+        inputs.extend(((*clip, 1), (0, 0, 0, color, shade)))
+        vm.mem_write(CTX, words(LIST, FRAME, 0, TABLE, *clip))
+        vm.mem_write(COMMANDS, words(0, color, shade))
+        vm.mem_write(FRAME, frame)
+        vm.reg_write(UC_X86_REG_ESI, CTX)
+        run(vm, 0x44f0e9)
+        expected.extend(vm.mem_read(FRAME, 64000))
+    compare(inputs, expected)
+    print('Matched Windows clear commands for all 305 clip widths from 16 through 320.')
+
+
 def lines():
     vm = machine(pefile.PE(data=load_target(ROOT)[1]))
     vm.mem_write(TABLE, bytes(((i >> 8)*37 + i*13) & 255 for i in range(65536)))
@@ -360,10 +415,12 @@ def points():
 
 
 def main():
+    tables()
     emitters()
     scene()
     opaque()
     points()
+    clears()
     lines()
     vm = machine(pefile.PE(data=load_target(ROOT)[1]))
     vm.mem_write(SHADE, bytes(((i >> 8)*37 + i*13) & 255 for i in range(65536)))

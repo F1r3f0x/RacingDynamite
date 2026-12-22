@@ -8,7 +8,7 @@ bool prepare_models(EngineContext& ctx) {
     auto& g = *models;
     auto& scene = g.scene;
     scene.init_engine_memory();
-    if (!scene.init_spatial_grid(2000, 2000, 11) || !scene.init_rasterizer_tables(320, 200)) return false;
+    if (!scene.init_spatial_grid(2000, 2000, 11) || !scene.init_rasterizer_bridge(320, 200)) return false;
     scene.camera.target_position = {1000, 1000, 1000};
     scene.camera.render_pass_options[1] = 0;
     // The menu retains Lisa_InitEngineMemory defaults. The race viewport

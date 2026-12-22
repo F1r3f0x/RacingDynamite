@@ -1,5 +1,6 @@
 #pragma once
 
+#include <rd/core/gfx/lisa/lisa_packets.h>
 #include <rd/core/gfx/lisa/lisa_scene.hpp>
 #include <vector>
 
@@ -11,12 +12,9 @@ struct LisaRasterContext {
     std::span<const u8> lookup{}, active_shade{}, shade{}, transparency{};
 };
 
-struct LisaRasterTables {
-    i32 width = 0, height = 0;
-    std::array<i32, 600> rows{};
+struct LisaRasterTables : RdRasterState {
+    LisaRasterTables() : RdRasterState{} {}
     std::vector<u32> reciprocals;
-    std::array<i32, 17> perspective_steps{};
-    std::array<f32, 17> perspective_reciprocals{};
 };
 
 } // namespace rd::gfx

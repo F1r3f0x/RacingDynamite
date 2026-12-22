@@ -11,10 +11,69 @@ SCENE = {7: ('Lisa_EmitShadedBillboard', 'LisaSceneBillboardPacket'),
          20: ('Lisa_EmitShadowTriangle', 'LisaShadowTrianglePacket')}
 BLEND = {18: 'Lisa_EmitTransparentDepthBlendTriangle', 19: 'Lisa_EmitShadedDepthBlendTriangle',
          22: 'Lisa_EmitBiasedTransparentDepthBlendTriangle', 23: 'Lisa_EmitBiasedShadedDepthBlendTriangle'}
-FUNCTIONS = ('Lisa_SelectScenePolygonHandlers', 'Lisa_EmitAdaptivePerspectiveBatch',
+TABLES = ('Lisa_InitRasterizerTables', 'Lisa_InitRasterizerBridge', 'Lisa_InitRasterizerPerspectiveTables',
+          'Lisa_InitRasterizerWidthStepsA', 'Lisa_InitRasterizerWidthStepsB', 'Lisa_InitRasterizerWidthStepsC')
+FUNCTIONS = (*TABLES, 'Lisa_ClearRasterCommand', 'Lisa_SelectScenePolygonHandlers', 'Lisa_EmitAdaptivePerspectiveBatch',
              'Lisa_EmitDepthBlendTriangle', *BLEND.values(), *EMITTERS.values(), *[name for name, _ in SCENE.values()],
              'Lisa_DrawRasterTransformedQuad', 'Lisa_DrawRasterPoint', 'Lisa_DrawRasterLookupPoint',
              'Lisa_DrawRasterFlatLine', 'Lisa_DrawRasterShadedLine', 'Lisa_DrawRasterLookupLine')
+
+
+
+
+def clear(source, header):
+    types = header[header.index('typedef struct LisaRasterClearWork'):header.index('typedef struct LisaRasterClearCursor')]
+    start = source.index('void Lisa_ClearRasterCommand(')
+    setup = source[source.index('    rows = g_lisaRasterCommandClip.bottom;', start):source.index('    do {', start)]
+    setup = setup.replace('g_lisaRasterCommandClip.', 'target->').replace('g_lisaRasterizerWidth', 'target->width')
+    setup = setup.replace('    output += (uint32_t)(uintptr_t)g_lisaRasterCommandFrame;', '')
+    setup = setup.replace('command->shading_word', 'shading').replace('0xffff00ffu', '0xffu')
+    setup = setup.replace('*(const volatile uint8_t *)&command->color_index_word', '(uint8_t)color')
+    setup = setup.replace('(uintptr_t)g_lisaRasterCommandLookup', 'target->page')
+    # Avoid unaligned word stores and a zero-block do/while underflow.
+    return types + """
+void rd_raster_clear(const RdLineTarget *target, uint32_t color, uint32_t shading)
+{
+    LisaRasterClearWork storage, *work = &storage;
+    uint32_t width, output, index, rows, fill;
+    const volatile uint8_t *shade;
+""" + setup + """
+    do {
+        memset(target->frame + output, (uint8_t)fill, width);
+        output += width + work->row_skip;
+    } while (--work->rows);
+}
+"""
+
+
+def tables(source):
+    def body(name):
+        start = source.index('{', source.index(name + '(int32_t width,'))
+        return source[start:source.index('\n}', start) + 2]
+
+    # The portable span loops use native storage and direct reciprocal indices.
+    # Keep only callbacks that publish numeric state, in the Windows table loop.
+    steps = []
+    for index, name in enumerate(TABLES[3:]):
+        steps.append(body(name).replace('g_lisaWidthSteps' + name[-1], f'state->steps[{index}]'))
+    perspective = body(TABLES[2])
+    perspective = perspective[perspective.index('    for (i = 16;'):perspective.rindex('    _control87')]
+    perspective = perspective.replace('g_lisaPerspectiveScratch.integer', 'scratch')
+    perspective = perspective.replace('g_lisaPerspectiveUnitScale', '1.0f')
+    for key in ('Steps', 'Reciprocals', 'Scale'):
+        perspective = perspective.replace('g_lisaPerspective' + key, 'state->perspective_' + key.lower())
+    init = body(TABLES[0]).replace('    LisaRasterizerCallbackFn volatile *slot;', '    (void)mode;')
+    init = init[:init.index('    /* Carry')] + '\n'.join(steps) + """
+    {
+        int32_t i, step, scratch;
+""" + perspective + '    }\n' + init[init.index('    offset = 0;'):]
+    for key, replacement in (('RasterizerWidth', 'state->width'), ('RasterizerHeight', 'state->height'),
+                             ('ReciprocalTable', 'reciprocals'), ('RowOffsets', 'state->rows')):
+        init = init.replace('g_lisa' + key, replacement)
+    bridge = body(TABLES[1]).replace('Lisa_InitRasterizerTables(', 'rd_raster_tables(state, reciprocals, ')
+    assert 'g_lisa' not in init
+    args = '(RdRasterState *state, uint32_t reciprocals[15002], int32_t width, int32_t height, int32_t mode)\n'
+    return '\nint32_t rd_raster_tables' + args + init + '\nint32_t rd_raster_bridge' + args + bridge + '\n'
 
 
 def quad(source, header):
@@ -427,4 +486,4 @@ if __name__ == '__main__':
     source = path.read_text()
     header = (path.parents[1] / 'include/lisa3d.h').read_text()
     Path(sys.argv[2]).write_text('#include <rd/core/gfx/lisa/lisa_packets.h>\n' +
-                                 quad(source, header) + points(source, header) + lines(source, header) + emitters(source) + scene(source) + opaque(source))
+                                 quad(source, header) + points(source, header) + lines(source, header) + emitters(source) + scene(source) + opaque(source) + tables(source) + clear(source, header))

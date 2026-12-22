@@ -180,24 +180,15 @@ void draw_color_triangle(const LisaRasterTables& tables, const LisaRasterContext
 }
 } // namespace
 
-bool LisaSystem::init_rasterizer_tables(i32 width, i32 height, i32 /*mode*/) {
-    if (width <= 0 || width > 1400 || height <= 0 || height > 600) return false;
-    raster_.width = width;
-    raster_.height = height;
+bool LisaSystem::init_rasterizer_tables(i32 width, i32 height, i32 mode) {
+    if (width <= 0 || height <= 0) return false;
     raster_.reciprocals.resize(15002);
-    for (u32 d = 1; d <= 15002; ++d)
-        raster_.reciprocals[d - 1] = 65536 / d - 1;
-    for (i32 y = 0; y < 600; ++y)
-        raster_.rows[y] = y * width;
-    for (int i = 1; i <= 16; ++i) {
-        raster_.perspective_steps[i] = 15 * (16 - i);
-        raster_.perspective_reciprocals[i] = 1.0f / i;
-    }
-    return true;
+    return rd_raster_tables(&raster_, raster_.reciprocals.data(), width, height, mode) == 0;
 }
 
 bool LisaSystem::init_rasterizer_bridge(i32 width, i32 height, i32 mode) {
-    return init_rasterizer_tables(width, height, mode);
+    raster_.reciprocals.resize(15002);
+    return rd_raster_bridge(&raster_, raster_.reciprocals.data(), width, height, mode) != 0;
 }
 
 bool LisaSystem::begin_raster(const LisaRasterContext& ctx) {
@@ -219,19 +210,17 @@ bool LisaSystem::draw_packet(const LisaRasterContext& ctx, const LisaRasterComma
     if (page.size() < page_size) return false;
     if (cmd.opcode == 21) return draw_perspective(ctx, cmd, page);
     if (cmd.opcode == 7 || cmd.opcode == 18) return draw_affine(ctx, cmd, page);
-    const auto color = (cmd.payload & 255) << 8;
     const auto& v = cmd.vertices[0];
     switch (cmd.opcode) {
     case 0: {
-        const u8 fill = page[color | u8(cmd.shading_word >> 8)];
-        for (i32 y = ctx.clip.top; y <= ctx.clip.bottom; ++y)
-            std::fill_n(ctx.framebuffer.data() + raster_.rows[y] + ctx.clip.left,
-                        ctx.clip.right - ctx.clip.left + 1, fill);
+        RdLineTarget target{ctx.framebuffer.data(), page.data(), raster_.rows, raster_.width,
+                            ctx.clip.left, ctx.clip.top, ctx.clip.right, ctx.clip.bottom};
+        rd_raster_clear(&target, cmd.payload, cmd.shading_word);
         return true;
     }
     case 1:
     case 2: {
-        rd_raster_point(ctx.framebuffer.data(), page.data(), raster_.rows.data(),
+        rd_raster_point(ctx.framebuffer.data(), page.data(), raster_.rows,
                         raster_clip_left_fixed, raster_clip_top_bound, raster_clip_right_bound - 1,
                         raster_clip_bottom_bound - 1, v.x, v.y, cmd.payload, cmd.shading_word, cmd.opcode == 2);
         return true;
@@ -240,7 +229,7 @@ bool LisaSystem::draw_packet(const LisaRasterContext& ctx, const LisaRasterComma
     case 12:
     case 13: {
         const auto& b = cmd.vertices[1];
-        RdLineTarget target{ctx.framebuffer.data(), page.data(), raster_.rows.data(), raster_.width,
+        RdLineTarget target{ctx.framebuffer.data(), page.data(), raster_.rows, raster_.width,
                             ctx.clip.left, ctx.clip.top, ctx.clip.right, ctx.clip.bottom};
         rd_raster_line(&target, cmd.opcode, v.x, v.y, b.x, b.y, cmd.payload, cmd.shading_word,
                        cmd.line_attributes.data());

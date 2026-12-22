@@ -70,7 +70,7 @@ bool MenuBackdrop::load(hal::IFileSystem& files) {
     sequence_ = offset_ = 0;
     phase_ = 0;
     pixels_.assign(320 * 200, 0);
-    return raster_.init_rasterizer_tables(320, 200);
+    return raster_.init_rasterizer_bridge(320, 200);
 }
 
 bool MenuBackdrop::decode(Frame frame) {

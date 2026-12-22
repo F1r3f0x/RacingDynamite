@@ -763,6 +763,27 @@ and boolean texture modes. Linux reads one validated record per iteration.
 It omits Windows scratch writes, intermediate dispatch stores and lookahead
 beyond the mesh. Invalid expanded tile coordinates fail the scene.
 
+The rasterizer setup adapter compiles the original signed dimension gate,
+15,002 fixed-point reciprocals, 600 row offsets, three pairs of width
+steps, perspective steps, binary32 reciprocals and projection scale.
+The race and menu wrappers both return 1 even on rejected sizes and share
+the same compiled bridge. The packet replay compares all numeric outputs
+and return values with the three Windows entry points across 99 calls.
+It covers resizes, oversized requests retaining the last tables, zero and
+negative dimensions and signed wrap. The native direct initialization API
+still rejects nonpositive dimensions. Drawing requires a valid framebuffer
+and clip. The comparison excludes writable callback lists, x87 control
+word publication and allocation failures. The two Windows address
+publishers, two workspace callbacks and span dispatch remain partial.
+Linux uses direct indices and native span storage.
+
+The clear adapter uses the original row geometry and shade calculation
+with a bounded 64 KiB lookup page and a byte fill for unaligned rows.
+The replay checks complete frames for every clip width from 16 through
+320 with valid shade indices. Native tests cover a narrower clip where
+the Windows block loop would underflow. The command cursor is private
+to Windows and is excluded from the comparison.
+
 The three line handlers reuse the C clipping, interpolation and drawing
 loops. The replay compares all pixels in 384 Windows frames containing
 14,976 flat, shaded and lookup lines. Cases include reversed endpoints,
