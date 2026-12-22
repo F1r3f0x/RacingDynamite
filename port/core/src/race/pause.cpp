@@ -79,10 +79,7 @@ bool Engine::leave_race(bool restart, bool advance) {
             break;
         case RD_Mem_Free: world.loading = {}; break;
         case RD_Font_Unload: {
-            // Slots 17..19, 23..25 and 26..28 are yellow, position and speed.
-            const int column = slot < 23 ? 0 : slot < 26 ? 1 : 2;
-            constexpr int base[] = {17, 23, 26};
-            auto& font = world.instruments.at(slot - base[column])[column];
+            auto& font = world.instrument_slot(slot);
             if (font >= 0) ctx.fonts.unload(ctx.sprites, font);
             font = -1;
             break;

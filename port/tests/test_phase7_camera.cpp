@@ -2019,9 +2019,9 @@ int main(int argc, char** argv) {
     RaceRasterTables raster;
     raster.panel_lookup.resize(65536);
     for (u32 i = 0; i < 65536; ++i) raster.panel_lookup[i] = u8(i < 256 ? i : i >> 8);
-    raster.signs.resize(56 * 56);
-    raster.signs[42 * 56 + 42] = 12;
-    raster.signs.back() = 13;
+    raster.signs[0].resize(56 * 56);
+    raster.signs[0][42 * 56 + 42] = 12;
+    raster.signs[0].back() = 13;
     std::vector<u8> frame(320 * 200, 7);
     for (auto x : {80, 160, 240}) {
         raster.draw_sign(frame, {x - 80, 0, x + 79, 199}, 15);

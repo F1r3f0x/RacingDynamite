@@ -90,53 +90,17 @@ bool Engine::prepare_raster(bool refresh) {
         if (layout < 0) return false;
         if (refresh && tables.layout == layout) return true;
         tables.layout = layout;
-        constexpr const char* instruments[][3] = {
-            {"FONTS/YELLOW_S.LFT", "FONTS/POS_S.LFT", "FONTS/SPEED_S.LFT"},
-            {"FONTS/YELLOW.LFT", "FONTS/POS.LFT", "FONTS/SPEED.LFT"},
-            {"FONTS/YELLOW_H.LFT", "FONTS/POS_H.LFT", "FONTS/SPEED_H.LFT"}};
-        if (!refresh) {
-            for (int group = 0; group < 3; ++group) {
-                for (int i = 0; i < 3; ++i) {
-                    const char* path = instruments[group][i];
-                    auto& id = w.instruments[group][i];
-                    id = ctx_.fonts.load(*ctx_.services.vfs, ctx_.sprites, path);
-                    if (id < 0) {
-                        w.load_error = path;
-                        return false;
-                    }
-                }
-            }
-        }
         const auto& group = w.instruments[layout];
         const auto& system = ctx_.fonts.system_fonts;
         w.hud_fonts = {group[0], group[1], group[2], system[0], system[1], system[4],
                        system[3], system[6], system[7]};
-        auto load = [&](const char* name, int width, int height, std::vector<u8>& pixels) {
-            std::vector<u8> bytes;
-            formats::PicImage sheet;
-            if (!ctx_.services.vfs->read_file(name, bytes) || !formats::load_pic_image(bytes, sheet) ||
-                sheet.width != width || sheet.height != height) {
-                w.load_error = name;
-                return false;
-            }
-            pixels = std::move(sheet.pixels);
-            return true;
-        };
-        std::vector<u8> trophies, podium;
-        const int sign_pitch = rd_hud_layouts[layout].sign_pitch;
-        constexpr const char* signs[] = {"S_SIGNS.PIC", "N_SIGNS.PIC", "H_SIGNS.PIC"};
-        if (!load(signs[layout], sign_pitch, sign_pitch, tables.signs) ||
-            (layout == 2 && (!load("H_PAN1.PIC", 256, 256, tables.wide_panel) ||
-                             !load("H_PAN2.PIC", 256, 320, tables.wide_gears))))
-            return false;
         if (refresh) return true;
-        if (!load("S_PANGFX.PIC", 123, 139, tables.small_panel) ||
-            !load("N_PANGFX.PIC", 227, 271, tables.normal_panel) || !load("POKAL.PIC", 207, 426, trophies))
+        const auto& trophies = w.loading.trophy_sheet;
+        if (trophies.size() != 207 * 426) {
+            w.load_error = "POKAL.PIC";
             return false;
+        }
         if (w.settings.game_mode == 3) {
-            // A split or reduced viewport may use a smaller instrument layout
-            // while the progress bar still follows the screen resolution.
-            if (layout != 2 && !load("H_PAN2.PIC", 256, 320, tables.wide_gears)) return false;
             if (!tables.load_progress_sprites()) {
                 w.load_error = "Pursue overlay sprites";
                 return false;
@@ -144,7 +108,14 @@ bool Engine::prepare_raster(bool refresh) {
         }
         // Race_InitHudAssets places the three finish panels immediately
         // after the game-over sprite. The pivot is in 8.8 coordinates.
-        if (!load("N_SYSG_2.PIC", 242, 172, podium)) return false;
+        std::vector<u8> bytes;
+        formats::PicImage sheet;
+        if (!ctx_.services.vfs->read_file("N_SYSG_2.PIC", bytes) || !formats::load_pic_image(bytes, sheet) ||
+            sheet.width != 242 || sheet.height != 172) {
+            w.load_error = "N_SYSG_2.PIC";
+            return false;
+        }
+        const auto& podium = sheet.pixels;
         constexpr int offsets[] = {999, 0x567e, 0x56d7};
         for (int i = 0; i < 3; ++i) {
             gfx::SpriteDesc desc{nullptr, 89, 84, 0, podium.data() + (offsets[i] - 0x34e),

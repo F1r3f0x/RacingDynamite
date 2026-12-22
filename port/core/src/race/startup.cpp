@@ -75,6 +75,7 @@ bool Engine::start_race(const formats::BtzSettings& s, bool viewer) {
     if (!fs->read_file(base + ".POS", bytes) ||
         !formats::load_pos_file(bytes, track.placements.object_count, track.animations))
         return fail(base + ".POS");
+    if (!viewer && !load_race_hud(world)) return false;
     draw_loading(world, 30);
     world.animation_start = ctx_.platform.last_frame_time_ms;
     world.ai_random = ctx_.world.ai_random;

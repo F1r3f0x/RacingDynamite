@@ -140,7 +140,7 @@ void RaceRasterTables::draw_sign(std::span<u8> pixels, gfx::LisaViewport clip, i
     const auto& h = rd_hud_layouts[layout];
     const auto* sign = h.rectangles + 136;
     if (tile >= 0 && tile < 16)
-        blit(clip, pixels, *this, signs, h.sign_pitch, sign[0] + tile % 4 * sign[2],
+        blit(clip, pixels, *this, signs[layout], h.sign_pitch, sign[0] + tile % 4 * sign[2],
              sign[1] + tile / 4 * sign[3], sign[2], sign[3], center - sign[2] / 2,
              top + h.coordinates[27]);
 }

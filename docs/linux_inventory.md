@@ -628,8 +628,12 @@ Parser and unload verification covers independent, complete file buffers and
 active slots. Linux bounds pixel reads and skips duplicate releases of inactive
 slots. The replay substitutes file services, atlas IDs and the Windows process
 cleanup registry. The native graphics tests exercise the real Linux atlas
-and short buffers. Initialization, shutdown and file loading remain partial
-at the platform boundary.
+and short buffers. Initialization and shutdown remain partial at the
+platform boundary. The stage-one replay also runs Font_Load and Font_Parse
+inside the Windows HUD loader. Linux opens the nine retail instruments
+through the DOS path resolver. The comparison checks every selected slot,
+all metrics, glyph presence and widths, and each missing file. The native
+loader releases the source buffer when the call returns.
 
 Windows keeps eight system fonts across race transitions. Menu_InitMenuData
 sets proportional advances and zero extra spacing for slots 0 through 9.
@@ -769,14 +773,24 @@ through a full 256 by 256 page. The Windows allocation bookkeeping and
 private progress delay are outside this comparison.
 
 The [stage-one replay](../port/tests/replay_asset_order.py) runs the original
-Race_LoadTrackAssets with its placement, mesh and texture loaders intact.
-It supplies file services, allocations and display callbacks. All seven
-courses agree on the order of 26 requests from COL through POS. The replay
-also fails each request in turn on Canada and compares the first failing
-path. Windows logs it and exits. Linux returns a startup failure with that
-path and leaves the next stage unpublished. HUD asset loading and display
-rebuild failures are outside this comparison, so Race_LoadTrackAssets
-remains partial.
+Race_LoadTrackAssets with its placement, mesh, texture and HUD loaders intact.
+It supplies file services, allocations, sprite handles and display callbacks.
+All seven courses agree on the order of 44 requests from COL through POKAL.PIC.
+The replay also fails each request in turn on Canada. Windows logs an error
+and exits. Linux reports the file path, releases newly acquired font handles
+and leaves the next stage unpublished. The test checks the font and sprite
+counts after each HUD failure. Display rebuild failures remain outside this
+comparison, so Race_LoadTrackAssets remains partial.
+
+The [HUD adapter](../port/hud_load.py) extracts file order, names and handle
+destinations from race_hud_load.c. After POS and before 30 percent progress,
+Linux loads IGNITION.FNT, nine instrument fonts, four panel images, three
+sign sheets and the trophy sheet. The [scene test](../port/tests/test_phase7_scene.cpp)
+compares the bitmap font and every decoded sheet with the retail files.
+Layout changes select the resident sign sheet and font group. Stage three
+builds the league trophies and releases their source sheet. The standalone
+ghost viewer skips race HUD loading. The Windows failure checks cover missing
+files and failed font loads, excluding allocation failures and damaged data.
 
 The [texture adapter](../port/texture_pages.py) takes the general sheet names,
 both pass orders and page rounding from race.c. Linux measures each file

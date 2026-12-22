@@ -263,7 +263,7 @@ REVIEWS = {
     'Font_InitSystem': ('partial', 'port/font_scan.py', 'fonts test_phase5_gfx.cpp pause_pixels'),
     'Font_Shutdown': ('partial', 'port/font_scan.py', 'fonts test_phase5_gfx.cpp'),
     'Font_Parse': ('verified', 'port/font_scan.py', 'fonts test_phase5_gfx.cpp'),
-    'Font_Load': ('partial', 'port/font_scan.py', 'fonts test_phase5_gfx.cpp'),
+    'Font_Load': ('verified', 'port/font_scan.py', 'fonts asset_order test_phase5_gfx.cpp test_phase7_scene.cpp'),
     'Font_Unload': ('verified', 'port/font_scan.py', 'fonts test_phase5_gfx.cpp'),
     'Font_GetTextWidth': ('verified', 'port/font_scan.py', 'text test_phase5_gfx.cpp pause_pixels'),
     'Font_DrawText': ('verified', 'port/font_scan.py', 'text test_phase5_gfx.cpp pause_pixels'),
@@ -739,8 +739,8 @@ REVIEWS = {
     'Race_LoadStage2': ('partial', 'race/startup.cpp', 'loading race_start sound ghost lobby'),
     'Race_LoadStage3': ('partial', 'race/startup.cpp', 'loading race_start sound ghost lobby'),
     'Race_LoadSavedSettings': ('partial', 'race/startup.cpp', 'race_start music'),
-    'Race_LoadHudFonts': ('partial', 'race/camera.cpp', 'video_modes panels pause_pixels hud_pixels'),
-    'Race_LoadHudOverlays': ('partial', 'race/camera.cpp', 'video_modes panels progress hud_pixels'),
+    'Race_LoadHudFonts': ('verified', 'port/hud_load.py', 'asset_order fonts video_modes pause_pixels hud_pixels test_phase7_scene.cpp'),
+    'Race_LoadHudOverlays': ('verified', 'port/hud_load.py', 'asset_order video_modes panels progress hud_pixels test_phase7_scene.cpp'),
     'Race_InitTransparencyTable': ('verified', 'race/startup.cpp', 'color scene loading'),
     'Race_UpdateChaseCamera': ('verified', 'port/chase_camera.py', 'views flyby camera'),
     'Race_UpdateLeader': ('verified', 'port/results_c.py', 'flyby'),
@@ -837,6 +837,7 @@ def inventory():
     from port.remote_motion import FUNCTIONS as remote_motion
     from port.network_roster import FUNCTIONS as roster
     from port.menu_reset import FUNCTIONS as reset
+    from port.hud_load import FUNCTIONS as hud_load
     from port.texture_pages import FUNCTIONS as texture_pages
     from port.pos_frames import FUNCTIONS as pos_frames
     from port.spatial_query import FUNCTIONS as spatial_query
@@ -872,7 +873,7 @@ def inventory():
                                'Race_UpdateVehicleVisualEffects', 'Race_UpdateVehicleObjects', 'Race_UpdateResultsUi', 'Race_DrawSpeedometer',
                                'Race_UpdateVehiclePhysics', 'Race_ResolveVehicleContacts',
                                'Race_RenderViewportFrame', 'Race_UpdateLeader', 'Race_ConfigureScreenResolution', 'Race_UpdateChaseCamera', 'Race_ResetState'},
-                              session, ready, packets, roster, remote_motion, matrices, raster_packets, mips, texture_groups, reset, script, widgets, fonts, records, resources, projection, queue, resource_draw, race_notices, standings, race_settings, spatial_query, pos_frames, texture_pages, cd_transport, lightmap, keyboard, banks, clocks, transitions,
+                              session, ready, packets, roster, remote_motion, matrices, raster_packets, mips, texture_groups, reset, script, widgets, fonts, records, resources, projection, queue, resource_draw, race_notices, standings, race_settings, spatial_query, pos_frames, texture_pages, hud_load, cd_transport, lightmap, keyboard, banks, clocks, transitions,
                               menu_panels, shade_c, cdp, ghost_capture, obstacle_math, particle_c, spline_c, weather_c, pause_c, transmission, turbo, voices, sound_requests)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)

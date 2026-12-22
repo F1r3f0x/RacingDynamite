@@ -74,6 +74,59 @@ bool Engine::prepare_loading(RaceWorldState& world, const std::string& base) {
     return true;
 }
 
+extern "C" int rd_load_hud(void*, int (*)(void*, const char*, int), int (*)(void*, const char*, int));
+
+bool Engine::load_race_hud(RaceWorldState& world) {
+    struct Request {
+        EngineContext& ctx;
+        RaceWorldState& world;
+        std::vector<u8> bytes;
+    } request{ctx_, world, {}};
+    auto font = [](void* context, const char* path, int slot) -> int {
+        auto& r = *static_cast<Request*>(context);
+        auto& fs = *r.ctx.services.vfs;
+        if (slot == -1) {
+            if (fs.read_file(path, r.bytes) && r.world.raster.bitmap_font.load(r.bytes)) return 1;
+        } else {
+            auto& handle = r.world.instrument_slot(slot);
+            handle = r.ctx.fonts.load(fs, r.ctx.sprites, path);
+            if (handle >= 0) return 1;
+        }
+        r.ctx.world.load_error = path;
+        return 0;
+    };
+    auto picture = [](void* context, const char* path, int slot) -> int {
+        auto& r = *static_cast<Request*>(context);
+        auto& t = r.world.raster;
+        struct Sheet {
+            int width, height;
+            std::vector<u8>& pixels;
+        };
+        Sheet sheets[] = {{123, 139, t.small_panel}, {227, 271, t.normal_panel},
+                          {256, 256, t.wide_panel}, {256, 320, t.wide_gears},
+                          {56, 56, t.signs[0]}, {112, 112, t.signs[1]}, {256, 256, t.signs[2]},
+                          {207, 426, r.world.loading.trophy_sheet}};
+        auto& target = sheets[slot];
+        formats::PicImage sheet;
+        if (!r.ctx.services.vfs->read_file(path, r.bytes) || !formats::load_pic_image(r.bytes, sheet) ||
+            sheet.width != target.width || sheet.height != target.height) {
+            r.ctx.world.load_error = path;
+            return 0;
+        }
+        target.pixels = std::move(sheet.pixels);
+        return 1;
+    };
+    if (rd_load_hud(&request, font, picture)) return true;
+    // Only the font handles belong to the shared atlas before the world is published.
+    for (auto& group : world.instruments)
+        for (auto& handle : group)
+            if (handle >= 0) {
+                ctx_.fonts.unload(ctx_.sprites, handle);
+                handle = -1;
+            }
+    return false;
+}
+
 void Engine::draw_loading(RaceWorldState& world, int progress) {
     const auto& loading = world.loading;
     if (loading.top.empty()) return;

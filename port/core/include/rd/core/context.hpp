@@ -8,6 +8,7 @@
 #include <rd/core/audio/mixer.hpp>
 #include <rd/core/audio/sample_banks.hpp>
 #include <rd/core/formats/cdp_video.hpp>
+#include <rd/core/formats/fonts.hpp>
 #include <rd/core/formats/persistence_formats.hpp>
 #include <rd/core/formats/track_formats.hpp>
 #include <rd/core/gfx/color.hpp>
@@ -497,7 +498,9 @@ struct RaceRasterTables {
     int draw_background(std::span<u8> pixels, int track, int section, bool orbit, int projection) const;
     i32 width = 320, height = 200, layout = 0;
     std::vector<u8> wide_panel, wide_gears;
-    std::vector<u8> table, shade, panel_lookup, transparency, signs, small_panel, normal_panel;
+    std::vector<u8> table, shade, panel_lookup, transparency, small_panel, normal_panel;
+    std::array<std::vector<u8>, 3> signs;
+    formats::HudBitmapFont bitmap_font;
     std::unique_ptr<gfx::SpriteAtlas> result_sprites;
     RdProgressSprites progress{};
     bool load_progress_sprites();
@@ -570,7 +573,7 @@ struct RaceSounds {
 };
 
 struct RaceLoading {
-    std::vector<u8> colors, car_placements, car_meshes;
+    std::vector<u8> colors, car_placements, car_meshes, trophy_sheet;
     std::array<std::vector<u8>, 8> pages;
     bool load_pages(hal::IFileSystem& fs, const std::string& track_file, std::string& error);
     std::vector<u8> top;
@@ -691,6 +694,12 @@ struct RaceWorldState {
     // Race_LoadHudFonts allocates all three groups once. Only these
     // instrument handles belong to the race. The system fonts stay live.
     std::array<std::array<i32, 3>, 3> instruments{{{-1, -1, -1}, {-1, -1, -1}, {-1, -1, -1}}};
+    i32& instrument_slot(int slot) {
+        // Slots 17..19, 23..25 and 26..28 are yellow, position and speed.
+        const int column = slot < 23 ? 0 : slot < 26 ? 1 : 2;
+        constexpr int base[] = {17, 23, 26};
+        return instruments.at(slot - base[column])[column];
+    }
     std::array<i32, 9> hud_fonts{-1, -1, -1, -1, -1, -1, -1, -1, -1};
     i32 camera_shake = 0;
     void update_sign(std::size_t index);

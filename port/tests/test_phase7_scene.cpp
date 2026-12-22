@@ -1532,13 +1532,25 @@ void pos_cycles() {
 struct AssetTrace final : hal::IFileSystem {
     headless::PosixCaseInsensitiveVfs assets{"build/port-assets/data"};
     mutable std::vector<std::string> paths;
+    EngineContext* ctx = nullptr;
+    mutable u32 free_handles = 0;
+    mutable int initial_fonts = 0;
+    int font_count() const {
+        return std::count_if(ctx->fonts.fonts.begin(), ctx->fonts.fonts.end(),
+                             [](const auto& f) { return f.in_use; });
+    }
     int fail = 0;
     bool active = false, changing = false;
     bool request(std::string_view path) const {
         if (!active || !(path.starts_with("LEVELS/") || path == "CARS/CARS.MSH" ||
-                         path == "CARS/CARS.PLC" || path.ends_with(".TEX")))
+                         path == "CARS/CARS.PLC" || path.ends_with(".TEX") ||
+                         (paths.size() >= 26 && (path.starts_with("FONTS/") || path.ends_with(".PIC")))))
             return true;
         if (paths.empty() && !path.ends_with(".COL")) return true;
+        if (path == "FONTS/IGNITION.FNT") {
+            free_handles = ctx->sprites.free_handle_count();
+            initial_fonts = font_count();
+        }
         paths.emplace_back(path);
         return int(paths.size()) != fail;
     }
@@ -1572,6 +1584,7 @@ void asset_order(int track, int failure) {
     ghost.track = track;
     ghost.records.resize(formats::kGstRecordCount);
     check(game.init());
+    files.ctx = &ctx;
     files.fail = failure;
     files.active = true;
     const bool loaded = game.start_trial(formats::save_gst_ghost(ghost));
@@ -1579,13 +1592,39 @@ void asset_order(int track, int failure) {
     for (const auto& path : files.paths) std::cout << path << '\n';
     if (failure) {
         check(!ctx.game.race_load_stage && ctx.world.load_error == files.paths.back());
+        if (failure >= 27) {
+            check(files.initial_fonts == files.font_count());
+            check(files.free_handles == ctx.sprites.free_handle_count());
+        }
         std::cout << "failed " << ctx.world.load_error << '\n';
     } else {
         check(ctx.game.race_load_stage == 2);
         const auto count = files.paths.size();
-        check(count == 26);
+        check(count == 44);
+        check(files.font_count() == files.initial_fonts + 9);
+        for (const auto& group : ctx.world.instruments)
+            for (auto id : group) {
+                check(id >= 0 && ctx.fonts.fonts.at(id).in_use);
+                const auto& f = ctx.fonts.fonts[id];
+                std::cout << "font " << id << ' ' << f.in_use << ' ' << f.alignment << ' ' << f.field_08
+                          << ' ' << f.is_proportional << ' ' << f.extra_spacing << ' ' << f.field_14
+                          << ' ' << f.field_18 << ' ' << f.height << ' ' << f.spacing;
+                for (auto present : f.glyph_present) std::cout << ' ' << int(present);
+                for (auto width : f.widths) std::cout << ' ' << width;
+                std::cout << '\n';
+            }
         std::vector<u8> raw;
         const auto& staged = ctx.world.loading;
+        const auto& raster = ctx.world.raster;
+        check(files.assets.read_file(files.paths[26], raw) && raw == raster.bitmap_font.raw);
+        const std::vector<u8>* sheets[] = {&raster.small_panel, &raster.normal_panel, &raster.wide_panel,
+                                           &raster.wide_gears, &raster.signs[0], &raster.signs[1],
+                                           &raster.signs[2], &staged.trophy_sheet};
+        for (int i = 0; i < 8; ++i) {
+            check(files.assets.read_file(files.paths[36 + i], raw));
+            check(raw.size() == sheets[i]->size() + 846);
+            check(std::equal(raw.begin() + 846, raw.end(), sheets[i]->begin()));
+        }
         check(files.assets.read_file(files.paths[6], raw) && raw == staged.car_placements);
         check(files.assets.read_file(files.paths[7], raw) && raw == ctx.world.track.meshes);
         check(files.assets.read_file(files.paths[8], raw) && raw == staged.car_meshes);

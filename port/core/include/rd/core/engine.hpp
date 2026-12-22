@@ -65,6 +65,7 @@ private:
     bool advance_replay();
     bool set_display_mode(i32 mode);
     bool prepare_menu();
+    bool load_race_hud(RaceWorldState& world);
     bool prepare_loading(RaceWorldState& world, const std::string& base);
     void draw_loading(RaceWorldState& world, int progress);
     bool start_race(const formats::BtzSettings& settings, bool viewer = false);
