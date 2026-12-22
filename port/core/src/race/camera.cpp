@@ -1,27 +1,12 @@
 #include <rd/core/gfx/hud_layout.h>
 #include "viewport.h"
+#include "chase_camera.h"
 #include <algorithm>
 #include <cmath>
 #include <rd/core/engine.hpp>
 #include <rd/core/formats/images.hpp>
 
 namespace rd {
-namespace {
-constexpr double pi = 3.1415926535898, turn = 2 * pi;
-double follow(double& angle, double target) {
-    auto difference = angle - target;
-    if (difference > pi) difference -= turn;
-    if (difference < -pi) difference += turn;
-    angle -= difference * 0.125;
-    if (angle >= turn) angle -= turn;
-    if (angle <= 0) angle += turn;
-    auto converted = 900 - angle * 572.957795130822;
-    if (converted < 0) converted += 3600;
-    if (converted > 3599) converted -= 3600;
-    return converted;
-}
-} // namespace
-
 bool RaceWorldState::update_camera(std::size_t index) {
     const auto& r = racers.at(index);
     auto& c = cameras.at(index);
@@ -33,50 +18,33 @@ bool RaceWorldState::update_camera(std::size_t index) {
     if (std::size_t(link.placement) >= track.attributes.size()) return false;
     const auto& attr = track.attributes[link.placement];
     c.region = attr.nibble_12_15;
-    const auto divisor = timing.countdown < 0 ? 10. : 25.;
-    if (!r.has_quit_or_finished || r.follow_finished) {
-        const auto dx = std::cos(c.camera_yaw) * c.chase_camera_distance * 0.5;
-        const auto dz = std::sin(c.camera_yaw) * c.chase_camera_distance * 0.5;
-        c.cam_pos[0] = r.pos_x - dx;
-        c.cam_pos[1] = r.pos_y;
-        c.cam_pos[2] = r.pos_z - dz;
-        c.reverse_pos = {r.pos_x + dx, r.pos_y, r.pos_z + dz};
-        c.camera_yaw_desired = r.yaw;
-        c.reverse_desired = r.yaw + pi;
-        // Windows config +0xb0 takes racer +0x110, the third Lisa rotation.
-        if (!r.spin_ticks) c.target_pitch = r.roll;
-    }
-    if (r.in_wreck())
-        c.roll_offset += (150 - c.roll_offset) * (1. / 30);
-    else
-        c.roll_offset *= 0.98;
-    c.converted_yaw = follow(c.camera_yaw, c.camera_yaw_desired);
-    c.converted_reverse = follow(c.reverse_yaw, c.reverse_desired);
-    const double angle = r.road_mode == 3 ? (road.forward.angle + road.alternate.angle) * 0.5 : link.angle;
-    const double look =
-        r.has_quit_or_finished ? 0. : (std::cos(((c.camera_yaw - angle) - pi * 0.5) * 2 + pi) + 1) * 50;
-    double work = r.rolling ? 0. : c.target_pitch * 114.59155902616439;
-    if (std::abs(c.elevation_smooth_offset) > 3600) camera_shake = false;
-    c.elevation_smooth_offset += ((c.cam_height - c.chase_target_height - c.cam_pos[1]) * 0.5 + look * 3 +
-                                  work - c.elevation_smooth_offset) /
-                                 divisor;
-    const int terrain = attr.byte_16_23;
-    if (terrain < 1)
-        work = 0;
-    else if (terrain <= 10)
-        work = -50 * terrain;
-    else if (terrain <= 20)
-        work = (terrain - 10) * 50;
-    // Both comparisons run, including when the first adjustment overshoots.
-    if (c.terrain_offset < work) c.terrain_offset += r.speed_metric * (1. / 3);
-    if (c.terrain_offset > work) c.terrain_offset -= r.speed_metric * (1. / 3);
-    c.cam_height +=
-        (c.chase_target_height - ((-2 * look - c.cam_pos[1]) + c.terrain_offset + c.cam_height)) / divisor;
-    c.cam_height = std::max(c.cam_height, c.cam_pos[1] + 200);
-    // The x87 path keeps the binary64 rate in extended precision until
-    // truncation. With zero lookahead a distance of 500 becomes 489.
-    const long double distance = c.chase_camera_distance;
-    c.chase_camera_distance = i32((400.L - 2 * look - distance) * 0.1 + distance);
+    // Racer +0x110 is the third Lisa angle. Windows calls it pitch in
+    // the chase routine and roll when publishing the vehicle pose.
+    const RdChaseRacer input{r.pos_x, r.pos_y, r.pos_z, r.yaw, r.roll, r.speed_metric,
+                             r.wrecked, r.submerged, r.rolling, section, r.road_mode,
+                             r.has_quit_or_finished, r.spin_ticks, r.follow_finished};
+    RdChaseConfig state{c.cam_height, c.camera_yaw, c.reverse_yaw, c.roll_offset, c.elevation_smooth_offset,
+                        c.chase_target_height, c.chase_camera_distance, c.converted_yaw, c.converted_reverse,
+                        c.cam_pos[0], c.cam_pos[1], c.cam_pos[2], c.reverse_pos[0], c.reverse_pos[1],
+                        c.reverse_pos[2], c.camera_yaw_desired, c.target_pitch, c.reverse_desired, c.terrain_offset};
+    camera_shake = rd_update_chase(&state, &input, timing.countdown, road.forward.angle,
+                                   road.alternate.angle, attr.byte_16_23, camera_shake);
+    c.cam_height = state.height;
+    c.camera_yaw = state.yaw;
+    c.reverse_yaw = state.reverse_yaw;
+    c.roll_offset = state.roll_offset;
+    c.elevation_smooth_offset = state.smoothing_offset;
+    c.chase_camera_distance = state.distance;
+    c.converted_yaw = state.converted_yaw;
+    c.converted_reverse = state.converted_reverse_yaw;
+    c.cam_pos[0] = state.target_x;
+    c.cam_pos[1] = state.target_y;
+    c.cam_pos[2] = state.target_z;
+    c.reverse_pos = {state.reverse_x, state.reverse_y, state.reverse_z};
+    c.camera_yaw_desired = state.target_yaw;
+    c.target_pitch = state.target_pitch;
+    c.reverse_desired = state.target_reverse_yaw;
+    c.terrain_offset = state.terrain_offset;
     return true;
 }
 

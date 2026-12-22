@@ -742,7 +742,7 @@ REVIEWS = {
     'Race_LoadHudFonts': ('partial', 'race/camera.cpp', 'video_modes panels pause_pixels hud_pixels'),
     'Race_LoadHudOverlays': ('partial', 'race/camera.cpp', 'video_modes panels progress hud_pixels'),
     'Race_InitTransparencyTable': ('partial', 'race/camera.cpp', 'color scene'),
-    'Race_UpdateChaseCamera': ('partial', 'race/camera.cpp', 'views flyby camera'),
+    'Race_UpdateChaseCamera': ('verified', 'port/chase_camera.py', 'views flyby camera'),
     'Race_UpdateLeader': ('partial', 'race/camera.cpp', 'flyby'),
     'Race_ExecuteRasterCommands': ('partial', 'race/camera.cpp', 'lisa views'),
     'Race_TestSegmentIntersection': ('partial', 'race/collisions.cpp', 'pairs walls'),
@@ -850,7 +850,7 @@ def inventory():
                                'Menu_PlaySound', 'Race_DrawPlayerHud', 'Race_InitHudAssets',
                                'Race_SelectHudLayout', 'Race_RebuildHudAssets', 'Race_InitGraphicsScene',
                                'Race_UpdateVehicleVisualEffects', 'Race_UpdateVehicleObjects', 'Race_UpdateResultsUi', 'Race_DrawSpeedometer',
-                               'Race_RenderViewportFrame', 'Race_ConfigureScreenResolution', 'Race_ResetState'},
+                               'Race_RenderViewportFrame', 'Race_ConfigureScreenResolution', 'Race_UpdateChaseCamera', 'Race_ResetState'},
                               session, ready, packets, roster, remote_motion, matrices, reset, script, widgets, fonts, records, resources, cd_transport, lightmap, keyboard, banks, clocks, transitions,
                               menu_panels, ghost_capture, obstacle_math, weather_c, pause_c)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()

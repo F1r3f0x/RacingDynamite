@@ -24,6 +24,15 @@ namespace {
 void check(bool ok, std::source_location location = std::source_location::current()) {
     if (!ok) throw std::runtime_error("camera check failed at line " + std::to_string(location.line()));
 }
+void dump_camera(const RaceWorldState& w, const ChaseCameraConfig& c) {
+    std::cout << std::setprecision(17) << c.chase_camera_distance << ' ' << w.camera_shake;
+    for (auto v : {c.cam_height, c.camera_yaw, c.reverse_yaw, c.roll_offset, c.elevation_smooth_offset,
+                   c.converted_yaw, c.converted_reverse, c.cam_pos[0], c.cam_pos[1], c.cam_pos[2],
+                   c.reverse_pos[0], c.reverse_pos[1], c.reverse_pos[2], c.camera_yaw_desired,
+                   c.target_pitch, c.reverse_desired, c.terrain_offset})
+        std::cout << ' ' << v;
+    std::cout << '\n';
+}
 void dump() {
     RaceWorldState w;
     w.track.sequence.assign(2, {{1, 0.25}, {1, 0.75}});
@@ -33,7 +42,7 @@ void dump() {
     while (std::cin >> w.timing.countdown >> r.yaw >> r.roll >> c.chase_camera_distance >>
            c.chase_target_height >> c.cam_height >> r.has_quit_or_finished >> r.road_section_index >>
            r.road_mode >> w.track.attributes[1].byte_16_23 >> r.wrecked >> r.follow_finished >>
-           r.spin_ticks >> c.elevation_smooth_offset) {
+           r.spin_ticks >> c.elevation_smooth_offset >> r.submerged >> r.rolling) {
         w.camera_shake = true;
         c.cam_pos[0] = c.cam_pos[1] = c.cam_pos[2] = 0;
         c.reverse_pos = {};
@@ -49,13 +58,7 @@ void dump() {
         r.pos_z = 200;
         r.speed_metric = 6;
         check(w.update_camera(0));
-        std::cout << std::setprecision(17) << c.chase_camera_distance << ' ' << w.camera_shake;
-        for (auto v : {c.cam_height, c.camera_yaw, c.reverse_yaw, c.roll_offset, c.elevation_smooth_offset,
-                       c.converted_yaw, c.converted_reverse, c.cam_pos[0], c.cam_pos[1], c.cam_pos[2],
-                       c.reverse_pos[0], c.reverse_pos[1], c.reverse_pos[2], c.camera_yaw_desired,
-                       c.target_pitch, c.reverse_desired, c.terrain_offset})
-            std::cout << ' ' << v;
-        std::cout << '\n';
+        dump_camera(w, c);
     }
 }
 // Inject finishing places after the actual menu and track load. Exercise
@@ -543,7 +546,8 @@ int main(int argc, char** argv) {
         }
         return 0;
     }
-    if (argc == 2 && (std::string_view(argv[1]) == "--hud-pixels" || std::string_view(argv[1]) == "--arrows")) {
+    if (argc == 2 && (std::string_view(argv[1]) == "--hud-pixels" || std::string_view(argv[1]) == "--arrows" ||
+                      std::string_view(argv[1]) == "--chase-live")) {
         headless::FixedStepClock clock(16);
         headless::HeadlessInputSource input;
         headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
@@ -574,6 +578,37 @@ int main(int argc, char** argv) {
         auto& t = w.raster;
         check(w.timing.active && w.track.name == "CANADA" && t.view_count == 1 + split);
         check(w.settings.resolution_mode == mode && w.settings.screen_size == size);
+        if (std::string_view(argv[1]) == "--chase-live") {
+            // Start the Windows chase update from this same checkpoint.
+            // Only racer inputs and road data are shared after this point.
+            for (int i = 0; i < t.view_count; ++i) {
+                std::cout << w.cameras[i].chase_target_height << ' ';
+                dump_camera(w, w.cameras[i]);
+            }
+            input.push_key({200, true});
+            if (split) input.push_key({33, true});
+            for (int step = 0; step < 500; ++step) {
+                if (step == 200 || step == 260) input.push_key({203, step == 200});
+                if (step == 300 || step == 380) input.push_key({205, step == 300});
+                const auto previous = w.timing.updates;
+                for (int i = 0; i < 4 && w.timing.updates == previous; ++i) tick();
+                check(w.timing.updates == previous + 1);
+                check(w.timing.active && !ctx.platform.race_paused && t.view_count == 1 + split);
+                for (int i = 0; i < t.view_count; ++i) {
+                    const auto& r = w.racers[i];
+                    const auto& road = w.track.sequence.at(std::abs(r.road_section_index));
+                    const auto& link = r.road_section_index < 0 ? road.alternate : road.forward;
+                    std::cout << w.timing.countdown << ' ' << r.pos_x << ' ' << r.pos_y << ' ' << r.pos_z
+                              << ' ' << r.yaw << ' ' << r.roll << ' ' << r.speed_metric << ' ' << r.wrecked
+                              << ' ' << r.submerged << ' ' << r.rolling << ' ' << r.road_section_index
+                              << ' ' << r.road_mode << ' ' << r.has_quit_or_finished << ' ' << r.spin_ticks
+                              << ' ' << r.follow_finished << ' ' << road.forward.angle << ' ' << road.alternate.angle
+                              << ' ' << w.track.attributes.at(link.placement).byte_16_23 << ' ';
+                    dump_camera(w, w.cameras[i]);
+                }
+            }
+            return 0;
+        }
         if (std::string_view(argv[1]) == "--arrows") {
             auto& pixels = ctx.primary_surface.pixels;
             auto& lisa = ctx.lisa;

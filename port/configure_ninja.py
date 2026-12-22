@@ -201,8 +201,8 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
 
     lines += ['rule race_c', '  command = python3 $in $out']
     lines.append(f'build sample_banks.inc: race_c {PORT_ROOT}/sample_banks.py {PORT_ROOT.parent}/decomp/src/audio.c')
-    for unit in ('obstacle_math', 'weather_c', 'pause_c', 'shade_c', 'viewport_c', 'race_joystick', 'race_display', 'ghost_capture', 'skid_audio', 'game_time', 'keyboard'):
-        source = {'keyboard': 'input', 'game_time': 'platform', 'skid_audio': 'race_vehicle_effects', 'viewport_c': 'race_viewport', 'race_joystick': 'input', 'race_display': 'input'}.get(unit, 'race')
+    for unit in ('obstacle_math', 'weather_c', 'pause_c', 'shade_c', 'viewport_c', 'chase_camera', 'race_joystick', 'race_display', 'ghost_capture', 'skid_audio', 'game_time', 'keyboard'):
+        source = {'keyboard': 'input', 'game_time': 'platform', 'skid_audio': 'race_vehicle_effects', 'viewport_c': 'race_viewport', 'chase_camera': 'race_chase_camera', 'race_joystick': 'input', 'race_display': 'input'}.get(unit, 'race')
         lines += [
             f'build {unit}.c: race_c {PORT_ROOT}/{unit}.py {PORT_ROOT.parent}/decomp/src/{source}.c',
             f'build obj/c__{unit}.o: cc {unit}.c',
@@ -281,7 +281,7 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
         if owner == 'random':
             lines.append('  cflags = $cflags -DLog_Printf=rd_random_range_warning')
     core_objs = ' '.join(obj_name(s) for s in CORE_SRCS)
-    core_objs += ' obj/c__obstacle_math.o obj/c__weather_c.o obj/c__pause_c.o obj/c__shade_c.o obj/c__viewport_c.o obj/c__race_joystick.o obj/c__race_display.o obj/c__ghost_capture.o obj/c__skid_audio.o obj/c__game_time.o obj/c__keyboard.o obj/c__menu_preview.o obj/c__menu_reset.o obj/c__menu_panels.o obj/c__menu_audio.o obj/c__menu_session.o obj/c__menu_ready.o obj/c__race_packets.o obj/c__menu_script.o obj/c__menu_transition.o obj/c__pursue_hud.o obj/c__hud_layout.o obj/c__hud_motion.o obj/c__finish_hud.o obj/c__results_c.o obj/c__championship.o obj/c__font_scan.o obj/c__lightmap_c.o obj/c__cd_transport.o obj/c__network_roster.o obj/c__remote_motion.o obj/c__object_matrix.o obj/c__vehicle_pose.o obj/c__resource_c.o obj/c__wave_c.o obj/c__menu_widgets.o obj/c__menu_records.o'
+    core_objs += ' obj/c__obstacle_math.o obj/c__weather_c.o obj/c__pause_c.o obj/c__shade_c.o obj/c__viewport_c.o obj/c__chase_camera.o obj/c__race_joystick.o obj/c__race_display.o obj/c__ghost_capture.o obj/c__skid_audio.o obj/c__game_time.o obj/c__keyboard.o obj/c__menu_preview.o obj/c__menu_reset.o obj/c__menu_panels.o obj/c__menu_audio.o obj/c__menu_session.o obj/c__menu_ready.o obj/c__race_packets.o obj/c__menu_script.o obj/c__menu_transition.o obj/c__pursue_hud.o obj/c__hud_layout.o obj/c__hud_motion.o obj/c__finish_hud.o obj/c__results_c.o obj/c__championship.o obj/c__font_scan.o obj/c__lightmap_c.o obj/c__cd_transport.o obj/c__network_roster.o obj/c__remote_motion.o obj/c__object_matrix.o obj/c__vehicle_pose.o obj/c__resource_c.o obj/c__wave_c.o obj/c__menu_widgets.o obj/c__menu_records.o'
     core_objs += ''.join(f' obj/c__{owner}.o' for owner in C_OWNERS)
     headless_objs = ' '.join(obj_name(s) for s in HEADLESS_SRCS)
     lines.append(f'build librd_core.a: ar {core_objs}')

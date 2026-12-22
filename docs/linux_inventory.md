@@ -99,8 +99,9 @@ switching the call site. Keep the Windows build and its evidence intact.
 
 ## Direct C reuse
 
-The last column of the function inventory records unchanged C function bodies in
-the native build. Inclusion alone says nothing about runtime coverage.
+The last column identifies original C sources compiled into the native build,
+including selected functions extracted and adapted for portable data layouts.
+Inclusion alone says nothing about runtime coverage.
 Both build paths compile C separately so the Windows compatibility headers
 stay out of the C++ system include path.
 
@@ -294,6 +295,26 @@ The [board test](../port/tests/replay_boards.py) includes the border over
 the long localized bottom prompt. Attract-mode timing and the transition
 into a merged viewport still require separate comparison.
 
+### Chase camera
+
+The [chase adapter](../port/chase_camera.py) compiles the update from
+[race_chase_camera.c](../decomp/src/race_chase_camera.c). The caller
+selects a valid racer and road link. The adapter replaces the packed
+record accesses and paired word copies with native fields. It preserves
+the forward and rear targets, smoothing, terrain adjustment, spin and
+wreck branches and distance calculation. The game runs with a 53-bit
+significand. With zero lookahead a distance of 500 becomes 490. Extended
+precision gives 489 and was the source of a Linux discrepancy.
+
+[Camera replay](../port/tests/replay_camera.py) checks 726 individual cases
+and 1,500 consecutive camera updates from Canada, with one solo view and
+two split views. After a shared checkpoint the Windows and Linux cameras
+each keep their own state. The replay checks distance, shake and 17
+floating-point values per update. Linux supplies the racer and road
+inputs, so the comparison verifies the camera calculation independently
+of physics and initial grid setup. It excludes invalid road references,
+aliasing of Windows records and alternate floating-point control modes.
+
 ### Starting grid arrows
 
 The [viewport adapter](../port/viewport_c.py) extracts the shared countdown
@@ -471,7 +492,7 @@ Compare the visible list and query order over a full live race next.
 [Race_ShadeBlit](../port/shade_c.py) uses the C loop from race.c on Linux.
 It widens the two row addresses and sign-extends the original 32-bit
 offsets for native pointers. This adapted body is excluded from the
-unchanged C column. The verified scope is valid indexed surface rectangles
+direct C column. The verified scope is valid indexed surface rectangles
 inside allocated memory, including the in-place traversal order. The
 [shade replay](../port/tests/replay_shade.py) compares the entire backing
 store after 26 Windows calls, covering all 65,536 color pairs, empty
