@@ -209,23 +209,30 @@ void lobby_engines(bool sockets, bool quit_results) {
     // Keep the physics clock still while exercising the post-physics
     // label removal and republication paths on the remote human.
     b.timing.delta = 0;
-    for (auto flag : {&b.racers[1].wrecked, &b.racers[1].rolling}) {
+    for (auto flag : {&b.racers[1].wrecked, &b.racers[1].submerged}) {
         *flag = true;
+        b.racers[1].speed_metric = 50;
         CHECK(b.step_drivers(client->ctx.lisa, client->ctx.input));
-        CHECK(!b.scene.vehicles[1].name.runtime_state);
+        CHECK(!b.scene.vehicles[1].name.runtime_state && b.racers[1].speed_metric == 0);
         *flag = false;
         CHECK(b.step_drivers(client->ctx.lisa, client->ctx.input));
         CHECK(b.scene.vehicles[1].name.runtime_state == 1);
     }
+    b.racers[1].rolling = true;
+    CHECK(b.step_drivers(client->ctx.lisa, client->ctx.input));
+    CHECK(b.scene.vehicles[1].name.runtime_state == 1);
+    b.racers[1].rolling = false;
     b.timing.delta = delta;
     b.timing.physics_accumulator = accumulator;
     host->ctx.platform.race_paused = 1;
+    a.cameras[0].cam_pos[0] = -1;
     auto updates = a.timing.updates;
     for (int i = 0; i < 5; ++i) {
         host->tick();
         client->tick();
     }
     CHECK(a.timing.updates > updates && host->ctx.platform.race_paused);
+    CHECK(a.cameras[0].cam_pos[0] > 0 && a.cameras[0].cam_pos[1] == a.racers[0].pos_y);
     a.pause.prompt = 2;
     host->tap(21);
     auto await_reload = [&] {

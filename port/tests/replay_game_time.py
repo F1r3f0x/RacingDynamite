@@ -1,5 +1,6 @@
 """Compare time sources, accumulated active time and race timing with Windows."""
 from itertools import product
+import random
 import struct
 import subprocess
 
@@ -44,6 +45,26 @@ def main():
         cpu.emu_start(entry, STOP, count=2000)
         assert cpu.reg_read(UC_X86_REG_EIP) == STOP
         assert cpu.reg_read(UC_X86_REG_ESP) == STACK + 4
+
+    cpu.mem_map(0x960000, 0x30000)
+    put(0x5daffc, 0x960000)
+    rng = random.Random(427)
+    cases, expected = [], []
+    for slot in range(8):
+        base = 0x960000 + slot * 0x484c
+        put(STACK + 4, slot)
+        for i in range(128):
+            values = [rng.uniform(-500, 500) for _ in range(4)]
+            if i == 0:
+                values = [-0., 0., -0., -0.]
+            elif i == 1:
+                values = [2.**53, -3., 1., 3.]
+            cases.append(tuple(map(bits, values)))
+            for offset, value in zip((0x58, 0x60, 0x78, 0x80), values):
+                put(base + offset, value, 'd')
+            call(0x427d70)
+            expected.append([read(base + offset, 'Q') for offset in (0x640, 0x648)])
+    compare('--midpoint', cases, expected)
 
     # Supply only the counter and fallback milliseconds. The original image
     # computes elapsed milliseconds with its own 64-bit multiply and divide.

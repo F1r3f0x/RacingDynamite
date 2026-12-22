@@ -128,7 +128,9 @@ struct RacerPhysics {
     void integrate(bool airborne, f64 gravity_scale);
     f64 inertia = 8000, restitution = 0.6;
     f64 traction_coefficient = 4.2, resistance_coefficient = 4.2;
-    std::array<f64, 2> axle_delta{}, midpoint_velocity{};
+    std::array<f64, 2> rear_delta{}, front_delta{}, midpoint_velocity{};
+    void publish_motion(RacerState& racer, int index, int mode, int kind, int front, int rear);
+    void snapshot_midpoint();
     f32 obstacle_impact = 0;
     f64 yaw_rate = 0, lateral_velocity = 0, pitch = 0, roll = 0;
     f64 engine_force = 0, traction_force = 0, resistance_force = 0;

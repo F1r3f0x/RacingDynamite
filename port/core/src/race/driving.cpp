@@ -58,59 +58,54 @@ void RaceWorldState::resolve_suspension(std::size_t index, const std::array<Whee
     p.resistance_coefficient = s.resistance;
 }
 
-namespace {
-void advance(RacerState& r, RacerPhysics& p, double front_length, double rear_length, bool remote) {
-    constexpr double turn = 6.2831853071796;
-    r.yaw = normalize_angle_radians(p.angle);
-    r.vel_x = p.pos_x * 21.76 - r.pos_x;
-    r.vel_z = p.pos_z * 21.76 - r.pos_z;
-    r.pos_x = p.pos_x * 21.76;
-    r.pos_z = p.pos_z * 21.76;
-    r.motion_heading = r.vel_x || r.vel_z ? std::atan2(r.vel_z, r.vel_x) : 0.;
-    r.speed_metric = std::abs(p.speed * 3.6);
-    const auto rear = p.rear_point, front = p.front_point;
-    const double dx = std::cos(r.yaw), dz = std::sin(r.yaw);
-    p.rear_point = {r.pos_x - rear_length * dx, r.pos_z - rear_length * dz};
-    p.front_point = {r.pos_x + front_length * dx, r.pos_z + front_length * dz};
-    for (int axis = 0; axis < 2; ++axis)
-        p.axle_delta[axis] = ((p.rear_point[axis] - rear[axis]) + (p.front_point[axis] - front[axis])) * .5;
-    auto slip = [&](const auto& now, const auto& previous, double wheel_heading) {
-        const auto vx = now[0] - previous[0], vz = now[1] - previous[1];
-        const auto heading = vx || vz ? std::atan2(vz, vx) : 0.;
-        return wrap_range(heading - wheel_heading, turn);
-    };
-    if (!remote) {
-        r.rear_slip_angle = slip(p.rear_point, rear, r.yaw);
-        p.front_slip_angle = slip(p.front_point, front, p.smoothed_steering + r.yaw);
-    }
-    if (r.skid_ticks > 0) --r.skid_ticks;
+void RacerPhysics::snapshot_midpoint() {
+    rd_midpoint(rear_delta.data(), front_delta.data(), midpoint_velocity.data());
 }
-} // namespace
+
+void RacerPhysics::publish_motion(RacerState& r, int index, int mode, int kind, int front, int rear) {
+    RdMotion m{};
+    m.x = r.pos_x;
+    m.z = r.pos_z;
+    m.dx = r.vel_x;
+    m.dz = r.vel_z;
+    m.rear_x = rear_point[0];
+    m.rear_z = rear_point[1];
+    m.front_x = front_point[0];
+    m.front_z = front_point[1];
+    m.rear_slip = r.rear_slip_angle;
+    m.front_slip = front_slip_angle;
+    m.skid_ticks = r.skid_ticks;
+    rd_publish_motion(&m, index, mode, kind, front, rear, angle, pos_x, pos_z, speed, smoothed_steering);
+    r.pos_x = m.x;
+    r.pos_z = m.z;
+    r.vel_x = m.dx;
+    r.vel_z = m.dz;
+    r.previous_dx = m.previous_dx;
+    r.previous_dz = m.previous_dz;
+    r.yaw = m.yaw;
+    r.speed_metric = m.speed;
+    r.motion_heading = m.heading;
+    r.skid_ticks = m.skid_ticks;
+    rear_point = {m.rear_x, m.rear_z};
+    front_point = {m.front_x, m.front_z};
+    rear_delta = {m.rear_dx, m.rear_dz};
+    front_delta = {m.front_dx, m.front_dz};
+    r.rear_slip_angle = m.rear_slip;
+    front_slip_angle = m.front_slip;
+}
 
 // Race_ClampBodyAcceleration projects the preceding two displacements onto
 // the car axes. Model 7 uses these angles to bend its attachment at placement.
 void RacerState::damp_body() {
     RdBodyLean body{vel_x, vel_z, previous_dx, previous_dz, yaw, lateral_lean, longitudinal_lean};
     rd_body_lean(&body);
-    previous_dx = vel_x;
-    previous_dz = vel_z;
     lateral_lean = body.lateral;
     longitudinal_lean = body.longitudinal;
 }
 
 // Race_UpdateVehicleVisualEffects runs after object placement.
 void RacerState::ease_body_angles() {
-    constexpr auto degrees = 57.295779513082195;
-    if (spin_ticks) {
-        body_pitch = pitch * degrees * 10;
-        body_roll = roll * degrees * 10;
-        return;
-    }
-    body_pitch += ((pitch * degrees + lateral_lean) * 10 - body_pitch) * .25;
-    auto delta = std::fmod((roll * degrees + longitudinal_lean) * 10 - body_roll, 3600.);
-    if (delta > 1800) delta -= 3600;
-    if (delta < -1800) delta += 3600;
-    body_roll += delta * .25;
+    rd_visual_angles(spin_ticks, pitch, roll, lateral_lean, longitudinal_lean, &body_pitch, &body_roll);
 }
 
 // Race_StepPhysicsFrame checks the previous landing before integrating
@@ -348,7 +343,7 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, input::InputState& keys
         return (kind == 2 && i != 0) || (kind == 1 && settings.multiplayer_mode == 4);
     };
     // Race_UpdateRacerMidpoint snapshots the preceding axle displacements once per frame.
-    for (auto& p : physics) p.midpoint_velocity = p.axle_delta;
+    for (auto& p : physics) p.snapshot_midpoint();
     timing.physics_accumulator += timing.delta;
     while (timing.physics_accumulator > .5) {
         timing.physics_accumulator -= .5;
@@ -420,7 +415,7 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, input::InputState& keys
             if (timing.countdown < 0) p.integrate(r.airborne != 0, r.grip > .4 ? 1. : 4.);
             const int volume = step_vertical(i, was_half == p.half_footprint ? previous_ground : r.ground_y);
             if (volume) play_collision(mixer, i, 3, volume);
-            r.damp_body();
+            if (networked) r.damp_body();
             if (r.pos_y > r.ground_y + 30) r.airborne = 1;
         }
         update_standings(replay.opponent_pose());
@@ -494,8 +489,9 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, input::InputState& keys
             if (racers[i].in_wreck() || racers[i].reset_to_road)
                 continue;
             const auto& model = models.at(players[i].car_model_id);
-            advance(racers[i], physics[i], std::abs(double(model.wheels[0].offset_x)),
-                    std::abs(double(model.wheels[2].offset_x)), remote(i));
+            physics[i].publish_motion(racers[i], int(i), networked ? settings.multiplayer_mode : 2,
+                                      players[i].controller_kind, std::abs(model.wheels[0].offset_x),
+                                      std::abs(model.wheels[2].offset_x));
             if (!dispatch_ai(i)) return false;
         }
         if (settings.game_mode == 2 && timing.countdown == -1 && !racers.empty())
@@ -508,14 +504,16 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, input::InputState& keys
     }
     // Local controls run later on the whole-tick clock in Game_StateDispatcher.
     for (std::size_t i = 0; i < racers.size(); ++i) {
-        if (racers[i].wrecked || racers[i].rolling) {
+        // Game_StateDispatcher hides the name for 0x354 (wreck) and
+        // 0x358 (water). A tumbling car at 0x35c still publishes its pose.
+        if (racers[i].wrecked || racers[i].submerged) {
+            racers[i].speed_metric = 0;
             auto& name = scene.vehicles[i].name;
             if (name.runtime_state && !lisa.remove_object_from_cell(name)) return false;
         }
         if (racers[i].wrecked || racers[i].submerged || racers[i].reset_to_road) continue;
         if (racers[i].rolling) {
             if (scene.vehicles[i].body.runtime_state && !move_vehicle(lisa, i)) return false;
-            racers[i].ease_body_angles();
             continue;
         }
         if (racers[i].pos_y > 1800 && !reset_vehicle(lisa, i)) {
@@ -525,7 +523,6 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, input::InputState& keys
         if (!move_vehicle(lisa, i)) return false;
         if (!update_skids(lisa, i, mixer)) return false;
         wheel_particles(i);
-        racers[i].ease_body_angles();
     }
     return true;
 }

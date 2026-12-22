@@ -809,7 +809,12 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
             if (tick == 60) check(visible(RaceParticle::Kind::orbit) == 10);
             if (tick == 79) {
                 check(!r.wrecked && r.reset_to_road && car.body.runtime_state);
+                auto& motion = w.physics[0];
+                motion.front_delta = {7, -4};
+                motion.rear_delta = {8, 3};
                 check(w.reset_vehicle(lisa, 0) && !r.reset_to_road && r.recoveries == 1);
+                motion.snapshot_midpoint();
+                check(motion.midpoint_velocity[0] == 0 && motion.midpoint_velocity[1] == 0);
             }
         }
         for (const auto& object : s.scenery_particles)

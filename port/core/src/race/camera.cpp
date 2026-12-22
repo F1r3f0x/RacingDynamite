@@ -313,9 +313,6 @@ bool Engine::render_grid(int screen_size) {
         pixels, w.track.index, w.racers.at(w.results.leader).road_section_index,
         w.orbit_view, lisa.camera.projection_mode);
     if (lisa.camera.projection_mode < 0) return false;
-    if (!ctx_.platform.race_paused)
-        for (std::size_t i = 0; i < w.racers.size(); ++i)
-            if (!w.update_camera(i)) return false;
     for (std::size_t i = 0; i <= std::size_t(split); ++i) {
         const auto clip = tables.viewports[i];
         w.set_race_view(lisa.camera, i);

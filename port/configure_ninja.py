@@ -208,7 +208,7 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
             + (f' | {PORT_ROOT.parent}/decomp/src/menu.c' if unit in ('obstacle_math', 'spline_c') else '')
             + (f' {PORT_ROOT.parent}/decomp/src/race_ai_setup.c {PORT_ROOT.parent}/decomp/src/race_ai_control.c {PORT_ROOT.parent}/decomp/include/race_ai_control.h'
                if unit == 'spline_c' else '')
-            + (f' | {PORT_ROOT.parent}/decomp/src/game_state.c {PORT_ROOT.parent}/decomp/src/race_collision_coordinator.c {PORT_ROOT.parent}/decomp/src/race_countdown.c {PORT_ROOT.parent}/decomp/src/race.c' if unit == 'game_time' else ''),
+            + (f' | {PORT_ROOT.parent}/decomp/src/game_state.c {PORT_ROOT.parent}/decomp/src/race_collision_coordinator.c {PORT_ROOT.parent}/decomp/src/race_midpoint.c {PORT_ROOT.parent}/decomp/src/race_countdown.c {PORT_ROOT.parent}/decomp/src/race.c' if unit == 'game_time' else ''),
             f'build obj/c__{unit}.o: cc {unit}.c',
             f'  cflags = $cflags -I{PORT_ROOT}/core/src/race -I{PORT_ROOT}/core/include',
         ]

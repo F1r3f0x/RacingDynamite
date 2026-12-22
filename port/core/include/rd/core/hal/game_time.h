@@ -35,6 +35,17 @@ void rd_countdown(RdCountdown *state, uint32_t tick, int split, int mode, int si
                   RdLapClock *rows, double seconds, RdRestartClock restart, void *context);
 
 typedef struct {
+    double x, z, dx, dz, previous_dx, previous_dz;
+    double rear_x, rear_z, rear_dx, rear_dz, front_x, front_z, front_dx, front_dz;
+    double rear_heading, rear_slip, front_heading, front_slip, yaw, heading, speed;
+    int32_t skid_ticks;
+} RdMotion;
+
+void rd_publish_motion(RdMotion *r, int index, int mode, int kind, int front, int rear,
+                       double angle, double x, double z, double speed, double steering);
+void rd_midpoint(const double rear[2], const double front[2], double out[2]);
+
+typedef struct {
     int32_t kind, follow, reset;
 } RdTickDriver;
 

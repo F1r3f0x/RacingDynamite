@@ -298,6 +298,7 @@ bool RaceWorldState::reset_vehicle(gfx::LisaSystem& lisa, std::size_t index) {
     r.road_section_index = r.previous_section = d.section;
     ++r.recoveries;
     auto& p = physics[index];
+    p.rear_delta = p.front_delta = {};
     p.front_slip_angle = 0;
     p.trails = {};
     p.pos_x = x * .04596;

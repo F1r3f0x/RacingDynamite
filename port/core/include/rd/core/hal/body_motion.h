@@ -21,6 +21,8 @@ typedef struct RdBodyLean {
 } RdBodyLean;
 
 void rd_vertical_body(RdVerticalBody *body);
+void rd_visual_angles(int32_t spin, double pitch, double roll, double lateral, double longitudinal,
+                      double *body_pitch, double *body_roll);
 void rd_body_lean(RdBodyLean *body);
 void rd_attachment(double lateral, double longitudinal, int32_t vertices[9]);
 

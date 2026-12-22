@@ -1,10 +1,11 @@
 """Bind startup, clocks and race control ticks to per-game state and callbacks."""
 from pathlib import Path
 from textwrap import dedent, indent
+import re
 import sys
 
 FUNCTIONS = ('Game_InitState', 'Game_GetTime', 'Timer_GetDeltaTime', 'Game_StateDispatcher', 'Race_StepPhysicsFrame',
-             'Race_UpdateCountdown', 'Race_UpdateLapTimes')
+             'Race_UpdateCountdown', 'Race_UpdateLapTimes', 'Race_UpdateRacerMidpoint')
 
 
 def host_ticks(source):
@@ -54,6 +55,50 @@ int rd_race_ticks(double *accumulator, double delta_time, int32_t g_NumRacers, v
     return 1;
 }
 """
+
+
+def motion(source):
+    coordinator = source.with_name('race_collision_coordinator.c').read_text()
+    start = coordinator.index('            *(double *)(racer + 0xf8) = Math_NormalizeAngleRadians')
+    end = coordinator.index('            if (g_physicsStepToggle == 1)', start)
+    publish = '\n'.join(line for line in coordinator[start:end].splitlines()
+                        if not line.strip().startswith(('racer =', 'cam =')))
+    publish = publish.replace('g_raceNetworkState[0]', 'mode')
+    # Resolve only the scalar fields touched by the final physics pass.
+    fields = {0: 'x', 0x10: 'z', 0x18: 'dx', 0x28: 'dz', 0x30: 'previous_dx', 0x40: 'previous_dz',
+              0x48: 'rear_x', 0x50: 'rear_z', 0x58: 'rear_dx', 0x60: 'rear_dz',
+              0x68: 'front_x', 0x70: 'front_z', 0x78: 'front_dx', 0x80: 'front_dz',
+              0x88: 'rear_heading', 0x90: 'rear_slip', 0x98: 'front_heading', 0xa0: 'front_slip',
+              0xf8: 'yaw', 0x100: 'heading', 0x118: 'speed', 0x2f8: 'skid_ticks'}
+    mapping = {'racer': {k: 'r->'+v for k, v in fields.items()}, 'player': {4: 'kind'},
+               'cam': {0x28: 'angle', 0x68: 'x', 0x70: 'z', 0x98: 'speed', 0xac: 'steering'}}
+    mapping['racer'].update({0x5ac: 'front', 0x5b0: 'rear'})
+    pattern = r'\*\((?:int32_t|double) \*\)\((racer|cam|player) \+ (\w+)\)'
+    publish = re.sub(pattern, lambda m: mapping[m[1]][int(m[2], 0)], publish)
+    midpoint = source.with_name('race_midpoint.c').read_text()
+    body = midpoint[midpoint.index('    double value;'):]
+    body = body.replace('    racer = g_pGameRacerStates + offset;\n', '')
+    averages = {0x58: 'rear[0]', 0x60: 'rear[1]', 0x78: 'front[0]', 0x80: 'front[1]',
+                0x640: 'out[0]', 0x648: 'out[1]'}
+    body = re.sub(r'\*\((?:const )?volatile double \*\)\(racer \+ (\w+)\)',
+                  lambda m: averages[int(m[1], 0)], body)
+    constants = [line for line in coordinator.splitlines() if line.startswith(
+        ('const double g_coordinatorPositionScale=', 'const double g_coordinatorSpeedDisplayScale='))]
+    return """
+#include <math.h>
+double Math_NormalizeAngleRadians(double);
+double Math_WrapRange(double, double);
+
+void rd_publish_motion(RdMotion *r, int i, int mode, int kind, int front, int rear,
+                       double angle, double x, double z, double speed, double steering)
+{
+    double heading, ch, sh, rear_off, front_off, nx_r, nz_r, nx_f, nz_f;
+""" + indent('\n'.join(constants) + '\n' + dedent(publish), '    ') + """
+}
+
+void rd_midpoint(const double rear[2], const double front[2], double out[2])
+{
+""" + body
 
 
 def ai_dispatch(source):
@@ -186,7 +231,7 @@ static int32_t low_word(double value) {
 #define g_frameRateSampleCount clock->count
 #define g_racePauseElapsedMilliseconds clock->origin
 #define g_raceTime clock->seconds
-''' + timer + '\n' + host_ticks(source) + race_ticks(source) + ai_dispatch(source) + countdown(source)
+''' + timer + '\n' + motion(source) + host_ticks(source) + race_ticks(source) + ai_dispatch(source) + countdown(source)
 
 
 if __name__ == '__main__':

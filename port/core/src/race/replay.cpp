@@ -273,7 +273,7 @@ bool RaceWorldState::move_vehicle(gfx::LisaSystem& lisa, std::size_t index) {
     if (!timing.active) return true;
     if (players[index].car_model_id == 7 && !move(car.projection, body)) return false;
     if (!move(car.shadow, shadow)) return false;
-    if (!car.name.object || r.wrecked || r.rolling) return true;
+    if (!car.name.object || r.wrecked || r.submerged) return true;
     car.name.position = {i32(r.pos_x), i32(r.pos_y), i32(r.pos_z)};
     return car.name.runtime_state ? lisa.update_object_spatial_grid(car.name)
                                   : lisa.move_dynamic_object(car.name);

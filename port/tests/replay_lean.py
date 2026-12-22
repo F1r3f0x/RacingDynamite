@@ -83,6 +83,26 @@ def main():
         assert actual == expected, (i, struct.unpack('<35i', actual), struct.unpack('<35i', expected))
     print(f'Matched {len(rows)} Windows model 7 attachment updates')
 
+    ticks, angles = [], []
+    for prior, delta, spin in itertools.product((0., .5, 1.), (0., .5, 1., 1.25, 3.5), (0, 1)):
+        values = (.25, -.125, .4, -.6, .05, -.02)
+        ticks.append(' '.join(map(str, (prior, delta, spin, *values))))
+        word(RACER + 0x554, spin)
+        for off, value in zip((0x108, 0x110, 0xb8, 0xc0, 0x584, 0x58c), values):
+            cpu.mem_write(RACER + off, struct.pack('<d', value))
+        remaining = prior + delta
+        while remaining > 1:
+            call(0x435350, 0x432f20)
+            remaining -= 1
+        angles.append((remaining, *struct.unpack('<2d', cpu.mem_read(RACER + 0x584, 16))))
+    word(RACER + 0x554, 0)
+    output = subprocess.check_output([BIN/'rd_dynamics_tests', '--visual-ticks'],
+                                     input='\n'.join(ticks), text=True)
+    for case, ref, line in zip(ticks, angles, output.splitlines(), strict=True):
+        for a, b in zip(ref, map(float, line.split()), strict=True):
+            assert math.isclose(a, b, abs_tol=1e-10, rel_tol=1e-13), (case, ref, line)
+    print(f'Matched {len(ticks)} visual tick and spin cases')
+
     # Suppress spatial relinking while the original transforms its wheel buffers.
     word(0x54f930, 1)
     cpu.mem_write(0x446f30, bytes.fromhex("31 c0 c3"))  # Wheel grid update returns success.

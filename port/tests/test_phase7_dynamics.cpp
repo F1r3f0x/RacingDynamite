@@ -408,6 +408,40 @@ int main(int argc, char** argv) {
         }
         return std::cin.eof() ? 0 : 1;
     }
+    if (argc == 2 && std::string_view(argv[1]) == "--motion") {
+        RacerState r;
+        RacerPhysics p;
+        int index, mode, kind, front, rear;
+        std::cout << std::setprecision(17);
+        while (std::cin >> index >> mode >> kind >> front >> rear >> p.angle >> p.pos_x >> p.pos_z >>
+               p.speed >> p.smoothed_steering >> r.pos_x >> r.pos_z >> r.vel_x >> r.vel_z >>
+               p.rear_point[0] >> p.rear_point[1] >> p.front_point[0] >> p.front_point[1] >>
+               r.rear_slip_angle >> p.front_slip_angle >> r.skid_ticks) {
+            p.publish_motion(r, index, mode, kind, front, rear);
+            p.snapshot_midpoint();
+            for (auto x : {r.pos_x, r.pos_z, r.vel_x, r.vel_z, r.previous_dx, r.previous_dz,
+                           p.rear_point[0], p.rear_point[1], p.rear_delta[0], p.rear_delta[1],
+                           p.front_point[0], p.front_point[1], p.front_delta[0], p.front_delta[1],
+                           r.rear_slip_angle, p.front_slip_angle, r.yaw, r.motion_heading, r.speed_metric,
+                           p.midpoint_velocity[0], p.midpoint_velocity[1]})
+                std::cout << x << ' ';
+            std::cout << r.skid_ticks << '\n';
+        }
+        return std::cin.eof() ? 0 : 1;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--visual-ticks") {
+        RaceWorldState w;
+        gfx::LisaSystem lisa;
+        w.racers.resize(1);
+        auto& r = w.racers[0];
+        std::cout << std::setprecision(17);
+        while (std::cin >> w.emitter_accumulator >> w.timing.delta >> r.spin_ticks >> r.pitch >>
+               r.roll >> r.lateral_lean >> r.longitudinal_lean >> r.body_pitch >> r.body_roll) {
+            if (!w.update_emitters(lisa)) return 1;
+            std::cout << w.emitter_accumulator << ' ' << r.body_pitch << ' ' << r.body_roll << '\n';
+        }
+        return std::cin.eof() ? 0 : 1;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--lean") {
         RacerState r;
         std::cout << std::setprecision(17);

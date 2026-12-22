@@ -796,7 +796,7 @@ REVIEWS = {
     'Race_MirrorViewportH': ('missing', 'race/camera.cpp', ''),
     'Race_DrawImmediateFlatLine': ('missing', 'race/camera.cpp', ''),
     'Race_DrawImmediatePoint': ('missing', 'race/camera.cpp', ''),
-    'Race_UpdateRacerMidpoint': ('partial', 'race/driving.cpp', 'obstacles driving'),
+    'Race_UpdateRacerMidpoint': ('verified', 'port/game_time.py', 'game_time coordinator recovery obstacles driving'),
     'Race_ReleaseHudAssets': ('partial', 'race/pause.cpp', 'pause retry'),
     'Race_UpdateCameraTracking': ('verified', 'port/remote_motion.py', 'remote lobby network_sdl'),
     'Race_CollisionFloatSignBits': ('verified', 'race/checkpoints.cpp', 'collision_math obstacles'),

@@ -270,7 +270,23 @@ command counts and all pixels. Blanking the name sheet must change
 visible pixels for each track and display mode. The test supplies the
 reference descriptors and player names. Paired engine tests check that
 only remote humans receive labels, and exercise removal during a wreck
-or roll and republication when driving resumes.
+or submersion and republication when driving resumes. Both states zero
+the speed reading. A rolling car retains its name. The host also updates
+the chase camera during a network pause.
+
+Linux now compiles the [midpoint calculation](../decomp/src/race_midpoint.c)
+and the final motion calculations from the Windows physics coordinator
+through [game_time.py](../port/game_time.py). Each frame snapshots the
+previous axle displacements before physics runs. A road reset clears both
+displacements. [Timing replay](../port/tests/replay_game_time.py) compares
+both components bit for bit across 1,024 inputs in eight racer slots.
+[Coordinator replay](../port/tests/replay_coordinator.py) checks 972 motion
+updates with integration isolated. The full coordinator remains partial.
+
+The chase camera runs after vehicle placement and before visual effects.
+The original C body angle calculations now run on each whole visual tick.
+[Lean replay](../port/tests/replay_lean.py) covers frames with zero, one
+and multiple updates, both with and without spin.
 
 The [layout adapter](../port/hud_layout.py) extracts the display dimensions,
 camera scales and depth bias from Race_ConfigureScreenResolution and the

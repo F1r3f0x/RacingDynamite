@@ -125,6 +125,18 @@ void check_messages() {
 }
 } // namespace
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--midpoint") {
+        RacerPhysics p;
+        u64 rx, rz, fx, fz;
+        while (std::cin >> rx >> rz >> fx >> fz) {
+            p.rear_delta = {std::bit_cast<double>(rx), std::bit_cast<double>(rz)};
+            p.front_delta = {std::bit_cast<double>(fx), std::bit_cast<double>(fz)};
+            p.snapshot_midpoint();
+            std::cout << std::bit_cast<u64>(p.midpoint_velocity[0]) << ' '
+                      << std::bit_cast<u64>(p.midpoint_velocity[1]) << '\n';
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--ai-dispatch") {
         int toggle, cursor, index, mode, kind, automatic, gear, follow;
         double countdown;

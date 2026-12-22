@@ -46,7 +46,23 @@ void rd_remote_motion(RdRemoteMotion *car) {
     car->airborne = views.racer.airborne;
     car->impact = views.racer.landing_impact;
 }
-''' + body_motion(source)
+''' + body_motion(source) + visual_angles(source)
+
+
+def visual_angles(source):
+    start = source.index('const volatile double g_raceVisualDegrees =')
+    constants = source[start:source.index('const volatile double g_raceVisualSplashStep', start)]
+    start = source.index('        if (*(const volatile int32_t *)(racer + 0x554)', start)
+    code = source[start:source.index('        Race_SpawnWaterSplashParticles();', start)]
+    code = code.replace('*(const volatile int32_t *)(racer + 0x554)', 'spin')
+    for offset, field in [('0x108', 'pitch'), ('0x110', 'roll'), ('0xb8', 'lateral'),
+                          ('0xc0', 'longitudinal'), ('0x584', '(*body_pitch)'), ('0x58c', '(*body_roll)')]:
+        for qualifier in ('const ', ''):
+            code = code.replace(f'*({qualifier}volatile double *)(racer + {offset})', field)
+    return constants + """
+void rd_visual_angles(int32_t spin, double pitch, double roll, double lateral, double longitudinal,
+                      double *body_pitch, double *body_roll) {
+""" + code + '}\n'
 
 
 def body_motion(source):

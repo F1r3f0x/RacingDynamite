@@ -471,8 +471,10 @@ bool RaceWorldState::update_emitters(gfx::LisaSystem& lisa, audio::AudioEngine* 
         switch (event) {
         case RD_TICK_VISUAL:
             rd_finish_tick(&w.finish_hud);
-            for (auto& r : w.racers)
+            for (auto& r : w.racers) {
+                r.ease_body_angles();
                 if (r.eliminated) r.elimination_frame = rd_progress_step(r.elimination_frame);
+            }
             break;
         case RD_TICK_LOCAL:
             if (w.players[i].input_device >= 0 && w.players[i].input_device <= 3)
