@@ -1784,9 +1784,16 @@ In a second pair of runs, both builds selected the Mustang through the
 menu, spent all three credits and returned to the menu after Game Over.
 Windows advanced one round and Linux advanced three. The saved profiles
 kept the Amateur tier and the native reload still offered six courses and
-eight cars. These independent sessions used computer control after vehicle
-setup. A winning Amateur run in the original, completed Pro and Mirror
-cups, and split-screen progression need live comparisons.
+eight cars.
+
+Both builds also completed all six rounds with the Porsche. Windows placed
+second with 38 points and kept Amateur. Linux placed first with 49 points
+after spending one retry credit and saved Pro again. The original accepted
+a byte-for-byte copy of the Linux starter-car Pro profile and reached green
+at Yodel Peaks with six drivers. These independent sessions used computer
+control after vehicle setup. A winning Amateur run in the original,
+completed Pro and Mirror cups, and split-screen progression need live
+comparisons.
 [Windows retry and game-over events](../build/live-session/full-championship/amateur-starter-gameover-windows/drive.json)
 [Native retry and award log](../build/live-session/full-championship/amateur-retries-native-0.log)
 [Native Pro profile](../build/live-session/full-championship/amateur-retries-native-0/IGN_WIN.BTZ)
@@ -1794,6 +1801,9 @@ cups, and split-screen progression need live comparisons.
 [Native pause screenshot](../build/live-session/full-championship/earned-pro-tokyo-bullet.tga)
 [Attempt, points and record comparison](../build/live-session/full-championship/amateur-retries-comparison.json)
 [Mustang Game Over comparison](../build/live-session/full-championship/amateur-gameover-comparison.json)
+[Completed Porsche cups and podiums](../build/live-session/full-championship/amateur-full-cup-comparison.json)
+[Original Pro start from the native save](../build/live-session/full-championship/earned-pro-start-windows/drive.json)
+[Settings saved by the original at Pro startup](../build/live-session/full-championship/earned-pro-start-windows/race-settings.btz)
 [Original award and split-screen regression](../build/live-session/full-championship/amateur-awards-regression.log)
 
 ### Longer synchronized starts
