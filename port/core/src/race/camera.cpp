@@ -278,6 +278,7 @@ bool Engine::render_grid(int screen_size) {
         gfx::LisaRasterContext frame{pixels, clip, tables.table,
                                      tables.shade, tables.panel_lookup, tables.transparency};
         if (!w.render_viewport(lisa, i, frame)) return false;
+        if (on_viewport) on_viewport(i);
         if ((!w.racers[i].has_quit_or_finished || w.timing.finish <= 120) && !draw_hud(i, frame))
             return false;
     }

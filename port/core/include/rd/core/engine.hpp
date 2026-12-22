@@ -15,6 +15,8 @@ public:
 
     // Called on entry before each observed routine mutates the context.
     std::function<void(std::string_view, u32)> on_entry;
+    // Inspect one completed race scene before HUD drawing and the next view.
+    std::function<void(std::size_t)> on_viewport;
     std::function<void(std::span<const u8>)> on_screenshot;
     std::function<void(const formats::GstGhost&)> on_best_trial;
     std::function<void()> on_menu_settings_applied;

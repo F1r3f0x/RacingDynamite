@@ -36,11 +36,13 @@ AI_CONTROL_SITE = 'Race_UpdateAiController_controls'
 AI_CONTROL_VA = 0x414b1e
 RESOLUTIONS = ('320x200', '640x480', '800x600')
 COURSES = ('CANADA', 'USA', 'CARIB', 'BRAZIL', 'AUSTRIA', 'ICELAND', 'JAPAN')
+BTZ_SPLIT_OFFSET = 4
 BTZ_MODE_OFFSET = 8
 BTZ_DIFFICULTY_OFFSET = 12
 BTZ_TRACK_OFFSET = 0xf3
 BTZ_SCREEN_SIZE_OFFSET = 0x107
 BTZ_RESOLUTION_OFFSET = 0x10b
+BTZ_DRIVER_TYPES_OFFSET = 0x15f
 BTZ_MENU_CHOICES_OFFSET = 0x507
 BTZ_UNLOCK_LEVEL_OFFSET = 0x587
 RACE_CLOCK_SCALARS = (
@@ -61,14 +63,15 @@ def race_scalars(row):
 
 
 def capture(out, *, pixels=False, vertices=False, ai_controls=False, resolution=None, screen_size=None, track=None,
-            drive_ms=START_DRIVE_MS):
+            drive_ms=START_DRIVE_MS, split=False):
     out.mkdir(parents=True, exist_ok=False)
     original = ROOT / 'Ignition/Ignition/IGN_WIN.EXE'
     disc = IgnitionDisc(DEFAULT_DATA_DISC, target=original)
     exe = compile_win32_helper('tracer', TRACER_C, ['KERNEL32.LIB', 'USER32.LIB'])
     schema = load_schema(target='original')
     site, va = (FRAME_RETURN_SITE, FRAME_RETURN_VA) if pixels else (FRAME_SITE, schema.symbol_va(FRAME_SITE))
-    lines = ['FULL_PRECISION', f'BP_ONCE Menu_Tick {schema.symbol_va("Menu_Tick"):x}', f'BP {site} {va:x}']
+    menu_bp = 'BP' if split else 'BP_ONCE'
+    lines = ['FULL_PRECISION', f'{menu_bp} Menu_Tick {schema.symbol_va("Menu_Tick"):x}', f'BP {site} {va:x}']
     if ai_controls:
         active = schema.symbol_va('g_ActiveVehicleIndex')
         lines.extend([f'BP {AI_CONTROL_SITE} {AI_CONTROL_VA:x}', f'AI_CONTROL {AI_CONTROL_VA:x} {active:x}',
@@ -86,6 +89,15 @@ def capture(out, *, pixels=False, vertices=False, ai_controls=False, resolution=
     for spec in RACE_CLOCK_SCALARS:
         name, kind = spec.split(':')
         lines.append(f'SCALAR {name} {kind} {schema.symbol_va(name):x}')
+    if split:
+        menu = schema.symbol_va('g_menuPageRuntime')
+        menu_config = schema.symbol_va('g_menuConfigurationData')
+        lines.append(f'SCALAR menu_page ptr32 {menu + 0x358:x}')
+        lines.append(f'SCALAR menu_main ptr32 {schema.symbol_va("g_menuItemPointers"):x}')
+        # The original installs page 23 at config + 0x2d70, with its cursor at +0x14.
+        lines.append(f'SCALAR menu_main_selection i32 {menu_config + 0x2d70 + 0x14:x}')
+        lines.append(f'SCALAR g_IsSplitScreen i32 {schema.symbol_va("g_IsSplitScreen"):x}')
+        lines.append(f'SCALAR player_two_throttle u32 {schema.symbol_va("g_raceControlCache") + 16:x}')
     config = out / 'trace.cfg'
     config.write_text('\n'.join(lines) + '\n')
     trace = out / 'frames.ndjson'
@@ -93,12 +105,16 @@ def capture(out, *, pixels=False, vertices=False, ai_controls=False, resolution=
         game = Path(tmp) / 'game'
         install(disc, game)
         shutil.copyfile(original, game / 'IGN_WIN.EXE')
-        if resolution is not None or screen_size is not None or track is not None:
+        if resolution is not None or screen_size is not None or track is not None or split:
             settings = bytearray(default_settings(pefile.PE(str(original))))
             if resolution is not None:
                 struct.pack_into('<i', settings, BTZ_RESOLUTION_OFFSET, RESOLUTIONS.index(resolution))
             if screen_size is not None:
                 struct.pack_into('<i', settings, BTZ_SCREEN_SIZE_OFFSET, screen_size)
+            if split:
+                # The menu derives local split-screen from Multiplayer and Split Screen.
+                struct.pack_into('<i', settings, BTZ_MENU_CHOICES_OFFSET, 1)
+                struct.pack_into('<i', settings, BTZ_MENU_CHOICES_OFFSET + 2 * 4, 0)
             if track is not None:
                 course = COURSES.index(track)
                 level = max(0, course - 4)
@@ -117,7 +133,7 @@ def capture(out, *, pixels=False, vertices=False, ai_controls=False, resolution=
             command = ['wine', str(exe), str(config), str(trace), str(lifetime), '0']
             with subprocess.Popen(command, cwd=game, env=env, stdout=log, stderr=subprocess.STDOUT) as proc:
                 try:
-                    drive = drive_windows(proc, trace, screen, track is not None, drive_ms)
+                    drive = drive_windows(proc, trace, screen, track is not None, drive_ms, split)
                     if proc.wait(timeout=36):
                         raise RuntimeError(f'The Windows frame recorder exited with status {proc.returncode}')
                 finally:
@@ -127,6 +143,9 @@ def capture(out, *, pixels=False, vertices=False, ai_controls=False, resolution=
             settings = next(p for p in game.iterdir() if p.name.casefold() == 'ign_win.btz')
             shutil.copyfile(settings, out / 'race-settings.btz')
             saved = settings.read_bytes()
+            assert struct.unpack_from('<i', saved, BTZ_SPLIT_OFFSET) == (int(split),)
+            if split:
+                assert struct.unpack_from('<2i', saved, BTZ_DRIVER_TYPES_OFFSET) == (0, 0)
             size, mode = struct.unpack_from('<ii', saved, BTZ_SCREEN_SIZE_OFFSET)
             course, = struct.unpack_from('<i', saved, BTZ_TRACK_OFFSET)
             if track is not None:
@@ -140,13 +159,13 @@ def capture(out, *, pixels=False, vertices=False, ai_controls=False, resolution=
                 shutil.move(game / 'viewport.pixels', out / 'windows.pixels')
             if vertices:
                 shutil.move(game / 'scene.vertices', out / 'windows.vertices')
-    drive.update(resolution=RESOLUTIONS[mode], screen_size=size, track=course, drive_ms=drive_ms,
+    drive.update(resolution=RESOLUTIONS[mode], screen_size=size, track=course, drive_ms=drive_ms, split=split,
                  image_sha256=hashlib.sha256(original.read_bytes()).hexdigest(), disc_sha256=disc.sha256,
                  tracer_sha256=hashlib.sha256(TRACER_C.encode()).hexdigest())
     (out / 'drive.json').write_text(json.dumps(drive, indent=2) + '\n')
 
 
-def drive_windows(proc, trace, screen, single_race, drive_ms):
+def drive_windows(proc, trace, screen, single_race, drive_ms, split):
     until = time.monotonic() + 10
     while proc.poll() is None and time.monotonic() < until:
         row = read_race_sample(trace)
@@ -163,15 +182,38 @@ def drive_windows(proc, trace, screen, single_race, drive_ms):
         return None
 
     time.sleep(1.5)
-    for _ in range(7 if single_race else 6):
+    multiplayer_selected = False
+    for _ in range(6 + int(single_race) + 2 * int(split)):
+        if split and not multiplayer_selected:
+            row = read_race_sample(trace)
+            saved = row['scalars'] if row else {}
+            if saved.get('menu_main') not in (None, '0x00000000') and saved['menu_page'] == saved['menu_main']:
+                select_multiplayer(screen, trace)
+                multiplayer_selected = True
         tap_key(screen, 'Return')
         time.sleep(1.8)
-    return start_acceleration(screen, sample, drive_ms=drive_ms)
+    if split and not multiplayer_selected:
+        raise RuntimeError('The split-screen route did not reach the main menu')
+    return start_acceleration(screen, sample, drive_ms=drive_ms, keys=('Up', 'f') if split else ('Up',))
+
+
+def select_multiplayer(screen, trace):
+    for _ in range(3):
+        state = read_race_sample(trace)['scalars']
+        if state['menu_main_selection'] == 1:
+            return
+        if state['menu_page'] != state['menu_main']:
+            break
+        tap_key(screen, 'Down')
+        time.sleep(.6)
+    if read_race_sample(trace)['scalars']['menu_main_selection'] != 1:
+        raise RuntimeError('The main menu did not select Multiplayer')
 
 
 def replay(folder, out, binary):
     trace = [json.loads(line) for line in (folder / 'frames.ndjson').read_text().splitlines()]
     drive = json.loads((folder / 'drive.json').read_text())
+    split = drive.get('split', False)
     end = drive['end']['time']
     frames = [(state, row) for row in trace if (state := race_scalars(row)) is not None
               and state['g_nativeLastFrameTime'] <= end]
@@ -191,10 +233,14 @@ def replay(folder, out, binary):
     for state, _ in frames:
         elapsed += state['g_raceDeltaTime']
         assert math.isclose(elapsed, state['g_raceOrderingElapsedTime'], abs_tol=1e-9)
-    controls = [state['g_raceControlCache'] for state, _ in frames]
-    assert set(controls) == {0, 100}
-    schedule = f'{origin}\n' + ''.join(f"{s['g_nativeLastFrameTime']} {throttle // 100}\n"
-                                       for (s, _), throttle in zip(frames, controls, strict=True))
+    controls = ['g_raceControlCache']
+    if split:
+        assert all(state['g_IsSplitScreen'] == 1 for state, _ in frames)
+        controls.append('player_two_throttle')
+    assert all({state[name] for state, _ in frames} == {0, 100} for name in controls)
+    schedule = f'{origin}\n' + ''.join(
+        ' '.join(map(str, (s['g_nativeLastFrameTime'], *(s[name] // 100 for name in controls)))) + '\n'
+        for s, _ in frames)
     (out / 'native-input.txt').write_text(schedule)
     native = out / 'native.ndjson'
     command = [binary, '--opening-clock']
@@ -212,18 +258,20 @@ def replay(folder, out, binary):
         command.append(native_vertices)
     with native.open('w') as output:
         subprocess.run(command, input=schedule, text=True, stdout=output, check=True)
-    report = dict(reference=str(folder / 'frames.ndjson'), track=COURSES[track],
-                  last_race_seconds=frames[-1][0]['g_raceTime'], **compare(frames, native))
+    report = dict(reference=str(folder / 'frames.ndjson'), track=COURSES[track], split=split,
+                  last_race_seconds=frames[-1][0]['g_raceTime'], **compare(frames, native, split))
     if capture_path.is_file():
         report['pixels'] = compare_pixels(frames, capture_path, native_pixels)
         if 'resolution' in drive:
             actual = report['pixels']
             assert f"{actual['width']}x{actual['height']}" == drive['resolution']
     if windows_vertices.is_file():
-        by_time = {row['scalars']['g_nativeLastFrameTime']: row['vertices']
-                   for row in trace if row['site'] == VERTEX_SITE and row['scalars']['g_gameInRace']
-                   and not row['scalars']['g_IsAttractDemoMode']}
-        report['vertices'] = compare_vertices(frames, by_time, windows_vertices, native_vertices)
+        by_time = {}
+        for row in trace:
+            state = row['scalars']
+            if row['site'] == VERTEX_SITE and state['g_gameInRace'] and not state['g_IsAttractDemoMode']:
+                by_time.setdefault(state['g_nativeLastFrameTime'], []).append(row['vertices'])
+        report['vertices'] = compare_vertices(frames, by_time, windows_vertices, native_vertices, split)
     chase_entry = next((row for row in trace if row['site'] == 'Race_UpdateChaseCamera'), None)
     if chase_entry:
         report['chase_fpcw'] = f"0x{chase_entry['fpcw'] & 0xffff:04x}"
@@ -258,29 +306,38 @@ def compare_ai_controls(frames, trace, native):
     return dict(samples=count, exact_samples=exact, first_difference=first)
 
 
-def compare_vertices(frames, metadata, windows_path, native_path):
+def compare_vertices(frames, metadata, windows_path, native_path, split=False):
     differences = []
+    exact_views = [0] * (1 + split)
     with windows_path.open('rb') as windows, native_path.open('rb') as native:
         for i, (state, _) in enumerate(frames):
-            record = metadata[state['g_nativeLastFrameTime']]
-            expected_count = record['count']
-            count, = struct.unpack('<I', native.read(4))
-            assert 0 < count <= 20000 and 0 < expected_count <= 20000
-            windows.seek(record['offset'])
-            expected, actual = windows.read(12 * expected_count), native.read(12 * count)
-            assert len(expected) == 12 * expected_count and len(actual) == 12 * count
-            if expected == actual:
-                continue
-            difference = dict(frame=i, countdown=state['g_RaceTimer_P2'],
-                              windows_count=expected_count, native_count=count)
-            if count == expected_count:
-                rows = zip(struct.iter_unpack('<iii', expected), struct.iter_unpack('<iii', actual), strict=True)
-                changed = [dict(index=index, windows=before, native=after)
-                           for index, (before, after) in enumerate(rows) if before != after]
-                difference.update(different_vertices=len(changed), first_vertex=changed[0])
-            differences.append(difference)
+            views = metadata[state['g_nativeLastFrameTime']]
+            if not split:
+                views = views[-1:]
+            assert len(views) == 1 + split, (i, len(views))
+            for view, record in enumerate(views):
+                expected_count = record['count']
+                count, = struct.unpack('<I', native.read(4))
+                assert 0 < count <= 20000 and 0 < expected_count <= 20000
+                windows.seek(record['offset'])
+                expected, actual = windows.read(12 * expected_count), native.read(12 * count)
+                assert len(expected) == 12 * expected_count and len(actual) == 12 * count
+                if expected == actual:
+                    exact_views[view] += 1
+                    continue
+                difference = dict(frame=i, countdown=state['g_RaceTimer_P2'],
+                                  windows_count=expected_count, native_count=count)
+                if split:
+                    difference['view'] = view
+                if count == expected_count:
+                    rows = zip(struct.iter_unpack('<iii', expected), struct.iter_unpack('<iii', actual), strict=True)
+                    changed = [dict(index=index, windows=before, native=after)
+                               for index, (before, after) in enumerate(rows) if before != after]
+                    difference.update(different_vertices=len(changed), first_vertex=changed[0])
+                differences.append(difference)
         assert not native.read(1)
-    return dict(frames=len(frames), exact_frames=len(frames) - len(differences), differences=differences)
+    exact_frames = len(frames) - len({row['frame'] for row in differences})
+    return dict(frames=len(frames), exact_frames=exact_frames, exact_views=exact_views, differences=differences)
 
 
 def compare_pixels(frames, windows_pixels, native_pixels):
@@ -319,7 +376,7 @@ def compare_pixels(frames, windows_pixels, native_pixels):
                 first_difference_after_wave=first_after_wave)
 
 
-def compare(frames, native):
+def compare(frames, native, split=False):
     first_step, first_position = None, None
     camera_count = 0
     first_camera = None
@@ -341,8 +398,11 @@ def compare(frames, native):
             assert steps % 2 == state['g_physicsStepToggle']
             if steps != clock['physics_steps'] and first_step is None:
                 first_step = dict(frame=i, time=clock['seconds'], windows=steps, native=clock['physics_steps'])
-            # Both fixtures use the player-one chase view throughout launch.
-            chase = original['racers'][0].get('chase')
+            assert len(port['race_setup']['viewports']) == 1 + split
+            if split:
+                assert all(player['controller'] == 0 for player in port['race_setup']['players'][:2])
+            # The native frame snapshot retains the last rendered viewport.
+            chase = original['racers'][int(split)].get('chase')
             if chase is not None:
                 camera_count += 1
                 camera = port['camera']
@@ -391,6 +451,7 @@ if __name__ == '__main__':
     parser.add_argument('--resolution', choices=RESOLUTIONS, help='Set the race resolution in a fresh Windows profile')
     parser.add_argument('--screen-size', type=int, choices=range(4), help='Set the race viewport size in a fresh Windows profile')
     parser.add_argument('--track', choices=COURSES, help='Start a Single Race on the chosen course using a seeded profile')
+    parser.add_argument('--split', action='store_true', help='Capture a local split-screen race with both drivers accelerating')
     parser.add_argument('--drive-ms', type=int, help='Hold accelerate for this many milliseconds after green')
     parser.add_argument('--vertices', action='store_true', help='Also capture projected scene vertices')
     parser.add_argument('--ai-controls', action='store_true', help='Capture the controls chosen by each Windows AI decision')
@@ -408,6 +469,8 @@ if __name__ == '__main__':
         parser.error('--vertices requires --capture --pixels')
     if args.ai_controls and not args.capture:
         parser.error('--ai-controls requires --capture')
+    if args.split and not args.capture:
+        parser.error('--split requires --capture')
     if any(value is not None for value in (args.resolution, args.screen_size, args.track, args.drive_ms)) and not args.capture:
         parser.error('--resolution, --screen-size, --track and --drive-ms apply to a fresh --capture')
     if args.drive_ms is not None and args.drive_ms <= 0:
@@ -419,7 +482,7 @@ if __name__ == '__main__':
     if args.capture:
         capture(folder, pixels=args.pixels, vertices=args.vertices, ai_controls=args.ai_controls,
                 resolution=args.resolution, screen_size=args.screen_size, track=args.track,
-                drive_ms=args.drive_ms if args.drive_ms is not None else START_DRIVE_MS)
+                drive_ms=args.drive_ms if args.drive_ms is not None else START_DRIVE_MS, split=args.split)
     out = args.out.resolve() if args.out else folder
     out.mkdir(parents=True, exist_ok=True)
     report = replay(folder, out, args.binary.resolve())

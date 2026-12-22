@@ -750,9 +750,16 @@ int main(int argc, char** argv) {
             output = 4;
         }
         check(argc <= output + 2);
-        const unsigned menu_ticks = ctx.menu.saved_settings().menu_setting_choice[3] == 1 ? 10 : 8;
+        const auto choices = ctx.menu.saved_settings().menu_setting_choice;
+        const bool split = choices[0] == 1 && choices[2] == 0;
+        const unsigned menu_ticks = 8 + (choices[3] == 1 ? 2 : 0) + (split ? 6 : 0);
+        u8 menu_key = 28;
         for (unsigned tick = 0; tick < 120 && ctx.game.race_load_stage != 3; ++tick) {
-            if (tick < menu_ticks) keys.push_key({28, tick % 2 == 0});
+            if (tick < menu_ticks) {
+                const bool down = tick % 2 == 0;
+                if (down) menu_key = split && ctx.menu.active_page == 23 && ctx.menu.selected_item == 0 ? 208 : 28;
+                keys.push_key({menu_key, down});
+            }
             clock.set_ms(tick * 16);
             check(game.tick());
         }
@@ -762,6 +769,7 @@ int main(int argc, char** argv) {
         check(origin >= clock.monotonic_ms());
         clock.set_ms(origin);
         check(game.tick() && ctx.world.timing.active && !ctx.world.timing.updates);
+        check(bool(ctx.world.settings.game_splitscreen) == split);
         std::ofstream pixels, vertices;
         if (argc > output) {
             pixels.open(argv[output], std::ios::binary);
@@ -770,23 +778,7 @@ int main(int argc, char** argv) {
         if (argc == output + 2) {
             vertices.open(argv[output + 1], std::ios::binary);
             check(bool(vertices));
-        }
-        u32 time;
-        bool accelerate, held = false;
-        while (std::cin >> time >> accelerate) {
-            check(time > clock.monotonic_ms());
-            if (accelerate != held) keys.push_key({200, accelerate});
-            held = accelerate;
-            clock.set_ms(time);
-            const auto before = ctx.world.timing.updates;
-            check(game.tick() && ctx.world.timing.updates == before + 1);
-            std::cout << ctx.to_trace_json(before, "Race_RenderViewportFrame", time) << '\n';
-            if (pixels.is_open()) {
-                const auto& surface = ctx.primary_surface;
-                pixels.write(reinterpret_cast<const char*>(surface.pixels.data()), surface.pixels.size());
-                check(bool(pixels));
-            }
-            if (vertices.is_open()) {
+            game.on_viewport = [&](std::size_t) {
                 std::vector<u8> data(4 + 12 * ctx.lisa.vertices.size());
                 BinaryWriter writer(data);
                 check(writer.write_u32_le(u32(ctx.lisa.vertices.size())));
@@ -797,6 +789,28 @@ int main(int argc, char** argv) {
                 }
                 vertices.write(reinterpret_cast<const char*>(data.data()), data.size());
                 check(bool(vertices));
+            };
+        }
+        u32 time;
+        bool accelerate, held = false;
+        bool second, second_held = false;
+        while (std::cin >> time >> accelerate) {
+            check(time > clock.monotonic_ms());
+            if (accelerate != held) keys.push_key({200, accelerate});
+            held = accelerate;
+            if (split) {
+                check(bool(std::cin >> second));
+                if (second != second_held) keys.push_key({33, second});
+                second_held = second;
+            }
+            clock.set_ms(time);
+            const auto before = ctx.world.timing.updates;
+            check(game.tick() && ctx.world.timing.updates == before + 1);
+            std::cout << ctx.to_trace_json(before, "Race_RenderViewportFrame", time) << '\n';
+            if (pixels.is_open()) {
+                const auto& surface = ctx.primary_surface;
+                pixels.write(reinterpret_cast<const char*>(surface.pixels.data()), surface.pixels.size());
+                check(bool(pixels));
             }
         }
         game.shutdown();

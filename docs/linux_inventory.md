@@ -1662,6 +1662,30 @@ frames. The source of the camera drift remains open.
 [Brazil extended replay](../build/live-session/drive-BRAZIL-8500-replay/comparison.json)
 [Japan extended replay](../build/live-session/drive-JAPAN-8500/comparison.json)
 
+### Local split-screen openings
+
+Both builds select local Multiplayer and start Single Race through
+the menus. The Windows replay records the throttle of both keyboard
+drivers and the projected vertices of both views in draw order.
+The physics half-step counts, racer positions and sampled AI decisions
+agree in all three captures.
+
+| Course and display | Exact indexed frames | Exact right and left view arrays |
+| --- | ---: | ---: |
+| Canada, 320×200, full | 262 / 262 | 262 / 262, 262 / 262 |
+| Canada, 640×480, size 2 | 261 / 261 | 261 / 261, 261 / 261 |
+| Caribbean, 800×600, full | 257 / 258 | 258 / 258, 257 / 258 |
+
+At countdown 73.404, two projected vertices of one Caribbean rear
+wheel differ in the left view. This affects two indexed pixels.
+Substituting the Windows chase pose leaves those pixels different.
+Both views match after the opening wave.
+[Canada 320×200 split replay](../build/live-session/split-CANADA-320-verified/comparison.json)
+[Canada 640×480 split replay](../build/live-session/split-CANADA-640-verified/comparison.json)
+[Caribbean 800×600 split replay](../build/live-session/split-CARIB-full-800/comparison.json)
+[Caribbean wheel identification](../build/live-session/split-CARIB-full-800/first-vertex.log)
+[Caribbean camera substitution](../build/live-session/split-CARIB-full-800/camera-substitution.log)
+
 ## Surface, sprite and resource paths
 
 Menu and loading frames pass through the first type-1 buffer before

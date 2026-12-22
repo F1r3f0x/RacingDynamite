@@ -1,6 +1,6 @@
 """Exercise the qualified Windows game in a private Wine desktop with authentic disc data."""
 import argparse
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 import select
 import json
 import os
@@ -174,7 +174,7 @@ def read_race_sample(path):
     return json.loads(lines[-2]) if len(lines) >= 2 and lines[-2].startswith(b'{') else None
 
 
-def start_acceleration(screen, sample, record=None, *, poll_interval=.03, drive_ms=START_DRIVE_MS):
+def start_acceleration(screen, sample, record=None, *, poll_interval=.03, drive_ms=START_DRIVE_MS, keys=('Up',)):
     """Hold Up during the countdown through a measured interval after green."""
     deadline = time.monotonic() + 12
     while time.monotonic() < deadline:
@@ -190,7 +190,9 @@ def start_acceleration(screen, sample, record=None, *, poll_interval=.03, drive_
     deadline += max(0, drive_ms - START_DRIVE_MS) / 1000
     green = None
     previous = grid['time']
-    with held_key(screen, 'Up'):
+    with ExitStack() as held:
+        for key in keys:
+            held.enter_context(held_key(screen, key))
         while time.monotonic() < deadline:
             row = sample()
             if row and row['time'] != previous:

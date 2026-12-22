@@ -89,6 +89,12 @@ capture seeds the menu cursors and the minimum unlocked tier required
 for that course. Both builds still load the race through their normal
 menu selection. The report checks the actual track and roster used.
 
+Combine `--split` with `--capture` to take the local Multiplayer route.
+The recorder confirms the menu choice and holds Up for the first
+driver and F for the second. The saved clock includes both throttle
+inputs. With `--vertices`, the comparison keeps both arrays for each
+frame in draw order, right viewport then left.
+
 Add `--vertices` alongside `--capture --pixels` to compare projected
 scene coordinates on the same updates. The Windows tracer reads the
 coordinates at `0x44673d` before the renderer reuses that memory for draw
