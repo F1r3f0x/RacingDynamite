@@ -193,7 +193,7 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
             lines.append(f'build {obj_name(src)}: cxx {PORT_ROOT}/{src}')
             lines.append(f'  cxxflags = $cxxflags -I{PORT_ROOT}/backends/sdl3 {cflags}')
         tests = obj_name('tests/test_sdl.cpp')
-        lines.append(f'build rd_sdl_tests: link {tests} {obj_name(sdl[0])} librd_core.a')
+        lines.append(f'build rd_sdl_tests: link {tests} {obj_name(sdl[0])} librd_backend_headless.a librd_core.a')
         lines.append(f'  ldflags = $ldflags {libs}')
         objects = ' '.join(map(obj_name, sdl))
         lines.append(f'build racing_dynamite: link {objects} librd_backend_headless.a librd_core.a')

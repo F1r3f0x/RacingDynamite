@@ -1,6 +1,9 @@
+#include "../backends/headless/headless_backend.hpp"
 #include "sdl_backend.hpp"
 #include "../apps/racing_dynamite/profile.hpp"
 #include <rd/core/engine.hpp>
+#include <iomanip>
+#include <iostream>
 #include <source_location>
 #include <stdexcept>
 
@@ -45,6 +48,98 @@ void trial(const char* path, double seconds, bool finished) {
     check(engine.tick());
     check(ctx.world.racers.empty());
     profile.store(engine);
+}
+
+// Run the menu, the normal race loop, and the results fade with SDL input
+// and presentation. Use the same fixed clock and computer driver as rd_headless.
+void live_trial(const char* path, const char* assets, const char* recording, bool reload) {
+    rd::sdl::Backend backend;
+    check(backend.open());
+    rd::headless::FixedStepClock clock(16);
+    rd::headless::PosixCaseInsensitiveVfs files(assets);
+    rd::sdl::Profile profile(path);
+    rd::EngineContext ctx;
+    ctx.services.clock = &clock;
+    ctx.services.input = &backend;
+    ctx.services.video = &backend;
+    ctx.services.vfs = &files;
+    rd::Engine engine(ctx);
+    check(engine.init());
+    profile.load(engine);
+    ctx.intro.requested = false;
+    engine.on_menu_settings_applied = [&] { profile.store(engine); };
+
+    bool saved = false;
+    engine.on_best_trial = [&](const auto& best) {
+        check(!reload && !saved);
+        const auto& w = ctx.world;
+        const auto& r = w.racers.front();
+        check(r.completed_laps == 3 && r.has_quit_or_finished && w.results.page != 0);
+        const auto records = std::as_bytes(std::span(w.replay.captured));
+        std::ofstream file(recording, std::ios::binary);
+        file.write(reinterpret_cast<const char*>(records.data()), records.size());
+        file.close();
+        check(bool(file));
+        std::cout << best.car << ' ' << best.track << ' ' << std::setprecision(17) << r.race_time_snapshot
+                  << ' ' << w.replay.captured.size() << '\n';
+        profile.save_trial(best);
+        saved = true;
+    };
+
+    auto step = [&] {
+        check(backend.begin_frame() && engine.tick());
+        if (ctx.game.race_load_stage == 2) ctx.world.players.at(0).controller_kind = 1;
+        clock.advance();
+    };
+    auto tap = [&](SDL_Scancode scan) {
+        for (bool down : {true, false}) {
+            SDL_Event key{};
+            key.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+            key.key.scancode = scan;
+            key.key.down = down;
+            check(SDL_PushEvent(&key));
+            step();
+        }
+    };
+    tap(SDL_SCANCODE_RETURN);
+    tap(SDL_SCANCODE_RETURN);
+    // The settings file retains the selection for the mode page.
+    if (!reload) {
+        tap(SDL_SCANCODE_DOWN);
+        tap(SDL_SCANCODE_DOWN);
+    }
+    tap(SDL_SCANCODE_RETURN);
+    if (!reload) {
+        tap(SDL_SCANCODE_RIGHT);
+        for (int i = 0; i < 16; ++i) step();
+    }
+    tap(SDL_SCANCODE_RETURN);
+    tap(SDL_SCANCODE_RETURN);
+    auto& w = ctx.world;
+    for (int i = 0; i < 15000; ++i) {
+        step();
+        if (ctx.game.in_race) {
+            check(w.settings.game_mode == 2 && w.track.index == 0);
+            if (reload && w.replay.captured.size() >= 128) break;
+            if (w.results.page) break;
+        }
+    }
+    check(ctx.game.in_race && !saved);
+    if (reload) {
+        const auto& best = engine.best_trials()[0];
+        const auto* pose = w.replay.opponent_pose();
+        check(best.records.size() == rd::formats::kGstRecordCount && w.replay.captured.size() >= 128 && pose);
+        check(rd::formats::save_gst_ghost(best) == rd::formats::save_gst_ghost(w.replay.opponent));
+        check(pose == &w.replay.opponent.records[w.replay.captured.size()]);
+        std::cout << "Reloaded saved trial as the moving ghost opponent.\n";
+    } else {
+        check(w.results.page == 1 && w.racers.front().completed_laps == 3);
+        tap(SDL_SCANCODE_ESCAPE);
+        for (int i = 0; i < 200 && ctx.game.in_race; ++i) step();
+        check(saved && !ctx.game.in_race);
+    }
+    profile.store(engine);
+    engine.shutdown();
 }
 
 void test() {
@@ -289,6 +384,8 @@ int main(int argc, char** argv) {
     check(SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD));
     if (argc == 5 && std::string_view(argv[1]) == "--trial-profile")
         trial(argv[2], std::stod(argv[3]), std::stoi(argv[4]) != 0);
+    else if (argc == 6 && std::string_view(argv[1]) == "--live-trial")
+        live_trial(argv[2], argv[3], argv[4], std::string_view(argv[5]) == "reload");
     else
         test();
     SDL_Quit();

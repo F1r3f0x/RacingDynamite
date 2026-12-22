@@ -7,6 +7,7 @@ import tempfile
 
 from replay_driving import ROOT, BINARY, ENTER, DOWN
 from replay_save_trial import CaptureBuffer, Save, ENTRY, IMAGE, SIZE
+from ghost_save.run import PLAYER
 
 
 def check(folder):
@@ -88,7 +89,42 @@ def completion(folder):
     print('Native trial exit, restart, tie, slower time and replacement matched Windows writes')
 
 
+def live_trial(folder):
+    binary = ROOT / 'port/build-san/rd_sdl_tests'
+    env = dict(os.environ, SDL_VIDEO_DRIVER='dummy', SDL_AUDIO_DRIVER='dummy')
+    profile = folder / 'profile'
+    capture = folder / 'poses.bin'
+    target = profile / 'GHOSTS/MOOSEJAW.GST'
+    args = [binary, '--live-trial', profile, ROOT / 'build/port-assets/data', capture]
+    output = subprocess.check_output([*args, 'drive'], env=env, text=True)
+    car, track, seconds, count = output.split()
+    car, track, seconds, count = int(car), int(track), float(seconds), int(count)
+    assert track == 0 and 0 < count < 21600 and seconds > 0
+    actual = target.read_bytes()
+    _, _, _, name = struct.unpack_from('<3h4s', actual)
+    assert name == b'BAN\0'
+    oracle = Save()
+    vm = CaptureBuffer(oracle.engine(None), capture.read_bytes())
+    vm.count = count
+    original_write = vm.write
+
+    def player_write(address, data):
+        # The shared Windows save fixture supplies car 9. Use the live car.
+        original_write(address, struct.pack('<i', car) if address == PLAYER else data)
+
+    vm.write = player_write
+    oracle.observe(vm, ENTRY, best=3000000, time=seconds, track=track, index=count,
+                   name=name.rstrip(b'\0'), cw=0x27f)
+    assert any(call[0] == '_File_Write' for call in oracle.calls)
+    assert actual == bytes(vm.uc.mem_read(IMAGE, SIZE))
+    print(f'Matched {len(actual)} Windows ghost-save bytes from {count} poses in a complete SDL trial.')
+    os.utime(target, (100, 100))
+    subprocess.run([*args, 'reload'], env=env, check=True)
+    assert target.stat().st_mtime == 100 and target.read_bytes() == actual
+
+
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory(dir=os.environ['RACING_BUILD_SCRATCH']) as folder:
         check(Path(folder))
         completion(Path(folder) / "trial")
+        live_trial(Path(folder) / "live")

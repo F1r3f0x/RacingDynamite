@@ -2159,7 +2159,12 @@ to exercise both choices on each prompt through SDL under private Xwayland.
 The test compares restored settings with Windows and checks seven seeded
 ghost files, an unrelated file, repeated clearing and restart. Linux uses the
 original callback order with unlinkat in the selected ghost directory.
-Earning a new ghost through live driving still needs a Windows comparison.
+The profile replay also drives a three-lap Canada trial using an SDL test
+window, a fixed clock and the existing computer driver. It exits through
+results, compares all 302,412 GST bytes with the Windows save routine given
+the same 12,221 poses, and starts a fresh SDL session that loads the new
+opponent through the menu. This verifies the save and restart path.
+The driving inputs and trajectory still need an independent Windows run.
 
 #### F12 race screenshots
 
