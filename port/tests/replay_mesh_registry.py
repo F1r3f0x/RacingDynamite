@@ -8,6 +8,7 @@ import tempfile
 from unicorn import UC_HOOK_CODE
 from replay_lisa import (ROOT, UC_X86_REG_EAX, UC_X86_REG_ESP, load_target,
                          machine, pefile, run, words)
+from replay_resource_projection import CURSOR, UC_X86_REG_FPCW
 from replay_primitives import BINARY, HEAP, INPUT, OUT
 from replay_resources import OPEN, LENGTH, READ, CLOSE, SPRITE, IMAGE, PREFIX
 from replay_named import TABLE as NAMED
@@ -64,6 +65,11 @@ def main(root):
     for pc in (0x469400, 0x4693b0, OPEN, LENGTH, READ, CLOSE, SPRITE, IMAGE, 0x4614b0):
         cpu.mem_write(pc, b'\xc3')
         cpu.hook_add(UC_HOOK_CODE, service, begin=pc, end=pc)
+    cpu.reg_write(UC_X86_REG_FPCW, 0x027f)
+    run(cpu, 0x460740)
+    # Stop at triangle submission. Windows still copies and frees both primitives.
+    cpu.mem_write(0x45f030, b'\xc3')
+    camera = struct.pack('<3d5I', 12.25, -13, 170.75, 0x34812345, 0x78123abc, 0xe9012345, 1, 0)
     run(cpu, 0x45f640)
     run(cpu, 0x460b50)
     run(cpu, 0x45fa50)
@@ -93,6 +99,13 @@ def main(root):
             instance = read(ids+4*i)
             run(cpu, 0x45f690, COPY, instance)
             expected.extend(words(instance) + cpu.mem_read(COPY, 44))
+            if instance % 37 == 0:
+                points = COPY + 256
+                cpu.mem_write(CURSOR, words(points))
+                args = bytes(52) + cpu.mem_read(COPY, 44) + camera
+                run(cpu, 0x45e880, *struct.unpack('<35I', args), 0)
+                assert read(CURSOR) == points+36
+                expected.extend(cpu.mem_read(points, 36))
     for offset, count in ((4, 53), (12, n), (16, 53)):
         ids = read(OUT+offset)
         assert read(ids + 4*count) == 0

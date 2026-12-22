@@ -1,6 +1,6 @@
 #include <rd/core/math/scalar_math.hpp>
 
-#include <cmath>
+#include <rd/core/gfx/resource_projection.h>
 #include <rd/core/math/sign.h>
 
 namespace rd {
@@ -15,22 +15,10 @@ f64 wrap_range(f64 val, f64 range) noexcept {
     return range <= 0.0 ? val : Math_WrapRange(val, range);
 }
 
-void SineTable::init() noexcept {
-    for (std::size_t i = 0; i < kEntries; ++i) {
-        f64 phase = static_cast<f64>(i) * kSineStep;
-        phase *= kSineFullCircle;
-        table[i] = static_cast<i32>(std::sin(phase) * kSineAmplitude);
-    }
-}
+void SineTable::init() noexcept { rd_sine_init(table.data()); }
 
-i32 SineTable::sine_fixed(u32 phase) const noexcept {
-    const u32 byte_offset = (phase & 0xFFF3FFFFu) >> 18;
-    const std::size_t idx = (byte_offset / 4u) & (kEntries - 1u);
-    return table[idx];
-}
+i32 SineTable::sine_fixed(u32 phase) const noexcept { return rd_sine_fixed(table.data(), phase); }
 
-i32 SineTable::cosine_fixed(u32 phase) const noexcept {
-    return sine_fixed(phase + 0x40000000u);
-}
+i32 SineTable::cosine_fixed(u32 phase) const noexcept { return rd_cosine_fixed(table.data(), phase); }
 
 } // namespace rd

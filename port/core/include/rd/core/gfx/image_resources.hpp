@@ -24,6 +24,7 @@ class ImageResources {
     bool place_meshes(std::span<const u32> meshes, const double position[3], const u32 rotation[3]);
     bool transform_instances(std::span<const u32> ids, const double position[3], const u32 rotation[3]);
     std::span<const u32> instance_ids() const;
+    bool project_instance(i32 id, const RdInstance& camera, std::vector<u32>& points) const;
     RdInstance instance(i32 id) const;
     i32 find(std::string_view name) const;
     std::span<const u32> named_ids() const;

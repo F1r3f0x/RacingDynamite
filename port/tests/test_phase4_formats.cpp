@@ -1,3 +1,4 @@
+#include <rd/core/gfx/resource_projection.h>
 #include "headless_backend.hpp"
 
 #include <array>
@@ -649,6 +650,13 @@ static int dump_registered_meshes(const char* root) {
             if (int(instance.primitive_id) != mesh.primitive_id) return 1;
             dump_bytes(&mesh.instance_id, 4);
             dump_bytes(&instance, 44);
+            if (mesh.instance_id % 37 == 0) {
+                RdInstance camera{{12.25, -13, 170.75}, {0x34812345, 0x78123abc, 0xe9012345}, 1, 0};
+                std::vector<rd::u32> points;
+                if (!resources.project_instance(mesh.instance_id, camera, points) ||
+                    points.size() != mesh.vertices.size()*3) return 1;
+                dump_bytes(points.data(), points.size()*4);
+            }
         }
     }
     for (const auto ids : {resources.named_ids(), resources.mesh_ids(), resources.image_ids()}) {
@@ -852,7 +860,40 @@ static int dump_instances() {
     return 0;
 }
 
+static int dump_projection() {
+    rd::SineTable sine;
+    sine.init();
+    dump_bytes(sine.table.data(), sizeof(sine.table));
+    rd::u32 a[6];
+    while (std::cin.read(reinterpret_cast<char*>(a), sizeof(a))) {
+        const rd::i32 samples[]{sine.sine_fixed(a[0]), sine.cosine_fixed(a[0])};
+        dump_bytes(samples, sizeof(samples));
+        RdRotation r{};
+        rd_rotation(sine.table.data(), &r, a[0], a[1], a[2]);
+        dump_bytes(&r, sizeof(r));
+        rd_combined_rotation(sine.table.data(), &r, a[0], a[1], a[2], a[3], a[4], a[5]);
+        dump_bytes(&r, sizeof(r));
+        RdProjectionVector point{}, offset{}, result{};
+        float xyz[12];
+        RdPrimitiveTwo lens{};
+        if (!std::cin.read(reinterpret_cast<char*>(&point), 24) ||
+            !std::cin.read(reinterpret_cast<char*>(&offset), 24) ||
+            !std::cin.read(reinterpret_cast<char*>(xyz), sizeof(xyz)) ||
+            !std::cin.read(reinterpret_cast<char*>(&lens)+40, 16)) return 1;
+        rd_project_point(&point, &r, &result, &offset);
+        dump_bytes(&result, sizeof(result));
+        RdMeshParameters mesh{};
+        mesh.count0 = mesh.vertex_capacity = 4;
+        mesh.storage4 = xyz;
+        rd::u32 points[12]{};
+        rd_project_vertices(&mesh, &lens, &r, points, 0, 0, 0);
+        dump_bytes(points, sizeof(points));
+    }
+    return 0;
+}
+
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--projection") return dump_projection();
     if (argc == 2 && std::string_view(argv[1]) == "--instances") return dump_instances();
     if (argc == 2 && std::string_view(argv[1]) == "--parameter-copies") return dump_parameter_copies();
     if (argc == 3 && std::string_view(argv[1]) == "--registered-meshes") return dump_registered_meshes(argv[2]);

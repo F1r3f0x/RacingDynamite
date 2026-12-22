@@ -8,9 +8,6 @@ namespace rd {
 
 // Exact constants from decomp/src/scalar_math.c and decomp/src/graphics_resources.c.
 inline constexpr f64 kRadiansPeriod = 6.2831853071796;
-inline constexpr f64 kSineStep = 0.000244140625;
-inline constexpr f64 kSineFullCircle = 6.283192;
-inline constexpr f64 kSineAmplitude = 2147418112.0;
 
 f64 normalize_angle_radians(f64 angle) noexcept;
 f64 normalize_angle_degrees(f64 angle) noexcept;

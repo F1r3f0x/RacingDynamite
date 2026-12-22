@@ -268,9 +268,9 @@ REVIEWS = {
     'Font_GetTextWidth': ('verified', 'port/font_scan.py', 'text test_phase5_gfx.cpp pause_pixels'),
     'Font_DrawText': ('verified', 'port/font_scan.py', 'text test_phase5_gfx.cpp pause_pixels'),
     'Game_InitFonts': ('partial', 'menu/draw.cpp', 'test_phase5_gfx.cpp pause_pixels'),
-    'Gfx_InitSineTable': ('partial', 'math/scalar_math.cpp', 'test_phase4_formats.cpp'),
-    'Gfx_SineFixedAngle': ('partial', 'math/scalar_math.cpp', 'test_phase4_formats.cpp'),
-    'Gfx_CosineFixedAngle': ('partial', 'math/scalar_math.cpp', 'test_phase4_formats.cpp'),
+    'Gfx_InitSineTable': ('verified', 'port/resource_projection.py', 'resource_projection'),
+    'Gfx_SineFixedAngle': ('verified', 'port/resource_projection.py', 'resource_projection'),
+    'Gfx_CosineFixedAngle': ('verified', 'port/resource_projection.py', 'resource_projection'),
     'Gfx_SpriteCloseNative': ('missing', 'gfx/renderer_2d.cpp', ''),
     'Gfx_SpriteOptionNative': ('missing', 'gfx/renderer_2d.cpp', ''),
     'Gfx_SpriteDrawListNative': ('missing', 'gfx/renderer_2d.cpp', ''),
@@ -381,11 +381,11 @@ REVIEWS = {
     'Gfx_LoadFileBuffer': ('partial', 'gfx/image_resources.cpp', 'resources pages test_phase4_formats.cpp'),
     'Gfx_BakeResourceLightmaps': ('missing', 'math/lightmap.cpp', ''),
     'Gfx_DrawResourceScene': ('missing', 'gfx/renderer_2d.cpp', ''),
-    'Gfx_DrawResourceInstance': ('missing', 'gfx/renderer_2d.cpp', ''),
-    'Gfx_BuildResourceRotation': ('missing', 'gfx/renderer_2d.cpp', ''),
-    'Gfx_BuildCombinedResourceRotation': ('missing', 'gfx/renderer_2d.cpp', ''),
-    'Gfx_ProjectResourceVertices': ('missing', 'gfx/renderer_2d.cpp', ''),
-    'Gfx_ProjectResourcePoint': ('missing', 'gfx/renderer_2d.cpp', ''),
+    'Gfx_DrawResourceInstance': ('partial', 'port/resource_projection.py', 'mesh_registry'),
+    'Gfx_BuildResourceRotation': ('verified', 'port/resource_projection.py', 'resource_projection'),
+    'Gfx_BuildCombinedResourceRotation': ('verified', 'port/resource_projection.py', 'resource_projection'),
+    'Gfx_ProjectResourceVertices': ('verified', 'port/resource_projection.py', 'resource_projection'),
+    'Gfx_ProjectResourcePoint': ('verified', 'port/resource_projection.py', 'resource_projection'),
     'Gfx_ResourceDrawNoop': ('missing', 'gfx/renderer_2d.cpp', ''),
     'Gfx_QueueProjectedResourceTriangles': ('missing', 'gfx/renderer_2d.cpp', ''),
     'Gfx_ResetResourceDrawQueue': ('missing', 'gfx/renderer_2d.cpp', ''),
@@ -836,6 +836,7 @@ def inventory():
     from port.remote_motion import FUNCTIONS as remote_motion
     from port.network_roster import FUNCTIONS as roster
     from port.menu_reset import FUNCTIONS as reset
+    from port.resource_projection import FUNCTIONS as projection
     from port.resource_c import FUNCTIONS as resources
     from port.cd_transport import FUNCTIONS as cd_transport
     from port.lightmap_c import FUNCTIONS as lightmap
@@ -862,7 +863,7 @@ def inventory():
                                'Race_UpdateVehicleVisualEffects', 'Race_UpdateVehicleObjects', 'Race_UpdateResultsUi', 'Race_DrawSpeedometer',
                                'Race_UpdateVehiclePhysics', 'Race_ResolveVehicleContacts',
                                'Race_RenderViewportFrame', 'Race_UpdateLeader', 'Race_ConfigureScreenResolution', 'Race_UpdateChaseCamera', 'Race_ResetState'},
-                              session, ready, packets, roster, remote_motion, matrices, raster_packets, texture_groups, reset, script, widgets, fonts, records, resources, cd_transport, lightmap, keyboard, banks, clocks, transitions,
+                              session, ready, packets, roster, remote_motion, matrices, raster_packets, texture_groups, reset, script, widgets, fonts, records, resources, projection, cd_transport, lightmap, keyboard, banks, clocks, transitions,
                               menu_panels, shade_c, cdp, ghost_capture, obstacle_math, particle_c, spline_c, weather_c, pause_c, transmission, turbo, voices, sound_requests)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)

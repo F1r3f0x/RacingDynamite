@@ -956,6 +956,19 @@ the allocated table. Linux installs the expanded storage and tests a write
 and read at the first new slot. The display of placed instances through
 the separate resource draw queue remains open.
 
+The [projection replay](../port/tests/replay_resource_projection.py) compares
+all 4,096 sine entries and 518 sets of fixed-angle lookups, single and
+combined rotation matrices, double-precision point results and four projected
+vertices per set. The Windows run selects 53-bit x87 precision. The Linux
+[projection generator](../port/resource_projection.py) preserves the original
+float stores and the low word of CRT integer conversion at zero and shallow
+depth. The mesh registry replay also checks projected triples for every 37th
+instance at all three poses with a translated and rotated default camera.
+Linux reads registered geometry directly and writes into a caller-owned
+vector. DrawResourceInstance remains partial because the comparison stops
+at triangle submission. This path does not establish live race or menu
+rendering parity.
+
 The [parameter replay](../port/tests/replay_parameter_copies.py) compares
 66 Windows chain walks and 180 copies through registration and retrieval.
 It checks individual lengths 1 through 64, untouched odd slots, termination,

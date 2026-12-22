@@ -1,3 +1,5 @@
+#include <rd/core/gfx/resource_projection.h>
+#include <rd/core/math/scalar_math.hpp>
 #include <cstdlib>
 #include <new>
 #include <rd/core/gfx/image_resources.hpp>
@@ -58,6 +60,33 @@ bool ImageResources::transform_instances(std::span<const u32> ids, const double 
 
 std::span<const u32> ImageResources::instance_ids() const {
     return {static_cast<const u32*>(lists_[2]), size_t(counts_[2])};
+}
+
+bool ImageResources::project_instance(i32 id, const RdInstance& camera, std::vector<u32>& points) const {
+    points.clear();
+    const auto object = instance(id);
+    if (object.primitive_id < 8 || object.primitive_id >= static_cast<u32>(meshes_.capacity) ||
+        camera.primitive_id != 1) return false;
+    const auto* surface = reinterpret_cast<const RdPrimitive*>(meshes_.records[object.primitive_id]);
+    if (!surface || surface->kind != 1 || !surface->parameters) return false;
+    const auto* mesh = static_cast<const RdMeshParameters*>(surface->parameters);
+    if (!mesh->storage4 || mesh->count0 > mesh->vertex_capacity) return false;
+    static const auto sine = [] { SineTable s; s.init(); return s; }();
+    points.resize(3u * mesh->count0);
+    RdPrimitive lens{};
+    if (!rd_primitive_default(&lens, static_cast<i32>(camera.primitive_id))) {
+        points.clear();
+        return false;
+    }
+    const bool valid = lens.kind == 2 && lens.parameters;
+    if (valid) {
+        rd_project_instance(sine.table.data(), &object, &camera, mesh,
+                            static_cast<const RdPrimitiveTwo*>(lens.parameters), points.data());
+    } else {
+        points.clear();
+    }
+    rd_primitive_free_owned(&lens);
+    return valid;
 }
 
 RdInstance ImageResources::instance(i32 id) const {
