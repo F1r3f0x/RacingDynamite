@@ -194,18 +194,9 @@ bool Engine::draw_results() {
         alignment = 0;
         return ok;
     };
-    constexpr const char* title[] = {"TRACK RESULTS", "STRECKENERGEBNISSE", "RISULTATI",
-                                     "RESULTADO",     "BANRESULTAT",        "RESULTATS DU CIRCUIT"};
-    constexpr const char* again[] = {
-        "PLAY TRACK AGAIN? (Y/N)",   "NOCHMAL FAHREN? (J/N)",   "VUOI RIGIOCARE SULLA STESSA PISTA? (S/N)",
-        "iCOMPETIR OTRA VEZ? (S/N)", "SPELA BANAN IGEN? (J/N)", "RECOMMENCER LE CIRCUIT? (O/N)"};
-    auto lang = std::min(5u, w.settings.language_id);
-    static constexpr std::string_view prompt[6] = {
-        "PRESS RETURN TO CONTINUE",       "ENTER DRhCKEN",
-        "PREMI INVIO PER CONTINUARE",     "PULSA INTRO PARA CONTINUAR",
-        "TRYCK RETURN FcR ATT FORTSbTTA", "APPUYEZ SUR ENTREE POUR CONTINUER"};
-    static constexpr std::string_view totals[] = {"TOTAL SCORE",      "PUNKTE GESAMT", "PUNTEGGIO TOTALE",
-                                                  "PUNTUACIeN TOTAL", "TOTAL PObNG",   "SCORE TOTAL"};
+    const auto lang = std::min(5u, w.settings.language_id);
+    const auto labels = rd_board_text(lang, result.page, w.settings.game_mode, w.settings.multiplayer_mode,
+                                      result.page == 5 && w.qualified(), w.last_track());
     if (result.page == 8) {
         // The original builds both rows on a transparent indexed layer and
         // shades the race image once, after drawing the text and sprites.
@@ -226,7 +217,7 @@ bool Engine::draw_results() {
                    ctx_.fonts.draw_text(ctx_.sprites, renderer, text, font, x + 13 + width / 2 - size / 2,
                                         y + 12) == 1;
         };
-        if (!label(totals[lang], -1, 1, 0)) return false;
+        if (!label(labels.title, -1, 1, 0)) return false;
         constexpr const char* units[] = {" PTS", " PUNKT.", " PTS", " PTS", " PObNG", " POINTS"};
         const int top = w.championship_place(1) < w.championship_place(0) ? 1 : 0;
         for (int row : {0, 1}) {
@@ -252,7 +243,7 @@ bool Engine::draw_results() {
                        w.raster.panel_lookup.data(), 320, pitch);
         if (!restore()) return false;
         renderer.set_render_lookup(w.raster.panel_lookup.data());
-        return draw(-1, screen_height - (high ? 16 : 10), high ? 8 : 7, prompt[lang]);
+        return draw(-1, screen_height - (high ? 16 : 10), high ? 8 : 7, labels.prompt);
     }
     if (result.page == 7 && result.award_tier >= 0) {
         static constexpr std::string_view leagues[6][4] = {
@@ -304,7 +295,7 @@ bool Engine::draw_results() {
             if (tier < 3 && !draw(-1, y + 75, 8, format(next[lang], leagues[lang][tier + 1]))) return false;
         } else if (!draw(-1, y + 65, 8, gold[lang][0]) || !draw(-1, y + 80, 8, gold[lang][1]))
             return false;
-        return draw(-1, screen_height - (high ? 20 : 10), high ? 8 : 7, prompt[lang]);
+        return draw(-1, screen_height - (high ? 20 : 10), high ? 8 : 7, labels.prompt);
     }
     if (result.page == 7 && !w.qualified()) {
         const int credits = ctx_.game.championship_credits;
@@ -349,22 +340,6 @@ bool Engine::draw_results() {
         return true;
     }
     if (!result.visible) return true;
-    static constexpr std::string_view trackscore[] = {
-        "TRACK SCORE", "STRECKENERGEBNIS", "PUNTEGGIO", "PUNTUACION", "BANPObNG", "SCORE DU CIRCUIT"};
-    static constexpr std::string_view completed[] = {
-        "YOU HAVE COMPLETED THIS DIFFICULTY LEVEL! PRESS RETURN",
-        "SEHR GUT! SIE HABEN DIESEN SCHWIERIGKEITSGRAD GEMEISTERT!",
-        "BRAVO! HAI COMPLETATO QUESTO DIFFICILE LIVELLO!",
-        "jBIEN HECHO HAS COMPLETADO ESTE DIFICIL NIVEL! PULSA INTRO",
-        "DU HAR KLARAT DENNA NIVa! TRYCK RETURN",
-        "VOUS AVEZ TERMINE CE NIVEAU DE DIFFICULTE! APPUYEZ SUR ENTREE"};
-    static constexpr std::string_view advance[] = {
-        "WELL DONE! PRESS RETURN TO ADVANCE TO NEXT TRACK",
-        "MIT ENTER GEHT\264S ZUR NbCHSTEN STRECKE",
-        "PREMI INVIO PER ACCEDERE ALLA PISTA SUCCESSIVA",
-        "PULSA INTRO PARA AVANZAR A LA SIGUIENTE PISTA",
-        "BRA GJORT! TRYCK RETURN FcR ATT KOMMA TILL NbSTA BANA",
-        "APPUYEZ SUR ENTREE POUR AVANCER JUSQU'AU CIRCUIT SUIVANT"};
     const bool points = result.page != 1, total = result.page == 5, pursue = w.settings.game_mode == 3;
     auto& g = ctx_.menu_graphics;
     auto& layer = w.raster.result_layer;
@@ -384,10 +359,8 @@ bool Engine::draw_results() {
         alignment = 0;
         return ok;
     };
-    const auto heading = total ? totals[lang] : points ? trackscore[lang] : std::string_view(title[lang]);
+    const std::string_view heading = labels.title, action = labels.prompt;
     const int width = ctx_.fonts.get_text_width(heading, w.hud_fonts[4]);
-    std::string_view action = w.settings.game_mode ? again[lang] : prompt[lang];
-    if (total && w.qualified()) action = w.last_track() ? completed[lang] : advance[lang];
     if (!panel(147 - width / 2, 1, width) || !center(heading, 160, 13)) return false;
     // Windows writes both prompt sizes into different regions of one scratch layer.
     if (!center(action, 160, 412, 7) || !renderer.configure(layer.data(), 640, 640, 240, 8) ||
@@ -399,20 +372,24 @@ bool Engine::draw_results() {
     const auto& ghost = w.replay.opponent;
     const bool rival = w.racers.size() == 1 && !ghost.records.empty();
     const double best = ghost.centiseconds * .01;
+    // Windows builds every rank panel before the individual drivers finish.
+    // Only the occupied ranks participate in the animated shade pass.
+    const auto layout = rd_board_layout(points, pursue);
+    auto& atlas = *w.raster.result_sprites;
+    const int slots = int(w.racers.size()) + int(rival);
+    if (slots > 6) return false;
+    for (int rank = 0; rank < slots; ++rank) {
+        const int y = 40 + rank * 60;
+        renderer.draw_sprite(atlas, w.raster.badges[rank], {layout.badge * 256, (y + 8) * 256});
+        if (!panel(layout.name_x, y, layout.name_width) ||
+            (layout.score_width && !panel(layout.score_x, y, layout.score_width)))
+            return false;
+    }
     auto row = [&](int rank, int car, const auto& name, std::string value) {
         if (rank < 0 || rank >= 6 || car < 0 || car >= 12) return false;
         const int y = 40 + rank * 60;
-        const int badge = pursue ? 112 : points ? 86 : 52;
         const int left = pursue ? 59 : points ? 34 : 1;
         const int right = pursue ? 211 : points ? 235 : 269;
-        auto& atlas = *w.raster.result_sprites;
-        renderer.draw_sprite(atlas, w.raster.badges[rank], {badge * 256, (y + 8) * 256});
-        if (!panel(pursue   ? 139
-                   : points ? 115
-                            : 79,
-                   y, 40) ||
-            (!pursue && !panel(points ? 183 : 146, y, points ? 22 : 95)))
-            return false;
         renderer.draw_sprite(atlas, w.raster.result_cars[car],
                              {(rank % 2 ? right : left) * 256, (y - 3) * 256});
         const auto end = std::find(name.begin(), name.begin() + 3, 0);
@@ -426,20 +403,34 @@ bool Engine::draw_results() {
         row_mask |= 1u << rank;
         return true;
     };
+    RdBoardTotals scores{};
+    if (total) {
+        std::array<i32, 6> places{};
+        for (std::size_t i = 0; i < w.racers.size(); ++i)
+            places[i] = w.racers[i].finish_position;
+        rd_board_totals(&scores, int(w.racers.size()), places.data(), result.scores.data());
+    }
     for (std::size_t i = 0; i < w.racers.size(); ++i) {
         const auto& r = w.racers[i];
         if (!r.has_quit_or_finished || r.finish_position <= 0) continue;
-        int rank = total ? w.championship_place(i) - 1 : r.finish_position - 1;
+        int rank = r.finish_position - 1;
+        if (total) {
+            if (rank >= int(w.racers.size())) return false;
+            const auto& player = w.players[scores.ranked_players[rank]];
+            if (!row(rank, player.car_model_id, player.driver_name, std::to_string(scores.score_work[rank + 1])))
+                return false;
+            continue;
+        }
         if (rival) {
             rank = best <= r.race_time_snapshot;
-            if ((rank || w.timing.seconds >= ghost.centiseconds / 100) &&
-                !row(1 - rank, 11, ghost.name, RacerState::clock_text(best)))
+            if (!row(1 - rank, 11, ghost.name, RacerState::clock_text(best)))
                 return false;
         }
-        auto value = points ? std::to_string((total ? result.scores[i] : 0) + w.points(i))
+        auto value = points ? std::to_string(w.points(i))
                             : RacerState::clock_text(r.race_time_snapshot);
         if (!row(rank, w.players[i].car_model_id, w.players[i].driver_name, value)) return false;
     }
+    if (rival) row_mask &= rd_ghost_rows(ghost.centiseconds, w.timing.seconds);
     rd_results_blit(layer.data(), pixels.data(), w.raster.panel_lookup.data(), pitch, screen_height,
                     result.page, w.settings.game_mode, row_mask,
                     pursue ? 5 - result.revealed : result.revealed, result.reveal_width);

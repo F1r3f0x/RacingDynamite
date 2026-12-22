@@ -4,6 +4,21 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+typedef struct {
+    const char *title, *prompt;
+} RdBoardText;
+typedef struct {
+    int badge, name_x, name_width, score_x, score_width;
+} RdBoardLayout;
+RdBoardText rd_board_text(unsigned lang, int page, int mode, int network, int qualified, int last);
+unsigned rd_ghost_rows(int best_centiseconds, double seconds);
+RdBoardLayout rd_board_layout(int points, int pursue);
+
+typedef struct {
+    int32_t ranked_players[6], score_work[7];
+} RdBoardTotals;
+void rd_board_totals(RdBoardTotals *frame, int count, const int32_t *places, const int32_t *scores);
+
 // Rank sorts the caller's scratch totals in descending order.
 int rd_results_rank(int driver, int racers, int32_t *totals);
 void rd_results_promote(int stage, int32_t *tier, uint32_t *limit, uint32_t *bonus);

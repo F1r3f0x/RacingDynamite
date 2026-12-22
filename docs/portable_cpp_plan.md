@@ -1918,11 +1918,14 @@ dependent shading and do not establish full Windows frame parity.
 
 The [resize comparison](../port/tests/replay_results_resize.py) checks
 the one-frame clear when a reduced viewport expands to show results.
-It replays the Windows shade routine on the Linux results layer, then
+The [layer comparison](../port/tests/replay_results_art.py) checks every
+byte in 96 localized result layers and two time trial layers, including
+the hidden ghost row. The resize test shades the Windows layer, then
 checks the restored race view against a full-size Linux run. The player's
 screen-size preference survives both updates.
 
 ```sh
+python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_results_art.py
 python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_results_resize.py
 python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_boards.py
 ```

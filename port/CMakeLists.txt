@@ -137,7 +137,7 @@ add_custom_command(OUTPUT results_c.c
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/results_c.py"
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race.c" "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race_results_ui.c"
         "${CMAKE_CURRENT_BINARY_DIR}/results_c.c"
-    DEPENDS results_c.py ../decomp/src/race.c ../decomp/src/race_results_ui.c VERBATIM)
+    DEPENDS results_c.py ../decomp/src/race.c ../decomp/src/race_results_ui.c ../decomp/src/race_results_helpers.c VERBATIM)
 set_source_files_properties(results_c.c PROPERTIES INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/core/src/race")
 add_custom_command(OUTPUT finish_hud.c
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/finish_hud.py"

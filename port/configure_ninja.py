@@ -213,7 +213,7 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
             f'  cflags = $cflags -I{PORT_ROOT}/core/src/race -I{PORT_ROOT}/core/include',
         ]
     lines += [
-        f'build results_c.c: race_c {PORT_ROOT}/results_c.py {PORT_ROOT.parent}/decomp/src/race.c {PORT_ROOT.parent}/decomp/src/race_results_ui.c',
+        f'build results_c.c: race_c {PORT_ROOT}/results_c.py {PORT_ROOT.parent}/decomp/src/race.c {PORT_ROOT.parent}/decomp/src/race_results_ui.c | {PORT_ROOT.parent}/decomp/src/race_results_helpers.c',
         'build obj/c__results_c.o: cc results_c.c',
         f'  cflags = $cflags -I{PORT_ROOT}/core/src/race -I{PORT_ROOT}/core/include',
         f'build finish_hud.c: race_c {PORT_ROOT}/finish_hud.py {PORT_ROOT.parent}/decomp/src/race_player_hud.c '

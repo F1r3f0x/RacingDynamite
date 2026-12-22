@@ -392,6 +392,27 @@ to full size even when the player selected a smaller race view. Awards
 use the active screen height for trophy and text positions. Split-screen
 trophies use half scale at 320×200 and full scale at higher resolutions.
 
+The [results artwork replay](../port/tests/replay_results_art.py) runs
+Windows through the first shade call with the game fonts, menu tiles,
+rank badges, car pictures and both prompt sizes. It compares all 153,600
+bytes of each of 96 layers across six languages, including two and six
+finishers, host and client prompts, Pursue and championship completion.
+Two additional layers compare both time trial finishing orders. The
+[sprite harness](../port/tests/replay_pause_pixels.py) keeps the signed
+advance of the first Spanish completion glyph even though it has no
+drawable width. The tests supply sprite descriptors, allocation and string
+formatting. They inject race state and do not check network synchronization.
+
+The [C adapter](../port/results_c.py) reads the title and prompt tables
+from both results sources and extracts the row positions and totals sort.
+Windows builds every rank panel before the final car finishes. Its trial
+layer contains both cars before the ghost row becomes visible. The
+[trial test](../port/tests/test_phase7_camera.cpp) checks the visible strip
+separately with a constant shade table. The partial totals fixture also
+exercises the slot-zero overlap in [race_ghost_scores.h](../decomp/include/race_ghost_scores.h).
+Only the display scratch table uses that word. Normal championship
+advancement assigns places to all remaining drivers first.
+
 [Board replay](../port/tests/replay_boards.py) compares 108 rank badges,
 108 portraits and opaque output pixels at Windows destinations over 18 boards.
 It also checks every pixel of 72 intermediate frames using synthetic layers and
@@ -411,10 +432,10 @@ solo or split play. [Results UI](../decomp/src/race_results_ui.c) expands
 a reduced view after rendering the race. [Linux](../port/core/src/engine.cpp)
 restores the palette, clears the frame and refreshes the raster tables
 before drawing the board. The first frame matches the Windows surface clear,
-shade calls and divider with Linux panel artwork and system corner sprites
-at Windows coordinates. The next frame matches a Linux full-size run.
-The test injects finishing positions and stubs device calls. It does not
-verify the complete Windows artwork layer or the following 3D scene.
+shade calls and divider with the independently rendered Windows layer
+and system corner sprites at Windows coordinates. The next frame matches
+a Linux full-size run. The test injects finishing positions and stubs
+device calls. The following 3D scene still needs a Windows comparison.
 [Split awards](../port/tests/replay_split_awards.py) checks 16 badges and
 12 trophy positions. [Retry](../port/tests/replay_retry.py) compares the
 game-over sprite across 45 poses. [Awards](../port/tests/replay_awards.py)

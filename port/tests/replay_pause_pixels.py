@@ -65,8 +65,9 @@ def sprite_machine(style, mini=False):
         if width > 20:
             texels = 0x1040000
         assert height <= 32 and (width <= 20 or width == 28)
-        for y in range(height):
-            cpu.mem_write(texels + y*256, pixels[y*stride:y*stride+width])
+        if width > 0:
+            for y in range(height):
+                cpu.mem_write(texels + y*256, pixels[y*stride:y*stride+width])
         handle, desc = 0x9a0000 + 12*ident, 0x9b0000 + 64*ident
         write(0x990000 + 4*ident, desc)
         write(desc, 0, width, height, 0, texels, 256)
@@ -90,10 +91,10 @@ def sprite_machine(style, mini=False):
             if offset == -1:
                 continue
             width, = struct.unpack_from('<h', font, 1676 + 2*i)
-            if width <= 0:
-                continue
-            handle = sprite(width, height, width, font[2124+offset:])
+            # Font_Parse publishes presence before attempting sprite allocation.
+            # A negative width still changes the advance of aligned text.
             cpu.mem_write(addr + 30 + i, b'\1')
+            handle = sprite(width, height, width, font[2124+offset:])
             write(addr + 256 + 4*i, handle)
     picture = (DATA / 'N_SYSGFX.PIC').read_bytes()
     write(public['_g_pCreditIconSprite'], sprite(28, 25, 256, picture[0x41a:]))

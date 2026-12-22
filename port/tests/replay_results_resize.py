@@ -5,6 +5,7 @@ import subprocess
 
 from unicorn import UC_HOOK_CODE
 from replay_awards import CAMERA, ROOT, WindowsResults, ui
+from replay_results_art import machine as board_machine
 from race_palette import contract as display
 from race_shade.contract import BLIT
 from race_viewport_main import run as viewport
@@ -40,9 +41,12 @@ def composite(cpu, mode, split, length, layer, pan, events):
 def frames(mode, size, split, length):
     raw = subprocess.check_output([CAMERA, '--opening-board', str(mode), str(size), str(split)])
     stride = 1 + 320*480 + length
+    roster, raw = raw[:102], raw[102:]
     assert len(raw) == stride*2
+    artwork = board_machine(roster)(1, 0, 2, 0, 6, split=split)
     for offset in (0, stride):
-        yield raw[offset], raw[offset+1:offset+stride-length], raw[offset+stride-length:offset+stride]
+        assert raw[offset+1:offset+stride-length] == artwork, (mode, size, split, offset)
+        yield raw[offset], artwork, raw[offset+stride-length:offset+stride]
 
 
 def main():

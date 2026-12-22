@@ -68,7 +68,7 @@ void dump() {
 }
 // Inject finishing places after the actual menu and track load. Exercise
 // the same hotkeys, score pages, countdown and scene teardown as live races.
-void trial_results() {
+void trial_results(bool dump = false) {
     headless::FixedStepClock clock(16);
     headless::HeadlessInputSource input;
     headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
@@ -80,6 +80,7 @@ void trial_results() {
     check(game.init());
     formats::GstGhost original;
     original.centiseconds = 15000;
+    original.name = {'A', 'C', 'E', 0};
     original.records.resize(formats::kGstRecordCount);
     check(game.start_trial(formats::save_gst_ghost(original)));
     auto ticks = [&](int count) {
@@ -110,7 +111,24 @@ void trial_results() {
             check(w.results.revealed == (rival_finished ? 2 : 0));
             const auto& layer = w.raster.result_layer;
             check(std::any_of(layer.begin() + 100 * 320, layer.begin() + 140 * 320,
-                              [](u8 pixel) { return pixel != 0; }) == rival_finished);
+                              [](u8 pixel) { return pixel != 0; }));
+            const auto& ghost = w.replay.opponent;
+            if (dump) {
+                std::cout.put(char(w.players[0].car_model_id));
+                std::cout.write(w.players[0].driver_name.data(), 16);
+                std::cout.write(ghost.name.data(), 4);
+                std::cout.put(char(w.settings.game_mode));
+                std::cout.write(reinterpret_cast<const char*>(layer.data()), layer.size());
+            }
+            // A constant shade table marks every covered pixel, even transparent
+            // ones. At y=78 the second name strip is below the first reveal.
+            auto saved = w.raster.panel_lookup;
+            std::ranges::fill(w.raster.panel_lookup, 155);
+            ticks(2);
+            const auto& pixels = ctx.primary_surface.pixels;
+            check(std::all_of(pixels.begin()+78*320+50, pixels.begin()+78*320+270,
+                              [](u8 pixel) { return pixel == 155; }) == rival_finished);
+            w.raster.panel_lookup = std::move(saved);
         }
         input.push_key({key, true});
         ticks(1);
@@ -281,8 +299,15 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
             }
         }
     };
+    auto write_roster = [&] {
+        for (const auto& player : w.players) {
+            std::cout.put(char(player.car_model_id));
+            std::cout.write(player.driver_name.data(), 16);
+        }
+    };
     if (opening_size >= 0) {
         finish(2);
+        write_roster();
         for (int i = 0; i < 2; ++i) {
             check(w.raster.view_count == (split && !i ? 2 : 1));
             check(w.settings.screen_size == opening_size);
@@ -293,6 +318,31 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
                 for (int j = 0; j < 4 && w.timing.updates == before; ++j) ticks(1);
                 check(w.timing.updates == before + 1);
             }
+        }
+        game.shutdown();
+        return;
+    }
+    if (board == 11) {
+        finish(2);
+        write_roster();
+        int page, mode, network, lang, count, stage;
+        while (std::cin >> page >> mode >> network >> lang >> count >> stage) {
+            w.settings.track_index = stage;
+            w.settings.language_id = lang;
+            w.settings.game_mode = mode;
+            w.settings.multiplayer_mode = network;
+            w.results.page = page;
+            w.results.scores[0] = page == 5 ? 10 : 0;
+            for (int i = 0; i < 6; ++i) {
+                auto& r = w.racers[i];
+                r.race_time_snapshot = 120 + (i + 1) % 6 + 1;
+                r.has_quit_or_finished = i < count;
+                r.finish_position = i < count ? (i + 1) % count + 1 : 0;
+            }
+            ticks(2);
+            const auto& layer = w.raster.result_layer;
+            check(layer.size() == 320*480);
+            std::cout.write(reinterpret_cast<const char*>(layer.data()), layer.size());
         }
         game.shutdown();
         return;
@@ -1203,6 +1253,14 @@ int main(int argc, char** argv) {
             auto pixels = backdrop.pixels();
             std::cout.write(reinterpret_cast<const char*>(pixels.data()), pixels.size());
         }
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--trial-art") {
+        trial_results(true);
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--board-art") {
+        results(-1, 0, 1, false, true, 11);
         return 0;
     }
     if (argc == 5 && std::string_view(argv[1]) == "--opening-board") {

@@ -1,7 +1,30 @@
 """Bind the original row animation and shade passes to local board buffers."""
 from pathlib import Path
+import re
 import sys
 from textwrap import dedent, indent
+
+
+def board_tables(ui, text):
+    helpers = ui.with_name('race_results_helpers.c').read_text()
+    for source, names in [(helpers, ('Title', 'PlayAgain', 'WaitingHost', 'Continue')),
+                          (text, ('TrackScore', 'TotalScore', 'Completed', 'Advance'))]:
+        for name in names:
+            start = source.index('char g_results'+name+'[6]')
+            yield 'static const ' + source[start:source.index('};', start)+2]
+
+    # Read the three sets of badge and panel positions in original draw order.
+    start = text.index('        row_y = 0x28;', text.index('/* Page 0 -> 1:'))
+    first = text[start:text.index('                if (g_raceOrderingModeFlag', start)]
+    points = text[text.index('static void results_draw_points_rows'):text.index('static void results_capture_rank_order')]
+    for name, body in [('pursue', first.split('} else {')[0]), ('times', first.split('} else {')[1]),
+                       ('points', points)]:
+        badge = re.search(r'(?:position\.|pos->)x = (0x[0-9a-f]+);', body)[1]
+        panels = re.findall(r'Menu_AddBackgroundNode\((0x[0-9a-f]+), 0, (0x[0-9a-f]+), row_y, 0\)', body)
+        if name == 'pursue':
+            panels.append(('0', '0'))
+        (x, w), (sx, sw) = panels
+        yield f'static const RdBoardLayout {name}_layout = {{{badge} >> 8, {x}, {w}, {sx}, {sw}}};'
 
 
 def generate(race, ui):
@@ -11,6 +34,15 @@ def generate(race, ui):
     # The caller already checked that both local drivers have finished.
     step = step.replace('*(const volatile int32_t *)(g_pGameRacerStates + 0x528)', '1')
     text = ui.read_text()
+    tables = '\n'.join(board_tables(ui, text))
+    start = text.index('        for (i = 0; i < g_NumRacers;', text.index('/* Refresh standings rows'))
+    end = text.index('        if (g_raceActiveRacerCount', start)
+    totals = text[start:end]
+    totals = totals[:totals.index('            uint8_t *racer')] + '            int32_t place = places[i];\n' + totals[totals.index('            uint32_t saved'):]
+    totals = totals.replace('g_ghostSavePointWords[place]', 'rd_board_points(place)')
+    start = text.index('            for (pass = g_NumRacers;', end)
+    totals += indent(dedent(text[start:text.index('\n        }', start)]), '        ')
+    totals = totals.replace('frame.', 'frame->')
     # Page 6 sorts equal totals in driver order before applying promotions.
     start = text.index('            for (pass = g_NumRacers;', text.index('/* Page 6 -> 7:'))
     sort = text[start:text.index('            if (g_resultsRankedPlayers[0]', start)]
@@ -24,13 +56,52 @@ def generate(race, ui):
                               text.index('    /* Pages 1..5: top')):end]
     start = text.index('    /* Row shade-blit transitions')
     rows = text[start:text.index('    if (g_raceNetworkState[0] != 2)', start)]
-    # The native layer already contains the ghost if eligible and rows have
-    # been assigned their display ranks (including championship points).
+    # The ghost is already drawn on the layer, even while the viewport
+    # still shows only one row. Preserve the integer seconds comparison.
+    ghost = rows[rows.index('        if (g_raceOrderingModeFlag'):rows.index('        for (i = 0;')]
+    ghost = ghost.replace('results_le_or_unord((double)(g_ghostBestTime / 100), g_raceTime)',
+                          '!((double)(g_ghostBestTime / 100) > g_raceTime)')
     rows = rows[:rows.index('        if (g_raceOrderingModeFlag')] + """
         for (i = 0; i < rows; ++i) {
             if ((row_mask & (1u << i)) && """ + rows[rows.index('g_PlayerCarChoice > 0'):]
     return f'''#include <rd/core/results_c.h>
+#include <rd/core/championship.h>
 #include "shade_c.h"
+{tables}
+
+unsigned rd_ghost_rows(int g_ghostBestTime, double g_raceTime) {{
+    const int g_raceOrderingModeFlag = 1;
+    int rows = 1;
+{indent(dedent(ghost.rstrip()), '    ')}
+    return (1u << rows) - 1;
+}}
+
+RdBoardLayout rd_board_layout(int points, int pursue) {{
+    return points ? points_layout : pursue ? pursue_layout : times_layout;
+}}
+
+RdBoardText rd_board_text(unsigned lang, int page, int mode, int network, int qualified, int last) {{
+    if (lang >= 6) lang = 5;
+    RdBoardText text = {{g_resultsTitle[lang], g_resultsContinue[lang]}};
+    if (page == 1) {{
+        if (network == 4) text.prompt = g_resultsWaitingHost[lang];
+        else if (mode) text.prompt = g_resultsPlayAgain[lang];
+    }} else if (page == 3) {{
+        text.title = g_resultsTrackScore[lang];
+    }} else {{
+        text.title = g_resultsTotalScore[lang];
+        if (page == 5 && qualified)
+            text.prompt = last ? g_resultsCompleted[lang] : g_resultsAdvance[lang];
+    }}
+    return text;
+}}
+
+void rd_board_totals(RdBoardTotals *frame, int g_NumRacers, const int32_t *places,
+                     const int32_t *g_resetSavedPositions) {{
+    int i, j, pass;
+    if (g_NumRacers < 1 || g_NumRacers > 6) return;
+{indent(dedent(totals), '    ')}
+}}
 
 int rd_results_rank(int driver, int g_NumRacers, int32_t *g_resultsTotalPoints) {{
     int g_resultsRankedPlayers[8], pass, j;
