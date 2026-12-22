@@ -1,6 +1,7 @@
 """Drive only a dedicated nested X server, using the native SDL executable."""
 import argparse
 from bisect import bisect_left
+from collections import Counter
 import json
 import math
 import os
@@ -13,13 +14,14 @@ import time
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
-from port_smoke import display, start_acceleration
+from port_smoke import START_DRIVE_MS, display, start_acceleration
 from port_memscan import UnixSocketMemBackend
 from x11_test_keys import clear_num_lock, tap_key
+from replay_opening_clock import race_scalars
 
 
 
-def literal_race_start(socket, screen):
+def literal_race_start(socket, screen, *, poll_interval=.10):
     # Match the Windows smoke driver's first delay, held interval and cadence.
     clear_num_lock(screen)
     time.sleep(1.5)
@@ -36,7 +38,7 @@ def literal_race_start(socket, screen):
             if state['g_gameInRace'] or state['g_gameRaceLoadStage']:
                 assert saw_movie and saw_skip, 'Expected the first Return to start the intro and the second to skip it'
                 return count + 1
-            time.sleep(.10)
+            time.sleep(poll_interval)
     raise AssertionError('Literal Return sequence did not reach the race load')
 
 
@@ -56,10 +58,49 @@ def native_race_sample(socket):
         return None
     clock = frame['race_clock']
     return dict(time=frame['elapsed_ms'], countdown=clock['countdown'], seconds=clock['seconds'],
+                updates=clock['updates'], physics_steps=clock['physics_steps'],
                 track=frame['race_setup']['track'], racers=frame['racers'])
 
 
+def windows_clock_samples(folder):
+    with (folder / 'frames.ndjson').open() as trace:
+        for line in trace:
+            row = json.loads(line)
+            state = race_scalars(row)
+            if state is None:
+                continue
+            steps = round((state['g_raceOrderingElapsedTime'] - state['g_physicsStepAccumulator']) * 2)
+            racers = [dict(car, rpm=car['powertrain_rpm']) for car in row['racers']]
+            yield dict(time=state['g_nativeLastFrameTime'], countdown=state['g_RaceTimer_P2'],
+                       seconds=state['g_raceTime'], physics_steps=steps,
+                       track=state['g_CurrentTrackIndex'], racers=racers)
+
+
 def compare_opening(windows, native):
+    opening = {r['updates']: r['seconds'] for r in native
+               if r['countdown'] < 0 and 0 < r['seconds'] * 1000 <= START_DRIVE_MS}
+    intervals = Counter(round((seconds - opening[update - 1]) * 1000)
+                        for update, seconds in opening.items() if update - 1 in opening)
+    if opening:
+        missed = max(opening) - min(opening) + 1 - len(opening)
+        print(f'SDL race update intervals in ms {dict(sorted(intervals.items()))}, missed updates {missed}')
+
+    if 'physics_steps' in windows[0]:
+        def by_millisecond(samples):
+            return {round(r['seconds'] * 1000): r for r in samples
+                    if r['countdown'] < 0 and 0 < r['seconds'] * 1000 <= START_DRIVE_MS}
+
+        reference, live = by_millisecond(windows), by_millisecond(native)
+        common = sorted(reference.keys() & live.keys())
+        matching_steps = [ms for ms in common if reference[ms]['physics_steps'] == live[ms]['physics_steps']]
+        print(f'Live frames share {len(common)} race timestamps and agree on {len(matching_steps)} step counts')
+        different = next((ms for ms in common if reference[ms]['physics_steps'] != live[ms]['physics_steps']), None)
+        if different is not None:
+            win, sdl = reference[different], live[different]
+            distance = math.dist(win['racers'][0]['pos'], sdl['racers'][0]['pos'])
+            print(f'At {different} ms, Windows processed {win["physics_steps"]} half steps '
+                  f'and SDL processed {sdl["physics_steps"]}. Player position separation {distance:.4f} world units.')
+
     def grid(rows):
         # Compare a settled grid before green. Initial snapshots can land
         # on different sides of the suspension's first ground contact.
@@ -96,7 +137,7 @@ def compare_opening(windows, native):
             result.append(dict(seconds=seconds, bracket=times[hi-1:hi+1], pos=pos,
                                distance=math.dist(start[::2], pos[::2]),
                                speed=math.hypot(*interpolate('vel')[::2]), rpm=nearest['rpm'],
-                               gear=nearest['gear'], section=nearest['section']))
+                               gear=nearest['gear'], section=nearest.get('section')))
         return result
 
     original, port = checkpoints(windows, win_grid), checkpoints(native, sdl_grid)
@@ -150,7 +191,7 @@ def play(folder, screen, args, ghost=None):
 
             assert read(0x50f070) == 8
             if windows_smoke:
-                count = literal_race_start(socket, screen)
+                count = literal_race_start(socket, screen, poll_interval=.005 if windows_drive else .10)
                 expected_count = windows_start_inputs(windows_smoke)
                 assert count == expected_count, (count, expected_count)
                 print(f'Windows and SDL both started the race after {count} literal Return presses.')
@@ -177,6 +218,9 @@ def play(folder, screen, args, ghost=None):
                 for _ in range(3):
                     x('key', '--delay', '100', 'Return')
                     time.sleep(.25)
+            if windows_drive:
+                samples = []
+                start_acceleration(screen, lambda: native_race_sample(socket), samples.append, poll_interval=.005)
             for _ in range(130):
                 if read(0x525e5c):
                     break
@@ -203,13 +247,14 @@ def play(folder, screen, args, ghost=None):
             surface = snapshot['surface']
             assert (surface['width'], surface['height']) == dimensions()
             assert read(0x50ef60) and 2 <= read(0x50ef5c) <= 8
-            start = read(0x49373c)
+            start = samples[0]['time'] if windows_drive else read(0x49373c)
             if windows_drive:
-                samples = []
-                start_acceleration(screen, lambda: native_race_sample(socket), samples.append)
                 if args.trajectory_out:
                     args.trajectory_out.write_text(''.join(json.dumps(row) + '\n' for row in samples))
-                original = [json.loads(line) for line in (windows_smoke / 'race-samples.ndjson').read_text().splitlines()]
+                if args.windows_clock:
+                    original = list(windows_clock_samples(args.windows_clock))
+                else:
+                    original = [json.loads(line) for line in (windows_smoke / 'race-samples.ndjson').read_text().splitlines()]
                 compare_opening(original, samples)
             elif windows_smoke:
                 time.sleep(6)
@@ -283,6 +328,7 @@ if __name__ == '__main__':
     parser.add_argument('--display-keys', action='store_true')
     parser.add_argument('--race-settings', type=Path, help='Compare the settings saved by the Windows race start')
     parser.add_argument('--windows-smoke', type=Path, help='Compare the literal key route with a Windows smoke report')
+    parser.add_argument('--windows-clock', type=Path, help='Compare the positions to a synchronized Windows opening-clock report')
     parser.add_argument('--trajectory-out', type=Path, help='Save the native opening samples for a Windows drive report')
 
     args = parser.parse_args()
@@ -290,6 +336,14 @@ if __name__ == '__main__':
         parser.error('--windows-smoke runs the default Championship and pause/quit route')
     if args.trajectory_out and not (args.windows_smoke and (args.windows_smoke / 'race-samples.ndjson').is_file()):
         parser.error('--trajectory-out requires a Windows report from --drive-start')
+    if args.windows_clock:
+        if not (args.windows_smoke and (args.windows_smoke / 'race-samples.ndjson').is_file()):
+            parser.error('--windows-clock requires a Windows smoke report from --drive-start')
+        settings = args.windows_clock / 'race-settings.btz'
+        if not (settings.is_file() and (args.windows_clock / 'frames.ndjson').is_file()):
+            parser.error('--windows-clock requires a captured opening-clock report with settings and frames')
+        if settings.read_bytes() != (args.windows_smoke / 'race-settings.btz').read_bytes():
+            parser.error('Windows clock and smoke reports use different race settings')
     with tempfile.TemporaryDirectory(dir=os.environ['RACING_BUILD_SCRATCH']) as tmp:
         folder = Path(tmp)
         with display(folder, 'xwayland', literal_keys=bool(args.windows_smoke)) as screen:

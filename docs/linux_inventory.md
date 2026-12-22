@@ -1381,6 +1381,18 @@ delay a wakeup.
 [Live deadline replay](../build/live-session/race-deadline-final-ms/replay.log)
 [SDL precise delay](https://wiki.libsdl.org/SDL3/SDL_DelayPrecise)
 
+With synchronized Windows observations and independent host clocks,
+both launches shared 60 race-relative timestamps. The first step-count
+difference was at 1.064 seconds. Windows had processed 477 half steps
+and SDL had processed 478. The original Windows timer and half-step
+coordinator reproduced all 683 captured Windows step counts using its
+timestamps and all 260 SDL step counts using the SDL timestamps. This
+explains the step-count difference between the live sessions. The
+same-clock replay above remains the position comparison for identical
+timer samples.
+[Independent launch comparison](../build/live-session/race-deadline-full-clock/replay.log)
+[Original routines on both schedules](../build/live-session/race-deadline-full-clock/timer-origin.log)
+
 ## Surface, sprite and resource paths
 
 Menu and loading frames pass through the first type-1 buffer before

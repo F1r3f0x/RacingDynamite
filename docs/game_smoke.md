@@ -70,6 +70,18 @@ python ../run-build-scratch.py --private-wine -- uv run --frozen python port/tes
 python ../run-build-scratch.py -- uv run --frozen python port/tests/replay_opening_clock.py "$report_dir" --out "$replay_dir"
 ```
 
+To compare independently timed live launches, pass the synchronized
+reference to the SDL replay along with the Windows smoke report. The two
+Windows captures must have identical starting settings. The SDL replay
+keeps the initial countdown frame and counts consecutive race updates
+separately from any missed snapshots. The clock replay then feeds each
+session's timestamps into the original timer and half-step coordinator.
+
+```sh
+python ../run-build-scratch.py -- uv run --frozen python port/tests/replay_sdl.py --windows-smoke "$smoke_dir" --windows-clock "$report_dir" --trajectory-out "$native_samples"
+python ../run-build-scratch.py -- uv run --frozen python port/tests/replay_sdl_clock.py "$report_dir/frames.ndjson" "$native_samples"
+```
+
 Start with the reference and repeat the same scenario on the qualified
 build. Choose the same track, vehicle and race type on each run. Use a
 single-player race and steer through the finish. After the results, return

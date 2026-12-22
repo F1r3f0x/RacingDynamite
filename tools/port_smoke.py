@@ -173,16 +173,16 @@ def read_race_sample(path):
     return json.loads(lines[-2]) if len(lines) >= 2 and lines[-2].startswith(b'{') else None
 
 
-def start_acceleration(screen, sample, record=None):
+def start_acceleration(screen, sample, record=None, *, poll_interval=.03):
     """Hold Up during the countdown through a measured interval after green."""
     deadline = time.monotonic() + 12
     while time.monotonic() < deadline:
         grid = sample()
+        if grid and record is not None:
+            record(grid)
         if grid and 0 < grid['countdown'] < 200:
-            if record is not None:
-                record(grid)
             break
-        time.sleep(.03)
+        time.sleep(poll_interval)
     else:
         raise RuntimeError('The race did not publish a grid sample before green')
 
@@ -203,7 +203,7 @@ def start_acceleration(screen, sample, record=None):
                     elapsed = (row['time'] - green['time']) & 0xffffffff
                     if elapsed >= START_DRIVE_MS:
                         return dict(grid=grid, green=green, end=row)
-            time.sleep(.03)
+            time.sleep(poll_interval)
     raise RuntimeError('The race did not finish the acceleration interval')
 
 
