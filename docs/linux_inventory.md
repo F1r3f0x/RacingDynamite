@@ -1315,7 +1315,7 @@ below separate from whole-function credit.
 | 7 | Pause and retry controls | Partial | race/pause.cpp | results compares 2,688 Windows keyboard cases. race_joystick compares 2,116 polls and checks the live credit debit, retry countdown and fade. The live retry can still be changed to Quit before the fade. results_retry drives both Pursue keyboard exits in independent sessions. Compare physical controllers and the remaining race modes. |
 | 7 | Localized pause, HUD and results | Partial | race/pause.cpp, hud.cpp, results.cpp | pause_pixels verifies pause and both prompts on the same redrawn scene background. Compare full HUD and results text, palettes and live timing. |
 | 7 | Human driving, AI, collision and recovery | Partial | race/driving.cpp, ai.cpp, collisions.cpp | driving, ai, walls, pairs, recovery. Compare complete race trajectories |
-| 7 | Championship, Single Race, Pursue and Time Trial | Partial | race/results.cpp, replay.cpp | opening_clock covers normal menu entry, race setup and the first frames in all four modes. full_races, elimination, awards and rival cover later behavior in isolation. Compare local solo and split sessions through results and retries. |
+| 7 | Championship, Single Race, Pursue and Time Trial | Partial | race/results.cpp, replay.cpp | opening_clock covers normal menu entry, race setup and the first frames in all four modes. full_races, elimination, awards and rival cover later behavior in isolation. A complete solo Canada Single Race checks results, saved records and quit. Sustained driving, Championship progression and split-screen results still need live comparisons. |
 | 7 | Animated obstacles and reflected motion | Partial | race/checkpoints.cpp | checkpoints checks 1,188 marker emissions over two cycles and the disabled setting. obstacles compares 12,994 ticks at Windows startup precision with Linux terrain samples and controlled axle motion. It checks yaw rate, impact, flight, bounce and settling. It includes three headings, separation, the height cutoff, wrecked, submerged and rolling cars, retained impulse and random state. Compare live axle history, sound and terrain queries independently. |
 | 7 | Moving sound sources | Partial | race/sound.cpp | scenery_sound compares 2,240 volume results against Windows and checks 208 live loops across 14 course setups. The original updates volume only. Compare final mixed audio through an entire race. |
 | 7 | Crash damage and impact effects | Partial | race/collisions.cpp, race/recovery.cpp | pairs, fragments, recovery and water cover contact and recovery. pair_effects compares heavy impact debris and collision voice volumes, including the strict 15-unit threshold. contact_effects checks 960 landing and wall cases and 792 sound requests. strikes checks bolt contacts. Compare live contact timing. |
@@ -1672,6 +1672,34 @@ courses.
 [Brazil Windows particle trace](../build/live-session/brazil-effects-diagnostics/windows/frames.ndjson)
 [Brazil corrected opening](../build/live-session/opening-course-BRAZIL-water-verified/comparison.json)
 [Brazil particle-clock replay](../build/live-session/opening-course-BRAZIL-spray-particle-clock/comparison.json)
+
+### Completed Single Race and records
+
+The original Windows game and the native SDL fixture each started from
+the same Canada Single Race profile with car 0 and player name `PL1`.
+The capture and fixture switched to computer control after vehicle setup
+and restored keyboard control at the first results page. Both builds
+completed three laps, placed first and used 50 fade updates to return
+to the menu after pressing N.
+
+The builds used different frame schedules for these completed runs.
+Windows finished in 146.534 seconds and Linux in 141.664. The
+[Single Race replay](../port/tests/replay_single_race.py) checks that each
+saved `IGN_WIN.BTZ` contains the correct ranked race and lap times from
+its run, with the original driver name and the other courses' tables
+preserved. Native SDL runs with dummy video and audio drivers.
+[Windows results and menu trace](../build/live-session/full-single-race/windows/drive.json)
+[Saved native profile](../build/live-session/full-single-race/native-sdl/IGN_WIN.BTZ)
+[SDL replay results](../build/live-session/full-single-race/native-sdl-final.log)
+
+A separate native replay uses the 5,551 original frame timestamps
+through the first Windows results page. The clocks and physics step
+counts agree. The first racer position difference above 0.0001 is in
+slot 2 at 25.042 seconds, slot 5 is the first to cross a lap boundary
+on different frames, and the Linux board appears at 145.834 seconds
+while Windows is still in the finish sequence. These are open driving
+and results parity gaps for Single Race.
+[Synchronized Single Race comparison](../build/live-session/full-single-race/synchronized-comparison.json)
 
 ### Longer synchronized starts
 

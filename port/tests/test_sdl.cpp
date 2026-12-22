@@ -52,7 +52,10 @@ void trial(const char* path, double seconds, bool finished) {
 
 // Run the menu, the normal race loop, and the results fade with SDL input
 // and presentation. Use the same fixed clock and computer driver as rd_headless.
-void live_trial(const char* path, const char* assets, const char* recording, bool reload, bool saved_route) {
+void live_race(const char* path, const char* assets, const char* recording, std::string_view route) {
+    const bool single = route == "single";
+    const bool reload = route == "reload";
+    const bool saved_route = route != "drive";
     rd::sdl::Backend backend;
     check(backend.open());
     rd::headless::FixedStepClock clock(16);
@@ -71,7 +74,7 @@ void live_trial(const char* path, const char* assets, const char* recording, boo
 
     bool saved = false;
     engine.on_best_trial = [&](const auto& best) {
-        check(!reload && !saved);
+        check(!single && !reload && !saved);
         const auto& w = ctx.world;
         const auto& r = w.racers.front();
         check(r.completed_laps == 3 && r.has_quit_or_finished && w.results.page != 0);
@@ -87,8 +90,12 @@ void live_trial(const char* path, const char* assets, const char* recording, boo
     };
 
     const bool drive_saved = saved_route && !reload;
+    int fade_updates = 0;
     auto step = [&] {
+        const bool was_racing = ctx.game.in_race;
+        const int fade = ctx.world.results.fade;
         check(backend.begin_frame() && engine.tick());
+        if (ctx.world.results.fade < fade || (was_racing && !ctx.game.in_race)) ++fade_updates;
         if (drive_saved) {
             // Match the Windows capture's controller switch after vehicle
             // setup, keeping the original human driver's car and name.
@@ -127,7 +134,7 @@ void live_trial(const char* path, const char* assets, const char* recording, boo
     for (int i = 0; i < 15000; ++i) {
         step();
         if (ctx.game.in_race) {
-            check(w.settings.game_mode == 2 && w.track.index == 0);
+            check(w.settings.game_mode == (single ? 1 : 2) && w.track.index == 0);
             if (reload && w.replay.captured.size() >= 128) break;
             if (w.results.page) break;
         }
@@ -142,11 +149,20 @@ void live_trial(const char* path, const char* assets, const char* recording, boo
         std::cout << "Reloaded saved trial as the moving ghost opponent.\n";
     } else {
         check(w.results.page == 1 && w.racers.front().completed_laps == 3);
+        if (single) {
+            const auto& car = w.racers.front();
+            const auto& player = w.players.front();
+            check(w.racers.size() == 6 && player.controller_kind == 0 && car.has_quit_or_finished);
+            std::cout << player.car_model_id << ' ' << w.track.index << ' ' << car.finish_position
+                      << ' ' << std::setprecision(17) << car.race_time_snapshot;
+            for (double lap : car.splits) std::cout << ' ' << lap;
+        }
         tap(drive_saved ? SDL_SCANCODE_N : SDL_SCANCODE_ESCAPE);
-        for (int i = 0; i < 200 && ctx.game.in_race; ++i) step();
-        check(saved && !ctx.game.in_race);
+        for (int i = 0; i < 200 && (ctx.game.in_race || ctx.game.menu_state != 1); ++i) step();
+        check(saved != single && !ctx.game.in_race && ctx.game.menu_state == 1);
+        if (single) std::cout << ' ' << fade_updates << '\n';
     }
-    profile.store(engine);
+    if (!single) profile.store(engine);
     engine.shutdown();
 }
 
@@ -396,7 +412,9 @@ int main(int argc, char** argv) {
     } else if (argc == 6 && std::string_view(argv[1]) == "--live-trial") {
         const std::string_view route(argv[5]);
         check(route == "drive" || route == "drive-saved" || route == "reload");
-        live_trial(argv[2], argv[3], argv[4], route == "reload", route != "drive");
+        live_race(argv[2], argv[3], argv[4], route);
+    } else if (argc == 4 && std::string_view(argv[1]) == "--live-single-race") {
+        live_race(argv[2], argv[3], nullptr, "single");
     } else {
         test();
     }
