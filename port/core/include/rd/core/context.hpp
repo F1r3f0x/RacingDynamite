@@ -750,10 +750,10 @@ struct MenuModels {
 struct MenuGraphics {
     std::unique_ptr<gfx::MenuBackdrop> backdrop;
     std::unique_ptr<MenuModels> models;
-    bool ready = false;
+    bool ready = false, lobby_layer = false;
     hal::Palette256 palette{};
     std::vector<u8> cars, tracks, lookup, shade, panel_tiles, panel_layer;
-    std::array<gfx::SpriteHandleId, 12> flags{};
+    std::array<gfx::SpriteHandleId, 12> flags{}, lobby_cars{};
     gfx::SpriteHandleId logo = 0, selection = 0;
     std::array<gfx::SpriteHandleId, 4> corners{};
     std::array<gfx::SpriteHandleId, 2> credit_logos{};

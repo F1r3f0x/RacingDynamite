@@ -78,6 +78,7 @@ def sprite_machine(style, mini=False):
         ('RED_DARK', 'RED_LITE', 'BLUEDARK', 'BLUELITE', 'RED_GREY'))}
     if mini:
         fonts[6] = DATA / 'FONTS/MINI.LFT'
+        fonts[7] = DATA / 'FONTS/SMALL.LFT'
     for slot, path in fonts.items():
         font = path.read_bytes()
         addr = FONTS + 1600*slot

@@ -638,6 +638,22 @@ int main(int argc, char** argv) {
         double idle;
         while (std::cin >> lang >> page >> selected >> variant >> idle) {
             auto& menu = ctx.menu;
+            if (page == 14) {
+                auto roster = MenuState{}.saved_settings();
+                int humans = (variant - 10) % 6 + 1;
+                roster.num_racers = 6;
+                roster.track_index = (lang + variant) % 7;
+                for (int i = 0; i < 6; ++i) {
+                    roster.driver_types[i] = i < humans ? (i ? 2 : 0) : 1;
+                    roster.player_car_ids[i] = (i + variant) % 11;
+                    auto& name = i ? roster.driver_names[i-1] : roster.player1_custom_name;
+                    name = {'C', 'A', 'R', char('1' + i)};
+                }
+                check(menu.load_settings(formats::save_btz_settings(roster)));
+                menu.session.mode = variant < 16 ? 3 : 4;
+                menu.session.stage = variant >= 22;
+                menu.session.peers = humans - 1;
+            }
             menu.active_page = page;
             menu.selected_item = menu.selections.at(page) = selected;
             menu.values[24][0] = lang;

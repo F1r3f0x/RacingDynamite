@@ -154,6 +154,25 @@ def generate(source, memory):
 '''
     yield declaration('MenuKeyOptionLabels g_menuKeyOptionLabels =')
     yield declaration('MenuExtraTextStorage g_menuExtraTextStorage =')
+    yield 'static ' + declaration('char * volatile g_menuResourceTrackNames[8] =')
+    layout = text.split('    positions[0] = 0;\n    positions[1] = 0;', 1)[1]
+    assignments = re.findall(r'positions\[(\d+)\] = (-?\d+);', layout)[:70]
+    assert [int(i) for i, _ in assignments] == list(range(2, 72))
+    yield '''const char *rd_lobby_track(unsigned track) {
+    return track < 7 ? g_menuResourceTrackNames[track] : "";
+}
+void rd_lobby_position(int count, int slot, int *x, int *y) {
+    static const int offsets[] = {0, 0, ''' + ', '.join(v for _, v in assignments) + '''};
+    if (count >= 1 && count <= 6 && slot >= 0 && slot < count) {
+        int index = 12 * (count - 1) + slot * 2;
+        *x = 160 + offsets[index];
+        *y = 105 + offsets[index + 1];
+    } else {
+        // The original table ends at six cars. Keep additional peers visible.
+        *x = 70 + 60 * (slot % 4);
+        *y = slot < 4 ? 75 : 135;
+    }
+}'''
     yield 'static ' + declaration('char *g_menuCheatStrings[7] =')
     yield unlocks(body('void Menu_UpdateCheatCodes(void)'), body('int32_t Menu_ProcessPageKey('),
                   text.split('void Menu_DrawPageFrame(void)\n{', 1)[1])

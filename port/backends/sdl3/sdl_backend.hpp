@@ -16,6 +16,7 @@ class Backend final : public hal::IClock,
     ~Backend() override;
     bool open();
     bool begin_frame();
+    hal::INetworkTransport::Setup network_dialog(std::string& endpoint, bool retry);
     u64 monotonic_ms() const noexcept override;
     u64 monotonic_ns() const noexcept override { return SDL_GetTicksNS(); }
     bool set_mode(u32 width, u32 height) override;
@@ -38,6 +39,7 @@ class Backend final : public hal::IClock,
     SDL_AudioStream* stream_ = nullptr;
     u32 width_ = 0, height_ = 0;
     void pump_events();
+    bool join_ = false;
     bool quit_ = false, active_ = true, input_ready_ = false;
     long long start_counter_ = 0, frequency_ = 0;
     mutable RdGameClock clock_{};

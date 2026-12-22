@@ -51,6 +51,106 @@ bool Backend::open() {
     return stream_ && SDL_ResumeAudioStreamDevice(stream_);
 }
 
+hal::INetworkTransport::Setup Backend::network_dialog(std::string& endpoint, bool retry) {
+    using Setup = hal::INetworkTransport::Setup;
+    const auto split = endpoint.find(':');
+    std::string fields[2] = {endpoint.substr(0, split), endpoint.substr(split + 1)};
+    int field = 0;
+    bool replace = true;
+    // The dialog consumes key releases while the normal input pump is suspended.
+    for (unsigned i = 1; i < keys_.size(); ++i)
+        if (keys_[i]) events_.push_back({u8(i), false});
+    keys_ = {};
+    fullscreen_chord_ = {};
+    discard_queued_audio();
+    auto paint = [&] {
+        auto color = [&](u8 r, u8 g, u8 b) { require(SDL_SetRenderDrawColor(renderer_, r, g, b, 255)); };
+        auto box = [&](float x, float y, float w, float h) {
+            SDL_FRect rect{x, y, w, h};
+            require(SDL_RenderFillRect(renderer_, &rect));
+        };
+        auto text = [&](float x, float y, const char* s) { require(SDL_RenderDebugText(renderer_, x, y, s)); };
+        require(SDL_SetRenderScale(renderer_, 2, 2));
+        color(12, 14, 21);
+        require(SDL_RenderClear(renderer_));
+        color(35, 39, 49);
+        box(16, 18, 288, 203);
+        color(255, 208, 42);
+        text(32, 31, "NETWORK GAME");
+        color(119, 24, 24);
+        box(join_ ? 162 : 32, 50, 126, 22);
+        color(245, 245, 245);
+        text(78, 57, "HOST");
+        text(208, 57, "JOIN");
+        text(32, 88, join_ ? "Host IPv4 address" : "Local IPv4 address");
+        text(234, 88, "Port");
+        for (int i = 0; i < 2; ++i) {
+            float x = i ? 228 : 32;
+            if (i == field) color(255, 208, 42);
+            else color(130, 140, 156);
+            box(x, 102, i ? 60 : 186, 22);
+            color(10, 12, 18);
+            text(x+6, 109, fields[i].c_str());
+        }
+        if (retry) {
+            color(255, 160, 100);
+            text(32, 137, "Check address, port and host.");
+        }
+        color(225, 229, 235);
+        text(32, 157, "Left/Right  Host or join");
+        text(32, 172, "Tab         Switch field");
+        text(32, 194, "Enter  Connect     Esc  Cancel");
+        require(SDL_SetRenderScale(renderer_, 1, 1));
+        color(0, 0, 0);
+        require(SDL_RenderPresent(renderer_));
+    };
+    for (;;) {
+        paint();
+        SDL_Event e;
+        if (!SDL_WaitEvent(&e)) return Setup::cancelled;
+        if (e.type == SDL_EVENT_QUIT || e.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
+            quit_ = true;
+            return Setup::cancelled;
+        }
+        if (e.type == SDL_EVENT_WINDOW_FOCUS_LOST) active_ = false;
+        if (e.type == SDL_EVENT_WINDOW_FOCUS_GAINED) active_ = true;
+        if (!active_ || e.type != SDL_EVENT_KEY_DOWN) continue;
+        auto key = e.key.scancode;
+        if (e.key.repeat && key != SDL_SCANCODE_BACKSPACE) continue;
+        if (key == SDL_SCANCODE_ESCAPE) return Setup::cancelled;
+        if (key == SDL_SCANCODE_F4 && (e.key.mod & SDL_KMOD_ALT)) {
+            quit_ = true;
+            return Setup::cancelled;
+        }
+        if (key == SDL_SCANCODE_RETURN || key == SDL_SCANCODE_KP_ENTER) {
+            endpoint = fields[0] + ":" + fields[1];
+            return join_ ? Setup::join : Setup::host;
+        }
+        if (key == SDL_SCANCODE_LEFT || key == SDL_SCANCODE_RIGHT)
+            join_ = key == SDL_SCANCODE_RIGHT;
+        if (key == SDL_SCANCODE_TAB) {
+            field ^= 1;
+            replace = true;
+        }
+        auto& value = fields[field];
+        if (key == SDL_SCANCODE_BACKSPACE && !value.empty()) {
+            value.pop_back();
+            replace = false;
+        }
+        char digit = 0;
+        if (key >= SDL_SCANCODE_1 && key <= SDL_SCANCODE_0)
+            digit = char('0' + (key - SDL_SCANCODE_1 + 1) % 10);
+        if (key >= SDL_SCANCODE_KP_1 && key <= SDL_SCANCODE_KP_0)
+            digit = char('0' + (key - SDL_SCANCODE_KP_1 + 1) % 10);
+        if (!field && (key == SDL_SCANCODE_PERIOD || key == SDL_SCANCODE_KP_PERIOD)) digit = '.';
+        if (digit) {
+            if (replace) value.clear();
+            replace = false;
+            if (value.size() < (field ? 5u : 15u)) value += digit;
+        }
+    }
+}
+
 bool Backend::set_mode(u32 width, u32 height) {
     if (texture_ && width == width_ && height == height_) return true;
     if (texture_) SDL_DestroyTexture(texture_);

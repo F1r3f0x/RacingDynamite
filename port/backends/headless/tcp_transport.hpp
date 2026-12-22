@@ -1,5 +1,7 @@
 #pragma once
 #include <array>
+#include <functional>
+#include <string>
 #include <rd/core/hal/network.hpp>
 #include <rd/core/hal/roster.h>
 #include <string_view>
@@ -13,6 +15,7 @@ public:
     TcpTransport(const TcpTransport&) = delete;
     TcpTransport& operator=(const TcpTransport&) = delete;
     ~TcpTransport() override { close_session(); }
+    std::function<Setup(std::string&, bool)> prompt;
     bool configure(Setup role, std::string_view endpoint);
     u16 port() const noexcept { return bound_port_; }
     Setup setup_session() override;
@@ -34,6 +37,7 @@ private:
         bool flush();
         bool pump();
     };
+    Setup open_session();
     void attach(int fd);
     void refresh();
     Setup role_ = Setup::cancelled;

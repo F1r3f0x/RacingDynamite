@@ -228,6 +228,13 @@ void DebugSocketServer::sync_shadow(const EngineContext& ctx) {
     put_i32(0x00563D9Cu, ctx.game.menu_selected);
     put_i32(0x00553290u, ctx.game.race_load_stage);
     put_i32(0x00525E5Cu, ctx.game.in_race);
+    put_i32(0x004BE710u, ctx.menu.session.mode);
+    put_i32(0x004BE718u, ctx.menu.session.stage);
+    put_i32(0x004BE71Cu, ctx.menu.session.ready);
+    if (ctx.game.in_race) {
+        put_i32(0x00552F10u, ctx.world.settings.multiplayer_mode);
+        put_i32(0x00552F18u, ctx.world.timing.active ? 4 : ctx.menu.session.stage);
+    }
     put_i32(0x005DAFF0u, ctx.game.is_attract_demo_mode);
     put_i32(0x006192F0u, ctx.game.num_racers);
     put_i32(0x005530DCu, ctx.game.state_flag);

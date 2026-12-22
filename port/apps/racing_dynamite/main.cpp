@@ -1,3 +1,4 @@
+#include "tcp_transport.hpp"
 #include "profile.hpp"
 #include "headless_backend.hpp"
 #include "sdl_backend.hpp"
@@ -39,8 +40,17 @@ int run(int argc, char** argv) {
     std::filesystem::path assets = "build/port-assets", ghost, socket, profile_path;
     bool intro = true;
     unsigned limit = 0;
+    rd::headless::TcpTransport net;
+    using Setup = rd::hal::INetworkTransport::Setup;
     for (int i = 1; i < argc; ++i) {
         const std::string_view arg = argv[i];
+        if ((arg == "--host" || arg == "--join") && i + 1 < argc) {
+            if (!net.configure(arg == "--host" ? Setup::host : Setup::join, argv[++i])) {
+                std::cerr << "Expected one --host IPv4:PORT or --join IPv4:PORT\n";
+                return 2;
+            }
+            continue;
+        }
         if (arg == "--no-intro")
             intro = false;
         else if (arg == "--debug-socket" && i + 1 < argc)
@@ -57,7 +67,7 @@ int run(int argc, char** argv) {
             auto result = std::from_chars(value.data(), end, limit);
             if (result.ec != std::errc{} || result.ptr != end || !limit) return 2;
         } else {
-            std::cerr << "Usage: racing_dynamite [--debug-socket PATH] [--assets DIR] [--profile DIR] [--no-intro] "
+            std::cerr << "Usage: racing_dynamite [--host IPv4:PORT | --join IPv4:PORT] [--debug-socket PATH] [--assets DIR] [--profile DIR] [--no-intro] "
                          "[--race-ghost FILE] [--ticks N]\n";
             return 2;
         }
@@ -67,7 +77,6 @@ int run(int argc, char** argv) {
     rd::headless::PosixCaseInsensitiveVfs files(assets / "data");
     rd::headless::TocCdAudio cd;
     if (!cd.load_toc_json(assets / "toc.json")) throw std::runtime_error("Cannot open music TOC");
-    rd::hal::NullNetworkTransport net;
     rd::EngineContext ctx;
     ctx.services.clock = &backend;
     ctx.services.video = &backend;
@@ -76,6 +85,7 @@ int run(int argc, char** argv) {
     ctx.services.vfs = &files;
     ctx.services.cd_audio = &cd;
     ctx.services.automatic_music = true;
+    net.prompt = [&](std::string& address, bool retry) { return backend.network_dialog(address, retry); };
     ctx.services.network = &net;
     rd::Engine engine(ctx);
     if (!engine.init()) throw std::runtime_error("Engine initialization failed");

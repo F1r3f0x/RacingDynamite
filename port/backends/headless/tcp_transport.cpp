@@ -70,7 +70,20 @@ void TcpTransport::refresh() {
 
 TcpTransport::Setup TcpTransport::setup_session() {
     close_session();
-    if (role_ == Setup::cancelled) return role_;
+    if (role_ != Setup::cancelled) return open_session();
+    if (!prompt) return Setup::cancelled;
+    std::string endpoint = "127.0.0.1:31990";
+    for (bool retry = false;; retry = true) {
+        auto choice = prompt(endpoint, retry);
+        if (choice == Setup::cancelled) return choice;
+        if (!configure(choice, endpoint)) continue;
+        auto result = open_session();
+        role_ = Setup::cancelled;
+        if (result != Setup::cancelled) return result;
+    }
+}
+
+TcpTransport::Setup TcpTransport::open_session() {
     int fd = ::socket(AF_INET, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
     auto fail = [&] {
         std::perror("Network Game");

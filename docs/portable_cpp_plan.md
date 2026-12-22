@@ -1627,7 +1627,7 @@ The original calibration instructions refer to the Windows control panel.
 The [page defaults](../decomp/src/menu.c#L14470) put the cursor on No
 before entering a confirmation. The page replay checks a 160-tick wait
 at language selection and compares the subsequent animation with immediate
-confirmation. Page slides and network sessions remain incomplete.
+confirmation. Page slides and cross-machine network validation remain incomplete.
 Page navigation comparisons do not establish Windows framebuffer parity.
 
 #### Animated menu backdrop
@@ -2057,6 +2057,22 @@ all five captures through the Windows overlay layers and Canada shade table.
 This fixes the expected value for opaque pixels. Translucent pixels can admit
 multiple source indices. The test also checks that cancelling both prompts
 and returning to Continue restores the original capture byte for byte.
+
+In Network Game, use Left or Right to select Host or Join, Tab to switch
+between the address and port, and Enter to connect. Typing replaces the
+selected field. Backspace deletes one character and Escape cancels.
+The defaults use loopback for two local processes. For a trusted LAN,
+enter the host machine's local IPv4 address and the same port on both
+machines. The host enters setup first, chooses the course and starts
+from the lobby with Enter. The native dialog is a Linux replacement
+for DirectPlay. It connects directly without session browsing. Use
+trusted peers only. Sessions lack authentication and encryption.
+
+To bypass the dialog, launch one instance with `--host 127.0.0.1:31990`
+and the other with `--join 127.0.0.1:31990`. In each instance, select
+Network Game to open the session. See the [inventory](linux_inventory.md#linux-sessions)
+for limitations. Run the two-process SDL test with
+`python ../run-build-scratch.py -- uv run --frozen python -Bu port/tests/replay_network_sdl.py`.
 
 Use `--no-intro` to omit the six CDP clips, `--race-ghost FILE` to start a
 live GST trial or `--ticks N` to stop after a bounded run. For live inspection

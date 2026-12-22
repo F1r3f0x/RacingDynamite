@@ -80,6 +80,12 @@ bool load_menu(EngineContext& ctx) {
         return false;
     // Menu_InitAssets addresses these two sprites from the start of the PIC file.
     if (data.size() < 0x1354e + 106 * 256) return false;
+    for (std::size_t i = 0; i < g.lobby_cars.size(); ++i) {
+        const auto offset = 0x34e + i / 4 * 0x2c00 + i % 4 * 51;
+        gfx::SpriteDesc car{nullptr, 51, 44, 0, data.data() + offset, 256, 0x1900, 0x1600};
+        g.lobby_cars[i] = ctx.sprites.handle_op(&car, 0);
+        if (!g.lobby_cars[i]) return false;
+    }
     const gfx::SpriteDesc logos[] = {
         {nullptr, 253, 58, 0, data.data() + 0xfb4e, 256, 0x7e80, 0x1d00},
         {nullptr, 126, 106, 0, data.data() + 0x1354e, 256, 0x3f00, 0x3500}};
@@ -219,7 +225,16 @@ bool Engine::draw_menu(double delta) {
         if (!draw(65, 72, m.selected_item == 0, "HOST") || !draw(65, 91, m.selected_item == 1, "JOIN"))
             return false;
     } else if (page == 14) {
-        if (!draw(-1, 90, 3, "NETWORK GAME")) return false;
+        const auto* label = rd_menu_message(lang, 8);
+        const auto label_width = ctx_.fonts.get_text_width(label, ctx_.fonts.system_fonts[1]);
+        draw(-1, 10, 1, rd_menu_message(lang, 7));
+        draw(24, 29, 0, label);
+        draw(label_width + 51, 29, 2, rd_lobby_track(settings.track_index));
+        const auto& session = m.session;
+        if (!session.stage)
+            draw(-1, 174, 1, rd_menu_message(lang, session.mode == 4 ? 11 : session.peers ? 10 : 12));
+        else if (session.stage == 1 && session.mode == 4)
+            draw(-1, 174, 1, rd_menu_message(lang, 12));
     } else if (page >= 3 && page <= 6) {
         const int first = page < 5 ? 30 : 40;
         for (int i = 0; i < (page < 5 ? 4 : 5); ++i)
@@ -260,6 +275,14 @@ bool Engine::draw_menu(double delta) {
         panels.clear();
         if (!draw(-1, 90, 1, rd_menu_message(lang, 0))) return false;
     }
+    // Menu_DrawPageFrame composites the previous lobby layer, then draws
+    // the current roster into that layer for the following frame.
+    const bool lobby = page == 14 && !idle;
+    if (lobby && !g.lobby_layer) std::ranges::fill(g.panel_layer, 0);
+    if (lobby)
+        Race_ShadeBlit(g.panel_layer.data(), left, top, right, bottom, pixels.data(), left, top,
+                       g.shade.data(), 320, 320);
+    g.lobby_layer = lobby;
     if (!captions.empty()) {
         auto& layer = g.panel_layer;
         std::ranges::fill(layer, 0);
@@ -270,7 +293,27 @@ bool Engine::draw_menu(double delta) {
         for (const auto& line : captions)
             if (ctx_.fonts.draw_text(ctx_.sprites, renderer, line.text, line.id, line.x, line.y) != 1)
                 return false;
-        if (!idle && page == 21) {
+        if (!idle && page == 14) {
+            const auto drivers = std::span(settings.driver_types).first(std::clamp(settings.num_racers, 0, 8));
+            auto human = [](int type) { return type == 0 || type == 2; };
+            const int count = int(std::ranges::count_if(drivers, human));
+            int slot = 0;
+            const auto id = ctx_.fonts.system_fonts[7];
+            for (std::size_t i = 0; i < drivers.size(); ++i) {
+                if (!human(drivers[i])) continue;
+                const auto car = unsigned(settings.player_car_ids[i]);
+                if (car >= g.lobby_cars.size()) return false;
+                int x, y;
+                rd_lobby_position(count, slot++, &x, &y);
+                dispatch(ctx_, rd_menu_sprite(g.lobby_cars[car], x, y));
+                const auto& name = i ? settings.driver_names[i-1] : settings.player1_custom_name;
+                ctx_.fonts.fonts[id].alignment = 1;
+                auto result = ctx_.fonts.draw_text(ctx_.sprites, renderer,
+                    std::string_view(name.data(), std::ranges::find(name, char{}) - name.begin()), id, x, y + 22);
+                ctx_.fonts.fonts[id].alignment = 0;
+                if (result != 1) return false;
+            }
+        } else if (!idle && page == 21) {
             const auto& scores = settings.track_records[m.values[21][0]][m.values[21][1]];
             RdRecordLayer records{};
             static_assert(sizeof(scores.names) == 20);
@@ -293,7 +336,7 @@ bool Engine::draw_menu(double delta) {
             bottom = top + int(captions.size()) * 19 + 5;
         }
         if (top < 0 || bottom > 200 || bottom < top) return false;
-        if (bottom > top)
+        if (!lobby && bottom > top)
             Race_ShadeBlit(layer.data(), left, top, right, bottom, pixels.data(), left, top,
                            g.shade.data(), 320, 320);
     }

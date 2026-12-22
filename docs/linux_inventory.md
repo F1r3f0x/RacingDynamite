@@ -142,14 +142,15 @@ The [frame replay](../port/tests/replay_menu_frames.py) compares 240 sprite
 dispatches with the Windows routines, including negative coordinates,
 32-bit wrap, scale and rotation. Verification of these two wrappers ends at
 Gfx_DrawDispatch. The replay also runs the original Menu_DrawPageFrame
-and compares all 64,000 indexed pixels in 766 cases. These cover the four
+and compares all 64,000 indexed pixels in 880 cases. These cover the four
 language flags, all six localization tables, selection changes, both name
 editors, key capture and conflicts, locked and unlocked courses, animated
-track previews, records and credits. Both sides receive the same profile,
-page state and backdrop. Sprite handles are preloaded and the redraw flag
-is set. This isolates composition from navigation, animation timing, file
-loading, palette presentation and audio. The network and 3D car pages are
-excluded. The model replay checks the full logo and banner over five moving
+track previews, records, credits and lobbies. Both sides receive the same profile,
+page state and backdrop. Sprite handles are preloaded. The replay sets the
+redraw flag on lobby entry and retains the prior layer on later lobby ticks.
+This isolates composition from navigation, animation timing, file
+loading, palette presentation and audio. The 3D car pages are excluded.
+The model replay checks the full logo and banner over five moving
 frames. The backdrop replay checks the main menu shading bounds.
 
 The [preview adapter](../port/menu_preview.py) extracts the C car draw order,
@@ -171,7 +172,7 @@ and the polling loop of Menu_UpdateVehiclePreview. The clock replay
 compares the binary64 result and next timestamp, remaining delay and number
 of polls with Windows for 819 cases. It also exercises released and held
 presses. The key conflict replaces both binding columns until the message
-expires. Full model pixels and network pages remain open.
+expires. Full model pixels remain open.
 
 The [C adapter](../port/menu_preview.py) also uses Menu_SaveVehiclePreviewState.
 The clock replay compares all 38 saved fields in 80 Windows snapshots across
@@ -714,12 +715,27 @@ of remote controls, prediction, contact response and vehicle transitions.
 ### Linux sessions
 
 The [TCP transport](../port/backends/headless/tcp_transport.cpp) supports
-direct IPv4 sessions. Pass `--host 127.0.0.1:31990` on one rd_headless
+direct IPv4 sessions. Pass `--host 127.0.0.1:31990` on one Linux
 process and `--join 127.0.0.1:31990` on the other for local play. The
 Network Game item opens the connection. Enter setup on the host first.
 The host chooses race settings and starts from the lobby with Enter.
 Escape cancels the lobby. No listener opens when starting the application.
 Use only trusted peers. The protocol has no authentication or encryption.
+
+The SDL game also offers a keyboard setup dialog when no role is supplied.
+The [two-process replay](../port/tests/replay_network_sdl.py) uses two
+isolated Xwayland displays. It enters host and join through the dialog,
+checks the active race phase and six racers on both sides, then closes
+the client and checks the host returns to the menu. The SDL test also
+exercises cancellation, address editing and the retry screen.
+
+The frame replay includes 114 lobby frames across six languages. Windows
+shades the previous layer before drawing the next one. The first empty layer still changes some
+background colors through MENU.TAB. The renderer uses the original track table, the 51 by 44 car tiles, centered names, prompts
+and position table for one through six human players. Seven or eight use
+a Linux fallback with four cars per row. These extra layouts have no
+Windows reference in the table. Packet calls are stubbed during pixel
+comparisons and tested separately in the paired engine replay.
 
 The [roster adapter](../port/network_roster.py) uses the C enumeration
 callback and the stable slot merge from Network_PollPlayers. The
@@ -735,7 +751,7 @@ Transport entries remain partial. Linux assigns IDs in connection order,
 carries names in lobby packets and frames each payload with RD, version 1
 and a big-endian two-byte length. A lost connection ends the session.
 Windows provider enumeration, capabilities, system codes, session browser,
-DirectPlay compatibility, lobby graphics and cross-machine validation
+DirectPlay compatibility and cross-machine validation
 remain open. The seven-client test exercises transport capacity only.
 
 Some Windows routines prefixed with Menu run during races. In particular,

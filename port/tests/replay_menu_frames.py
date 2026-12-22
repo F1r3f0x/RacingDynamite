@@ -26,7 +26,7 @@ def reference():
     write(0x4be81c, BG)
     write(0x4be610, SHADE)
     cpu.mem_write(SHADE, (ART / 'MENU.TAB').read_bytes())
-    cpu.mem_map(0x1100000, 32*65536)
+    cpu.mem_map(0x1100000, 48*65536)
     # Edge buffers for the Windows scaled sprite rasterizer.
     cpu.mem_map(0x760000, 0x20000)
     write(0x51aa5c, 0x761000, 0x764000, 0x767000)
@@ -59,7 +59,15 @@ def reference():
     handles = [sprite(flags, 846+61*53*i, 61, 53, 61) for i in range(12)]
     tracks = (ART / 'TRK_SPR.PIC').read_bytes()
     previews = [sprite(tracks, 846+115*99*i, 115, 99, 115, 0x3980, 0x3980) for i in range(7)]
+    for i in range(12):
+        offset = 846 + i//4 * 44 * 256 + i%4 * 51
+        write(0x4be7d0 + 4*i, sprite(system, offset, 51, 44, 256, 25*256, 22*256))
+    # Render one snapshot. The packet replay covers the callbacks after composition.
+    for address in (0x40cec0, 0x40d200):
+        cpu.mem_write(address, bytes([0xc3]))
     slots = (23, 22, 20, 18, 17, 16, 15, 19, 14, 10, 11, 12, 13, 7, 8, 9, 21, 3, 4, 5, 6, 24, 0, 1, 2)
+
+    previous = None
 
     def render(lang, page, selected, variant, timer, now, profile, background):
         addr = [ROOTS[lang] - (24-i)*24 for i in range(25)]
@@ -75,13 +83,20 @@ def reference():
         write(MODE, edit)
         cpu.mem_write(STATE, b'ABZ\0' if edit == 1 else bytes(4))
         write(STATE+0x174, 3 if edit == 1 else 0)
-        write(0x4be58c, 1)
+        nonlocal previous
+        write(0x4be58c, int(page != 14 or previous != 14))
+        previous = page
         write(STATE+0x104, selected, 320, 200)
         write(STATE+0x130, FONTS, 1, 0)
         write(STATE+0x2d0, addr[page])
         write(STATE+0x358, addr[page])
         write(addr[page]+20, selected)
         write(0x4be618, *(handles[i+6*(i == lang)] for i in range(5)))
+        if page == 14:
+            write(0x4be568, 1)
+            write(0x50f9e4, 3 if variant < 16 else 4)
+            write(0x4be718, int(variant >= 22))
+            write(0x50f7a8, (variant - 10) % 6)
         if page == 18:
             items, = struct.unpack('<I', cpu.mem_read(addr[page]+16, 4))
             cpu.mem_write(items+26, struct.pack('<h', variant != 4))
@@ -99,6 +114,13 @@ def reference():
         assert not live
         return cpu.mem_read(FRAME, 64000)
     return render
+
+
+def lobby_cases():
+    for lang in range(6):
+        for variant in range(10, 28):
+            yield lang, 14, 0, variant, 0
+        yield lang, 14, 0, 27, 0
 
 
 def cases():
@@ -121,6 +143,7 @@ def cases():
             yield lang, 15, 1, 101+step*27, 0
         for card in range(16):
             yield lang, 23, 0, 0, 1080 + 168*card
+    yield from lobby_cases()
 
 
 def dispatch(binary):

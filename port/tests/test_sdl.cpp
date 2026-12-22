@@ -89,6 +89,27 @@ void test() {
         backend.poll();
     };
     refocus();
+    auto dialog = [&](std::initializer_list<SDL_Scancode> keys, std::string& address, bool retry) {
+        for (auto key : keys) {
+            SDL_Event choice{};
+            choice.type = SDL_EVENT_KEY_DOWN;
+            choice.key.scancode = key;
+            choice.key.down = true;
+            check(SDL_PushEvent(&choice));
+        }
+        return backend.network_dialog(address, retry);
+    };
+    using Setup = rd::hal::INetworkTransport::Setup;
+    std::string address = "127.0.0.1:31990";
+    check(dialog({SDL_SCANCODE_ESCAPE}, address, false) == Setup::cancelled);
+    check(dialog({SDL_SCANCODE_RIGHT, SDL_SCANCODE_1, SDL_SCANCODE_0, SDL_SCANCODE_PERIOD,
+                  SDL_SCANCODE_0, SDL_SCANCODE_PERIOD, SDL_SCANCODE_0, SDL_SCANCODE_PERIOD,
+                  SDL_SCANCODE_2, SDL_SCANCODE_TAB, SDL_SCANCODE_KP_7, SDL_SCANCODE_KP_8,
+                  SDL_SCANCODE_BACKSPACE, SDL_SCANCODE_9, SDL_SCANCODE_KP_ENTER},
+                 address, false) == Setup::join);
+    check(address == "10.0.0.2:79");
+    check(dialog({SDL_SCANCODE_LEFT, SDL_SCANCODE_RETURN}, address, true) == Setup::host);
+    check(!backend.pop_key_event(key));
     auto enter = [&](SDL_Scancode scan, bool down, bool repeat = false) {
         event = {};
         event.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
