@@ -246,6 +246,7 @@ struct MenuState {
     i32 preview_timer() const { return active_page == 15 ? motion.track : motion.car; }
     void advance_preview(double delta);
     i32 cd_track_limit = 7;
+    bool pending_track_right = false;
     bool exit_requested = false;
     bool championship_enabled = true;
     std::array<i32, 16> page_history{24}, selection_history{};
@@ -333,8 +334,6 @@ struct CdState {
     i32 track_count = 0;
     i32 race_track = 0, last_check = 0;
     u32 paused_ms = 0;
-    i32 menu_mode = -99, applied_cd_level = -99;
-    u32 menu_poll_ms = 0;
     std::array<i32, kMaxSlots> track_start_frames{};
     std::array<i32, kMaxSlots> track_lengths{};
 };

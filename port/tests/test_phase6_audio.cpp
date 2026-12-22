@@ -260,6 +260,33 @@ void silent_race() {
     engine.shutdown();
 }
 
+void menu_track_change() {
+    headless::FixedStepClock clock(16);
+    headless::HeadlessInputSource keys;
+    EngineContext ctx;
+    ctx.services.clock = &clock;
+    ctx.services.input = &keys;
+    Engine engine(ctx);
+    CHECK(engine.init());
+    auto tick = [&] { clock.advance(); CHECK(engine.tick()); };
+    tick();
+    auto& menu = ctx.menu;
+    menu.active_page = 11;
+    menu.selected_item = 2;
+    menu.values[11][2] = 8;
+    ctx.cd.track_count = 5;
+    tick();
+    CHECK(menu.cd_track_limit == 5 && menu.values[11][2] == 8 && menu.pending_track_right);
+    tick();
+    CHECK(menu.values[11][2] == -1 && !menu.pending_track_right);
+    menu.values[11][2] = 7;
+    tick();
+    keys.push_key({205, true});
+    tick();
+    CHECK(menu.values[11][2] == -1 && !menu.pending_track_right);
+    engine.shutdown();
+}
+
 void menu_lifetime() {
     if (!std::filesystem::is_directory("build/port-assets/data")) return;
     headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
@@ -683,6 +710,37 @@ void bank_lifetime() {
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--menu-music") {
+        RdMenuMusic state{};
+        i32 steps, language, enabled, mode;
+        double intro;
+        struct Drive { i32 playing, media; } drive;
+        while (std::cin >> state.poll >> state.level >> state.mode >> steps >> language >> intro
+                        >> enabled >> mode >> drive.playing >> drive.media) {
+            rd_menu_music(&state, steps, 1, language, intro, enabled, mode,
+                          [](void* context, RdMusicOp op, i32 arg) -> i32 {
+                auto& cd = *static_cast<Drive*>(context);
+                std::cout << int(op) << ' ' << arg << ' ';
+                switch (op) {
+                case RD_MUSIC_PLAYING: return cd.playing;
+                case RD_MUSIC_MEDIA: return cd.media;
+                case RD_MUSIC_INIT: return 5;
+                case RD_MUSIC_RANDOM: return 16384;
+                default: return 0;
+                }
+            }, &drive);
+            std::cout << state.poll << ' ' << state.level << ' ' << state.mode << '\n';
+        }
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--track-limit") {
+        i32 tracks, selected, maximum;
+        while (std::cin >> tracks >> selected >> maximum) {
+            auto right = rd_menu_track_limit(tracks, selected, &maximum);
+            std::cout << maximum << ' ' << right << '\n';
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--cd-commands") {
         i32 starts[10] = {0, 150, 25690, 48649, 80187, 102946, 123697, 145526, 170732};
         i32 lengths[10] = {171784};
@@ -903,6 +961,7 @@ int main(int argc, char** argv) {
     CHECK(argc == 1);
     bank_lifetime();
     silent_race();
+    menu_track_change();
     menu_lifetime();
     adjust_loop();
     cd_playback();

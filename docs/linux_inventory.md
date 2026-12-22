@@ -1616,6 +1616,26 @@ full-pool ticks. Linux uses signed 16-bit stereo for game output. Host
 allocation and release, device scheduling and physical playback remain
 outside the software mixer comparisons.
 
+### Menu music and track selection
+
+The [menu audio adapter](../port/menu_audio.py) reuses the CD branches
+from Menu_Tick, Menu_PollAndStartCDTrack and Menu_DrawPageFrame. The
+[playback replay](../port/tests/replay_music.py) compares 864 schedules
+with Windows, including callback order before the preview input poll,
+records, language selection, muted playback, missing media and simultaneous
+poll and mode changes. The latter can consume two random draws. The
+executable resumes polling at intro time 1278 and applies changed track
+modes strictly above 1278. The adapter corrects the reconstructed C poll
+comparison locally. The Windows checkout remains unchanged.
+
+Another 783 comparisons cover the track maximum and synthetic Right key.
+Zero tracks preserve the prior maximum. A positive count caps the selector
+at 25 and a saved mode above the maximum queues Right for the next poll.
+The [native test](../port/tests/test_phase6_audio.cpp) checks the next
+poll and merging with a physical Right press. Menu_Tick and
+Menu_DrawPageFrame remain partial. The replay substitutes drive services,
+and the Linux adapter rejects invalid file track tables before playback.
+
 ### Audio startup and device failure
 
 The [audio adapter](../port/sound_requests.py) binds the C startup,

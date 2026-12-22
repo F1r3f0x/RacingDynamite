@@ -30,7 +30,7 @@ void MenuState::reset_navigation() {
     transition_timers = {};
     page_history = {language};
     selection_history = {};
-    binding_key = editing_name = reset_back_ = false;
+    binding_key = editing_name = reset_back_ = pending_track_right = false;
     // Rebuild the difficulty widget from earned progress. Active codes
     // reapply their limits on the next poll, including automatic Enter.
     difficulty_limit_ = int(settings_.menu_setting_player_count);
@@ -189,6 +189,10 @@ void MenuState::poll_controls(input::InputState& input, hal::INetworkTransport* 
         bool pressed = input.consume_menu_flag(static_cast<u8>(scan));
         // Menu_Tick writes the Enter edge before Menu_UpdateVehiclePreview.
         if (scan == 28 && returning_from_race && active_page == language) pressed = true;
+        if (scan == 0xcd && pending_track_right) {
+            pending_track_right = false;
+            pressed = true;
+        }
         if (scan == 1 && reset_back_) {
             reset_back_ = false;
             pressed = true;

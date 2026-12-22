@@ -164,42 +164,32 @@ bool Engine::init_cd_tracks() {
     return true;
 }
 
-void Engine::update_menu_music(double delta) {
-    auto& cd = ctx_.cd;
+void Engine::update_menu_music(int steps, bool apply) {
+    if (!ctx_.services.automatic_music || !ctx_.services.cd_audio) return;
     const auto& menu = ctx_.menu;
-    if (!ctx_.services.automatic_music || !ctx_.services.cd_audio ||
-        menu.active_page == 24 || menu.active_page == 21 || ctx_.intro.elapsed) return;
-    // Menu_Tick mutes the drive without stopping the disc or resetting its poll timer.
-    const auto level = menu.values[11][0];
-    if (level != cd.applied_cd_level) {
-        cd.applied_cd_level = level;
-        rd_cd_set_audio(i32(level * 25.5), ctx_.services.cd_audio, [](void* device, i32 enabled) -> i32 {
-            return static_cast<hal::ICdAudio*>(device)->set_audio_enabled(enabled != 0);
-        });
-    }
-    if (!level) return;
-    // Menu_Tick includes a final fractional step, even for an integral delta.
-    const int steps = 1 + int(delta);
-    cd.menu_poll_ms += 27 * steps;
-    const bool poll = cd.menu_poll_ms > 2000;
-    if (poll) cd.menu_poll_ms %= 2025;
-    const int mode = menu.values[11][2];
-    if (cd.menu_mode == mode) {
-        if (!poll) return;
-        auto* drive = ctx_.services.cd_audio;
-        if (drive->is_playing()) {
-            drive->probe_media();
-            if (drive->is_playing()) return;
+    rd_menu_music(&music_, steps, apply, menu.active_page == 24, ctx_.intro.elapsed,
+                  menu.values[11][0], menu.values[11][2], [](void* context, RdMusicOp op, i32 arg) -> i32 {
+        auto& engine = *static_cast<Engine*>(context);
+        auto& ctx = engine.ctx_;
+        auto* drive = ctx.services.cd_audio;
+        switch (op) {
+        case RD_MUSIC_PLAYING:
+            if (drive->is_playing()) drive->probe_media();
+            return drive->is_playing();
+        case RD_MUSIC_SILENCE: engine.silence_output(); break;
+        case RD_MUSIC_MEDIA: return engine.check_cd_media_present();
+        case RD_MUSIC_INIT: return engine.init_cd_tracks() ? ctx.cd.track_count : 0;
+        case RD_MUSIC_RANDOM: return crt_random(ctx.world.ai_random);
+        case RD_MUSIC_PLAY:
+            if (!engine.play_cd_track(arg)) engine.stop_cd();
+            break;
+        case RD_MUSIC_ENABLE:
+            return rd_cd_set_audio(arg, drive, [](void* device, i32 enabled) -> i32 {
+                return static_cast<hal::ICdAudio*>(device)->set_audio_enabled(enabled != 0);
+            });
         }
-    }
-    cd.menu_mode = mode;
-    silence_output();
-    if (!check_cd_media_present() || !init_cd_tracks()) return;
-    int track = mode ? mode : 7;
-    if (mode == -1) {
-        track = 1 + crt_random(ctx_.world.ai_random) * cd.track_count / 32768;
-    }
-    if (!play_cd_track(track)) stop_cd();
+        return 0;
+    }, this);
 }
 
 void Engine::select_race_music() {
@@ -216,7 +206,6 @@ void Engine::select_race_music() {
 }
 
 void Engine::start_race_music(bool probe) {
-    ctx_.cd.menu_mode = -99;
     if (!ctx_.services.automatic_music || !ctx_.services.cd_audio) return;
     if (probe && (!check_cd_media_present() || !init_cd_tracks())) return;
     // Windows uses physical track numbers. Track 1 contains game data.
@@ -499,6 +488,7 @@ bool Engine::tick() {
         menu_io_.preview_audio = menu_io_.enabled;
         ctx_.game.main_state = 0;
         ctx_.game.menu_state = 1;
+        music_ = {0, -99, -99};
         // Prime both timestamps on entry so a race never counts as menu time.
         rd_menu_delta(i32(previous), &menu_time_);
         rd_preview_delta(i32(previous), &control_time_);
@@ -572,6 +562,7 @@ bool Engine::tick() {
         const auto now = i32(ctx_.platform.last_frame_time_ms);
         const double frame_delta = std::max(0., rd_menu_delta(now, &menu_time_));
         const double control_delta = rd_preview_delta(now, &control_time_);
+        if (!ctx_.intro.elapsed) update_menu_music(1 + int(frame_delta), true);
         rd_menu_volume(&menu_io_, menu.values[11][1]);
         menu.advance_preview(frame_delta);
         menu.opening_timer = rd_menu_opening_step(menu.opening_timer, frame_delta);
@@ -581,7 +572,6 @@ bool Engine::tick() {
             if (!update_intro(frame_delta, control_delta)) return false;
         } else if (!menu.pending_callback) {
             const auto page = menu.active_page;
-            if (ctx_.cd.track_count > 0) menu.cd_track_limit = std::min(25, ctx_.cd.track_count);
             menu.process_controls(ctx_.input, control_delta, ctx_.services.network);
             for (auto [slot, volume] : menu.sound_events)
                 play_menu_sound(slot, volume, 22000);
@@ -621,7 +611,10 @@ bool Engine::tick() {
         if (menu.active_page == 14 && ctx_.services.network && !ctx_.game.race_load_stage)
             menu.tick_lobby(*ctx_.services.network);
         if (!menu.exit_requested && !ctx_.game.race_load_stage) {
-            update_menu_music(frame_delta);
+            // Menu_DrawPageFrame writes a Right edge for the next control poll.
+            if (!ctx_.intro.elapsed && rd_menu_track_limit(ctx_.cd.track_count, menu.values[11][2],
+                                                           &menu.cd_track_limit))
+                menu.pending_track_right = true;
             rd_menu_poll_audio(&menu_io_);
             if (ctx_.services.vfs) {
                 if (!ctx_.intro.elapsed && !draw_menu(frame_delta)) return false;
@@ -677,7 +670,6 @@ void Engine::shutdown() {
     ctx_.menu_samples.clear();
     stop_cd();
     if (auto* cd = ctx_.services.cd_audio) cd->set_audio_enabled(true);
-    ctx_.cd.applied_cd_level = -99;
     ctx_.platform.native_stage = 2;
     ctx_.platform.shutdown_guard = 1;
     initialized_ = false;

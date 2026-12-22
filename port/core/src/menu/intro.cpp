@@ -53,6 +53,7 @@ bool Engine::update_intro(double delta, double control_delta) {
             } else if (!more)
                 t = 1278.;
         }
+        update_menu_music(1, false);
     }
     const auto fade = rd_menu_fade(t, !v.started);
     if (fade.from != RD_FADE_NONE) {
@@ -69,6 +70,7 @@ bool Engine::update_intro(double delta, double control_delta) {
     // Menu_Tick runs Menu_UpdateVehiclePreview after decoding and fading.
     // Only the first qualifying flag resets the timer. Later flags in the
     // same scan can already act on the underlying page.
+    update_menu_music(0, true);
     const double before = t;
     ctx_.menu.process_controls(ctx_.input, control_delta, ctx_.services.network, &t);
     const bool skipped = t != before;

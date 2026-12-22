@@ -4,7 +4,56 @@ import sys
 
 
 FUNCTIONS = ('Menu_PlaySound', 'Menu_InitAudio', 'Menu_UpdateAudio', 'Menu_PollAudio',
-             'Menu_InitDisplayMode', 'Menu_FlipScreen')
+             'Menu_InitDisplayMode', 'Menu_FlipScreen', 'Menu_Tick', 'Menu_DrawPageFrame')
+
+
+def music(text):
+    start = text.index('{', text.index('static void Menu_PollAndStartCDTrack(void)\n{'))
+    play = text[start:text.index('\n}', start) + 2]
+    start = text.index('            if (*(const int32_t *)(settings + 0xfb) != 0 &&')
+    poll = text[start:text.index('            if (g_menuKeyConflictTimer', start)]
+    start = text.index('    {\n        int32_t cd_en =', start)
+    apply = text[start:text.index('    {\n        int32_t vol =', start)]
+    code = f'''
+static void start_track(int32_t mode, RdMusicCall call, void* context)
+{play}
+
+void rd_menu_music(RdMenuMusic* state, int32_t steps, int32_t apply, int32_t language,
+                   double intro, int32_t enabled, int32_t mode, RdMusicCall call, void* context)
+{{
+    while (steps-- > 0) {{
+{poll}    }}
+    if (!apply) return;
+{apply}}}
+'''
+    bindings = {
+        'Audio_SilenceOutputThunk()': 'call(context, RD_MUSIC_SILENCE, 0)',
+        'Audio_CheckCDMediaPresent()': 'int32_t g_cdAudioMediaPresent = call(context, RD_MUSIC_MEDIA, 0)',
+        'Audio_InitCDTracks()': 'int32_t g_cdTrackCount = call(context, RD_MUSIC_INIT, 0);\n        if (g_cdTrackCount <= 0) return',
+        'Crt_Random()': 'call(context, RD_MUSIC_RANDOM, 0)',
+        'Audio_PlayCDTrack(track)': 'call(context, RD_MUSIC_PLAY, track)',
+        'Audio_IsCDPlaying()': 'call(context, RD_MUSIC_PLAYING, 0)',
+        'Audio_SetCDAudioEnabled(': 'call(context, RD_MUSIC_ENABLE, ',
+        'Menu_PollAndStartCDTrack()': 'start_track(mode, call, context)',
+        '*(const int32_t *)((const uint8_t *)&g_menuPersistentSettings + 0xf7)': 'mode',
+        '*(const int32_t *)(settings + 0xf7)': 'mode',
+        '*(const int32_t *)(settings + 0xfb)': 'enabled',
+        'g_menuCdPollTimer': 'state->poll',
+        'g_menuAppliedCdMusicLevel': 'state->level',
+        'g_menuAppliedCdTrackMode': 'state->mode',
+        '(uint32_t)g_menuItemPointers[0x54 / 4] != g_menuPageRuntime.saved_current_page': '!language',
+        '!Menu_StoredDoubleNonZero(&g_menuTimer850)': 'intro == 0.',
+        # Windows starts polling at 1278 inclusive. The reconstructed C
+        # comparison here is reversed (see replay_music.check_schedule).
+        'Menu_LtOrUnord(g_menuTimer850.value, c[2])': 'intro >= 1278.',
+        '!Menu_LeOrUnord(g_menuTimer850.value, c[2])': 'intro > 1278.',
+        'c[18]': '25.5',
+    }
+    for name, replacement in bindings.items():
+        if name not in code:
+            raise ValueError(name)
+        code = code.replace(name, replacement)
+    return code
 
 
 def generate(source):
@@ -26,6 +75,14 @@ def generate(source):
     display = routine('InitDisplayMode').replace('g_menuCameraObject->screen_center_x', 'io->center')
     display = display.replace('g_menuCameraObject->zoom', 'io->zoom')
     flip = routine('FlipScreen').replace('g_menuStartupTables.resolution_slots', 'g_screenResolutions')
+    # Map the packed menu table to the selector's maximum and Right edge.
+    start = text.index('    if (tracks > 0)', text.index('tracks = *(volatile int32_t *)&g_cdTrackCount;'))
+    selector = text[start:text.index('    g_joystickDevices[0].enabled', start)]
+    selector = selector.replace('        item = g_menuItemPointers[10];\n', '')
+    selector = selector.replace('((volatile int32_t *)item->sub_data)[16]', '*maximum')
+    selector = selector.replace('        maximum = (volatile int32_t *)item->sub_data + 16;\n', '')
+    selector = selector.replace('        selected = g_menuPersistentSettings.cd_track_mode;\n', '')
+    selector = selector.replace('g_menuPageRuntime.settings_control[0xcd]', 'right')
     return f'''#include <rd/core/audio/menu_audio.h>
 
 static const struct {{ int32_t width, height; }} g_screenResolutions[] = {resolutions};
@@ -51,6 +108,12 @@ static const struct {{ int32_t width, height; }} g_screenResolutions[] = {resolu
 #define Gfx_Rebuild() io->call(io->context, RD_MENU_REBUILD, io->width, io->height)
 #define Gfx_SurfaceCopyPixelsDispatch(p,stride,x,y,w,h,s,dx,dy) io->call(io->context, RD_MENU_COPY, w, h)
 
+int32_t rd_menu_track_limit(int32_t tracks, int32_t selected, int32_t* maximum)
+{{
+    int32_t right = 0;
+{selector}    return right;
+}}
+
 int32_t rd_menu_update_audio(RdMenuIO* io)
 {routine('UpdateAudio')}
 int32_t rd_menu_poll_audio(RdMenuIO* io)
@@ -73,7 +136,7 @@ int32_t rd_menu_play_sound(int32_t g_menuAudioEnabled, int32_t sample_id, int32_
 {{
     RdMenuRequest g_menuSoundRequest;{body}
 }}
-'''
+''' + music(text)
 
 
 if __name__ == '__main__':
