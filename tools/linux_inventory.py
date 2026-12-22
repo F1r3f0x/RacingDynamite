@@ -715,7 +715,7 @@ REVIEWS = {
     'Race_PublishSceneryParticle': ('verified', 'port/particle_c.py', 'publisher smoke fragments environment pair_effects'),
     'Race_UpdateSceneryParticles': ('partial', 'race/particles.cpp', 'smoke fragments environment textures'),
     'Race_UpdateWeatherGeometry': ('partial', 'race/weather.cpp', 'weather lightning smoke test_phase7_scene.cpp'),
-    'Race_UpdateWeatherBounds': ('partial', 'race/scene.cpp', 'weather scene'),
+    'Race_UpdateWeatherBounds': ('verified', 'port/weather_c.py', 'weather test_phase7_camera.cpp test_phase7_scene.cpp'),
     'Race_ResetVehicleToRoad': ('partial', 'race/recovery.cpp', 'recovery strikes opening_clock test_phase7_scene.cpp'),
     'Race_CaptureGhostFrame': ('verified', 'port/ghost_capture.py', 'capture save_trial rival test_phase7_timing.cpp opening_clock'),
     'Race_UpdateGhostMotion': ('partial', 'race/replay.cpp', 'ghost rival opening_clock'),

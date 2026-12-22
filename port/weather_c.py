@@ -2,9 +2,11 @@
 from pathlib import Path
 import sys
 
-FUNCTIONS = ('Race_FadePalette', 'Race_UpdatePointParticleType2', 'Race_UpdatePaletteParticleType6',
-             'Race_UpdateFlyingPartParticleType5', 'Race_UpdateSpriteParticleType1', 'Race_UpdateSpriteParticleType4', 'Race_UpdateMeshParticleType8',
-             'Race_UpdateSnapshotQuadParticleType9', 'Race_UpdateAttachedSpriteParticleType11')
+RACE_FUNCTIONS = ('Race_FadePalette', 'Race_UpdatePointParticleType2', 'Race_UpdatePaletteParticleType6',
+                  'Race_UpdateFlyingPartParticleType5', 'Race_UpdateSpriteParticleType1',
+                  'Race_UpdateSpriteParticleType4', 'Race_UpdateMeshParticleType8',
+                  'Race_UpdateSnapshotQuadParticleType9', 'Race_UpdateAttachedSpriteParticleType11')
+FUNCTIONS = (*RACE_FUNCTIONS, 'Race_UpdateWeatherBounds')
 
 
 def attached(body, quad):
@@ -63,7 +65,26 @@ int rd_fragment(SceneryParticle *particle, WeatherPose *pose, uint8_t *bytes, ui
 """
 
 
-def generate(source):
+def bounds(source):
+    lines = source.read_text().splitlines()
+    write = next(i for i, line in enumerate(lines) if line.startswith('#define SET_VIEW('))
+    first = lines.index('void Race_UpdateWeatherBounds(void)')
+    last = lines.index('}', first)
+    body = lines[first + 1:last + 1]
+    body.remove('    uint32_t offset;')
+    # The dispatcher supplies the current racer's section and independent view flags.
+    yield '#define READ_POSITION() (position = section)'
+    yield from lines[write:lines.index('} while (0)', write) + 1]
+    yield 'void rd_weather_bounds(int32_t g_CurrentTrackIndex, int32_t g_WeatherType,'
+    yield '                      int32_t g_ActiveVehicleIndex, int32_t g_IsSplitScreen,'
+    yield '                      int32_t section, bool g_WeatherActive[2])'
+    yield f'#line {first + 2} "decomp/src/race_weather_bounds.c"'
+    yield from body
+    yield '#undef SET_VIEW'
+    yield '#undef READ_POSITION'
+
+
+def generate(source, bounds_source):
     lines = source.read_text().splitlines()
     yield '#include "weather_adapter.h"'
     for prefix in ('const volatile double g_racePointParticleScale ',
@@ -108,7 +129,7 @@ void rd_shape(SceneryParticle *p, WeatherPose *pose, uint8_t *bytes,
     g_pSceneryObjectDescriptors = NULL;
 }
 """
-    for name in FUNCTIONS:
+    for name in RACE_FUNCTIONS:
         first, = (i for i, line in enumerate(lines)
                   if line.startswith(('void ', 'uint8_t *')) and name + '(' in line)
         last = lines.index('}', first)
@@ -150,7 +171,9 @@ void rd_resolution_palette(uint8_t *out, const uint8_t *colors, int active,
 #undef g_WeatherViewportCount
 }
 """
+    yield from bounds(bounds_source)
 
 
 if __name__ == '__main__':
-    Path(sys.argv[2]).write_text('\n'.join(generate(Path(sys.argv[1]))) + '\n')
+    source, bounds_source, target = map(Path, sys.argv[1:])
+    target.write_text('\n'.join(generate(source, bounds_source)) + '\n')

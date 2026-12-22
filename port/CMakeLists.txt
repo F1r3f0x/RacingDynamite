@@ -34,6 +34,8 @@ foreach(unit spline_c obstacle_math particle_c weather_c pause_c shade_c viewpor
     set(extra_input "")
     if(unit STREQUAL "ghost_capture")
         set(extra_input "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race_ghost_save.c")
+    elseif(unit STREQUAL "weather_c")
+        set(extra_input "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race_weather_bounds.c")
     elseif(unit STREQUAL "spline_c")
         set(owner track_spline_load)
         set(extra_owner ../decomp/src/menu.c ../decomp/src/race_ai_setup.c ../decomp/src/race_ai_control.c ../decomp/include/race_ai_control.h)

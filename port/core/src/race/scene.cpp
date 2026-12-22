@@ -417,14 +417,6 @@ bool RaceWorldState::setup_scene(hal::IFileSystem& fs, gfx::LisaSystem& lisa, ha
     return true;
 }
 
-void RaceWeather::update_bounds(u32 view, i32 section) {
-    if (view >= active.size()) return;
-    const auto distance = section < 0 ? 0u - u32(section) : u32(section);
-    active[view] = (type == 1 && section > 45 && section < 120) ||
-                   (type == 2 && distance > 28 && distance < 100) ||
-                   (type == 3 && distance > 0 && distance < 30);
-}
-
 bool RaceWorldState::advance_scenery(gfx::LisaSystem& lisa, u32 now) {
     // GameState_Dispatch uses a separate 36 Hz camera/animation accumulator.
     int steps = rd_pos_ticks(now, animation_start, &animation_fraction, &animation_elapsed);

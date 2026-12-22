@@ -957,6 +957,17 @@ scenery loop open.
 fade, resolution palette branch and particle routines for types 1, 2, 4,
 5, 6, 8, 9 and 11 from race.c. Linux supplies the random
 stream, scene slots, spatial grid, sound requests and palette storage.
+The same build step compiles [the C weather bounds routine](../decomp/src/race_weather_bounds.c),
+with the racer section and per-view flags supplied by the engine. The
+dispatcher updates the two local view flags after physics, camera and
+vehicle effects, even for a wrecked local racer. All 32,340 differential
+cases match the original flags across tracks, weather types, section
+boundaries, and solo and split-screen views. The comparison uses independent,
+stable state fields. Live Canada, USA and Austria runs reach peak weather
+and clear it on leaving the affected sections.
+[Bounds replay](../build/live-session/pursue-render-divergence/weather-replay.log) ·
+[Live passes](../build/live-session/pursue-render-divergence/weather-live.log)
+
 [Weather replay](../port/tests/replay_weather.py) compares all 768 output
 bytes in 72 direct Windows fades with no mask, a mixed mask and a full mask.
 [Display key replay](../port/tests/replay_display_keys.py) covers every rain

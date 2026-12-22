@@ -1,5 +1,6 @@
 #pragma once
 
+#include <stdbool.h>
 #include <stdint.h>
 #include "../../../../decomp/include/scenery_particle.h"
 
@@ -24,6 +25,8 @@ typedef struct LightningFrame {
 } LightningFrame;
 
 uint8_t *Race_FadePalette(const uint8_t *, int32_t, int32_t, int32_t, double, const int32_t *);
+void rd_weather_bounds(int32_t track, int32_t type, int32_t view, int32_t split,
+                       int32_t section, bool active[2]);
 void rd_resolution_palette(uint8_t *out, const uint8_t *colors, int active,
                            int split, int type, int32_t faces);
 const uint8_t *rd_lightning_mesh(void);

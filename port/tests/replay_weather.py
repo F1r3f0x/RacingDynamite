@@ -8,6 +8,36 @@ from replay_driving import BINARY, ROOT
 
 sys.path.insert(0, str(ROOT / 'tests'))
 from race_weather_update.run import WeatherUpdateOracle, RAIN, DESCS, VOICE
+from weather_bounds.run import ENTRY, FLAGS, Weather
+
+
+def bounds():
+    oracle = Weather()
+    vm = oracle.engine(None)
+    positions = sorted({-2**31, 2**31-1, 0} | {
+        sign * (edge + step)
+        for edge in (0, 28, 30, 45, 100, 120)
+        for sign, step in product((-1, 1), (-1, 0, 1))
+    })
+    view_modes = ((0, 0), (0, 1), (1, 0), (1, 1), (1, 2), (2, 1), (-1, 1))
+    cases, expected = [], []
+    for kind, track, (view, split), pos in product((0, 1, 2, 3, 4), range(7), view_modes, positions):
+        original = oracle.observe(vm, ENTRY, kind, track, view, split, pos, 'normal')
+        writes = [(addr, value) for op, addr, value in original['accesses']
+                  if op == 'write' and addr in (FLAGS, FLAGS + 4)]
+        for first, second in product(range(2), repeat=2):
+            flags = [first, second]
+            for addr, value in writes:
+                flags[(addr - FLAGS) // 4] = value
+            cases.append((kind, track, view, split, pos, first, second))
+            expected.append(tuple(flags))
+    payload = ''.join(' '.join(map(str, case)) + '\n' for case in cases)
+    actual = subprocess.check_output([BINARY.with_name('rd_scene_tests'), '--weather-bounds'],
+                                     input=payload, text=True)
+    for case, want, line in zip(cases, expected, actual.splitlines(), strict=True):
+        got = tuple(map(int, line.split()))
+        assert got == want, (case, want, got)
+    print(f'Matched {len(cases)} Windows weather-bound cases including both view flags and signed limits')
 
 
 def fades():
@@ -38,6 +68,7 @@ def fades():
 
 
 def main():
+    bounds()
     fades()
     oracle = WeatherUpdateOracle()
     vm = oracle.engine(None)

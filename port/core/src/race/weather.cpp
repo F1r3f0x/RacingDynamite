@@ -15,6 +15,10 @@ void fade(hal::Palette256& out, const hal::Palette256& original, int pairs) {
 }
 } // namespace
 
+void RaceWeather::update_bounds(i32 track, i32 view, i32 split, i32 section) {
+    rd_weather_bounds(track, type, view, split, section, active.data());
+}
+
 void RaceWeather::restore_resolution_palette(hal::Palette256& palette, bool split) const {
     const auto& mesh = meshes[0];
     const auto faces = mesh.size() >= 8 ? detail::read_le_raw<i32>(mesh.data() + 4) : 0;

@@ -414,8 +414,6 @@ void RaceWorldState::update_lap(std::size_t index, f64 seconds) {
         ++r.section_ticks;
     const auto q = count / 4, position = magnitude(r.road_section_index);
     if (r.lap_gate < 3 && position >= (r.lap_gate + 1) * q && position < (r.lap_gate + 2) * q) ++r.lap_gate;
-    if (index <= std::size_t(settings.game_splitscreen))
-        scene.weather.update_bounds(index, r.road_section_index);
 }
 } // namespace rd
 

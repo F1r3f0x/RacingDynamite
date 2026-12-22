@@ -506,6 +506,8 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, input::InputState& keys
             return false;
         }
         if (!wheel_particles(i, &lisa, mixer)) return false;
+        if (i == 0 || (i == 1 && settings.game_splitscreen == 1))
+            scene.weather.update_bounds(track.index, i32(i), settings.game_splitscreen, r.road_section_index);
     }
     if (timing.countdown == -1 && !replay.opponent.records.empty() &&
         !replay.advance_opponent(lisa, timing.elapsed, timing.trial_limit)) {

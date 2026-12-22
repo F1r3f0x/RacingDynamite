@@ -439,7 +439,7 @@ struct RaceWeather {
     std::array<bool, 2> active{};
     std::array<std::vector<u8>, 2> meshes;
     std::vector<gfx::LisaObjectDescriptor> objects;
-    void update_bounds(u32 view, i32 section);
+    void update_bounds(i32 track, i32 view, i32 split, i32 section);
 };
 
 struct RaceParticle {

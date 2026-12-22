@@ -617,7 +617,7 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
     check(s.weather.objects.size() == (index == 0 || index == 4 ? 18u : 0u));
     check(s.weather.sound_samples[1] == (index == 0 ? 0 : index == 1 ? 2 : -1));
     for (int section = -125; section <= 125; ++section) {
-        s.weather.update_bounds(0, section);
+        s.weather.update_bounds(index, 0, 1, section);
         check(s.weather.active[0] == ((index == 0 && section >= 46 && section <= 119) ||
                                       (index == 4 && std::abs(section) >= 29 && std::abs(section) <= 99) ||
                                       (index == 1 && std::abs(section) >= 1 && std::abs(section) <= 29)));
@@ -1902,6 +1902,17 @@ int main(int argc, char** argv) {
             for (int i = 0; i < 256; ++i) mask[i] = mode == 2 ? 1 : i % 3 - 1;
             const auto* result = Race_FadePalette(colors, red, green, blue, factor, mode ? mask : nullptr);
             std::cout.write(reinterpret_cast<const char*>(result), sizeof(colors));
+        }
+        return std::cin.eof() ? 0 : 1;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--weather-bounds") {
+        int type, track, view, split, section, first, second;
+        while (std::cin >> type >> track >> view >> split >> section >> first >> second) {
+            RaceWeather weather;
+            weather.type = type;
+            weather.active = {first != 0, second != 0};
+            weather.update_bounds(track, view, split, section);
+            std::cout << weather.active[0] << ' ' << weather.active[1] << '\n';
         }
         return std::cin.eof() ? 0 : 1;
     }
