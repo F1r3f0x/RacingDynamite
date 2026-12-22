@@ -8,6 +8,7 @@
 #include <fstream>
 #include <iomanip>
 #include <iostream>
+#include <iterator>
 #include <limits>
 #include <rd/core/context.hpp>
 #include <rd/core/formats/audio_formats.hpp>
@@ -539,6 +540,22 @@ void dump_cdp_oracle(const char* path) {
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--cdp-stream") {
+        const std::vector<rd::u8> bytes(std::istreambuf_iterator<char>{std::cin}, {});
+        rd::formats::CdpDecoder dec;
+        std::vector<rd::u8> pix(65536, 0xa5);
+        const auto opened = dec.open(bytes);
+        std::cout << opened << ' ' << dec.frame_count() << ' ' << dec.loop_flag() << ' '
+                  << dec.width() << ' ' << dec.height() << '\n';
+        if (opened) std::cout.write(reinterpret_cast<const char*>(dec.palette().data()), 768);
+        for (int i = 0; i < 3; ++i) {
+            const auto result = dec.decode_next_frame(pix);
+            std::cout << result << ' ' << dec.current_frame() << ' ' << dec.cursor() << ' '
+                      << dec.is_open() << '\n';
+            std::cout.write(reinterpret_cast<const char*>(pix.data()), pix.size());
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--lightmap") {
         std::string op;
         while (std::cin >> op) {

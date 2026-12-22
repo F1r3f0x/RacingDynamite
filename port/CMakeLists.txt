@@ -72,6 +72,12 @@ add_custom_command(OUTPUT suspension.c
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/suspension.py"
         ${suspension_sources} "${CMAKE_CURRENT_BINARY_DIR}/suspension.c"
     DEPENDS suspension.py ${suspension_sources} VERBATIM)
+add_custom_command(OUTPUT menu_cdp.c
+    COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/menu_cdp.py"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/menu.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/metadata/cdp_dispatch.c"
+        "${CMAKE_CURRENT_BINARY_DIR}/menu_cdp.c"
+    DEPENDS menu_cdp.py ../decomp/src/menu.c ../decomp/metadata/cdp_dispatch.c VERBATIM)
 add_custom_command(OUTPUT sound_requests.c
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/sound_requests.py"
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/audio.c"
@@ -216,6 +222,7 @@ add_library(rd_core STATIC
     menu_preview.c
     menu_reset.c
     menu_panels.c
+    menu_cdp.c
     menu_audio.c
     menu_session.c
     menu_ready.c

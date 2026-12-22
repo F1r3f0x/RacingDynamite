@@ -572,7 +572,7 @@ below separate from whole-function credit.
 | Phase | Player behavior | State | Portable code | Evidence and remaining check |
 |---|---|---|---|---|
 | 7 | Flags stay black until confirmation | Partial | menu/draw.cpp | pages checks a 160-tick wait and compares playback after immediate and delayed confirmation |
-| 7 | Movie decoding and menu scene playback | Partial | menu/intro.cpp, menu/backdrop.cpp | intro, backdrop, menu_clock. Compare the composed fade and audio timing |
+| 7 | Movie decoding and menu scene playback | Partial | menu/intro.cpp, menu/backdrop.cpp | cdp, intro, backdrop, menu_clock. Compare the composed fade and audio timing |
 | 7 | Enter, C, Enter changes either default name to PLC and Escape cancels | Verified | menu/controls.cpp | menu compares both names to the original input routine |
 | 7 | Key editor and device selection | Partial | menu/controls.cpp | menu compares reserved keys and cross-player conflicts. Verify labels and physical calibration |
 | 7 | Course locks and car availability | Partial | menu/settings.cpp, menu/controls.cpp | widgets, pages, models, race_start, awards, split_awards. All seven titles remain visible. Locked rows use font 4 and navigation skips them. Injected finishes cover tier changes and settings reload. sdl_courses checks the last accessible single race after six native launches |
@@ -1311,3 +1311,21 @@ calculation adds a signed generation to the shifted slot. When the generation
 becomes negative, the returned handle can refer to the previous slot.
 The [WAV replay](../port/tests/replay_sound.py) checks deterministic Linux
 output. Complete Windows waveform parity is open.
+
+## Intro movie decoding
+
+The [Linux adapter](../port/menu_cdp.py) compiles the three CDP routines
+from [menu.c](../decomp/src/menu.c) and uses the original
+[dispatch offsets](../decomp/metadata/cdp_dispatch.c). The
+[CDP replay](../port/tests/replay_cdp.py) compares Windows header fields,
+palette bytes, return values, cursor positions and complete output buffers
+for all 256 opcodes. It checks a third decode after the second frame
+rewinds, including loop flags 0, 1, 2 and 65535. Only 1 keeps playback
+active on the final frame. The [intro replay](../port/tests/replay_intro.py)
+checks 522 retail frame hashes through the player.
+
+Verification covers separate input and output buffers with the stock table.
+Linux reads unaligned little-endian words explicitly, bounds pixel writes and
+closes truncated streams. Windows pointer aliasing, changes to the dispatch
+table at runtime and out-of-bounds memory effects are outside this comparison.
+The intro fades, sound timing and moving menu background are separate checks.

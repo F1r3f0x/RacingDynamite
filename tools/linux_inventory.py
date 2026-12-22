@@ -127,7 +127,7 @@ REVIEWS = {
     'Menu_DrawDebugRacerBars': ('missing', 'race/hud.cpp', ''),
     'Menu_DrawDebugCrosshair': ('missing', 'race/hud.cpp', ''),
     'Menu_DrawDebugPointStub': ('missing', 'race/hud.cpp', ''),
-    'Cdp_DecompressRLE': ('partial', 'formats/cdp_video.cpp', 'intro'),
+    'Cdp_DecompressRLE': ('verified', 'port/menu_cdp.py', 'cdp intro test_phase4_formats.cpp'),
     'Menu_Noop': ('missing', 'menu/draw.cpp', ''),
     'Menu_TickStub': ('missing', 'menu/draw.cpp', ''),
     'Menu_AddNotification': ('verified', 'port/menu_session.py', 'session'),
@@ -648,8 +648,8 @@ REVIEWS = {
     'Menu_InitAudio': ('partial', 'engine.cpp', 'sound test_phase6_audio.cpp sdl'),
     'Menu_UpdateAudio': ('partial', 'engine.cpp', 'music'),
     'Menu_PollAudio': ('partial', 'engine.cpp', 'music'),
-    'Menu_CdpOpenFile': ('partial', 'formats/cdp_video.cpp', 'intro'),
-    'Menu_CdpDecodeFrame': ('partial', 'formats/cdp_video.cpp', 'intro'),
+    'Menu_CdpOpenFile': ('verified', 'port/menu_cdp.py', 'cdp intro test_phase4_formats.cpp'),
+    'Menu_CdpDecodeFrame': ('verified', 'port/menu_cdp.py', 'cdp intro test_phase4_formats.cpp'),
     'Menu_DrawCarModel': ('verified', 'menu/models.cpp', 'models car_frames'),
     'Menu_DrawTransitionWave': ('verified', 'port/wave_c.py', 'wave'),
     'Menu_DrawBackground': ('verified', 'port/menu_panels.py', 'menu_panels'),
@@ -839,6 +839,7 @@ def inventory():
     from port.font_scan import FUNCTIONS as fonts
     from port.menu_records import FUNCTIONS as records
     from port.menu_widgets import FUNCTIONS as widgets
+    from port.menu_cdp import FUNCTIONS as cdp
     from port.menu_panels import FUNCTIONS as menu_panels
     from port.menu_transition import FUNCTIONS as transitions
     from port.game_time import FUNCTIONS as clocks
@@ -857,7 +858,7 @@ def inventory():
                                'Race_UpdateVehiclePhysics', 'Race_ResolveVehicleContacts',
                                'Race_RenderViewportFrame', 'Race_ConfigureScreenResolution', 'Race_UpdateChaseCamera', 'Race_ResetState'},
                               session, ready, packets, roster, remote_motion, matrices, reset, script, widgets, fonts, records, resources, cd_transport, lightmap, keyboard, banks, clocks, transitions,
-                              menu_panels, ghost_capture, obstacle_math, weather_c, pause_c, transmission, turbo, voices, sound_requests)
+                              menu_panels, cdp, ghost_capture, obstacle_math, weather_c, pause_c, transmission, turbo, voices, sound_requests)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)
     if sorted(C_OWNERS) != sorted(cmake_owners):

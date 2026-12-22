@@ -1,6 +1,7 @@
 #ifndef RD_CORE_FORMATS_CDP_VIDEO_HPP
 #define RD_CORE_FORMATS_CDP_VIDEO_HPP
 
+#include <rd/core/formats/cdp.h>
 #include <rd/core/hal/video.hpp>
 #include <rd/core/types.hpp>
 #include <span>
@@ -16,24 +17,17 @@ public:
     // Returns 1 if more frames remain (or loop==1), 0 on end of non-looping clip, -1 if closed.
     i32 decode_next_frame(std::span<u8> pixels) noexcept;
 
-    bool is_open() const noexcept { return open_; }
-    u16 frame_count() const noexcept { return frame_count_; }
-    u16 current_frame() const noexcept { return current_frame_; }
-    u16 loop_flag() const noexcept { return loop_flag_; }
-    u16 width() const noexcept { return width_; }
-    u16 height() const noexcept { return height_; }
-    std::size_t cursor() const noexcept { return cursor_; }
+    bool is_open() const noexcept { return stream_.is_open != 0; }
+    u16 frame_count() const noexcept { return u16(stream_.frame_count); }
+    u16 current_frame() const noexcept { return u16(stream_.current_frame); }
+    u16 loop_flag() const noexcept { return u16(stream_.loop_flag); }
+    u16 width() const noexcept { return u16(stream_.width); }
+    u16 height() const noexcept { return u16(stream_.height); }
+    std::size_t cursor() const noexcept { return stream_.cur_frame_ptr ? std::size_t(stream_.cur_frame_ptr - stream_.file_data) : 0; }
     const hal::Palette256& palette() const noexcept { return palette_; }
 
 private:
-    std::span<const u8> data_;
-    bool open_ = false;
-    u16 frame_count_ = 0;
-    u16 current_frame_ = 0;
-    u16 loop_flag_ = 0;
-    u16 width_ = 0;
-    u16 height_ = 0;
-    std::size_t cursor_ = 0;
+    MenuCdpStream stream_{};
     hal::Palette256 palette_{};
 };
 
