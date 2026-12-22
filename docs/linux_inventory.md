@@ -1754,6 +1754,31 @@ AI command difference now occurs at 9.660 seconds. The first racer
 position difference above 0.0001 occurs at 5.992 seconds.
 [Sustained Pursue replay with corrected contacts](../build/live-session/mode-pursue-CANADA-45sec-contact-final/comparison.json)
 
+### Vehicle integration precision
+
+The native adapter runs the existing C integrator with extended precision
+between the original binary64 stores. The forward and lateral dot products
+spill different operands in the airborne branch. The grounded path retains
+the spills for the heading sine and cosine, the yaw and lateral clamps, and
+the resistance-limited drift force.
+
+Each comparison starts with the original 464-byte vehicle state and compares
+the state after one call. Canada matches 2,152 of 2,154 calls. Caribbean
+matches 8,636 of 8,640 calls, including all seven drift calls and all 18
+airborne calls. Every sampled position matches exactly. The largest
+remaining velocity difference is 3.56e-15 in one component.
+[Canada integration comparison](../build/live-session/pursue-contact-diagnostics/windows-integrator-final.json)
+[Caribbean integration comparison](../build/live-session/pursue-contact-diagnostics/windows-integrator-CARIB-final.json)
+
+In the 45-second Canada Pursue replay, camera pose stays within trace
+tolerance throughout. The first racer position difference above 0.0001
+moves to 10.136 seconds, the first differing AI input moves to 16.044
+seconds, and 846 of 1,378 sampled AI decisions match. The synchronized
+20-second Caribbean race still diverges, with its first racer position
+difference above 0.0001 at 6.384 seconds.
+[Canada sustained replay with corrected integration](../build/live-session/mode-pursue-CANADA-45sec-integrator-final/comparison.json)
+[Caribbean sustained replay with corrected integration](../build/live-session/pursue-contact-diagnostics/carib-integrator-replay/comparison.json)
+
 ## Surface, sprite and resource paths
 
 Menu and loading frames pass through the first type-1 buffer before

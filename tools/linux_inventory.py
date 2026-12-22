@@ -671,7 +671,7 @@ REVIEWS = {
     'Menu_ProcessControls': ('partial', 'port/menu_transition.py', 'navigation menu bindings test_phase6_input.cpp preview_clock profile intro page_cache'),
     'Menu_ApplySettings': ('verified', 'port/menu_reset.py', 'race_start sdl_courses sdl'),
     'Menu_UpdateCheatCodes': ('verified', 'port/menu_widgets.py', 'menu_motion codes'),
-    'Race_IntegrateVehicleDynamics': ('verified', 'race/dynamics.cpp', 'dynamics'),
+    'Race_IntegrateVehicleDynamics': ('verified', 'port/obstacle_math.py', 'dynamics test_phase7_dynamics.cpp'),
     'Race_ResolveVehiclePairResponse': ('verified', 'race/collisions.cpp', 'pairs'),
     'Race_FindVehiclePairContacts': ('verified', 'race/collisions.cpp', 'pairs test_phase7_dynamics.cpp'),
     'Race_FindSegmentQuadContacts': ('verified', 'race/collisions.cpp', 'pairs walls test_phase7_dynamics.cpp'),

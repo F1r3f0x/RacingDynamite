@@ -8,6 +8,45 @@
 
 using namespace rd;
 namespace {
+void check_live_integration() {
+    // Player's first accelerating physics step in Windows Canada Pursue.
+    RaceCollisionMathState car{};
+    car.mass = 500;
+    car.inertia = 8000;
+    car.front_length = car.rear_length = 1.65456;
+    car.heading = 3.4767318675079975;
+    car.yaw_rate = -7.727788978082828e-05;
+    car.x = 1290.9097086615761;
+    car.z = 1140.0921672561262;
+    car.vx = 0.000643749632397107;
+    car.vz = -0.00018494916272560703;
+    car.pitch = -0.004015456414238945;
+    car.roll = 0.002835884492932424;
+    car.traction_coefficient = car.resistance_coefficient = 5.2;
+    car.engine_force = 6000.2187505051525;
+    Race_IntegrateVehicleDynamics(&car, 0, 1.0);
+    if (car.vx != -0.15636640430476864 || car.vz != -0.05445914799768342 ||
+        car.lateral_velocity != 0.0007725007939873717)
+        throw std::runtime_error("live vehicle integration velocity");
+}
+
+void check_live_airborne_integration() {
+    // A window of airborne steps in Windows Caribbean Pursue.
+    RaceCollisionMathState car{};
+    car.x = 1217.634250405286;
+    car.z = 994.9601144202892;
+    car.vx = 7.4706583134605316;
+    car.vz = -35.662336119643854;
+    car.pitch = 0.3788032072210941;
+    car.roll = -0.018943587293823356;
+    car.heading = 4.918884425150192;
+    car.yaw_rate = -0.5945468253971151;
+    Race_IntegrateVehicleDynamics(&car, 1, 1.0);
+    if (car.x != 1217.7375252008867 || car.z != 994.49927712454 ||
+        car.lateral_velocity != -3.5952144039619327e-16)
+        throw std::runtime_error("live airborne integration");
+}
+
 void check_live_pair_center() {
     // Windows Canada Pursue contact at physics half-step 474.
     RaceCollisionMathState a{}, b{};
@@ -778,6 +817,8 @@ int main(int argc, char** argv) {
     second.pos_x = 20;
     if (first.collide_with(second) || first.impact || second.contact_x || first.last_impact <= 0)
         throw std::runtime_error("pair separation");
+    check_live_integration();
+    check_live_airborne_integration();
     check_live_pair_center();
     check_live_wall_contact();
     check_live_contact_corner();

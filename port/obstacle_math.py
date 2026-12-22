@@ -84,6 +84,8 @@ def generate(source):
             body = body.replace('if (val < 0.0f)', 'if (val != 0.0f && signbit(val))')
             body = body.replace('if (val > 0.0f)', 'if (val != 0.0f)')
             assert 'signbit(val)' in body
+        if name == 'Race_IntegrateVehicleDynamics':
+            body = integrate_precision(body)
         if name in ('Race_FindVehiclePairContacts', 'Race_FindSegmentQuadContacts'):
             endpoints = (('a0x', 'a0z', 'b0x', 'b0z') if name == 'Race_FindVehiclePairContacts'
                          else ('x1', 'z1', 'ax', 'az'))
@@ -114,6 +116,54 @@ def generate(source):
         filename = 'menu.c' if owner is menu else 'race.c'
         yield f'#line {start + 1} "decomp/src/{filename}"'
         yield body
+
+
+def integrate_precision(body):
+    # Preserve the x87 intermediates in the original C integrator. Cast the
+    # explicit binary64 saves before reusing those values in later expressions.
+    body = re.sub(r'\b(sin|cos|tan|atan|atan2|sqrt|fabs)\(', r'\1l(', body)
+    edits = {
+        'double tan_pitch, tan_roll, cos_h, sin_h;': 'long double tan_pitch, tan_roll, cos_h, sin_h;',
+        'double perp = state->heading': 'long double perp = state->heading',
+        'perp = state->heading +': 'perp = (long double)state->heading +',
+        'double perp, cos_perp, sin_perp;': 'long double perp, cos_perp, sin_perp;',
+        'double sin_p, sin_r;': 'long double sin_p, sin_r;',
+        'state->heading += state->yaw_rate *': 'state->heading += (long double)state->yaw_rate *',
+        'sinl(perp) * state->vz + cosl(perp) * state->vx':
+            '(double)(sinl(perp) * state->vz) + cosl(perp) * state->vx',
+        'sinl(state->heading) * state->vz + cosl(state->heading) * state->vx':
+            'sinl(state->heading) * state->vz + (double)(cosl(state->heading) * state->vx)',
+        'double normal_cos = cosl(state->roll) * cosl(state->pitch);':
+            'long double normal_cos = cosl(state->roll) * (double)cosl(state->pitch);',
+        'state->traction_coefficient * state->mass': '(long double)state->traction_coefficient * state->mass',
+        'state->resistance_coefficient * state->mass': '(long double)state->resistance_coefficient * state->mass',
+        'state->front_length + state->rear_length': '(long double)state->front_length + state->rear_length',
+        'state->traction_force / state->inertia': '(long double)state->traction_force / state->inertia',
+        'sqrtl(state->vz * state->vz + state->vx * state->vx)':
+            'sqrtl((long double)state->vz * state->vz + (long double)state->vx * state->vx)',
+        'sinl(old_heading - vel_angle)': 'sinl((long double)old_heading - vel_angle)',
+        'fabsl(state->yaw_rate - target_yaw_rate)': 'fabsl((long double)state->yaw_rate - target_yaw_rate)',
+        # The grounded heading sine and cosine spill. In the grip branch the
+        # perpendicular cosine spills before acceleration, the sine after it.
+        '        sin_perp = sinl(perp);\n        cos_h = cosl(state->heading);\n        sin_h = sinl(state->heading);':
+            '        sin_perp = sinl(perp);\n        cos_h = (double)cosl(state->heading);\n        sin_h = (double)sinl(state->heading);',
+        'double a_fwd, lat_vel, max_lat;': 'long double a_fwd;\n            double lat_vel, max_lat;',
+        'drive_force / state->mass': '(long double)drive_force / state->mass',
+        'cos_perp * sin_r * gravity_scale': '(double)cos_perp * sin_r * gravity_scale',
+        'lat_vel = state->vz * sin_perp + state->vx * cos_perp;':
+            'lat_vel = (long double)state->vz * (double)sin_perp + (long double)state->vx * (double)cos_perp;',
+        'state->resistance_force / state->mass': '(long double)state->resistance_force / state->mass',
+        'state->vx -= max_lat * cos_perp;': 'state->vx -= (long double)max_lat * (double)cos_perp;',
+        'state->vz -= max_lat * sin_perp;': 'state->vz -= (long double)max_lat * (double)sin_perp;',
+        'double drag =': 'long double drag =',
+        'cosl(vel_angle) * drag;': 'cosl(vel_angle) * (double)drag;',
+        'sinl(vel_angle) * drag;': 'sinl(vel_angle) * (double)drag;',
+    }
+    for original, adapted in edits.items():
+        assert original in body, original
+        body = body.replace(original, adapted)
+    # Lateral speed is already binary64 at the grip clamp.
+    return body.replace('fabsl(lat_vel)', 'fabs(lat_vel)')
 
 
 def contact_precision(body, endpoints):
