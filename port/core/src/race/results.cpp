@@ -97,13 +97,11 @@ bool RaceWorldState::publish_records() {
 }
 
 int RaceWorldState::championship_place(std::size_t driver) const {
-    const int total = results.scores[driver] + points(driver);
-    int place = 1;
-    for (std::size_t i = 0; i < racers.size(); ++i) {
-        const int other = results.scores[i] + points(i);
-        if (other > total || (other == total && i < driver)) ++place;
-    }
-    return place;
+    auto totals = results.scores;
+    if (racers.size() > totals.size()) return 0;
+    for (std::size_t i = 0; i < racers.size(); ++i)
+        totals[i] += points(i);
+    return rd_results_rank(int(driver), int(racers.size()), totals.data());
 }
 
 void RaceWorldState::finalize_championship() {
@@ -112,13 +110,8 @@ void RaceWorldState::finalize_championship() {
     if (settings.game_mode || settings.game_splitscreen || !qualified() || !last_track() ||
         championship_place(0) != 1)
         return;
-    auto& tier = settings.difficulty_tier;
-    if (tier == 3) {
-        settings.menu_setting_player_mode = 1;
-    } else {
-        ++tier;
-        settings.menu_setting_player_count = std::max(settings.menu_setting_player_count, u32(tier));
-    }
+    rd_results_promote(settings.track_index, &settings.difficulty_tier,
+                       &settings.menu_setting_player_count, &settings.menu_setting_player_mode);
 }
 
 void RaceWorldState::accept_results(int credits) {

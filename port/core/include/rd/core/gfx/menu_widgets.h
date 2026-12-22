@@ -4,6 +4,14 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+int rd_menu_courses(int32_t limit);
+int rd_menu_cars(uint32_t tier, uint32_t bonus, int32_t cars[11], int32_t selected[2]);
+typedef struct {
+    int32_t limit, count, maximum[2], redraw, preview_dirty;
+} RdMenuLimits;
+void rd_menu_codes(RdMenuLimits *limits, uint32_t flags[7], int32_t cars[11], void *context,
+                   int (*match)(void *, const char *), void (*play)(void *, int, int));
+
 typedef struct {
     const char *heading, *names[3], *prompt;
     int sprite;

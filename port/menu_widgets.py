@@ -6,7 +6,7 @@ import sys
 
 FUNCTIONS = ('Menu_DrawPageWidgets', 'Menu_DrawWidgetElement', 'Menu_DrawPageBackground',
              'Menu_InitConfiguration', 'Menu_Tick', 'Menu_DrawPageFrame',
-             'Menu_DrawSprite', 'Menu_DrawSpriteTransformed')
+             'Menu_DrawSprite', 'Menu_DrawSpriteTransformed', 'Menu_UpdateCheatCodes', 'Menu_ProcessPageKey')
 PAGES = {0: 'confirmation', 7: 'first_key', 8: 'second_key', 9: 'game_option',
          10: 'graphics_option', 11: 'sound_option', 12: 'first_player', 13: 'second_player',
          15: 'track', 18: 'race_mode', 20: 'multiplayer', 21: 'best_time', 22: 'settings', 23: 'main'}
@@ -77,6 +77,64 @@ def tables(text):
     yield '};'
 
 
+def unlocks(poll, key, frame):
+    # Bind widget limits to per-menu storage. Linux redraws the whole menu
+    # each frame, so the original invalidation flags are outputs only.
+    poll = poll.replace('Input_MatchCheatCode(', 'match(context, ')
+    poll = re.sub(r'Menu_PlaySound\(0, (.*?), (.*?), 0x55F0\)', r'play(context, \1, \2)', poll)
+    poll = poll.replace('g_menuPageRedrawRequired', 'limits->redraw')
+    poll = poll.replace('g_menuTrackPreviewDirty', 'limits->preview_dirty')
+    poll = poll.replace('g_menuAvailableCarCount', 'limits->count')
+    excluded = re.search(r'const int8_t excluded_cars.*?;', key)[0]
+    start = key.index('            count = 0;\n            excluded =')
+    cars = key[start:key.index('            if (g_menuLoadSettingsFlag)', start)]
+    # Valid saved tiers only index the four exclusions. Do not port VC stack reads.
+    cars = cars[:cars.index('                    if (match < 4)')] + '''
+                    excluded_car = excluded_cars[match];
+''' + cars[cars.index('                    if (excluded_car == car)'):]
+    cars = re.sub(r'page = KEY_PAGE\(([45])\);', r'page = \1 - 4;', cars)
+    cars = cars.replace('KEY_ITEM(page, 0)->maximum', 'maximum[page]')
+    cars = cars.replace('KEY_ITEM(KEY_PAGE(5), 0)->maximum', 'maximum[1]')
+    start = frame.index('        item = g_menuItemPointers[6];\n        ((volatile FrameWidget *)item->sub_data)[5]')
+    tracks = frame[start:frame.index('        g_menuTrackPreviewDirty = 0;', start)]
+    tracks = re.sub(r' +item = g_menuItemPointers\[\d+\];\n', '', tracks)
+    tracks = tracks.replace('((volatile FrameWidget *)item->sub_data)', 'tracks')
+    tracks = tracks.replace('((volatile int32_t *)item->sub_data)[2]', 'limit')
+    return '''
+typedef struct { int32_t sub_data[3]; } MenuItem;
+void rd_menu_codes(RdMenuLimits *limits, uint32_t g_gameStateArray[7], int32_t g_carIndexMap[11],
+                   void *context, int (*match)(void *, const char *), void (*play)(void *, int, int)) {
+    MenuItem a = {{0, 0, limits->maximum[0]}}, b = {{0, 0, limits->maximum[1]}};
+    MenuItem options = {{0, 0, limits->limit}};
+    MenuItem *g_menuItemPointers[16] = {[4] = &a, [5] = &b, [15] = &options};
+''' + poll + '''
+    limits->limit = options.sub_data[2];
+    limits->maximum[0] = a.sub_data[2];
+    limits->maximum[1] = b.sub_data[2];
+}
+
+int rd_menu_cars(uint32_t g_menuSettingPlayerCount, uint32_t g_menuSettingPlayerMode,
+                 int32_t g_carIndexMap[11], int32_t g_playerSelectedCar[2]) {
+    ''' + excluded + '''
+    int32_t count, excluded, car, value, match, excluded_car, own, page, maximum[2], g_menuAvailableCarCount;
+    if (g_menuSettingPlayerCount >= 4) {
+        g_menuSettingPlayerCount = 4;
+        g_menuSettingPlayerMode = 0;
+    }
+''' + indent(dedent(cars), '    ') + '''
+    return g_menuAvailableCarCount;
+}
+
+int rd_menu_courses(int32_t limit) {
+    struct { int enabled; } tracks[7];
+    int count;
+    if (limit < 0) return 0;
+''' + indent(dedent(tracks), '    ') + '''
+    return 5 + tracks[5].enabled + tracks[6].enabled;
+}
+'''
+
+
 def generate(source, memory):
     text = source.read_text()
 
@@ -96,6 +154,9 @@ def generate(source, memory):
 '''
     yield declaration('MenuKeyOptionLabels g_menuKeyOptionLabels =')
     yield declaration('MenuExtraTextStorage g_menuExtraTextStorage =')
+    yield 'static ' + declaration('char *g_menuCheatStrings[7] =')
+    yield unlocks(body('void Menu_UpdateCheatCodes(void)'), body('int32_t Menu_ProcessPageKey('),
+                  text.split('void Menu_DrawPageFrame(void)\n{', 1)[1])
     yield from credits(text)
     yield from sprites(text)
     yield re.search(r'MenuAudioChoiceLabels g_menuAudioChoiceLabels = .*?;', memory.read_text())[0]

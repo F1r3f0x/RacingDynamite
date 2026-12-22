@@ -6,6 +6,7 @@
 #include <iostream>
 #include <limits>
 #include <rd/core/engine.hpp>
+#include <rd/core/gfx/menu_widgets.h>
 #include <rd/core/input/menu_reset.h>
 #include <stdexcept>
 
@@ -218,6 +219,11 @@ void menu_codes() {
     CHECK(fresh.load_settings(menu.export_settings()));
     CHECK(fresh.course_count() == 5 && fresh.apply_settings().menu_setting_player_count == 0);
     CHECK(fresh.available_cars == 7);
+    // Turning a code off leaves the override until the menu is rebuilt.
+    menu.reset_navigation();
+    menu.process_controls(state);
+    CHECK(menu.available_cars == 7 && menu.course_count() == 5);
+    CHECK(menu.values[17][0] == 6);
 }
 
 void preview_history() {
@@ -566,6 +572,42 @@ int main(int argc, char** argv) {
             rd_preview_controls(delta, &delay, [](void* n) { ++*static_cast<int*>(n); }, &polls);
             std::cout << std::bit_cast<u64>(delta) << ' ' << std::bit_cast<u64>(prior) << ' '
                       << delay << ' ' << polls << '\n';
+        }
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--code-limits") {
+        for (unsigned mask = 0; mask < 128; ++mask) {
+            std::array<u32, 7> flags{};
+            for (unsigned i = 0; i < 7; ++i) flags[i] = (mask >> i) & 1;
+            i32 cars[11] = {0, 2, 3, 4, 5, 7, 8};
+            RdMenuLimits limits{1, 7, {6, 6}, 0, 0};
+            rd_menu_codes(&limits, flags.data(), cars, nullptr,
+                          [](void*, const char*) { return 0; },
+                          [](void*, int, int) { CHECK(false); });
+            std::cout << limits.limit << ' ' << limits.maximum[0] << ' ' << limits.maximum[1] << ' '
+                      << limits.redraw << ' ' << limits.preview_dirty << ' ' << limits.count;
+            for (int i = 0; i < limits.count; ++i) std::cout << ' ' << cars[i];
+            std::cout << '\n';
+        }
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--unlock-menu") {
+        int tier, bonus, a, b;
+        while (std::cin >> tier >> bonus >> a >> b) {
+            MenuState menu;
+            auto profile = menu.saved_settings();
+            profile.menu_setting_player_count = tier;
+            profile.menu_setting_player_mode = bonus;
+            profile.player_selected_car = {a, b};
+            CHECK(menu.load_settings(formats::save_btz_settings(profile)));
+            menu.reset_navigation();
+            input::InputState input;
+            menu.process_controls(input);
+            CHECK(menu.active_page == 23);
+            std::cout << menu.course_count() << ' ' << menu.values[17][0] << ' ' << menu.values[16][0]
+                      << ' ' << menu.available_cars;
+            for (int i = 0; i < menu.available_cars; ++i) std::cout << ' ' << menu.car_map[i];
+            std::cout << '\n';
         }
         return 0;
     }

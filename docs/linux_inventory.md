@@ -670,12 +670,29 @@ in a moving race and check timing across restarts.
 The ground query consumes saved grids.
 Rebuilding grids and exporting spline data are separate missing utilities.
 
-## Menu codes
+## Progression and menu codes
+
+The [results adapter](../port/results_c.py) compiles the championship
+ranking sort and promotion rules from Race_UpdateResultsUi. The [award
+replay](../port/tests/replay_awards.py) checks 60 Windows rankings and
+promotions and exercises trophy presentation, return and profile reload.
+The [menu adapter](../port/menu_widgets.py) uses Menu_ProcessPageKey for
+the car list and both player limits, Menu_DrawPageFrame for course locks
+and Menu_UpdateCheatCodes for the seven toggles. The profile replay in
+replay_codes checks both selectors over 1,089 combinations of tier, bonus
+and saved choices. It covers tiers 0 through 3 with and without the bonus,
+plus tier 4 without it. Linux caps the combined unlock at four exclusions
+removed. Invalid combinations and out-of-bounds Windows stack reads are
+excluded. Returning from a race rebuilds the difficulty limit from earned
+progress before the next code poll.
 
 The [code replay](../port/tests/replay_codes.py) feeds 133 physical keys
 through the Windows and native character queues. It checks both toggles of
 each code, the resulting car map, the course count derived from the difficulty
-limit, and the requested sample and volume. It also compares 127 camera poses
+limit, and the requested sample and volume. All 128 flag combinations
+are compared for the two car limits, car list, difficulty and both redraw
+requests. This verifies Menu_UpdateCheatCodes through its output requests.
+Linux redraws each frame. The replay also compares 127 camera poses
 with orbit and wave enabled. The vehicle replay accepts `--tall` to compare
 the modified body vertices against Windows. Check the combined effects in
 live split-screen races and after returning to the menu. No consumer for

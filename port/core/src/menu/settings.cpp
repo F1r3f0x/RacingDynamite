@@ -1,3 +1,4 @@
+#include <rd/core/gfx/menu_widgets.h>
 #include <rd/core/gfx/menu_records.h>
 #include "settings.hpp"
 #include <rd/core/input/menu_reset.h>
@@ -89,19 +90,16 @@ void MenuState::sync_unlocks(const formats::BtzSettings& source) {
     configure_cars();
 }
 
-// Menu_ProcessPageKey builds the unlocked car list when leaving the language page.
+i32 MenuState::course_count() const {
+    return rd_menu_courses(difficulty_limit_);
+}
+
 void MenuState::configure_cars() {
-    constexpr i32 excluded[] = {10, 9, 6, 1};
-    i32 locked = 4 - std::min(int(settings_.menu_setting_player_count), 4) - (settings_.menu_setting_player_mode != 0);
-    available_cars = 0;
-    for (i32 car = 0; car < 11; ++car) {
-        bool skip = false;
-        for (i32 i = 0; i < locked; ++i)
-            if (car == excluded[i]) skip = true;
-        if (!skip) car_map[available_cars++] = car;
-    }
-    for (auto page : {16, 17})
-        values[page][0] = std::clamp(values[page][0], 0, available_cars - 1);
+    i32 selected[] = {std::max(0, values[17][0]), std::max(0, values[16][0])};
+    available_cars = rd_menu_cars(settings_.menu_setting_player_count, settings_.menu_setting_player_mode,
+                                  car_map.data(), selected);
+    values[17][0] = selected[0];
+    values[16][0] = selected[1];
 }
 
 // Menu_ApplySettings. Only the offline lobby state (2) is supported.

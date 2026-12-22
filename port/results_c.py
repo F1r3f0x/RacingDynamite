@@ -1,6 +1,7 @@
 """Bind the original row animation and shade passes to local board buffers."""
 from pathlib import Path
 import sys
+from textwrap import dedent, indent
 
 
 def generate(race, ui):
@@ -10,6 +11,14 @@ def generate(race, ui):
     # The caller already checked that both local drivers have finished.
     step = step.replace('*(const volatile int32_t *)(g_pGameRacerStates + 0x528)', '1')
     text = ui.read_text()
+    # Page 6 sorts equal totals in driver order before applying promotions.
+    start = text.index('            for (pass = g_NumRacers;', text.index('/* Page 6 -> 7:'))
+    sort = text[start:text.index('            if (g_resultsRankedPlayers[0]', start)]
+    award = text[text.index('                if (*(int32_t *)(settings + 0xf3)', start):
+                 text.index('\n            }\n        }\n    }', start)]
+    for offset, field in [('0xf3', 'stage'), ('0xc', '(*tier)'), ('0x587', '(*limit)'), ('0x58b', '(*bonus)')]:
+        award = award.replace('*(int32_t *)(settings + ' + offset + ')', field)
+    assert 'settings +' not in award
     end = text.index('    /* Pages 6/7: award')
     banner = text[text.rindex('    if (g_gameResolutionMode == 0) {', 0,
                               text.index('    /* Pages 1..5: top')):end]
@@ -22,6 +31,20 @@ def generate(race, ui):
             if ((row_mask & (1u << i)) && """ + rows[rows.index('g_PlayerCarChoice > 0'):]
     return f'''#include <rd/core/results_c.h>
 #include "shade_c.h"
+
+int rd_results_rank(int driver, int g_NumRacers, int32_t *g_resultsTotalPoints) {{
+    int g_resultsRankedPlayers[8], pass, j;
+    if (driver < 0 || driver >= g_NumRacers || g_NumRacers > 8) return 0;
+    for (j = 0; j < g_NumRacers; ++j) g_resultsRankedPlayers[j] = j;
+{indent(dedent(sort.rstrip()), '    ')}
+    for (j = 0; j < g_NumRacers; ++j)
+        if (g_resultsRankedPlayers[j] == driver) return j + 1;
+    return 0;
+}}
+
+void rd_results_promote(int stage, int32_t *tier, uint32_t *limit, uint32_t *bonus) {{
+{indent(dedent(award), '    ')}
+}}
 
 void rd_results_step(int *position, int *width, int g_gameMode, int g_raceActiveRacerCount,
                      int g_ghostBestTime, double g_raceTime) {{

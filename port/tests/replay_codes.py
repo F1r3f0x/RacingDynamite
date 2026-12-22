@@ -1,5 +1,7 @@
 """Replay typed codes through Windows keyboard history, menu limits and cameras."""
+from itertools import product
 import struct
+from pathlib import Path
 import subprocess
 import sys
 
@@ -9,7 +11,7 @@ from replay_driving import ROOT, BINARY
 from replay_input import STACK, STOP, RING, words
 
 sys.path.insert(0, str(ROOT / 'tests'))
-from menu_cheats.contract import CheatOracle, BASE, CARS, FLAGS, POLL, SOUND, ITEMS, COUNT, read_word
+from menu_cheats.contract import CheatOracle, BASE, CARS, FLAGS, POLL, SOUND, ITEMS, COUNT, REDRAW, EXTRA, read_word
 from race_viewport_main.run import ViewportOracle
 
 
@@ -67,6 +69,61 @@ def menu():
         assert got == want, (step, got, want)
     print(f'Matched {len(taps)} key presses and 14 code toggles, car lists, courses and sounds')
 
+    output = subprocess.check_output([BINARY.with_name('rd_input_tests'), '--code-limits'], text=True)
+    for mask, line in zip(range(128), output.splitlines(), strict=True):
+        requests.clear()
+        cpu.mem_write(FLAGS, words(*[(mask >> i) & 1 for i in range(7)]))
+        cpu.mem_write(CARS, words(0, 2, 3, 4, 5, 7, 8))
+        cpu.mem_write(COUNT, words(7))
+        limits = [read_word(cpu, ITEMS + slot*4) + 40 for slot in (15, 4, 5)]
+        for ptr, value in zip(limits + [REDRAW, EXTRA], (1, 6, 6, 0, 0), strict=True):
+            cpu.mem_write(ptr, words(value))
+        call(POLL)
+        count = read_word(cpu, COUNT)
+        expected = [read_word(cpu, p) for p in limits + [REDRAW, EXTRA, COUNT]]
+        expected.extend(struct.unpack(f'<{count}I', cpu.mem_read(CARS, count*4)))
+        assert not requests and list(map(int, line.split())) == expected, (mask, line, expected)
+    print('Matched all 128 code combinations, both car limits and both redraw flags.')
+
+
+def profiles():
+    from replay_lisa import load_target, machine, pefile, run
+    from replay_widgets import ROOTS, STATE
+
+    cpu = machine(pefile.PE(data=load_target(ROOT)[1]))
+    for pc in (0x4576b0, 0x410930, POLL, 0x458d80, 0x40ca60):
+        cpu.mem_write(pc, b'\x31\xc0\xc3')
+    cpu.mem_write(0x47dc68, words(0))
+    rows, expected = [], []
+    for tier, bonus in product(range(5), range(2)):
+        if tier + bonus > 4:
+            continue
+        run(cpu, 0x404a60)
+        cpu.mem_write(STATE + 0x358, words(ROOTS[0]))
+        cpu.mem_write(0x4bfb07, words(tier, bonus))
+        cpu.mem_write(0x4bfb13, words(0))
+        # Execute the dirty track list update until the sprite allocation.
+        def item(slot):
+            return read_word(cpu, read_word(cpu, ITEMS + 4*slot) + 16)
+        cpu.mem_write(item(15) + 8, words(tier))
+        cpu.mem_write(0x4be728, words(1))
+        run(cpu, 0x409fb0, stop=0x456d40)
+        courses = sum(int.from_bytes(cpu.mem_read(item(6) + i*28 + 26, 2), 'little') for i in range(7))
+        for a, b in product(range(11), repeat=2):
+            cpu.mem_write(0x4bf5c0, words(a, b))
+            run(cpu, 0x409610, 28, 6)
+            count = read_word(cpu, COUNT)
+            assert read_word(cpu, item(4)+8) == read_word(cpu, item(5)+8) == count-1
+            selected = struct.unpack('<2i', cpu.mem_read(0x4bf5c0, 8))
+            cars = struct.unpack(f'<{count}i', cpu.mem_read(CARS, count*4))
+            rows.append(f'{tier} {bonus} {a} {b}')
+            expected.append([courses, *selected, count, *cars])
+    output = subprocess.check_output([BINARY.with_name('rd_input_tests'), '--unlock-menu'],
+                                     text=True, input='\n'.join(rows)+'\n')
+    for row, line, want in zip(rows, output.splitlines(), expected, strict=True):
+        assert list(map(int, line.split())) == want, (row, line, want)
+    print(f'Matched {len(rows)} Windows profiles including both car selectors and course locks.')
+
 
 def cameras():
     oracle = ViewportOracle()
@@ -83,5 +140,8 @@ def cameras():
 
 
 if __name__ == '__main__':
+    if len(sys.argv) > 1:
+        BINARY = Path(sys.argv[1])
     menu()
+    profiles()
     cameras()

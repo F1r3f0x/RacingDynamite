@@ -61,6 +61,9 @@ void MenuState::reset_navigation() {
     page_history = {language};
     selection_history = {};
     binding_key = editing_name = reset_back_ = false;
+    // Rebuild the difficulty widget from earned progress. Active codes
+    // reapply their limits on the next poll, including automatic Enter.
+    difficulty_limit_ = int(settings_.menu_setting_player_count);
     returning_from_race = true;
     save_preview();
 }
@@ -197,19 +200,18 @@ void MenuState::apply_action(i32 action, hal::INetworkTransport* network) {
 // Menu_UpdateCheatCodes runs once for each consumed key. The first match
 // clears the character history. Turning off a code leaves the widget limits.
 void MenuState::poll_codes(input::InputState& input) {
-    constexpr std::string_view names[] = {
-        "BANARNE", "SURMULE", "SLASKTRATT", "FILMJOLK", "SKUNK", "SVINPOLE", "STRINGS"};
-    for (std::size_t i = 0; i < codes.size(); ++i) {
-        if (!input.match_code(names[i])) continue;
-        codes[i] = !codes[i];
-        sound_events.emplace_back(0, 65000);
-        break;
-    }
-    if (codes[1]) difficulty_limit_ = 3;
-    if (codes[2]) {
-        available_cars = int(car_map.size());
-        for (int i = 0; i < available_cars; ++i) car_map[i] = i;
-    }
+    RdMenuLimits limits{difficulty_limit_, available_cars, {available_cars - 1, available_cars - 1}, 0, 0};
+    struct Poll {
+        input::InputState& input;
+        MenuState& menu;
+    } poll{input, *this};
+    rd_menu_codes(&limits, codes.data(), car_map.data(), &poll,
+                  [](void* ptr, const char* name) { return int(static_cast<Poll*>(ptr)->input.match_code(name)); },
+                  [](void* ptr, int slot, int volume) {
+                      static_cast<Poll*>(ptr)->menu.sound_events.emplace_back(u8(slot), volume);
+                  });
+    difficulty_limit_ = limits.limit;
+    available_cars = limits.count;
 }
 
 void MenuState::process_controls(input::InputState& input, double delta, hal::INetworkTransport* network) {

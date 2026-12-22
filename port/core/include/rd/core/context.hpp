@@ -256,7 +256,7 @@ struct MenuState {
 
     using SettingsImage = std::array<u8, formats::kBtzFileSize>;
     MenuState();
-    i32 course_count() const { return difficulty_limit_ < 2 ? 5 + difficulty_limit_ : 7; }
+    i32 course_count() const;
     bool editing_name = false;
     std::array<char, 15> draft_name{};
     bool binding_key = false;
@@ -268,7 +268,7 @@ struct MenuState {
         MenuSound(u8 sample, i32 gain = 50000) : slot(sample), volume(gain) {}
     };
     std::vector<MenuSound> sound_events;
-    std::array<bool, 7> codes{};
+    std::array<u32, 7> codes{};
     const formats::BtzSettings& saved_settings() const { return settings_; }
     bool load_settings(std::span<const u8> bytes);
     void sync_unlocks(const formats::BtzSettings& source);
