@@ -147,7 +147,7 @@ def replay(folder, out, binary):
 
 def compare_pixels(frames, windows_pixels, native_pixels):
     exact = 0
-    first = worst = None
+    first = worst = first_after_wave = None
     with windows_pixels.open('rb') as windows, native_pixels.open('rb') as native:
         for i, (state, row) in enumerate(frames):
             meta = row['pixels']
@@ -157,18 +157,24 @@ def compare_pixels(frames, windows_pixels, native_pixels):
             reference = windows.read(width * height)
             actual = native.read(width * height)
             assert len(reference) == len(actual) == width * height
-            different = sum(a != b for a, b in zip(reference, actual, strict=True))
-            if not different:
+            offsets = [j for j, (a, b) in enumerate(zip(reference, actual, strict=True)) if a != b]
+            if not offsets:
                 exact += 1
                 continue
+            x = [j % width for j in offsets]
+            y = [j // width for j in offsets]
             difference = dict(frame=i, countdown=state['g_RaceTimer_P2'], time=state['g_raceTime'],
-                              different_pixels=different)
+                              different_pixels=len(offsets),
+                              bounds=dict(left=min(x), top=min(y), right=max(x), bottom=max(y)))
             if first is None:
                 first = difference
-            if worst is None or different > worst['different_pixels']:
+            if worst is None or len(offsets) > worst['different_pixels']:
                 worst = difference
+            if first_after_wave is None and (difference['countdown'] < 0 or difference['countdown'] >= 100):
+                first_after_wave = difference
         assert not native.read(1)
-    return dict(exact_frames=exact, frames=len(frames), first_difference=first, largest_difference=worst)
+    return dict(exact_frames=exact, frames=len(frames), first_difference=first, largest_difference=worst,
+                first_difference_after_wave=first_after_wave)
 
 
 def compare(frames, native):
@@ -176,6 +182,9 @@ def compare(frames, native):
     camera_count = 0
     first_camera = None
     worst_camera_pos, worst_camera_angle = 0., 0.
+    needle_count = 0
+    first_needle = None
+    worst_needle_angle = 0.
     worst = 0.
     with native.open() as rows:
         for i, ((state, original), line) in enumerate(zip(frames, rows, strict=True)):
@@ -202,6 +211,16 @@ def compare(frames, native):
                     first_camera = dict(frame=i, time=clock['seconds'], countdown=clock['countdown'],
                                         windows_position=position, windows_angles=angles,
                                         native_position=camera['pos'], native_angles=camera['angles'])
+            # The Windows tracer's legacy rpm field reads the smoothed
+            # instrument angle. Only the viewport return includes this draw.
+            win_angle = original['racers'][0].get('rpm')
+            linux_angle = port['racers'][0].get('needle_angle')
+            if original['site'] == FRAME_RETURN_SITE and win_angle is not None and linux_angle is not None:
+                needle_count += 1
+                error = abs(win_angle - linux_angle)
+                worst_needle_angle = max(worst_needle_angle, error)
+                if first_needle is None and error > 1e-10:
+                    first_needle = dict(frame=i, countdown=clock['countdown'], windows=win_angle, native=linux_angle)
             for win, linux in zip(original['racers'], port['racers'], strict=True):
                 distance = math.dist(win['pos'], linux['pos'])
                 worst = max(worst, distance)
@@ -213,6 +232,9 @@ def compare(frames, native):
     if camera_count:
         report['camera'] = dict(frames=camera_count, first_difference=first_camera,
                                 largest_position_offset=worst_camera_pos, largest_angle_offset=worst_camera_angle)
+    if needle_count:
+        report['speedometer'] = dict(frames=needle_count, first_difference=first_needle,
+                                     largest_angle_offset=worst_needle_angle)
     return report
 
 

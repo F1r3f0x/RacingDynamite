@@ -1453,6 +1453,14 @@ part of the viewport later in the countdown.
 [Race wave checksums](../build/live-session/opening-indexed-wave-candidate/wave-checks.json)
 [Framebuffer replay with extended precision](../build/live-session/opening-indexed-wave-candidate/comparison.json)
 
+The synchronized replay also compares the stored player-one speedometer
+angle after the viewport draws. All 261 angles agree within
+`5.69e-14` degrees. The first difference after the wave is six indexed
+pixels within x 272–284 and y 163–165 at countdown 140.112. The matching
+angles narrow this difference to the needle's pixel coordinates or
+composition.
+[Speedometer and pixel bounds comparison](../build/live-session/opening-indexed-dial/comparison.json)
+
 ## Surface, sprite and resource paths
 
 Menu and loading frames pass through the first type-1 buffer before

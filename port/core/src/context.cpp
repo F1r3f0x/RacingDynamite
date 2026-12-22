@@ -8,12 +8,12 @@ namespace rd {
 
 namespace {
 
-void write_f64(std::ostringstream& os, f64 v) {
+void write_f64(std::ostringstream& os, f64 v, int precision = 9) {
     if (!std::isfinite(v) || v > 1e300 || v < -1e300) {
         os << "null";
         return;
     }
-    os << std::setprecision(9) << v;
+    os << std::setprecision(precision) << v;
 }
 
 void write_json_string(std::ostringstream& os, std::string_view s) {
@@ -250,6 +250,8 @@ std::string EngineContext::to_trace_json(u64 tick, std::string_view site, u64 el
                << ",\"rpm\":";
             write_f64(os, r.rpm);
             if (world.timing.active && i < world.physics.size()) {
+                os << ",\"needle_angle\":";
+                write_f64(os, r.needle_angle, 17);
                 os << ",\"steering\":";
                 write_f64(os, world.physics[i].smoothed_steering);
                 os << ",\"grip\":";
