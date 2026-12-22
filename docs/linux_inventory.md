@@ -1286,6 +1286,18 @@ These checks assume the normal 53-bit game precision and a stable tick
 during a call. The timing replay checks another 88 samples through the
 countdown and lap dispatcher. Offline races use network state 2.
 
+The [clock adapter](../port/game_time.py) also compiles the whole-tick
+loop from Game_StateDispatcher. The [clock replay](../port/tests/replay_game_time.py)
+compares the exact accumulator bits and callback order in 448 cases at
+0x4177f8 through 0x417946. These include split and network rosters,
+finish gates, road resets and multiple ticks in one frame. Hotkeys remain
+outside this loop. The [driving replay](../port/tests/replay_driving.py)
+checks 128 Windows steering samples using the half-step physics count as
+an independent clock. The [turbo replay](../port/tests/replay_turbo.py)
+checks charge and active state against repeated Windows updates through
+depletion and recharge, including a second press before recharge completes.
+The full dispatcher and shared random sequence still need comparison.
+
 The SDL app samples Game_GetTime from its performance counter and supplies
 the millisecond fallback. Like WinMain, it drains window events before
 sampling and dispatches no frames while inactive. No calls to Game_GetTime

@@ -660,7 +660,8 @@ struct RaceWorldState {
     void update_crush(std::size_t index);
     double random_unit();
     bool update_emitters(gfx::LisaSystem& lisa, audio::AudioEngine* mixer = nullptr,
-                         hal::Palette256* palette = nullptr);
+                         hal::Palette256* palette = nullptr, input::InputState* keys = nullptr);
+    bool tick_scenery(gfx::LisaSystem& lisa, audio::AudioEngine* mixer, hal::Palette256* palette);
     bool update_checkpoints(gfx::LisaSystem& lisa, audio::AudioEngine* mixer);
     bool advance_particles(gfx::LisaSystem& lisa, hal::Palette256* palette = nullptr);
     bool advance_lightning(gfx::LisaSystem& lisa, std::size_t slot, hal::Palette256* palette);

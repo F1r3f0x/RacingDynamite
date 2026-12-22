@@ -38,6 +38,7 @@ foreach(unit spline_c obstacle_math weather_c pause_c shade_c viewport_c chase_c
         set(extra_owner ../decomp/src/menu.c)
     elseif(unit STREQUAL "game_time")
         set(owner platform)
+        set(extra_owner ../decomp/src/game_state.c)
     elseif(unit STREQUAL "skid_audio")
         set(owner race_vehicle_effects)
     elseif(unit STREQUAL "chase_camera")

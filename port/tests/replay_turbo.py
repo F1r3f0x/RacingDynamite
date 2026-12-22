@@ -80,11 +80,21 @@ def main():
     for tick, mode in [(410, 2), (440, 1)]:
         rows = run([ENTER]*4, [(UP, 380, 542), (54, tick, tick+10), (54, 560, 570)], 932)
         cars = [row['racers'][0] if 'racers' in row else None for row in rows]
-        assert cars[tick]['turbo_active'] == mode and cars[tick]['turbo_charge'] == 100
-        assert cars[tick+40]['turbo_charge'] == 50
-        assert cars[tick+80]['turbo_charge'] == cars[tick+80]['turbo_active'] == 0
-        assert cars[564]['turbo_active'] == 0 and 0 < cars[564]['turbo_charge'] < 100
-        assert cars[-1]['turbo_charge'] == 100
+        # A frame may include both activation and the first depletion.
+        # Use the independent physics clock to check every sample, including
+        # frames that cross zero and start recharging in a single update.
+        activation = rows[tick-1]['race_clock']['physics_steps'] // 2 + 1
+        state, energy, sample = mode, 100., 0
+        model = rows[tick]['race_setup']['players'][0]['car']
+        for i in range(tick, len(rows)):
+            age = rows[i]['race_clock']['physics_steps'] // 2 - activation
+            while sample < age:
+                ref = oracle.observe(vm, True, state=state, energy=energy, model=model)['final']
+                state, energy = ref['st'], ref['e']
+                sample += 1
+            assert cars[i]['turbo_active'] == state, (i, age, cars[i])
+            assert math.isclose(cars[i]['turbo_charge'], energy, abs_tol=1e-7), (i, age, cars[i])
+        assert 0 < cars[564]['turbo_charge'] < 100 and cars[-1]['turbo_charge'] == 100
         assert any(c['turbo_active'] == 1 for row in rows[420:] for c in row['racers'][1:])
     print(f'Matched {len(inputs)} Windows turbo updates.')
 

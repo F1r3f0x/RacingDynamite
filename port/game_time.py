@@ -1,8 +1,42 @@
-"""Bind platform.c startup and clocks to explicit counter samples and per-game state."""
+"""Bind startup, clocks and race control ticks to per-game state and callbacks."""
 from pathlib import Path
+from textwrap import dedent, indent
 import sys
 
-FUNCTIONS = ('Game_InitState', 'Game_GetTime', 'Timer_GetDeltaTime')
+FUNCTIONS = ('Game_InitState', 'Game_GetTime', 'Timer_GetDeltaTime', 'Game_StateDispatcher')
+
+
+def race_ticks(source):
+    text = source.with_name('game_state.c').read_text()
+    start = text.index('            if ((g_subTickAccumulator +=')
+    end = text.index('\n            }', start)
+    body = dedent(text[start:text.index('}', end)+1])
+    # Hotkeys are handled at the engine boundary. The transition adapter
+    # already calls the exhaust emitter for model 8.
+    for call in ('Input_ProcessRaceHotkeys', 'Race_SpawnPeriodicExhaustParticles'):
+        line = body.index(call+'();')
+        first = body.rindex('\n', 0, body.rindex('if (', 0, line))
+        body = body[:first] + body[body.index('\n', body.index('}', line)):]
+    driver = 'RdTickDriver driver = read_driver(context, g_ActiveVehicleIndex);'
+    body = body.replace('do {\n                if', 'do {\n                '+driver+'\n                if')
+    body = indent(body, '    ')
+    for offset, field in [('0x604', 'follow'), ('0x350', 'reset')]:
+        body = body.replace('*(int32_t *)(g_pGameRacerStates + g_ActiveVehicleIndex * 0x484C + '+offset+')', 'driver.'+field)
+    body = body.replace('*(int32_t *)(g_pGamePlayers + g_ActiveVehicleIndex * 0x4C + 4)', 'driver.kind')
+    for call, event in [('Race_UpdateVehicleVisualEffects', 'VISUAL'), ('Input_DispatchActiveControl', 'LOCAL'),
+                        ('Race_UpdateVehicleTransitionParent', 'REMOTE'), ('Race_ResetVehicleToRoad', 'RESET'),
+                        ('Race_UpdateSceneryParticles', 'SCENERY')]:
+        index = '-1' if event in ('VISUAL', 'SCENERY') else 'g_ActiveVehicleIndex'
+        body = body.replace(call+'();', f'if (!run_event(context, RD_TICK_{event}, {index})) return 0;')
+    return """
+int rd_race_ticks(double *accumulator, double delta_time, int32_t g_NumRacers, void *context,
+                  RdReadDriver read_driver, RdRunEvent run_event)
+{
+    int32_t g_ActiveVehicleIndex;
+""" + body.replace('g_subTickAccumulator', '(*accumulator)') + """
+    return 1;
+}
+"""
 
 
 def generate(source):
@@ -65,7 +99,7 @@ static int32_t low_word(double value) {
 #define g_frameRateSampleCount clock->count
 #define g_racePauseElapsedMilliseconds clock->origin
 #define g_raceTime clock->seconds
-''' + timer + '\n'
+''' + timer + '\n' + race_ticks(source)
 
 
 if __name__ == '__main__':

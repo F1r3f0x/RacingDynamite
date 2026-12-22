@@ -15,6 +15,18 @@ typedef struct {
     uint32_t sum, count, origin;
 } RdRaceClock;
 
+typedef struct {
+    int32_t kind, follow, reset;
+} RdTickDriver;
+
+typedef enum {
+    RD_TICK_VISUAL, RD_TICK_LOCAL, RD_TICK_REMOTE, RD_TICK_RESET, RD_TICK_SCENERY
+} RdTickEvent;
+typedef RdTickDriver (*RdReadDriver)(void *, int32_t);
+typedef int (*RdRunEvent)(void *, RdTickEvent, int32_t);
+int rd_race_ticks(double *accumulator, double delta, int32_t count, void *context,
+                  RdReadDriver read_driver, RdRunEvent run_event);
+
 typedef void (*RdStartupStep)(void *engine);
 int32_t rd_init_state(void *engine, RdStartupStep probe, RdStartupStep tracks,
                       const int32_t *present, const int32_t *lengths, volatile int32_t *shake,

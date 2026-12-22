@@ -500,7 +500,7 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, input::InputState& keys
         load_error = "invalid live ghost pose";
         return false;
     }
-    // Game_Update dispatches local controls once after all physics substeps.
+    // Local controls run later on the whole-tick clock in Game_StateDispatcher.
     for (std::size_t i = 0; i < racers.size(); ++i) {
         if (racers[i].has_quit_or_finished || racers[i].wrecked || racers[i].submerged || racers[i].reset_to_road) continue;
         if (racers[i].rolling) {
@@ -516,15 +516,6 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, input::InputState& keys
         if (!update_skids(lisa, i, mixer)) return false;
         wheel_particles(i);
         racers[i].ease_body_angles();
-        if (remote(i)) {
-            if (players[i].controller_kind == 2) update_turbo(i, 0, mixer);
-            continue;
-        }
-        if ((players[i].controller_kind == 0 || players[i].controller_kind == 2) &&
-            players[i].input_device >= 0 && players[i].input_device <= 3)
-            apply_controls(i, {}, keys, mixer);
-        else if (players[i].controller_kind != 1)
-            update_powertrain(i, 0, false); // Passive until the driver supplies input.
     }
     return true;
 }

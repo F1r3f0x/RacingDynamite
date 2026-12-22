@@ -71,14 +71,19 @@ def compare_steering(rows, key):
         command = (100 if key == RIGHT else -100) if 447 <= tick < 457 else 0
         cpu.mem_write(racer + 0x118, struct.pack('<d', abs(car['speed'] * 3.6)))
         cpu.mem_write(racer + 0x148, struct.pack('<d', car['grip']))
-        cpu.mem_write(STACK, struct.pack('<Ii', STOP, command))
-        cpu.reg_write(UC_X86_REG_ESP, STACK)
-        cpu.reg_write(UC_X86_REG_FPTAG, 0xffff)
-        cpu.emu_start(0x444c20, STOP, count=5000)
-        assert cpu.reg_read(UC_X86_REG_EIP) == STOP
+        # Both clocks start at zero with a strict greater-than test.
+        # Every second half-step therefore produces one control sample.
+        samples = (row['race_clock']['physics_steps'] // 2 -
+                   rows[tick-1]['race_clock']['physics_steps'] // 2)
+        for _ in range(samples):
+            cpu.mem_write(STACK, struct.pack('<Ii', STOP, command))
+            cpu.reg_write(UC_X86_REG_ESP, STACK)
+            cpu.reg_write(UC_X86_REG_FPTAG, 0xffff)
+            cpu.emu_start(0x444c20, STOP, count=5000)
+            assert cpu.reg_read(UC_X86_REG_EIP) == STOP
         expected, = struct.unpack('<d', cpu.mem_read(physics + 0xac, 8))
         assert math.isclose(expected, car['steering'], abs_tol=1e-8), (tick, expected, car)
-        count += 1
+        count += samples
     return count
 
 

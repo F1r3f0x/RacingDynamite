@@ -95,6 +95,23 @@ void check_messages() {
 }
 } // namespace
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--race-ticks") {
+        double prior, delta;
+        int count;
+        while (std::cin >> prior >> delta >> count) {
+            std::vector<RdTickDriver> drivers(count);
+            for (auto& driver : drivers)
+                std::cin >> driver.kind >> driver.follow >> driver.reset;
+            auto read = [](void* data, i32 i) { return static_cast<RdTickDriver*>(data)[i]; };
+            auto run = [](void*, RdTickEvent event, i32 i) {
+                std::cout << int(event) << ' ' << i << ' ';
+                return 1;
+            };
+            check(rd_race_ticks(&prior, delta, count, drivers.data(), read, run));
+            std::cout << std::bit_cast<u64>(prior) << '\n';
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--game-time") {
         RdGameClock clock{};
         int active, available;

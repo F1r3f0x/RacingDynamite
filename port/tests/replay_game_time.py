@@ -3,7 +3,8 @@ from itertools import product
 import struct
 import subprocess
 
-from unicorn.x86_const import UC_X86_REG_EAX
+from unicorn import UC_HOOK_CODE
+from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_EBX, UC_X86_REG_EDI
 from replay_timing import (ROOT, STACK, STOP, TICK, ORIGIN, SECONDS, load_target, pefile,
                            Uc, UC_ARCH_X86, UC_MODE_32, UC_X86_REG_ESP, UC_X86_REG_EIP,
                            UC_X86_REG_FPCW, UC_X86_REG_FPTAG)
@@ -88,6 +89,47 @@ def main():
         expected.append([read(STOP+16, 'Q'), read(0x603ad0, 'Q'), read(SECONDS, 'Q'),
                          read(0x494984), read(0x494988), read(0x49498c), read(ORIGIN)])
     compare('--timer-delta', cases, expected)
+
+    # Game_StateDispatcher after presentation, before the POS animation clock.
+    # Preserve the enclosing function's constants and record each callback.
+    cpu.mem_map(0x920000, 0x40000)
+    put(0x5daffc, 0x920000)
+    put(0x552ffc, 0x950000)
+    put(0x563da0, 1)  # suppress hotkeys
+    events = (0x435350, 0x420e60, 0x442ec0, 0x435910, 0x434190)
+
+    def record(machine, addr, size, user):
+        event = events.index(addr)
+        trace.extend((event, -1 if event in (0, 4) else read(0x5285c0)))
+
+    for addr in events:
+        cpu.mem_write(addr, b'\xc3')
+        cpu.hook_add(UC_HOOK_CODE, record, begin=addr, end=addr)
+    cases, expected = [], []
+    for prior, delta, roster, flags in product(
+            (0., .25, .9999999999999999, 1.), (0., .25, .75, 1., 1.0000000000000002, 1.6, 4.5),
+            ((), (0,), (0, 0, 1, 1, 1, 1), (2, 2, 1, 2)), range(4)):
+        put(0x6192f0, len(roster))
+        put(0x54f9a0, prior, 'd')
+        put(STACK+20, delta, 'd')
+        row = [prior, delta, len(roster)]
+        for i, kind in enumerate(roster):
+            follow, reset = (flags+i) % 2, ((flags+i) >> 1) & 1
+            put(0x950000+76*i+4, kind)
+            put(0x920000+0x484c*i+0x604, follow)
+            put(0x920000+0x484c*i+0x350, reset)
+            row.extend((kind, follow, reset))
+        trace = []
+        cpu.reg_write(UC_X86_REG_ESP, STACK)
+        cpu.reg_write(UC_X86_REG_EBX, 1)
+        cpu.reg_write(UC_X86_REG_EDI, 2)
+        cpu.reg_write(UC_X86_REG_FPCW, 0x027f)
+        cpu.reg_write(UC_X86_REG_FPTAG, 0xffff)
+        cpu.emu_start(0x4177f8, 0x417946, count=10000)
+        assert cpu.reg_read(UC_X86_REG_EIP) == 0x417946
+        cases.append(row)
+        expected.append(trace + [read(0x54f9a0, 'Q')])
+    compare('--race-ticks', cases, expected)
 
 
 if __name__ == '__main__':

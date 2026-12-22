@@ -822,8 +822,11 @@ the skid flag at offset `0x298` as airborne. Airborne state lives at
 The [driving loop](../port/core/src/race/driving.cpp) accumulates half-unit
 steps at 72 Hz. It samples the wheels before each step, derives grip and
 tilt, advances local keyboard cars after the countdown, and updates their
-body, wheels and shadow in the spatial grid. Local controls are sampled
-once per accepted race update after the physics steps. Each local player
+body, wheels and shadow in the spatial grid. The control loop from
+Game_StateDispatcher runs after physics, once for each whole tick with
+a strict greater-than test. An update can sample controls more than once.
+Local input, remote turbo and pending resets run in roster order before
+scenery particles. Each local player
 uses their own bindings. The trace includes the physics step count, signed
 forward speed, grip and filtered steering angle.
 
@@ -845,7 +848,7 @@ python ../run-build-scratch.py -- sh -ec '
 
 The [driving replay](../port/tests/replay_driving.py) checks both steering
 directions, acceleration, braking, reverse, split-screen player two and
-the rate of physics steps. It compares 110 steering updates with Windows
+the rate of physics steps. It compares 128 steering updates with Windows
 at `0x444c20`, supplying the portable trace's speed and grip. The full
 trajectory has no Windows comparison yet.
 
