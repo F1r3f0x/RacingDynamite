@@ -36,7 +36,7 @@ void RaceWorldState::resolve_suspension(std::size_t index, const std::array<Whee
     s.x1 = bounds[1] * 1.1;
     s.z0 = bounds[2] * 1.1;
     s.z1 = bounds[3] * 1.1;
-    s.scale = p.footprint_scale = 1 + r.speed_metric * 0.004545454545454545;
+    s.scale = p.footprint_scale = footprint_scale(r.speed_metric);
     s.y = r.pos_y;
     s.vy = r.vel_y;
     s.speed = r.speed_metric;

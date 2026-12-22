@@ -1792,6 +1792,26 @@ int main(int argc, char** argv) {
         }
         return std::cin.eof() ? 0 : 1;
     }
+    if (argc == 2 && std::string_view(argv[1]) == "--wheel-math") {
+        std::cout.precision(17);
+        double pos_x, pos_z, yaw, scale, lx, lz;
+        int half;
+        GroundResult hit{};
+        while (std::cin >> pos_x >> pos_z >> yaw >> scale >> lx >> lz >> half >> hit.material >>
+               hit.normal_or_offset[0] >> hit.normal_or_offset[1] >> hit.normal_or_offset[2] >>
+               hit.vertices[0][0] >> hit.vertices[0][1] >> hit.vertices[0][2] >>
+               hit.vertices[1][0] >> hit.vertices[1][1] >> hit.vertices[1][2]) {
+            std::string speed_token;
+            check(bool(std::cin >> speed_token));
+            const auto point = project_wheel_point(pos_x, pos_z, yaw, scale, lx, lz);
+            const auto height = wheel_plane_height(point.x, point.z, hit, half != 0, false);
+            std::cout << point.x << ' ' << point.z << ' ' << height;
+            if (speed_token != "nan") std::cout << ' ' << footprint_scale(std::stod(speed_token));
+            else std::cout << " nan";
+            std::cout << '\n';
+        }
+        return std::cin.eof() ? 0 : 1;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--weather-fade") {
         u8 colors[768];
         for (int i = 0; i < 768; ++i) colors[i] = u8(137 * i + 23);

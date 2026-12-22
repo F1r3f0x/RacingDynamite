@@ -1802,6 +1802,62 @@ The replay matches 1,042 of 1,378 sampled AI decisions.
 [Live contact events](../build/live-session/pursue-contact-diagnostics/contact-event-comparison.json)
 [Sustained replay with corrected contact responses](../build/live-session/mode-pursue-CANADA-45sec-response/comparison.json)
 
+### Wheel sampling and footprint scale precision
+
+Live Canada Pursue traces recorded at the race control word (`0x037f`)
+show that wheel point transforms, plane-height calculations and the
+stored footprint scale at racer offset `0x5cc` keep extended precision
+before rounding to binary64. The Linux wheel sampler now routes its
+per-wheel transform and plane arithmetic through `project_wheel_point`
+and `wheel_plane_height`, truncating the grid lookup X after its
+binary64 store and Z directly from the extended register, and storing
+the inner numerator and local quotients before adding the plane base
+height. Both `sample_wheels` and `resolve_suspension` compute the
+footprint scale through `footprint_scale` from the binary64 speed
+metric and coordinator constant (`0.004545454545454545` at VA
+`0x479a58`) in extended precision before storing binary64. The
+existing remote and Japan fallback branches remain unchanged.
+
+The [wheel trace replay](../port/tests/replay_wheel_trace.py) matches
+all **23,424** outer-wheel samples in the 8-second Canada capture,
+all **29,976** in the first 12 seconds of the 45-second-mode capture,
+and all **29,376** in the recapture that also records `racer+0x118`
+bit for bit for X, Z and height. On that recapture, `footprint_scale`
+matches all **29,376** recorded `(speed, scale)` pairs exactly,
+compared with **24,996** for plain binary64. The [Canada contact
+replay](../port/tests/replay_contact.py) still matches 117 poses,
+including 89 inner passes and 31 material changes. On the
+`mode-pursue-CANADA-results-pixels` schedule, full-precision native
+logs show the first nonzero vertical difference moves from frame 9
+(0.280 s, half-step 20, slot 3) to frame 257 (1.652 s, half-step 520,
+slot 5), and the first horizontal difference moves from 5.068 s to
+6.356 s. Replaying that full capture now matches **1,836 of 2,878**
+indexed frames byte for byte (up from 1,732), keeps the first
+position difference above 0.0001 at 26.813 s, eliminates slot 0 in
+sixth place at 59.013 s (Windows: 59.153 s), and opens results page 1
+3.332 s later on both builds. All 261 strict opening frames match in
+positions, pixels and projected vertices.
+
+On the original 45-second input schedule, the first position
+difference above 0.0001 moves earlier from 15.288 s (racer 3) to
+10.808 s (racer 2, distance `1.09e-4`) and exact AI decisions move
+from 1,042 to 976 of 1,378. Pre-wheel `gdb` joins against the live
+traces show this is not a wheel-math or footprint-scale error: on
+`capture-speed`, native `speed_metric` (`racer+0x118`) already
+differs by `-2` ULPs at step 3 (racer 1, 0.060 s during countdown),
+and a `+1`-ULP `yaw` difference first appears around step 604–628
+during sustained driving and pair contact. Addressing the
+`speed_metric` (`rd_publish_motion`) and pair-contact yaw residuals is
+deferred to a separate batch. Neither live Canada trace exercised the
+inner (`half=1`) raycast path; inner-path coverage relies on the
+controlled Canada contact replay.
+[Wheel trace report (8 s)](../build/live-session/pursue-velocity-root/wheel-trace-native.json)
+[Wheel and scale report (45 s recapture)](../build/live-session/pursue-velocity-root/windows-wheel-trace-45sec/wheel-trace-speed-native.json)
+[Diagnosis](../build/live-session/pursue-velocity-root/windows-wheel-trace-45sec/diagnosis.md)
+[45-second replay](../build/live-session/pursue-velocity-root/final-45sec/comparison.json)
+[Results-pixels replay](../build/live-session/pursue-velocity-root/final-results-pixels/comparison.json)
+[Strict opening replay](../build/live-session/pursue-velocity-root/final-opening/comparison.json)
+
 ### First elimination in a live Pursue race
 
 A solo Canada capture holds accelerate for 100 seconds after green in the

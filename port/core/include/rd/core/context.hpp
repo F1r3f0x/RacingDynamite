@@ -563,6 +563,16 @@ struct WheelSurface {
     i32 cached_material = 0; // Last valid packet at 0x170, separate from the raw wheel result.
 };
 
+struct WheelSamplePoint {
+    f64 x = 0;
+    long double ray_z = 0;
+    f64 z = 0;
+};
+
+f64 footprint_scale(f64 speed_metric);
+WheelSamplePoint project_wheel_point(f64 pos_x, f64 pos_z, f64 yaw, f64 scale, f64 lx, f64 lz);
+f64 wheel_plane_height(f64 x, f64 z, const GroundResult& hit, bool half, bool remote);
+
 struct RaceSounds {
     struct Car {
         formats::EngineInfCurves curves;

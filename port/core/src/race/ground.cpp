@@ -290,26 +290,54 @@ int RaceWorldState::terrain_event(const gfx::LisaSystem& lisa, std::size_t index
     return event;
 }
 
+f64 footprint_scale(f64 speed_metric) {
+    // Race_UpdatePhysicsAndCollisions multiplies the binary64 speed metric and
+    // scale constant in extended precision before storing racer+0x5cc.
+    return static_cast<f64>(
+        static_cast<long double>(speed_metric) * static_cast<long double>(0.004545454545454545) + 1.0L);
+}
+
+WheelSamplePoint project_wheel_point(f64 pos_x, f64 pos_z, f64 yaw, f64 scale, f64 lx, f64 lz) {
+    const long double heading = yaw;
+    const long double c = std::cos(heading), s = std::sin(heading);
+    // The stored ray origin is binary64. The grid lookup truncates X
+    // after its store and Z directly from the extended register.
+    const double x = (lx * c - lz * s) * scale + pos_x;
+    const long double ray_z = (lz * c + lx * s) * scale + pos_z;
+    const double z = ray_z;
+    return {x, ray_z, z};
+}
+
+f64 wheel_plane_height(f64 x, f64 z, const GroundResult& hit, bool half, bool remote) {
+    const auto& v = hit.vertices;
+    const auto [nx, ny, nz] = hit.normal_or_offset;
+    auto delta = [&](int axis) { return static_cast<long double>(sub(v[1][axis], v[0][axis])); };
+    const long double px = static_cast<long double>(x) - v[0][0];
+    const long double pz = static_cast<long double>(z) - v[0][2];
+    long double n = nz * (delta(2) - pz) + nx * (delta(0) - px) + delta(1) * ny;
+    // The inner query stores the numerator before division. Both local
+    // queries store the quotient before adding the plane's base height.
+    if (half) n = static_cast<double>(n);
+    if (ny) n /= ny;
+    if (!remote) n = static_cast<double>(n);
+    return n + v[0][1];
+}
+
 bool RaceWorldState::sample_wheels(const gfx::LisaSystem& lisa, std::size_t index, bool half, bool remote) {
     const auto& r = racers.at(index);
     const auto& bounds = models.at(players.at(index).car_model_id).bounds;
-    const auto c = std::cos(r.yaw), s = std::sin(r.yaw);
-    const double scale = (r.speed_metric * 0.004545454545454545 + 1.) * (half ? .5 : 1.);
+    const double scale = footprint_scale(r.speed_metric) * (half ? .5 : 1.);
     wheel_surfaces.resize(racers.size());
     for (int i = 0; i < 4; ++i) {
         const double lx = bounds[i >= 2] * 1.1, lz = bounds[(i == 0 || i == 3) ? 2 : 3] * 1.1;
-        const double x = (lx * c - lz * s) * scale + r.pos_x, z = (lz * c + lx * s) * scale + r.pos_z;
-        if (!raycast(lisa, i32(x), i32(r.pos_y + 50), i32(z))) return false;
+        const auto point = project_wheel_point(r.pos_x, r.pos_z, r.yaw, scale, lx, lz);
+        if (!raycast(lisa, i32(point.x), i32(static_cast<long double>(r.pos_y) + 50), i32(point.ray_z)))
+            return false;
         auto& wheel = wheel_surfaces[index][i];
         if (!half) wheel.previous_material = wheel.hit.material;
         wheel.hit = ray_result;
         if (!half) wheel.outer_material = ray_result.material;
-        const auto& v = wheel.hit.vertices;
-        const auto [nx, ny, nz] = wheel.hit.normal_or_offset;
-        auto delta = [&](int axis) { return double(sub(v[1][axis], v[0][axis])); };
-        double n = nz * (delta(2) - (z - v[0][2])) + nx * (delta(0) - (x - v[0][0])) + delta(1) * ny;
-        if (ny) n /= ny;
-        wheel.height = n + v[0][1];
+        wheel.height = wheel_plane_height(point.x, point.z, wheel.hit, half, remote);
         if (!remote && track.index == 6 && r.road_section_index > 193 && r.road_section_index < 201 &&
             std::abs(wheel.height + r.ground_y) >= 5)
             wheel.height = -r.ground_y;
