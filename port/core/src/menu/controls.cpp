@@ -23,7 +23,9 @@ void MenuState::reset_navigation() {
     active_page = previous_page = language;
     selected_item = previous_selection = selections[main_menu] = 0;
     depth = callback = pending_callback = control_delay = 0;
-    preview_timer = preview_direction = preview_slot = key_conflict = 0;
+    motion = {};
+    motion.single = motion.dual = -1;
+    preview_slot = 0;
     idle_time = opening_timer = 0;
     transition_timers = {};
     page_history = {language};
@@ -64,24 +66,13 @@ void MenuState::transition(bool forward) {
         if (dest <= 2) selections[dest] = 1;
     }
     previous_selection = selected_item = selections[active_page];
-    preview_timer = preview_direction = 0;
+    if (active_page == 15) motion.track_dirty = 1;
+    if (active_page == 16 || active_page == 17) motion.car_dirty = 1;
+    rd_menu_motion_enter(&motion, active_page, selections[23], selections[20]);
 }
 
-// Menu_Tick runs the fractional step too, even on a short display frame.
 void MenuState::advance_preview(double delta) {
-    const int steps = 1 + int(delta);
-    if (key_conflict && (key_conflict += 27 * steps) > 1100) key_conflict = 0;
-    if (!preview_timer) return;
-    const int swap = active_page == 15 ? 200 : 160;
-    for (int i = 0; i < steps; ++i) {
-        preview_timer += 27;
-        if (preview_timer >= swap && preview_timer < swap + 27)
-            preview_slot = active_page == 15 ? selected_item : values[active_page][0];
-        if (preview_timer >= 400) {
-            preview_timer = preview_direction = 0;
-            break;
-        }
-    }
+    rd_menu_motion_step(&motion, active_page, delta);
 }
 
 void MenuState::apply_action(i32 action, hal::INetworkTransport* network) {
@@ -101,12 +92,9 @@ void MenuState::apply_action(i32 action, hal::INetworkTransport* network) {
     if (active_page == main_menu && action == -6) return;
     if (active_page == lobby && (action != 6 || session.mode != 3 || session.peers <= 0)) return;
     auto& value = values[active_page][selected_item];
-    if ((active_page == 16 || active_page == 17) && (action == 3 || action == -3)) {
-        if (!preview_timer) preview_slot = value;
-        preview_timer = 1;
-        rd_set_view_distance(&control_delay, 400);
-        preview_direction = action < 0 ? -1 : 1;
-    }
+    if (active_page == 15 && !motion.track) preview_slot = selected_item;
+    if ((active_page == 16 || active_page == 17) && !motion.car) preview_slot = value;
+    rd_menu_motion_key(&motion, active_page, action, &control_delay);
     rd_menu_key_options(active_page, selected_item, action, &values[12][2], &values[13][2],
                         &values[language][0]);
     const auto rows = counts[active_page];
@@ -124,13 +112,8 @@ void MenuState::apply_action(i32 action, hal::INetworkTransport* network) {
         break;
     }
     if (action == 1 || action == -1 || action == 2 || action == -2) {
-        if (active_page == 15 && !preview_timer) {
-            preview_slot = selected_item;
-            preview_timer = 1;
-        }
         selected_item = rd_menu_adjust(action, selected_item, rows, enabled, &value, 0, 0);
         selections[active_page] = selected_item;
-        if (active_page == 15 && preview_timer > 200) preview_slot = selected_item;
     } else if (action == 6) {
         if (!(enabled & (1u << selected_item))) return;
         if (active_page == language) configure_cars();
@@ -167,6 +150,7 @@ void MenuState::poll_codes(input::InputState& input) {
                   [](void* ptr, int slot, int volume) {
                       static_cast<Poll*>(ptr)->menu.sound_events.emplace_back(u8(slot), volume);
                   });
+    motion.track_dirty |= limits.preview_dirty;
     difficulty_limit_ = limits.limit;
     available_cars = limits.count;
 }
@@ -180,10 +164,13 @@ void MenuState::process_controls(input::InputState& input, double delta, hal::IN
         input::InputState& keys;
         hal::INetworkTransport* network;
         double* intro;
+        std::array<u8, 256> actions{};
     } state{*this, input, network, intro};
+    // The original changes the key table at draw time, once between frames.
+    rd_menu_actions(state.actions.data(), active_page, editing_name || binding_key, settings_.key_bindings[1].data());
     rd_preview_controls(delta, &control_delay, &preview_steps, [](void* ptr) {
         auto& s = *static_cast<Poll*>(ptr);
-        s.menu.poll_controls(s.keys, s.network, s.intro);
+        s.menu.poll_controls(s.keys, s.network, s.intro, s.actions);
     }, &state);
     if (active_page == 19 && session.pending) {
         selected_item = session.pending - 1;
@@ -193,7 +180,8 @@ void MenuState::process_controls(input::InputState& input, double delta, hal::IN
     save_preview();
 }
 
-void MenuState::poll_controls(input::InputState& input, hal::INetworkTransport* network, double* intro) {
+void MenuState::poll_controls(input::InputState& input, hal::INetworkTransport* network, double* intro,
+                              const std::array<u8, 256>& actions) {
     // g_menuResourceKeys maps scan codes to signed actions. Consume flags in scan order.
     for (i32 scan = 0; scan < 256; ++scan) {
         // Reset and setup callbacks write scan 1 after that slot has been
@@ -209,7 +197,7 @@ void MenuState::poll_controls(input::InputState& input, hal::INetworkTransport* 
         save_preview();
         poll_codes(input);
         if (rd_menu_wake(&idle_time, intro)) continue;
-        const int action = rd_menu_action(u8(scan), editing_name || binding_key);
+        const int action = i8(actions[scan]);
         const bool enter = action == 6;
         const bool back = action == -6;
         const bool horizontal = action == -3 || action == 3;
@@ -228,7 +216,7 @@ void MenuState::poll_controls(input::InputState& input, hal::INetworkTransport* 
         previous_selection = selected_item;
         if (active_page != language) {
             if (enter || back) sound_events.push_back(0);
-            else if (horizontal || scan == 200 || scan == 208) sound_events.push_back(1);
+            else if (horizontal || action == -1 || action == 1) sound_events.push_back(1);
         }
         if (binding_key) {
             auto& keys = settings_.key_bindings;
@@ -236,7 +224,7 @@ void MenuState::poll_controls(input::InputState& input, hal::INetworkTransport* 
             const int result = rd_menu_bind(keys[driver].data(), keys[1 - driver].data(), selected_item, u8(scan));
             if (result < 0) {
                 sound_events.emplace_back(2, 65000);
-                key_conflict = 1;
+                motion.conflict = 1;
                 rd_set_view_distance(&control_delay, 1100);
                 continue;
             }
@@ -271,16 +259,6 @@ void MenuState::poll_controls(input::InputState& input, hal::INetworkTransport* 
                     rd_edit_player_name(draft_name.data(), scan);
                 continue;
             }
-        }
-        if (active_page == 16 && !action) {
-            constexpr int directions[] = {-3, 3, -1, 1};
-            for (int i = 0; i < 4; ++i)
-                if (scan == settings_.key_bindings[1][i]) {
-                    sound_events.push_back(1);
-                    apply_action(directions[i], network);
-                    break;
-                }
-            continue;
         }
         // The modal setup dialog owns all intervening keyboard events.
         if (enter && active_page == multiplayer && selected_item == 1) input.reopen_keyboard();

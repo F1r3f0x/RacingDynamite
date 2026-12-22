@@ -18,6 +18,7 @@
 #include <rd/core/gfx/hud_layout.h>
 #include <rd/core/gfx/finish_hud.h>
 #include <rd/core/gfx/menu_preview.h>
+#include <rd/core/gfx/menu_widgets.h>
 #include <rd/core/gfx/font_system.hpp>
 #include <rd/core/gfx/lisa/lisa_grid.hpp>
 #include <rd/core/gfx/menu_backdrop.hpp>
@@ -240,7 +241,9 @@ struct MenuState {
     std::array<f64, 2> transition_timers{};
     std::array<i32, 11> car_map{};
     i32 available_cars = 0;
-    i32 preview_timer = 0, preview_direction = 0, preview_slot = 0;
+    RdMenuMotion motion{};
+    i32 preview_slot = 0;
+    i32 preview_timer() const { return active_page == 15 ? motion.track : motion.car; }
     void advance_preview(double delta);
     i32 cd_track_limit = 7;
     bool exit_requested = false;
@@ -260,7 +263,6 @@ struct MenuState {
     bool editing_name = false;
     std::array<char, 15> draft_name{};
     bool binding_key = false;
-    int key_conflict = 0;
     i32 control_delay = 0;
     struct MenuSound {
         u8 slot;
@@ -288,7 +290,8 @@ private:
     bool reset_back_ = false;
     bool lobby_initialized_ = false;
     void save_preview();
-    void poll_controls(input::InputState& input, hal::INetworkTransport* network, double* intro);
+    void poll_controls(input::InputState& input, hal::INetworkTransport* network, double* intro,
+                       const std::array<u8, 256>& actions);
     void read_defaults(const SettingsImage& image);
     void configure_cars();
     void poll_codes(input::InputState& input);

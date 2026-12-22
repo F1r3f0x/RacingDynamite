@@ -4,7 +4,7 @@ from textwrap import dedent, indent
 import re
 import sys
 
-FUNCTIONS = ('Menu_DrawPageWidgets', 'Menu_DrawWidgetElement', 'Menu_DrawPageBackground',
+FUNCTIONS = ('Menu_TickStub', 'Menu_DrawPageWidgets', 'Menu_DrawWidgetElement', 'Menu_DrawPageBackground',
              'Menu_InitConfiguration', 'Menu_Tick', 'Menu_DrawPageFrame',
              'Menu_DrawSprite', 'Menu_DrawSpriteTransformed', 'Menu_UpdateCheatCodes', 'Menu_ProcessPageKey')
 PAGES = {0: 'confirmation', 7: 'first_key', 8: 'second_key', 9: 'game_option',
@@ -78,8 +78,7 @@ def tables(text):
 
 
 def unlocks(poll, key, frame):
-    # Bind widget limits to per-menu storage. Linux redraws the whole menu
-    # each frame, so the original invalidation flags are outputs only.
+    # The track refresh flag also applies during an active preview animation.
     poll = poll.replace('Input_MatchCheatCode(', 'match(context, ')
     poll = re.sub(r'Menu_PlaySound\(0, (.*?), (.*?), 0x55F0\)', r'play(context, \1, \2)', poll)
     poll = poll.replace('g_menuPageRedrawRequired', 'limits->redraw')
@@ -135,6 +134,84 @@ int rd_menu_courses(int32_t limit) {
 '''
 
 
+def motion(source):
+    def section(begin, end):
+        start = source.index(begin)
+        return source[start:source.index(end, start)]
+
+    timers = section('            if (g_menuCarSelectAnimTimer > 0)', '            if (*(const int32_t *)(settings + 0xfb)')
+    timers += section('            if (g_menuKeyConflictTimer != 0) {', '            if (g_menuExitRequested')
+    keys = section('    if (current == page && (magnitude == 1 || magnitude == 2))', '    for (own = 13;')
+    keys += section('    if ((current == KEY_PAGE(4) || current == KEY_PAGE(5))', '    return 0;')
+    keys = keys.replace('current == page', 'current == 15').replace('KEY_PAGE(4)', '17').replace('KEY_PAGE(5)', '16')
+    keys = keys.replace('Menu_ReadKeyDelay()', '(double)state->track').replace('Gfx_SetViewDistance(400)', 'rd_set_view_distance(delay, 400)')
+    timers = timers.replace('g_menuPageRuntime.saved_current_page', 'current')
+    for slot, page in [(4, 17), (5, 16), (6, 15)]:
+        timers = timers.replace(f'(uint32_t)g_menuItemPointers[{slot}]', str(page))
+    enter = section('                item = g_menuItemPointers[0];\n                if (item->selected_index == 1)', '\n            }')
+    enter = enter.replace('                item = g_menuItemPointers[0];', '').replace('                    item = g_menuItemPointers[2];', '')
+    enter = enter.replace('item->selected_index == 1', 'main_choice == 1').replace('item->selected_index == 0', 'multiplayer_choice == 0')
+    stub = section('void Menu_TickStub(void) {', '\n\n')
+    threshold = section('const volatile double g_menuPageKeyDelayLimit =', ';')
+    result = '''
+#include <rd/core/gfx/menu_preview.h>
+static ''' + stub + '''
+static ''' + threshold + ''';
+#define Menu_LtOrUnord(a,b) (!((a) >= (b)))
+#define Menu_LeOrUnord(a,b) (!((a) > (b)))
+void rd_menu_motion_step(RdMenuMotion *state, int current, double delta) {
+    const double *c = g_menuTickCoefficients;
+    for (int step = 0; step <= (int)delta; ++step) {
+        Menu_TickStub();
+''' + indent(dedent(timers), '        ') + '''
+    }
+}
+#undef Menu_LtOrUnord
+#undef Menu_LeOrUnord
+
+void rd_menu_motion_key(RdMenuMotion *state, int current, int action, int32_t *delay) {
+    int magnitude = action < 0 ? -action : action;
+''' + keys + '''
+}
+
+void rd_menu_motion_enter(RdMenuMotion *state, int page, int main_choice, int multiplayer_choice) {
+    if (page == 15) {
+''' + indent(dedent(enter), '        ') + '''
+    } else if (page == 16) {
+        g_menuTwoPlayerPageTimer = 1;
+    }
+}
+'''
+    for name, field in [('CarSelectAnimTimer', 'car'), ('CarSlideDirection', 'direction'),
+                        ('SinglePlayerPageTimer', 'single'), ('TwoPlayerPageTimer', 'dual'),
+                        ('TrackPreviewAnimTimer', 'track'), ('KeyConflictTimer', 'conflict'),
+                        ('TrackPreviewDirty', 'track_dirty'), ('CarBannerDirty', 'car_dirty'),
+                        ('PageRedrawRequired', 'redraw')]:
+        result = result.replace('g_menu' + name, 'state->' + field)
+
+    offsets = section('uint32_t g_menuTrackPixelOffsets[8] =', ';')
+    car = section('            g_menuSpriteDesc.width = 186;', '            selected = item->selected_index;')
+    car += section('            offset = (uint32_t)value * 11346u;', '            handle = g_menuCarBannerSpriteHandle;')
+    track = section('        g_menuSpriteDesc.height = 99;', '        selected = item->selected_index;')
+    track += section('        pixels = ((const volatile uint32_t *)g_menuTrackPixelOffsets)', '        g_menuSpriteDesc.pixels =')
+    track = re.sub(r'^        (?:item|picture) = .*?;\n', '', track, flags=re.M)
+    image = '''
+static const ''' + offsets + ''';
+RdMenuImage rd_menu_image(int track, int selected) {
+    RdMenuImage out = {0};
+    if (track) {
+        if ((unsigned)selected >= 7) return out;
+''' + track.replace('pixels =', 'out.offset =') + '''
+    } else {
+        if ((unsigned)selected >= 11) return out;
+''' + indent(dedent(car), '        ').replace('offset = (uint32_t)value', 'out.offset = (uint32_t)selected') + '''
+    }
+    return out;
+}
+'''
+    return result + image.replace('g_menuSpriteDesc.', 'out.').replace('field_18', 'origin_x').replace('field_1c', 'origin_y')
+
+
 def generate(source, memory):
     text = source.read_text()
 
@@ -178,9 +255,17 @@ void rd_lobby_position(int count, int slot, int *x, int *y) {
                   text.split('void Menu_DrawPageFrame(void)\n{', 1)[1])
     for table in ('Keys', 'AcceptedKeys'):
         yield 'static const ' + declaration('uint8_t g_menuResource' + table + '[256] =')
-    yield '''int rd_menu_action(uint8_t scan, int editing) {
-    return editing && scan == 14 ? 0 : (int8_t)g_menuResourceKeys[scan];
-}'''
+    yield 'static const ' + re.search(r'uint8_t g_menuResourceKeyRestore[^;]+;', text)[0]
+    key_start = text.index('    keys[14] = 0;')
+    key_mode = text[key_start:text.index('    if (g_menuPersistentSettings.player1_custom_name', key_start)]
+    begin = text.index('    if ((uint32_t)(uintptr_t)g_menuItemPointers[5] == page)', key_start)
+    keys = text[begin:text.index('    page = g_menuPageRuntime.saved_current_page;', begin)]
+    keys = keys.replace('(uint32_t)(uintptr_t)g_menuItemPointers[5]', '16')
+    keys = keys.replace('g_menuPersistentSettings.key_bindings[', 'bindings[-8 + ')
+    yield '''void rd_menu_actions(uint8_t keys[256], int page, int editing, const uint8_t bindings[8]) {
+    int key, index;
+    memcpy(keys, g_menuResourceKeys, 256);
+''' + key_mode + keys + '}'
     # Use profile bytes in place of the two pages' editor pointers.
     start = text.index('            for (index = 0; index < count; index++)', text.index('for (own = 13; own <= 14; own++)'))
     loop = text[start:text.index('\n        }', start)]
@@ -195,6 +280,7 @@ void rd_lobby_position(int count, int slot, int *x, int *y) {
     return 1;
 }'''
     yield from credits(text)
+    yield motion(text)
     yield from sprites(text)
     yield re.search(r'MenuAudioChoiceLabels g_menuAudioChoiceLabels = .*?;', memory.read_text())[0]
     yield 'static ' + declaration('char g_menuResourceTextPool[3912] =')

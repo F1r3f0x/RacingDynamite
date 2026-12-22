@@ -1858,10 +1858,13 @@ from Menu_DrawPageFrame produces three models at rest and four during a slide.
 Each model keeps its own angle. The trace reports `menu_cars` in draw order
 with model, angle, rotation increment, distance and screen coordinates.
 `preview_camera` follows the final pass. `preview` reports timer, image
-index (track images start at 11) and scale.
+index (track images start at 11) and scale. The [motion replay](linux_inventory.md#menu-preview-timing-and-input)
+uses rd_input_tests and rd_headless to check timer thresholds, player-two
+bindings and rapid changes with and without the course code.
 
 ```sh
 python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_models.py
+python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_menu_motion.py
 ```
 
 The [comparison](../port/tests/replay_models.py) checks 684 model calls and

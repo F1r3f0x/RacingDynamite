@@ -632,6 +632,35 @@ int main(int argc, char** argv) {
         }
         return 0;
     }
+    if (argc == 2 && std::string_view(argv[1]) == "--menu-motion") {
+        i32 page;
+        double delta;
+        RdMenuMotion state{};
+        while (std::cin >> page >> delta >> state.car >> state.track >> state.conflict >> state.single >> state.dual) {
+            state.direction = 1;
+            state.car_dirty = state.track_dirty = state.redraw = 0;
+            rd_menu_motion_step(&state, page, delta);
+            std::cout << state.redraw << ' ' << state.car_dirty << ' ' << state.track_dirty << ' '
+                      << state.direction << ' ' << state.car << ' ' << state.single << ' ' << state.dual
+                      << ' ' << state.track << ' ' << state.conflict << '\n';
+        }
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--menu-actions") {
+        i32 page, editing;
+        std::array<u8, 8> bindings{};
+        std::array<u8, 256> keys{};
+        while (std::cin >> page >> editing) {
+            for (auto& scan : bindings) {
+                unsigned value;
+                CHECK(std::cin >> value);
+                scan = u8(value);
+            }
+            rd_menu_actions(keys.data(), page, editing, bindings.data());
+            std::cout.write(reinterpret_cast<const char*>(keys.data()), keys.size());
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--navigation") {
         i32 page, selection, action, rows, enabled, value, minimum, maximum, first, second;
         while (std::cin >> page >> selection >> action >> rows >> enabled >> value >> minimum >> maximum
@@ -697,7 +726,7 @@ int main(int argc, char** argv) {
             menu.process_controls(state);
             for (auto& keys : menu.saved_settings().key_bindings)
                 for (auto key : keys) std::cout << int(key) << ' ';
-            std::cout << menu.binding_key << ' ' << menu.key_conflict << ' ' << menu.control_delay << ' '
+            std::cout << menu.binding_key << ' ' << menu.motion.conflict << ' ' << menu.control_delay << ' '
                       << (second >= 0 && state.consume_menu_flag(u8(second))) << '\n';
         }
         return 0;

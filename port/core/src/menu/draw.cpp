@@ -177,22 +177,33 @@ bool Engine::draw_menu(double delta) {
     renderer.set_render_lookup(g.shade.data());
     auto preview = [&](int slot) {
         const bool track = page == 15;
-        const int width = track ? 115 : 186, height = track ? 99 : 61;
-        const int image = track ? slot + 11 : slot;
+        const auto art = rd_menu_image(track, slot);
+        const auto& sheet = track ? g.tracks : g.cars;
+        if (!art.width || art.offset + art.stride * art.height > sheet.size()) return false;
+        const int image = track ? int(art.offset / (art.stride * art.height)) + 11 : slot;
         if (g.preview_image != image) {
-            const auto& sheet = track ? g.tracks : g.cars;
-            gfx::SpriteDesc desc{nullptr, width, height, 0, sheet.data() + slot * width * height,
-                                 width, track ? 0x3980 : 0x5d00, track ? 0x3980 : 0x1e80};
+            gfx::SpriteDesc desc{nullptr, art.width, art.height, 0, sheet.data() + art.offset,
+                                 art.stride, art.origin_x, art.origin_y};
             g.preview = ctx_.sprites.handle_op(&desc, g.preview);
             if (!g.preview) return false;
             g.preview_image = image;
         }
-        const auto request = rd_menu_preview_sprite(g.preview, track, m.preview_timer);
+        const auto request = rd_menu_preview_sprite(g.preview, track, m.preview_timer());
         g.preview_scale = request.scale;
         renderer.set_render_lookup(g.shade.data());
         dispatch(ctx_, request);
         return true;
     };
+    // Windows refreshes the banner after input, including keys on the
+    // exact frame that crosses the image swap threshold.
+    if (page == 15 && m.motion.track_dirty) {
+        m.preview_slot = m.selected_item;
+        m.motion.track_dirty = 0;
+    } else if ((page == 16 || page == 17) && m.motion.car_dirty) {
+        m.preview_slot = m.values[page][0];
+        m.motion.car_dirty = 0;
+    }
+    m.motion.redraw = 0;
     struct Caption {
         int x, y, id;
         std::string text;
@@ -238,7 +249,7 @@ bool Engine::draw_menu(double delta) {
         }
         if (!draw(-1, 191, 6, "SELECT YOUR LANGUAGE")) return false;
     } else if (page == 16 || page == 17) {
-        if (!preview(m.car_map.at(m.preview_timer ? m.preview_slot : m.values[page][0]))) return false;
+        if (!preview(m.car_map.at(m.motion.car ? m.preview_slot : m.values[page][0]))) return false;
         dispatch(ctx_, rd_menu_sprite(g.selection, 32, 122));
         if (!draw_menu_models(delta)) return false;
         if (m.selections[23] == 1 && !m.selections[20] &&
@@ -292,7 +303,7 @@ bool Engine::draw_menu(double delta) {
         }
         if (page <= 2 && !draw(-1, 70, 3, rd_menu_message(lang, 47 + page))) return false;
     }
-    if (!idle && m.key_conflict) {
+    if (!idle && m.motion.conflict) {
         // The conflict replaces the whole bindings page until its timer clears.
         captions.clear();
         panels.clear();
@@ -364,9 +375,8 @@ bool Engine::draw_menu(double delta) {
                            g.shade.data(), 320, 320);
     }
     if (!idle && page == 15) {
-        constexpr int order[] = {1, 2, 3, 6, 4, 0, 5};
         if (!renderer.configure(pixels.data(), 320, 320, 200, 8) || !renderer.set_clip(0, 0, 320, 200) ||
-            !preview(order[m.preview_timer ? m.preview_slot : m.selected_item]))
+            !preview(m.motion.track ? m.preview_slot : m.selected_item))
             return false;
     }
     rd_menu_update_audio(&menu_io_);

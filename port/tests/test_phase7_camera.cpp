@@ -235,13 +235,13 @@ void trial_results(bool dump = false) {
     bool clocks_checked = false;
     game.on_entry = [&](std::string_view name, u32) {
         if (name != "Menu_Tick" || clocks_checked) return;
-        if (ctx.menu.preview_timer == 0) {
-            ctx.menu.preview_timer = 1;
+        if (ctx.menu.motion.single <= 0) {
+            ctx.menu.motion.single = 1;
             ctx.menu.control_delay = 400;
             return;
         }
-        check(ctx.menu.preview_timer == 28 && ctx.menu.control_delay == 375);
-        ctx.menu.preview_timer = ctx.menu.control_delay = 0;
+        check(ctx.menu.motion.single == 28 && ctx.menu.control_delay == 375);
+        ctx.menu.motion.single = ctx.menu.control_delay = 0;
         clocks_checked = true;
     };
     finish(125.37, 49);
@@ -1232,14 +1232,15 @@ int main(int argc, char** argv) {
                 menu.selections[20] = 0;
             }
             menu.editing_name = variant == 1;
-            menu.key_conflict = variant == 2;
-            menu.preview_timer = variant >= 100 ? variant - 100 : 0;
-            menu.preview_slot = menu.preview_timer >= 200 ? selected : 0;
+            menu.motion = {};
+            menu.motion.conflict = variant == 2;
+            menu.motion.track = variant >= 100 ? variant - 100 : 0;
+            menu.preview_slot = menu.motion.track >= 200 ? selected : 0;
             if (page == 16 || page == 17) {
-                menu.preview_direction = variant >= 600 ? -1 : 1;
-                menu.preview_timer = variant ? variant % 500 - 100 : 0;
-                menu.preview_slot = menu.preview_timer >= 160 ? selected :
-                    (selected - menu.preview_direction + 11) % 11;
+                menu.motion.direction = variant >= 600 ? -1 : 1;
+                menu.motion.car = variant ? variant % 500 - 100 : 0;
+                menu.preview_slot = menu.motion.car >= 160 ? selected :
+                    (selected - menu.motion.direction + 11) % 11;
             }
             menu.binding_key = variant == 3;
             menu.championship_enabled = variant != 4;

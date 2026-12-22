@@ -2217,6 +2217,45 @@ and after second place, Iceland after the first cup win and Japan after
 each later win. This covers the single-race selector. Completing a cup by
 driving under SDL and verifying other modes remain separate checks.
 
+### Menu preview timing and input
+
+The [widget adapter](../port/menu_widgets.py) uses the original Menu_Tick
+timer branches. The car banner and course picture have separate clocks.
+Each tick includes its final fractional step. Each step adds 27 even when
+the fraction is zero. The banner refreshes in [160, 187) and the course
+in [200, 227). Both timers stop at 400. Leaving the respective pages
+clears them on the next step. The player page timers stop at 600 and a
+key conflict clears strictly above 1,100.
+
+The [motion replay](../port/tests/replay_menu_motion.py) compares 312
+Windows ticks including refresh flags and direction resets. The original
+Menu_TickStub at 0x403b00 is a single return. The replay checks that
+instruction and counts its calls in the instrumented Windows tick.
+Only the empty callback is newly classified as verified. Menu_Tick
+still has other branches outside the comparison.
+
+Menu_DrawPageFrame installs the second driver's directions on the second
+car page without overwriting existing actions. Linux now builds the
+action table once before the control polls using the original assignments.
+The replay compares 2,304 complete maps including duplicate bindings,
+reserved keys and editing. Windows updates the map at draw time.
+All polls in the next frame share the same mapping. The comparison
+uses the default map as its starting point for each case. A separate
+sequence presses B together with Enter on the first car page. That
+press leaves the second car unchanged. Pressing B again starts the
+slide with a delay of 400 on both systems.
+
+The [renderer](../port/core/src/menu/draw.cpp) consumes the refresh flags
+after controls. With the course code active, Menu_UpdateCheatCodes sets
+the refresh flag on every press, including early presses during a shrink.
+The replay compares selection, timer and sheet image for two 34-frame
+sequences. Linux types the code in one run. Windows starts with the
+corresponding flag and uses the original key, timer and sprite descriptor
+routines. The [code replay](../port/tests/replay_codes.py) checks recognition
+separately. These sequences compare state and image choice at 16 ms per
+frame. The [frame replay](../port/tests/replay_menu_frames.py) compares
+the resulting pixels at sampled animation positions.
+
 ### Menu navigation and locked rows
 
 The [navigation adapter](../port/menu_transition.py) reads the 25 original

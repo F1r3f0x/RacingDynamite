@@ -81,7 +81,7 @@ std::string EngineContext::to_trace_json(u64 tick, std::string_view site, u64 el
        << "}";
 
     if (game.menu_state && menu.active_page >= 15 && menu.active_page <= 17) {
-        os << ",\"preview\":[" << menu.preview_timer << ',' << menu_graphics.preview_image << ',';
+        os << ",\"preview\":[" << menu.preview_timer() << ',' << menu_graphics.preview_image << ',';
         write_f64(os, menu_graphics.preview_scale);
         os << ']';
     }

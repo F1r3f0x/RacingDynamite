@@ -4,6 +4,18 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+typedef struct {
+    int32_t car, track, direction, conflict, single, dual;
+    int32_t car_dirty, track_dirty, redraw;
+} RdMenuMotion;
+void rd_menu_motion_step(RdMenuMotion *state, int page, double delta);
+void rd_menu_motion_key(RdMenuMotion *state, int page, int action, int32_t *delay);
+void rd_menu_motion_enter(RdMenuMotion *state, int page, int main_choice, int multiplayer_choice);
+typedef struct {
+    int32_t width, height, stride, origin_x, origin_y;
+    uint32_t offset;
+} RdMenuImage;
+RdMenuImage rd_menu_image(int track, int selected);
 int rd_menu_courses(int32_t limit);
 int rd_menu_cars(uint32_t tier, uint32_t bonus, int32_t cars[11], int32_t selected[2]);
 typedef struct {
@@ -40,7 +52,7 @@ double rd_menu_opening_progress(double timer);
 int rd_menu_credits(RdCredits *out, double timer, int language);
 typedef struct { int left, top, right, bottom; } RdMenuBounds;
 RdMenuBounds rd_menu_bounds(int page, int lang, double timer, int32_t now);
-int rd_menu_action(uint8_t scan, int editing);
+void rd_menu_actions(uint8_t keys[256], int page, int editing, const uint8_t bindings[8]);
 /* -1 conflict, 0 reserved, 1 assigned */
 int rd_menu_bind(uint8_t own[8], const uint8_t other[8], int value, uint8_t scan);
 int rd_menu_wake(double *timer, double *intro);

@@ -76,7 +76,7 @@ bool Engine::draw_menu_models(double delta) {
     int count = m.available_cars;
     if (count < 1) return false;
     g.pass_count = rd_preview_cars(g.passes.data(), m.car_map.data(), count, m.values[m.active_page][0],
-                                   m.preview_timer, m.preview_direction, delta);
+                                   m.motion.car, m.motion.direction, delta);
     auto& pixels = ctx_.primary_surface.pixels;
     auto& target = g.raster_target;
     const auto area = target.size();
