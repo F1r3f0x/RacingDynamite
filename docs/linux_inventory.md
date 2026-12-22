@@ -693,10 +693,11 @@ renderers receive the same background and Windows sprite descriptors. The
 test checks composition, including the PAN table lookup and visible
 notifications. It silences countdown sound. [Instrument replay](../port/tests/replay_hud_pixels.py)
 
-The motion replay checks 336 instrument position and random seed cases at the
-game's 53-bit startup precision. The dial replay also checks that precision
-for geometry and speed readouts, with separate coverage for the clock
-formatter. The panel replay checks 816 updates, including the warning timer
+The motion replay checks 336 instrument position and random seed cases
+using the extended precision observed in live races. The dial replay checks
+300 needle and speed conversions, including angles approaching the 270°
+stop, with separate coverage for the clock formatter. The panel replay
+checks 816 updates, including the warning timer
 freeze in paused mode 2 and negative warning states. Asset allocation, live
 wreck sequences and the full HUD draw remain partial.
 [Motion replay](../port/tests/replay_hud_motion.py)
@@ -1460,6 +1461,13 @@ pixels within x 272–284 and y 163–165 at countdown 140.112. The matching
 angles narrow this difference to the needle's pixel coordinates or
 composition.
 [Speedometer and pixel bounds comparison](../build/live-session/opening-indexed-dial/comparison.json)
+
+Using extended precision for the needle coordinates, speed digits and
+instrument shake matches the Windows integer conversions. The first
+non-wave difference disappears. All 12 remaining mismatched frames
+occur during the opening reveal, and the other 249 match byte for byte.
+The largest difference remains 18 of 64,000 pixels.
+[Synchronized HUD precision replay](../build/live-session/opening-indexed-hud-final/comparison.json)
 
 ## Surface, sprite and resource paths
 

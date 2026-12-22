@@ -69,17 +69,25 @@ def generate(player, helpers):
     bounds = hud[start:hud.index('    /* Lap-clock panels', start)]
     bounds = bounds.replace('        player = g_pGamePlayers + player_offset;\n', '')
     bounds = bounds.replace('*(double *)(g_pVehicleConfigs + config_offset + 0x38)', 'vibration')
+    bounds = bounds.replace('double jitter = shake *', 'long double jitter = (long double)shake *')
     start = speed.index('    jitter_cfg =')
-    jitter = speed[start:speed.index('    pos[0] =', start)].replace('*(double *)(cfg + 0x38)', 'vibration')
-    # Use the game's 53-bit startup precision for both jitter calculations.
+    jitter = speed[start:speed.index('    pos[0] =', start)].replace('*(double *)(cfg + 0x38)', '(long double)vibration')
+    # Both live jitter paths retain the product through the pixel conversion.
     motion = bounds + jitter
     for offset, name in zip(('2c', '30', '34', '38'), ('x', 'y', 'end_x', 'end_y'), strict=True):
         motion = motion.replace(f'*(int32_t *)(player + 0x{offset})', name)
     start = speed.index('    angle = *(double *)(racer + 0x290)')
     needle = speed[start:speed.index('    ctx =', start)]
     needle = needle.replace('*(double *)(racer + 0x290)', '*stored').replace('*(double *)(racer + 0x288)', 'rpm')
+    needle = needle.replace('rpm * g_speedTargetScale', '(long double)rpm * g_speedTargetScale')
+    # The live game reloads the saved double before projecting each vertex.
+    # Keep extended precision until the final truncation to a pixel.
+    needle = needle.replace('a1 = (angle +', 'a1 = ((long double)*stored +')
+    needle = needle.replace('a2 = (angle +', 'a2 = ((long double)*stored +')
+    needle = needle.replace('a3 = angle *', 'a3 = (long double)*stored *')
+    needle = needle.replace('cos(', 'cosl(').replace('sin(', 'sinl(')
     digits = speed[speed.index('    spd = (int32_t)'):speed.index('    base_x = *(int32_t *)(player + 0x34)')]
-    digits = digits.replace('*(double *)(cam + 0x98)', 'speed').replace('sprintf(text,', 'snprintf(text, 16,')
+    digits = digits.replace('*(double *)(cam + 0x98)', '(long double)speed').replace('sprintf(text,', 'snprintf(text, 16,')
     constants = '\n'.join('static ' + line for line in (hud + '\n' + speed).splitlines()
                           if line.startswith(('const double g_hudHalf=', 'const double g_hudJitterPlus=',
                                               'const double g_hudJitterMinus=', 'const double g_speed', 'char g_speedDisplayFormat',
@@ -107,7 +115,7 @@ void rd_hud_needle(double *stored, double rpm, int px, int py, int base, int rad
     const int hud[13] = {{[11] = base, [12] = radius}};
     int cx, cy, x0, y0, x1, y1, x2, y2;
     double angle, r1, r2;
-    double a1, a2, a3;
+    long double a1, a2, a3;
 {needle}
     points[0] = x0; points[1] = y0;
     points[2] = x1; points[3] = y1;

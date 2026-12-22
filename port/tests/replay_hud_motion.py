@@ -21,8 +21,7 @@ def main():
     def player_write(address, data):
         # Retain the executable's own RNG instead of the fixture's constant.
         if address == 0x446180:
-            # The shared Windows harness resets to extended precision.
-            outer.uc.reg_write(UC_X86_REG_FPCW, 0x27f)
+            outer.uc.reg_write(UC_X86_REG_FPCW, 0x37f)
             write_outer(0x4bb08c, struct.pack('<I', seed))
             return
         if address == PLAYERS + PLAYER_STRIDE * player + 0x2c:
@@ -31,7 +30,7 @@ def main():
 
     def speed_write(address, data):
         if address == run_speed.PLAYERS + 0x2c:
-            dial.uc.reg_write(UC_X86_REG_FPCW, 0x27f)
+            dial.uc.reg_write(UC_X86_REG_FPCW, 0x37f)
             data = struct.pack('<4i', *viewport)
         write_dial(address, data)
 

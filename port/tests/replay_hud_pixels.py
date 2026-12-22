@@ -17,7 +17,7 @@ PAN, FRAME, ATLAS = 0x990000, 0x563db0, 0x1000000
 
 def reference(pe, style, mode, layout, width, height, views):
     cpu = machine(pe)
-    cpu.reg_write(UC_X86_REG_FPCW, 0x27f)
+    cpu.reg_write(UC_X86_REG_FPCW, 0x37f)
     cpu.reg_write(UC_X86_REG_EAX, width)
     cpu.reg_write(UC_X86_REG_EBX, height)
     cpu.reg_write(UC_X86_REG_ESI, 0)
