@@ -285,7 +285,18 @@ sequences against Windows. During countdown the total and first lap rows
 show dashes. Later rows still show available splits. The replay substitutes
 whole seconds for the Windows time formatter. The [dial replay](../port/tests/replay_dial.py)
 checks conversion separately. Layout verification covers normal settings.
-Asset allocation and the full HUD draw remain partial.
+The [instrument replay](../port/tests/replay_hud_pixels.py) compares all
+pixels after Windows and Linux draw the instruments in those 24 layouts.
+It checks 252 patterned backgrounds covering every palette index and 108
+road sign cases over moving Canada race scenes. Both renderers start from
+the same Linux scene, so this checks composition only. The sprite pixels,
+needle and power bar use the track's PAN table, including source index zero.
+Together with the [motion replay](../port/tests/replay_hud_motion.py) and
+dial tests this covers the speedometer's placement, smoothing, needle,
+digits and palette handling. The [panel replay](../port/tests/replay_panels.py)
+checks 720 updates including the warning timer freeze in paused mode 2.
+Asset allocation and the full HUD draw remain partial. The comparison
+supplies Windows sprite descriptors and skips sound and notification calls.
 
 ### Race results at native resolution
 

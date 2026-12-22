@@ -100,14 +100,14 @@ void RaceWorldState::update_sign(std::size_t index) {
     r.sign_tile = settings.difficulty_tier == 3 ? mirrored[tile] : tile;
 }
 
-void RacerState::update_panels(f64 delta, f64 countdown, f64 elapsed) {
+void RacerState::update_panels(f64 delta, f64 countdown, f64 elapsed, bool freeze_flash) {
     const double target = gear * 4;
     gear_frame = std::clamp(target, gear_frame - delta * .5, gear_frame + delta * .5);
     if (turbo_active || turbo_charge < 20) {
-        if (++turbo_flash > 1) turbo_flash = 0;
+        if (!freeze_flash && ++turbo_flash > 1) turbo_flash = 0;
         turbo_icon = turbo_flash;
     } else if (turbo_charge >= 100) {
-        if (++turbo_flash > 14) turbo_flash = 0;
+        if (!freeze_flash && ++turbo_flash > 14) turbo_flash = 0;
         turbo_icon = turbo_flash < 7;
     } else {
         turbo_icon = 0;
@@ -120,10 +120,13 @@ void RacerState::update_panels(f64 delta, f64 countdown, f64 elapsed) {
 }
 
 namespace {
-// Compact HUD sprites use palette index zero as a transparent pixel.
-void blit(gfx::LisaViewport clip, std::span<u8> dst, int stride, std::span<const u8> sheet, int pitch, int sx, int sy, int width, int height,
+// Like Gfx_DrawSpriteNative, composite every texel through the track's
+// panel table. Even row zero can remap the destination palette index.
+void blit(gfx::LisaViewport clip, std::span<u8> dst, const RaceRasterTables& tables,
+          std::span<const u8> sheet, int pitch, int sx, int sy, int width, int height,
           int x, int y) {
-    if (stride <= 0 || sx < 0 || sy < 0 || sx + width > pitch ||
+    const int stride = tables.width;
+    if (tables.panel_lookup.size() != 65536 || stride <= 0 || sx < 0 || sy < 0 || sx + width > pitch ||
         std::size_t((sy + height) * pitch) > sheet.size()) return;
     const int rows = int(dst.size() / stride);
     const int first = std::max(clip.left, 0) - x;
@@ -132,15 +135,18 @@ void blit(gfx::LisaViewport clip, std::span<u8> dst, int stride, std::span<const
     for (int j = std::max(0, std::max(clip.top, 0) - y); j < end; ++j) {
         auto src = (sy + j) * pitch + sx;
         auto dest = (y + j) * stride + x;
-        for (int k = std::max(0, first); k < last; ++k)
-            if (sheet[src + k]) dst[dest + k] = sheet[src + k];
+        for (int k = std::max(0, first); k < last; ++k) {
+            auto& pixel = dst[dest + k];
+            pixel = tables.panel_lookup[(int(sheet[src + k]) << 8) | pixel];
+        }
     }
 }
 // Race_RebuildHudAssets selects rectangles in groups of four words.
-void panel(gfx::LisaViewport clip, std::span<u8> pixels, int width, std::span<const u8> sheet,
+void panel(gfx::LisaViewport clip, std::span<u8> pixels, const RaceRasterTables& tables,
+           std::span<const u8> sheet,
            const RdHudLayout& layout, int rect, int x, int y) {
     const auto* src = layout.rectangles + 4 * rect;
-    blit(clip, pixels, width, sheet, layout.pitch, src[0], src[1], src[2], src[3], x, y);
+    blit(clip, pixels, tables, sheet, layout.pitch, src[0], src[1], src[2], src[3], x, y);
 }
 
 const auto& instrument_sheet(const RaceRasterTables& tables) {
@@ -154,7 +160,7 @@ void RaceRasterTables::draw_sign(std::span<u8> pixels, gfx::LisaViewport clip, i
     const auto& h = rd_hud_layouts[layout];
     const auto* sign = h.rectangles + 136;
     if (tile >= 0 && tile < 16)
-        blit(clip, pixels, width, signs, h.sign_pitch, sign[0] + tile % 4 * sign[2],
+        blit(clip, pixels, *this, signs, h.sign_pitch, sign[0] + tile % 4 * sign[2],
              sign[1] + tile / 4 * sign[3], sign[2], sign[3], center - sign[2] / 2,
              top + h.coordinates[27]);
 }
@@ -164,7 +170,7 @@ void RaceRasterTables::draw_gear(std::span<u8> pixels, gfx::LisaViewport clip,
     const auto& h = rd_hud_layouts[layout];
     const int gear = int(r.gear_frame);
     if (gear < 0 || gear > 8) return;
-    panel(clip, pixels, width, layout == 2 ? wide_gears : instrument_sheet(*this), h, 4 + gear,
+    panel(clip, pixels, *this, layout == 2 ? wide_gears : instrument_sheet(*this), h, 4 + gear,
           bounds.right + h.coordinates[3], bounds.bottom + h.coordinates[4]);
 }
 
@@ -172,10 +178,10 @@ void RaceRasterTables::draw_panels(std::span<u8> pixels, gfx::LisaViewport clip,
                                     const RdHudBounds& bounds, const RacerState& r) const {
     const auto& h = rd_hud_layouts[layout];
     const auto& sheet = instrument_sheet(*this);
-    panel(clip, pixels, width, sheet, h, 27, bounds.right + h.coordinates[13],
+    panel(clip, pixels, *this, sheet, h, 27, bounds.right + h.coordinates[13],
           bounds.bottom + h.coordinates[14]);
     if (r.turbo_icon == 0 || r.turbo_icon == 1)
-        panel(clip, pixels, width, sheet, h, 28 + r.turbo_icon, bounds.right + h.coordinates[15],
+        panel(clip, pixels, *this, sheet, h, 28 + r.turbo_icon, bounds.right + h.coordinates[15],
               bounds.bottom + h.coordinates[16]);
     draw_sign(pixels, clip, r.sign_tile, bounds.top);
 }
@@ -185,7 +191,7 @@ void RaceRasterTables::draw_start(std::span<u8> pixels, gfx::LisaViewport clip, 
     const auto& h = rd_hud_layouts[layout];
     const auto* src = h.rectangles + 132;
     if (r.start_panel >= 0 && r.start_panel < 4)
-        blit(clip, pixels, width, normal_panel, rd_hud_layouts[1].pitch, src[0],
+        blit(clip, pixels, *this, normal_panel, rd_hud_layouts[1].pitch, src[0],
              src[1] + r.start_panel * src[3], src[2], src[3],
              center - h.coordinates[24] / 2, top + h.coordinates[25]);
 }
@@ -214,6 +220,13 @@ std::array<gfx::LisaVertex, 3> RacerState::update_needle(i32 right, int bottom, 
 
 bool Engine::draw_hud(std::size_t index, const gfx::LisaRasterContext& frame) {
     auto& w = ctx_.world;
+    const auto& t = w.raster;
+    if (index >= 2 || index >= w.cameras.size() || index >= w.racers.size() || index >= w.physics.size() ||
+        unsigned(t.layout) >= 3 || t.panel_lookup.size() != 65536 || instrument_sheet(t).empty() ||
+        (t.layout == 2 && t.wide_gears.empty()) || t.width <= 0 || t.height <= 0 ||
+        t.width != ctx_.primary_surface.width || t.height != ctx_.primary_surface.height ||
+        frame.framebuffer.size() != std::size_t(t.width) * t.height)
+        return false;
     auto& r = w.racers[index];
     auto& renderer = ctx_.renderer_2d;
     auto pixels = frame.framebuffer;
@@ -241,7 +254,7 @@ bool Engine::draw_hud(std::size_t index, const gfx::LisaRasterContext& frame) {
     for (int i = 0; i < count; ++i) {
         const auto& d = draws[i];
         if (d.handle < 3)
-            panel(clip, pixels, stride, sheet, h, d.handle, d.x, d.y);
+            panel(clip, pixels, w.raster, sheet, h, d.handle, d.x, d.y);
         else if (!text(d.handle >= 23 ? 1 : 0, d.x, d.y, d.label))
             return false;
     }
@@ -253,18 +266,22 @@ bool Engine::draw_hud(std::size_t index, const gfx::LisaRasterContext& frame) {
         w.notify(warning[std::min(5u, w.settings.language_id)], 0, 1,
                  w.settings.game_splitscreen ? int(index) : -1);
     }
-    panel(clip, pixels, stride, sheet, h, 3, dial_right + coords[5], dial_bottom + coords[6]);
+    panel(clip, pixels, w.raster, sheet, h, 3, dial_right + coords[5], dial_bottom + coords[6]);
+    // The speedometer switches the rasterizer from scene shading to PAN
+    // for both its needle and the following power bar.
+    auto instruments = frame;
+    instruments.lookup = w.raster.panel_lookup;
     gfx::LisaRasterCommand dial;
     dial.opcode = 15;
-    dial.lookup = gfx::LisaLookup::shade;
     dial.payload = 196;
     dial.vertices = r.update_needle(dial_right, dial_bottom, w.raster.layout);
-    if (!ctx_.lisa.execute_raster_commands(frame, {&dial, 1})) return false;
-    panel(clip, pixels, stride, sheet, h, 26, dial_right + coords[7], dial_bottom + coords[8]);
+    if (!ctx_.lisa.execute_raster_commands(instruments, {&dial, 1})) return false;
+    panel(clip, pixels, w.raster, sheet, h, 26, dial_right + coords[7], dial_bottom + coords[8]);
     if (!text(2, clip.right + 1 + h.text[6], clip.bottom + 1 + h.text[7], r.speed_text(w.physics[index].speed)))
         return false;
 
-    r.update_panels(w.timing.delta, w.timing.countdown, w.timing.elapsed);
+    r.update_panels(w.timing.delta, w.timing.countdown, w.timing.elapsed,
+                    ctx_.platform.race_paused && w.settings.multiplayer_mode == 2);
     w.raster.draw_gear(pixels, clip, bounds, r);
     constexpr double divisors[] = {4.2, 2.1, 1.0};
     const int base = bottom + coords[18];
@@ -273,12 +290,11 @@ bool Engine::draw_hud(std::size_t index, const gfx::LisaRasterContext& frame) {
     std::array<gfx::LisaRasterCommand, 2> bar{};
     for (auto& cmd : bar) {
         cmd.opcode = 15;
-        cmd.lookup = gfx::LisaLookup::shade;
         cmd.payload = 215;
     }
     bar[0].vertices = {point(coords[17], base), point(coords[17], top), point(coords[19], base)};
     bar[1].vertices = {point(coords[19], base), point(coords[17], top), point(coords[19], top)};
-    if (!ctx_.lisa.execute_raster_commands(frame, bar)) return false;
+    if (!ctx_.lisa.execute_raster_commands(instruments, bar)) return false;
     w.update_sign(index);
     w.raster.draw_panels(pixels, clip, bounds, r);
     if (w.settings.game_mode == 3) {

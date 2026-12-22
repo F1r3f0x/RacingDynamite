@@ -543,6 +543,95 @@ int main(int argc, char** argv) {
         }
         return 0;
     }
+    if (argc == 2 && std::string_view(argv[1]) == "--hud-pixels") {
+        headless::FixedStepClock clock(16);
+        headless::HeadlessInputSource input;
+        headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
+        EngineContext ctx;
+        ctx.services.clock = &clock;
+        ctx.services.input = &input;
+        ctx.services.vfs = &files;
+        Engine game(ctx);
+        check(game.init());
+        int mode, size, split;
+        check(bool(std::cin >> mode >> size >> split));
+        auto tick = [&] { check(game.tick()); clock.advance(); };
+        auto press = [&](int key) {
+            input.push_key({u8(key), true});
+            tick();
+            input.push_key({u8(key), false});
+            tick();
+        };
+        for (int key : {28, 208, 208, 28, 208, 28}) press(key);
+        for (int i = 0; i < mode; ++i) press(205);
+        press(208);
+        for (int i = 0; i < size; ++i) press(203);
+        for (int key : {1, 1, 200, 200}) press(key);
+        if (split) press(208);
+        for (int i = 0; i < (split ? 5 : 3); ++i) press(28);
+        for (int i = 0; i < 230; ++i) tick();
+        auto& w = ctx.world;
+        auto& t = w.raster;
+        check(w.timing.active && w.track.name == "CANADA" && t.view_count == 1 + split);
+        check(w.settings.resolution_mode == mode && w.settings.screen_size == size);
+        // Render loaded meshes before the HUD. Keep the scene identical
+        // on both sides so every differing pixel belongs to the overlay.
+        const auto initial = w.scene.vehicles[0].body.position;
+        input.push_key({200, true});
+        if (split) input.push_key({33, true});
+        for (int i = 0; i < 240; ++i) tick();
+        check(w.scene.vehicles[0].body.position != initial);
+        auto& pixels = ctx.primary_surface.pixels;
+        std::fill(pixels.begin(), pixels.end(), 0);
+        for (int i = 0; i < t.view_count; ++i) {
+            w.set_race_view(ctx.lisa.camera, i);
+            w.configure_viewport(ctx.lisa, i);
+            gfx::LisaRasterContext frame{pixels, t.viewports[i], t.table, t.shade, t.shade, t.transparency};
+            check(ctx.lisa.render_scene(frame.clip) && !ctx.lisa.draw_commands.empty());
+            check(ctx.lisa.execute_raster_commands(frame));
+        }
+        const auto scene = pixels;
+        std::cout.write(reinterpret_cast<const char*>(scene.data()), scene.size());
+        w.notifications = {};
+        w.timing.delta = 1.;
+        w.timing.elapsed = 300.;
+        w.settings.game_mode = 1;
+        w.settings.difficulty_tier = 0;
+        int player, laps, gear, flash, sign;
+        double rpm, angle, speed, charge;
+        while (std::cin >> player >> laps >> gear >> flash >> rpm >> angle >> speed >> charge >> w.timing.countdown >> sign) {
+            check(player >= 0 && player < t.view_count);
+            auto& r = w.racers[player];
+            r.current_standing_rank = 2;
+            r.completed_laps = laps;
+            r.race_time_snapshot = 51.25;
+            r.lap_elapsed = 11.5;
+            r.splits = {13.25, 14.5, 12.};
+            r.gear = gear;
+            r.gear_frame = gear * 4;
+            r.turbo_flash = flash;
+            r.turbo_active = 0;
+            r.turbo_charge = charge;
+            r.rpm = rpm;
+            r.needle_angle = angle;
+            w.physics[player].speed = speed;
+            w.cameras[player].height_offset = 0;
+            r.road_section_index = r.previous_section = 1;
+            r.sign_flash = r.wrong_way_timer = 0;
+            const auto segment = w.track.sequence.at(1).forward.placement;
+            w.track.attributes.at(segment).byte_24_31 = sign;
+            if (sign) {
+                std::ranges::copy(scene, pixels.begin());
+            } else {
+                for (u32 i = 0; i < pixels.size(); ++i) pixels[i] = u8(i * 17 + i / t.width);
+            }
+            gfx::LisaRasterContext frame{pixels, t.viewports[player], t.table, t.shade, t.shade, t.transparency};
+            check(game.draw_hud(player, frame));
+            std::cout.write(reinterpret_cast<const char*>(pixels.data()), pixels.size());
+        }
+        check(std::cin.eof() && std::cout.good());
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--hud-readouts") {
         for (int res = 0; res < 3; ++res)
             for (int size = 0; size < 4; ++size)
@@ -1438,9 +1527,10 @@ int main(int argc, char** argv) {
     if (argc == 2 && std::string_view(argv[1]) == "--panels") {
         RacerState car;
         double delta, countdown, elapsed;
+        int paused, network;
         while (std::cin >> car.gear >> car.gear_frame >> car.turbo_active >> car.turbo_charge >>
-               car.turbo_flash >> delta >> countdown >> elapsed) {
-            car.update_panels(delta, countdown, elapsed);
+               car.turbo_flash >> delta >> countdown >> elapsed >> paused >> network) {
+            car.update_panels(delta, countdown, elapsed, paused && network == 2);
             std::cout << std::setprecision(17) << car.gear_frame << ' ' << car.turbo_flash << ' '
                       << car.turbo_icon << ' ' << car.start_panel << '\n';
         }
@@ -1462,6 +1552,8 @@ int main(int argc, char** argv) {
         return 0;
     }
     RaceRasterTables raster;
+    raster.panel_lookup.resize(65536);
+    for (u32 i = 0; i < 65536; ++i) raster.panel_lookup[i] = u8(i < 256 ? i : i >> 8);
     raster.signs.resize(56 * 56);
     raster.signs[42 * 56 + 42] = 12;
     raster.signs.back() = 13;

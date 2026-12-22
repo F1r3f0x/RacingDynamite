@@ -31,6 +31,7 @@ public:
     const EngineContext& context() const noexcept { return ctx_; }
 
     // Sub-steps exposed for deterministic trace alignment against IGN_WIN.EXE breakpoints.
+    bool draw_hud(std::size_t index, const gfx::LisaRasterContext& frame);
     bool check_cd_media_present();
     bool init_cd_tracks();
     bool seek_cd_track(i32 track);
@@ -55,7 +56,6 @@ private:
     bool draw_pause();
     bool leave_race(bool restart, bool advance = false);
     bool draw_results();
-    bool draw_hud(std::size_t index, const gfx::LisaRasterContext& frame);
     bool prepare_raster(bool refresh = false);
     bool render_race_frame();
     bool render_grid();

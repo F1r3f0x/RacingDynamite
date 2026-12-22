@@ -94,7 +94,7 @@ struct RacerState {
     static std::string speed_text(f64 speed);
     f64 gear_frame = 0;
     i32 turbo_flash = 0, turbo_icon = 0, start_panel = -1;
-    void update_panels(f64 delta, f64 countdown, f64 elapsed);
+    void update_panels(f64 delta, f64 countdown, f64 elapsed, bool freeze_flash = false);
     i32 wrong_way_timer = 0, sign_flash = 0, sign_tile = -1;
     i32 tracking_gate = 0, lap_gate = 0;
     i32 last_wheel_section = 0, previous_section = 0, section_ticks = 0;
