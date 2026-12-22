@@ -2110,6 +2110,35 @@ frames retain their previous bytes.
 [CMake tests with SDL](../build/live-session/pro-yodel-late-qualifier/crush-steering-sdl-ctest.log)
 [Canada results frames](../build/live-session/pro-yodel-late-qualifier/canada-crush-steering-check.log)
 
+### Rolling hazards in the final lap
+
+Both remaining late Yodel Peaks windows start with matching motion. On
+the first retry, slot 1 diverges at 147.168 seconds. On the next retry,
+slot 4 diverges at 152.040 seconds. The 137 dynamics packets that run in
+both builds produce matching outputs. Windows starts the tumble on
+half-steps 10997 and 11347 respectively, before Linux starts it.
+
+The two original hazard queries hit boulders that are 196 and 192 units
+away vertically. Their positions agree with Linux. In each query a prior
+visible object has already passed the 190-unit height check. Windows
+retains that result as it traverses the remaining visible objects and
+keeps the last footprint hit. The Linux adapter now uses the same
+orthographic candidate order and per-query height flag. A synthetic
+scene checks the result with the earlier object present, absent and
+later in the list. The leaf also shares the existing decoder for the
+lightning mesh, which uses shorter triangle records. The hazard replay
+compares 2,962 probes across seven courses using the candidate order
+emitted by Linux and checks 24 placed hazards through native terrain
+reactions. All 17 CMake tests pass. Both Canada results frames retain
+their previous bytes.
+
+[Original and native frame comparison](../build/live-session/pro-yodel-final-lap/frame-comparison.json)
+[Original and native hazard query comparison](../build/live-session/pro-yodel-final-lap/hazard-comparison.json)
+[Dynamics replay](../build/live-session/pro-yodel-final-lap/dynamics-comparison.json)
+[Hazard and weather replays](../build/live-session/pro-yodel-final-lap/hazard-and-weather-final.log)
+[CMake tests with SDL](../build/live-session/pro-yodel-final-lap/hazard-lightning-ctest.log)
+[Canada results frames](../build/live-session/pro-yodel-final-lap/canada-lightning-check.log)
+
 ### Longer synchronized starts
 
 The replay holds acceleration for at least 8.5 seconds after green.

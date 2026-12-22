@@ -20,100 +20,81 @@ def run(mode, rows):
 
 
 def footprints():
-    # Pass one visible object to the Windows triangle routine. The portable
-    # scene receives the whole course, with all Iceland emitters active.
+    # Visibility order belongs to the renderer. Feed the same ordered
+    # candidates to the original triangle leaf as the Linux race uses.
     oracle = leaf.CollisionLeafOracle()
     vm = oracle.engine(None)
     oracle.observe(vm, True)
-    mesh = 0x810000
-    vm.uc.mem_map(mesh, 0x10000)
-    vm.write(leaf.CAMERA + 0x60, leaf.words(1))
-    vm.write(leaf.VISIBLE, leaf.words(leaf.OBJ0))
+    mesh_start = 0x810000
+    vm.uc.mem_map(mesh_start, 0x10000)
+    vm.write(leaf.STACK, leaf.words(leaf.STOP, 0, 0, 0, 0))
     count = 0
-    for track, name in [(0, 'CANADA'), (1, 'USA'), (2, 'CARIB'), (3, 'BRAZIL'), (5, 'ICELAND'), (6, 'JAPAN')]:
+    for track, name in enumerate(('CANADA', 'USA', 'CARIB', 'BRAZIL', 'AUSTRIA', 'ICELAND', 'JAPAN')):
         base = ROOT/'build/port-assets/data/LEVELS'/name/name
         data = base.with_suffix('.MSH').read_bytes()
         placements = base.with_suffix('.PLC').read_bytes()
-        rows, expected = [], []
-        for off, kind, x, y, z in struct.iter_unpack('<5i', placements[4:]):
-            kind &= 0xfff  # The upper PLC bits hold placement attributes.
-            if kind not in (300, 302, 303, 305):
+        objects, points = {}, []
+        mesh = mesh_start
+        for placement, (off, word, x, y, z) in enumerate(struct.iter_unpack('<5i', placements[4:])):
+            kind = word & 0xfff
+            if not 300 <= kind < 350:
                 continue
             x += 25600
             z += 25600
             n, faces = struct.unpack_from('<II', data, 4*off)
-            vm.write(mesh, data[4*off:4*off+8+n*12+faces*44])
-            oracle._write_obj(vm, leaf.OBJ0, 1, mesh, x, y, z, kind, 0)
-            probes = list(product([-80, -79, -46, -1, 0, 37, 79, 80], [0], [-72, -35, 0, 26, 70]))
-            if kind == 300:
-                probes.extend(product([-30, -29, 0, 29, 30], [-190, -189, -30, -29, 29, 30, 189, 190], [0]))
-            for dx, dy, dz in probes:
-                point = (x+dx, y+dy, z+dz)
+            size = 8 + n*12 + faces*44
+            vm.write(mesh, data[4*off:4*off+size])
+            obj = leaf.OBJ0 + 64*len(objects)
+            oracle._write_obj(vm, obj, placement, mesh, x, y, z, kind, 0)
+            objects[placement] = (obj, kind, x, y, z)
+            mesh += size
+            if kind == 304:
+                probes = list(product(range(-120, 121, 40), [0], range(-120, 121, 40)))
+                probes.extend(product([-80, 0, 80], [-196, -190, -189, 189, 190, 196], [-80, 0, 80]))
+            else:
+                probes = list(product([-80, -79, -46, -1, 0, 37, 79, 80], [0], [-72, -35, 0, 26, 70]))
+                if kind == 300:
+                    probes.extend(product([-30, -29, 0, 29, 30], [-190, -189, -30, -29, 29, 30, 189, 190], [0]))
+            points.extend((x+dx, y+dy, z+dz) for dx, dy, dz in probes)
+        rows = '\n'.join(' '.join(map(str, point)) for point in points)
+        output = subprocess.check_output([BIN/'rd_scene_tests', str(track), '--footprints'],
+                                         input=rows, text=True)
+        for point, line in zip(points, output.splitlines(), strict=True):
+            actual, *visible = map(int, line.split())
+            px, py, pz = point
+            impact = 0
+            query = False
+            for _, kind, x, y, z in objects.values():
+                if px-x >= 200 or pz-z >= 200:
+                    continue
+                if track == 5 and kind == 300:
+                    if max(abs(px-x), abs(py-y), abs(pz-z)) < 30:
+                        impact = 300
+                    continue
+                query = True
+                break
+            expected = impact
+            if query:
+                vm.write(leaf.VISIBLE, leaf.words(*(objects[i][0] for i in visible)))
+                vm.write(leaf.CAMERA+0x60, leaf.words(len(visible)))
                 vm.write(leaf.STACK, leaf.words(leaf.STOP, *point, 0))
                 vm.uc.reg_write(leaf.UC_X86_REG_ESP, leaf.STACK)
-                leaf.execute_reusable(vm.uc, leaf.ENTRY, leaf.STOP)
+                assert not leaf.execute_reusable(vm.uc, leaf.ENTRY, leaf.STOP)
                 code, = struct.unpack('<i', vm.uc.mem_read(leaf.STATE_VA, 4))
-                assert code in (-1, kind)
-                event = code-300 if code != -1 else 0
-                if code == 300 or (kind == 300 and track == 5 and max(abs(dx), abs(dy), abs(dz)) < 30):
-                    event = 300
-                if code == 305:
-                    event = int(abs(dx) < 80 and abs(dz) < 80)
-                rows.append(' '.join(map(str, point)))
-                expected.append(event)
-        output = subprocess.check_output([BIN/'rd_scene_tests', str(track), '--footprints'],
-                                         input='\n'.join(rows), text=True)
-        for row, actual, wanted in zip(rows, map(int, output.split()), expected, strict=True):
-            assert actual == wanted, (name, row, actual, wanted)
-            count += 1
-    print(f'Matched {count} hazard probes using original course triangles.')
-
-
-def rolling_footprints():
-    # The fourteen boulders overlap. Supply the entire group in placement
-    # order so each probe can also hit the neighbouring object's triangle.
-    oracle = leaf.CollisionLeafOracle()
-    vm = oracle.engine(None)
-    oracle.observe(vm, True)
-    mesh = 0x810000
-    vm.uc.mem_map(mesh, 0x10000)
-    base = ROOT/'build/port-assets/data/LEVELS/AUSTRIA/AUSTRIA'
-    data = base.with_suffix('.MSH').read_bytes()
-    objects, points = [], []
-    for off, kind, x, y, z in struct.iter_unpack('<5i', base.with_suffix('.PLC').read_bytes()[4:]):
-        if kind & 0xfff != 304:
-            continue
-        x += 25600
-        z += 25600
-        n, faces = struct.unpack_from('<II', data, 4*off)
-        size = 8 + n*12 + faces*44
-        vm.write(mesh, data[4*off:4*off+size])
-        obj = leaf.OBJ0 + 64*len(objects)
-        oracle._write_obj(vm, obj, len(objects)+1, mesh, x, y, z, 304, 0)
-        objects.append(obj)
-        mesh += size
-        for dx, dz in product([-120, -80, -40, 0, 40, 80, 120], repeat=2):
-            points.append((x+dx, y, z+dz))
-    assert len(objects) == 14
-    vm.write(leaf.CAMERA+0x60, leaf.words(len(objects)))
-    vm.write(leaf.VISIBLE, leaf.words(*objects))
-    rows = '\n'.join(' '.join(map(str, point)) for point in points)
-    output = subprocess.check_output([BIN/'rd_scene_tests', '4', '--footprints'], input=rows, text=True)
-    hits = 0
-    for point, actual in zip(points, map(int, output.split()), strict=True):
-        vm.write(leaf.STACK, leaf.words(leaf.STOP, *point, 0))
-        vm.uc.reg_write(leaf.UC_X86_REG_ESP, leaf.STACK)
-        assert not leaf.execute_reusable(vm.uc, leaf.ENTRY, leaf.STOP)
-        code, = struct.unpack('<i', vm.uc.mem_read(leaf.STATE_VA, 4))
-        assert code in (-1, 304) and actual == max(code, 0), (point, code, actual)
-        hits += actual == 304
-    assert 0 < hits < len(points)
-    print(f'Matched {len(points)} Austria hazard probes including {hits} hits.')
+                if code in (300, 304):
+                    expected = code
+                elif not impact and 301 <= code <= 303:
+                    expected = code-300
+                elif not impact and code == 305:
+                    expected = int(any(kind == 305 and abs(px-x) < 80 and abs(pz-z) < 80
+                                       for _, kind, x, _, z in objects.values()))
+            assert actual == expected, (name, point, visible, actual, expected)
+        count += len(points)
+    print(f'Matched {count} hazard probes against the Windows triangle routine in visible-object order.')
 
 
 def main():
     footprints()
-    rolling_footprints()
     scenery = Scenery()
     vm = scenery.engine(None)
     rows = list(product([302, 305], [0, 1, 2, 39, 40, 41], [0, 1, 2, 14, 15], [1, 14, 219]))

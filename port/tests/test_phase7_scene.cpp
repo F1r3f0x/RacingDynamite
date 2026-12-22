@@ -1269,11 +1269,21 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
         return;
     }
     if (output == Output::footprints) {
-        for (auto& source : s.particles)
+        std::vector<int> placement_by_handle(lisa.spatial_objects.size(), -1);
+        for (auto& source : s.particles) {
             if (source.kind == 305) source.phase = 2;
+            placement_by_handle.at(s.placements.at(source.placement).object.value) = source.placement;
+        }
         auto& r = w.racers[0];
-        while (std::cin >> r.pos_x >> r.pos_y >> r.pos_z)
-            std::cout << w.terrain_event(lisa, 0) << '\n';
+        while (std::cin >> r.pos_x >> r.pos_y >> r.pos_z) {
+            lisa.visible_objects.clear();
+            std::cout << w.terrain_event(lisa, 0);
+            for (auto handle : lisa.visible_objects) {
+                const int placement = placement_by_handle.at(handle.value);
+                if (placement >= 0) std::cout << ' ' << placement;
+            }
+            std::cout << '\n';
+        }
         check(std::cin.eof());
         return;
     }
@@ -1301,7 +1311,7 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
                 check(r.wrecked && part.kind == RaceParticle::Kind::wreck && part.lifetime == 80);
                 check(part.position == std::array<i32, 3>{12 * 1024, pos[1] * 1024, 22 * 1024});
                 r.wrecked = false;
-                r.pos_y += 190;
+                r.pos_y += 1000;
                 check(w.terrain_event(lisa, 0) == 0);
                 ++count;
                 continue;
@@ -1312,7 +1322,7 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
             }
             const int event = w.terrain_event(lisa, 0);
             check(event == (source.kind == 305 ? 1 : source.kind - 300));
-            r.pos_y += 190;
+            r.pos_y += 1000;
             check(w.terrain_event(lisa, 0) == 0);
             r.pos_y = pos[1];
             r.ground_y = r.pos_y;
@@ -1738,9 +1748,39 @@ void weather_visual_ticks() {
     check(weather.views[0].volume == 5000);
 }
 
+void hazard_height_order() {
+    RaceWorldState world;
+    world.racers.resize(1);
+    world.physics.resize(1);
+    world.racers[0].pos_x = world.racers[0].pos_z = 2600;
+
+    gfx::LisaSystem lisa;
+    check(lisa.init_spatial_grid(10240, 10240, 2));
+    world.scene.placements.resize(2);
+    auto& far = world.scene.placements[0];
+    auto& near = world.scene.placements[1];
+    far.position = {2600, 196, 2600};
+    near.position = {2680, 0, 2600};
+    const auto mesh = std::bit_cast<std::array<u8, 88>>(std::array<i32, 22>{
+        3, 1, -20, 0, -20, 20, 0, -20, 0, 0, 20, 0, 0, 1, 2});
+    world.scene.particles = {{0, 304}, {1, 304}};
+    check(lisa.create_dynamic_object(far, {mesh, 0, 304}));
+    check(lisa.create_dynamic_object(near, {mesh, 0, 304}));
+
+    check(lisa.move_dynamic_object(far));
+    check(world.terrain_event(lisa, 0) == 0);
+    check(lisa.move_dynamic_object(near));
+    check(world.terrain_event(lisa, 0) == 304);
+    check(lisa.remove_object_from_cell(far) && lisa.move_dynamic_object(far));
+    check(world.terrain_event(lisa, 0) == 0);
+}
+
 } // namespace
 int main(int argc, char** argv) {
-    if (argc == 1) weather_visual_ticks();
+    if (argc == 1) {
+        weather_visual_ticks();
+        hazard_height_order();
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--water-spray") {
         RdWaterSpray car{10, 5, 20, 0, 0, {1., 2., 3., 4.}, {.5, .6, .7, .8}, 0, 0, 0, {}, {}};
         while (std::cin >> car.speed >> car.yaw >> car.controller >> car.airborne >> car.ticks) {

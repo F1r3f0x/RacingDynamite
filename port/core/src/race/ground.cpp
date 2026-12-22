@@ -235,33 +235,55 @@ bool RaceWorldState::raycast(const gfx::LisaSystem& lisa, i32 x, i32 y, i32 z) {
     return true;
 }
 
-// Race_FindGroundTriangle tests the horizontal footprint of special
-// scenery at its current animated position, ignoring the object's angles.
-int RaceWorldState::terrain_event(const gfx::LisaSystem& lisa, std::size_t index) {
+// The local physics tick calls Race_FindGroundTriangle after the first
+// qualifying source. The leaf traverses the renderer's ordered visible list.
+int RaceWorldState::terrain_event(gfx::LisaSystem& lisa, std::size_t index) {
     const auto& r = racers[index];
-    const int radius = physics[index].raised_terrain ? 900 : 600;
+    const auto wide = physics[index].raised_terrain;
+    const int radius = wide ? 900 : 600;
+    const Point point{i32(r.pos_x), i32(r.pos_y), i32(r.pos_z)};
     int event = 0;
     if (scene.weather.lightning_active) {
-        // Use the shared result and current visible list, as in the first
-        // wheel pass. A previous miss disables special hits for this query.
-        if (!ground.run(lisa, {i32(r.pos_x), i32(r.pos_y), i32(r.pos_z)},
-                        physics[index].raised_terrain, 50))
-            return -1;
+        if (!ground.run(lisa, point, wide, 50)) return -1;
         if (ground.result.material == 301) event = 1;
     }
+    bool query = false;
     for (const auto& source : scene.particles) {
-        if (source.kind < 300 || source.kind > 305) continue;
         const auto& obj = scene.placements.at(source.placement);
         if (!obj.runtime_state) continue;
         const auto& pos = obj.position;
-        // Iceland tests the moving object's centre before the triangle query.
-        if (track.index == 5 && source.kind == 300 && std::abs(r.pos_x - pos[0]) < 30 &&
-            std::abs(r.pos_y - pos[1]) < 30 && std::abs(r.pos_z - pos[2]) < 30)
-            return 300;
-        const int x = i32(r.pos_x) - pos[0], z = i32(r.pos_z) - pos[2];
-        if (magnitude(x) >= radius || magnitude(z) >= radius ||
-            magnitude(i32(r.pos_y) - pos[1]) >= 190) continue;
-        const auto mesh = lisa.spatial_objects.at(obj.object.value).binding.mesh;
+        const double dx = r.pos_x - pos[0], dz = r.pos_z - pos[2];
+        if (dx >= 200 || dz >= 200) continue;
+        if (track.index == 5 && source.kind == 300) {
+            if (std::abs(dx) < 30 && std::abs(r.pos_y - pos[1]) < 30 && std::abs(dz) < 30)
+                event = 300;
+            continue;
+        }
+        query = true;
+        break;
+    }
+    if (!query) return event;
+
+    lisa.camera.position = {r.pos_x, r.pos_y + 500, r.pos_z};
+    lisa.camera.rotation = {850, 0, 0};
+    lisa.collect_orthographic_visible_objects();
+    bool near_height = false;
+    int hit = -1;
+    for (auto handle : lisa.visible_objects) {
+        const auto& obj = lisa.spatial_objects.at(handle.value);
+        const int kind = i16(obj.binding.option_a);
+        if (kind < 300 || kind >= 350) continue;
+        const auto& pos = obj.position;
+        const auto x = sub(point[0], pos[0]), z = sub(point[2], pos[2]);
+        // A visible object's qualifying height stays set for later objects,
+        // even when the first object is outside the horizontal query radius.
+        near_height |= magnitude(sub(point[1], pos[1])) < 190;
+        if (magnitude(x) >= radius || magnitude(z) >= radius || !near_height) continue;
+        const auto mesh = obj.binding.mesh;
+        if (kind == 301 && mesh.data() == rd_lightning_mesh()) {
+            if (lightning_hit(x, z)) hit = kind;
+            continue;
+        }
         BinaryReader reader(mesh);
         u32 vertices, faces;
         if (!reader.read_u32_le(vertices) || !reader.read_u32_le(faces) ||
@@ -278,13 +300,18 @@ int RaceWorldState::terrain_event(const gfx::LisaSystem& lisa, std::size_t index
             }
             reader.skip(28);
             if (!contains(tri, x, z)) continue;
-            // Keep a destructive impact distinct from the no-event value.
-            if (source.kind == 300 || source.kind == 304) return source.kind;
-            event = source.kind - 300;
-            if (source.kind == 305)
-                event = source.phase && std::abs(r.pos_x - pos[0]) < 80 &&
-                        std::abs(r.pos_z - pos[2]) < 80 ? 1 : 0;
+            hit = kind;
             break;
+        }
+    }
+    if (hit == 300 || hit == 304) return hit;
+    if (event == 300) return event;
+    if (hit >= 301 && hit <= 303) return hit - 300;
+    if (hit == 305) {
+        for (const auto& source : scene.particles) {
+            const auto& pos = scene.placements.at(source.placement).position;
+            if (std::abs(r.pos_x - pos[0]) < 80 && std::abs(r.pos_z - pos[2]) < 80 && source.phase > 0)
+                return 1;
         }
     }
     return event;
