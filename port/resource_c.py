@@ -23,7 +23,8 @@ FUNCTIONS = ('Gfx_InitSecondaryDefaultWords', 'Gfx_CopySecondaryResourceDescript
              'Gfx_FindNamePair', 'Gfx_FindNamedResource', 'Gfx_GrowPointerTable', 'Gfx_NextOccupiedResourceId',
              'Gfx_NextSecondaryResourceId', 'Gfx_NextLineResourceId', 'Gfx_NextNamedResourceId',
              'Gfx_NextImageResourceId', 'Gfx_SpriteImageOpNative',
-             'Gfx_InitSpriteHandles', 'Gfx_SpriteHandleOpNative',
+             'Gfx_InitSpriteHandles', 'Gfx_SpriteHandleOpNative', 'Gfx_InitDefaultSpriteDescriptor',
+             'Gfx_CreateSpriteDescriptor', 'Gfx_CopySpriteDescriptor', 'Gfx_FreeSpriteDescriptor',
              'Gfx_InitSpritePackingState', 'Gfx_LinkSpritePackingNode', 'Gfx_FindSpritePackingGap',
              'Gfx_AllocAlignedBytes', 'Gfx_FreeAlignedBytes', 'Gfx_AddSpritePackingPage',
              'Gfx_AddSpritePackingBucket', 'Gfx_AssignSpritePackingStorage',
@@ -643,16 +644,151 @@ void rd_named_destroy(RdNamedRegistry *registry) {{
 '''
 
 
+def sprite_store(body):
+    # All sixteen fields survive a lookup. Widen address-bearing words and
+    # use the same native descriptor for the owning and borrowing paths.
+    def adapt(name):
+        return (body(name).replace('GfxSpriteDescriptor', 'RdSpriteWords')
+                .replace('g_nativeImageCapacity', 'store->table.capacity')
+                .replace('g_nativeImageRecords[image_id]', '((RdSpriteWords *)store->table.records[image_id])')
+                .replace('g_nativeSpriteDefaultName', '"default"')
+                .replace('g_nativeSpriteDefault', 'store->fallback')
+                .replace('g_nativeNextImageId', 'store->table.cursor')
+                .replace('volatile uint32_t *', 'volatile uintptr_t *'))
+
+    init = adapt('InitDefaultSpriteDescriptor').replace('(uint32_t)"default"', '(uintptr_t)"default"')
+    create = adapt('CreateSpriteDescriptor')
+    # The invalid-ID stack read is discarded before the fallback lookup.
+    create = create[:create.index('        /* The invalid path')] + create[create.index('        image_id = 0;'):]
+    create = create.replace('uint32_t pixels, stride;', 'uintptr_t pixels, stride;')
+    create = create.replace('Gfx_CopyAllocatedString((const char *)source->words[0], (char **)descriptor);',
+                            'if (!sprite_name(descriptor)) { out[6] = out[7] = 0; return 0; }')
+    create = create.replace('pixels = (uint32_t)Gfx_AllocBytes(height * out[1]);',
+                            'pixels = (uintptr_t)sprite_buffer(out[1], height);')
+    create = create.replace('    Gfx_CopySpriteDescriptorPixels((const RdSpriteWords *)source, descriptor);',
+                            """    if (height && stride && !pixels) {
+        free((void *)out[6]);
+        out[6] = out[7] = 0;
+        return 0;
+    }
+    RdPackingImage from = sprite_view((const RdSpriteWords *)source);
+    RdPackingImage to = sprite_view(descriptor);
+    if (from.pixels) rd_copy_sprite_pixels(&from, &to);
+    else if (pixels) memset((void *)pixels, 0, stride * height);""")
+
+    # Slot selection is already extracted in rd_image_slot. The record
+    # retains the original descriptor fields alongside its packed address.
+    image = adapt('SpriteImageOpNative')
+    image = image[image.index('    if (!record)\n        *slot'):]
+    image = image.replace('*slot = Gfx_AllocBytes(sizeof(*record));',
+                          '*slot = (uintptr_t)Gfx_AllocBytes(sizeof(*record));\n    if (!*slot) goto fail;')
+    image = image.replace('record = *slot;', 'record = (RdSpriteWords *)*slot;')
+    image = image.replace('Gfx_CopyAllocatedString((const char *)record->words[0], (char **)&record->words[0]);',
+                          'if (!sprite_name(record)) goto fail;')
+    image = image.replace('Gfx_AssignSpritePackingStorage(record);',
+                          'if (!sprite_pack(store, record)) { free((void *)record->words[0]); goto fail; }')
+
+    return f"""
+static int sprite_default(RdSpriteStore *store) {{
+{init}
+}}
+void rd_sprites_init(RdSpriteStore *store) {{
+    sprite_default(store);
+    rd_packing_init(&store->packing);
+    rd_sprite_handles_init(store);
+}}
+static RdPackingImage sprite_view(const RdSpriteWords *image) {{
+    return (RdPackingImage){{(int32_t)image->words[1], (int32_t)image->words[2],
+                            image->words[4], (int32_t)image->words[5]}};
+}}
+static int sprite_name(RdSpriteWords *record) {{
+    char *copy = NULL;
+    const char *name = (const char *)record->words[0];
+    Gfx_CopyAllocatedString(name, &copy);
+    record->words[0] = (uintptr_t)copy;
+    return !name || copy != NULL;
+}}
+static void *sprite_buffer(uintptr_t width, uintptr_t height) {{
+    if (!width || !height || width > 0x7fffffffu || height > 0x7fffffffu ||
+        width > 0xffffffffu / height) return NULL;
+    return rd_primitive_alloc((uint32_t)(width * height));
+}}
+int rd_sprite_create(const RdSpriteStore *store, RdSpriteWords *descriptor, int image_id) {{
+{create}
+    return 1;
+}}
+int rd_sprite_copy(const RdSpriteStore *store, RdSpriteWords *descriptor, int image_id) {{
+{adapt('CopySpriteDescriptor')}
+}}
+void rd_sprite_free(RdSpriteWords *descriptor) {{
+{adapt('FreeSpriteDescriptor')}
+}}
+static int sprite_pack(RdSpriteStore *store, RdSpriteWords *record) {{
+    RdPackingImage view = sprite_view(record);
+    if (view.width <= 0 || view.height <= 0) return 1;
+    if (view.width > 256 || view.height > 256) {{
+        // Retain large images after the caller releases its file buffer.
+        if (!view.pixels) return 1;
+        RdPackingImage source = view;
+        view.pixels = (uintptr_t)sprite_buffer(view.width, view.height);
+        if (!view.pixels) return 0;
+        view.stride = view.width;
+        rd_copy_sprite_pixels(&source, &view);
+    }} else {{
+        static const uint8_t blank[256] = {{0}};
+        if (!view.pixels) {{ view.pixels = (uintptr_t)blank; view.stride = 0; }}
+        if (!rd_packing_assign(&store->packing, &view)) return 0;
+    }}
+    record->words[4] = view.pixels;
+    record->words[5] = view.stride;
+    return 1;
+}}
+int rd_sprite_image_native(void *context, const RdSpriteWords *descriptor, int32_t image_id) {{
+    RdSpriteStore *store = context;
+    RdResourceTable *table = &store->table;
+    image_id = rd_image_slot(table, descriptor != NULL, image_id);
+    if (!image_id) return 0;
+    uintptr_t *slot = table->records + image_id;
+    RdSpriteWords *record = (RdSpriteWords *)*slot;
+    if (record) {{
+        free((void *)record->words[0]);
+        RdPackingImage view = sprite_view(record);
+        if (view.width > 0 && view.height > 0 && (view.width > 256 || view.height > 256))
+            free((void *)view.pixels);
+        else rd_packing_release(&store->packing, &view);
+    }}
+    if (!descriptor) {{
+        free(record);
+        *slot = 0;
+        return 0;
+    }}
+    uint32_t i;
+{image}
+fail:
+    free((void *)*slot);
+    *slot = 0;
+    if (table->cursor > (uint32_t)image_id) table->cursor = image_id;
+    return 0;
+}}
+void rd_sprites_destroy(RdSpriteStore *store) {{
+    for (int id = rd_next_image(0, &store->table); id >= 0; id = rd_next_image(id, &store->table))
+        rd_sprite_image_native(store, NULL, id);
+    free(store->table.records);
+    store->table = (RdResourceTable){{1, 0, 0, NULL}};
+    rd_packing_dispose(&store->packing);
+    store->pool.cursor = 0;
+}}
+"""
+
+
 def sprite_handles(body):
     # The free stack stores 1-based pool slots in place of Windows addresses.
     init = body('InitSpriteHandles').replace('GFX_SPRITE_HANDLE_COUNT', 'RD_SPRITE_HANDLES')
     init = init.replace('g_nativeSpriteFreeCursor = g_nativeSpriteFreeList + ', 'pool->cursor = ')
     init = init.replace('(GfxSpriteHandle *)&g_nativeSpriteHandles[handle]', 'handle + 1')
     init = init.replace('g_nativeSpriteFreeList', 'pool->available').replace('g_nativeSpriteHandles', 'pool->records')
-    # Copying descriptor zero reads the default. Only its name is nonzero,
-    # and the handle operation always clears that field before use.
     init = init.replace('Gfx_CopySpriteDescriptor((GfxSpriteDescriptor *)&g_nativeSpriteScratch, 0);',
-                        'memset(&pool->scratch, 0, sizeof(pool->scratch));\n    pool->scratch.words[0] = (uintptr_t)"default";')
+                        'rd_sprite_copy(store, &pool->scratch, 0);')
     op = body('SpriteHandleOpNative')
     op = op.replace('    uint32_t cursor;', '').replace('    selected = handle;',
          '    if (id > RD_SPRITE_HANDLES) return 0;\n    selected = id ? &pool->records[id - 1] : NULL;')
@@ -667,7 +803,8 @@ def sprite_handles(body):
     op = op.replace('GfxSpriteHandle', 'RdSpriteHandle').replace('GfxSpriteDescriptor', 'RdSpriteWords')
     op = op.replace('g_nativeSpriteScratch', 'pool->scratch').replace('Gfx_SpriteImageOpNative(', 'operation(context, ')
     return f"""
-int rd_sprite_handles_init(RdSpritePool *pool) {{
+static int rd_sprite_handles_init(RdSpriteStore *store) {{
+    RdSpritePool *pool = &store->pool;
 {init}
 }}
 uint32_t rd_sprite_handle_op(RdSpritePool *pool, const RdSpriteWords *descriptor,
@@ -792,7 +929,7 @@ def generate(source, ids, walk):
         forward = body('Next' + kind + 'ResourceId').replace('&g_native'+kind+'Control', 'control')
         forwards.append('int32_t rd_next_' + kind.lower() + '(int32_t current, const RdResourceTable *control) {' +
                         forward.replace('Gfx_NextOccupiedResourceId', 'rd_next_occupied') + '\n}')
-    # Sprite strings and atlas leaves are owned by C++. Reuse the C slot selector.
+    # Share slot selection and cursor rewind between the atlas and table replay.
     image = body('SpriteImageOpNative')
     select = image[image.index('    if (descriptor'):image.index('    slot =')]
     select += image[image.index('    if (!descriptor)'):image.index('        Gfx_FreeBytes(g_nativeImageRecords')]
@@ -922,6 +1059,7 @@ int32_t rd_pairs_named(const char *name, size_t size, const RdNamePairs *control
 {named}
 }}
 {named_registry(body)}
+{sprite_store(body)}
 {line_registry(body)}
 {instance_registry(body)}
 void rd_resource_init(void **list_state, int32_t *count_state) {{

@@ -45,7 +45,10 @@ def handles(cpu, run, read, allocations):
     records, stack, cursor, images = 0x514bd8, 0x512c58, 0x51a998, 0x520380
     cpu.mem_write(images, bytes(16))
     run(0x4611d0)
-    run(0x45c7f0)
+    run(0x456e60)  # Install the Windows sprite callbacks and initialize the pool.
+    assert read(0x50ebc0)[0] == 0x45c830
+    workspaces = allocations.copy()
+    assert len(workspaces) == 6
     assert cpu.reg_read(UC_X86_REG_EAX) == 1
     assert read(stack, 2000) == tuple(range(records, records + 24000, 12))
     assert not any(read(records, 6000)[::3])
@@ -66,7 +69,7 @@ def handles(cpu, run, read, allocations):
         cpu.mem_write(DESC, struct.pack('<6Iii', DESC + 128, w, h, seed, SOURCE, w, x, y))
         cpu.mem_write(DESC + 128, b'discard\0')
         cpu.mem_write(SOURCE, bytes([seed & 255]) * (w*h))
-        run(0x45c830, DESC if w else 0, address)
+        run(0x456d40, DESC if w else 0, address)
         returned = cpu.reg_read(UC_X86_REG_EAX)
         pages = 0
         page, = read(HEAD)
@@ -85,11 +88,11 @@ def handles(cpu, run, read, allocations):
                 expected.extend((width, height, flags, pixels & 65535, cpu.mem_read(pixels, 1)[0]))
         assert list(map(int, row.split())) == expected, (case, row, expected)
     assert not read(HEAD)[0] and read(cursor)[0] == stack + 8000
-    assert allocations == {read(images + 12)[0]}  # Only the grown pointer table survives.
+    assert allocations == workspaces | {read(images + 12)[0]}
     print(f'Matched {len(rows)} Windows handle operations across all 2,000 slots.')
 
 
-def main():
+def machine():
     pe = pefile.PE(data=load_target(ROOT)[1])
     cpu = Uc(UC_ARCH_X86, UC_MODE_32)
     cpu.mem_map(pe.OPTIONAL_HEADER.ImageBase, pe.OPTIONAL_HEADER.SizeOfImage)
@@ -122,6 +125,13 @@ def main():
         cpu.reg_write(UC_X86_REG_ESP, STACK)
         cpu.emu_start(address, STOP, count=2000000)
         assert cpu.reg_read(UC_X86_REG_EIP) == STOP
+        return cpu.reg_read(UC_X86_REG_EAX)
+
+    return cpu, run, read, allocations
+
+
+def main():
+    cpu, run, read, allocations = machine()
 
     def nodes(first):
         previous = 0

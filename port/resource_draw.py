@@ -3,12 +3,49 @@ from pathlib import Path
 import sys
 
 FUNCTIONS = ('Gfx_DrawListDispatch', 'Gfx_SpriteDrawListNative', 'Gfx_SpriteDrawListCallback',
-             'Gfx_SubmitDrawListTriangleRequest')
+             'Gfx_SubmitDrawListTriangleRequest', 'Gfx_HandleOpDispatch', 'Gfx_ImageOpDispatch',
+             'Gfx_CreateDescriptorDispatch', 'Gfx_FreeDescriptorDispatch', 'Gfx_CopyDescriptorDispatch',
+             'Gfx_SpriteCreateDescriptorNative', 'Gfx_SpriteFreeDescriptorNative', 'Gfx_SpriteCopyDescriptorNative')
 
 
 def body(src, name):
     start = src.index('{', src.index('@original Gfx_' + name + ' ('))
     return src[start:src.index('\n}', start)+2]
+
+
+def descriptor_dispatch(dispatch):
+    # Bind the installed Windows callbacks to one engine's sprite store.
+    # The native wrappers acknowledge success even on a missing copy ID.
+    create = body(dispatch, 'SpriteCreateDescriptorNative').replace(
+        'Gfx_CreateSpriteDescriptor(descriptor, image_id);',
+        'if (!rd_sprite_create(store, descriptor, image_id)) return 0;')
+    return f"""
+#include <rd/core/gfx/resource_c.h>
+#define Gfx_CopySpriteDescriptor(d, id) rd_sprite_copy(store, d, id)
+#define Gfx_FreeSpriteDescriptor rd_sprite_free
+static int sprite_create(const RdSpriteStore *store, RdSpriteWords *descriptor, int image_id)
+{create}
+static int sprite_copy(const RdSpriteStore *store, RdSpriteWords *descriptor, int image_id)
+{body(dispatch, 'SpriteCopyDescriptorNative')}
+static int sprite_free(RdSpriteWords *descriptor)
+{body(dispatch, 'SpriteFreeDescriptorNative')}
+
+#define g_spriteCreateDescriptor(d, id) sprite_create(store, d, id)
+#define g_spriteCopyDescriptor(d, id) sprite_copy(store, d, id)
+#define g_spriteFreeDescriptor sprite_free
+#define g_spriteImageOp(d, id) rd_sprite_image_native(store, d, id)
+#define g_spriteHandleOp(d, h) rd_sprite_handle_op(&store->pool, d, h, rd_sprite_image_native, store)
+int rd_create_dispatch(const RdSpriteStore *store, RdSpriteWords *descriptor, int image_id)
+{body(dispatch, 'CreateDescriptorDispatch')}
+int rd_copy_dispatch(const RdSpriteStore *store, RdSpriteWords *descriptor, int image_id)
+{body(dispatch, 'CopyDescriptorDispatch')}
+int rd_free_dispatch(RdSpriteWords *descriptor)
+{body(dispatch, 'FreeDescriptorDispatch')}
+int rd_image_dispatch(RdSpriteStore *store, const RdSpriteWords *descriptor, int image_id)
+{body(dispatch, 'ImageOpDispatch')}
+uint32_t rd_handle_dispatch(RdSpriteStore *store, const RdSpriteWords *descriptor, uint32_t handle)
+{body(dispatch, 'HandleOpDispatch')}
+"""
 
 
 def generate(renderer, dispatch):
@@ -53,6 +90,7 @@ static int draw_list(const RdDrawGroup *list, size_t count, RdRasterCallback ras
 
 int rd_draw_list(const RdDrawGroup *list, size_t count, RdRasterCallback raster, void *context)
 {call}
+{descriptor_dispatch(dispatch)}
 """
 
 

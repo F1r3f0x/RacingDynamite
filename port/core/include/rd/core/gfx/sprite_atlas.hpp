@@ -7,7 +7,7 @@
 #include <rd/core/gfx/resource_c.h>
 #include <string>
 #include <string_view>
-#include <vector>
+#include <span>
 
 namespace rd::gfx {
 
@@ -32,15 +32,15 @@ struct SpriteDesc {
 };
 
 struct SpriteImageEntry {
-    std::string name;
+    std::string_view name;
     i32 width = 0;
     i32 height = 0;
     u32 flags = 0;
     i32 stride = 0;
-    u8* atlas_page = nullptr; // 65,536-byte 256x256 page when packed
+    const u8* atlas_page = nullptr; // 65,536-byte 256x256 page when packed
     u8 atlas_u = 0;
     u8 atlas_v = 0;
-    std::vector<u8> standalone_pixels; // used when outside [1..256]x[1..256]
+    std::span<const u8> standalone_pixels; // used when outside [1..256]x[1..256]
 };
 
 // 256x256 strip-tree atlas packer, 1-based image table, and LIFO sprite handle pool.
@@ -58,28 +58,22 @@ public:
     void shutdown();
 
     i32 image_op(const SpriteDesc* desc, i32 image_id);
+    i32 register_file_image(const SpriteDesc& desc);
     SpriteHandleId handle_op(const SpriteDesc* desc, SpriteHandleId handle);
 
     const SpriteHandleRecord* get_handle(SpriteHandleId handle) const noexcept;
-    const SpriteImageEntry* get_image(i32 image_id) const noexcept;
+    // Name and pixels are borrowed until replacement or removal.
+    SpriteImageEntry get_image(i32 image_id) const noexcept;
 
     std::size_t page_count() const noexcept;
     std::size_t non_empty_bucket_count() const noexcept;
-    i32 next_image_id() const noexcept { return i32(images_.cursor); }
-    u32 free_handle_count() const noexcept { return pool_.cursor; }
+    i32 next_image_id() const noexcept { return i32(store_.table.cursor); }
+    u32 free_handle_count() const noexcept { return store_.pool.cursor; }
 
 private:
     void ensure_initialized();
-    void assign_packing(SpriteImageEntry& entry, const SpriteDesc& src);
-    void release_packing(SpriteImageEntry& entry);
-
     bool initialized_ = false;
-    RdSpritePool pool_{};
-
-    RdResourceTable images_{1, 0, 0, nullptr};
-    SpriteImageEntry default_image_{};
-
-    RdPacking packing_{};
+    RdSpriteStore store_{};
 };
 
 // Resource name hash (IGN_WIN.EXE @ 0x00463790, Gfx_HashResourceName).

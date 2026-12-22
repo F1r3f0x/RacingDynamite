@@ -304,10 +304,10 @@ void test_sprite_atlas(const std::filesystem::path& data_root) {
         ids.push_back(h);
         const auto* rec = atlas.get_handle(h);
         assert(rec != nullptr && rec->image_id > 0);
-        const auto* img = atlas.get_image(rec->image_id);
-        assert(img != nullptr && img->atlas_page != nullptr);
-        const std::size_t off = (static_cast<std::size_t>(img->atlas_v) << 8) + img->atlas_u;
-        assert(img->atlas_page[off] == static_cast<u8>(i + 1));
+        const auto img = atlas.get_image(rec->image_id);
+        assert(img.atlas_page != nullptr);
+        const std::size_t off = (static_cast<std::size_t>(img.atlas_v) << 8) + img.atlas_u;
+        assert(img.atlas_page[off] == static_cast<u8>(i + 1));
     }
     assert(atlas.page_count() == 3);
 
@@ -315,8 +315,8 @@ void test_sprite_atlas(const std::filesystem::path& data_root) {
     std::vector<u8> upd(32 * 16, 77);
     SpriteDesc upd_desc{"upd", 32, 16, 0, upd.data(), 32, 0, 0};
     assert(atlas.handle_op(&upd_desc, ids[0]) == ids[0]);
-    const auto* upd_img = atlas.get_image(atlas.get_handle(ids[0])->image_id);
-    assert(upd_img->width == 32 && upd_img->height == 16);
+    const auto upd_img = atlas.get_image(atlas.get_handle(ids[0])->image_id);
+    assert(upd_img.width == 32 && upd_img.height == 16);
 
     // Release all handles -> zero pages and zero buckets left behind.
     for (SpriteHandleId h : ids) {
@@ -745,7 +745,7 @@ static int dump_tables() {
         if (id) table.records[id] = present ? (uintptr_t(1) << (sizeof(uintptr_t)*8-1)) + id-1 : 0;
         const auto result = atlas.image_op(present ? &desc : nullptr, requested);
         if (result != (present ? id : 0) || atlas.next_image_id() != int(table.cursor)) return 1;
-        if (id && (atlas.get_image(id)->width == 1) != bool(present)) return 1;
+        if (id && (atlas.get_image(id).width == 1) != bool(present)) return 1;
         std::cout << result << ' ' << table.cursor << ' ' << table.capacity;
         for (auto next : {rd_next_secondary, rd_next_line, rd_next_named, rd_next_image, rd_next_occupied})
             std::cout << ' ' << next(current, &table);
@@ -802,16 +802,16 @@ static int dump_resources(const char* root) {
         if (!id) continue;
         const auto words = resources.packet(id);
         if (words.size() != 4 || resources.find(name) != id) return 1;
-        const auto* image = resources.image(words[2]);
-        if (!image || image->name != name) return 1;
+        const auto image = resources.image(words[2]);
+        if (image.name != name) return 1;
         write(words.data(), 16);
-        write(&image->width, 4);
-        write(&image->height, 4);
-        auto* pixels = image->atlas_page
-            ? image->atlas_page + 256 * image->atlas_v + image->atlas_u
-            : image->standalone_pixels.data();
-        for (int y = 0; y < image->height; ++y)
-            write(pixels + y * image->stride, image->width);
+        write(&image.width, 4);
+        write(&image.height, 4);
+        auto* pixels = image.atlas_page
+            ? image.atlas_page + 256 * image.atlas_v + image.atlas_u
+            : image.standalone_pixels.data();
+        for (int y = 0; y < image.height; ++y)
+            write(pixels + y * image.stride, image.width);
     }
     for (auto ids : {resources.named_ids(), resources.image_ids()}) {
         const auto count = rd::u32(ids.size());
@@ -958,6 +958,59 @@ static int dump_draw_list() {
     return 0;
 }
 
+static int dump_descriptors() {
+    RdSpriteStore store{};
+    rd_sprites_init(&store);
+    int width, height, pitch, seed, requested;
+    while (std::cin >> width >> height >> pitch >> seed >> requested) {
+        std::string name = "sprite_" + std::to_string(seed);
+        std::vector<u8> pixels(pitch * height);
+        for (size_t i = 0; i < pixels.size(); ++i) pixels[i] = u8(i * 39 + seed);
+        RdSpriteWords input{{seed % 3 ? reinterpret_cast<uintptr_t>(name.data()) : 0,
+                             u32(width), u32(height), u32(seed), reinterpret_cast<uintptr_t>(pixels.data()), u32(pitch)}};
+        for (int i = 6; i < 16; ++i) input.words[i] = 0xf0000000u + 16 * seed + i;
+        const int id = rd_image_dispatch(&store, &input, 0);
+        std::cout << id;
+        if (!id) return 1;
+        name.front() = 'X';
+        std::fill(pixels.begin(), pixels.end(), 0);
+        const auto* record = reinterpret_cast<const RdSpriteWords*>(store.table.records[id]);
+        auto emit = [&](const RdSpriteWords& data, bool owned) {
+            const auto& w = data.words;
+            std::cout << ' ' << (w[0] ? reinterpret_cast<const char*>(w[0]) : "-");
+            for (int i = 1; i < 16; ++i) {
+                if (i == 4) std::cout << ' ' << (owned ? !!w[i] : w[i] & 65535);
+                else if (owned && (i == 6 || i == 7))
+                    std::cout << ' ' << (w[i] == w[i == 6 ? 0 : 4]);
+                else std::cout << ' ' << w[i];
+            }
+            u32 checksum = 0;
+            for (uintptr_t y = 0; y < w[2]; ++y)
+                for (uintptr_t x = 0; x < w[1]; ++x)
+                    checksum = checksum * 31 + reinterpret_cast<const u8*>(w[4])[y*w[5]+x];
+            std::cout << ' ' << checksum;
+        };
+        emit(*record, false);
+        RdSpriteWords borrowed, owned;
+        std::cout << ' ' << rd_sprite_copy(&store, &borrowed, requested);
+        emit(borrowed, false);
+        std::cout << ' ' << rd_copy_dispatch(&store, &borrowed, requested);
+        emit(borrowed, false);
+        std::cout << ' ' << rd_create_dispatch(&store, &owned, requested);
+        if (requested == id && (borrowed.words[4] != record->words[4] ||
+            borrowed.words[0] != record->words[0] || owned.words[4] == borrowed.words[4] ||
+            (owned.words[0] && owned.words[0] == borrowed.words[0]))) return 2;
+        // Source storage must be disposable before the owned copy is read.
+        std::cout << ' ' << rd_image_dispatch(&store, nullptr, id);
+        emit(owned, true);
+        owned.words[0] = input.words[0];
+        owned.words[4] = input.words[4];
+        std::cout << ' ' << rd_free_dispatch(&owned) << '\n';
+    }
+    rd_sprites_destroy(&store);
+    return 0;
+}
+
 static int dump_handles() {
     SpriteAtlas atlas;
     atlas.init();
@@ -972,11 +1025,11 @@ static int dump_handles() {
         if (auto* record = atlas.get_handle(out ? out : id)) {
             std::cout << ' ' << record->image_id << ' ' << record->origin_x << ' ' << record->origin_y;
             if (record->image_id) {
-                const auto* img = atlas.get_image(record->image_id);
-                if (!img->name.empty() || img->stride != 256 || !img->atlas_page) return 1;
-                const int offset = img->atlas_v * 256 + img->atlas_u;
-                std::cout << ' ' << img->width << ' ' << img->height << ' ' << img->flags << ' '
-                          << offset << ' ' << int(img->atlas_page[offset]);
+                const auto img = atlas.get_image(record->image_id);
+                if (!img.name.empty() || img.stride != 256 || !img.atlas_page) return 1;
+                const int offset = img.atlas_v * 256 + img.atlas_u;
+                std::cout << ' ' << img.width << ' ' << img.height << ' ' << img.flags << ' '
+                          << offset << ' ' << int(img.atlas_page[offset]);
             }
         }
         std::cout << '\n';
@@ -1057,6 +1110,7 @@ static int dump_packing() {
 }
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--descriptors") return dump_descriptors();
     if (argc == 2 && std::string_view(argv[1]) == "--handles") return dump_handles();
     if (argc == 2 && std::string_view(argv[1]) == "--packing") return dump_packing();
     if (argc == 2 && std::string_view(argv[1]) == "--draw-list") return dump_draw_list();

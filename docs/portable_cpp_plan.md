@@ -170,10 +170,13 @@ Every module ported into `port/core/` follows these six rules so the engine runs
 
 The [sprite packing comparison](../port/tests/replay_packing.py) checks
 the original Windows page layout, copied pixels, handle reuse and release
-order against the live Linux atlas. After building `rd_phase5_tests`, run
+order against the live Linux atlas. The [descriptor comparison](../port/tests/replay_descriptors.py)
+checks the lifetime of borrowed and owned sprite data. After building
+`rd_phase5_tests`, run
 
 ```sh
 python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_packing.py
+python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_descriptors.py
 ```
 
 The [Lisa3D grid and camera tests](../port/tests/test_phase5b_lisa3d.cpp) cover object

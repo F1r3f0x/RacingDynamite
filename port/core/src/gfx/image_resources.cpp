@@ -131,9 +131,9 @@ bool ImageResources::scene_triangles(const RdInstance& camera, std::vector<RdTri
             }
             const auto material = packet(static_cast<const u32*>(mesh.storage28)[i]);
             if (material.empty() || material[1] != 1) continue;
-            const auto* sprite = image(material[2]);
-            const RdTexture texture{static_cast<u32>(sprite->width), static_cast<u32>(sprite->height),
-                                    sprite->atlas_u, sprite->atlas_v, sprite->atlas_page};
+            const auto sprite = image(material[2]);
+            const RdTexture texture{static_cast<u32>(sprite.width), static_cast<u32>(sprite.height),
+                                    sprite.atlas_u, sprite.atlas_v, sprite.atlas_page};
             const auto* uv = static_cast<const float*>(mesh.storage20) + 6*i;
             if (!rd_queue_face(&queue, corners, uv, &texture)) return false;
         }
@@ -178,7 +178,7 @@ i32 ImageResources::load(hal::IFileSystem& files, const char* prefix, const char
 
     const SpriteDesc desc{name, layout.width, layout.height, 0, data.data() + layout.offset,
                           i32(layout.stride)};
-    const i32 image_id = atlas_.image_op(&desc, 0);
+    const i32 image_id = atlas_.register_file_image(desc);
     if (!image_id) return 0;
     RdNamedDescriptor primitive{};
     if (!rd_named_copy(&registry_, &primitive, 0)) {

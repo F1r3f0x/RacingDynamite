@@ -18,7 +18,6 @@ typedef struct {
     RdSpriteWords scratch;
 } RdSpritePool;
 typedef int32_t (*RdImageOp)(void *, const RdSpriteWords *, int32_t);
-int rd_sprite_handles_init(RdSpritePool *pool);
 uint32_t rd_sprite_handle_op(RdSpritePool *pool, const RdSpriteWords *descriptor,
                              uint32_t id, RdImageOp operation, void *context);
 
@@ -166,6 +165,28 @@ int32_t rd_next_line(int32_t current, const RdResourceTable *control);
 int32_t rd_next_named(int32_t current, const RdResourceTable *control);
 int32_t rd_next_image(int32_t current, const RdResourceTable *control);
 int32_t rd_image_slot(RdResourceTable *table, int present, int32_t image_id);
+
+typedef struct {
+    RdResourceTable table;
+    RdSpriteWords fallback;
+    RdSpritePool pool;
+    RdPacking packing;
+} RdSpriteStore;
+
+void rd_sprites_init(RdSpriteStore *store);
+void rd_sprites_destroy(RdSpriteStore *store);
+int rd_sprite_image_native(void *context, const RdSpriteWords *descriptor, int32_t image_id);
+// Create owns words 6 and 7, even if the caller replaces words 0 and 4.
+// Copy borrows from the store until the source image is replaced or freed.
+int rd_sprite_create(const RdSpriteStore *store, RdSpriteWords *descriptor, int image_id);
+void rd_sprite_free(RdSpriteWords *descriptor);
+int rd_sprite_copy(const RdSpriteStore *store, RdSpriteWords *descriptor, int image_id);
+
+uint32_t rd_handle_dispatch(RdSpriteStore *store, const RdSpriteWords *descriptor, uint32_t handle);
+int rd_image_dispatch(RdSpriteStore *store, const RdSpriteWords *descriptor, int image_id);
+int rd_create_dispatch(const RdSpriteStore *store, RdSpriteWords *descriptor, int image_id);
+int rd_copy_dispatch(const RdSpriteStore *store, RdSpriteWords *descriptor, int image_id);
+int rd_free_dispatch(RdSpriteWords *descriptor);
 
 typedef struct RdNamePairs {
     uint32_t opaque_prefix[2];

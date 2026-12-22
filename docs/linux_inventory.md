@@ -1168,7 +1168,7 @@ Require independent session comparisons before closing either phase.
 
 ## Surface, sprite and resource paths
 
-The surface and sprite methods replace much of the Windows dispatch table.
+Linux binds the installed sprite callbacks to each engine’s store.
 The native tests cover individual operations. Compare clipping, transparent
 edges and font spacing again in complete pause and localized menu frames.
 The [sprite atlas](../port/core/src/gfx/sprite_atlas.cpp) uses the original
@@ -1189,8 +1189,9 @@ patterns, including padded and negative strides. Six out-of-range dimension
 pairs leave the descriptor and empty tree unchanged. The last release
 removes every page and bucket.
 
-The same replay calls Gfx_InitSpriteHandles and Gfx_SpriteHandleOpNative
-with the original Windows image table and packing code. It compares 4,255
+The same replay installs the Windows sprite callbacks and runs
+Gfx_HandleOpDispatch with the original handle pool, image table and
+packing code. It compares 4,255
 operations through all 2,000 slots, including exhaustion, replacement,
 duplicate release and reuse. The free stack contains one-based slot IDs
 on Linux. Releasing a handle clears the image ID and retains its origins.
@@ -1202,8 +1203,28 @@ allocation header use native width. Linux checks allocation failures and
 reserves a bucket before linking its strip. The comparison excludes
 allocator faults, aliasing descriptor storage and incidental register
 values discarded by callers. Large sprites retain a Linux-owned copy
-after the loader releases its source. The full image operation remains
-partial, including ownership of fields outside the packed pixel view.
+after the loader releases its source. The image operation remains
+partial because Windows leaves oversized pixels in caller storage.
+
+The [descriptor replay](../port/tests/replay_descriptors.py) compares
+144 lifetimes through the installed Windows dispatch table and the
+[Linux bindings](../port/resource_draw.py). The [resource adapter](../port/resource_c.py)
+retains all 16 descriptor fields and widens pointer storage. The replay
+checks the fields, row checksums, return values, source independence and
+released allocations. It includes named and unnamed images, padded rows,
+slot zero, holes, negative IDs and the capacity boundary. A missing ID
+can be returned by the direct copy routine while the native wrapper
+still returns one.
+
+The renderer borrows the registered name and pixel storage. Copying a
+live descriptor clears ownership slots 6 and 7. Creating a descriptor
+instead duplicates the name and copies the pixels into tightly packed
+rows. The replay deletes the source before reading that owned copy.
+As in the legacy and TGA loaders, it replaces the visible name and pixel
+pointers before freeing the original allocations through slots 6 and 7.
+The comparison covers successful allocations, independent input and
+output storage and the callbacks installed by the game. It excludes
+faults and the discarded stack read on invalid IDs.
 
 The [resource replay](../port/tests/replay_resources.py) compares 109 file
 requests through the Windows path builder and image loaders. It captures

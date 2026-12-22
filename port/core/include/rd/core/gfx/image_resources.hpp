@@ -34,7 +34,7 @@ class ImageResources {
     std::span<const u32> named_ids() const;
     std::span<const u32> image_ids() const;
     std::span<const u32> packet(i32 named_id) const;
-    const SpriteImageEntry* image(i32 image_id) const { return atlas_.get_image(image_id); }
+    SpriteImageEntry image(i32 image_id) const { return atlas_.get_image(image_id); }
 
   private:
     SpriteAtlas atlas_;

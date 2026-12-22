@@ -681,7 +681,7 @@ static int dump_registered_meshes(const char* root) {
     rd_line_init(&lines);
     for (auto id : resources.named_ids()) {
         const auto packet = resources.packet(id);
-        if (packet.size() != 4 || !resources.image(packet[2])) return 1;
+        if (packet.size() != 4 || resources.image(packet[2]).width <= 0) return 1;
         dump_bytes(packet.data(), packet.size_bytes());
     }
     for (std::size_t i = 0; i < meshes.size(); ++i) {

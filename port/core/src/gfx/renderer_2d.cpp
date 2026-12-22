@@ -990,18 +990,18 @@ i32 Renderer2D::draw_sprite(const SpriteAtlas& atlas, SpriteHandleId handle,
     if (rec == nullptr || rec->image_id == 0) {
         return 1;
     }
-    const SpriteImageEntry* img = atlas.get_image(rec->image_id);
-    if (img == nullptr || img->width <= 0 || img->height <= 0) {
+    const auto img = atlas.get_image(rec->image_id);
+    if (img.width <= 0 || img.height <= 0) {
         return 1;
     }
 
-    if (img->atlas_page == nullptr) {
+    if (img.atlas_page == nullptr) {
         // Fallback for oversized standalone sprites (untransformed clipped blit).
-        if (transform == nullptr && !img->standalone_pixels.empty() && framebuffer_ != nullptr) {
+        if (transform == nullptr && !img.standalone_pixels.empty() && framebuffer_ != nullptr) {
             i32 dst_x = static_cast<i32>(sar32(static_cast<u32>(pos_fixed.x) - static_cast<u32>(rec->origin_x), 8));
             i32 dst_y = static_cast<i32>(sar32(static_cast<u32>(pos_fixed.y) - static_cast<u32>(rec->origin_y), 8));
             i32 src_x = 0, src_y = 0;
-            i32 w = img->width, h = img->height;
+            i32 w = img.width, h = img.height;
             if (dst_y < viewport_.clip_top_integer) {
                 const i32 d = viewport_.clip_top_integer - dst_y;
                 h -= d; src_y += d; dst_y = viewport_.clip_top_integer;
@@ -1013,13 +1013,13 @@ i32 Renderer2D::draw_sprite(const SpriteAtlas& atlas, SpriteHandleId handle,
             }
             if (dst_x + w > viewport_.clip_right_integer) w = viewport_.clip_right_integer - dst_x;
             if (w > 0 && h > 0) {
-                const u8* srow = img->standalone_pixels.data() + static_cast<std::size_t>(src_y) * static_cast<std::size_t>(img->stride) + static_cast<std::size_t>(src_x);
+                const u8* srow = img.standalone_pixels.data() + static_cast<std::size_t>(src_y) * static_cast<std::size_t>(img.stride) + static_cast<std::size_t>(src_x);
                 u8* drow = framebuffer_ + static_cast<std::ptrdiff_t>(dst_y) * static_cast<std::ptrdiff_t>(viewport_.row_stride) + dst_x;
                 for (i32 r = 0; r < h; ++r) {
                     for (i32 x = 0; x < w; ++x) {
                         drow[x] = sample_lut(render_lookup_, srow[x], drow[x]);
                     }
-                    srow += img->stride;
+                    srow += img.stride;
                     drow += viewport_.row_stride;
                 }
             }
@@ -1030,11 +1030,11 @@ i32 Renderer2D::draw_sprite(const SpriteAtlas& atlas, SpriteHandleId handle,
     SpritePrepared prepared{};
     prepared.origin_x = rec->origin_x;
     prepared.origin_y = rec->origin_y;
-    prepared.u0 = static_cast<u32>(img->atlas_u) << 8;
-    prepared.v0 = static_cast<u32>(img->atlas_v) << 8;
-    prepared.u1 = prepared.u0 + (static_cast<u32>(img->width) << 8);
-    prepared.v1 = prepared.v0 + (static_cast<u32>(img->height) << 8);
-    prepared.texture_page = img->atlas_page;
+    prepared.u0 = static_cast<u32>(img.atlas_u) << 8;
+    prepared.v0 = static_cast<u32>(img.atlas_v) << 8;
+    prepared.u1 = prepared.u0 + (static_cast<u32>(img.width) << 8);
+    prepared.v1 = prepared.v0 + (static_cast<u32>(img.height) << 8);
+    prepared.texture_page = img.atlas_page;
     prepared.lookup_table = render_lookup_;
 
     if (transform != nullptr) {
