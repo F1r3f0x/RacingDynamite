@@ -76,7 +76,7 @@ add_custom_command(OUTPUT transmission.c
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/transmission.py"
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race.c"
         "${CMAKE_CURRENT_BINARY_DIR}/transmission.c"
-    DEPENDS transmission.py ../decomp/src/race.c VERBATIM)
+    DEPENDS transmission.py powertrain.py ../decomp/src/race.c VERBATIM)
 add_custom_command(OUTPUT remote_motion.c
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/remote_motion.py"
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race.c"

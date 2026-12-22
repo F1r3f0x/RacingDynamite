@@ -25,6 +25,32 @@ def cases():
         yield 2, speed, angle, gear, 0, 30, ai, 0, 0, 0, -2, throttle, brake
 
 
+def steering(cpu, camera, racer, player, put):
+    rows = [(model, kind, device, 10, -7.25, speed, grip, .375, direction)
+            for model, (kind, device), speed, grip, direction in itertools.product(
+                range(11), [(0, 0), (0, 1), (0, 2), (0, 3), (1, 0)], (-150, 0, 19.99, 20, 39.99, 40, 129, 130),
+                (.4, 5), (-100, -1, 0, 19, 100))]
+    lines = subprocess.check_output([ROOT/'port/build-san/rd_dynamics_tests', '--steer'],
+                                    text=True, input=''.join(' '.join(map(str, r)) + '\n' for r in rows))
+    for row, line in zip(rows, lines.splitlines(), strict=True):
+        model, kind, device, control, wheel, speed, grip, previous, direction = row
+        put(player, '3i', model, kind, device)
+        put(racer + 0xa8, 'dd', control, wheel)
+        put(racer + 0x118, 'd', speed)
+        put(racer + 0x148, 'd', grip)
+        put(camera + 0xac, 'd', previous)
+        put(STACK, 'ii', STOP, direction)
+        cpu.reg_write(UC_X86_REG_ESP, STACK)
+        cpu.reg_write(UC_X86_REG_FPCW, 0x27f)
+        cpu.reg_write(UC_X86_REG_FPTAG, 0xffff)
+        cpu.emu_start(0x444c20, STOP, count=5000)
+        assert cpu.reg_read(UC_X86_REG_EIP) == STOP
+        for address, value in zip((racer + 0xb0, camera + 0xac), line.split(), strict=True):
+            expected, = struct.unpack('<d', cpu.mem_read(address, 8))
+            assert math.isclose(float(value), expected, rel_tol=1e-13, abs_tol=1e-13), (row, expected, value)
+    print(f'Matched {len(rows)} Windows steering and wheel filter cases.')
+
+
 def main():
     pe = pefile.PE(data=load_target(ROOT)[1])
     cpu = Uc(UC_ARCH_X86, UC_MODE_32)
@@ -84,6 +110,7 @@ def main():
                     word(racer + 0x2f8), len(sounds), *(sounds[-1][-2:] if sounds else (0, 0))]
         assert list(map(int, line.split())) == expected, (row, line, expected)
     print(f'Matched {len(rows)} Windows transmission and braking cases.')
+    steering(cpu, camera, racer, player, put)
 
 
 if __name__ == '__main__':

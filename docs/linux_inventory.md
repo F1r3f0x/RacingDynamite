@@ -1212,4 +1212,30 @@ Curve setup and RPM calculation share the 12 parameter sets extracted from
 race.c, including the alternate driver row. The [vehicle replay](../port/tests/replay_vehicles.py)
 compares 72,600 integer samples from the C curve builder for 11 grids at
 each of two x87 precision settings. This covers the game's curve inputs.
-Engine force and RPM updates remain a separate review.
+
+## Engine force and steering
+
+The [powertrain adapter](../port/powertrain.py) binds Race_UpdateVehiclePowertrain
+to the active driver's model and gear row. The [Windows replay](../port/tests/replay_powertrain.py)
+compares force, RPM, rank boost and timestamp, throttle state, skid ticks and
+both low-torque counters in 3,186 cases. The varying curves cover all 11
+models, three gears, four difficulty settings and human and AI controllers.
+Airborne state at offset 0x270 and skidding at 0x298 are independent.
+
+The comparison uses x87 control word 0x027f as in the driving math tests.
+At finish time 5 with three places remaining and race time 6.2 the Windows
+routine retains throttle with this precision. With 0x037f it cuts throttle
+because the extended sum falls below 6.2. The replay checks both Windows
+results. Linux targets the first. This does not establish the control word
+at every call site in a full Windows race.
+
+The [steering adapter](../port/transmission.py) compiles Race_UpdateCameraSmoothing
+and its three model tables. Wheel filtering uses the initial value 10 from
+[vehicle setup](../decomp/src/race_vehicle_setup.c). For joystick and AI
+drivers the steering angle goes straight to the integrator. Keyboard control
+blends with the previous angle. The [replay](../port/tests/replay_transmission.py)
+checks both outputs in 4,400 cases including threshold speeds and release
+across all models and three joystick modes. A [live race test](../port/tests/test_phase6_input.cpp)
+checks that centering a joystick clears steering on the next physics update.
+These comparisons cover valid driver state and individual updates. They do
+not verify a complete lap trajectory.

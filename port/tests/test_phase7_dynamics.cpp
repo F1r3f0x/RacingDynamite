@@ -29,6 +29,17 @@ void dump_collision_voices(const RaceWorldState& w, const audio::AudioEngine& mi
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--steer") {
+        RdSteering s{};
+        int steer;
+        std::cout << std::setprecision(17);
+        while (std::cin >> s.model >> s.kind >> s.override_8 >> s.control_a8 >> s.filtered_b0 >>
+               s.speed >> s.scale_148 >> s.steering >> steer) {
+            rd_steer(&s, steer);
+            std::cout << s.filtered_b0 << ' ' << s.steering << '\n';
+        }
+        return std::cin.eof() ? 0 : 1;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--transmission") {
         i16 first[200], second[200];
         for (int j = 0; j < 200; ++j) {
@@ -403,7 +414,7 @@ int main(int argc, char** argv) {
         return std::cin.eof() ? 0 : 1;
     }
     if (argc == 2 && std::string_view(argv[1]) == "--powertrain") {
-        int throttle, mode, boost;
+        int throttle, mode, boost, varying;
         std::cout << std::setprecision(17);
         while (std::cin >> throttle >> mode) {
             RaceWorldState w;
@@ -413,19 +424,24 @@ int main(int argc, char** argv) {
             auto& p = w.physics.emplace_back();
             if (!(std::cin >> r.gear >> p.speed >> w.timing.countdown >> d.input_device >>
                   d.controller_kind >> r.rear_slip_angle >> r.speed_metric >> boost >> w.timing.elapsed >>
-                  r.has_quit_or_finished >> w.timing.seconds >> r.skidding))
+                  r.has_quit_or_finished >> w.timing.seconds >> r.skidding >> d.car_model_id >>
+                  w.settings.difficulty_tier >> w.settings.game_mode >> r.airborne >> p.traction_limited >>
+                  r.follow_finished >> r.torque_bonus >> r.low_torque_ticks >> r.rank_boost >>
+                  r.last_boost >> r.current_standing_rank >> varying))
                 return 1;
-            w.settings.game_mode = w.settings.difficulty_tier = 0;
-            w.models[0].torque.at(r.gear).fill(50);
+            for (int m = 0; m < 11; ++m)
+                for (int g = 0; g < 3; ++g)
+                    for (int j = 0; j < 200; ++j)
+                        w.models[m].torque[g][j] = varying ? (m * 7 + g * 13 + j) % 101 - 25 : 50;
             w.ai_stats.emplace_back().rank_adjustment = 10;
-            r.current_standing_rank = 3;
             r.finish_position = 1;
             r.race_time_snapshot = 5;
             r.rpm = 10;
             p.engine_force = 100;
             w.update_powertrain(0, throttle, mode, boost);
             std::cout << p.engine_force << ' ' << r.rpm << ' ' << r.rank_boost << ' ' << r.high_throttle
-                      << ' ' << r.skid_ticks << ' ' << r.torque_bonus << ' ' << r.low_torque_ticks << '\n';
+                      << ' ' << r.skid_ticks << ' ' << r.torque_bonus << ' ' << r.low_torque_ticks << ' '
+                      << r.last_boost << '\n';
         }
         return std::cin.eof() ? 0 : 1;
     }

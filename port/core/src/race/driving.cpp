@@ -269,19 +269,12 @@ void RaceWorldState::apply_controls(std::size_t i, DriverControls controls, inpu
         if (!held(4) && !held(5)) r.shift_latch = 0;
     }
 
-    // Race_UpdateCameraSmoothing writes the steering angle used by the integrator.
-    constexpr double threshold[] = {20, 40, 40, 40, 40, 130, 40, 40, 130, 40, 40};
-    constexpr double scale[] = {90, 90, 90, 80, 80, 205, 90, 80, 205, 80, 80};
-    constexpr double divisor[] = {14, 6, 16, 11, 9, 7, 10, 8, 9, 5, 5};
-    const auto id = player.car_model_id;
-    r.wheel_angle += (.4 * steering - r.wheel_angle) * .1;
-    const auto factor =
-        .3 + std::max(0., (ai ? 40. : threshold[id]) - r.speed_metric) / (ai ? 90. : scale[id]);
-    const auto target = steering * .01 * (5. / r.grip) * factor;
-    if (ai)
-        p.smoothed_steering = target;
-    else
-        p.smoothed_steering += (target - p.smoothed_steering) / (divisor[id] * (target == 0 ? .5 : 1.));
+    // Vehicle setup initializes the wheel filter at racer offset 0xa8 to 10.
+    RdSteering filter{player.car_model_id, player.controller_kind, player.input_device,
+                      10., r.wheel_angle, r.speed_metric, r.grip, p.smoothed_steering};
+    rd_steer(&filter, steering);
+    r.wheel_angle = filter.filtered_b0;
+    p.smoothed_steering = filter.steering;
 }
 
 // Random_GetUnitFloat uses the low 14 bits of the CRT result.

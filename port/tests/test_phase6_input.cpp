@@ -86,6 +86,16 @@ void live_driving() {
     CHECK(w.physics.at(0).speed > 10);
     CHECK(w.physics.at(0).smoothed_steering > 0);
     CHECK(w.racers.at(0).rear_view);
+    // A centered joystick resets steering on the first physics update.
+    // Keyboard release would leave a decaying residual here.
+    source.set_axes(0, {0, 1, 0, 2u});
+    const auto prior = w.timing.updates;
+    for (int tick = 0; tick < 10 && w.timing.updates == prior; ++tick) {
+        CHECK(game.tick());
+        clock.advance();
+    }
+    CHECK(w.timing.updates != prior);
+    CHECK(w.physics.at(0).smoothed_steering == 0);
     w.players[0].input_device = 2;
     w.players[0].gearbox_or_status = 0;
     w.racers[0].gear = 2;

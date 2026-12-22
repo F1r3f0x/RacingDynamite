@@ -3,7 +3,33 @@ from pathlib import Path
 import re
 import sys
 
-FUNCTIONS = ('Race_SelectAutomaticGear', 'Race_UpdateVehicleCamera', 'Race_ApplyVehicleControlSink')
+if __package__:
+    from .powertrain import powertrain
+else:
+    from powertrain import powertrain
+
+FUNCTIONS = ('Race_SelectAutomaticGear', 'Race_UpdateVehicleCamera', 'Race_ApplyVehicleControlSink',
+             'Race_UpdateVehiclePowertrain', 'Race_UpdateCameraSmoothing')
+
+
+def steering(text, body):
+    tables = re.findall(r'^(?:double|int32_t) g_car(?:SpeedThresholds|SpeedScales|CameraDivisors)\[12\] = [^;]+;', text, re.M)
+    constants = re.findall(r'^const volatile double g_raceSmoothing\w+ = [^;]+;', text, re.M)
+    code = body[body.index('    const volatile double *threshold'):]
+    code = re.sub(r'^ +(?:offset|player|racer_offset|racer|state) = .*;\n', '', code, flags=re.M)
+    code = code.replace('parameter_model, racer_offset, high', 'parameter_model, high')
+    code = code.replace('*(const volatile int32_t *)((uintptr_t)g_carCameraDivisors + model * 4u)',
+                        'g_carCameraDivisors[model]')
+    code = re.sub(r'\(const volatile double \*\)\(\(uintptr_t\)(g_carSpeed\w+) \+ parameter_model \* 8u\)',
+                  r'&\1[parameter_model]', code)
+    # One native double store replaces the two VC4 word stores.
+    lo = code.index('        volatile RaceCameraValue *destination;')
+    hi = code.index('    } else {', lo)
+    code = code[:lo] + '        state->steering = delta.value;\n' + code[hi:]
+    code = re.sub(r'(?:player|racer|state)->', 's->', code)
+    return ('#include <math.h>\n' + '\n'.join('static const ' + table for table in tables)
+            + '\n' + '\n'.join(constants)
+            + '\nvoid rd_steer(RdSteering *s, int32_t delta_time) {\n' + code + '\n}\n')
 
 
 def generate(source):
@@ -73,6 +99,10 @@ void rd_drive_direction(RdTransmission *s, int32_t first, int32_t second) {{
     int32_t gear;
 {direction}
 }}
+
+{powertrain(text, body(FUNCTIONS[3]))}
+#include "race_vehicle_camera.h"
+{steering(text, body(FUNCTIONS[4]))}
 '''
 
 

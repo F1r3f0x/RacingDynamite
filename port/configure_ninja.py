@@ -254,7 +254,7 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
         f'{PORT_ROOT.parent}/decomp/src/race_ghost_save.c',
         'build obj/c__suspension.o: cc suspension.c',
         f'  cflags = $cflags -I{PORT_ROOT}/core/include',
-        f'build transmission.c: race_c {PORT_ROOT}/transmission.py {PORT_ROOT.parent}/decomp/src/race.c',
+        f'build transmission.c: race_c {PORT_ROOT}/transmission.py {PORT_ROOT.parent}/decomp/src/race.c | {PORT_ROOT}/powertrain.py',
         'build obj/c__transmission.o: cc transmission.c',
         f'  cflags = $cflags -I{PORT_ROOT}/core/include',
         f'build remote_motion.c: race_c {PORT_ROOT}/remote_motion.py {PORT_ROOT.parent}/decomp/src/race.c {PORT_ROOT.parent}/decomp/include/race_dynamics_leaves.h',

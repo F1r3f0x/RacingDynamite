@@ -214,60 +214,51 @@ void RaceWorldState::update_turbo(std::size_t i, i32 action) {
 // Race_UpdateVehiclePowertrain (0x442670). Torque uses the selected model,
 // while AI engine sound uses the alternate RPM curve.
 void RaceWorldState::update_powertrain(std::size_t index, i32 throttle, bool remap, bool boost_enabled) {
-    constexpr double divisor[] = {1, 1.15, 1.3, 1.3};
     auto& r = racers.at(index);
     auto& p = physics.at(index);
     const auto& driver = players.at(index);
     const auto& curve = models.at(driver.car_model_id).torque.at(r.gear);
     const auto tier = settings.difficulty_tier;
     if (tier < 0 || tier > 3) return;
-    auto bin = std::min(199, i32(std::abs(i32(p.speed * 3.6)) / divisor[tier]));
-    if (driver.input_device == 2 && remap) throttle = throttle < 50 ? 0 : throttle * 2 - 50;
-    const bool finished = r.has_quit_or_finished == 1;
-    // Keep the small residual at the finish threshold that x87 retains.
-    if (finished && !r.follow_finished &&
-        std::fma(i32(racers.size()) - r.finish_position, 0.4, r.race_time_snapshot - timing.seconds) < 0)
-        throttle = 0;
-    if (r.rear_slip_angle > 1.5707963267949 && r.rear_slip_angle < 4.7123889803847 && r.speed_metric > 2 &&
-        throttle > 0) {
-        r.skid_ticks = 10;
-        bin = 0;
-    }
-    const auto torque = curve[bin];
-    if (torque <= 3) {
-        if (++r.low_torque_ticks >= r.torque_bonus * 8 + 15) {
-            ++r.torque_bonus;
-            r.low_torque_ticks = 0;
-        }
-    } else if (r.torque_bonus > 0) {
-        r.torque_bonus /= 2;
-    }
-    if (boost_enabled) {
-        if (driver.controller_kind != 0 || settings.game_mode == 2) {
-            r.rank_boost = 0;
-        } else if (r.last_boost + 182 < timing.elapsed) {
-            r.rank_boost = (r.current_standing_rank - 1) * 1.5;
-            r.last_boost = timing.elapsed;
-        }
-    }
-    const double base = ai_stats.at(index).rank_adjustment + (torque + r.torque_bonus);
-    const double force =
-        p.speed > 0 && r.gear == 0 ? -25000. : (base + r.rank_boost) * 1000 * (throttle * 0.01);
-    r.high_throttle = throttle > 50;
-    if (timing.countdown < 0) p.engine_force += (force - p.engine_force) * 0.2;
-    if (!throttle) p.engine_force = -p.speed * 500;
-    if (p.traction_limited && !r.airborne) r.skid_ticks = 30;
-
-    const bool ai = driver.controller_kind == 1;
-    const double ratio = double(bin) / rd_torque_parameters[ai ? 11 : driver.car_model_id][r.gear][4];
-    auto blend = [&](double target) { r.rpm += (target - r.rpm) * (1.0 / 6); };
-    if (ratio <= 1.5) {
-        if (ai ? (r.airborne == 1 && throttle > 80) : (r.airborne == 1 || timing.countdown != -1))
-            blend(std::abs(throttle));
-        else
-            r.rpm = ratio * 66;
-    }
-    if (r.skidding && r.speed_metric < 60) blend(100);
-    if (!ai && finished) blend(0);
+    RdPowertrain s{};
+    s.model = driver.car_model_id;
+    s.gear = r.gear;
+    s.tier = tier;
+    s.controller = driver.controller_kind;
+    s.device = driver.input_device;
+    s.game_mode = settings.game_mode;
+    s.boost = boost_enabled;
+    s.finished = r.has_quit_or_finished;
+    s.gate = r.follow_finished;
+    s.count = i32(racers.size());
+    s.position = r.finish_position;
+    s.rank = r.current_standing_rank;
+    s.adjustment = ai_stats.at(index).rank_adjustment;
+    s.airborne = r.airborne;
+    s.skidding = r.skidding;
+    s.limited = p.traction_limited;
+    s.skid_ticks = r.skid_ticks;
+    s.bonus = r.torque_bonus;
+    s.ticks = r.low_torque_ticks;
+    s.speed = p.speed;
+    s.slip = r.speed_metric;
+    s.angle = r.rear_slip_angle;
+    s.finish_time = r.race_time_snapshot;
+    s.seconds = timing.seconds;
+    s.elapsed = timing.elapsed;
+    s.countdown = timing.countdown;
+    s.rank_boost = r.rank_boost;
+    s.last_boost = r.last_boost;
+    s.force = p.engine_force;
+    s.rpm = r.rpm;
+    rd_powertrain(&s, curve.data(), throttle, remap);
+    r.rank_boost = s.rank_boost;
+    r.last_boost = s.last_boost;
+    r.skid_ticks = s.skid_ticks;
+    r.high_throttle = s.high;
+    r.torque_bonus = s.bonus;
+    r.low_torque_ticks = s.ticks;
+    p.engine_force = s.force;
+    r.rpm = s.rpm;
 }
 } // namespace rd
