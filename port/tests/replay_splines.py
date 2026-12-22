@@ -8,7 +8,7 @@ from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_EIP, UC_X86_REG_ESP, UC
 from replay_road import ROOT, STACK, STOP, load_target, reference
 
 
-def windows(pe, index, plc, msh, tri, precision, details):
+def load_splines(pe, index, plc, msh, tri, precision):
     data, links = reference(pe, plc, msh)
     count, = struct.unpack_from('<I', plc)
     steps, = struct.unpack_from('<I', data, 4)
@@ -53,6 +53,11 @@ def windows(pe, index, plc, msh, tri, precision, details):
     cpu.emu_start(0x414e40, STOP, count=50000000)
     if cpu.reg_read(UC_X86_REG_EIP) != STOP:
         raise ValueError('spline loader did not return')
+    return cpu, steps, centers, sample_center, word
+
+
+def windows(pe, index, plc, msh, tri, precision, details):
+    cpu, steps, centers, sample_center, word = load_splines(pe, index, plc, msh, tri, precision)
     if precision == 0x027f:
         sample_center()
         # Each entry captures the previous result. The loader first visits
@@ -76,7 +81,8 @@ def windows(pe, index, plc, msh, tri, precision, details):
             if not node:
                 yield bytes(75)
             elif cpu.mem_read(node, 1)[0]:
-                yield bytes([1]) + bytes(74)
+                # The controller also samples the marker buffer at the height offset.
+                yield bytes([1]) + bytes(5) + bytes(cpu.mem_read(node+6, 4)) + bytes(65)
             else:
                 yield bytes([2]) + bytes(cpu.mem_read(node+1, 74))
 

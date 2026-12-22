@@ -1016,8 +1016,13 @@ stats buffer, allocation failures or random state after a race restart.
 The [AI replay](../port/tests/replay_ai.py) checks the shared C fork decisions
 and speed limits through controller outputs. The 191 cases at startup precision
 include braking thresholds. The 105 cases repeated at extended precision omit
-those thresholds because x87 can retain a different speed product. Complete
-live opponent trajectories still need a Windows comparison.
+those thresholds because x87 can retain a different speed product.
+The [course replay](../port/tests/replay_ai_courses.py) adds 9,390 decisions
+using real gates and both rails on the seven courses. It covers passing,
+braking, recovery, throttle, steering, action, lookahead and random state.
+The adapter uses C for steering and passing with corrections to the original
+reconstruction based on the executable. The controller stays partial until
+live opponent trajectories and shared random draw order are compared.
 
 The ground query consumes saved grids.
 Rebuilding grids and exporting spline data are separate missing utilities.

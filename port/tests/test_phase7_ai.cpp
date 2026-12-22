@@ -1,9 +1,24 @@
 #include <cmath>
+#include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <rd/core/context.hpp>
 using namespace rd;
-int main(int argc, char**) {
+int main(int argc, char** argv) {
+    RaceWorldState w;
+    const bool course = argc == 5;
+    if (course) {
+        auto read = [](const char* path) {
+            std::ifstream file(path, std::ios::binary);
+            return std::vector<u8>(std::istreambuf_iterator<char>(file), {});
+        };
+        w.track.index = std::stoi(argv[4]);
+        if (!formats::load_plc_file(read(argv[1]), w.track.placements)) return 5;
+        w.track.attributes = formats::unpack_plc_segments(w.track.placements);
+        w.track.meshes = read(argv[2]);
+        if (!w.track.build_road_sequence() || !formats::load_tri_file(read(argv[3]), w.track.road) ||
+            !w.track.build_splines()) return 6;
+    }
     int id = 0, sec = 10, prev = 10, model = 0, tier = 0, n = 1, ticks = 0, timer = 0, split = 0,
         second = 0;
     u32 seed = 1;
@@ -12,22 +27,28 @@ int main(int argc, char**) {
         if (argc > 1 && !(std::cin >> id >> sec >> prev >> model >> tier >> seed >> speed >> metric >>
                           charge >> n >> x >> z >> progress >> ticks >> timer >> split >> second))
             break;
-        RaceWorldState w;
-        w.track.index = id;
-        w.track.sequence.resize(160);
-        w.track.splines.resize(160);
-        for (int j = 0; j < 160; ++j) {
-            auto& row = w.track.splines[j];
-            auto& node = row[0];
-            node.kind = SplineNode::Kind::road;
-            node.start = {j * 40, j, -10};
-            node.end = {j * 40, 0, 10};
-            node.inset = {j * 40, -20, j * 40, 20};
-            node.tag = 1;
-            node.heading[1] = float(.1 * (j % 6));
-            if (j == std::abs(sec)) node.split = i8(split);
-            if (second) row[1] = node;
+        double px = std::abs(sec) * 40, pz = 0, yaw = .2, motion = .3;
+        if (course) {
+            if (id != w.track.index || !(std::cin >> px >> pz >> yaw >> motion)) return 7;
+        } else {
+            w = {};
+            w.track.index = id;
+            w.track.sequence.resize(160);
+            w.track.splines.resize(160);
+            for (int j = 0; j < 160; ++j) {
+                auto& row = w.track.splines[j];
+                auto& node = row[0];
+                node.kind = SplineNode::Kind::road;
+                node.start = {j * 40, j, -10};
+                node.end = {j * 40, 0, 10};
+                node.inset = {j * 40, -20, j * 40, 20};
+                node.tag = 1;
+                node.heading[1] = float(.1 * (j % 6));
+                if (j == std::abs(sec)) node.split = i8(split);
+                if (second) row[1] = node;
+            }
         }
+        w.ai_stats.clear();
         w.ai_random = seed;
         w.settings.difficulty_tier = tier;
         w.racers.resize(n);
@@ -38,14 +59,15 @@ int main(int argc, char**) {
         auto& a = w.ai_stats[0];
         w.players[0].car_model_id = model;
         r.road_section_index = sec;
-        r.pos_x = std::abs(sec) * 40;
-        r.yaw = .2;
-        r.motion_heading = .3;
+        r.pos_x = px;
+        r.pos_z = pz;
+        r.yaw = yaw;
+        r.motion_heading = motion;
         r.speed_metric = metric;
         r.turbo_charge = charge;
         r.transform_timer = timer;
         w.physics[0].speed = speed;
-        w.physics[0].front_point = {r.pos_x, 0};
+        w.physics[0].front_point = {px, pz};
         a.tuning_params[0] = .5;
         a.tuning_params[2] = .8;
         a.tuning_params[3] = .7;
@@ -72,9 +94,11 @@ int main(int argc, char**) {
             if (w.decide_ai(0)) return 4;
             break;
         }
-        std::cout << std::setprecision(14) << a.last_throttle << ' ' << a.segment_lateral_progress << ' '
+        std::cout << std::setprecision(17) << a.last_throttle << ' ' << a.segment_lateral_progress << ' '
                   << a.stuck_recovery_ticks << ' ' << a.selected_fork_rail << ' ' << a.decision_point_mode
                   << ' ' << a.prev_section_index << ' ' << a.fork_random_roll << ' ' << a.smoothed_steering
-                  << ' ' << c.throttle << ' ' << c.brake << ' ' << c.steering << ' ' << c.action << '\n';
+                  << ' ' << c.throttle << ' ' << c.brake << ' ' << c.steering << ' ' << c.action;
+        if (course) std::cout << ' ' << w.ai_random << ' ' << a.sight_lookahead;
+        std::cout << '\n';
     } while (argc > 1);
 }

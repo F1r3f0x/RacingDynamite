@@ -15,6 +15,10 @@ void rd_spline_tuning(int model, int tier, double values[8]);
 extern const int16_t g_aiLookaheadOffsets[6];
 void rd_ai_choose_fork(int track, int section, double bias, double *roll_out,
                        int16_t *rail, int16_t *mode, uint32_t *seed, int32_t (*draw)(uint32_t *));
+double rd_ai_steering(double aim, double yaw, double motion, double curvature,
+                      int model, int tier, double *heading);
+double rd_ai_pass(double steering, double curvature, double angle, double range_factor,
+                  double nearest_dist, double progress);
 int rd_ai_speed_limit(int track, int section, double speed, double metric, int *braking);
 
 // A lookup reads the live row. Missing rails return zero, markers one, roads two.

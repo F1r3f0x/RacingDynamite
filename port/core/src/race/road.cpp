@@ -176,6 +176,7 @@ const SplineNode* TrackData::find_spline(i32 section, int rail, int direction,
 bool TrackData::build_splines() {
     if (sequence.empty() || sequence.size() > limit) return false;
     splines.assign(sequence.size(), {});
+    std::vector<SplineNode*> markers;
     for (std::size_t i = 0; i < sequence.size(); ++i) {
         auto& row = splines[i];
         for (int rail = 0; rail < 2; ++rail) {
@@ -183,6 +184,7 @@ bool TrackData::build_splines() {
             auto& node = row[rail];
             if (p == -2) {
                 node.kind = SplineNode::Kind::marker;
+                markers.push_back(&node);
                 continue;
             }
             if (p < 0 && rail) continue;
@@ -223,6 +225,12 @@ bool TrackData::build_splines() {
             }
         }
     }
+    // Windows packs one byte per marker in a zeroed buffer. The AI slope
+    // calculation reads four bytes at offset six even for a marker (0x413d6c).
+    // Model those bytes explicitly without reading past any native node.
+    for (std::size_t i = 0; i < markers.size(); ++i)
+        for (int byte = 0; byte < 4; ++byte)
+            if (i + 6 + byte < markers.size()) markers[i]->start[1] |= 1 << (byte * 8);
     for (std::size_t i = 0; i < splines.size(); ++i)
         for (int rail = 0; rail < 2; ++rail) {
             auto& n = splines[i][rail];

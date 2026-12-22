@@ -1309,6 +1309,7 @@ python ../run-build-scratch.py -- sh -ec '
   ninja -C port/build-san rd_headless rd_ai_tests
   port/build-san/rd_ai_tests
   uv run --frozen python -B port/tests/replay_ai.py
+  uv run --frozen python -B port/tests/replay_ai_courses.py
 '
 ```
 
@@ -1321,6 +1322,23 @@ just above each tested braking threshold use startup precision. It checks eight 
 control outputs. At high speed, the original x87 calculation scales
 the pedal request by slope and curvature while keeping the target speed
 fixed. The portable code follows the executable here.
+
+The [course replay](../port/tests/replay_ai_courses.py) loads each retail
+spline graph independently in Windows emulation and Linux. It compares six
+controlled placements per drivable section and rail, including two passing
+cases and a recovery case. The 9,390 comparisons require identical integer
+controls, lookahead, state flags and random state. Floating state uses
+absolute tolerance 1e-10 and relative tolerance 1e-12. Model and difficulty
+vary while the eight tuning inputs stay fixed to isolate the controller.
+
+The adapter also compiles heading blending, model steering and passing
+from the C controller. Where the reconstruction disagrees, the executable
+determines the passing sign and edge comparisons, blocked-ray target and
+turn correction. Windows samples a height even at a one-byte spline
+marker. Linux computes the equivalent bytes from the marker order in the
+zeroed buffer. Retail surface tags outside the grip table contribute
+effectively zero grip at the subtraction step. Linux handles these cases
+without indexing outside the table.
 
 Live checks cover the five opponents through the opening turns on all
 seven tracks. They measure the largest angular deviation from the grid

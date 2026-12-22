@@ -729,7 +729,7 @@ REVIEWS = {
     'Race_UpdateLapTimes': ('partial', 'race/ground.cpp', 'timing'),
     'Race_UpdateResultsUi': ('partial', 'race/results.cpp', 'results awards retry boards split_awards race_joystick'),
     'Race_DrawResultsPrompt': ('partial', 'race/results.cpp', 'results'),
-    'Race_UpdateAiController': ('partial', 'race/ai.cpp', 'ai'),
+    'Race_UpdateAiController': ('partial', 'race/ai.cpp', 'ai ai_courses'),
     'Race_RenderViewportFrame': ('partial', 'race/camera.cpp', 'track_frames views video_modes codes finish_hud grid_arrows vehicle_frames'),
     'Race_LoadStage1': ('partial', 'race/startup.cpp', 'race_start loading'),
     'Race_LoadTrackAssets': ('partial', 'race/startup.cpp', 'race_start loading'),

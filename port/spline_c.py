@@ -89,11 +89,42 @@ void rd_spline_tuning(int model, int tier, double values[8])
     ai = source.with_name('race_ai_control.c').read_text()
     views = (source.parent.parent / 'include/race_ai_control.h').read_text()
     yield block(views, 'typedef struct RaceAiDecisionPoint', '#pragma pack(pop)')
+    steering = block(ai, '        rel_hdg =', '        cur_err =') + block(
+        ai, '            steering = ((curvature', '\n        }')
+    passing = block(ai, '            double ov_range;', '\n        }')
+    passing = passing.replace('*(double *)(stats + 0x28)', 'range_factor').replace(
+        '*(double *)(g_pRacerStats + (uint32_t)nearest * 0x7cu + 0x58)', 'progress')
+    # Follow the executable for zero angle (0x4144cb) and both edge
+    # comparisons (0x414561..0x41458d). The reconstructed C reverses them.
+    passing = passing.replace('ang <= g_aiControlZero', 'ang < g_aiControlZero').replace(
+        'OppositeLine && ov_steer >', 'OppositeLine && ov_steer <').replace(
+        '>= g_aiControlSameLine && ov_steer <', '> g_aiControlSameLine && ov_steer >')
     for line in ai.splitlines():
+        if line.startswith('const double ') and line.split()[2].split('=')[0] in steering + passing:
+            yield 'static ' + line
+            continue
         if line.startswith(('const double g_aiControlDecision', 'const double g_aiControlRandomScale=',
                             'const double g_aiControlNoSpeedLimit=', 'const double g_aiControlSpecialSpeedLimit=',
                             'const double g_aiControlHalf=', 'const double g_aiControlKphScale=')):
             yield 'static ' + line
+    yield '''
+double rd_ai_steering(double steer_ang, double yaw, double motion, double curvature,
+                      int model_id, int diff_level, double *heading)
+{
+    double rel_hdg, blend_hdg, diff_hdg, aim_err, steering;'''
+    yield steering.replace('*(double *)(racer + 0x100)', 'motion').replace(
+        '*(double *)(racer + 0xf8)', 'yaw')
+    yield '''    *heading = blend_hdg;
+    return steering;
+}'''
+    yield '''
+double rd_ai_pass(double steering, double curvature, double angle, double range_factor,
+                  double nearest_dist, double progress)
+{
+    double ang = angle + g_aiControlHalfPi;'''
+    yield passing
+    yield '''    return steering;
+}'''
     tables = block(ai, 'int16_t g_aiLookaheadOffsets', '#pragma data_seg()')
     yield tables.replace('int16_t g_aiLookahead', 'const int16_t g_aiLookahead').replace(
         'RaceAiDecisionPoint g_', 'static const RaceAiDecisionPoint g_').replace(

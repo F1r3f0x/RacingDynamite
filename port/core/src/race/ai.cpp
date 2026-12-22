@@ -30,21 +30,23 @@ struct Sight {
 };
 Sight sightline(const SplineNode* const* look, const RacerState& car) {
     Sight s;
-    for (; s.best >= 0; --s.best) {
+    // At 0x413bf4 the last failed ray keeps its midpoint even though
+    // the lookahead index falls to zero for speed and curvature.
+    for (; s.best > 0; --s.best) {
         const auto& target = *look[s.best];
         auto midpoint = [&](int axis) {
             return target.start[axis] + (target.end[axis] - target.start[axis]) / 2;
         };
         double x = midpoint(0), z = midpoint(2);
         s.aim = std::atan2(z - car.pos_z, x - car.pos_x);
-        if (!s.best) break;
         bool blocked = false;
         for (int k = 0; k <= s.best; ++k) {
             const auto& gate = look[k]->inset;
             double a = wrap(std::atan2(z - gate[1], x - gate[0]) - s.aim);
             double b = wrap(std::atan2(z - gate[3], x - gate[2]) - s.aim);
             if (a * b >= 0) {
-                s.side = a < 0 ? 1 : -1;
+                // 0x413bd2 tests zero <= a.
+                s.side = a >= 0 ? 1 : -1;
                 blocked = true;
                 break;
             }
@@ -104,7 +106,10 @@ bool RaceWorldState::decide_ai(std::size_t i) {
     int offset = g_aiLookaheadOffsets[best];
     a.sight_lookahead = offset;
     constexpr double grip[] = {4.5, 4, 4.5, 4.5, 3.5, 3.5, 3.5, 4.5, 4.5, .01};
-    double penalty = std::max(0., (8 - grip[cur->tag % 10]) * .125);
+    // For out-of-table retail tags the signed Windows lookup reads
+    // subnormal values that round away when subtracted from eight.
+    double surface = cur->tag < 30 ? grip[cur->tag % 10] : 0.;
+    double penalty = std::max(0., (8 - surface) * .125);
     int steps = std::min(5, best + 1);
     double weight = (a.curve_influence * .4 + .6) / steps, sum = 0;
     for (int k = 0; k < steps; ++k) {
@@ -113,7 +118,7 @@ bool RaceWorldState::decide_ai(std::size_t i) {
     }
     double curvature = 1 + (.8 + penalty) * sum;
     const auto& far = track.splines[(sec + offset) % n];
-    const auto& downhill = far[rail].kind == Kind::road ? far[rail] : far[0];
+    const auto& downhill = far[rail].kind != Kind::missing ? far[rail] : far[0];
     double slope = std::sqrt(
         std::max(1., 1. + (cur->start[1] - downhill.start[1]) / (offset * 40.) * a.slope_influence * 1.1));
     // Follow the x87 stack at 0x413e3e. The speed target remains in ST(0)
@@ -128,13 +133,9 @@ bool RaceWorldState::decide_ai(std::size_t i) {
     if (limit == 500) throttle = 100;
 
     const int model = players[i].car_model_id;
-    constexpr double scale[] = {1, .9, .8, .75};
-    double drift = wrap(r.motion_heading - r.yaw);
-    double heading = std::abs(drift) < .785399 ? wrap(drift * .15 + r.yaw) : r.yaw;
-    double steer = std::clamp(((curvature - 1) * .25 + 1) * wrap(aim - heading) * 75 *
-                                  (model == 5 || model == 8 ? 1.2 : 1) * scale[tier],
-                              -100., 100.);
-    double range = t[5] * 800, nearest = range;
+    double heading;
+    double steer = rd_ai_steering(aim, r.yaw, r.motion_heading, curvature, model, tier, &heading);
+    double nearest = t[5] * 800;
     auto other = i;
     for (std::size_t j = 0; j < racers.size(); ++j) {
         if (j == i) continue;
@@ -146,20 +147,15 @@ bool RaceWorldState::decide_ai(std::size_t i) {
     }
     if (other != i) {
         const auto& rear = physics[other].rear_point;
-        double angle =
-            wrap(std::atan2(rear[1] - p.front_point[1], rear[0] - p.front_point[0]) - heading + 1.570798);
-        if (angle > 1.270798 && angle < 1.870798) {
-            angle -= 1.570798;
-            angle = angle * -3 + (angle <= 0 ? -1.570798 : 1.570798);
-            double pass = std::clamp((range - nearest) * (angle * -40) / range, -100., 100.);
-            double pos = ai_stats[other].segment_lateral_progress;
-            if ((pos < -1.9 && pass > 0) || (pos >= 1.9 && pass < 0)) pass = -pass;
-            steer += (pass - steer) / curvature;
-        }
+        double angle = std::atan2(rear[1] - p.front_point[1], rear[0] - p.front_point[0]);
+        steer = rd_ai_pass(steer, curvature, angle - heading, t[5], nearest,
+                           ai_stats[other].segment_lateral_progress);
     }
+    // At 0x41461b and 0x4146b5 only progress on the turning side
+    // increases the divisor. The magnitude of progress is at least one.
     if (side && best > 2 && curvature < 2 &&
         std::abs(wrap(double(look[0]->heading[1]) - cur->heading[1])) < .3)
-        steer += ((curvature - 1) * (-side * 50) - steer) / (progress < 0 ? 2.5 : progress * (-side * 2.5));
+        steer += ((curvature - 1) * (-side * 50) - steer) / (2.5 * std::max(1., progress * -side));
     if (r.transform_timer && r.transform_timer < 32.4 - tier * 9) steer = -steer;
     bool zone = (id == 1 && sec > 84 && sec < 95 && progress <= 0) ||
                 (id == 4 && section > 61 && section < 65) || (id == 5 && sec >= 146 && sec <= 148);
