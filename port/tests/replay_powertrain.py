@@ -51,7 +51,10 @@ def main():
     # it for the skid flag. The actual airborne field (0x270) stays zero.
     baseline = dict(model=0, tier=0, game=0, air=0, limited=0, gate=0, bonus=0, ticks=0,
                     gain=0, last=0, rank=3, varying=0)
-    cases = [(name, args, baseline) for name, args in cases] + list(variations())
+    cases = [(name, args, baseline) for name, args in cases] + [
+        ("tier-torque-index", dict(gear=1, speed=25.36992305026715),
+         baseline | dict(tier=2, varying=1)),
+    ] + list(variations())
     rows = [" ".join(map(str, (defaults | args | extra).values())) for _, args, extra in cases]
 
     # Extend the shared fixture at function entry, after each VM reset.
@@ -79,6 +82,7 @@ def main():
     lines = subprocess.check_output([ROOT / "port/build-san/rd_dynamics_tests", "--powertrain"],
                                     input="\n".join(rows), text=True).splitlines()
     for (name, args, extra), line in zip(cases, lines, strict=True):
+        precision = 0x37f if name == "tier-torque-index" else 0x27f
         expected = win.observe(vm, True, **args)["final"]
         if name == "finish-delay":
             # The extended x87 intermediate falls just below the binary64

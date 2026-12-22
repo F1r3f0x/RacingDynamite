@@ -10,6 +10,10 @@ def powertrain(text, body):
     code = re.sub(r'^ +(?:POWERTRAIN_\w+\(\)|racer = .*|offset = .*);\n', '', code, flags=re.M)
     code = code.replace('    parameter = (const volatile int32_t *)((uint32_t)g_racePowertrainStyleDivisors + offset);\n', '')
     code = code.replace('*(const volatile double *)parameter', 'g_racePowertrainStyleDivisors[s->tier]')
+    # At live x87 precision, 91 divided by the binary64 value 1.3 is just
+    # below 70. Truncating the extended quotient selects torque entry 69.
+    code = code.replace('(double)converted / g_racePowertrainStyleDivisors',
+                        '(long double)converted / g_racePowertrainStyleDivisors')
     code = code.replace('*(const volatile int16_t *)((uint32_t)curve + (uint32_t)index * 2u)', 'curve[index]')
     code = re.sub(r'parameter = .*?\n +\(model \* 3u .*?;', 'parameter = &rd_torque_parameters[model][gear][4];', code)
     code = re.sub(r'parameter = .*?\n +11u \* .*?;', 'parameter = &rd_torque_parameters[11][gear][4];', code)

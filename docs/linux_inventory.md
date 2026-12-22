@@ -1609,6 +1609,18 @@ car at 0.672 seconds after green.
 [Brazil motion replay](../build/live-session/opening-course-BRAZIL-motion-final/comparison.json)
 [Japan motion replay](../build/live-session/opening-course-JAPAN-motion-final/comparison.json)
 
+The remaining Japan motion difference began with a 400-unit engine
+force error at 0.532 seconds. The sampled speed becomes 91 km/h before
+the division by the tier's binary64 value of 1.3. Windows retains the
+quotient just below 70 and uses torque entry 69. The native adapter now
+keeps the quotient in extended precision through integer conversion.
+All 260 indexed frames, projected vertex arrays and 78 sampled AI
+decisions in the Japan opening now match. A separate launch with another
+recorded clock matches all 259 indexed frames and projected vertex arrays.
+[Japan force comparison](../build/live-session/japan-launch-diagnostics/first-difference.json)
+[Japan corrected opening](../build/live-session/opening-course-JAPAN-torque-final/comparison.json)
+[Japan second launch](../build/live-session/opening-japan-torque-opening-course-JAPAN-baseline/comparison.json)
+
 ## Surface, sprite and resource paths
 
 Menu and loading frames pass through the first type-1 buffer before
@@ -2943,16 +2955,16 @@ each of two x87 precision settings. This covers the game's curve inputs.
 The [powertrain adapter](../port/powertrain.py) binds Race_UpdateVehiclePowertrain
 to the active driver's model and gear row. The [Windows replay](../port/tests/replay_powertrain.py)
 compares force, RPM, rank boost and timestamp, throttle state, skid ticks and
-both low-torque counters in 3,186 cases. The varying curves cover all 11
+both low-torque counters in 3,187 cases. The varying curves cover all 11
 models, three gears, four difficulty settings and human and AI controllers.
 Airborne state at offset 0x270 and skidding at 0x298 are independent.
 
-The comparison uses x87 control word 0x027f as in the driving math tests.
-At finish time 5 with three places remaining and race time 6.2 the Windows
-routine retains throttle with this precision. With 0x037f it cuts throttle
-because the extended sum falls below 6.2. The replay checks both Windows
-results. Linux targets the first. This does not establish the control word
-at every call site in a full Windows race.
+Most cases use x87 control word 0x027f as in the driving math tests.
+The Japan torque index case uses the live control word 0x037f. At finish
+time 5 with three places remaining and race time 6.2, Windows retains
+throttle at 0x027f and cuts it at 0x037f because the extended sum falls
+below 6.2. Linux retains throttle for that case. The finish delay still
+needs a synchronized race comparison.
 
 The [steering adapter](../port/transmission.py) compiles Race_UpdateCameraSmoothing
 and its three model tables. Wheel filtering uses the initial value 10 from
