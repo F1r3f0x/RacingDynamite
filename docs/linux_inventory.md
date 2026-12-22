@@ -1714,8 +1714,8 @@ where Windows records a height eight units above Linux.
 [After the weather change](../build/live-session/full-single-race/step-diagnostics/synchronized-comparison-weather.json)
 
 The road reset now updates the same ground result packet used by later
-lightning probes. A race reload preserves that packet, as the original
-does across races. At half-step 8503 the latest road reset leaves
+lightning probes. Reloading a race or returning to the menu preserves
+that packet for the next race. At half-step 8503 the latest road reset leaves
 material 7. Both builds then return material 301 for the bolt at
 `(24794, -134, 26161)` and apply the upward impulse in that half-step.
 The wall pass also refreshes the shared visible list when it can reuse

@@ -129,7 +129,9 @@ bool Engine::leave_race(bool restart, bool advance) {
             if (ctx_.services.network) ctx_.services.network->close_session();
             ctx_.menu.session = {};
         }
+        const auto ground_result = w.ground.result;
         w = {};
+        w.ground.result = ground_result;
         ctx_.menu.reset_navigation();
         ctx_.game.main_state = 1;
         ctx_.game.state_flag = 1;

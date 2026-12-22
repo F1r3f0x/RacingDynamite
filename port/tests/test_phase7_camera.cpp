@@ -715,6 +715,7 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
     ticks(120);
     check(w.track.index == 1 && w.results.scores[0] == 10 && ctx.game.championship_credits == 2);
     finish(6);
+    w.ground.result.material = 7;
     press(28);
     press(28);
     if (joystick) {
@@ -734,6 +735,7 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
     }
     ticks(120);
     check(ctx.game.menu_state && !ctx.game.in_race);
+    check(w.ground.result.material == 7);
     check(ctx.menu.active_page == 23 && ctx.menu.depth == 1 && ctx.menu.selected_item == 0);
     check(!ctx.intro.elapsed && !ctx.menu.returning_from_race);
     verify_records();
