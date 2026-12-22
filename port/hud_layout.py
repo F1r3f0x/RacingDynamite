@@ -1,10 +1,20 @@
-"""Bind the original HUD tables and clock/rank draw order to portable frame data."""
+"""Bind projection scales, HUD tables and clock/rank draw order to portable frame data."""
 from pathlib import Path
 import re
 import sys
 
 
 def generate(race, scene, hud):
+    # Race_InitGraphicsScene uses the full surface, even for split views.
+    factors = next(line for line in race.splitlines() if line.startswith('const volatile double g_raceSceneFactors'))
+    begin = race.index('    projection = (int32_t)(width * g_raceSceneFactors[1]')
+    projection = race[begin:race.index('\n\n', begin)]
+    projection = '\n'.join(line for line in projection.splitlines()
+                           if line.startswith(('    projection =', '    g_raceProjection')))
+    scales = '\n'.join(line for line in race.splitlines()
+                       if line.startswith(('    g_raceProjectionScaleX =', '    g_raceProjectionScaleY =')))
+    if len(projection.splitlines()) != 4 or len(scales.splitlines()) != 2:
+        raise ValueError('Incomplete race projection')
     tables = []
     layouts = []
     for i, name in enumerate(('Compact', 'Standard', 'Wide')):
@@ -37,6 +47,14 @@ def generate(race, scene, hud):
 #include <math.h>
 #include <stdio.h>
 '''+'\n'.join(tables)+'''
+static '''+factors+'''
+RdRaceProjection rd_race_projection(int width, int height) {
+    int32_t projection, g_raceProjectionWidth, g_raceProjectionHeight;
+    int32_t g_raceProjectionScaleX, g_raceProjectionScaleY;
+'''+projection+'\n'+scales+'''
+    return (RdRaceProjection){g_raceProjectionWidth, g_raceProjectionHeight,
+                              g_raceProjectionScaleX, g_raceProjectionScaleY};
+}
 const RdHudLayout rd_hud_layouts[3] = {
 '''+'\n'.join(layouts)+'''
 };

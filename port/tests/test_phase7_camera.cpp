@@ -1256,7 +1256,7 @@ int main(int argc, char** argv) {
         }
         return 0;
     }
-    if (argc == 3 && std::string_view(argv[1]) == "--smoke-live") {
+    if ((argc == 3 || argc == 4) && std::string_view(argv[1]) == "--smoke-live") {
         headless::FixedStepClock clock(16);
         headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
         EngineContext ctx;
@@ -1273,6 +1273,12 @@ int main(int argc, char** argv) {
             clock.advance();
         }
         check(w.timing.active && w.timing.countdown < 0);
+        if (argc == 4) {
+            w.settings.resolution_mode = std::stoi(argv[3]);
+            w.raster.display_dirty = true;
+            check(game.tick());
+            clock.advance();
+        }
         if (std::stoi(argv[2])) {
             const auto& r = w.racers[0];
             RaceParticle puff;
@@ -1286,7 +1292,8 @@ int main(int argc, char** argv) {
             check(game.tick());
             clock.advance();
         }
-        std::cout << "P6\n320 200\n255\n";
+        const auto& frame = ctx.primary_surface;
+        std::cout << "P6\n" << frame.width << ' ' << frame.height << "\n255\n";
         for (auto index : ctx.primary_surface.pixels) {
             auto color = ctx.primary_surface.palette[index];
             std::cout.put(char(color.r)).put(char(color.g)).put(char(color.b));

@@ -10,6 +10,7 @@
 #include <rd/core/gfx/color.hpp>
 #include <rd/core/gfx/pursue_hud.h>
 #include <rd/core/gfx/hud_motion.h>
+#include <rd/core/gfx/hud_layout.h>
 #include <rd/core/gfx/finish_hud.h>
 #include <rd/core/gfx/menu_preview.h>
 #include <rd/core/gfx/font_system.hpp>
@@ -462,6 +463,9 @@ struct RaceScene {
     void tick_textures(TrackData& track);
     std::array<RaceParticle, 200> particle_pool{};
     RaceWeather weather;
+    RdRaceProjection projection = rd_race_projection(320, 200);
+    std::vector<u8> flare_mesh;
+    void set_projection(int width, int height);
     std::vector<gfx::LisaObjectDescriptor> skids, scenery_particles;
     std::size_t skid_cursor = 0;
     std::vector<u8> skid_geometry, particle_geometry;

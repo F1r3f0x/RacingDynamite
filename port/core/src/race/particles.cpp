@@ -327,12 +327,19 @@ bool RaceWorldState::advance_particles(gfx::LisaSystem& lisa, hal::Palette256* p
         } else if (p.kind == RaceParticle::Kind::orbit) {
             const auto& r = racers.at(p.racer);
             auto mesh = std::span(scene.particle_geometry).subspan(i * 800, 56);
-            BinaryWriter out(mesh);
-            const auto size = 65535 * 150;
-            for (int word : {1, 1, std::max(50, 250 - 8 * p.age), 0, 0, 7, 0, 0x2100, 0x5400, 0x4200,
-                             0x7500, 0, size, size})
-                out.write_i32_le(word);
-            if (!p.age && !lisa.set_dynamic_object_mesh(object, {mesh, 2, 200, 0, 20})) return false;
+            // Windows binds the sprite dimensions at birth. Only its
+            // distance from the racer changes on subsequent ticks.
+            const int distance = std::max(50, 250 - 8 * p.age);
+            if (!p.age) {
+                BinaryWriter out(mesh);
+                const auto& scale = scene.projection;
+                for (int word : {1, 1, distance, 0, 0, 7, 0, 0x2100, 0x5400, 0x4200,
+                                 0x7500, 0, scale.width * 150, scale.height * 150})
+                    out.write_i32_le(word);
+                if (!lisa.set_dynamic_object_mesh(object, {mesh, 2, 200, 0, 20})) return false;
+            } else {
+                BinaryWriter(mesh.subspan(8)).write_i32_le(distance);
+            }
             p.position = {i32(r.pos_x) * 1024, i32(r.pos_y) * 1024, i32(r.pos_z) * 1024};
             for (int j = 0; j < 3; ++j) {
                 p.rotation[j] %= 360 * 1024;
@@ -362,10 +369,10 @@ bool RaceWorldState::advance_particles(gfx::LisaSystem& lisa, hal::Palette256* p
                                  ? p.frame / 1024
                                  : (p.first_frame == 9 ? 8 : 0) + std::min(7, p.frame / 1024);
             const int u = (tile % 4) << 14, v = (tile / 4) << 14;
-            const int size = (p.size / 32) * (65535 / 32);
+            auto extent = [&](int scale) { return i32(u32(p.size / 32) * u32(scale / 32)); };
             BinaryWriter out(mesh);
             for (int word : {1, 1, p.vertex[0], p.vertex[1], p.vertex[2], 7, 0, u, v, u + 16384, v + 16384,
-                             0, size, size})
+                             0, extent(scene.projection.width), extent(scene.projection.height)})
                 out.write_i32_le(word);
             if (!p.age && !lisa.set_dynamic_object_mesh(object, {mesh, u32(p.texture), 200, 0, 20}))
                 return false;

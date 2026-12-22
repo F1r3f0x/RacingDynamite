@@ -115,6 +115,7 @@ bool Engine::prepare_raster(bool refresh) {
     }
     tables.width = widths[mode];
     tables.height = heights[mode];
+    w.scene.set_projection(tables.width, tables.height);
     if (w.replay.ghost.records.empty()) {
         // Race_InitScene publishes a layout for each mode, size and split flag.
         const int size = w.results.page ? 0 : w.settings.screen_size;

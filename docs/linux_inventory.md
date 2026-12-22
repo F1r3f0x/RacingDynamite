@@ -419,6 +419,22 @@ opaque colors directly and verifies that the five overlays admit a common
 background value at each translucent pixel. It also checks the restored
 screen after cancelling. Live 3D rendering remains a separate comparison.
 
+### Effect sizes across display modes
+
+The [layout adapter](../port/hud_layout.py) extracts the two projection
+factors and flare dimensions from Race_InitGraphicsScene. They depend on
+the full display dimensions even in split mode. The Japan lens flares
+share a mesh whose last two words change in place. Smoke reads the
+current scales each tick. An orbiting sprite keeps its initial dimensions
+until it expires. Snow reads the scales when it rebuilds the faces.
+
+[Smoke replay](../port/tests/replay_smoke.py) compares 600 Windows smoke
+updates across three resolutions. It also checks the dimensions of snow,
+orbiting sprites and all 17 Japan lens flares while cycling display modes.
+The replay measures the visible footprint of a smoke puff on the Canada
+grid separately. The latter check compares Linux frames with and without
+the effect. It does not establish Windows pixel parity for these effects.
+
 ### Lightning in Canada
 
 [The weather build step](../port/weather_c.py) compiles the original C palette

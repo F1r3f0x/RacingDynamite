@@ -5,6 +5,11 @@ extern "C" {
 #endif
 
 typedef struct {
+    int32_t width, height, flare_width, flare_height;
+} RdRaceProjection;
+RdRaceProjection rd_race_projection(int width, int height);
+
+typedef struct {
     int32_t pitch, sign_pitch;
     const int32_t *rectangles, *coordinates, *text;
 } RdHudLayout;

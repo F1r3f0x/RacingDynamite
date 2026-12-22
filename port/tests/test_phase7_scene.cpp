@@ -15,8 +15,9 @@ namespace {
 void check(bool ok, std::source_location here = std::source_location::current()) {
     if (!ok) throw std::runtime_error("scene check failed at line " + std::to_string(here.line()));
 }
-enum class Output { none, frames, poses, strikes, lightning, obstacles, checkpoints, sources, textures, skids, skid_audio, scene, rays, wheels, attachment, crush, hazards, footprints, smoke, landing, dirt, exhaust, contact, recovery, fragments, pursuit, tumble, water };
-void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::none) {
+enum class Output { none, frames, projection, poses, strikes, lightning, obstacles, checkpoints, sources, textures, skids, skid_audio, scene, rays, wheels, attachment, crush, hazards, footprints, smoke, landing, dirt, exhaust, contact, recovery, fragments, pursuit, tumble, water };
+void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::none,
+         int screen_width = 320, int screen_height = 200) {
     const bool dump = output == Output::scene;
     constexpr std::string_view names[] = {"CANADA",  "USA",     "CARIB", "BRAZIL",
                                           "AUSTRIA", "ICELAND", "JAPAN"};
@@ -61,6 +62,46 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
     hal::Palette256 palette{};
     check(w.setup_scene(fs, lisa, palette));
     check(fs.read_file(base + ".SRF", bytes) && formats::load_srf_file(bytes, t.surface));
+    if (output == Output::projection) {
+        auto& scene = w.scene;
+        int width, height;
+        auto emit = [](std::span<const u8> mesh, int word) {
+            BinaryReader reader(mesh);
+            int x = 0, y = 0;
+            check(reader.seek(4 * word) && reader.read_i32_le(x) && reader.read_i32_le(y));
+            std::cout << x << ' ' << y << ' ';
+        };
+        int step = 0;
+        while (std::cin >> width >> height) {
+            scene.set_projection(width, height);
+            const auto& scale = scene.projection;
+            std::cout << scale.width << ' ' << scale.height << ' ';
+            if (index == 6) {
+                check(scene.flares.size() == 17);
+                for (const auto& d : scene.flares)
+                    emit(lisa.spatial_objects.at(d.object.value).binding.mesh, 12);
+            } else {
+                auto& snow = scene.weather;
+                snow.active[0] = 1;
+                snow.advance(std::span(w.racers).first(1), 10. * (++step), -1, w.ai_random, palette,
+                             scale.width, scale.height, &w);
+                emit(snow.meshes[0], 2 + step*6 + 7);
+            }
+            auto& orbit = scene.particle_pool[0];
+            orbit = {};
+            orbit.kind = RaceParticle::Kind::orbit;
+            orbit.racer = 0;
+            orbit.lifetime = 2;
+            check(w.advance_particles(lisa));
+            emit(scene.particle_geometry, 12);
+            scene.set_projection(320, 200);
+            check(w.advance_particles(lisa));
+            emit(scene.particle_geometry, 12);
+            std::cout << '\n';
+        }
+        check(std::cin.eof());
+        return;
+    }
     if (frames || output == Output::poses) {
         std::vector<u8> pixels(64000), table, shade, transparent(65536);
         if (frames) {
@@ -914,6 +955,7 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
         return;
     }
     if (output == Output::smoke) {
+        s.set_projection(screen_width, screen_height);
         auto& r = w.racers[0];
         r.pos_x = 25000;
         r.pos_y = 125;
@@ -1301,7 +1343,8 @@ int main(int argc, char** argv) {
         int index = std::stoi(argv[1]);
         check(index >= 0 && index < 7);
         const std::string_view mode(argv[2]);
-        if (mode == "--sources" || mode == "--sources-low") run(fs, index, mode == "--sources", Output::sources);
+        if (mode == "--projection") run(fs, index, 1, Output::projection);
+        else if (mode == "--sources" || mode == "--sources-low") run(fs, index, mode == "--sources", Output::sources);
         else if (mode == "--strikes") run(fs, index, 1, Output::strikes);
         else if (mode == "--lightning") run(fs, index, 1, Output::lightning);
         else if (mode == "--obstacles") run(fs, index, 1, Output::obstacles);
@@ -1318,7 +1361,13 @@ int main(int argc, char** argv) {
         else if (mode == "--exhaust") run(fs, index, 1, Output::exhaust);
         else if (mode == "--dirt") run(fs, index, 1, Output::dirt);
         else if (mode == "--landing") run(fs, index, 1, Output::landing);
-        else if (mode == "--smoke") run(fs, index, 1, Output::smoke);
+        else if (mode == "--smoke" || mode == "--smoke-scale") {
+            if (mode == "--smoke-scale") {
+                int width = 0, height = 0;
+                check(bool(std::cin >> width >> height));
+                run(fs, index, 1, Output::smoke, width, height);
+            } else run(fs, index, 1, Output::smoke);
+        }
         else if (mode == "--footprints") run(fs, index, 1, Output::footprints);
         else if (mode == "--hazards") run(fs, index, 1, Output::hazards);
         else if (mode == "--vehicle-frames") run(fs, index, 0, Output::frames);

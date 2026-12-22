@@ -111,10 +111,9 @@ struct Builder {
                 auto& flare = scene.flares.emplace_back();
                 flare.position = scene.placements[src.placement].position;
                 flare.position[1] = i32(u32(flare.position[1]) + 80);
-                if (!create(flare,
-                            {own(words({1, 1, 0, 0, 0, 7, 0, 0, 0, 16384, 16384, 0, 6553500, 6553500})), 3,
-                             200, 0, 0xffff}))
-                    return false;
+                if (scene.flare_mesh.empty())
+                    scene.flare_mesh = words({1, 1, 0, 0, 0, 7, 0, 0, 0, 16384, 16384, 0, 6553500, 6553500});
+                if (!create(flare, {scene.flare_mesh, 3, 200, 0, 0xffff})) return false;
             }
         return true;
     }
@@ -206,6 +205,17 @@ struct Builder {
     }
 };
 } // namespace
+
+void RaceScene::set_projection(int width, int height) {
+    projection = rd_race_projection(width, height);
+    // The Windows flare mesh ends in two live Race_InitGraphicsScene globals.
+    // Update the borrowed storage in place when the resolution changes.
+    if (!flare_mesh.empty()) {
+        BinaryWriter out(std::span<u8>(flare_mesh).subspan(48));
+        out.write_i32_le(projection.flare_width);
+        out.write_i32_le(projection.flare_height);
+    }
+}
 
 // Race_InitTrackModelGroups and Menu_AddItemGroup. Lisa borrows the MSH
 // bytes, so keep byte offsets into that same stream across scene moves.
