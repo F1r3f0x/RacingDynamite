@@ -1,3 +1,4 @@
+#include "spline_c.h"
 #include <algorithm>
 #include <cmath>
 #include <rd/core/context.hpp>
@@ -5,32 +6,6 @@
 
 namespace rd {
 namespace {
-constexpr int order[] = {1, 2, 3, 6, 4, 0, 5};
-constexpr int offsets[] = {1, 2, 3, 4, 6, 8};
-struct Decision {
-    int section, probability, mode;
-};
-struct Limit {
-    int section, speed;
-};
-constexpr Decision decisions[7][4] = {
-    {{50, 50, 0}, {90, 50, 0}, {2, 50, 0}, {2, 50, 0}},
-    {{10, 60, 0}, {130, 40, 0}, {2, 50, 0}, {2, 50, 0}},
-    {{5, 50, 0}, {90, 50, 0}, {2, 50, 0}, {2, 50, 0}},
-    {{50, 40, 0}, {2, 50, 0}, {2, 50, 0}, {2, 50, 0}},
-    {{5, 100, 0}, {33, 50, 0}, {110, 50, 0}, {2, 50, 0}},
-    {{10, 60, 0}, {190, 0, 1}, {2, 50, 0}, {2, 50, 0}},
-    {{15, 35, 0}, {55, 45, 0}, {2, 50, 0}, {2, 50, 0}},
-};
-constexpr Limit limits[7][8] = {
-    {{-84, 500}, {-118, 500}, {-999, 0}, {-999, 0}, {-999, 0}, {-999, 0}, {-999, 0}, {-999, 0}},
-    {{104, 500}, {140, 110}, {142, 90}, {144, 90}, {146, 90}, {148, 110}, {-999, 0}, {-999, 0}},
-    {{78, 500}, {-999, 0}, {-999, 0}, {-999, 0}, {-999, 0}, {-999, 0}, {-999, 0}, {-999, 0}},
-    {{-180, 500}, {174, 500}, {90, 110}, {92, 80}, {94, 80}, {-999, 0}, {-999, 0}, {-999, 0}},
-    {{48, 120}, {50, 90}, {-52, 90}, {-54, 130}, {-78, 500}, {-186, 500}, {100, 110}, {106, 110}},
-    {{100, 500}, {-999, 0}, {-999, 0}, {-999, 0}, {-999, 0}, {-999, 0}, {-999, 0}, {-999, 0}},
-    {{154, 100}, {192, 500}, {114, 100}, {116, 110}, {-999, 0}, {-999, 0}, {-999, 0}, {-999, 0}},
-};
 double wrap(double a) {
     while (a < -3.141596)
         a += 6.283192;
@@ -107,21 +82,13 @@ bool RaceWorldState::decide_ai(std::size_t i) {
         else
             rail = a.selected_fork_rail;
     }
-    for (int j = 0; j < 4; ++j) {
-        auto d = decisions[order[id]][j];
-        if (d.section != sec) continue;
-        // Only probability uses the remapped track number.
-        a.decision_point_mode = decisions[id][j].mode;
-        a.fork_random_roll = crt_random(ai_random) / 32768.;
-        a.selected_fork_rail =
-            d.probability == 100 || d.probability * (t[4] * .7 + .3) * a.fork_random_roll * .01 > .125;
-        break;
-    }
+    rd_ai_choose_fork(id, sec, t[4], &a.fork_random_roll, &a.selected_fork_rail, &a.decision_point_mode,
+                      &ai_random, [](u32* seed) { return crt_random(*seed); });
     const auto* cur = row[rail].kind == Kind::road ? &row[rail] : track.find_spline(sec, rail, 1);
     if (!cur) return false;
     const SplineNode* look[6];
     for (int k = 0; k < 6; ++k) {
-        int target = (sec + offsets[k]) % n;
+        int target = (sec + g_aiLookaheadOffsets[k]) % n;
         if (target >= n - 3) target = n - 1;
         look[k] = track.find_spline(target, row[1].kind == Kind::missing ? a.selected_fork_rail : rail, 1);
         if (!look[k]) return false;
@@ -134,7 +101,7 @@ bool RaceWorldState::decide_ai(std::size_t i) {
     double progress = left && right ? (left < right ? -right / left : left / right) : 1.;
     a.segment_lateral_progress = progress;
     auto [best, side, aim] = sightline(look, r);
-    int offset = offsets[best];
+    int offset = g_aiLookaheadOffsets[best];
     a.sight_lookahead = offset;
     constexpr double grip[] = {4.5, 4, 4.5, 4.5, 3.5, 3.5, 3.5, 4.5, 4.5, .01};
     double penalty = std::max(0., (8 - grip[cur->tag % 10]) * .125);
@@ -156,13 +123,9 @@ bool RaceWorldState::decide_ai(std::size_t i) {
         ((t[0] + 1) * .5 + .3) * slope / (t[2] / (best * 3 + 6) * 6 + 1) / ((curvature - 1) * .4 + 1);
     double accel = std::max(0., target - r.speed_metric) / target * t[3] * 1.5;
     double throttle = std::min(100., (request * (1 + accel) + accel * .25) * 100);
-    int limit = -1, brake = 0;
-    for (auto l : limits[order[id]])
-        if (l.section == (section & ~1)) limit = l.speed;
-    if (limit == 500)
-        throttle = 100;
-    else if (limit != -1 && limit / 3.6 < p.speed)
-        brake = std::clamp(int((r.speed_metric - limit) * .5), 0, 50);
+    int brake;
+    const int limit = rd_ai_speed_limit(id, section, p.speed, r.speed_metric, &brake);
+    if (limit == 500) throttle = 100;
 
     const int model = players[i].car_model_id;
     constexpr double scale[] = {1, .9, .8, .75};

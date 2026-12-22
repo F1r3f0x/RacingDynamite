@@ -1,3 +1,4 @@
+#include "../core/src/race/spline_c.h"
 #include <fstream>
 #include <iostream>
 #include <rd/core/context.hpp>
@@ -18,7 +19,7 @@ std::vector<u8> read_bytes(const char* path) {
     check(bool(file));
     return {std::istreambuf_iterator<char>(file), {}};
 }
-void dump(const char* plc, const char* msh, const char* tri, int index) {
+void dump(const char* plc, const char* msh, const char* tri, int index, bool details) {
     TrackData track;
     check(formats::load_plc_file(read_bytes(plc), track.placements));
     track.attributes = formats::unpack_plc_segments(track.placements);
@@ -27,6 +28,24 @@ void dump(const char* plc, const char* msh, const char* tri, int index) {
     if (tri) {
         track.index = index;
         check(formats::load_tri_file(read_bytes(tri), track.road) && track.build_splines());
+        if (details) {
+            for (const auto& row : track.splines)
+                for (int rail = 0; rail < 2; ++rail) {
+                    const auto& node = row[rail];
+                    if (node.kind != SplineNode::Kind::road ||
+                        (rail && (row[0].split == 1 || row[0].split == 2))) continue;
+                    for (auto coordinate : node.centroid) output(coordinate);
+                }
+            for (int section = -1; section <= int(track.splines.size()); ++section)
+                for (int rail : {0, 1})
+                    for (int step : {-1, 1}) {
+                        std::array<i16, 3> location{};
+                        const auto* found = track.find_spline(section, rail, step, &location);
+                        check(found && found == &track.splines[location[0]][location[1]]);
+                        for (auto v : location) output(v);
+                    }
+            return;
+        }
         for (const auto& row : track.splines)
             for (const auto& n : row) {
                 output(u8(n.kind));
@@ -83,6 +102,14 @@ TrackData fixture(std::initializer_list<i32> types) {
     return track;
 }
 void tests() {
+    TrackData invalid_path;
+    check(!invalid_path.find_spline(0, 0, 1));
+    invalid_path.splines.resize(12);
+    for (auto& row : invalid_path.splines) row[0].kind = SplineNode::Kind::marker;
+    check(!invalid_path.find_spline(5, 1, -1));
+    check(!invalid_path.find_spline(-1, 0, 1));
+    check(!invalid_path.find_spline(5, 0, 0));
+    check(!invalid_path.find_spline(5, 2, 1));
     auto track = fixture({0, 1, 3, 4, 5, 6, 2, 8, 50, 300});
     check(track.build_road_sequence());
     check(track.road_candidates == 7 && track.sequence.size() == 6);
@@ -102,8 +129,27 @@ void tests() {
 }
 } // namespace
 int main(int argc, char** argv) {
-    if (argc == 3 || argc == 5)
-        dump(argv[1], argv[2], argc == 5 ? argv[3] : nullptr, argc == 5 ? std::stoi(argv[4]) : -1);
+    if (argc == 2 && std::string_view(argv[1]) == "--centers") {
+        i32 n, m, origin[3], center[2];
+        while (std::cin >> n >> m >> origin[0] >> origin[1] >> origin[2]) {
+            check(n >= 0 && n <= 256 && m >= 0 && m <= 256);
+            std::vector<formats::MshVertex> vertices(n);
+            std::vector<formats::MshPolygon> faces(m);
+            for (auto& v : vertices) std::cin >> v.x >> v.y >> v.z;
+            for (auto& f : faces) std::cin >> f.header >> f.vi0 >> f.vi1 >> f.vi2;
+            check(bool(std::cin));
+            rd_track_centroid(vertices.data(), n, faces.data(), m, origin, center);
+            for (auto v : center) output(v);
+        }
+    } else if (argc == 2 && std::string_view(argv[1]) == "--tuning") {
+        for (int tier = 0; tier < 4; ++tier)
+            for (int model = 0; model < 11; ++model) {
+                double values[8];
+                rd_spline_tuning(model, tier, values);
+                for (auto value : values) output(value);
+            }
+    } else if (argc == 3 || argc == 5 || argc == 6)
+        dump(argv[1], argv[2], argc >= 5 ? argv[3] : nullptr, argc >= 5 ? std::stoi(argv[4]) : -1, argc == 6);
     else
         tests();
 }

@@ -655,11 +655,16 @@ The [spline builder](../port/core/src/race/road.cpp) reads TRI edge indices
 from the recentered meshes. It preserves split order, skips markers and
 merge sections, and applies the Canada section exception. The [Windows
 replay](../port/tests/replay_splines.py) runs 0x414E40 with the original
-rail lookup, stubbing file access, allocation, seeding and centroid updates.
-Both rails of 1,365 sections match with a 53-bit x87 significand. With
+rail lookup and centroid routine. The replay intercepts file access,
+allocation, formatting, seeding and release. [The C adapter](../port/spline_c.py)
+uses the original centroid filter, section search, heading calculations,
+inset offsets and model tuning table. Linux supplies bounds checks, native
+row access and aligned output arrays. At the 53-bit startup precision, both
+rails of 1,365 sections, 1,532 centers and 5,516 searches match Windows. With
 extended precision, 20 inset coordinates differ by one unit. All other
-node fields match at both precisions. The comparison covers geometry,
-excluding AI driver tuning and steering.
+node fields match at both precisions. A separate check compares eight
+tuning values on the second racer for all eleven models and four difficulty
+levels, before the opponent style override.
 
 The [scene replay](../port/tests/replay_scene.py) includes 700 detached
 skid slots, 200 detached particle slots and nine weather objects per view
@@ -1307,9 +1312,12 @@ python ../run-build-scratch.py -- sh -ec '
 '
 ```
 
-The [AI replay](../port/tests/replay_ai.py) compares 105 decisions with
-Windows at `0x4134e0` using synthetic gates, the loader's track order
-and controlled random draws. It checks eight state fields and four
+The [AI replay](../port/tests/replay_ai.py) compares 191 decisions at the
+Windows startup precision and repeats the original 105 at extended
+precision. It runs `0x4134e0` using synthetic gates, the loader's track order
+and controlled random draws. The C adapter shares the fork selection,
+lookahead offsets and speed limits with race_ai_control.c. Checks at and
+just above each tested braking threshold use startup precision. It checks eight state fields and four
 control outputs. At high speed, the original x87 calculation scales
 the pedal request by slope and curvature while keeping the target speed
 fixed. The portable code follows the executable here.

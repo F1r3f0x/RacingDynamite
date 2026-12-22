@@ -998,6 +998,27 @@ Across all 14 runs, 735,570 changed words matched. The replay uses the
 Windows scene catalog filtered to track meshes. Compare the resulting pixels
 in a moving race and check timing across restarts.
 
+The [spline adapter](../port/spline_c.py) shares the track center calculation
+and rail search from menu.c with the Linux [road builder](../port/core/src/race/road.cpp).
+The [spline replay](../port/tests/replay_splines.py) runs the original Windows
+loader, including its centroid calls. All 1,532 centers match on the seven
+tracks. Another 99 cases cover the material filters, vertex incidence, empty
+geometry, signed wrapping and both 50-entry limits. The Linux node stores
+the center. The original pointer cursors are local to the calculation.
+
+All 5,516 searches match the original section, rail and signed node ID,
+including both directions, both rails and wraparound. Linux bounds searches
+on malformed all-marker loops. The full loader remains partial. The replay
+checks the resulting geometry at startup precision and eight base tuning
+values per model and difficulty. It does not compare the complete racer
+stats buffer, allocation failures or random state after a race restart.
+
+The [AI replay](../port/tests/replay_ai.py) checks the shared C fork decisions
+and speed limits through controller outputs. The 191 cases at startup precision
+include braking thresholds. The 105 cases repeated at extended precision omit
+those thresholds because x87 can retain a different speed product. Complete
+live opponent trajectories still need a Windows comparison.
+
 The ground query consumes saved grids.
 Rebuilding grids and exporting spline data are separate missing utilities.
 

@@ -1,3 +1,4 @@
+#include "spline_c.h"
 #include <cmath>
 #include <rd/core/context.hpp>
 
@@ -152,22 +153,24 @@ bool TrackData::build_road_sequence() {
 } // namespace rd
 
 namespace rd {
-const SplineNode* TrackData::find_spline(i32 section, int rail, int direction) const {
+const SplineNode* TrackData::find_spline(i32 section, int rail, int direction,
+                                         std::array<i16, 3>* location) const {
+    if (splines.empty() || splines.size() > limit || rail < 0 || rail > 1 ||
+        (direction != 1 && direction != -1)) return nullptr;
+    auto read = [](const void* rows, int i, int r) {
+        const auto* data = static_cast<const std::array<SplineNode, 2>*>(rows);
+        return int(data[i][r].kind);
+    };
     const auto count = i32(splines.size());
-    if (rail < 0 || rail > 1 || (direction != 1 && direction != -1)) return nullptr;
-    // A missing rail switches sides. A marker advances without switching.
-    for (int attempts = 0; attempts < count * 2; ++attempts, section += direction) {
-        section = ((section % count) + count) % count;
-        const auto& row = splines[section];
-        if (row[rail].kind == SplineNode::Kind::missing) rail ^= 1;
-        if (row[rail].kind != SplineNode::Kind::road) continue;
-        if (section && row[1].kind == SplineNode::Kind::missing &&
-            splines[section - 1][1].kind != SplineNode::Kind::missing)
-            continue;
-        if (index == 0 && section >= 171 && section <= 173) continue;
-        return &row[rail];
+    i16 result[2];
+    if (!rd_find_spline(splines.data(), read, count, index, i16(section % count), i16(rail),
+                        i16(direction), result)) return nullptr;
+    if (location) {
+        if (sequence.size() != splines.size()) return nullptr;
+        const auto& row = sequence[result[0]];
+        *location = {result[0], result[1], i16((result[1] ? row.alternate : row.forward).placement)};
     }
-    return nullptr;
+    return &splines[result[0]][result[1]];
 }
 
 bool TrackData::build_splines() {
@@ -197,6 +200,11 @@ bool TrackData::build_splines() {
                 return std::array<i32, 3>{add(add(v.x, placement.pos_x), 25600), add(v.y, placement.pos_y),
                                           add(add(v.z, placement.pos_z), 25600)};
             };
+            static_assert(sizeof(formats::MshVertex) == 12 && sizeof(formats::MshPolygon) == 44 &&
+                          offsetof(formats::MshPolygon, vi0) == 4 && offsetof(formats::MshPolygon, vi2) == 12);
+            const i32 origin[] = {placement.pos_x, placement.pos_y, placement.pos_z};
+            rd_track_centroid(mesh.vertices.data(), i32(mesh.vertices.size()), mesh.polygons.data(),
+                              i32(mesh.polygons.size()), origin, node.centroid.data());
             node.kind = SplineNode::Kind::road;
             node.tag = tri.tag;
             node.split = tri.split;
@@ -221,29 +229,8 @@ bool TrackData::build_splines() {
             if (n.kind != SplineNode::Kind::road) continue;
             const auto* next = find_spline(i32(i) + 1, rail, 1);
             if (!next) return false;
-            auto angle = [](i32 y, i32 x) { return f32(std::atan2(double(y), double(x))); };
-            auto& h = n.heading;
-            for (int axis : {2, 1}) {
-                const int j = axis == 2 ? 0 : 3;
-                auto middle = [&](int k) {
-                    return add(difference(next->start[k], n.start[k]),
-                               add(difference(n.start[k], n.end[k]) / 2,
-                                   difference(next->end[k], next->start[k]) / 2));
-                };
-                h[j] = angle(difference(next->start[axis], n.start[axis]),
-                             difference(next->start[0], n.start[0]));
-                h[j + 1] = angle(middle(axis), middle(0));
-                h[j + 2] =
-                    angle(difference(next->end[axis], n.end[axis]), difference(next->end[0], n.end[0]));
-            }
-            h[6] = angle(difference(n.end[2], n.start[2]), difference(n.end[0], n.start[0]));
-            h[7] = angle(difference(n.start[2], n.end[2]), difference(n.start[0], n.end[0]));
-            for (int j = 0; j < 2; ++j) {
-                const auto& point = j ? n.end : n.start;
-                const double a = h[6 + j];
-                n.inset[2 * j] = i32(point[0] + 18 * std::cos(a));
-                n.inset[2 * j + 1] = i32(point[2] + 18 * std::sin(a));
-            }
+            rd_spline_directions(n.start.data(), n.end.data(), next->start.data(), next->end.data(),
+                                 n.heading.data(), n.inset.data());
         }
     return true;
 }

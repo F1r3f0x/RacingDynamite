@@ -28,10 +28,13 @@ else()
 endif()
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
-foreach(unit obstacle_math weather_c pause_c shade_c viewport_c chase_camera race_joystick race_display ghost_capture skid_audio game_time keyboard)
+foreach(unit spline_c obstacle_math weather_c pause_c shade_c viewport_c chase_camera race_joystick race_display ghost_capture skid_audio game_time keyboard)
     set(owner race)
     set(extra_owner "")
-    if(unit STREQUAL "obstacle_math")
+    if(unit STREQUAL "spline_c")
+        set(owner track_spline_load)
+        set(extra_owner ../decomp/src/menu.c ../decomp/src/race_ai_control.c ../decomp/include/race_ai_control.h)
+    elseif(unit STREQUAL "obstacle_math")
         set(extra_owner ../decomp/src/menu.c)
     elseif(unit STREQUAL "game_time")
         set(owner platform)
@@ -241,6 +244,7 @@ add_library(rd_core STATIC
     vehicle_pose.c
     menu_script.c
     keyboard.c
+    spline_c.c
     obstacle_math.c
     weather_c.c
     pause_c.c

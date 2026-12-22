@@ -117,8 +117,8 @@ REVIEWS = {
     'Menu_RegisterSpatialTreeNodes': ('missing', 'race/ground.cpp', ''),
     'Menu_EmitSpatialTreeNodeTriangles': ('missing', 'race/ground.cpp', ''),
     'Menu_FreeTrackSplineData': ('partial', 'race/road.cpp', 'splines road'),
-    'Menu_FindTrackSplineNode': ('partial', 'race/road.cpp', 'splines road'),
-    'Menu_ComputeTrackCentroid': ('missing', 'race/road.cpp', ''),
+    'Menu_FindTrackSplineNode': ('verified', 'race/road.cpp', 'splines road ai'),
+    'Menu_ComputeTrackCentroid': ('verified', 'port/spline_c.py', 'splines'),
     'Menu_DumpAISplineLists': ('missing', 'race/road.cpp', ''),
     'Menu_DrawHUDText': ('missing', 'race/hud.cpp', ''),
     'Menu_DrawDebugInt': ('missing', 'race/hud.cpp', ''),
@@ -680,7 +680,7 @@ REVIEWS = {
     'Race_DrawLoadingProgress': ('verified', 'port/shade_c.py', 'loading shade'),
     'Race_InitTrackSegments': ('partial', 'race/road.cpp', 'road'),
     'Race_BuildRoadSequence': ('partial', 'race/road.cpp', 'road'),
-    'Race_LoadTrackSplines': ('partial', 'race/road.cpp', 'splines'),
+    'Race_LoadTrackSplines': ('partial', 'race/road.cpp', 'splines vehicles ai'),
     'Race_InitSceneryObjects': ('partial', 'race/scene.cpp', 'scene'),
     'Race_InitSkidObjects': ('partial', 'race/scene.cpp', 'scene'),
     'Race_InitSceneAndCars': ('partial', 'race/scene.cpp', 'scene vehicle_frames smoke'),
@@ -821,6 +821,7 @@ REVIEWS = {
 
 def inventory():
     from port.configure_ninja import C_OWNERS
+    from port.spline_c import FUNCTIONS as spline_c
     from port.weather_c import FUNCTIONS as weather_c
     from port.pause_c import FUNCTIONS as pause_c
     from port.obstacle_math import FUNCTIONS as obstacle_math
@@ -859,7 +860,7 @@ def inventory():
                                'Race_UpdateVehiclePhysics', 'Race_ResolveVehicleContacts',
                                'Race_RenderViewportFrame', 'Race_ConfigureScreenResolution', 'Race_UpdateChaseCamera', 'Race_ResetState'},
                               session, ready, packets, roster, remote_motion, matrices, reset, script, widgets, fonts, records, resources, cd_transport, lightmap, keyboard, banks, clocks, transitions,
-                              menu_panels, shade_c, cdp, ghost_capture, obstacle_math, weather_c, pause_c, transmission, turbo, voices, sound_requests)
+                              menu_panels, shade_c, cdp, ghost_capture, obstacle_math, spline_c, weather_c, pause_c, transmission, turbo, voices, sound_requests)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)
     if sorted(C_OWNERS) != sorted(cmake_owners):

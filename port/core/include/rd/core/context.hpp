@@ -354,6 +354,7 @@ struct SplineNode {
     enum class Kind { missing, marker, road } kind = Kind::missing;
     u8 tag = 0;
     i8 split = 0;
+    std::array<i32, 2> centroid{};
     std::array<i32, 3> start{}, end{};
     std::array<i32, 4> inset{};
     std::array<f32, 8> heading{};
@@ -362,7 +363,8 @@ struct SplineNode {
 struct TrackData {
     std::vector<std::array<SplineNode, 2>> splines;
     bool build_splines();
-    const SplineNode* find_spline(i32 section, int rail, int direction) const;
+    const SplineNode* find_spline(i32 section, int rail, int direction,
+                                  std::array<i16, 3>* location = nullptr) const;
     i32 road_candidates = 0;
     std::vector<RoadStep> sequence;
     std::vector<RoadLookup> lookup;

@@ -5,6 +5,7 @@ import math
 import os
 import tempfile
 from pathlib import Path
+from unicorn.x86_const import UC_X86_REG_FPCW
 import struct
 import subprocess
 import sys
@@ -22,6 +23,7 @@ def main():
 
     def load_track_order():
         reset()
+        vm.uc.reg_write(UC_X86_REG_FPCW, precision)
         # The normal race loader initializes this before the controller runs.
         vm.write(oracle.data['_g_trackSplineOrder'], struct.pack('<7h', 1, 2, 3, 6, 4, 0, 5))
 
@@ -30,8 +32,27 @@ def main():
                      cam_spd=50, boost=100, has_r1=1, rng=24000))
                      for track in range(7) for sec in (2, 5, 10, 15, 33, 50, -52, 78, 90, 104, 142, 154)]
     cases += [(f'recovery-{t}', dict(recov=t, cam_spd=0)) for t in (42, 43, 52, 53, 96, 97, 106, 107, 151)]
+    extended = list(cases)
+    # Exercise the Windows decision and speed tables inside the 160-section
+    # fixture, including negative alternate rails and both sides of a limit.
+    for track, order in enumerate((1, 2, 3, 6, 4, 0, 5)):
+        forks = vm.uc.mem_read(0x4937d8 + 24*order, 24)
+        for sec in sorted({s for s, _, _ in struct.iter_unpack('<3h', forks) if 0 < s < 160}):
+            for roll in (0, 32767):
+                cases.append((f'fork-{track}-{sec}-{roll}', dict(track=track, sec=sec, rng=roll, has_r1=1)))
+        limits = vm.uc.mem_read(0x493880 + 32*order, 32)
+        for sec, speed in struct.iter_unpack('<2h', limits):
+            if abs(sec) >= 159:
+                continue
+            for delta in (0, .001):
+                cases.append((f'limit-{track}-{sec}-{delta}', dict(track=track, sec=sec+1,
+                              spd=speed+110, cam_spd=speed*(1/3.6)+delta, has_r1=1)))
     lines, expected = [], []
-    for label, args in cases:
+    # The original startup selects 53 bits. The harness default of 64
+    # retains excess precision when comparing the exact braking threshold.
+    runs = [(0x037f, *case) for case in extended] + [(0x027f, *case) for case in cases]
+    for precision, label, args in runs:
+        label = f'{precision:#x}-{label}'
         ref = oracle.observe(vm, True, **args)
         state = ref['final']
         keys = ('long_stat', 'prog', 'recov', 'rail_flag', 'mode_flag', 'prev_sec', 'rnd', 'steer')
