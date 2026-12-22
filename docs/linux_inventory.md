@@ -1509,8 +1509,8 @@ at 320×200 truncates to 191 before centering. The reduced viewport no
 longer draws the two extra columns. At screen size 3 the same correction
 applies to the 83% height. All four 320×200 screen sizes now match in the
 opening replay. Reduced viewports also match all indexed frames at
-640×480 (size 2) and 800×600 (size 3). At 640×480, two projected vertex
-arrays still differ without changing the displayed pixels.
+640×480 (size 2) and 800×600 (size 3). Before the scenery clock fix, two
+640×480 vertex arrays differed without changing the displayed pixels.
 [320×200 size 2](../build/live-session/opening-viewport-screen2/comparison.json)
 [320×200 size 3](../build/live-session/opening-viewport-screen3/comparison.json)
 [640×480 size 2](../build/live-session/opening-640x480-screen2-strict/comparison.json)
@@ -1525,6 +1525,14 @@ matches 396 accumulator, timestamp and callback-count cases against
 the Windows dispatcher.
 [Scenery clock replay](../build/live-session/opening-640x480-screen2-pos-clock/comparison.json)
 [Scenery clock checks](../build/live-session/opening-viewport-pos-clock-tests.log)
+
+The completed Canada Championship opening comparison spans all twelve
+solo display profiles, four viewport sizes at each of three resolutions.
+All 3,106 sampled updates match in their indexed framebuffer bytes and
+ordered projected vertices. Each profile has its own captured Windows
+clock and applied settings. The replay checks step counts, racer
+positions and chase poses at those same updates.
+[Display matrix and individual reports](../build/live-session/opening-race-display-matrix.json)
 
 ## Surface, sprite and resource paths
 
