@@ -1,16 +1,22 @@
 """Compare transition pixels using the Windows gradient builder and both wave routines."""
+import argparse
+import json
 import os
 from pathlib import Path
 import subprocess
 import tempfile
 import sys
+import zlib
 
 from replay_driving import BINARY, ROOT
 
-sys.path.insert(0, str(ROOT / 'tests'))
-from transition_wave.oracle import (Wave, MENU, RACE, BUFFER, SCREEN, END, LIGHT, GRADIENT, COLORS,
-                                    BLEND, SHADE, INITIAL, MODE, MENU_FB, WIDTH, HEIGHT, STOP, words,
+sys.path[:0] = [str(ROOT / 'tests'), str(ROOT / 'tools')]
+from port_cd import compile_win32_helper
+from transition_wave.oracle import (Wave, MENU, RACE, BUFFER, END, LIGHT, GRADIENT, COLORS,
+                                    BLEND, INITIAL, LOOKUP, MODE, MENU_FB, STOP, words,
                                     arguments, UC_X86_REG_EIP, UC_X86_REG_FPCW, UC_X86_REG_FPTAG)
+
+RESOLUTIONS = [(320, 200), (640, 480), (800, 600)]
 
 
 def gradient(oracle):
@@ -23,28 +29,53 @@ def gradient(oracle):
     return bytes(vm.mem_read(GRADIENT, 324000))
 
 
-def reference(oracle, width, height, progress, texture, shade):
-    menu = oracle.entry == MENU
-    vm = oracle.mapped(arguments(oracle.entry, progress), None)
+def menu_reference(oracle, width, height, progress, texture, shade):
+    vm = oracle.mapped(arguments(MENU, progress), None)
     vm.reg_write(UC_X86_REG_FPCW, 0x27f)
     vm.reg_write(UC_X86_REG_FPTAG, 0xffff)
     vm.mem_map(BUFFER, END - BUFFER)
-    screen = BUFFER if menu else SCREEN
-    vm.mem_write(screen, INITIAL[:width * height])
+    vm.mem_write(BUFFER, INITIAL[:width * height])
     vm.mem_write(GRADIENT, texture)
     vm.mem_write(LIGHT, words(GRADIENT))
     vm.mem_write(COLORS, shade)
-    vm.mem_write(BLEND if menu else SHADE, words(COLORS))
-    if menu:
-        vm.mem_write(0x4be874, words(0))
-        vm.mem_write(MODE, words({320: 0, 640: 1, 800: 2}[width]))
-        vm.mem_write(MENU_FB, words(screen))
-    else:
-        vm.mem_write(WIDTH, words(width))
-        vm.mem_write(HEIGHT, words(height))
-    vm.emu_start(oracle.entry, STOP, count=40000000)
+    vm.mem_write(BLEND, words(COLORS))
+    vm.mem_write(0x4be874, words(0))
+    vm.mem_write(MODE, words(RESOLUTIONS.index((width, height))))
+    vm.mem_write(MENU_FB, words(BUFFER))
+    vm.emu_start(MENU, STOP, count=40000000)
     assert vm.reg_read(UC_X86_REG_EIP) == STOP
-    return vm.mem_read(screen, width * height)
+    return vm.mem_read(BUFFER, width * height)
+
+
+def race_reference(texture):
+    source = (ROOT / 'decomp/src/race.c').read_text()
+    start = source.index('const double g_raceWaveCoefficients[5]')
+    end = source.index('/* @original Race_ShadeBlit', start)
+    harness = Path(__file__).with_name('replay_wave_race.c').read_text()
+    exe = compile_win32_helper('race-wave-hardware', harness.replace('/* RACE_WAVE_BODY */', source[start:end]),
+                              ['KERNEL32.LIB'])
+    output = subprocess.check_output(['wine', exe], input=texture, timeout=60,
+                                     env=dict(os.environ, WINEDEBUG='-all'))
+    anchor, *lines = output.splitlines()
+    # This full-buffer CRC was measured with the authenticated original
+    # bytes, including the native x87 rounding at the wave edge.
+    assert anchor == b'1395524009'
+    records = [tuple(map(int, line.split())) for line in lines]
+    cases = [(w, h, step) for w, h in RESOLUTIONS for step in range(-1, 101)]
+    assert [record[:3] for record in records] == cases
+    return records
+
+
+def race_frames(records):
+    for width, height, progress, expected in records:
+        size = width * height
+        header = f'{width} {height} 0 {progress}\n'.encode()
+        frame = subprocess.check_output([BINARY.with_name('rd_camera_tests'), '--wave'],
+                                        input=header + INITIAL[:size] + LOOKUP)
+        assert len(frame) == size
+        actual = zlib.crc32(frame + INITIAL[size:])
+        assert actual == expected, (width, height, progress, expected, actual)
+    print(f'Matched {len(records)} race wave frame checksums against native Windows x87.')
 
 
 def live():
@@ -81,28 +112,32 @@ def live():
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--report', type=Path, help='Save the matched Windows race wave checksums')
+    args = parser.parse_args()
     texture = gradient(Wave(ROOT, RACE))
     assert subprocess.check_output([BINARY.with_name('rd_camera_tests'), '--gradient']) == texture
     print(f'Matched all {len(texture)} Windows gradient bytes.')
     count = 0
-    for entry, file in [(MENU, 'BALTAZAR/DATA/MENU.TAB'), (RACE, 'LEVELS/CANADA/CANADA.PAN')]:
-        oracle = Wave(ROOT, entry)
-        shade = (ROOT / 'build/port-assets/data' / file).read_bytes()
-        for width, height in [(320, 200), (640, 480), (800, 600)]:
-            steps = [-1, *range(41), 60, 99]
-            if entry == MENU:
-                steps.extend([0.01, 13.375, 39.98])
-            for progress in steps:
-                header = f'{width} {height} {int(entry == MENU)} {progress}\n'.encode()
-                got = subprocess.check_output([BINARY.with_name('rd_camera_tests'), '--wave'],
-                                              input=header + INITIAL[:width * height] + shade)
-                want = reference(oracle, width, height, progress, texture, shade)
-                if got != want:
-                    differences = [i for i, (a, b) in enumerate(zip(got, want, strict=True)) if a != b]
-                    raise AssertionError((header, len(differences), divmod(differences[0], width)))
-                count += 1
-    print(f'Matched {count} complete Windows menu and race transition frames')
+    oracle = Wave(ROOT, MENU)
+    shade = (ROOT / 'build/port-assets/data/BALTAZAR/DATA/MENU.TAB').read_bytes()
+    for width, height in RESOLUTIONS:
+        for progress in [-1, *range(41), 60, 99, 0.01, 13.375, 39.98]:
+            header = f'{width} {height} 1 {progress}\n'.encode()
+            got = subprocess.check_output([BINARY.with_name('rd_camera_tests'), '--wave'],
+                                          input=header + INITIAL[:width * height] + shade)
+            want = menu_reference(oracle, width, height, progress, texture, shade)
+            if got != want:
+                differences = [i for i, (a, b) in enumerate(zip(got, want, strict=True)) if a != b]
+                raise AssertionError((header, len(differences), divmod(differences[0], width)))
+            count += 1
+    print(f'Matched {count} complete Windows menu transition frames.')
+    records = race_reference(texture)
+    race_frames(records)
     live()
+    if args.report:
+        args.report.write_text(json.dumps(dict(menu_frames=count, race_frames=len(records), checksums=records),
+                                          indent=2) + '\n')
 
 
 if __name__ == '__main__':

@@ -1844,14 +1844,15 @@ steps and the track PAN lookup. The 2D race fonts also use PAN, while
 the 3D scene keeps its separate SHD table.
 
 ```sh
-python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_wave.py
+python ../run-build-scratch.py --private-wine -- uv run --frozen python -B port/tests/replay_wave.py
 ```
 
-The [comparison](../port/tests/replay_wave.py) runs the Windows gradient
-initializer and both wave routines against seeded pixels and the original
-lookup tables. It checks all 324,000 gradient bytes and all pixels on 273 frames at 320×200, 640×480 and
-800×600, then samples four live 320×200 menu and Canada grid frames.
-Live race dimensions are covered by the video mode replay.
+The [comparison](../port/tests/replay_wave.py) checks all 324,000 gradient
+bytes and the indexed pixels of 141 menu frames against the Windows
+executable in emulation. For the race wave, it compares 306 full-frame
+checksums against the reviewed C body built with VC4.2 and run with x87
+extended precision. Both comparisons cover 320×200, 640×480 and 800×600.
+The replay also samples four live 320×200 menu and Canada grid frames.
 
 #### Car selection models
 

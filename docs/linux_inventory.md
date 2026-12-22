@@ -254,11 +254,13 @@ cannot be distinguished from the same disc.
 The [transition adapter](../port/wave_c.py)
 compiles the C gradient builder and both C wave routines. The first wave
 initializes a shared immutable table. The [wave replay](../port/tests/replay_wave.py)
-compares all 324,000 bytes and all pixels in 273 menu and race frames at
-320×200, 640×480 and 800×600, including every integer step from 0 through
-40. Verification covers gradient contents and rasterization with valid
-buffers. Pool allocation, Menu_UpdateAudio and the calling timers are
-separate.
+compares all 324,000 gradient bytes and every pixel of 141 menu frames.
+For race waves, it compares full framebuffer checksums for all 306 steps
+from −1 through 100 across 320×200, 640×480 and 800×600. The race reference
+runs the reviewed C body under VC4.2 with the live x87 precision setting.
+Its synthetic 640×480 checkpoint also matches the recorded checksum from
+the original bytes. Pool allocation, Menu_UpdateAudio and the calling
+timers are separate.
 
 On a local race exit Linux resets navigation to the language root and
 restarts the backdrop. As in Windows, a queued Enter confirms the saved
@@ -1441,6 +1443,15 @@ opening transition and later in the countdown. The largest difference
 remains 42 pixels. The pause replay matches the overlay at all three
 game resolutions.
 [Synchronized framebuffer replay](../build/live-session/opening-indexed-retained/comparison.json)
+
+Keeping extended precision through the race wave's gradient row
+conversion brings the same replay to 225 exact frames. The largest
+remaining difference is 18 pixels at countdown 26.208. The differences
+at the symmetric wave edges are gone. The remaining differences are
+localized inside the scene during the reveal and near the lower-right
+part of the viewport later in the countdown.
+[Race wave checksums](../build/live-session/opening-indexed-wave-candidate/wave-checks.json)
+[Framebuffer replay with extended precision](../build/live-session/opening-indexed-wave-candidate/comparison.json)
 
 ## Surface, sprite and resource paths
 

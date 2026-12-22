@@ -35,6 +35,11 @@ void rd_wave_menu(uint8_t *g_menuFrameBuffer, int32_t w, int32_t h,
 """
         body = body.replace('    Menu_UpdateAudio();', '')
     else:
+        # The live race uses x87 extended precision through the integer
+        # conversion of the gradient row. A rounded double can move the edge.
+        body = body.replace('double normalized, arc;', 'long double normalized, arc;')
+        body = body.replace('factors[2] * radius', '(long double)factors[2] * radius')
+        body = body.replace('asin(normalized)', 'asinl(normalized)').replace('cos(arc)', 'cosl(arc)')
         code += """
 void rd_wave_race(uint8_t *g_gameSurfaceBuffer, int32_t g_gameWidth, int32_t g_gameHeight,
                   const uint8_t *g_pShadeTable, const uint8_t *g_gameViewGradientTable,
