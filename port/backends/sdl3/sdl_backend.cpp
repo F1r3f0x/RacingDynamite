@@ -2,6 +2,7 @@
 #include <rd/core/audio/request.h>
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 
 namespace rd::sdl {
@@ -169,19 +170,29 @@ hal::INetworkTransport::Setup Backend::edit_endpoint(std::string& endpoint, bool
 
 bool Backend::set_mode(u32 width, u32 height) {
     if (texture_ && width == width_ && height == height_) return true;
+    if (width > std::numeric_limits<int>::max() || height > std::numeric_limits<int>::max())
+        return SDL_SetError("Video mode exceeds SDL dimensions");
+    // Keep the previous mode usable until its replacement is ready.
+    auto* next = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING,
+                                   static_cast<int>(width), static_cast<int>(height));
+    if (!next) return false;
+    if (!SDL_SetTextureScaleMode(next, SDL_SCALEMODE_NEAREST)) {
+        SDL_DestroyTexture(next);
+        return false;
+    }
     if (texture_) SDL_DestroyTexture(texture_);
+    texture_ = next;
     width_ = width;
     height_ = height;
-    texture_ =
-        SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, width, height);
-    return texture_ && SDL_SetTextureScaleMode(texture_, SDL_SCALEMODE_NEAREST);
+    return true;
 }
 
 void Backend::present(const hal::FrameView& frame) {
     if (!frame.palette || frame.pitch_bytes < frame.width ||
         frame.pixels.size() < size_t(frame.pitch_bytes) * frame.height)
         throw std::runtime_error("Invalid indexed frame");
-    require(set_mode(frame.width, frame.height));
+    if (!texture_ || frame.width != width_ || frame.height != height_)
+        throw std::runtime_error("Indexed frame does not match the active display mode");
     std::array<SDL_Color, 256> colors;
     for (size_t i = 0; i < colors.size(); ++i) {
         auto c = (*frame.palette)[i];

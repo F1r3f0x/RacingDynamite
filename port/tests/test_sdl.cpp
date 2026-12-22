@@ -247,7 +247,20 @@ void test() {
     palette[1] = {235, 73, 64};
     for (auto [w, h] : {std::pair{320u, 200u}, std::pair{640u, 480u}, std::pair{800u, 600u}}) {
         std::vector<rd::u8> pixels((w + 8) * h, 1);
-        backend.present({w, h, w + 8, pixels, &palette});
+        const rd::hal::FrameView frame{w, h, w + 8, pixels, &palette};
+        bool rejected = false;
+        try {
+            backend.present(frame);
+        } catch (const std::runtime_error&) {
+            rejected = true;
+        }
+        check(rejected);
+        check(backend.set_mode(w, h));
+        backend.present(frame);
+        check(!backend.set_mode(0, h));
+        check(!backend.set_mode(w, 0));
+        check(!backend.set_mode(~0u, h));
+        backend.present(frame);
     }
 }
 } // namespace

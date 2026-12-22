@@ -568,16 +568,6 @@ screen after cancelling. Live 3D rendering remains a separate comparison.
 
 ### Effect sizes across display modes
 
-The [platform adapter](../port/game_time.py) compiles Game_SetDisplayResolution
-and the original graphics error string. The [platform replay](../port/tests/replay_game_time.py)
-checks 30 Windows combinations of mode, rebuild return and prior error flag.
-It compares the return value, rebuild count, dimensions, depth, backbuffer
-count, error flag and message. The engine requests a mode at startup, race
-entry, resolution changes and return to the loading or menu screen. The
-[camera tests](../port/tests/test_phase7_camera.cpp) reject unannounced
-frame sizes and exercise failed startup and paused mode changes.
-The original driver and device timing remain outside this comparison.
-
 The [layout adapter](../port/hud_layout.py) extracts the two projection
 factors and flare dimensions from Race_InitGraphicsScene. They depend on
 the full display dimensions even in split mode. The Japan lens flares
@@ -1440,6 +1430,12 @@ silent. Complete mixed races and all wreck or reset transitions still
 need independent comparison.
 
 ### SDL display shortcut
+
+The [SDL backend](../port/backends/sdl3/sdl_backend.cpp) allocates the
+replacement texture and sets nearest sampling before releasing the old one.
+Presentation requires an explicit mode change. The [SDL tests](../port/tests/test_sdl.cpp)
+check all three sizes, padded scanlines, mismatched frames and reuse of
+the active texture after invalid size requests.
 
 Alt+Enter, including keypad Enter, switches desktop fullscreen on key
 release. SDL keeps the race resolution and a centered 4:3 presentation.
