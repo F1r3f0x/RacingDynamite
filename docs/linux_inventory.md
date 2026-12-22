@@ -30,7 +30,7 @@ before initializing input. Entering the menu rebuilds at 320 × 200.
 Subsequent resolution changes update the primary and backbuffer records.
 The [camera tests](../port/tests/test_phase7_camera.cpp) check failed
 opens and rebuilds, retry, shutdown and changes during a paused race.
-A rejected mode leaves the surface records inactive. SDL retains the
+A rejected display request leaves all records inactive. SDL retains the
 last successful texture. The startup trace checks that pitch is zero
 on the unlocked primary record. After each successful rebuild the engine
 uploads the frame palette through Gfx_SetPaletteNative. The [display
@@ -39,11 +39,27 @@ and split-screen palettes and exercises paused resolution changes with rain.
 It also compares four resized Linux frames with the same modes selected
 before startup.
 
-Verification covers the nine dispatch and lifecycle routines. The
-Windows installers, DirectDraw services and physical input devices are
-outside the callback comparison. Linux uses per-engine services and
-owned buffers. The remaining surface and sprite operations still need
-their own comparisons.
+The [mode replay](../port/tests/replay_surface_modes.py) checks the
+14 surface callback assignments against the Windows installer. The
+[adapter](../port/surface_ops.py) binds the original assignments to typed
+methods on each engine. It reuses the C record writes, attachment loops,
+palette initialization and shutdown bank walk. The Windows open and
+rebuild comparisons use the existing instrumented Win32 and DirectDraw
+services. The 96 cases check all 26 records, display request counts,
+return values, palette presence and RGB values at 640 × 480 × 8.
+They cover zero and nonzero fullscreen flags, counts from −1 through 6,
+and successful and rejected SetDisplayMode calls. The hardware-independent
+surface flag is separate from the SDL window's fullscreen setting.
+
+The primary is already active when a count of five or more is rejected
+during creation. The pitch stays zero until the first lock. Fullscreen
+rebuild releases the previous palette before requesting a display mode.
+Open keeps it until the replacement palette is created. The 228 shutdown
+cases compare palette ownership, active fields and retained interfaces
+across all three banks. The native callback leaves the fullscreen chain
+to the driver. Linux then clears its owned buffers at engine shutdown.
+The comparison excludes platform window management, arbitrary COM failures,
+changes to settings inside driver callbacks and physical input devices.
 
 ## Menu scene lifetime
 

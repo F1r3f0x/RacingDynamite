@@ -1,6 +1,7 @@
 """Compile the original surface operations over per-engine indexed RAM banks."""
 from pathlib import Path
 import sys
+import re
 
 ACCESS = tuple('Gfx_Surface' + suffix for suffix in (
     'ConfigureNative', 'ConfigureSurfaceNative', 'ReservedNative', 'LockNative',
@@ -10,6 +11,8 @@ ACCESS = tuple('Gfx_Surface' + suffix for suffix in (
 
 
 FUNCTIONS = ACCESS + (
+    'Gfx_InstallSurfaceDispatch', 'Gfx_SurfaceOpenNative', 'Gfx_SurfaceRebuildNative',
+    'Gfx_SurfaceShutdownNative',
     'Gfx_InitSurfaceRecords', 'Gfx_SurfaceRestoreNative', 'Gfx_SurfaceRestoreDispatch',
     'Gfx_SurfaceBlitNative', 'Gfx_SurfaceBlitDispatch', 'Gfx_SurfacePresentNative',
     'Gfx_PresentSurfaceNative', 'Gfx_SurfaceSetPaletteNative',
@@ -28,6 +31,87 @@ def lifecycle(function):
                 .replace('g_nativeType1Surfaces', 'type1.data()')
                 .replace('g_nativeType2Surfaces', 'type2.data()')
                 .replace('volatile GfxSurfaceRecord', 'GfxSurfaceRecord'))
+
+    def slot(name):
+        return re.sub(r'(?<!^)([A-Z])', r'_\1', name).lower()
+
+    def assignment(match):
+        field, callback = map(slot, match.groups())
+        if callback == 'shutdown':
+            callback = 'release_banks'
+        return f'dispatch.{field} = &SurfaceSystem::{callback};'
+
+    install, count = re.subn(r'g_surface(\w+) = Gfx_Surface(\w+)Native;',
+                             assignment, body('InstallSurfaceDispatch'))
+    assert count == 14
+
+    def mode(rebuild):
+        text = body('SurfaceRebuildNative' if rebuild else 'SurfaceOpenNative')
+        # Keep the record writes after successful primary and attached surface
+        # creation. Storage and the video mode request replace the COM calls.
+        first = text.index('        width = g_nativeSurfaceWidth;', text.index('DDSCAPS_PRIMARYSURFACE'))
+        limit = 'count' if rebuild else 'index'
+        header = text[first:text.index('        if (' + limit + ' >= 5)', first)]
+        start = text.index('                width = g_nativeSurfaceWidth;', first)
+        end = text.index('        }\n', text.index('            } while (index <', start))
+        attached = text[start:end]
+        attached = re.sub(r'^ +(?:record->surface =|cursor \+=).*\n', '', attached, flags=re.M)
+        entries = 'g_nativeRebuildPaletteEntries' if rebuild else 'g_nativePaletteEntries'
+        start = text.index('        ' + entries + '[0].peRed')
+        colors = text[start:text.index('        draw =', start)]
+        colors = (colors.replace(entries, 'palette').replace('peRed', 'r')
+                  .replace('peGreen', 'g').replace('peBlue', 'b'))
+        op = 'rebuild' if rebuild else 'open'
+        counter = 'count' if rebuild else 'backbuffer_limit'
+        code = f"""
+i32 SurfaceSystem::{op}(SurfaceState& frame, hal::IVideoOutput* video) {{
+    int width, height, depth, index, {counter};
+    if (!begin_mode(frame, video, {'true' if rebuild else 'false'})) return 0;
+    // Windowed rebuild only resets records. Windowed open creates
+    // offscreen buffers with the same published dimensions but no flip cap.
+    {'if (!fullscreen) return finish_mode(frame);' if rebuild else ''}
+    {{
+{header}        primary.storage.assign(size_t(width) * height, 0);
+        if ({limit} >= 5) return 0;
+        if (backbuffer_count > 0) {{
+            index = 0;
+            do {{
+                auto* record = &type1[index];
+                record->storage.assign(size_t(surface_width) * surface_height, 0);
+                record->flip_capable = fullscreen != 0;
+{attached}        }}
+    }}
+    if (fullscreen) {{
+{colors}        palette_created = true;
+    }}
+    return finish_mode(frame);
+}}
+"""
+        return (code.replace('g_nativePrimarySurface.', 'primary.').replace('primary->', 'primary.')
+                .replace('g_nativeSurfaceWidth', 'surface_width').replace('g_nativeSurfaceHeight', 'surface_height')
+                .replace('g_nativeSurfaceBitDepth', 'surface_bit_depth').replace('g_nativeBackbufferCount', 'backbuffer_count'))
+
+    shutdown = banks(body('SurfaceShutdownNative'))
+    loop = shutdown[shutdown.index('    for (bank'):shutdown.index('    if (g_nativeFullscreen != 0 && *palette_cell')]
+    loop = loop.replace('g_nativeFullscreen', 'fullscreen')
+    loop = loop[:loop.index('            surface =')] + """            if (!record->storage.empty()) {
+                record->storage.clear();
+                record->read_pixels = record->write_pixels = nullptr;
+""" + loop[loop.index('                record->active ='):]
+    constructors = f"""
+i32 SurfaceSystem::install() noexcept {{
+    {install}
+}}
+{mode(False)}
+{mode(True)}
+i32 SurfaceSystem::release_banks() noexcept {{
+    int bank;
+    GfxSurfaceRecord *record, *end;
+{loop}
+    if (fullscreen) palette_created = false;
+    return 1;
+}}
+"""
 
     init = banks(body('InitSurfaceRecords')).replace('record->surface = 0;', """
         record->storage.clear();
@@ -56,7 +140,7 @@ def lifecycle(function):
     present = present[present.index('if (surface->storage_kind'):present.index('    receiver =')]
     present += """    if (!surface->flip_capable) return 0;
     return publish(frame, video, *surface);"""
-    return f"""
+    return constructors + f"""
 i32 SurfaceSystem::init_records() noexcept {{
     {init}
 }}

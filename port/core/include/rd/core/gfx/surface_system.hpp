@@ -61,6 +61,8 @@ struct SurfaceSystem {
     std::array<GfxSurfaceBuffer, 5> type1{};
     std::array<GfxSurfaceBuffer, 20> type2{};
 
+    SurfaceSystem() { install(); }
+    i32 install() noexcept;
     i32 init_records() noexcept;
     i32 configure(u32 o0, u32 o1, u32 o2, u32 o3) noexcept;
     i32 configure_surface(u32 o0, u32 o1, u32 o2, u32 o3, u32 o4) noexcept;
@@ -69,6 +71,7 @@ struct SurfaceSystem {
     i32 open(SurfaceState& ctx_primary, hal::IVideoOutput* video);
     i32 rebuild(SurfaceState& ctx_primary, hal::IVideoOutput* video);
     i32 shutdown() noexcept;
+    i32 release_banks() noexcept;
     i32 restore() noexcept;
 
     i32 lock(GfxSurfaceBuffer& surf, i32 mode) noexcept;
@@ -82,11 +85,30 @@ struct SurfaceSystem {
     bool flip_menu(SurfaceState& frame, hal::IVideoOutput* video);
     i32 present(SurfaceState& ctx_primary, hal::IVideoOutput* video, GfxSurfaceBuffer& surf);
 
+    // Typed per-engine equivalents of the 14 installed surface callbacks.
+    struct Dispatch {
+        decltype(&SurfaceSystem::configure) configure;
+        decltype(&SurfaceSystem::open) open;
+        decltype(&SurfaceSystem::rebuild) rebuild;
+        decltype(&SurfaceSystem::release_banks) shutdown;
+        decltype(&SurfaceSystem::configure_surface) configure_surface;
+        decltype(&SurfaceSystem::blit) blit;
+        decltype(&SurfaceSystem::copy_pixels) copy_pixels;
+        decltype(&SurfaceSystem::clear) clear;
+        decltype(&SurfaceSystem::present) present;
+        decltype(&SurfaceSystem::reserved) reserved;
+        decltype(&SurfaceSystem::lock) lock;
+        decltype(&SurfaceSystem::unlock) unlock;
+        decltype(&SurfaceSystem::set_palette) set_palette;
+        decltype(&SurfaceSystem::restore) restore;
+    } dispatch{};
+
 private:
     i32 publish(SurfaceState& frame, hal::IVideoOutput* video, GfxSurfaceBuffer& back);
     static i32 blit_ram(GfxSurfaceBuffer& src, i32 sx, i32 sy, i32 w, i32 h,
                         GfxSurfaceBuffer& dst, i32 dx, i32 dy) noexcept;
-    i32 allocate_banks(SurfaceState& ctx_primary, hal::IVideoOutput* video);
+    i32 begin_mode(SurfaceState& frame, hal::IVideoOutput* video, bool rebuilding);
+    i32 finish_mode(SurfaceState& frame);
 };
 
 } // namespace rd::gfx

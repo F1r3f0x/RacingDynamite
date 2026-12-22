@@ -974,6 +974,68 @@ static int dump_draw_list() {
     return 0;
 }
 
+static int dump_surface_modes() {
+    SurfaceSystem banks;
+    banks.dispatch = {};
+    auto word = [](u32 n) { std::cout.write(reinterpret_cast<const char*>(&n), sizeof(n)); };
+    word(banks.install());
+    const auto& d = banks.dispatch;
+    for (bool ok : {d.configure == &SurfaceSystem::configure, d.open == &SurfaceSystem::open,
+                    d.rebuild == &SurfaceSystem::rebuild, d.shutdown == &SurfaceSystem::release_banks,
+                    d.configure_surface == &SurfaceSystem::configure_surface, d.blit == &SurfaceSystem::blit,
+                    d.copy_pixels == &SurfaceSystem::copy_pixels, d.clear == &SurfaceSystem::clear,
+                    d.present == &SurfaceSystem::present, d.reserved == &SurfaceSystem::reserved,
+                    d.lock == &SurfaceSystem::lock, d.unlock == &SurfaceSystem::unlock,
+                    d.set_palette == &SurfaceSystem::set_palette, d.restore == &SurfaceSystem::restore}) word(ok);
+    std::array<GfxSurfaceBuffer*, 26> slots{&banks.primary};
+    for (size_t i = 0; i < 5; ++i) slots[i + 1] = &banks.type1[i];
+    for (size_t i = 0; i < 20; ++i) slots[i + 6] = &banks.type2[i];
+    struct ModeVideo : hal::IVideoOutput {
+        u32 calls = 0;
+        int reject = 0;
+        bool set_mode(u32 w, u32 h) override {
+            if (w != 640 || h != 480) throw std::runtime_error("unexpected display size");
+            ++calls;
+            return !reject;
+        }
+        void present(const hal::FrameView&) override { throw std::runtime_error("unexpected frame"); }
+    };
+    int action, mode, count, reject;
+    while (std::cin >> action >> mode >> count >> reject) {
+        ModeVideo video;
+        SurfaceState frame;
+        video.reject = reject;
+        banks.fullscreen = mode;
+        banks.backbuffer_count = count;
+        banks.palette_created = true;
+        banks.palette.fill({1, 2, 3});
+        for (size_t i = 0; i < slots.size(); ++i) {
+            slots[i]->allocate_ram(3, 2, 8, i == 0 ? 0 : i < 6 ? 1 : 2);
+            if (action == 2 && !(count & (1 << i))) slots[i]->storage.clear();
+        }
+        if (action == 2) {
+            word((banks.*d.shutdown)());
+            word(banks.palette_created);
+            for (auto* s : slots) {
+                word(s->active);
+                word(!s->storage.empty());
+            }
+            continue;
+        }
+        word((banks.*(action ? d.rebuild : d.open))(frame, &video));
+        word(video.calls);
+        word(banks.palette_created);
+        for (auto* s : slots) {
+            for (u32 v : {u32(s->active), s->restore_marker, s->locked, u32(s->lock_mode),
+                          u32(s->read_pixels != nullptr), u32(s->write_pixels != nullptr),
+                          u32(s->pitch_bytes), s->width, s->height, s->bit_depth, s->storage_kind,
+                          u32(!s->storage.empty())}) word(v);
+        }
+        std::cout.write(reinterpret_cast<const char*>(banks.palette.data()), 768);
+    }
+    return 0;
+}
+
 static int dump_surface_banks() {
     SurfaceSystem banks;
     std::array<GfxSurfaceBuffer*, 26> slots{&banks.primary};
@@ -1287,6 +1349,7 @@ static int dump_packing() {
 }
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--surface-modes") return dump_surface_modes();
     if (argc == 2 && std::string_view(argv[1]) == "--surface-banks") return dump_surface_banks();
     if (argc == 2 && std::string_view(argv[1]) == "--surfaces") return dump_surfaces();
     if (argc == 2 && std::string_view(argv[1]) == "--viewports") return dump_viewports();

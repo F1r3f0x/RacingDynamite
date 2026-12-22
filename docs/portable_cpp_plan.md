@@ -180,6 +180,7 @@ python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_de
 python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_sprites.py
 python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_surface_ops.py
 python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_surface_banks.py
+python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_surface_modes.py
 ```
 
 The [Lisa3D grid and camera tests](../port/tests/test_phase5b_lisa3d.cpp) cover object

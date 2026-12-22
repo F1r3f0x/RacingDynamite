@@ -5,55 +5,32 @@
 
 namespace rd::gfx {
 
-i32 SurfaceSystem::allocate_banks(SurfaceState& ctx_primary, hal::IVideoOutput* video) {
-    if (backbuffer_count < 0 || backbuffer_count >= static_cast<i32>(type1.size()) ||
-        surface_width <= 0 || surface_height <= 0 || surface_bit_depth <= 0) {
-        return 0;
-    }
-
+i32 SurfaceSystem::begin_mode(SurfaceState& frame, hal::IVideoOutput* video, bool rebuilding) {
     init_records();
+    frame.active = frame.locked = frame.pitch_bytes = 0;
+    if (rebuilding && fullscreen) palette_created = false;
+    if (surface_width <= 0 || surface_height <= 0 || surface_bit_depth <= 0) return 0;
+    return !fullscreen || !video || video->set_mode(surface_width, surface_height);
+}
 
-    const u32 w = static_cast<u32>(surface_width);
-    const u32 h = static_cast<u32>(surface_height);
-    const u32 d = static_cast<u32>(surface_bit_depth);
-
-    // SetDisplayMode precedes primary and backbuffer creation. A rejected
-    // mode leaves the old banks inactive and publishes no new palette.
-    palette_created = false;
-    ctx_primary.active = ctx_primary.locked = ctx_primary.pitch_bytes = 0;
-    if (video && !video->set_mode(w, h)) return 0;
-
-    primary.allocate_ram(w, h, d, 0);
-    for (i32 i = 0; i < backbuffer_count; ++i) {
-        type1[static_cast<std::size_t>(i)].allocate_ram(w, h, d, 1);
+i32 SurfaceSystem::finish_mode(SurfaceState& frame) {
+    (this->*dispatch.restore)();
+    if (primary.active) {
+        frame.resize(primary.width, primary.height);
+        frame.bit_depth = surface_bit_depth;
+        frame.storage_kind = 0;
+        frame.palette = palette;
     }
-
-    palette[0] = {0, 0, 0};
-    for (std::size_t i = 1; i < palette.size(); ++i) {
-        palette[i] = {255, 255, 255};
-    }
-    palette_created = true;
-
-    ctx_primary.resize(w, h);
-    // The unlocked primary record has no pitch until the first lock.
-    ctx_primary.bit_depth = surface_bit_depth;
-    ctx_primary.storage_kind = 0;
-    ctx_primary.palette = palette;
-    restore();
     return 1;
 }
 
-i32 SurfaceSystem::open(SurfaceState& ctx_primary, hal::IVideoOutput* video) {
-    return allocate_banks(ctx_primary, video);
-}
-
-i32 SurfaceSystem::rebuild(SurfaceState& ctx_primary, hal::IVideoOutput* video) {
-    return allocate_banks(ctx_primary, video);
-}
-
 i32 SurfaceSystem::shutdown() noexcept {
+    const auto result = (this->*dispatch.shutdown)();
+    // The Windows fullscreen chain belongs to the driver. Drop our RAM
+    // backing after its native shutdown callback has finished.
+    init_records();
     palette_created = false;
-    return init_records();
+    return result;
 }
 
 i32 SurfaceSystem::blit_ram(GfxSurfaceBuffer& src, i32 sx, i32 sy, i32 w, i32 h,
@@ -78,10 +55,10 @@ bool SurfaceSystem::flip_menu(SurfaceState& frame, hal::IVideoOutput* video) {
     auto& back = type1[0];
     if (frame.width != i32(back.width) || frame.height != i32(back.height) ||
         frame.pixels.size() != back.storage.size()) return false;
-    if (!copy_pixels(frame.pixels.data(), frame.width, 0, 0, frame.width, frame.height, back, 0, 0))
+    if (!(this->*dispatch.copy_pixels)(frame.pixels.data(), frame.width, 0, 0, frame.width, frame.height, back, 0, 0))
         return false;
-    if (!set_palette(frame, reinterpret_cast<const u8*>(frame.palette.data()))) return false;
-    return present(frame, video, back) == 1;
+    if (!(this->*dispatch.set_palette)(frame, reinterpret_cast<const u8*>(frame.palette.data()))) return false;
+    return (this->*dispatch.present)(frame, video, back) == 1;
 }
 
 i32 SurfaceSystem::publish(SurfaceState& ctx_primary, hal::IVideoOutput* video, GfxSurfaceBuffer& surf) {

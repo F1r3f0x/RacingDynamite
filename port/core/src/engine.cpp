@@ -19,7 +19,7 @@ RdSubsystems subsystems(EngineContext& ctx) {
             surfaces.surface_height = 480;
             surfaces.surface_bit_depth = 8;
             surfaces.backbuffer_count = 1;
-            return surfaces.init_records();
+            return surfaces.install();
         },
         [](void* p) {
             auto& c = *static_cast<EngineContext*>(p);
@@ -29,11 +29,11 @@ RdSubsystems subsystems(EngineContext& ctx) {
         },
         [](void* p) {
             auto& c = *static_cast<EngineContext*>(p);
-            return c.surfaces.open(c.primary_surface, c.services.video);
+            return (c.surfaces.*c.surfaces.dispatch.open)(c.primary_surface, c.services.video);
         },
         [](void* p) {
             auto& c = *static_cast<EngineContext*>(p);
-            return c.surfaces.rebuild(c.primary_surface, c.services.video);
+            return (c.surfaces.*c.surfaces.dispatch.rebuild)(c.primary_surface, c.services.video);
         },
         [](void* p) {
             auto& c = *static_cast<EngineContext*>(p);
@@ -54,7 +54,7 @@ RdSubsystems subsystems(EngineContext& ctx) {
         },
         [](void* p, const unsigned char* rgb) {
             auto& c = *static_cast<EngineContext*>(p);
-            return c.surfaces.set_palette(c.primary_surface, rgb);
+            return (c.surfaces.*c.surfaces.dispatch.set_palette)(c.primary_surface, rgb);
         }
     };
 }
