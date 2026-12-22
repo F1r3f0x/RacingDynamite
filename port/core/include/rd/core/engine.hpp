@@ -67,6 +67,7 @@ private:
     bool load_race_stage2();
     bool load_race_stage3(bool viewer);
     bool prepare_raster(bool refresh = false);
+    bool reset_raster();
     bool render_race_frame(bool expand_results = false);
     bool render_grid(int screen_size);
     bool advance_replay();

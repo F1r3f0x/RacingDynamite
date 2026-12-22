@@ -210,11 +210,65 @@ void raster_bounds() {
     CHECK(!s.execute_raster_commands(invalid, {&textured, 1}));
     LisaRasterCommand unknown{.opcode = 99};
     CHECK(!s.execute_raster_commands(ctx, {&unknown, 1}));
+    invalid.clip = {0, 0, 8, 4};
+    CHECK(!s.mirror_viewport(invalid));
     CHECK(pixels == before);
 }
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--dispatch") {
+        struct Log {
+            std::vector<u32> codes;
+            std::size_t cursor;
+        } log{};
+        RdRasterQueue queue{&log, [](void* context) -> const u32* {
+            auto& l = *static_cast<Log*>(context);
+            return l.cursor < l.codes.size() ? &l.codes[l.cursor++] : nullptr;
+        }, [](void*, RdRasterHandler handler) -> int {
+            std::cout << int(handler) << ' ';
+            return 1;
+        }};
+        int length;
+        while (std::cin >> length) {
+            log.cursor = 0;
+            log.codes.resize(length);
+            for (auto& code : log.codes) CHECK(std::cin >> code);
+            const int result = rd_race_execute(&queue);
+            std::cout << result << '\n';
+        }
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--immediate") {
+        LisaSystem s;
+        std::vector<u8> pixels, lookup(65536);
+        for (unsigned i = 0; i < lookup.size(); ++i) lookup[i] = u8(17 + (i >> 8) * 37 + i * 13);
+        i32 op, width, height, l, t, r, b, x1, y1, x2, y2;
+        u32 color, shade;
+        while (std::cin >> op >> width >> height >> l >> t >> r >> b >> x1 >> y1 >> x2 >> y2 >> color >> shade) {
+            CHECK(s.init_rasterizer_bridge(width, height));
+            pixels.resize(width * height);
+            for (unsigned i = 0; i < pixels.size(); ++i) pixels[i] = u8(i * 7);
+            LisaRasterContext frame{pixels, {l, t, r, b}, lookup};
+            auto& packet = s.immediate_packet;
+            packet.fill(0xabababab);
+            packet[8] = shade;
+            if (op == -1) {
+                CHECK(s.mirror_viewport(frame));
+            } else {
+                if (op == 0) CHECK(s.reset_scene(frame));
+                if (op == 1) CHECK(s.draw_immediate_point(frame, x1, y1, color));
+                if (op == 11) CHECK(s.draw_immediate_line(frame, x1, y1, x2, y2, color));
+                CHECK(s.draw_commands.size() == 1 && s.draw_commands[0] == 0);
+                std::cout.write(reinterpret_cast<const char*>(packet.data()), sizeof(packet));
+                const i32 clip[] = {s.raster_clip_left_fixed, s.raster_clip_top_bound,
+                                    s.raster_clip_right_bound, s.raster_clip_bottom_bound};
+                std::cout.write(reinterpret_cast<const char*>(clip), sizeof(clip));
+            }
+            std::cout.write(reinterpret_cast<const char*>(pixels.data()), pixels.size());
+        }
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--tables") {
         RdRasterState state{};
         std::vector<u32> reciprocals(15002);

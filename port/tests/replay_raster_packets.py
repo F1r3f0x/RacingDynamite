@@ -385,6 +385,103 @@ def triangles(width, height, frames):
         print(f'Matched {total} opcode {op} triangles across {frames} Windows frames at {width}x{height}.')
 
 
+def dispatch():
+    vm = machine(pefile.PE(data=load_target(ROOT)[1]))
+    # Stop each Windows draw at its handler, keeping the real list traversal.
+    handlers = ((0x454548,), (0x450630, 0x453790), (0x451747, 0x4549a3, 0x44f1fb),
+                (0x450693, 0x452ecb, 0x454604), (0x455648, 0x452800, 0x44ff60, 0x452050),
+                (0x4516f0,))
+    calls = []
+
+    def record(cpu, pc, size, group):
+        calls.append(group)
+
+    jumps = struct.unpack('<23I', vm.mem_read(0x4abe10, 23 * 4))
+    for group, targets in enumerate(handlers):
+        for target in targets:
+            # Direct jump handlers rejoin the loop. Call wrappers return normally.
+            stub = b'\xe9' + struct.pack('<i', 0x44f17d - target - 5) if target in jumps else b'\xc3'
+            vm.mem_write(target, stub)
+            vm.hook_add(UC_HOOK_CODE, record, group, begin=target, end=target)
+    rng = random.Random(0x438030)
+    valid = [0, 1, 2, 7, 11, 12, 13, *range(15, 23)]
+    rows = [[], valid] + [[op] for op in range(len(jumps))]
+    for i in range(128):
+        row = rng.choices(valid, k=i)
+        if i % 2:
+            row.insert(i // 2, 6)
+        rows.append(row)
+    data = ''.join(' '.join(map(str, [len(row), *row]))+'\n' for row in rows)
+    output = subprocess.check_output([ROOT / 'port/build-san/rd_raster_tests', '--dispatch'], input=data, text=True)
+    for row, line in zip(rows, output.splitlines(), strict=True):
+        calls.clear()
+        vm.mem_write(LIST, words(*(COMMANDS + 4 * i for i in range(len(row))), 0))
+        if row:
+            vm.mem_write(COMMANDS, words(*row))
+        run(vm, 0x438030, CTX)
+        result, = struct.unpack('<i', words(vm.reg_read(UC_X86_REG_EAX)))
+        assert [*calls, result] == list(map(int, line.split())), (row, calls, result, line)
+    print(f'Matched {len(rows)} Windows command lists, handler groups and return codes.')
+
+
+def immediate():
+    vm = machine(pefile.PE(data=load_target(ROOT)[1]))
+    frame, players, context = 0x563db0, 0x960000, 0x498730
+    vm.mem_write(TABLE, bytes((17 + (i >> 8)*37 + i*13) & 255 for i in range(65536)))
+    vm.mem_write(0x63c5bc, words(LIST))
+    vm.mem_write(0x63c600, words(COMMANDS))
+    vm.mem_write(0x552ffc, words(players))
+    rng = random.Random(0x43e6d0)
+    for width, height in ((320, 200), (640, 480), (800, 600)):
+        vm.mem_write(0x553000, words(width))
+        run(vm, 0x43e6a0, width, height, 0)
+        pixels = bytes(i * 7 & 255 for i in range(width * height))
+        rows = []
+        for i in range(16):
+            l, t = rng.randrange(width//2), rng.randrange(height//2)
+            r, b = rng.randrange(l+15, width), rng.randrange(t, height)
+            if i == 0:
+                l, t, r, b = 0, 0, width-1, height-1
+            if i == 1:
+                r, b = l+16, t
+            for op in (0, 1, 11, -1):
+                x, y = rng.randint(l, r), rng.randint(t, b)
+                x2, y2 = rng.randrange(-width, 2 * width), rng.randrange(-height, 2 * height)
+                if i % 3 == 0:
+                    x, y = l-1, b+1
+                if i == 1:
+                    x2, y2 = x, y
+                rows.append((op, width, height, l, t, r, b, x, y, x2, y2, rng.getrandbits(32), rng.getrandbits(32)))
+        data = ''.join(' '.join(map(str, row))+'\n' for row in rows)
+        actual = subprocess.check_output([ROOT / 'port/build-san/rd_raster_tests', '--immediate'], input=data.encode())
+        offset = 0
+        for n, row in enumerate(rows):
+            op, _, _, l, t, r, b, x, y, x2, y2, color, shade = row
+            vm.mem_write(frame, pixels)
+            if op == -1:
+                player = n // 4 % 2
+                vm.mem_write(players + player * 76 + 44, words(l, t, r+1, b+1))
+                run(vm, 0x438180, player)
+            else:
+                vm.mem_write(context, words(LIST, frame, frame, TABLE, l, t, r, b))
+                vm.mem_write(COMMANDS, b'\xab' * 32 + words(shade) + b'\xab' * 4)
+                vm.mem_write(LIST, b'\xcd' * 8)
+                if op == 0:
+                    run(vm, 0x43e6d0)
+                elif op == 1:
+                    run(vm, 0x445eb0, x, y, color)
+                else:
+                    run(vm, 0x445e20, x, y, x2, y2, color)
+                assert vm.mem_read(LIST, 8) == words(COMMANDS, 0)
+                assert actual[offset:offset+40] == vm.mem_read(COMMANDS, 40), row
+                assert actual[offset+40:offset+56] == vm.mem_read(4835884, 16), row
+                offset += 56
+            assert actual[offset:offset+len(pixels)] == vm.mem_read(frame, len(pixels)), row
+            offset += len(pixels)
+        assert offset == len(actual)
+        print(f'Matched {len(rows)} Windows resets, points, lines and viewport flips at {width}x{height}.')
+
+
 def clears():
     vm = machine(pefile.PE(data=load_target(ROOT)[1]))
     vm.mem_write(TABLE, bytes(((i >> 8)*37 + i*13) & 255 for i in range(65536)))
@@ -501,6 +598,8 @@ def main():
     triangles(640, 480, 12)
     triangles(800, 600, 12)
     triangles(1400, 600, 12)
+    dispatch()
+    immediate()
     clears()
     lines()
     vm = machine(pefile.PE(data=load_target(ROOT)[1]))

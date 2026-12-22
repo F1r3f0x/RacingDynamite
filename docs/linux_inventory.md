@@ -1021,6 +1021,34 @@ Both scene sprites and menu backdrop packets reach that function. Linux
 resolves the texture and lookup pages before dispatch and keeps each pair
 of triangles in local storage.
 
+The [command adapter](../port/lisa_raster.py) compiles the
+Lisa_ExecuteRasterCommands switch and Race_ExecuteRasterCommands wrapper.
+The [Linux dispatcher](../port/core/src/gfx/lisa/lisa_raster_prim.cpp)
+supplies either scene indices or a contiguous packet span. Both stop at
+the end of the list or the first rejected command. The packet replay
+compares 153 lists against the Windows wrapper, including the empty list,
+every jump table entry from 0 through 22 and unsupported entries between
+valid packets. It compares handler groups and return codes. Linux rejects
+out-of-range indices and opcodes outside the table. The comparison covers
+valid packet storage and clipping rectangles. It excludes native pointer
+identity, scratch globals and writes that alias the command list.
+
+Race_SceneReset now submits a single zero-color, zero-shade command after
+the race surface is ready. The engine repeats the rasterizer bridge call
+after clearing, including during resolution changes and results expansion.
+The [packet replay](../port/tests/replay_raster_packets.py) compares 192
+full frames across the three resolutions for reset, immediate points,
+immediate flat lines and horizontal mirroring. It also compares the 40
+bytes of backing storage and fixed clipping bounds for the three packet
+operations. The flat line retains its previous shading word at offset 32
+and clears offset 36. Linux keeps this storage per Lisa system. Verification
+uses a supplied previous packet and excludes aliasing with scene vertices.
+The mirror uses the selected player rectangle with exclusive right and
+bottom edges. Odd widths preserve the middle pixel. These three standalone
+helpers are callable, with no new gameplay triggers. No direct callers
+were found for the [line or point](ghidra/windows_race_immediate_raster.md),
+and mirror reachability remains open.
+
 The [packet replay](../port/tests/replay_raster_packets.py) compares 128
 clipped frames containing 16,384 point commands, including signed extremes,
 fractional edge pixels and destination-dependent lookups. It checks both
@@ -1184,7 +1212,7 @@ below separate from whole-function credit.
 | 7 | Moving sound sources | Partial | race/sound.cpp | scenery_sound compares 2,240 volume results against Windows and checks 208 live loops across 14 course setups. The original updates volume only. Compare final mixed audio through an entire race. |
 | 7 | Crash damage and impact effects | Partial | race/collisions.cpp, race/recovery.cpp | pairs, fragments, recovery and water cover contact and recovery. pair_effects compares heavy impact debris and collision voice volumes, including the strict 15-unit threshold. contact_effects checks 960 landing and wall cases and 792 sound requests. strikes checks bolt contacts. Compare live contact timing. |
 | 7 | Race messages | Partial | race/hud.cpp | The [notification replay](../port/tests/replay_notifications.py) compares 604 insertion results and text draws and 328 full queue snapshots. The [HUD replay](../port/tests/replay_hud_pixels.py) compares visible messages in all 24 layouts. Live network event ordering remains open. |
-| 7 | Alternate views and telemetry | Partial | race/camera.cpp | views and flyby cover view selection and leaders. The [intro camera](ports/transition-wave.md#intro-camera) has no established game caller. Mirror reachability remains open. Debug coordinate and telemetry overlays are absent. |
+| 7 | Alternate views and telemetry | Partial | race/camera.cpp | views and flyby cover view selection and leaders. The [intro camera](ports/transition-wave.md#intro-camera) has no established game caller. raster_packets checks the mirror routine separately. Live mirror and telemetry callers remain unknown. bitmap_hud checks coordinate and telemetry draws. |
 | 7 | Time trial recording | Partial | race/replay.cpp | Capture verified. A 134-sample live run survives a complete GST round trip. Compare a finished run, automatic save and next opponent with Windows. |
 | 7 | Network play | Partial | backends/headless/tcp_transport.cpp | Compare sustained cross-machine driving and disconnect handling |
 | 8 | Launch without music and recover playback | Partial | port/apps/racing_dynamite/main.cpp | sdl_media checks native startup without a TOC, insertion, track 7 playback state, removal, recovery, close and relaunch. Compare physical device output and poll timing. |

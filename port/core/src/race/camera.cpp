@@ -66,6 +66,16 @@ bool RaceRasterTables::load_progress_sprites() {
            std::ranges::all_of(progress.cars, valid) && std::ranges::all_of(progress.flashes, valid);
 }
 
+// Finish Race_InitGraphicsScene once the new surface has replaced the loading screen.
+bool Engine::reset_raster() {
+    const auto& tables = ctx_.world.raster;
+    auto& surface = ctx_.primary_surface;
+    if (surface.width != tables.width || surface.height != tables.height) return false;
+    gfx::LisaRasterContext frame{surface.pixels, {0, 0, tables.width - 1, tables.height - 1},
+                                 tables.table, tables.shade, tables.panel_lookup, tables.transparency};
+    return ctx_.lisa.reset_scene(frame) && ctx_.lisa.init_rasterizer_bridge(tables.width, tables.height);
+}
+
 bool Engine::prepare_raster(bool refresh) {
     auto& w = ctx_.world;
     auto& tables = w.raster;

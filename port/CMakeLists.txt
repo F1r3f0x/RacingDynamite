@@ -77,7 +77,7 @@ add_custom_command(OUTPUT lisa_scene.c
 add_custom_command(OUTPUT lisa_raster.c
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/lisa_raster.py"
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/lisa3d.c" "${CMAKE_CURRENT_BINARY_DIR}/lisa_raster.c"
-    DEPENDS lisa_raster.py ../decomp/src/lisa3d.c ../decomp/include/lisa3d.h VERBATIM)
+    DEPENDS lisa_raster.py ../decomp/src/lisa3d.c ../decomp/src/race.c ../decomp/include/lisa3d.h VERBATIM)
 set(suspension_sources
     "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race_physics_tick.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race_vehicle_contacts.c"

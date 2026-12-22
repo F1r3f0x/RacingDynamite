@@ -350,9 +350,8 @@ bool Engine::render_race_frame(bool expand_results) {
         const auto& surface = ctx_.primary_surface;
         if (surface.width != w.raster.width || surface.height != w.raster.height) {
             if (!set_display_mode(w.settings.resolution_mode)) return false;
-        } else {
-            std::ranges::fill(ctx_.primary_surface.pixels, 0);
         }
+        if (!reset_raster()) return false;
         w.pause.backdrop.clear();
         w.raster.display_dirty = false;
     }
@@ -374,8 +373,7 @@ bool Engine::render_race_frame(bool expand_results) {
         // board therefore composites onto a cleared surface for one update.
         auto& surface = ctx_.primary_surface;
         w.scene.weather.restore_resolution_palette(surface.palette, w.settings.game_splitscreen);
-        std::fill(surface.pixels.begin(), surface.pixels.end(), 0);
-        if (!prepare_raster(true)) return false;
+        if (!prepare_raster(true) || !reset_raster()) return false;
         w.raster.set_viewports(0, w.settings.game_splitscreen && !w.timing.merged_view);
         w.timing.sample(ctx_.platform, w.settings.multiplayer_mode);
     }

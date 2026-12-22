@@ -288,7 +288,7 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
         f'build lisa_scene.c: race_c {PORT_ROOT}/lisa_scene.py {PORT_ROOT.parent}/decomp/src/lisa3d.c',
         'build obj/c__lisa_scene.o: cc lisa_scene.c',
         f'  cflags = $cflags -I{PORT_ROOT}/core/include',
-        f'build lisa_raster.c: race_c {PORT_ROOT}/lisa_raster.py {PORT_ROOT.parent}/decomp/src/lisa3d.c | {PORT_ROOT.parent}/decomp/include/lisa3d.h',
+        f'build lisa_raster.c: race_c {PORT_ROOT}/lisa_raster.py {PORT_ROOT.parent}/decomp/src/lisa3d.c | {PORT_ROOT.parent}/decomp/src/race.c {PORT_ROOT.parent}/decomp/include/lisa3d.h',
         'build obj/c__lisa_raster.o: cc lisa_raster.c',
         f'  cflags = $cflags -I{PORT_ROOT}/core/include',
         f'build suspension.c: race_c {PORT_ROOT}/suspension.py {PORT_ROOT.parent}/decomp/src/race_physics_tick.c '

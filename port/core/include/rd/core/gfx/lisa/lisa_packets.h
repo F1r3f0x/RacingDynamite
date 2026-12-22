@@ -4,6 +4,20 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+enum RdRasterHandler {
+    RD_CLEAR, RD_POINT, RD_LINE, RD_TRIANGLE, RD_AFFINE, RD_PERSPECTIVE_TRIANGLE
+};
+typedef struct {
+    void *user;
+    const uint32_t *(*next)(void *);
+    int (*draw)(void *, enum RdRasterHandler);
+} RdRasterQueue;
+int32_t rd_race_execute(const RdRasterQueue *context);
+void rd_scene_reset(uint32_t packet[10]);
+void rd_immediate_point(uint32_t packet[10], int32_t x, int32_t y, uint32_t color);
+void rd_immediate_line(uint32_t packet[10], int32_t x1, int32_t y1, int32_t x2, int32_t y2, uint32_t color);
+void rd_mirror_view(uint8_t *pixels, int32_t width, int32_t left, int32_t top, int32_t right, int32_t bottom);
+
 typedef struct {
     int32_t step_forward, step_backward;
 } RdWidthSteps;

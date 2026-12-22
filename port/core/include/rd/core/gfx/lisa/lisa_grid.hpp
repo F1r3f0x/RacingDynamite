@@ -67,6 +67,13 @@ struct LisaSystem {
     bool execute_raster_commands(const LisaRasterContext&);
     bool execute_raster_commands(const LisaRasterContext&, std::span<const LisaRasterCommand> packets);
 
+
+    // Immediate draws reuse the packet backing, including untouched shading words.
+    std::array<u32, 10> immediate_packet{};
+    bool draw_immediate_point(const LisaRasterContext&, i32 x, i32 y, u32 color);
+    bool draw_immediate_line(const LisaRasterContext&, i32 x1, i32 y1, i32 x2, i32 y2, u32 color);
+    bool mirror_viewport(const LisaRasterContext&);
+    bool reset_scene(const LisaRasterContext&);
     bool transform_vertices();
     bool render_visible_submeshes();
     void flatten_depth_buckets();
@@ -90,8 +97,11 @@ struct LisaSystem {
 
   private:
     LisaRasterTables raster_;
+    bool execute_immediate(const LisaRasterContext&);
+    bool valid_frame(const LisaRasterContext&) const;
     bool begin_raster(const LisaRasterContext&);
-    bool draw_packet(const LisaRasterContext&, const LisaRasterCommand&) const;
+    bool submit(const LisaRasterContext&, std::span<const LisaRasterCommand>, bool indexed);
+    bool draw_packet(const LisaRasterContext&, const LisaRasterCommand&, RdRasterHandler) const;
     bool draw_perspective(const LisaRasterContext&, const LisaRasterCommand&, std::span<const u8> lookup) const;
     bool draw_affine(const LisaRasterContext&, const LisaRasterCommand&, std::span<const u8> lookup) const;
     bool mirrored_ = false;

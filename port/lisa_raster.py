@@ -17,7 +17,8 @@ TABLES = ('Lisa_InitRasterizerTables', 'Lisa_InitRasterizerBridge', 'Lisa_InitRa
 TRIANGLES = ('Lisa_InitLookupTriangleLeftEdge', 'Lisa_InitLookupTriangleRightEdge',
              'Lisa_DrawLookupTriangleRows', 'Lisa_DrawRasterLookupTriangle',
              'Lisa_DrawShadedTriangleRows', 'Lisa_DrawRasterShadedTriangle', 'Lisa_DrawRasterFlatTriangle')
-FUNCTIONS = (*TRIANGLES, *TABLES, 'Lisa_ClearRasterCommand', 'Lisa_SelectScenePolygonHandlers', 'Lisa_EmitAdaptivePerspectiveBatch',
+FUNCTIONS = ('Lisa_ExecuteRasterCommands', 'Race_ExecuteRasterCommands', 'Race_SceneReset',
+             'Race_DrawImmediatePoint', 'Race_DrawImmediateFlatLine', 'Race_MirrorViewportH', *TRIANGLES, *TABLES, 'Lisa_ClearRasterCommand', 'Lisa_SelectScenePolygonHandlers', 'Lisa_EmitAdaptivePerspectiveBatch',
              'Lisa_EmitDepthBlendTriangle', *BLEND.values(), *EMITTERS.values(), *[name for name, _ in SCENE.values()],
              'Lisa_DrawRasterTransformedQuad', 'Lisa_DrawRasterPoint', 'Lisa_DrawRasterLookupPoint',
              'Lisa_DrawRasterFlatLine', 'Lisa_DrawRasterShadedLine', 'Lisa_DrawRasterLookupLine')
@@ -598,9 +599,62 @@ int rd_opaque(const RdSceneView *view, uint32_t flags, int16_t material,
 """
 
 
+def frontend(source, header, race):
+    def body(name):
+        start = race.index('{', race.index('@original ' + name + ' ('))
+        return race[start+1:race.index('\n}', start)]
+
+    # The Windows list contains pointers. Read each opcode from the live
+    # indexed or contiguous Linux list and pass the selected renderer back.
+    start = source.index('    for (;;) {', source.index('int32_t Lisa_ExecuteRasterCommands('))
+    loop = source[start:source.index('\n}', start)]
+    loop = loop[:loop.index('        const void *command')] + '''        const uint32_t *command = context->next(context->user);
+''' + loop[loop.index('        if (command == NULL)'):]
+    start = loop.index('            {', loop.index('case 0:'))
+    loop = loop[:start] + '            Lisa_ClearRasterCommand(&cursor);\n' + loop[loop.index('            break;', start):]
+    handlers = {'ClearRasterCommand': 'CLEAR', 'DrawRasterPoint': 'POINT', 'DrawRasterLookupPoint': 'POINT',
+                'DrawRasterTransformedQuad': 'AFFINE', 'DrawRasterFlatLine': 'LINE', 'DrawRasterShadedLine': 'LINE',
+                'DrawRasterLookupLine': 'LINE', 'DrawRasterFlatTriangle': 'TRIANGLE',
+                'DrawRasterShadedTriangle': 'TRIANGLE', 'DrawRasterLookupTriangle': 'TRIANGLE',
+                'DrawRasterTexturedTriangle': 'AFFINE', 'DrawRasterCompositedTriangle': 'AFFINE',
+                'DrawRasterPerspectiveTriangle': 'PERSPECTIVE_TRIANGLE', 'DrawRasterWrappedUvTriangle': 'AFFINE'}
+    loop = re.sub(r'Lisa_(\w+)\([^;]+;', lambda m: 'if (!context->draw(context->user, RD_' + handlers[m[1]] + ')) return -1;', loop)
+    code = 'static int32_t Lisa_ExecuteRasterCommands(const RdRasterQueue *context) {\n' + loop + '\n}\n'
+    code += 'int32_t rd_race_execute(const RdRasterQueue *context) {' + body('Race_ExecuteRasterCommands') + '\n}\n'
+
+    # Preserve untouched words, including the previous line shade at +32.
+    # A one-element index list supplies the packet and implicit terminator.
+    code += '#include <string.h>\n'
+    a = header.index('typedef struct LisaRasterClearCommand {')
+    code += header[a:header.index('} LisaRasterClearCommand;', a)] + '} LisaRasterClearCommand;\n'
+    code += '''typedef struct { LisaRasterFlatLineCommand line; uint32_t trailing_word; } RaceImmediateLinePacket;
+_Static_assert(sizeof(RaceImmediateLinePacket) == 40, "line storage");
+_Static_assert(sizeof(LisaRasterPointCommand) == 24, "point storage");
+_Static_assert(sizeof(LisaRasterClearCommand) == 12, "clear storage");
+'''
+    for name, packet_type, signature in (
+            ('Race_SceneReset', 'LisaRasterClearCommand', 'rd_scene_reset(uint32_t packet[10])'),
+            ('Race_DrawImmediatePoint', 'LisaRasterPointCommand', 'rd_immediate_point(uint32_t packet[10], int32_t x, int32_t y, uint32_t color)'),
+            ('Race_DrawImmediateFlatLine', 'RaceImmediateLinePacket', 'rd_immediate_line(uint32_t packet[10], int32_t x1, int32_t y1, int32_t x2, int32_t y2, uint32_t color)')):
+        stores = body(name)
+        prefix = '((volatile ' + packet_type + ' *)g_lisaRasterPacketStorage)->'
+        stores = stores[stores.index(prefix):stores.index('    (void)Race_ExecuteRasterCommands')]
+        stores = stores.replace(prefix, 'data.').replace(' = list_word;', ' = 0;')
+        code += 'void ' + signature + ' {\n    ' + packet_type + ' data;\n    memcpy(&data, packet, sizeof(data));\n    '
+        code += stores + '    memcpy(packet, &data, sizeof(data));\n}\n'
+
+    mirror = body('Race_MirrorViewportH')
+    code += '''void rd_mirror_view(uint8_t *g_gameSurfaceBuffer, int32_t g_gameWidth,
+                    int32_t left_edge, int32_t top_edge, int32_t right_edge, int32_t bottom_edge) {
+    struct Bounds { int32_t left, top, right, bottom; } bounds = {left_edge, top_edge, right_edge, bottom_edge};
+    const volatile struct Bounds *player = &bounds;
+''' + mirror[mirror.index('    const volatile int32_t *width'):] + '\n}\n'
+    return code
+
+
 if __name__ == '__main__':
     path = Path(sys.argv[1])
     source = path.read_text()
     header = (path.parents[1] / 'include/lisa3d.h').read_text()
     Path(sys.argv[2]).write_text('#include <rd/core/gfx/lisa/lisa_packets.h>\n' +
-                                 quad(source, header) + points(source, header) + lines(source, header) + emitters(source) + scene(source) + opaque(source) + tables(source) + clear(source, header) + triangles(source, header))
+                                 quad(source, header) + points(source, header) + lines(source, header) + emitters(source) + scene(source) + opaque(source) + tables(source) + clear(source, header) + triangles(source, header) + frontend(source, header, path.with_name('race.c').read_text()))

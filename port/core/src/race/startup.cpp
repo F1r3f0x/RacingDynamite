@@ -172,7 +172,7 @@ bool Engine::load_race_stage3(bool viewer) {
     draw_loading(w, 100);
     if (viewer) return true;
     w.loading = {};
-    if (!set_display_mode(w.settings.resolution_mode)) return false;
+    if (!set_display_mode(w.settings.resolution_mode) || !reset_raster()) return false;
     if (w.settings.multiplayer_mode != 3 && w.settings.multiplayer_mode != 4) {
         start_race_music(true);
         w.begin_countdown(ctx_.platform);
