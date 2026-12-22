@@ -15,32 +15,22 @@ namespace rd {
 // Race_AddNotification and Race_UpdateNotifications keep holes in the queue.
 // The slot index controls the baseline, even when a lower slot has expired.
 int RaceWorldState::notify(std::string_view text, i32 duration, i32 interval, i32 target) {
-    for (std::size_t i = 0; i < notifications.size(); ++i) {
-        if (notifications[i].active) continue;
-        notifications[i] = {true, std::string(text), duration, interval, 0, target};
-        return int(i);
-    }
-    return -1;
+    return rd_notice_add(notifications.data(), text.data(), text.size(), duration, interval, target);
 }
 
 void RaceWorldState::tick_notifications() {
-    for (auto& slot : notifications) {
-        if (!slot.active) continue;
-        slot.elapsed = i32(u32(slot.elapsed) + 1);
-        if (slot.elapsed > slot.duration) slot.active = false;
+    rd_notice_tick(notifications.data());
+}
+
+std::array<RdRaceTextPosition, 5> RaceWorldState::notice_layout(int width, int layout) const {
+    RdNoticeView views[2];
+    for (int i = 0; i < 2; ++i) {
+        const auto& v = raster.viewports[i];
+        views[i] = {v.left, v.right + 1, v.bottom + 1};
     }
-}
-
-bool RaceWorldState::Notification::visible() const {
-    const auto period = i32(2u * u32(interval));
-    return active && period && std::fmod(double(elapsed), double(period)) <= interval;
-}
-
-std::array<i32, 2> RaceWorldState::Notification::position(int slot, int width, int bottom, int layout) const {
-    // Split viewport bounds are asymmetric. Player two ends one pixel before
-    // the center divider and player one starts one pixel after it.
-    const int x = target == -1 ? width / 2 : target == 0 ? 3 * (width / 4) : width / 4 - 1;
-    return {x, bottom + (5 - layout) * (slot + 1) * 8};
+    std::array<RdRaceTextPosition, 5> output;
+    rd_notice_draw(notifications.data(), views, width, layout, output.data());
+    return output;
 }
 
 void RaceWorldState::check_records(std::size_t index) {
@@ -71,17 +61,7 @@ void RaceWorldState::update_sign(std::size_t index) {
     if (step >= track.sequence.size()) return;
     const auto& road = track.sequence[step];
     const auto& link = sec < 0 ? road.alternate : road.forward;
-    constexpr double pi = 3.1415926535898, turn = 2 * pi;
-    auto wrap = [](double angle) {
-        return wrap_range(angle, turn);
-    };
-    const auto difference = std::abs(wrap(link.angle - pi / 2) - wrap(r.yaw));
-    auto& timer = r.wrong_way_timer;
-    if (difference > 2.0943951023932 && difference < 4.1887902047864)
-        timer = std::min(120, i32(timer + timing.delta));
-    else if (timer > 0)
-        timer = i32(timer - timing.delta);
-
+    const auto timer = r.wrong_way_timer = rd_warning_timer(link.angle, r.yaw, r.wrong_way_timer, timing.delta);
     if (r.has_quit_or_finished || timing.countdown != -1) return;
     if (timer > 25 && r.previous_section > sec) {
         r.sign_tile = 15;
@@ -329,10 +309,11 @@ bool Engine::draw_hud(std::size_t index, const gfx::LisaRasterContext& frame) {
     // system fonts 6 and 7 occupy slots 7 and 8 after the three instrument fonts.
     const int layout = w.settings.resolution_mode ? 7 : 6;
     const int font = layout + 1;
+    const auto notices = w.notice_layout(stride, layout);
     for (std::size_t i = 0; i < w.notifications.size(); ++i) {
         const auto& slot = w.notifications[i];
-        if (!slot.visible() || (slot.target != -1 && slot.target != int(index))) continue;
-        const auto [x, y] = slot.position(int(i), stride, clip.bottom + 1, layout);
+        const auto [visible, x, y] = notices[i];
+        if (!visible) continue;
         auto& alignment = ctx_.fonts.fonts[w.hud_fonts[font]].alignment;
         alignment = 1;
         const bool ok = text(font, x, y, slot.text);

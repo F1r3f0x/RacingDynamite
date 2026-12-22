@@ -858,7 +858,7 @@ below separate from whole-function credit.
 | 7 | Animated obstacles and reflected motion | Partial | race/checkpoints.cpp | checkpoints checks 1,188 marker emissions over two cycles and the disabled setting. obstacles compares 12,994 ticks at Windows startup precision with Linux terrain samples and controlled axle motion. It checks yaw rate, impact, flight, bounce and settling. It includes three headings, separation, the height cutoff, wrecked, submerged and rolling cars, retained impulse and random state. Compare live axle history, sound and terrain queries independently. |
 | 7 | Moving sound sources | Partial | race/sound.cpp | scenery_sound compares 2,240 volume results against Windows and checks 208 live loops across 14 course setups. The original updates volume only. Compare final mixed audio through an entire race. |
 | 7 | Crash damage and impact effects | Partial | race/collisions.cpp, race/recovery.cpp | pairs, fragments, recovery and water cover contact and recovery. pair_effects compares heavy impact debris and collision voice volumes, including the strict 15-unit threshold. contact_effects checks 960 landing and wall cases and 792 sound requests. strikes checks bolt contacts. Compare live contact timing. |
-| 7 | Race messages | Partial | race/hud.cpp | notifications compares 453 insertion results and text draws over 246 Windows frames. Compare actual glyph pixels, overlapping messages and network events in live races. |
+| 7 | Race messages | Partial | race/hud.cpp | The [notification replay](../port/tests/replay_notifications.py) compares 604 insertion results and text draws and 328 full queue snapshots. The [HUD replay](../port/tests/replay_hud_pixels.py) compares visible messages in all 24 layouts. Live network event ordering remains open. |
 | 7 | Alternate views and telemetry | Partial | race/camera.cpp | views and flyby cover view selection and leaders. The [intro camera](ports/transition-wave.md#intro-camera) has no established game caller. Mirror reachability remains open. Debug coordinate and telemetry overlays are absent. |
 | 7 | Time trial recording | Partial | race/replay.cpp | Capture verified. A 134-sample live run survives a complete GST round trip. Compare a finished run, automatic save and next opponent with Windows. |
 | 7 | Network play | Partial | backends/headless/tcp_transport.cpp | Compare sustained cross-machine driving and disconnect handling |
@@ -935,6 +935,21 @@ expansion, 53 image packets, the three ID lists and eight replacement,
 deletion and reuse steps. Linux exposes counted spans. The test serializes
 their ends as zero to compare with Windows. Mutating and freeing a copy
 must leave the next copy unchanged.
+
+The [race message adapter](../port/race_notices.py) shares the five-slot
+insertion, expiry, blink and position calculations with Windows. Verification
+covers C strings up to 99 bytes and targets -1, 0 and 1. Linux rejects
+longer messages and invalid targets. The replay checks all 600 slot bytes
+after each tick, including expiry and reuse. An asymmetric 641-pixel-wide
+fixture checks that targeted messages use actual player bounds and the
+first player's bottom edge. The renderer clips each message to the active
+view. All 360 instrument frames include three messages and require visible
+pixel changes during the original notification call. They cover the mini
+and small fonts with A and B glyphs over patterned and race backgrounds.
+The [sign replay](../port/tests/replay_signs.py) compares 360 direction
+timers and tile choices for forward and reverse links and runs both single
+and split-screen routes. Timer verification covers finite game angles,
+normal deltas and representable integer results.
 
 The [instance registry](../port/core/src/gfx/image_resources.cpp) uses
 the reconstructed secondary resource routines for mesh placement. Each

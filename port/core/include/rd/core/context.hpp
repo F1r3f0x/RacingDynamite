@@ -2,6 +2,7 @@
 #define RD_CORE_CONTEXT_HPP
 
 #include <array>
+#include <rd/core/gfx/race_notices.h>
 #include <rd/core/race/contact.h>
 #include <rd/core/audio/mixer.hpp>
 #include <rd/core/audio/sample_banks.hpp>
@@ -637,14 +638,8 @@ struct RaceWorldState {
         bool play_sound = false;
     } pursuit;
     int update_elimination();
-    struct Notification {
-        bool active = false;
-        std::string text;
-        i32 duration = 0, interval = 0, elapsed = 0, target = -1;
-        bool visible() const;
-        std::array<i32, 2> position(int slot, int width, int bottom, int layout) const;
-    };
-    std::array<Notification, 5> notifications{};
+    std::array<RdRaceNoticeSlot, 5> notifications{};
+    std::array<RdRaceTextPosition, 5> notice_layout(int width, int layout) const;
     int notify(std::string_view text, i32 duration, i32 interval, i32 target);
     void tick_notifications();
     void check_records(std::size_t index);

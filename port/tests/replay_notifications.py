@@ -17,12 +17,17 @@ def reference(oracle, width):
     events = []
     layout = 6 if width == 320 else 7
     height = 200 if width == 320 else width * 3 // 4
+    vm.write(HEAP, bytes(600))
     vm.write(0x552f24, words(HEAP))
     vm.write(0x552ffc, words(PLAYERS, width))
     vm.write(0x527f2c, words(layout))
     vm.write(0x552fd0, words(*range(8)))
     vm.write(PLAYERS + 44, words(width // 2 + 1, 0, width, height))
     vm.write(PLAYERS + 76 + 44, words(0, 0, width // 2 - 1, height))
+
+    if width == 641:
+        vm.write(PLAYERS + 44, words(351, 12, 610, 429))
+        vm.write(PLAYERS + 76 + 44, words(31, 7, 300, 411))
 
     def intercept(cpu, address, size, data):
         sp = cpu.reg_read(UC_X86_REG_ESP)
@@ -60,15 +65,16 @@ def reference(oracle, width):
             add(6, 30, 4, -1)
         call(0x441250)
         call(0x441210)
+        events.append(bytes(uc.mem_read(HEAP, 600)).hex())
     return events
 
 
 if __name__ == '__main__':
     oracle = HudOracle()
-    expected = [line for width in (320, 640, 800) for line in reference(oracle, width)]
+    expected = [line for width in (320, 640, 800, 641) for line in reference(oracle, width)]
     actual = subprocess.check_output([BINARY.with_name('rd_timing_tests'), '--notifications'],
                                      text=True).splitlines()
     assert len(actual) == len(expected), (len(actual), len(expected))
     for i, (got, want) in enumerate(zip(actual, expected)):
         assert got == want, (i, got, want)
-    print(f'Notifications matched {len(expected)} insertion results and text draws over 246 frames')
+    print(f'Notifications matched {len(expected)-328} insertion results and text draws plus 328 full slot snapshots')

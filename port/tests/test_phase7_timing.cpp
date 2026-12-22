@@ -103,8 +103,8 @@ void check_messages() {
     r.race_time_snapshot = 119;
     r.completed_laps = 3;
     w.check_records(1);
-    check(w.notifications[0].text == "RECORD DE VUELTA" && w.notifications[0].target == 1);
-    check(w.notifications[1].text == "RECORD DE PISTA" && w.notifications[1].target == 1);
+    check(std::string_view(w.notifications[0].text) == "RECORD DE VUELTA" && w.notifications[0].target_player == 1);
+    check(std::string_view(w.notifications[1].text) == "RECORD DE PISTA" && w.notifications[1].target_player == 1);
     w.racers[2].lap_best = 30;
     w.check_records(2);
     check(w.timing.track_best == 30 && !w.notifications[2].active);
@@ -113,15 +113,22 @@ void check_messages() {
     w.pursuit.remaining = 3;
     w.racers[2].completed_laps = 3;
     check(w.update_elimination() == 0);
-    check(w.notifications[2].text == "AL ESTA FUERA" && w.notifications[2].target == 0);
-    check(w.notifications[3].text == "AL ESTA FUERA" && w.notifications[3].target == 1);
+    check(std::string_view(w.notifications[2].text) == "AL ESTA FUERA" && w.notifications[2].target_player == 0);
+    check(std::string_view(w.notifications[3].text) == "AL ESTA FUERA" && w.notifications[3].target_player == 1);
     check(w.notify("warning", 0, 1, -1) == 4 && w.notify("overflow", 0, 1, -1) == -1);
     for (int i = 0; i <= 80; ++i) {
-        check(w.notifications[0].active && w.notifications[0].visible() == (i % 16 <= 8));
-        check(w.notifications[4].visible() == (i == 0));
+        const auto draws = w.notice_layout(320, 6);
+        check(w.notifications[0].active && draws[0].visible == (i % 16 <= 8));
+        check(draws[4].visible == (i == 0));
         w.tick_notifications();
     }
     check(w.notify("reuse", 0, 1, -1) == 0);
+    check(w.notify(std::string(100, 'x'), 1, 1, 0) == -1);
+    check(w.notify(std::string(99, 'x'), 1, 1, 0) == 1 && w.notifications[1].text[99] == 0);
+    check(w.notify("invalid", 1, 1, 2) == -1);
+    w.notifications[0].elapsed_ticks = std::numeric_limits<i32>::max();
+    w.tick_notifications();
+    check(w.notifications[0].elapsed_ticks == std::numeric_limits<i32>::min() && w.notifications[0].active);
 }
 } // namespace
 int main(int argc, char** argv) {
@@ -212,21 +219,31 @@ int main(int argc, char** argv) {
     }
     check_messages();
     if (argc == 2 && std::string_view(argv[1]) == "--notifications") {
-        for (const int width : {320, 640, 800}) {
+        for (const int width : {320, 640, 800, 641}) {
             RaceWorldState w;
             const int bottom = width == 320 ? 200 : width * 3 / 4;
             const int layout = width == 320 ? 6 : 7;
+            w.raster.viewports[0] = {width/2+1, 0, width-1, bottom-1};
+            w.raster.viewports[1] = {0, 0, width/2-2, bottom-1};
+            if (width == 641) {
+                w.raster.viewports[0] = {351, 12, 609, 428};
+                w.raster.viewports[1] = {31, 7, 299, 410};
+            }
             for (int i = 0; i < 6; ++i)
                 std::cout << w.notify(std::to_string(i), i * 20, i ? 8 : 1, i % 3 - 1) << '\n';
             for (int tick = 0; tick <= 81; ++tick) {
                 if (tick == 2) std::cout << w.notify("6", 30, 4, -1) << '\n';
+                const auto draws = w.notice_layout(width, layout);
                 for (int i = 0; i < 5; ++i) {
                     auto& slot = w.notifications[i];
-                    if (!slot.visible()) continue;
-                    auto [x, y] = slot.position(i, width, bottom, layout);
+                    auto [visible, x, y] = draws[i];
+                    if (!visible) continue;
                     std::cout << tick << ' ' << slot.text << ' ' << x << ' ' << y << '\n';
                 }
                 w.tick_notifications();
+                for (auto byte : std::as_bytes(std::span(w.notifications)))
+                    std::cout << std::hex << std::setfill('0') << std::setw(2) << int(byte);
+                std::cout << std::dec << '\n';
             }
         }
         return 0;

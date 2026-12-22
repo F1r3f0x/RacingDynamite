@@ -64,20 +64,31 @@ def reference(pe, style, mode, layout, width, height, views):
     for i in range(16):
         offset = 846+stride*(y+h*(i//4))+x+w*(i%4)
         write(0x5285e0+4*(33+i), sprite(signs, offset, stride, w, h))
-    for slot, (name, first) in enumerate((('YELLOW', 17), ('POS', 23), ('SPEED', 26))):
-        suffix = ('_S', '', '_H')[layout]
-        font = (DATA/f'FONTS/{name}{suffix}.LFT').read_bytes()
+    def install_font(slot, name, style_id, letters=None):
+        font = (DATA/f'FONTS/{name}.LFT').read_bytes()
         addr = 0x63f2e0 + 1600*slot
-        write(0x5285e0+4*(first+layout), slot)
-        write(addr, 1, 0, 0, *style[8+layout*3+slot])
+        write(addr, 1, 0, 0, *style[style_id])
         cpu.mem_write(addr+24, font[6:12])
         cpu.mem_write(addr+1152, font[1676:2124])
         h, = struct.unpack_from('<H', font, 10)
         for j, offset in enumerate(struct.unpack_from('<224i', font, 12)):
             w, = struct.unpack_from('<h', font, 1676+2*j)
-            if offset != -1 and w > 0:
+            if offset != -1 and w > 0 and (letters is None or j+32 in letters):
                 cpu.mem_write(addr+30+j, b'\1')
                 write(addr+256+j*4, sprite(font, 2124+offset, w, w, h))
+
+    for slot, (name, first) in enumerate((('YELLOW', 17), ('POS', 23), ('SPEED', 26))):
+        write(0x5285e0+4*(first+layout), slot)
+        install_font(slot, name + ('_S', '', '_H')[layout], 8+layout*3+slot)
+    system = 7 if mode else 6
+    install_font(3, 'SMALL' if mode else 'MINI', system, b'AB')
+    write(0x527f2c, system)
+    write(0x552fd0+4*system, 3)
+    write(0x553000, width)
+    write(0x552f24, 0x9c0000)
+    for slot, label in enumerate((b'AB', b'BA', b'A')):
+        target = slot-1 if len(views) == 2 else -1
+        cpu.mem_write(0x9c0000+120*slot, struct.pack('<i100s4i', 1, label, 80, 8, 0, target))
 
     def formatter(cpu, *args):
         sp = cpu.reg_read(UC_X86_REG_ESP)
@@ -91,8 +102,7 @@ def reference(pe, style, mode, layout, width, height, views):
     cpu.mem_write(0x4695c0, b'\xc3')
     cpu.hook_add(UC_HOOK_CODE, formatter, begin=0x4695c0, end=0x4695c0)
     # No sound output or queued messages in this fixture.
-    for addr in (0x43e710, 0x441250):
-        cpu.mem_write(addr, b'\xc3')
+    cpu.mem_write(0x43e710, b'\xc3')
     for addr, val in ((0x54f9d4, layout), (0x55306c, len(views)-1), (0x6192f0, 2),
                       (0x553770, text), (0x527f6c, 1), (0x552fc0, mode), (0x63c5bc, 0x930000),
                       (0x63c600, 0x931000), (0x552ffc, PLAYERS), (0x5daffc, RACERS),
@@ -107,6 +117,13 @@ def reference(pe, style, mode, layout, width, height, views):
     background = bytes((i*17+i//width)&255 for i in range(width*height))
     run(cpu, 0x456f60, FRAME, width, width, height, 8)
     write(0x63f2d8, PAN)
+
+    before_messages = []
+
+    def capture(cpu, *args):
+        before_messages.append(bytes(cpu.mem_read(FRAME, width*height)))
+
+    cpu.hook_add(UC_HOOK_CODE, capture, begin=0x441250, end=0x441250)
 
     def render(player, laps, gear, flash, rpm, angle, speed, charge, countdown, sign, scene):
         racer = RACERS+player*0x484c
@@ -123,7 +140,9 @@ def reference(pe, style, mode, layout, width, height, views):
         cpu.mem_write(0x552e48, struct.pack('<d', countdown))
         cpu.mem_write(FRAME, scene if sign else background)
         run(cpu, 0x43ef30, player, 0)
-        return bytes(cpu.mem_read(FRAME, width*height))
+        pixels = bytes(cpu.mem_read(FRAME, width*height))
+        assert len(before_messages) == 1 and before_messages.pop() != pixels, (mode, views, player)
+        return pixels
 
     return render
 
@@ -154,7 +173,7 @@ def main(binary):
                 diff = [(j%width, j//width, a, b) for j,(a,b) in enumerate(zip(actual,expected)) if a != b]
                 raise AssertionError((mode, size, split, row, len(diff), diff[:6], diff[-4:]))
             count += 1
-    print(f'Matched {count} instrument overlays in all 24 Windows viewport layouts.')
+    print(f'Matched {count} instrument and notification overlays in all 24 Windows viewport layouts.')
 
 
 if __name__ == '__main__':

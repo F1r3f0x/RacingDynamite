@@ -864,6 +864,9 @@ int main(int argc, char** argv) {
         const auto scene = pixels;
         std::cout.write(reinterpret_cast<const char*>(scene.data()), scene.size());
         w.notifications = {};
+        check(w.notify("AB", 80, 8, -1) == 0);
+        check(w.notify("BA", 80, 8, t.view_count == 2 ? 0 : -1) == 1);
+        check(w.notify("A", 80, 8, t.view_count == 2 ? 1 : -1) == 2);
         w.timing.delta = 1.;
         w.timing.elapsed = 300.;
         w.settings.game_mode = 1;

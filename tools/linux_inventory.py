@@ -701,7 +701,7 @@ REVIEWS = {
     'Race_StepPhysicsFrame': ('partial', 'race/driving.cpp', 'driving skids math pair_effects contact_effects remote lobby network_sdl coordinator full_races'),
     'Race_UpdateCameraSmoothing': ('verified', 'port/transmission.py', 'transmission driving joystick'),
     'Race_TransformFourPoints': ('verified', 'race/collisions.cpp', 'pairs walls'),
-    'Race_UpdateWrongWayWarning': ('partial', 'race/hud.cpp', 'signs'),
+    'Race_UpdateWrongWayWarning': ('verified', 'port/race_notices.py', 'signs'),
     'Race_ResolveVehicleContacts': ('partial', 'race/ground.cpp', 'suspension contact driving remote lobby'),
     'Race_UpdateVehicleEffects': ('partial', 'race/particles.cpp', 'skids skid_audio'),
     'Race_DispatchVehicleEffects': ('verified', 'port/particle_c.py', 'publisher skids smoke dirt landing lobby'),
@@ -790,9 +790,9 @@ REVIEWS = {
     'Race_UpdateDynamicSourceVolumes': ('verified', 'port/voices.py', 'scenery_sound sound'),
     'Race_DrawTelemetryOverlay': ('missing', 'race/hud.cpp', ''),
     'Race_DrawDebugCoords': ('missing', 'race/hud.cpp', ''),
-    'Race_AddNotification': ('partial', 'race/hud.cpp', 'notifications test_phase7_timing.cpp'),
-    'Race_UpdateNotifications': ('partial', 'race/hud.cpp', 'notifications test_phase7_timing.cpp'),
-    'Race_DrawNotifications': ('partial', 'race/hud.cpp', 'notifications test_phase7_timing.cpp'),
+    'Race_AddNotification': ('verified', 'port/race_notices.py', 'notifications hud_pixels test_phase7_timing.cpp'),
+    'Race_UpdateNotifications': ('verified', 'port/race_notices.py', 'notifications hud_pixels test_phase7_timing.cpp'),
+    'Race_DrawNotifications': ('verified', 'port/race_notices.py', 'notifications hud_pixels test_phase7_timing.cpp'),
     'Race_MirrorViewportH': ('missing', 'race/camera.cpp', ''),
     'Race_DrawImmediateFlatLine': ('missing', 'race/camera.cpp', ''),
     'Race_DrawImmediatePoint': ('missing', 'race/camera.cpp', ''),
@@ -836,6 +836,7 @@ def inventory():
     from port.remote_motion import FUNCTIONS as remote_motion
     from port.network_roster import FUNCTIONS as roster
     from port.menu_reset import FUNCTIONS as reset
+    from port.race_notices import FUNCTIONS as race_notices
     from port.resource_draw import FUNCTIONS as resource_draw
     from port.resource_queue import FUNCTIONS as queue
     from port.resource_projection import FUNCTIONS as projection
@@ -865,7 +866,7 @@ def inventory():
                                'Race_UpdateVehicleVisualEffects', 'Race_UpdateVehicleObjects', 'Race_UpdateResultsUi', 'Race_DrawSpeedometer',
                                'Race_UpdateVehiclePhysics', 'Race_ResolveVehicleContacts',
                                'Race_RenderViewportFrame', 'Race_UpdateLeader', 'Race_ConfigureScreenResolution', 'Race_UpdateChaseCamera', 'Race_ResetState'},
-                              session, ready, packets, roster, remote_motion, matrices, raster_packets, texture_groups, reset, script, widgets, fonts, records, resources, projection, queue, resource_draw, cd_transport, lightmap, keyboard, banks, clocks, transitions,
+                              session, ready, packets, roster, remote_motion, matrices, raster_packets, texture_groups, reset, script, widgets, fonts, records, resources, projection, queue, resource_draw, race_notices, cd_transport, lightmap, keyboard, banks, clocks, transitions,
                               menu_panels, shade_c, cdp, ghost_capture, obstacle_math, particle_c, spline_c, weather_c, pause_c, transmission, turbo, voices, sound_requests)
     cmake = (ROOT / 'port/CMakeLists.txt').read_text()
     cmake_owners = re.findall(r'^\s*\.\./decomp/src/(\w+)\.c$', cmake, re.M)
