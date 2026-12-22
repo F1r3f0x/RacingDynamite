@@ -68,7 +68,7 @@ private:
     void update_cd_position();
     void update_menu_music(double delta);
     void select_race_music();
-    void start_race_music();
+    void start_race_music(bool probe = false);
     bool wait_for_peers();
     void poll_race_music(u32 delta_ms);
     EngineContext& ctx_;

@@ -1,12 +1,14 @@
-"""Bind the two platform.c clocks to explicit counter samples and per-game state."""
+"""Bind platform.c startup and clocks to explicit counter samples and per-game state."""
 from pathlib import Path
 import sys
 
-FUNCTIONS = ('Game_GetTime', 'Timer_GetDeltaTime')
+FUNCTIONS = ('Game_InitState', 'Game_GetTime', 'Timer_GetDeltaTime')
 
 
 def generate(source):
     text = source.read_text()
+    start = text.index('int32_t Game_InitState(void) {')
+    init = text[text.index('{', start):text.index('\n}', start) + 2]
     start = text.index('uint32_t Game_GetTime(void) {')
     game = text[text.index('{', start):text.index('\n}', start) + 2]
     start = text.index('const struct TimerDeltaFactors')
@@ -25,6 +27,19 @@ def generate(source):
                           'int32_t g_racePaused, int32_t g_MultiplayerMode)')
     assert 'accumulator_words' not in timer and 'low_word(' in timer
     return '''#include <rd/core/hal/game_time.h>
+
+typedef volatile int32_t GameCdLengthStateView[4];
+#define Audio_CheckCDMediaPresent() probe(engine)
+#define Audio_InitCDTracks() tracks(engine)
+#define g_cdAudioMediaPresent (*present)
+#define g_cdTrackLengths lengths
+#define g_CameraShakeActive (*shake)
+#define g_gameStateFlag (*flag)
+#define g_gameMainState (*state)
+int32_t rd_init_state(void *engine, RdStartupStep probe, RdStartupStep tracks,
+                      const int32_t *present, const int32_t *lengths, volatile int32_t *shake,
+                      int32_t *flag, int32_t *state)
+''' + init + '''
 
 typedef long long LONGLONG;
 #define g_nativeAccumulatedActiveTime clock->accumulated

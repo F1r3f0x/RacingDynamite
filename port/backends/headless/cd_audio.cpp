@@ -71,7 +71,14 @@ struct TocCdAudio::Stream {
     }
 };
 
-TocCdAudio::TocCdAudio() = default;
+TocCdAudio::TocCdAudio(std::filesystem::path toc) : toc_(std::move(toc)) {}
+
+bool TocCdAudio::probe_media() {
+    if (!toc_.empty() && !load_toc_json(toc_) && media_present_)
+        set_tracks({}, 0);
+    return media_present_;
+}
+
 TocCdAudio::~TocCdAudio() = default;
 
 void TocCdAudio::set_tracks(std::vector<hal::CdTrackInfo> tracks, i32 leadout) {
@@ -115,6 +122,12 @@ bool TocCdAudio::load_toc_json(const std::filesystem::path& path) {
             tracks[i].length_frames =
                 i32(i + 1 < tracks.size() ? tracks[i + 1].start_frame : leadout) - tracks[i].start_frame;
         if (!valid_tracks(tracks, i32(leadout))) return false;
+        // A repeated status query must not rewind a playing track. Track
+        // indices and lengths follow from the validated starts and lead-out.
+        if (leadout_frame_ == leadout && music_ == path.parent_path() / "music" &&
+            std::ranges::equal(tracks_, tracks, [](const auto& a, const auto& b) {
+                return a.start_frame == b.start_frame && a.is_data == b.is_data;
+            })) return true;
         set_tracks(std::move(tracks), i32(leadout));
         music_ = path.parent_path() / "music";
         return true;

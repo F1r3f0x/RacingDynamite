@@ -174,12 +174,7 @@ int main(int argc, char** argv) {
     rd::headless::HeadlessVideoOutput video;
     rd::headless::HeadlessInputSource input;
     rd::headless::PosixCaseInsensitiveVfs vfs(assets_dir / "data");
-    rd::headless::TocCdAudio cd;
-    if (std::filesystem::exists(assets_dir / "toc.json")) {
-        if (!cd.load_toc_json(assets_dir / "toc.json")) {
-            std::cerr << "Warning: failed to load " << (assets_dir / "toc.json") << "\n";
-        }
-    }
+    rd::headless::TocCdAudio cd(assets_dir / "toc.json");
 
     AudioOutput audio;
     rd::EngineContext ctx{};

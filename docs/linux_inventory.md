@@ -19,9 +19,18 @@ and nine unverified mappings. These counts include stubs and platform-specific
 helpers. They cannot estimate playability or the percentage of work left.
 The inventory now fails on a missing review or a nonexistent review path.
 
-At startup the Linux engine probes the disc and initializes the menu directly.
-Windows also has a CD prompt state. Compare missing media, replacement media,
-close events and relaunch. The [transition adapter](../port/wave_c.py)
+[Game_InitGame](../decomp/src/platform.c#L370) sets state 2 before resource
+loading. Game_InitState then sets state 1 even with no media, before the
+dispatcher can enter the CD prompt. Linux compiles that C initializer with
+per-engine fields and device callbacks. [Startup replay](../port/tests/replay_startup.py)
+compares eight initializations against Windows with the two device calls
+intercepted, including the final camera shake word. The separate prompt
+routine remains missing if state 2 is dispatched independently. The file
+backend checks insertion, replacement and removal on status queries. A
+replacement with an identical track layout and no intervening removal
+cannot be distinguished from the same disc.
+
+The [transition adapter](../port/wave_c.py)
 compiles the C gradient builder and both C wave routines. The first wave
 initializes a shared immutable table. The [wave replay](../port/tests/replay_wave.py)
 compares all 324,000 bytes and all pixels in 273 menu and race frames at

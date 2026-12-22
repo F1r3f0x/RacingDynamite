@@ -437,6 +437,14 @@ Game_ProcessFrame, Audio_CheckCDMediaPresent, Audio_InitCDTracks and
 Menu_Tick. The normal `--trace-out` stream still includes detailed portable
 menu and race state at the end of each tick.
 
+The [platform adapter](../port/game_time.py) also compiles Game_InitState.
+The media probe always runs. Only a present disc triggers track discovery.
+Both paths enter the menu, including when the file backend finds no readable
+music table. The replay compares eight Windows state transitions and tests
+insertion, repeated probes during playback, a changed track layout, invalid
+JSON, removal and engine reuse. The comparison of startup state supplies the
+device replies separately from the recorded hardware trace.
+
 ```sh
 python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_startup.py
 python ../run-build-scratch.py -- sh -ec '

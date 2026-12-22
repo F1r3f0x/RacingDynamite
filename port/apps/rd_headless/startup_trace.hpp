@@ -15,8 +15,7 @@ inline int trace_startup(const std::filesystem::path& assets, std::istream& inpu
         !data.contains("limit") || !data["limit"].is_number_unsigned())
         return 2;
     const auto limit = data["limit"].get<u64>();
-    TocCdAudio cd;
-    if (!cd.load_toc_json(assets / "toc.json")) return 1;
+    TocCdAudio cd(assets / "toc.json");
     FixedStepClock clock;
     PosixCaseInsensitiveVfs vfs(assets / "data");
     HeadlessInputSource keys;

@@ -43,7 +43,7 @@ REVIEWS = {
     'Game_InitGame': ('partial', 'engine.cpp', 'startup sdl'),
     'Game_ShutdownGame': ('partial', 'engine.cpp', 'startup sdl'),
     'Game_InitResources': ('partial', 'engine.cpp', 'startup sdl backdrop video_modes'),
-    'Game_InitState': ('partial', 'engine.cpp', 'startup sdl'),
+    'Game_InitState': ('verified', 'engine.cpp', 'startup sdl'),
     'Game_CleanupResources': ('partial', 'engine.cpp', 'startup sdl'),
     'Game_ProcessFrame': ('partial', 'engine.cpp', 'startup full_races'),
     'Game_StateDispatcher': ('partial', 'engine.cpp', 'startup full_races ready lobby packets'),

@@ -43,6 +43,8 @@ class ICdAudio {
 public:
     virtual ~ICdAudio() = default;
 
+    // Refresh only on a device status query, never from the PCM mixer.
+    virtual bool probe_media() { return media_present(); }
     virtual bool media_present() const noexcept = 0;
     virtual i32 track_count() const noexcept = 0;
     virtual i32 total_length_frames() const noexcept = 0;

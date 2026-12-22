@@ -188,7 +188,57 @@ void test_menu_navigation() {
 
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    if (argc == 3 && std::string_view(argv[1]) == "--media-changes") {
+        rd::headless::TocCdAudio drive(argv[2]);
+        rd::EngineContext ctx;
+        ctx.services.cd_audio = &drive;
+        rd::Engine engine(ctx);
+        if (!engine.init()) return 1;
+        std::string command;
+        while (std::cin >> command) {
+            if (command == "poll") {
+                if (engine.check_cd_media_present() && !engine.init_cd_tracks()) return 1;
+            } else if (command == "play") {
+                if (!engine.play_cd_track(2)) return 1;
+                std::array<rd::i16, 8192> pcm{};
+                engine.mix_audio(pcm);
+            } else if (command == "relaunch") {
+                engine.shutdown();
+                if (!engine.init()) return 1;
+            } else return 2;
+            std::cout << ctx.cd.media_present << ' ' << drive.track_count() << ' ' << ctx.cd.is_playing
+                      << ' ' << drive.current_frame() << ' ' << ctx.cd.disc_changed << std::endl;
+        }
+        engine.shutdown();
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--startup-media") {
+        rd::headless::TocCdAudio drive;
+        rd::EngineContext ctx;
+        ctx.services.cd_audio = &drive;
+        rd::Engine engine(ctx);
+        for (int count : {0, 1, 2, 3, 4, 7, 99, 0}) {
+            std::vector<rd::hal::CdTrackInfo> tracks;
+            int start = 150;
+            for (int i = 1; i <= count; ++i) {
+                int length = 3000 + i;
+                tracks.push_back({i, i == 1, rd::hal::CdMsf::from_frames(start), start, length});
+                start += length;
+            }
+            drive.set_tracks(std::move(tracks), start);
+            int probes = 0, tables = 0;
+            engine.on_entry = [&](std::string_view name, rd::u32) {
+                if (name == "Audio_CheckCDMediaPresent") ++probes;
+                if (name == "Audio_InitCDTracks") ++tables;
+            };
+            if (!engine.init()) return 1;
+            std::cout << count << ' ' << probes << ' ' << tables << ' ' << ctx.game.main_state << ' '
+                      << ctx.game.state_flag << ' ' << ctx.world.camera_shake << '\n';
+            engine.shutdown();
+        }
+        return 0;
+    }
     test_types_and_pool_handle();
     test_misaligned_binary_reader_writer();
     test_engine_and_cd_toc();

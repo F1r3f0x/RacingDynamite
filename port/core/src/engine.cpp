@@ -1,3 +1,4 @@
+#include <rd/core/hal/game_time.h>
 #include <rd/core/gfx/menu_widgets.h>
 #include "race/viewport.h"
 #include <rd/core/engine.hpp>
@@ -17,8 +18,9 @@ RdCdTable cd_table(CdState& cd) {
 bool Engine::check_cd_media_present() {
     if (on_entry) on_entry("Audio_CheckCDMediaPresent", 0x00457b50);
     auto* cd = ctx_.services.cd_audio;
-    if (!cd || !cd->media_present()) {
+    if (!cd || !cd->probe_media()) {
         ctx_.cd.media_present = 0;
+        ctx_.cd.is_playing = 0;
         return false;
     }
     ctx_.cd.media_present = 1;
@@ -133,7 +135,14 @@ void Engine::update_menu_music(double delta) {
     const bool poll = cd.menu_poll_ms > 2000;
     if (poll) cd.menu_poll_ms %= 2025;
     const int mode = menu.values[11][2];
-    if (cd.menu_mode == mode && (!poll || ctx_.services.cd_audio->is_playing())) return;
+    if (cd.menu_mode == mode) {
+        if (!poll) return;
+        auto* drive = ctx_.services.cd_audio;
+        if (drive->is_playing()) {
+            drive->probe_media();
+            if (drive->is_playing()) return;
+        }
+    }
     cd.menu_mode = mode;
     silence_output();
     if (!check_cd_media_present() || !init_cd_tracks()) return;
@@ -157,9 +166,10 @@ void Engine::select_race_music() {
     ctx_.cd.race_track = track;
 }
 
-void Engine::start_race_music() {
+void Engine::start_race_music(bool probe) {
     ctx_.cd.menu_mode = -99;
     if (!ctx_.services.automatic_music || !ctx_.services.cd_audio) return;
+    if (probe && (!check_cd_media_present() || !init_cd_tracks())) return;
     // Windows uses physical track numbers. Track 1 contains game data.
     if (!ctx_.world.settings.cd_music_enabled || !play_cd_track(ctx_.cd.race_track)) stop_cd();
 }
@@ -209,10 +219,10 @@ bool Engine::init() {
     if (ctx_.services.video) {
         ctx_.services.video->set_mode(320, 200);
     }
-    check_cd_media_present();
-    init_cd_tracks();
-    ctx_.game.main_state = 1;
-    ctx_.game.state_flag = 1;
+    rd_init_state(this, [](void* p) { static_cast<Engine*>(p)->check_cd_media_present(); },
+                  [](void* p) { static_cast<Engine*>(p)->init_cd_tracks(); },
+                  &ctx_.cd.media_present, ctx_.cd.track_lengths.data(), &ctx_.world.camera_shake,
+                  &ctx_.game.state_flag, &ctx_.game.main_state);
     ctx_.platform.native_stage = 1;
     initialized_ = true;
     return true;
@@ -285,7 +295,7 @@ bool Engine::wait_for_peers() {
         ctx_.fonts.fonts[id].alignment = 0;
         if (result != 1) return false;
         menu.tick_ready(*link);
-        if (menu.session.stage == 3) start_race_music();
+        if (menu.session.stage == 3) start_race_music(true);
     }
     // Windows checks the next barrier on the same frame as the load reply.
     if (menu.session.stage == 3) {
@@ -348,7 +358,7 @@ bool Engine::tick() {
         draw_loading(ctx_.world, 81);
         if (ctx_.services.audio && !ctx_.world.load_sounds(*ctx_.services.vfs, ctx_.mixer)) return false;
         if (ctx_.world.settings.multiplayer_mode != 3 && ctx_.world.settings.multiplayer_mode != 4) {
-            start_race_music();
+            start_race_music(true);
             ctx_.world.begin_countdown(ctx_.platform);
         }
         draw_loading(ctx_.world, 84);

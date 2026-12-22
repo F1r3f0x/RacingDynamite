@@ -702,7 +702,7 @@ struct RaceWorldState {
     // instrument handles belong to the race. The system fonts stay live.
     std::array<std::array<i32, 3>, 3> instruments{{{-1, -1, -1}, {-1, -1, -1}, {-1, -1, -1}}};
     std::array<i32, 9> hud_fonts{-1, -1, -1, -1, -1, -1, -1, -1, -1};
-    bool camera_shake = false;
+    i32 camera_shake = 0;
     void update_sign(std::size_t index);
     bool update_camera(std::size_t index);
     RaceTiming timing;

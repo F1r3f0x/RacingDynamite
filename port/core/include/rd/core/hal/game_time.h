@@ -15,6 +15,11 @@ typedef struct {
     uint32_t sum, count, origin;
 } RdRaceClock;
 
+typedef void (*RdStartupStep)(void *engine);
+int32_t rd_init_state(void *engine, RdStartupStep probe, RdStartupStep tracks,
+                      const int32_t *present, const int32_t *lengths, volatile int32_t *shake,
+                      int32_t *flag, int32_t *state);
+
 uint32_t rd_game_time(RdGameClock *clock, int active, int available, long long start,
                       long long counter, long long frequency, uint32_t fallback);
 double rd_timer_delta(RdRaceClock *clock, uint32_t tick, int32_t paused, int32_t mode);
