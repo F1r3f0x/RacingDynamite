@@ -657,9 +657,32 @@ The [menu replay](../port/tests/replay_menu.py) runs the Windows callback
 with a canceled setup dialog and compares the return to the preceding menu.
 The session replay checks the reset of all 23 preview slots, the host slot,
 selection and retry counters. Host and join routes use a test transport.
-The peer index swap has direct comparisons but still needs live packet
-callers. Both applications use NullNetworkTransport and cancel setup.
-Live multiplayer sessions and the native setup dialog remain open.
+
+### Multiplayer lobby and race settings
+
+The [session adapter](../port/menu_session.py) compiles Menu_NetworkLobbyTick,
+Menu_SyncMultiplayerTransition and Menu_FilterCarIndex with per-engine
+storage. MenuState uses the active transport to poll slots, send the host
+roster, exchange car selections and collect the start signal. The host
+waits for a peer before accepting Enter. The client swaps the assigned
+slot with slot zero when importing driver names, flags, cars and grid order.
+
+The [lobby replay](../port/tests/replay_lobby.py) checks 181 Windows
+exchanges with scripted transport callbacks, including poll order, packet
+contents, six-tick timing, peer selection, stage and all 1,431 settings
+bytes. The Windows test starts with cleared stack scratch. Linux always
+zeros unused outgoing name bytes and bounds copies to 14 characters plus
+a terminator. The replay checks rejection of 12 malformed or misdirected
+client messages separately. The [paired engine test](../port/tests/menu_lobby.hpp)
+drives two menus through an in-memory transport to the first loading stage
+of the USA track and checks both car mappings. This covers the index swap
+through its packet caller. The lobby and transition remain partial.
+
+Both applications still use NullNetworkTransport and cancel setup. The
+native setup dialog, external transport, lobby graphics, disconnects,
+load and start barriers, synchronized driving and cross-machine play are
+open. Run `replay_session.py` and `replay_lobby.py` with rd_input_tests
+built. The lobby test accepts an optional path to that executable.
 
 Some Windows routines prefixed with Menu run during races. In particular,
 track placements register triangle groups and the race updates texture layers
@@ -760,9 +783,9 @@ four lobby values, three main and multiplayer selection combinations,
 four screen sizes, all car slots, variable name lengths and nonzero
 padding. A further 12 live routes exercise track loading and quit.
 Verification of Menu_ApplySettings covers valid car indices and terminated
-names. The native adapter bounds each name copy to 15 bytes. The engine
-supplies local lobby state 2. The other lobby values are direct routine
-tests and do not establish network support.
+names. The native adapter bounds each name copy to 15 bytes. Offline races
+use lobby state 2. The paired engine test covers states 3 and 4 through
+the first loading stage.
 
 The application saves the applied menu settings at the end of the
 transition before attempting to load a race or quit. The core test

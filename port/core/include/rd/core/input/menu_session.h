@@ -16,7 +16,17 @@ typedef struct RdMenuSession {
     uint32_t active[23];
     int32_t ticks, retry, host, selected;
     int32_t mode, stage, pending;
+    int32_t ready, racers, peers;
+    uint32_t connected[7];
 } RdMenuSession;
+
+typedef struct RdLobbyOps {
+    int32_t (*poll)(void *, uint32_t connected[7]);
+    void (*send)(void *, int32_t peer, const void *packet, uint32_t size);
+    uint32_t (*receive)(void *, int32_t *peer, void *packet, uint32_t capacity);
+} RdLobbyOps;
+int rd_menu_exchange(RdMenuSession *session, uint8_t image[1431], int sync,
+                     const RdLobbyOps *ops, void *context);
 
 typedef struct RdSessionOps {
     void (*close)(void *);

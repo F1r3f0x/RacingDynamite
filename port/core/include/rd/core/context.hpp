@@ -276,12 +276,14 @@ struct MenuState {
     SettingsImage export_settings() const;
     void prepare_names();
     formats::BtzSettings apply_settings();
+    void tick_lobby(hal::INetworkTransport& network, bool closing = false);
     void process_controls(input::InputState& input, double delta = 0, hal::INetworkTransport* network = nullptr);
 
 private:
     formats::BtzSettings settings_{};
     i32 difficulty_limit_ = 0;
     bool reset_back_ = false;
+    bool lobby_initialized_ = false;
     void save_preview();
     void poll_controls(input::InputState& input, hal::INetworkTransport* network);
     void read_defaults(const SettingsImage& image);

@@ -15,6 +15,9 @@ public:
     virtual void close_session() = 0;
     virtual Setup setup_session() = 0;
     virtual void poll_players() = 0;
+    // Contiguous remote slots after polling. Slot numbers exclude the local player.
+    virtual u32 peer_count() const noexcept { return 0; }
+    virtual bool peer_active(u32 slot) const noexcept { return slot < peer_count(); }
     virtual bool active() const noexcept = 0;
     virtual bool send(u32 peer_id, std::span<const u8> payload) = 0;
     virtual std::size_t receive(u32& out_peer_id, std::span<u8> dst) = 0;

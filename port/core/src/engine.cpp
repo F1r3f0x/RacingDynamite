@@ -412,7 +412,9 @@ bool Engine::tick() {
             if (timer >= 28.8) {
                 timer = 0;
                 menu.control_delay = 0;
-                const auto settings = menu.apply_settings();
+                const bool lobby = menu.active_page == 14 && ctx_.services.network && ctx_.services.network->active();
+                if (lobby) menu.tick_lobby(*ctx_.services.network, true);
+                const auto settings = lobby ? menu.saved_settings() : menu.apply_settings();
                 // Menu_Tick commits the applied choices before loading the track or quitting.
                 if (on_menu_settings_applied) on_menu_settings_applied();
                 if (menu.pending_callback == 1) menu.exit_requested = true;
@@ -420,6 +422,8 @@ bool Engine::tick() {
                 menu.pending_callback = 0;
             }
         }
+        if (menu.active_page == 14 && ctx_.services.network && !ctx_.game.race_load_stage)
+            menu.tick_lobby(*ctx_.services.network);
         if (ctx_.services.audio && !ctx_.game.race_load_stage)
             ctx_.mixer.set_master_volume(menu.values[11][1] * 6553);
         if (!menu.exit_requested && !ctx_.game.race_load_stage)

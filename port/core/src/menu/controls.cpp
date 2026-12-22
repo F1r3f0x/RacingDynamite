@@ -64,6 +64,7 @@ void MenuState::reset_navigation() {
     // Rebuild the difficulty widget from earned progress. Active codes
     // reapply their limits on the next poll, including automatic Enter.
     difficulty_limit_ = int(settings_.menu_setting_player_count);
+    lobby_initialized_ = false;
     returning_from_race = true;
     save_preview();
 }
@@ -132,12 +133,13 @@ void MenuState::apply_action(i32 action, hal::INetworkTransport* network) {
             [](void* ctx) { return ctx ? int(static_cast<Transport*>(ctx)->setup_session()) : 0; },
             [](void* ctx) { if (ctx) static_cast<Transport*>(ctx)->poll_players(); },
         };
+        lobby_initialized_ = false;
+        session.ready = session.racers = session.peers = 0;
         if (rd_menu_session(&session, u8(action), &ops, network)) reset_back_ = true;
     }
     // Menu_ProcessPageKey suppresses Back on the main page and skips language 1.
     if (active_page == main_menu && action == -6) return;
-    // The offline lobby cannot accept a start request.
-    if (active_page == lobby) return;
+    if (active_page == lobby && (action != 6 || session.mode != 3 || session.peers <= 0)) return;
     auto& value = values[active_page][selected_item];
     if ((active_page == 16 || active_page == 17) && (action == 3 || action == -3)) {
         if (!preview_timer) preview_slot = value;
@@ -258,6 +260,7 @@ void MenuState::poll_controls(input::InputState& input, hal::INetworkTransport* 
             sound_events.emplace_back(2, 65000);
             continue;
         }
+        if (active_page == lobby && (!enter || session.mode != 3 || session.peers <= 0)) continue;
         previous_selection = selected_item;
         if (active_page != language) {
             if (enter || back) sound_events.push_back(0);

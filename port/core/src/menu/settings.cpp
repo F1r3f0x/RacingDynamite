@@ -114,9 +114,50 @@ formats::BtzSettings MenuState::apply_settings() {
     std::array<i32, std::size(pages)> choices;
     for (std::size_t i = 0; i < choices.size(); ++i)
         choices[i] = selections[pages[i]];
-    // The local game enters Menu_ApplySettings in offline lobby state 2.
-    rd_menu_apply(image.data(), choices.data(), car_map.data(), 2);
+    const int mode = active_page == 14 && (session.mode == 3 || session.mode == 4) ? session.mode : 2;
+    rd_menu_apply(image.data(), choices.data(), car_map.data(), mode);
     formats::load_btz_settings(image, settings_);
     return settings_;
+}
+
+void MenuState::tick_lobby(hal::INetworkTransport& network, bool closing) {
+    if (active_page != 14 || !network.active() || (session.mode != 3 && session.mode != 4)) return;
+    using Transport = hal::INetworkTransport;
+    static const RdLobbyOps ops{
+        [](void* ctx, u32* connected) {
+            auto& transport = *static_cast<Transport*>(ctx);
+            transport.poll_players();
+            auto count = transport.peer_count();
+            if (count > 7) return 0;
+            for (u32 i = 0; i < count; ++i) connected[i] = transport.peer_active(i);
+            return int(count);
+        },
+        [](void* ctx, i32 peer, const void* data, u32 size) {
+            if (peer >= 0) static_cast<Transport*>(ctx)->send(u32(peer), {static_cast<const u8*>(data), size});
+        },
+        [](void* ctx, i32* peer, void* data, u32 capacity) {
+            u32 sender = u32(*peer);
+            auto size = static_cast<Transport*>(ctx)->receive(sender, {static_cast<u8*>(data), capacity});
+            *peer = i32(sender);
+            return size <= capacity ? u32(size) : 0u;
+        }
+    };
+    if (!lobby_initialized_) {
+        apply_settings();
+        lobby_initialized_ = true;
+    }
+    if (settings_.game_mode == 2 && network.peer_count() <= 7)
+        settings_.num_racers = i32(network.peer_count()) + 1;
+    auto image = formats::save_btz_settings(settings_);
+    if (closing && !session.stage) session.stage = 1;
+    if (!session.stage) rd_menu_exchange(&session, image.data(), 0, &ops, &network);
+    if (session.stage == 1) rd_menu_exchange(&session, image.data(), 1, &ops, &network);
+    formats::load_btz_settings(image, settings_);
+    values[9][0] = settings_.difficulty_tier;
+    values[9][2] = settings_.obstacles_enabled;
+    if (session.stage == 2 && !pending_callback && !closing) {
+        pending_callback = 2;
+        rd_menu_transition(&control_delay, transition_timers.data(), 2, 6);
+    }
 }
 } // namespace rd
