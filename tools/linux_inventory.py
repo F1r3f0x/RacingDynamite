@@ -705,7 +705,7 @@ REVIEWS = {
     'Race_ResolveVehicleContacts': ('partial', 'race/ground.cpp', 'suspension contact driving remote lobby'),
     'Race_UpdateVehicleEffects': ('partial', 'race/particles.cpp', 'skids skid_audio'),
     'Race_DispatchVehicleEffects': ('verified', 'port/particle_c.py', 'publisher skids smoke dirt landing lobby'),
-    'Race_SpawnEnvironmentalParticles': ('partial', 'race/particles.cpp', 'environment'),
+    'Race_SpawnEnvironmentalParticles': ('verified', 'port/particle_c.py', 'environment smoke'),
     'Race_SpawnScenerySourceParticles': ('verified', 'port/obstacle_math.py', 'hazards smoke'),
     'Race_SpawnDirtParticles': ('verified', 'port/particle_c.py', 'dirt publisher'),
     'Race_SpawnLandingPuffParticles': ('verified', 'port/particle_c.py', 'landing publisher'),

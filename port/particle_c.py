@@ -2,10 +2,12 @@
 from pathlib import Path
 import re
 import sys
+from textwrap import dedent, indent
 
 FUNCTIONS = ('Race_SpawnDirtParticles', 'Race_SpawnLandingPuffParticles',
              'Race_SpawnTireSmokeParticles', 'Race_PublishSceneryParticle', 'Race_DispatchVehicleEffects',
-             'Race_UpdateSceneryParticles', 'Race_SpawnEliminationParticles', 'Race_SpawnWaterSplashParticles')
+             'Race_UpdateSceneryParticles', 'Race_SpawnEliminationParticles', 'Race_SpawnWaterSplashParticles',
+             'Race_SpawnEnvironmentalParticles')
 
 
 def selection(text):
@@ -148,6 +150,39 @@ int rd_water_spray(RdWaterSpray *car, uint32_t *seed, SceneryParticle out[2])
 """
 
 
+def environment(text):
+    start = text.index('void Race_SpawnEnvironmentalParticles(void)\n{')
+    body = text[start:text.index('\n}', start)]
+    gate = body[body.index('        first_smoke ='):body.index('        descriptor_offset =')]
+    # The checked placement and flags remain stable across RNG calls.
+    old_position = ('*(volatile int32_t *)((uint32_t)g_raceTrackPositions +\n'
+                    '                                      ((uint32_t)index << 2))')
+    assert old_position in gate
+    gate = gate.replace(old_position, 'position_flag')
+    gate = gate.replace('g_raceTireSmokeEnabled', 'smoke').replace('g_raceSceneryDetailEnabled', 'detail')
+    gate = gate.replace('g_gameMode', 'mode').replace('ENV_SOURCE()->timer', '(*timer)')
+    gate = gate.replace('row->timer', '(*timer)').replace('continue;', 'return 0;')
+    packet_start = body.index('        if (drop) {\n            /* Drops')
+    packet = body[packet_start:body.index('        Race_PublishSceneryParticle', packet_start)]
+    packet = packet.replace('state.y', 'y').replace('state.variant', 'kind')
+    packet = packet.replace('(int32_t)&g_raceSmokeFrames[kind == 8 ? 9 : 0]', 'kind == 8 ? 9 : 0')
+    packet = packet.replace('(int32_t)&g_raceSmokeFrames[first_smoke ? 0 : 9]', 'first_smoke ? 0 : 9')
+    code = (gate + packet).replace('Random_GetUnitFloat()', 'rd_impact_random(seed)')
+    return """int rd_environment_source(int32_t kind, int32_t *timer, const int32_t position[3],
+                          int smoke, int detail, int mode, int32_t position_flag,
+                          uint32_t *seed, SceneryParticle *particle)
+{
+    const int32_t x = position[0], y = position[1], z = position[2];
+    volatile double coordinate;
+    int32_t converted;
+    double threshold, jitter;
+    int first_smoke, drop;
+""" + indent(dedent(code), '    ') + """    *timer = 0;
+    return 1;
+}
+"""
+
+
 def generate(source):
     text = source.read_text()
     yield """#include "particle_c.h"
@@ -158,10 +193,13 @@ def generate(source):
 extern float rd_impact_random(uint32_t *seed);
 _Static_assert(sizeof(SceneryParticle) == 100, "particle words");"""
     for line in text.splitlines():
+        if line.startswith('const volatile double g_raceEnvJitterBias '):
+            continue
         if line.startswith('int32_t g_raceParticlePriorities['):
             yield 'static const ' + line
         if line.startswith(('const volatile double g_raceSmoke', 'const volatile double g_raceLanding',
-                            'const volatile double g_raceElimination', 'const volatile double g_raceDirt', 'const volatile double g_raceParticleFarTime')):
+                            'const volatile double g_raceElimination', 'const volatile double g_raceDirt',
+                            'const volatile double g_raceParticleFarTime', 'const volatile double g_raceEnv')):
             yield 'static ' + line
     # Advance the clock even on tracks with no registered groups.
     intervals = next(line for line in text.splitlines() if line.startswith('int32_t g_racePathIntervals['))
@@ -184,6 +222,7 @@ int rd_texture_tick(int32_t track, float *timer)
     yield selection(text)
     yield pursue(text)
     yield water_spray(text)
+    yield environment(text)
     for name in FUNCTIONS[:3]:
         yield emitter(text, name)
     start = text.index('void Race_DispatchVehicleEffects(void)\n{')

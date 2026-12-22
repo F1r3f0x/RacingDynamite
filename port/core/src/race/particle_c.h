@@ -11,6 +11,9 @@ typedef struct {
     int32_t rear;
 } RdTrailCar;
 int rd_pursuit_trail(const RdTrailCar *car, uint32_t *seed, SceneryParticle packets[3]);
+int rd_environment_source(int32_t kind, int32_t *timer, const int32_t position[3],
+                          int smoke, int detail, int mode, int32_t position_flag,
+                          uint32_t *seed, SceneryParticle *particle);
 
 int rd_texture_tick(int32_t track, float *timer);
 

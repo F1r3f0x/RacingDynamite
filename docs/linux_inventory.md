@@ -1137,6 +1137,21 @@ belongs to the world. The [weather](../port/tests/replay_weather.py),
 [environment](../port/tests/replay_environment.py) and
 [skid](../port/tests/replay_skids.py) comparisons exercise those call sites.
 
+The [environment adapter](../port/particle_c.py) uses the original C
+emission gate, timer, draw order and sprite packet arithmetic for each
+validated placement. [Linux](../port/core/src/race/particles.cpp) walks
+the sources in order and publishes each packet into the live particle pool.
+The original frame pointers become sprite frame indices. The
+[environment replay](../port/tests/replay_environment.py) matches
+timers, random state and packet fields in 1,296 Windows cases, including
+336 emissions. The [smoke replay](../port/tests/replay_smoke.py) matches
+600 subsequent position, frame and mesh updates. This verifies stable
+source records and valid placement coordinates. The injected Windows
+callback mutations that change source addresses or kinds during a draw
+are outside the native interface.
+[Environment results](../build/live-session/time-trial-render-divergence/environment-replay.log)
+[Smoke results](../build/live-session/time-trial-render-divergence/smoke-replay.log)
+
 ## Lisa 3D rendering
 
 The Linux renderer combines packet variants and edge walkers. The scene and
