@@ -1962,6 +1962,30 @@ Time Trial ghost loading.
 [Cup results and saved records](../build/live-session/pro-yodel-final-lap/board-clock-cup-results.json)
 [Profile and Time Trial replay](../build/live-session/pro-yodel-final-lap/profile-regression.log)
 
+After the spline inset correction, the synchronized Pro cup matches the
+Windows results on all nine attempts. Both builds qualify on the same
+five courses, exhaust their credits at Snake Island, and return to the
+menu with the earned tier preserved. All 54 finishing places, each
+player lap and total time, and the six standings totals agree. All nine
+starting BTZ files and the final 1,431-byte BTZ match byte for byte.
+
+All 61 dense Brazil frames match position, velocity, yaw and random
+state. The three recorded AI decisions agree on lookahead and integer
+controls. The live dynamics packet on half-step 9528 retains a
+`2.78e-17` roll difference. Across the full cup, 1,419 of 1,444 sampled
+poses match exactly. The largest measured position difference is
+`9.38e-6` world units on the first Yodel Peaks retry. This run used a
+starter car, the earned Pro profile, the original clocks and results
+input timing, and the SDL computer-driver fixture.
+
+[Complete Pro cup and standings](../build/live-session/pro-brazil-final-lap/patched-cup-results.json)
+[Cup pose and starting profile comparison](../build/live-session/pro-brazil-final-lap/patched-cup-comparison.json)
+[Final BTZ comparison](../build/live-session/pro-brazil-final-lap/patched-final-profile-comparison.json)
+[Dense Brazil replay](../build/live-session/pro-brazil-final-lap/patched-frame-comparison.json)
+[AI decision replay](../build/live-session/pro-brazil-final-lap/patched-ai-comparison.json)
+[Live and same-input dynamics comparison](../build/live-session/pro-brazil-final-lap/patched-dynamics-comparison.json)
+[SDL fixture log](../build/live-session/pro-brazil-final-lap/patched.log)
+
 ### Synchronized Pro Yodel Peaks and recovery state
 
 The two builds started the first Yodel Peaks attempt with the same earned
