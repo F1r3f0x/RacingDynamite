@@ -87,7 +87,9 @@ void insert_time(formats::TrackRecordEntry& table, f64 time, const auto& name) {
 } // namespace
 
 bool RaceWorldState::publish_records() {
-    if (!results.page || players.empty() || players.front().controller_kind != 0) return false;
+    // The original viewport skips the results UI once the exit fade starts.
+    if (!results.page || results_fading() || players.empty() || players.front().controller_kind != 0)
+        return false;
     for (std::size_t i = 0; i < std::min(players.size(), racers.size()); ++i)
         if (!players[i].controller_kind && !racers[i].has_quit_or_finished) return false;
     auto& records = settings.track_records.at(track.index);

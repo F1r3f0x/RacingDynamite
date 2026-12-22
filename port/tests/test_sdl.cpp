@@ -162,11 +162,17 @@ bool play_championship(const std::filesystem::path& path, rd::EngineContext& ctx
 // Run the menu, the normal race loop, and the results fade with SDL input
 // and presentation. Use the same fixed clock and computer driver as rd_headless.
 void live_race(const char* path, const char* assets, const char* recording, std::string_view route,
-               int car_steps = 0, const char* board_clocks = nullptr) {
+               int car_steps = 0, const char* board_clocks = nullptr, const char* trial_clocks = nullptr) {
     const bool single = route == "single";
     const bool championship = route == "championship";
     const bool reload = route == "reload";
     const bool saved_route = route != "drive";
+    std::ifstream trial_schedule;
+    if (trial_clocks) {
+        check(route == "drive-saved");
+        trial_schedule.open(trial_clocks);
+        check(bool(trial_schedule));
+    }
     rd::sdl::Backend backend;
     check(backend.open());
     rd::headless::FixedStepClock clock(championship ? 28 : 16);
@@ -202,7 +208,15 @@ void live_race(const char* path, const char* assets, const char* recording, std:
 
     const bool drive_saved = saved_route && !reload;
     int fade_updates = 0;
+    bool replaying_trial = false;
     auto step = [&] {
+        if (trial_clocks && (replaying_trial || ctx.game.race_load_stage == 3)) {
+            replaying_trial = true;
+            rd::u32 recorded_clock;
+            check(bool(trial_schedule >> recorded_clock));
+            check(recorded_clock > ctx.platform.last_frame_time_ms);
+            clock.set_ms(recorded_clock);
+        }
         const bool was_racing = ctx.game.in_race;
         const int fade = ctx.world.results.fade;
         check(backend.begin_frame() && engine.tick());
@@ -320,7 +334,14 @@ void live_race(const char* path, const char* assets, const char* recording, std:
         check(saved != single && !ctx.game.in_race && ctx.game.menu_state == 1);
         if (single) std::cout << ' ' << fade_updates << '\n';
     }
-    if (!single) profile.store(engine);
+    if (trial_clocks) {
+        // The original capture stops after the return to menu, before any
+        // settings written during application shutdown.
+        check((trial_schedule >> std::ws).eof());
+        std::cout << "menu " << ctx.platform.last_frame_time_ms << ' ' << fade_updates << '\n';
+    } else if (!single) {
+        profile.store(engine);
+    }
     engine.shutdown();
 }
 
@@ -567,10 +588,10 @@ int main(int argc, char** argv) {
     check(SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD));
     if (argc == 5 && std::string_view(argv[1]) == "--trial-profile") {
         trial(argv[2], std::stod(argv[3]), std::stoi(argv[4]) != 0);
-    } else if (argc == 6 && std::string_view(argv[1]) == "--live-trial") {
+    } else if ((argc == 6 || argc == 7) && std::string_view(argv[1]) == "--live-trial") {
         const std::string_view route(argv[5]);
         check(route == "drive" || route == "drive-saved" || route == "reload");
-        live_race(argv[2], argv[3], argv[4], route);
+        live_race(argv[2], argv[3], argv[4], route, 0, nullptr, argc == 7 ? argv[6] : nullptr);
     } else if (argc == 4 && std::string_view(argv[1]) == "--live-single-race") {
         live_race(argv[2], argv[3], nullptr, "single");
     } else if (argc >= 4 && argc <= 6 && std::string_view(argv[1]) == "--live-championship") {

@@ -727,7 +727,7 @@ REVIEWS = {
     'Race_QueryGroundSurface': ('partial', 'race/ground.cpp', 'ground strikes recovery opening_clock'),
     'Race_CollectClearanceEdges': ('partial', 'race/ground.cpp', 'walls'),
     'Race_UpdateLapTimes': ('verified', 'port/game_time.py', 'timing'),
-    'Race_UpdateResultsUi': ('partial', 'race/results.cpp', 'results results_art results_resize championship_cup awards retry boards split_awards race_joystick'),
+    'Race_UpdateResultsUi': ('partial', 'race/results.cpp', 'results results_art results_resize championship_cup awards retry boards split_awards race_joystick records profile test_sdl.cpp'),
     'Race_DrawResultsPrompt': ('partial', 'race/results.cpp', 'results results_art'),
     'Race_UpdateAiController': ('partial', 'race/ai.cpp', 'ai ai_courses ai_field opening_clock'),
     'Race_RenderViewportFrame': ('partial', 'race/camera.cpp', 'track_frames view_setup views flyby video_modes results results_resize codes finish_hud grid_arrows vehicle_frames opening_clock'),

@@ -1327,7 +1327,7 @@ below separate from whole-function credit.
 | 7 | Pause and retry controls | Partial | race/pause.cpp | results compares 2,688 Windows keyboard cases. race_joystick compares 2,116 polls and checks the live credit debit, retry countdown and fade. The live retry can still be changed to Quit before the fade. results_retry drives both Pursue keyboard exits in independent sessions. Compare physical controllers and the remaining race modes. |
 | 7 | Localized pause, HUD and results | Partial | race/pause.cpp, hud.cpp, results.cpp | pause_pixels verifies pause and both prompts on the same redrawn scene background. Compare full HUD and results text, palettes and live timing. |
 | 7 | Human driving, AI, collision and recovery | Partial | race/driving.cpp, ai.cpp, collisions.cpp | driving, ai, walls, pairs, recovery. Compare complete race trajectories |
-| 7 | Championship, Single Race, Pursue and Time Trial | Partial | race/results.cpp, replay.cpp | opening_clock covers normal menu entry and the first race frames in all four modes. Solo Canada Single Race and novice Championship check completion, records and quit. Amateur checks credits, retries, game over in both builds and an earned Pro unlock in SDL. Sustained driving parity and split-screen results still need live comparisons. |
+| 7 | Championship, Single Race, Pursue and Time Trial | Partial | race/results.cpp, replay.cpp | opening_clock covers normal menu entry in all four modes. Solo Canada Single Race and novice Championship check completion and records. A synchronized Pro cup matches all nine attempts. The synchronized Canada Time Trial quit matches the original profile and ghost files. Winning later cups, other Time Trial courses and split-screen results still need live comparisons. |
 | 7 | Animated obstacles and reflected motion | Partial | race/checkpoints.cpp | checkpoints checks 1,188 marker emissions over two cycles and the disabled setting. obstacles compares 12,994 ticks at Windows startup precision with Linux terrain samples and controlled axle motion. It checks yaw rate, impact, flight, bounce and settling. It includes three headings, separation, the height cutoff, wrecked, submerged and rolling cars, retained impulse and random state. Compare live axle history, sound and terrain queries independently. |
 | 7 | Moving sound sources | Partial | race/sound.cpp | scenery_sound compares 2,240 volume results against Windows and checks 208 live loops across 14 course setups. The original updates volume only. Compare final mixed audio through an entire race. |
 | 7 | Crash damage and impact effects | Partial | race/collisions.cpp, race/recovery.cpp | pairs, fragments, recovery and water cover contact and recovery. pair_effects compares heavy impact debris and collision voice volumes, including the strict 15-unit threshold. contact_effects checks 960 landing and wall cases and 792 sound requests. strikes checks bolt contacts. Compare live contact timing. |
@@ -3709,11 +3709,25 @@ at the nine significant digits emitted by the native trace. The physics
 step counts, three lap crossings at 50.771, 102.067 and 150.115 seconds,
 and first results board at 153.447 seconds match. The ghost capture
 cursor agrees on each frame and reaches 11,050 poses. This headless
-replay ends at the first results board. Synchronized save-file bytes
-after leaving the board and composed pixels are still open.
+replay ends at the first results board.
 [Synchronized Time Trial comparison](../build/live-session/time-trial-synchronized/comparison.json)
 [Original clock schedule](../build/live-session/time-trial-synchronized/native-input.txt)
 [Legacy capture comparator](../build/live-session/time-trial-synchronized/compare.py)
+
+The SDL fixture extends the same clock schedule through N on the first
+input frame after the board appears. Each build completes 50 fade
+updates and enters the menu at clock 174923. The original viewport
+skips the results UI during the fade. Linux previously published race
+and lap records after N, changing 58 bytes of the settings file. With
+the same guard, the 1,431-byte BTZ and 302,412-byte GST match Windows
+byte for byte. The ghost contains 11,050 poses and reloads as a moving
+opponent in a fresh SDL session. This replay covers Canada at 320×200
+with dummy SDL video and audio drivers. The Y restart, other courses
+and composed results pixels remain open.
+[Completed exit and byte comparison](../build/live-session/time-trial-synchronized-exit/comparison.json)
+[Clock extraction](../build/live-session/time-trial-synchronized-exit/clock.py)
+[Fresh SDL ghost reload](../build/live-session/time-trial-synchronized-exit/candidate/reload.log)
+[Native tests](../build/live-session/time-trial-synchronized-exit/candidate/ctest.log)
 
 ### Championship advancement
 
