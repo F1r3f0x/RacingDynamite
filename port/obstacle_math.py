@@ -95,6 +95,11 @@ def generate(source):
             endpoints = (('a0x', 'a0z', 'b0x', 'b0z') if name == 'Race_FindVehiclePairContacts'
                          else ('x1', 'z1', 'ax', 'az'))
             body = contact_precision(body, endpoints)
+        if name == 'Race_FindSegmentQuadContacts':
+            # Evaluate the angle in extended precision before the binary64 store.
+            angle = 'angle = atan2(dz, dx);'
+            assert body.count(angle) == 1
+            body = body.replace(angle, 'angle = atan2l(dz, dx);')
         if name == 'Race_TransformFourPoints':
             # The trigonometric results spill, and the rotated offsets stay
             # extended through the four coordinate stores at 40FF5C..40FF7E.

@@ -1873,11 +1873,11 @@ native caller passed zero.
 [Native CTest results](../build/live-session/pro-yodel/ctest-final.log)
 [Canada results frame regression](../build/live-session/pro-yodel/canada-results-check.log)
 
-The remaining racer position difference exceeds 0.0001 world units at
-about 136.6 seconds. The previously recorded sample matches all 338 wall
-calls and 904 integrator calls replayed with identical inputs.
-Of the 1,096 sampled AI decisions
-between 124 and 154.2 seconds, 1,081 match. At 152.292 seconds the original
+Before the wall angle change below, the racer position difference exceeded
+0.0001 world units at about 136.6 seconds. The recorded sample matches all
+338 wall calls and 904 integrator calls replayed with identical inputs.
+Of the 1,096 sampled AI decisions between 124 and 154.2 seconds, 1,081
+match. At 152.292 seconds the original
 chooses steering 7 for racer 1 and Linux chooses 8 after their poses have
 diverged. Both finish the sampled attempt in sixth. Linux opens the results
 page at 189.168 seconds and the original at 193.340.
@@ -1886,7 +1886,7 @@ page at 189.168 seconds and the original at 193.340.
 [AI decision comparison](../build/live-session/pro-yodel/ai-controls.json)
 [Full first-attempt comparison](../build/live-session/pro-yodel/final-synchronized.json)
 
-A separate capture around 104.244 seconds finds an earlier wall response
+A separate capture around 104.244 seconds finds an earlier wall query
 difference for racer slot 2. The two live integrator inputs agree on yaw
 rate and horizontal velocity at native half-step 7906. The wall segment
 lists agree. At the next half-step the yaw rate and both horizontal
@@ -1894,14 +1894,34 @@ velocity components differ. Replaying the same original vehicle packet and
 wall segments through both builds reproduces those three differences and
 an impact difference in one of 81 wall queries. All hit and miss decisions
 agree, including 33 hits.
-Clang and GCC reproduce both retained sample reports byte for byte.
-Race_FindSegmentQuadContacts is partial. This comparison covers the query
-through its return and leaves the source of the difference within that
-call unresolved. The effect of this contact on the later qualification
-attempts still needs a separate replay.
 [Live boundary comparison](../build/live-session/pro-yodel-upstream/wall-live-boundary.json)
-[Same-input wall comparison](../build/live-session/pro-yodel-upstream/wall-same-input.json)
-[Compiler replay check](../build/live-session/pro-yodel-upstream/wall-compiler-check.log)
+[Same-input wall comparison before the change](../build/live-session/pro-yodel-upstream/wall-same-input.json)
+
+The two contact points and their center agree exactly in the failing query.
+The angle passed to the response differs by one binary64 step. Feeding the
+existing response identical inputs matches the original on all five sampled
+racer 2 contacts. Evaluating the wall angle with `atan2l` before storing it
+as binary64 makes all 81 calls match and keeps the 338 held reference calls
+exact with Clang and GCC. A separate clock schedule still reproduces a
+small difference in one of 306 calls, so Race_FindSegmentQuadContacts stays
+partial.
+[Response boundary comparison](../build/live-session/pro-yodel-upstream/response-boundary.json)
+[Exact wall queries after the change](../build/live-session/pro-yodel-upstream/wall-angle-atan2l.json)
+[Compiler replay check](../build/live-session/pro-yodel-upstream/wall-angle-compiler-check.log)
+[Independent-clock result](../build/live-session/pro-yodel-upstream/wall-angle-independent-clock.json)
+
+In the 7,104-frame Yodel Peaks replay the first full-precision position
+difference above 0.0001 moves from 136.584 to 139.804 seconds. The results
+page still opens at 189.168 seconds in Linux and 193.340 in the original.
+The comparison covers the first attempt. Qualification on the third
+attempt needs a separate run.
+The two Canada results frames still match byte for byte. The wall, pair,
+collision math, and integration replays pass, as do all 17 CMake tests.
+[Synchronized first attempt after the change](../build/live-session/pro-yodel-upstream/synchronized-wall-angle.json)
+[Full-precision trace comparison](../build/live-session/pro-yodel-upstream/synchronized-wall-angle-precision.json)
+[Canada results frame check](../build/live-session/pro-yodel-upstream/canada-wall-angle-pixel-check.log)
+[Collision regressions](../build/live-session/pro-yodel-upstream/wall-angle-regression.log)
+[Native CTest](../build/live-session/pro-yodel-upstream/wall-angle-ctest.log)
 
 Reproduce the native first attempt from the checkout after building
 `rd_camera_tests`. The [recorded input](../build/live-session/pro-yodel/first-input.txt)
@@ -3228,11 +3248,10 @@ from [vehicle setup](../decomp/src/race_vehicle_setup.c).
 
 These comparisons allow 1e-9 absolute error or relative error of 1e-12
 for dynamics and 1e-11 for contacts. The six routines pass these bounded
-cases. The wall finder remains partial because a live Yodel Peaks query
-reproduces a difference on identical inputs. The physics coordinator
-also remains partial. The comparisons
-supply the bodies and edges and do not establish when a live multi-car race
-first reaches a contact or how long the resulting trajectories agree.
+cases. The wall finder remains partial because a query from a separate
+Yodel Peaks clock schedule reproduces a difference on identical inputs.
+The physics coordinator also remains partial. The comparisons supply the
+bodies and edges and leave contact timing and sustained trajectories open.
 
 ## Wheel contacts and suspension
 
