@@ -22,8 +22,17 @@ missing transport entry until they have individual implementations.
 
 At startup the Linux engine probes the disc and initializes the menu directly.
 Windows also has a CD prompt state. Compare missing media, replacement media,
-close events and relaunch. The transition code computes the visible gradient
-per row in place of the Windows startup table.
+close events and relaunch. The [transition adapter](../port/wave_c.py)
+compiles the C gradient builder and both C wave routines. The first wave
+initializes a shared immutable table. The [wave replay](../port/tests/replay_wave.py)
+compares all 324,000 bytes and all pixels in 273 menu and race frames at
+320×200, 640×480 and 800×600, including every integer step from 0 through
+40. Verification covers gradient contents and rasterization with valid
+buffers. Pool allocation, Menu_UpdateAudio and the calling timers are
+separate. In particular the Windows language confirmation path with
+load_settings cleared sets an opening timer at 0x004BE5A8. Its reachability
+after a race still needs comparison. The Linux --no-intro option also
+bypasses that timer.
 
 ## Foundation and asset handling
 

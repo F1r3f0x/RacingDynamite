@@ -1147,6 +1147,11 @@ int main(int argc, char** argv) {
         }
         return std::cin.eof() ? 0 : 1;
     }
+    if (argc == 2 && std::string_view(argv[1]) == "--gradient") {
+        const auto table = gfx::wave_gradient();
+        std::cout.write(reinterpret_cast<const char*>(table.data()), table.size());
+        return 0;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--wave") {
         int width, height, menu;
         double progress;

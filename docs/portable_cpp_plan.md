@@ -1683,8 +1683,8 @@ against the tile and lookup files alongside the sprite checks.
 #### Menu and race transitions
 
 The [wave renderer](../port/core/src/gfx/transition.cpp) closes the menu,
-reveals the starting grid and closes the results screen. It evaluates
-the six nested bands of the original gradient on each visible scanline.
+reveals the starting grid and closes the results screen. Both wave routines
+read the shared 405-row gradient built by the original C initializer.
 The menu uses fractional progress and MENU.TAB. Race frames use integer
 steps and the track PAN lookup. The 2D race fonts also use PAN, while
 the 3D scene keeps its separate SHD table.
@@ -1695,7 +1695,7 @@ python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_wa
 
 The [comparison](../port/tests/replay_wave.py) runs the Windows gradient
 initializer and both wave routines against seeded pixels and the original
-lookup tables. It checks all pixels on 75 frames at 320×200, 640×480 and
+lookup tables. It checks all 324,000 gradient bytes and all pixels on 273 frames at 320×200, 640×480 and
 800×600, then samples four live 320×200 menu and Canada grid frames.
 Live race dimensions are covered by the video mode replay.
 

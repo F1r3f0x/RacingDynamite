@@ -82,12 +82,17 @@ def live():
 
 def main():
     texture = gradient(Wave(ROOT, RACE))
+    assert subprocess.check_output([BINARY.with_name('rd_camera_tests'), '--gradient']) == texture
+    print(f'Matched all {len(texture)} Windows gradient bytes.')
     count = 0
     for entry, file in [(MENU, 'BALTAZAR/DATA/MENU.TAB'), (RACE, 'LEVELS/CANADA/CANADA.PAN')]:
         oracle = Wave(ROOT, entry)
         shade = (ROOT / 'build/port-assets/data' / file).read_bytes()
         for width, height in [(320, 200), (640, 480), (800, 600)]:
-            for progress in [0, 1, 5, 11, 21, 29, 33, 35, 40, 60, 99] + ([0.01, 13.375, 39.98] if entry == MENU else []):
+            steps = [-1, *range(41), 60, 99]
+            if entry == MENU:
+                steps.extend([0.01, 13.375, 39.98])
+            for progress in steps:
                 header = f'{width} {height} {int(entry == MENU)} {progress}\n'.encode()
                 got = subprocess.check_output([BINARY.with_name('rd_camera_tests'), '--wave'],
                                               input=header + INITIAL[:width * height] + shade)

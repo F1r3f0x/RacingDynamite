@@ -98,6 +98,13 @@ add_custom_command(OUTPUT menu_records.c
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/menu.c" "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race.c"
         "${CMAKE_CURRENT_BINARY_DIR}/menu_records.c"
     DEPENDS menu_records.py ../decomp/src/menu.c ../decomp/src/race.c VERBATIM)
+add_custom_command(OUTPUT wave_c.c
+    COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/wave_c.py"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/platform.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/menu.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race.c"
+        "${CMAKE_CURRENT_BINARY_DIR}/wave_c.c"
+    DEPENDS wave_c.py ../decomp/src/platform.c ../decomp/src/menu.c ../decomp/src/race.c VERBATIM)
 add_custom_command(OUTPUT menu_widgets.c
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/menu_widgets.py"
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/menu.c" "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/mem.c"
@@ -160,6 +167,7 @@ add_library(rd_core STATIC
     core/src/menu/intro.cpp
     core/src/gfx/menu_panel.cpp
     core/src/gfx/transition.cpp
+    wave_c.c
     core/src/menu/backdrop.cpp
     core/src/menu/draw.cpp
     core/src/menu/models.cpp
