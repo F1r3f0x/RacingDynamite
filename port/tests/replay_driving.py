@@ -95,18 +95,22 @@ def main():
         assert all(c['body_y'] == int(c['pos'][1]) and c['shadow_y'] == int(c['ground_y']) for c in drop)
         assert drop[0]['airborne'] and drop[0]['vel'][1] > 0
         assert [c['landing'] for c in drop if c['landing']] == [1, 3]
-        assert not drop[-1]['airborne'] and drop[-1]['vel'][1] == 0
+        assert not drop[-1]['airborne'] and abs(drop[-1]['vel'][1]) < 2e-6
         assert math.isclose(drop[-1]['pos'][1], drop[-1]['ground_y'] + 5, abs_tol=1e-6)
+        # The first two physics steps publish the scaled grid coordinates
+        # while the car is still airborne, as in the Windows smoke trace.
+        assert rows[60]['race_clock']['physics_steps'] == 2
+        assert math.dist(drop[0]['pos'], (28090.12013, -153.6, 24808.42699)) < .0001
         cars = [row['racers'][0] for row in rows[380:]]
-        assert all(car['pos'] == cars[0]['pos'] for car in cars[:26])
+        assert 0 < math.dist(cars[25]['pos'], cars[0]['pos']) < .02
+        assert all(abs(car['speed']) < .001 for car in cars[:26])
         assert cars[66]['speed'] > 10 and math.dist(cars[66]['pos'], cars[0]['pos']) > 100
         assert (cars[90]['yaw'] - cars[66]['yaw']) * (1 if key == RIGHT else -1) > .04
         assert cars[110]['speed'] < cars[90]['speed']
-        if key == RIGHT:
-            assert cars[158]['gear'] == 0 and cars[158]['speed'] < -1
-        else:
-            # A boosting opponent pushes the left-turning player during braking.
-            assert cars[158]['pair_contacts'] > 0 and cars[158]['speed'] > 0
+        assert cars[158]['gear'] == 0 and cars[158]['speed'] < -1
+        if key == LEFT:
+            # Contact with the grid delays reversal on the left route.
+            assert cars[150]['pair_contacts'] > 0 and cars[150]['speed'] > 0
         assert len({row['view_hashes'][0] for row in rows[410:470]}) >= 20
         steps = rows[-1]['race_clock']['physics_steps'] - rows[409]['race_clock']['physics_steps']
         assert abs(steps - 140 * .016 * 72) <= 1

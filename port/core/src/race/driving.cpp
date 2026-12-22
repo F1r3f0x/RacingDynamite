@@ -412,7 +412,7 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, input::InputState& keys
             step_landing_contact(i, mixer);
             p.pitch = r.roll;
             p.roll = r.pitch;
-            if (timing.countdown < 0) p.integrate(r.airborne != 0, r.grip > .4 ? 1. : 4.);
+            p.integrate(r.airborne != 0, r.grip > .4 ? 1. : 4.);
             const int volume = step_vertical(i, was_half == p.half_footprint ? previous_ground : r.ground_y);
             if (volume) play_collision(mixer, i, 3, volume);
             if (networked) r.damp_body();
@@ -440,11 +440,8 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, input::InputState& keys
             apply_controls(i, ai_stats[i].controls, keys, mixer, requests & RD_AI_GEAR);
             return true;
         };
-        if (timing.countdown >= 0) {
-            for (std::size_t i = 0; i < racers.size(); ++i)
-                if (!dispatch_ai(i)) return false;
-            continue;
-        }
+        // The coordinator runs its contact and position passes during the
+        // countdown. Drive controls apply their own countdown checks.
         collide_cars(mixer);
         for (std::size_t i = 0; i < racers.size(); ++i) {
             auto& r = racers[i];

@@ -1326,6 +1326,23 @@ the first simulation frame that diverges remains open.
 [SDL comparison log](../build/live-session/matched-acceleration/replay.log)
 [SDL race samples](../build/live-session/matched-acceleration/sdl.ndjson)
 
+[Race_StepPhysicsFrame](../decomp/src/race_collision_coordinator.c) runs
+contact, integration and position publication throughout the countdown.
+Linux had skipped horizontal integration, collision passes and position
+publication until green. The Linux coordinator now runs those passes for
+every physics step. The reused C conversion from physics coordinates to
+world position contributes most of the grid correction. The driving
+replay checks the Windows position after two physics steps and the small
+drift while the car waits for green.
+
+With those passes restored, the six live grid offsets fell below 0.00006
+world units. The paired position separations at 0.1, 0.5, 1.0 and 1.5
+seconds after green were 0.25, 0.72, 7.30 and 5.52 world units. Isolating
+the remaining differences requires comparing physics steps with the same
+input and timer samples.
+[Updated SDL comparison log](../build/live-session/countdown-physics/replay.log)
+[Updated SDL race samples](../build/live-session/countdown-physics/sdl.ndjson)
+
 ## Surface, sprite and resource paths
 
 Menu and loading frames pass through the first type-1 buffer before

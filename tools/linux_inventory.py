@@ -698,7 +698,7 @@ REVIEWS = {
     'Race_HandleVehicleLanding': ('verified', 'port/remote_motion.py', 'remote lobby'),
     'Race_ClampBodyAcceleration': ('verified', 'race/driving.cpp', 'lean vehicle_frames'),
     'Race_ApplyVehicleControlSink': ('partial', 'race/driving.cpp', 'transmission driving turbo'),
-    'Race_StepPhysicsFrame': ('partial', 'race/driving.cpp', 'driving skids math pair_effects contact_effects remote lobby network_sdl coordinator full_races'),
+    'Race_StepPhysicsFrame': ('partial', 'race/driving.cpp', 'driving skids math pair_effects contact_effects remote lobby network_sdl coordinator full_races sdl'),
     'Race_UpdateCameraSmoothing': ('verified', 'port/transmission.py', 'transmission driving joystick'),
     'Race_TransformFourPoints': ('verified', 'race/collisions.cpp', 'pairs walls'),
     'Race_UpdateWrongWayWarning': ('verified', 'port/race_notices.py', 'signs'),
