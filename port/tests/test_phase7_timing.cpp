@@ -1,3 +1,5 @@
+#include "../core/src/race/particle_c.h"
+#include <rd/core/race/standings.h>
 #include <bit>
 #include <algorithm>
 #include <deque>
@@ -157,6 +159,11 @@ void check_pursue_exchange() {
     };
     for (int victim = 0; victim < 3; ++victim) {
         RaceWorldState host, client;
+        audio::AudioEngine host_mixer, client_mixer;
+        auto sample = std::make_shared<formats::SoundSampleData>();
+        sample->length = 4;
+        sample->pcm.resize(4);
+        check(host_mixer.configure(44100, 6) && client_mixer.configure(44100, 6));
         for (auto* w : {&host, &client}) {
             w->settings.game_mode = 3;
             w->settings.multiplayer_mode = w == &host ? 3 : 4;
@@ -164,11 +171,26 @@ void check_pursue_exchange() {
             w->physics.resize(3);
             w->players.resize(3);
             w->pursuit.remaining = 3;
+            check(w->sounds.banks.store(0, 2, 4, sample));
+            w->results.leader = 2;
+            w->racers[2].pos_x = 937.5;
+            for (auto& body : w->physics) body.rear_point = {11.25, -22.5};
             for (auto& r : w->racers) r.completed_laps = 2;
             w->racers[victim].completed_laps = 1;
         }
-        check(client.update_elimination() == -1 && client.pursuit.remaining == 3);
-        check(host.update_elimination() == victim && host.packets.event == 3);
+        auto verify = [&](const RaceWorldState& world, const audio::AudioEngine& mixer, int index) {
+            check(mixer.active_slots().size() == 1);
+            const auto* voice = mixer.resolve((u32(mixer.active_slots()[0]) << 16) | 1);
+            check(voice && voice->sample == sample && voice->volume == 24576 && voice->frequency == 22000);
+            const auto& wreck = world.scene.particle_pool[0];
+            check(wreck.kind == RaceParticle::Kind::wreck && int(wreck.racer) == index);
+            check(wreck.position[0] == 11520 && wreck.position[2] == -23040);
+            check(wreck.drag == 1 && wreck.lifetime == 80 && !world.scene.particle_pool[1].lifetime);
+        };
+        check(client.update_elimination(&client_mixer) == -1 && client.pursuit.remaining == 3);
+        check(client_mixer.active_slots().empty() && !client.scene.particle_pool[0].lifetime);
+        check(host.update_elimination(&host_mixer) == victim && host.packets.event == 3);
+        verify(host, host_mixer, victim);
         RdMenuSession session{};
         session.mode = 3;
         session.peers = session.connected[0] = 1;
@@ -182,11 +204,43 @@ void check_pursue_exchange() {
         client.exchange_race(session, wire);
         const int mapped = victim == 2 ? 2 : 1 - victim;
         check(client.packets.event == 3 && client.packets.quitting == mapped);
-        check(client.update_elimination() == mapped && client.racers[mapped].eliminated);
-        check(client.update_elimination() == -1 && client.pursuit.remaining == 2);
+        check(client.update_elimination(&client_mixer) == mapped && client.racers[mapped].eliminated);
+        check(client.update_elimination(&client_mixer) == -1 && client.pursuit.remaining == 2);
+        verify(client, client_mixer, mapped);
         client.packets.quitting = 8;
-        check(client.update_elimination() == -1 && client.pursuit.remaining == 2);
+        check(client.update_elimination(&client_mixer) == -1 && client.pursuit.remaining == 2);
+        verify(client, client_mixer, mapped);
     }
+}
+// Capture calls at the same three boundaries as the Windows replay.
+void dump_elimination_calls(const RaceWorldState& world) {
+    RdEliminationCar cars[8]{};
+    for (std::size_t i = 0; i < world.racers.size(); ++i) {
+        const auto& r = world.racers[i];
+        cars[i] = {r.completed_laps, r.has_quit_or_finished, r.current_standing_rank, r.finish_position,
+                   r.eliminated, {}, 15.25+i, -12.125-i, -30.75+i, 777.625+i, -157.75-i};
+        std::ranges::copy(world.players[i].driver_name, cars[i].name);
+    }
+    RdElimination state{world.pursuit.remaining, world.packets.event, world.packets.quitting,
+                        0, 0, world.timing.finish, {}};
+    const RdEliminationEffects effects{
+        nullptr,
+        [](void*, const SceneryParticle* p) {
+            std::cout << " 1 " << p->type << ' ' << p->pos_x << ' ' << p->pos_y << ' ' << p->pos_z
+                      << ' ' << p->vel_x << ' ' << p->vel_y << ' ' << p->vel_z << ' ' << p->drag;
+        },
+        [](void*, int bank, int group, int sample, int loops, int volume, int frequency, int priority,
+           float x, float z) {
+            std::cout << " 2 " << bank << ' ' << group << ' ' << sample << ' ' << loops << ' '
+                      << volume << ' ' << frequency << ' ' << priority << ' ' << std::bit_cast<u32>(x)
+                      << ' ' << std::bit_cast<u32>(z);
+        },
+        [](void*, const char*, int duration, int interval, int target) {
+            std::cout << " 3 " << duration << ' ' << interval << ' ' << target;
+        }};
+    rd_eliminate(&state, cars, int(world.racers.size()), world.settings.game_splitscreen,
+                 world.settings.multiplayer_mode, world.settings.language_id, &effects);
+    std::cout << " 0 ";
 }
 } // namespace
 int main(int argc, char** argv) {
@@ -398,6 +452,7 @@ int main(int argc, char** argv) {
                 r.current_standing_rank = 1000 + i;
                 if (!r.has_quit_or_finished) ++w.pursuit.remaining;
             }
+            dump_elimination_calls(w);
             const int victim = w.update_elimination();
             std::cout << victim << ' ' << w.pursuit.remaining << ' ' << w.timing.finish;
             for (const auto& r : w.racers)

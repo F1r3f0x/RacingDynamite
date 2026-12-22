@@ -635,9 +635,8 @@ struct RaceWorldState {
     i32 ghost_result = 0;
     struct Pursuit {
         int remaining = 0, last = -1;
-        bool play_sound = false;
     } pursuit;
-    int update_elimination();
+    int update_elimination(audio::AudioEngine* mixer = nullptr);
     std::array<RdRaceNoticeSlot, 5> notifications{};
     std::array<RdRaceTextPosition, 5> notice_layout(int width, int layout) const;
     int notify(std::string_view text, i32 duration, i32 interval, i32 target);

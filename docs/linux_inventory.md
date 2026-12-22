@@ -951,9 +951,20 @@ event ownership and message bytes in all six languages. The host publishes
 event 3 and the client waits for it. The [native exchange test](../port/tests/test_phase7_timing.cpp)
 passes the actual packets between two worlds with swapped driver slots,
 including repeated processing and an invalid index. The Canada run checks all
-five eliminations and all six final places. Race_UpdateElimination remains
-partial because Linux publishes wrecks and plays sound in separate steps.
-The replay does not verify their exact ordering during a network race.
+five eliminations and all six final places.
+
+The replay also compares the sequence and arguments of the original wreck
+publication, spatial sound and notification calls, using distinct car centers,
+rear axles and heights. The sound uses racer zero's center before finish
+state changes. The native exchange test checks one admitted wreck and one
+attenuated voice on each peer. The first type 3 particle update removes the
+car from the scene. The [trail emitter](../port/particle_c.py) matches 145
+published packets and final random states for 64 seeds, including the
+optional third particle. Linux selects the frame list by texture ID. The
+replay excludes the Windows frame pointer and unused trailing scratch bytes.
+Verification covers initialized racers, representable coordinates and valid
+language indices. It does not establish audio device latency or delivery
+timing across separate machines.
 
 The [race message adapter](../port/race_notices.py) shares the five-slot
 insertion, expiry, blink and position calculations with Windows. Verification

@@ -190,14 +190,6 @@ bool RaceWorldState::wheel_particles(std::size_t index, gfx::LisaSystem* lisa, a
 }
 
 namespace {
-RaceParticle attached_smoke(const RacerState& r, double scale) {
-    RaceParticle p;
-    p.position = {i32(r.pos_x * 1024), i32(r.pos_y * 1024), i32(r.pos_z * 1024)};
-    p.rotation = {i32(r.pitch * scale), i32(r.yaw * scale), i32(r.roll * scale)};
-    p.lifetime = 50;
-    return p;
-}
-
 bool apply_shape(gfx::LisaSystem& lisa, gfx::LisaObjectDescriptor& object, std::span<const u8> mesh,
                  const WeatherPose& pose, RaceParticle& p) {
     if (pose.bind && !lisa.set_dynamic_object_mesh(
@@ -414,19 +406,25 @@ bool RaceWorldState::advance_particles(gfx::LisaSystem& lisa, hal::Palette256* p
 static void pursuit_trail(RaceWorldState& world, std::size_t index) {
     const auto& r = world.racers[index];
     const auto rear = world.models.at(world.players[index].car_model_id).bounds[0];
-    for (int i = 0; i < 3; ++i) {
-        const bool extra = i == 2;
-        if (extra && world.random_unit() >= .5) break;
-        auto p = attached_smoke(r, 572.957795130822);
-        p.velocity = {i32(r.vel_x * 512 + (world.random_unit() * 1024 - 512)), 1024,
-                      i32(r.vel_z * 512 + (world.random_unit() * 1024 - 512))};
-        p.texture = extra ? 5 : 7;
-        p.frame_step = extra ? 307 : 512;
-        p.size = extra ? 153600 : 256000;
-        p.growth = extra ? 4096 : -6144;
-        p.vertex = {i32(rear + world.random_unit() * 10), 0,
-                    i32(world.random_unit() * (extra ? 50 : 30) - (extra ? 25 : 15))};
-        p.lifetime = extra ? 25 : 14;
+    const RdTrailCar car{r.pos_x, r.pos_y, r.pos_z, r.vel_x, r.vel_z, r.pitch, r.yaw, r.roll, i32(rear)};
+    SceneryParticle packets[3]{};
+    const int count = rd_pursuit_trail(&car, &world.ai_random, packets);
+    for (int i = 0; i < count; ++i) {
+        const auto& src = packets[i];
+        RaceParticle p;
+        p.position = {src.pos_x, src.pos_y, src.pos_z};
+        p.velocity = {src.vel_x, src.vel_y, src.vel_z};
+        p.drag = src.drag;
+        p.gravity = src.gravity;
+        p.texture = src.field_24;
+        p.frame = src.field_28;
+        p.frame_step = src.field_2c;
+        p.size = src.rot_x;
+        p.growth = src.rot_y;
+        p.vertex = {src.field_3c, src.field_40, src.field_44};
+        p.rotation = {src.field_48, src.field_4c, src.life};
+        p.age = src.field_54;
+        p.lifetime = src.field_58;
         world.publish_particle(p);
     }
 }

@@ -228,10 +228,6 @@ void RaceWorldState::update_sounds(audio::AudioEngine& mixer) {
             if (view.lightning) play_spatial(mixer, 1, 0, 2, 0, 65536, 0, 0, int(rear[0]), int(rear[1]));
         }
     }
-    if (pursuit.play_sound) {
-        mixer.play(sounds.collision(4), {49152, 22000});
-        pursuit.play_sound = false;
-    }
     int phase = timing.countdown >= 150                          ? 2
                 : timing.countdown >= 100                        ? 1
                 : timing.countdown == -1 && timing.elapsed < 250 ? 3

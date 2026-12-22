@@ -6,6 +6,12 @@
 extern "C" {
 #endif
 
+typedef struct {
+    double x, y, z, vx, vz, pitch, yaw, roll;
+    int32_t rear;
+} RdTrailCar;
+int rd_pursuit_trail(const RdTrailCar *car, uint32_t *seed, SceneryParticle packets[3]);
+
 int rd_texture_tick(int32_t track, float *timer);
 
 typedef struct RdWheelEffects {

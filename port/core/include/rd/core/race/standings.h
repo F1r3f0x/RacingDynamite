@@ -17,15 +17,23 @@ void rd_standings(RdStanding *racers, int32_t count, int32_t nodes, int32_t mode
 typedef struct {
     int32_t laps, done, rank, place, blocked;
     char name[17];
+    double rear_x, y, rear_z, x, z;
 } RdEliminationCar;
 typedef struct {
     int32_t remaining, event, quitting, angle, debounce;
     double timer;
     uint32_t shake[8];
-    char message[100];
 } RdElimination;
+struct SceneryParticle;
+typedef struct {
+    void *context;
+    void (*publish)(void *, const struct SceneryParticle *);
+    void (*sound)(void *, int32_t bank, int32_t group, int32_t sample, int32_t loops,
+                  int32_t volume, int32_t frequency, int32_t priority, float x, float z);
+    void (*notify)(void *, const char *, int32_t duration, int32_t interval, int32_t target);
+} RdEliminationEffects;
 int rd_eliminate(RdElimination *state, RdEliminationCar *cars, int count, int split,
-                 int network, int language);
+                 int network, int language, const RdEliminationEffects *effects);
 #ifdef __cplusplus
 }
 #endif

@@ -5,7 +5,7 @@ import sys
 
 FUNCTIONS = ('Race_SpawnDirtParticles', 'Race_SpawnLandingPuffParticles',
              'Race_SpawnTireSmokeParticles', 'Race_PublishSceneryParticle', 'Race_DispatchVehicleEffects',
-             'Race_UpdateSceneryParticles')
+             'Race_UpdateSceneryParticles', 'Race_SpawnEliminationParticles')
 
 
 def selection(text):
@@ -82,6 +82,28 @@ def emitter(text, name):
     return f'static void {name}(RdWheelEffects *car, uint32_t *seed, SceneryParticle *out, int *used)\n' + body
 
 
+def pursue(text):
+    start = text.index('void Race_SpawnEliminationParticles(int32_t racer_index)')
+    body = text[text.index('    int emission;', start):text.index('\n}', start)]
+    body = body.replace('        racer = g_pGameRacerStates + offset;', '')
+    body = body.replace('*(const volatile double *)racer', 'car->x')
+    fields = {8: 'y', 16: 'z', 0x18: 'vx', 0x28: 'vz', 0xf8: 'yaw',
+              0x108: 'pitch', 0x110: 'roll', 0x5b8: 'rear'}
+    body = re.sub(r'\*\(const volatile (?:double|int32_t) \*\)\(racer \+ (\w+)\)',
+                  lambda m: 'car->' + fields[int(m[1], 0)], body)
+    body = body.replace('Random_GetUnitFloat()', 'rd_impact_random(seed)').replace('__int64', 'long long')
+    # The native texture index selects the frame list without a 32-bit pointer.
+    body = body.replace('(int32_t)(uintptr_t)g_raceRandomParticleFrames', '0')
+    body = body.replace('(int32_t)(uintptr_t)g_raceEffectFrames', '0')
+    body = body.replace('Race_PublishSceneryParticle((const SceneryParticle *)out);', '++out;')
+    return """int rd_pursuit_trail(const RdTrailCar *car, uint32_t *seed, SceneryParticle packets[3])
+{
+    SceneryParticle *out = packets;
+""" + body + """
+    return emission;
+}"""
+
+
 def generate(source):
     text = source.read_text()
     yield """#include "particle_c.h"
@@ -95,7 +117,7 @@ _Static_assert(sizeof(SceneryParticle) == 100, "particle words");"""
         if line.startswith('int32_t g_raceParticlePriorities['):
             yield 'static const ' + line
         if line.startswith(('const volatile double g_raceSmoke', 'const volatile double g_raceLanding',
-                            'const volatile double g_raceDirt', 'const volatile double g_raceParticleFarTime')):
+                            'const volatile double g_raceElimination', 'const volatile double g_raceDirt', 'const volatile double g_raceParticleFarTime')):
             yield 'static ' + line
     # Advance the clock even on tracks with no registered groups.
     intervals = next(line for line in text.splitlines() if line.startswith('int32_t g_racePathIntervals['))
@@ -116,6 +138,7 @@ int rd_texture_tick(int32_t track, float *timer)
 }
 """
     yield selection(text)
+    yield pursue(text)
     for name in FUNCTIONS[:3]:
         yield emitter(text, name)
     start = text.index('void Race_DispatchVehicleEffects(void)\n{')

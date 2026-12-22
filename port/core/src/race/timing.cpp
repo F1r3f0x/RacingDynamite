@@ -1,3 +1,4 @@
+#include "particle_c.h"
 #include <algorithm>
 #include <rd/core/race/standings.h>
 #include <rd/core/context.hpp>
@@ -105,19 +106,55 @@ void RaceWorldState::update_standings(const formats::GstCaptureRecord* ghost) {
     }
 }
 
-int RaceWorldState::update_elimination() {
+int RaceWorldState::update_elimination(audio::AudioEngine* mixer) {
     if (racers.empty() || racers.size() > 8) return -1;
     RdEliminationCar cars[8]{};
     for (std::size_t i = 0; i < racers.size(); ++i) {
         const auto& r = racers[i];
         cars[i] = {r.completed_laps, r.has_quit_or_finished, r.current_standing_rank,
-                   r.finish_position, r.eliminated || r.elimination_frame != 0, {}};
+                   r.finish_position, r.eliminated || r.elimination_frame != 0, {}, 0, r.pos_y, 0, r.pos_x, r.pos_z};
+        if (i < physics.size()) {
+            cars[i].rear_x = physics[i].rear_point[0];
+            cars[i].rear_z = physics[i].rear_point[1];
+        }
         if (i < players.size()) std::ranges::copy(players[i].driver_name, cars[i].name);
     }
     RdElimination state{pursuit.remaining, packets.event, packets.quitting, results.angle,
-                        results.debounce, timing.finish, {finish_hud.age[0], finish_hud.age[1]}, {}};
+                        results.debounce, timing.finish, {finish_hud.age[0], finish_hud.age[1]}};
+    struct Context {
+        RaceWorldState& world;
+        audio::AudioEngine* mixer;
+    } context{*this, mixer};
+    const RdEliminationEffects effects{
+        &context,
+        [](void* data, const SceneryParticle* packet) {
+            const int index = packet->vel_x;
+            auto& world = static_cast<Context*>(data)->world;
+            auto& car = world.racers[index];
+            car.wrecked = true;
+            car.reset_to_road = false;
+            RaceParticle wreck;
+            wreck.kind = static_cast<RaceParticle::Kind>(packet->type);
+            wreck.racer = index;
+            wreck.position = {packet->pos_x, packet->pos_y, packet->pos_z};
+            wreck.age = packet->vel_y;
+            wreck.lifetime = packet->vel_z;
+            wreck.drag = packet->drag;
+            if (world.publish_particle(wreck)) car.speed_metric = 0;
+            car.eliminated = true;
+            car.elimination_frame = 1;
+        },
+        [](void* data, int bank, int group, int sample, int loops, int volume, int frequency,
+           int priority, float x, float z) {
+            auto& ctx = *static_cast<Context*>(data);
+            if (ctx.mixer) ctx.world.play_spatial(*ctx.mixer, bank, group, sample, loops, volume,
+                                                  frequency, priority, x, z);
+        },
+        [](void* data, const char* text, int duration, int interval, int target) {
+            static_cast<Context*>(data)->world.notify(text, duration, interval, target);
+        }};
     const int victim = rd_eliminate(&state, cars, int(racers.size()), settings.game_splitscreen,
-                                    settings.multiplayer_mode, std::min(5u, settings.language_id));
+                                    settings.multiplayer_mode, std::min(5u, settings.language_id), &effects);
     if (victim < 0) return -1;
     for (std::size_t i = 0; i < racers.size(); ++i) {
         racers[i].has_quit_or_finished = cars[i].done;
@@ -132,20 +169,6 @@ int RaceWorldState::update_elimination() {
     finish_hud.age[1] = state.shake[1];
     pursuit.remaining = state.remaining;
     pursuit.last = victim;
-    pursuit.play_sound = true;
-    auto& out = racers[victim];
-    out.eliminated = true;
-    out.elimination_frame = 1;
-    out.reset_to_road = false;
-    out.wrecked = true;
-    if (std::size_t(victim) < players.size()) {
-        if (settings.game_splitscreen) {
-            notify(state.message, 80, 8, 0);
-            notify(state.message, 80, 8, 1);
-        } else {
-            notify(state.message, 80, 8, -1);
-        }
-    }
     return victim;
 }
 } // namespace rd

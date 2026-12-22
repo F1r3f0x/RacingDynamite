@@ -12,12 +12,20 @@ from replay_driving import ROOT, BINARY, ENTER, DOWN
 
 sys.path.insert(0, str(ROOT / 'tests'))
 from race_elimination.oracle import Oracle, db
-from race_body_batch.run_elim import EliminationOracle, RACERS
+from race_body_batch.run_elim import EliminationOracle, RACERS, ENTRY
+from unicorn import UC_HOOK_CODE
 
 
 def compare():
     oracle = EliminationOracle()
     vm = oracle.engine(None)
+    def positions(cpu, pc, size, data):
+        for i in range(3):
+            row = RACERS + 18508*i
+            cpu.mem_write(row, struct.pack('<3d', 777.625+i, -12.125-i, -157.75-i))
+            cpu.mem_write(row+0x48, struct.pack('<2d', 15.25+i, -30.75+i))
+
+    vm.uc.hook_add(UC_HOOK_CODE, positions, begin=ENTRY, end=ENTRY)
     inputs, expected = [], []
     roles = [(0, 0, 0), (3, 0, 0), (4, 0, 0), (4, 3, 0), (4, 3, 1), (4, 3, 2)]
     for laps, (role, event, player) in itertools.product(itertools.product(range(3), repeat=3), roles):
@@ -32,7 +40,15 @@ def compare():
                                     net_state=role, net_event=event, quit_idx=player)
             final = result['final']
             victim = next((event[1] for event in result['accesses'] if event[0] == 'log'), -1)
-            ref = [victim, final['rem'], struct.unpack('<d', bytes.fromhex(final['timer']))[0]]
+            ref = []
+            for action in result['accesses']:
+                if action[0] == 'pub':
+                    ref.extend((1, *struct.unpack('<8i', bytes.fromhex(action[1]))))
+                elif action[0] == 'snd':
+                    ref.extend((2, *struct.unpack('<9I', struct.pack('<7I2f', *action[1]))))
+                elif action[0] == 'notify':
+                    ref.extend((3, *action[2:]))
+            ref.extend([0, victim, final['rem'], struct.unpack('<d', bytes.fromhex(final['timer']))[0]])
             for i in range(3):
                 for offset in (0x528, 0x3a0, 0x354):
                     ref.append(struct.unpack('<i', vm.uc.mem_read(RACERS + i*18508 + offset, 4))[0])
@@ -47,7 +63,7 @@ def compare():
                           input='\n'.join(inputs), check=True, capture_output=True, text=True)
     for case, ref, line in zip(inputs, expected, proc.stdout.splitlines(), strict=True):
         assert list(map(float, line.split())) == ref, (case, ref, line)
-    print(f'Matched {len(inputs)} Windows elimination decisions and finish states.')
+    print(f'Matched {len(inputs)} Windows elimination decisions, ordered effects and finish states.')
 
 
 def trails():

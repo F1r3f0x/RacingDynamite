@@ -27,13 +27,27 @@ def generate(src):
     formats = '\n'.join('static const ' + line for line in src.splitlines()
                         if line.startswith('char g_raceElimination') and '[]="%s' in line)
     elim = body(src, 'UpdateElimination')
-    # Linux publishes the wreck, queues audio and draws messages in the caller.
-    elim = elim[:elim.index('    offset = (uint32_t)victim')] + '''
+    scale = next(line for line in src.splitlines() if line.startswith('const double g_raceEliminationSpawnScale'))
+    # Expose the original packet fields to the native particle pool. Sound
+    # uses the first racer's center even when a remote car was eliminated.
+    emit = elim[elim.index('    g_raceParticleScratch.type'):elim.index('    *(int32_t *)(racer + 0x528) = 1;')]
+    for offset, field in [('48', 'rear_x'), ('08', 'y'), ('50', 'rear_z')]:
+        emit = emit.replace('*(double *)(racer + 0x' + offset + ')', 'racer->' + field)
+    emit = emit.replace('Race_PublishSceneryParticle((const SceneryParticle *)&g_raceParticleScratch);',
+                        'effects->publish(effects->context, &packet);')
+    emit = emit.replace('g_raceParticleScratch.', 'packet.')
+    sound = emit[emit.index('Race_PlaySpatialSound('):].split(';', 1)[0]
+    emit = emit[:emit.index('    racer = (uint8_t *)')] + """
+    {
+        float sound_z = (float)cars[0].z;
+        float sound_x = (float)cars[0].x;
+        """ + sound.replace('Race_PlaySpatialSound(', 'effects->sound(effects->context, ') + ';\n    }\n'
+    elim = elim[:elim.index('    offset = (uint32_t)victim')] + """
     if ((uint32_t)victim >= (uint32_t)g_NumRacers || cars[victim].blocked) return -1;
     racer = &cars[victim];
-''' + elim[elim.index('    *(int32_t *)(racer + 0x528) = 1;'):]
-    elim = elim.replace('    uint32_t offset;','').replace('uint8_t *racer;', 'RdEliminationCar *racer;')
-    elim = elim.replace('    char text[100];', '').replace('return;', 'return -1;')
+""" + emit + elim[elim.index('    *(int32_t *)(racer + 0x528) = 1;'):]
+    elim = elim.replace('    uint32_t offset;', '    SceneryParticle packet = {0};').replace('uint8_t *racer;', 'RdEliminationCar *racer;')
+    elim = elim.replace('return;', 'return -1;')
     elim = elim.replace('(uint8_t *)g_pGameRacerStates + (uint32_t)i * 18508u', '&cars[i]')
     for addr, name in (('528', 'done'), ('374', 'laps'), ('3a0', 'place'), ('39c', 'rank')):
         elim = elim.replace('*(int32_t *)(racer + 0x' + addr + ')', 'racer->' + name)
@@ -41,10 +55,12 @@ def generate(src):
         elim = elim.replace('*(int32_t *)((uint8_t *)g_pGameRacerStates + 0x' + addr + ')', f'cars[{index}].done')
     elim = elim.replace('g_IsSplitScreen == 1 && cars[0]', 'g_IsSplitScreen == 1 && g_NumRacers > 1 && cars[0]')
     elim = elim.replace('*(int32_t *)((uint8_t *)&g_gameSavedSettings + 0x593)', 'language')
-    elim = elim[:elim.index('        const char *name =')] + '''
-        snprintf(state->message, sizeof(state->message), fmt, cars[victim].name);
-    }
-''' + elim[elim.index('    g_resetEliminationCount -='):]
+    elim = elim[:elim.index('        const char *name =')] + """
+        snprintf(text, sizeof(text), fmt, cars[victim].name);
+    } else return -1;
+""" + elim[elim.index('    if (g_IsSplitScreen != 0)'):]
+    elim = elim.replace('Race_AddNotification(', 'effects->notify(effects->context, ')
+    elim = elim.replace('    g_raceActiveRacerCount += 1;', '')
     # Results counts finished rows directly.
     elim = elim.replace('                g_raceActiveRacerCount = g_NumRacers;', '')
     elim = elim.replace('g_raceNetworkState[0]', 'network')
@@ -54,6 +70,8 @@ def generate(src):
         elim = elim.replace('g_' + symbol, 'state->' + field)
     return f"""#include <rd/core/race/standings.h>
 #include <stdio.h>
+#include "scenery_particle.h"
+static {scale}
 static {threshold}
 void rd_standings(RdStanding *g_pGameRacerStates, int32_t g_NumRacers, int32_t g_TrackSplineCount,
                   int32_t g_gameMode, double elapsed, const int32_t *g_raceFallbackOrder,
@@ -64,7 +82,7 @@ void rd_standings(RdStanding *g_pGameRacerStates, int32_t g_NumRacers, int32_t g
 
 {formats}
 int rd_eliminate(RdElimination *state, RdEliminationCar *cars, int g_NumRacers,
-                 int g_IsSplitScreen, int network, int language) {{
+                 int g_IsSplitScreen, int network, int language, const RdEliminationEffects *effects) {{
     if (g_NumRacers < 1 || g_NumRacers > 8) return -1;
 {elim}
     return victim;

@@ -647,7 +647,8 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
         victim.road_section_index = 1;
         w.racers[0].completed_laps = 1;
         check(w.update_elimination() == 1 && victim.eliminated);
-        check(w.begin_wreck(1));
+        check(s.particle_pool[0].kind == RaceParticle::Kind::wreck && s.particle_pool[0].drag == 1);
+        check(s.particle_pool[0].lifetime == 80 && !s.particle_pool[1].lifetime);
         for (int step = 0; step < 100; ++step) {
             check(w.advance_particles(lisa));
             if (step == 0) check(victim.wreck_sound && s.particle_pool[1].kind == RaceParticle::Kind::flare);

@@ -419,21 +419,8 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, input::InputState& keys
             if (r.pos_y > r.ground_y + 30) r.airborne = 1;
         }
         update_standings(replay.opponent_pose());
-        if (settings.game_mode == 3) {
-            int victim = update_elimination();
-            if (victim >= 0) {
-                begin_wreck(victim);
-                auto& car = scene.vehicles[victim];
-                auto remove = [&](auto& part) {
-                    if (lisa.remove_object_from_cell(part)) return true;
-                    load_error = "eliminated car removal";
-                    return false;
-                };
-                if (!remove(car.body) || !remove(car.shadow) || !remove(car.projection)) return false;
-                for (auto& wheel : car.wheels)
-                    if (!remove(wheel)) return false;
-            }
-        }
+        // Type 3 removes the vehicle on its first particle update.
+        if (settings.game_mode == 3) update_elimination(mixer);
         for (auto& r : racers) r.tracking_gate = 0;
         // Each second substep applies cached controls to all computer drivers.
         // Only the driver at the rotating cursor samples a new racing line.
