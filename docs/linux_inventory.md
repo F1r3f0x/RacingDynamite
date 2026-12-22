@@ -1074,14 +1074,26 @@ outside the native buffer are outside this scope.
 The moving backdrop comes from the separate PSQ and PFM player. Keep the
 language page black while testing the first frame after language selection.
 
-The [backdrop replay](../port/tests/replay_backdrop.py) compares both
-buffer maxima after each of 2,248 point and command chunks and on synthetic
-32-bit length boundaries. It compares all 1,597 triangle and 59 quad records
-with the Windows parsers using identity lookups, then uses real texture and
-blend addresses in the Windows renderer for 1,124 frames and the loop restart.
-Linux reuses the C expansion loops and sequence cursor. Pool allocation,
-failure handling and native raster commands still differ. A synthetic stream covers opcodes 11 and 13
-which are absent from the retail sequence.
+The [backdrop replay](../port/tests/replay_backdrop.py) runs the original
+texture and shade loaders and Menu_LoadModelChunks with file and pool
+services supplied by the test. It compares all 29 padded texture pages,
+the shade and transparency pages, 1,124 frame descriptors and both buffer
+maxima after 2,248 point and command chunks. Identity tables separately
+check all 1,597 triangle and 59 quad records plus boundary inputs.
+Linux uses the [C adapter](../port/menu_script.py) for the page limit,
+transparency table, record expansion, packet fields and sequence cursor.
+The scene owns the buffers and validates lengths and indices before use.
+
+The Windows player at 0x40c740 runs its builder, menu raster wrapper and
+rasterizer with the audio update stubbed. The replay compares 463,458
+commands in order, resolving Windows addresses to page indices, vertex
+coordinates, UVs and quad parameters. The sequence and offset and every
+indexed pixel match at 1,125 steps, including the loop restart. A separate
+stream covers opcodes 11 and 13, absent from the retail sequence.
+Verification covers successful loads and 320×200 script playback. It
+excludes Windows pool failure behavior, aliasing, invalid pointer access,
+audio timing and wall-clock cadence under device load. Native tests reject
+truncated groups, negative point indices and missing stream terminators.
 
 The [session replay](../port/tests/replay_session.py) compares all ten
 notification slots after each insertion and draw, including replacement

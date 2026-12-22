@@ -5,7 +5,8 @@ import sys
 
 FUNCTIONS = ('Menu_UpdateModelBufferSizeA', 'Menu_UpdateModelBufferSizeB',
              'Menu_ParseModelChunkSingleTable', 'Menu_ParseModelChunkDualTable',
-             'Menu_BuildScriptFrameCommands', 'Menu_RenderScriptPlayerFrame')
+             'Menu_BuildScriptFrameCommands', 'Menu_RenderScriptPlayerFrame',
+             'Menu_LoadShadeTables', 'Menu_LoadTexturePages')
 
 
 def generate(source):
@@ -39,11 +40,40 @@ def generate(source):
                             '(int16_t)le16(coordinates)')
     points = points.replace('*(volatile uint32_t *)(uintptr_t)point_output', '*out++')
     points = points.replace('            point_output += 4u;', '')
-    # LisaRasterCommand replaces the different x86 packet layouts.
+    # Keep the group strides and each opcode's field reads, replacing x86
+    # packet addresses with indices into the two expanded record tables.
     stride = build[build.index('switch (opcode)'):build.index('        while (count != 0)')]
     stride = re.sub(r'source_size = (\d+); packet_size = \d+; break;', r'return \1;', stride)
     stride = stride.replace('source += count * 7u; continue;', 'return 7;')
+    packet = build[build.index('            if (opcode == 7)'):build.index('            source += source_size;')]
+    packet = re.sub(r' +(?:quad|quad_table|point_table|line|flat|lookup|textured|composited) = .*?;\n', '', packet)
+    packet = re.sub(r' +/\* Capture the live table .*?\*/\n', '', packet)
+    packet = re.sub(r'\*\(const volatile (?:u?int16_t) \*\)\(uintptr_t\)(source|\(source \+ [^)]*\))',
+                    r'le16(\1)', packet)
+    packet = re.sub(r'\*\(const volatile uint8_t \*\)\(uintptr_t\)\(source \+ (\du)\)', r'source[\1]', packet)
+    packet = packet.replace('(uint32_t)(int32_t)le16', '(uint32_t)(int32_t)(int16_t)le16')
+    packet = re.sub(r'point = .*?;', 'if (index >= pairs) return 0;', packet)
+    packet = re.sub(r'quad->command.source = .*?;\n +quad->command.matrix = .*?;', 'out.record = index;', packet)
+    packet = packet.replace('quad->matrix.u_axis_x16_16', 'out.width').replace('quad->matrix.v_axis_y16_16', 'out.height')
+    packet = re.sub(r' +quad->matrix.\w+ = 0;\n', '', packet)
+    packet = packet.replace('quad->command.translate_x8_8', 'out.xy[0]')
+    packet = packet.replace('MENU_SCRIPT_READ_POINT(quad->command.translate_y8_8, y8_8);', 'out.xy[1] = points[2*index+1];')
+    packet = re.sub(r'\w+->\w+\[vertex\]\.x8_8', 'out.xy[vertex*2]', packet)
+    packet = re.sub(r'MENU_SCRIPT_READ_POINT\(.*?\);', 'out.xy[vertex*2+1] = points[2*index+1];', packet)
+    packet = packet.replace('point->x8_8', 'points[2*index]')
+    packet = re.sub(r'\w+->color_index_word', 'out.color', packet)
+    packet = re.sub(r'\w+->shading_word', 'out.shading', packet)
+    packet = re.sub(r'value = \*\(const volatile uint32_t .*?lookup->lookup_word = value;',
+                    'out.lookup = index;', packet, flags=re.S)
+    packet = re.sub(r'offset = index \* 28u;.*?textured->texture_page = texture_record->texture_page;',
+                    'out.record = index;', packet, flags=re.S)
+    packet = re.sub(r'composited->lookup_page = .*?;', 'out.lookup = index;', packet, flags=re.S)
+    assert 'uintptr_t' not in packet and '->' not in packet and packet.count('index >= pairs') == 4
 
+    blend = body('int32_t Menu_LoadShadeTables(')
+    blend = blend[blend.index('    for (i ='):blend.index('    g_menuShadeLookupPages[2]')]
+    pages = body('int32_t Menu_LoadTexturePages(')
+    pages = pages[pages.index('        if (size <= 0)'):pages.index('        File_ReadAt')].replace('return -1;', 'return 0;')
     player = body('void Menu_RenderScriptPlayerFrame(')
     cursor = player[player.index('    next_offset ='):player.index('    commands =')]
     cursor = cursor[:cursor.index('    row =')] + cursor[cursor.index('    frame +='):]
@@ -51,6 +81,17 @@ def generate(source):
     cursor = cursor.replace('g_menuScriptTableByteSize / 12', 'sequences')
     cursor = cursor.replace('g_menuScriptSeqIndex', '(*index)').replace('g_menuScriptFrameOffset', '(*offset)')
     return f'''#include <rd/core/gfx/menu_script.h>
+#include <string.h>
+
+void rd_script_blend(uint8_t page[65536]) {{
+    uint8_t *ptr = page;
+    int32_t i, row;
+{blend}
+}}
+uint32_t rd_script_page_count(int32_t size) {{
+{pages}
+    return ((uint32_t)size + 0xffffu) >> 16;
+}}
 
 static uint16_t le16(const uint8_t *p) {{
     return (uint16_t)(p[0] | (p[1] << 8));
@@ -71,8 +112,33 @@ void rd_script_points(const uint8_t *coordinates, uint32_t remaining, uint32_t *
     uint32_t value;
 {points}
 }}
-uint32_t rd_script_stride(uint8_t opcode) {{
+static uint32_t rd_script_stride(uint8_t opcode) {{
     {stride}
+}}
+int rd_script_build(const uint8_t *source, uint32_t length, const uint32_t *points,
+                    uint32_t pairs, void *ctx, int (*emit)(void *, const RdScriptPacket *)) {{
+    while (length) {{
+        uint32_t opcode = *source++;
+        if (opcode == 255) return 1;
+        if (length < 2) return 0;
+        uint32_t count = *source++;
+        uint32_t stride = rd_script_stride(opcode);
+        length -= 2;
+        if (!stride || count * stride > length) return 0;
+        length -= count * stride;
+        if (opcode == 13) {{
+            source += count * stride;
+            continue;
+        }}
+        for (; count; --count, source += stride) {{
+            uint32_t index, vertex, value;
+            RdScriptPacket out = {{0}};
+            out.opcode = opcode;
+{packet}
+            if (!emit(ctx, &out)) return 0;
+        }}
+    }}
+    return 0;
 }}
 uint32_t rd_script_next(int32_t first, int32_t length, int32_t sequences, int32_t *index,
                         int32_t *offset) {{

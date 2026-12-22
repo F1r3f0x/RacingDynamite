@@ -20,6 +20,51 @@
 #include <source_location>
 
 using namespace rd;
+
+namespace rd::gfx {
+struct MenuBackdropTrace {
+    static void word(u32 value) {
+        std::cout.write(reinterpret_cast<const char*>(&value), 4);
+    }
+    static void bytes(std::span<const u8> data) {
+        std::cout.write(reinterpret_cast<const char*>(data.data()), data.size());
+    }
+    static void assets(const MenuBackdrop& backdrop) {
+        word(u32(backdrop.frames_.size()));
+        for (const auto& row : backdrop.frames_) {
+            word(u32(row.commands.data() - backdrop.data_.data()));
+            word(u32(row.points.data() - backdrop.data_.data()));
+            word(u32(row.points.size() / 4));
+        }
+        word(u32(backdrop.raster_.textures.sheets.size()));
+        for (const auto& sheet : backdrop.raster_.textures.sheets) bytes(sheet.mip_level(0));
+        bytes(backdrop.shade_);
+        bytes(backdrop.transparent_);
+    }
+    static void frame(const MenuBackdrop& backdrop) {
+        word(backdrop.sequence_);
+        word(backdrop.offset_);
+        word(u32(backdrop.packets_.size()));
+        for (const auto& cmd : backdrop.packets_) {
+            word(cmd.opcode);
+            for (auto v : cmd.vertices) {
+                word(v.x);
+                word(v.y);
+            }
+            word(cmd.payload);
+            word(cmd.shading_word);
+            word(cmd.sheet);
+            word(u32(cmd.lookup));
+            for (auto value : cmd.uv) word(value);
+            word(cmd.half_u);
+            word(cmd.half_v);
+            word(cmd.width);
+            word(cmd.height);
+        }
+    }
+};
+} // namespace rd::gfx
+
 namespace {
 struct ModeOutput : hal::IVideoOutput {
     u32 width = 0, height = 0, rejected_width = 0, requests = 0;
@@ -45,6 +90,33 @@ struct TestOutput : hal::IAudioOutput {
 void check(bool ok, std::source_location location = std::source_location::current()) {
     if (!ok) throw std::runtime_error("camera check failed at line " + std::to_string(location.line()));
 }
+void script_bounds() {
+    check(rd_script_page_count(-1) == 0 && rd_script_page_count(0) == 0);
+    check(rd_script_page_count(65536) == 1 && rd_script_page_count(65537) == 2);
+    check(rd_script_page_count(0x100001) == 16);
+    const u32 xy[] = {5, 7};
+    int emitted = 0;
+    auto emit = [](void* ctx, const RdScriptPacket* packet) {
+        ++*static_cast<int*>(ctx);
+        check(packet->opcode == 11 && packet->xy[0] == 5 && packet->xy[3] == 7);
+        return 1;
+    };
+    u8 line[] = {11, 1, 0, 0, 0, 0, 17, 255};
+    for (u32 size = 0; size < sizeof(line); ++size)
+        check(!rd_script_build(line, size, xy, 1, &emitted, emit));
+    check(emitted == 1); // Complete line, missing end marker.
+    check(rd_script_build(line, sizeof(line), xy, 1, &emitted, emit));
+    line[4] = 1;
+    check(!rd_script_build(line, sizeof(line), xy, 1, &emitted, emit));
+    line[4] = line[5] = 255;
+    check(!rd_script_build(line, sizeof(line), xy, 1, &emitted, emit));
+    line[0] = 13;
+    check(!rd_script_build(line, sizeof(line), xy, 1, &emitted, emit));
+    line[0] = 2;
+    check(!rd_script_build(line, sizeof(line), xy, 1, &emitted, emit));
+    check(emitted == 2);
+}
+
 void dump_camera(const RaceWorldState& w, const ChaseCameraConfig& c) {
     std::cout << std::setprecision(17) << c.chase_camera_distance << ' ' << w.camera_shake;
     for (auto v : {c.cam_height, c.camera_yaw, c.reverse_yaw, c.roll_offset, c.elevation_smooth_offset,
@@ -1266,17 +1338,20 @@ int main(int argc, char** argv) {
         }
         return 0;
     }
-    if (argc == 2 && std::string_view(argv[1]) == "--backdrop") {
+    const bool trace = argc == 2 && std::string_view(argv[1]) == "--backdrop-trace";
+    if (trace || (argc == 2 && std::string_view(argv[1]) == "--backdrop")) {
         headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
         gfx::MenuBackdrop backdrop;
         std::vector<u8> table;
         check(files.read_file("BALTAZAR/DATA/MENU.TAB", table));
         check(backdrop.load(files));
+        if (trace) gfx::MenuBackdropTrace::assets(backdrop);
         u32 elapsed, now = 0;
         double last = 0;
         while (std::cin >> elapsed) {
             now += elapsed;
             check(backdrop.advance(rd_menu_delta(i32(now), &last), table));
+            if (trace) gfx::MenuBackdropTrace::frame(backdrop);
             auto pixels = backdrop.pixels();
             std::cout.write(reinterpret_cast<const char*>(pixels.data()), pixels.size());
         }
@@ -1664,6 +1739,7 @@ int main(int argc, char** argv) {
         return 0;
     }
     if (argc == 1) {
+        script_bounds();
         for (u32 rejected : {640u, 320u}) {
             EngineContext ctx;
             ModeOutput video;

@@ -14,6 +14,7 @@ class MenuBackdrop {
     std::span<const u8> pixels() const { return pixels_; }
 
   private:
+    friend struct MenuBackdropTrace;
     struct Frame {
         std::span<const u8> points, commands;
     };

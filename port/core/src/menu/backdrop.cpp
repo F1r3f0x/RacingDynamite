@@ -7,6 +7,10 @@ namespace rd::gfx {
 bool MenuBackdrop::load(hal::IFileSystem& files) {
     const std::string root = "BALTAZAR/DATA/";
     std::vector<u8> bytes;
+    sequences_.clear();
+    frames_.clear();
+    packets_.clear();
+    raster_.textures.sheets.clear();
     if (!files.read_file(root + "DEFAULT.PSQ", bytes) || !formats::load_psq_file(bytes, sequences_) ||
         !files.read_file(root + "TEST.PFM", data_) ||
         !files.read_file("LEVELS/CANADA/CANADA.SHD", shade_) || shade_.size() != 65536)
@@ -14,7 +18,7 @@ bool MenuBackdrop::load(hal::IFileSystem& files) {
 
     BinaryReader input(data_);
     std::span<const u8> points;
-    frames_.clear();
+    point_bytes_ = command_bytes_ = 0;
     triangles_.clear();
     quads_.clear();
     for (;;) {
@@ -59,14 +63,14 @@ bool MenuBackdrop::load(hal::IFileSystem& files) {
     u32 slot = 0;
     for (auto name : {"CANADA", "CARS", "DIVSPR", "LIGHT", "SMOKE", "DARKSMOK", "BOOM", "EXSMOKE"}) {
         if (!files.read_file(root + "TEXTURES/" + name + ".TEX", bytes) || bytes.empty()) return false;
-        bytes.resize((std::min<size_t>(bytes.size(), 0x100000) + 65535) & ~size_t(65535));
+        const auto pages = rd_script_page_count(i32(std::min<size_t>(bytes.size(), 0x7fffffff)));
+        bytes.resize(pages * 65536u);
         for (size_t i = 0; i < bytes.size(); i += 65536)
             if (!raster_.textures.generate_mipmaps(slot++, std::span(bytes).subspan(i, 65536), 0))
                 return false;
     }
     transparent_.resize(65536);
-    for (int i = 0; i < 65536; ++i)
-        transparent_[i] = u8(i < 256 ? i : i >> 8);
+    rd_script_blend(transparent_.data());
     sequence_ = offset_ = 0;
     phase_ = 0;
     pixels_.assign(320 * 200, 0);
@@ -77,67 +81,42 @@ bool MenuBackdrop::decode(Frame frame) {
     packets_.clear();
     coordinates_.resize(frame.points.size() / 2);
     rd_script_points(frame.points.data(), u32(coordinates_.size()), coordinates_.data());
-    BinaryReader src(frame.commands);
-    auto vertex = [&](LisaVertex& v) {
-        u16 id;
-        if (!src.read_u16_le(id) || id >= frame.points.size() / 4) return false;
-        v.x = i32(coordinates_[id * 2]);
-        v.y = i32(coordinates_[id * 2 + 1]);
-        return true;
-    };
-    auto lookup = [](LisaRasterCommand& cmd, u32 index) {
-        cmd.lookup = index ? LisaLookup::transparency : LisaLookup::shade;
-        return index < 2;
-    };
-    for (;;) {
-        u8 op, count;
-        if (!src.read_u8(op)) return false;
-        if (op == 255) return true;
-        if (!src.read_u8(count)) return false;
-        const auto stride = rd_script_stride(op);
-        if (!stride || src.remaining() < count * stride) return false;
-        if (op == 13) {
-            if (!src.skip(count * stride)) return false;
-            continue;
+    auto submit = [](void* context, const RdScriptPacket* p) -> int {
+        auto& self = *static_cast<MenuBackdrop*>(context);
+        LisaRasterCommand cmd;
+        cmd.opcode = p->opcode;
+        cmd.payload = p->color;
+        cmd.shading_word = p->shading;
+        for (int i = 0; i < 3; ++i) {
+            cmd.vertices[i].x = i32(p->xy[2 * i]);
+            cmd.vertices[i].y = i32(p->xy[2 * i + 1]);
         }
-        for (int j = 0; j < count; ++j) {
-            auto& cmd = packets_.emplace_back();
-            cmd.opcode = op;
-            u16 index;
-            if (op == 7) {
-                u16 x, y;
-                if (!src.read_u16_le(index) || index >= quads_.size() / 8 || !src.read_u16_le(x) ||
-                    !src.read_u16_le(y) || !vertex(cmd.vertices[0]))
-                    return false;
-                const auto* q = quads_.data() + index * 8;
-                cmd.half_u = i32(q[0]);
-                cmd.half_v = i32(q[1]);
-                std::copy_n(q + 2, 4, cmd.uv.begin());
-                cmd.sheet = q[6];
-                if (!lookup(cmd, q[7])) return false;
-                cmd.width = x * 256;
-                cmd.height = y * 256;
-                continue;
-            }
-            if (!vertex(cmd.vertices[0]) || !vertex(cmd.vertices[1]) ||
-                (op != 11 && !vertex(cmd.vertices[2])))
-                return false;
-            if (op == 17 || op == 18) {
-                if (!src.read_u16_le(index) || index >= triangles_.size() / 7) return false;
-                const auto* t = triangles_.data() + index * 7;
-                std::copy_n(t, 6, cmd.uv.begin());
-                cmd.sheet = t[6];
-            } else {
-                u8 color;
-                if ((op != 11 && op != 15 && op != 19) || !src.read_u8(color)) return false;
-                cmd.payload = color;
-            }
-            if (op == 18 || op == 19) {
-                u8 table;
-                if (!src.read_u8(table) || !lookup(cmd, table)) return false;
-            }
+        auto table = p->lookup;
+        if (p->opcode == 7) {
+            if (p->record >= self.quads_.size() / 8) return 0;
+            const auto* q = self.quads_.data() + p->record * 8;
+            cmd.half_u = i32(q[0]);
+            cmd.half_v = i32(q[1]);
+            std::copy_n(q + 2, 4, cmd.uv.begin());
+            cmd.sheet = q[6];
+            table = q[7];
+            cmd.width = i32(p->width);
+            cmd.height = i32(p->height);
+        } else if (p->opcode == 17 || p->opcode == 18) {
+            if (p->record >= self.triangles_.size() / 7) return 0;
+            const auto* t = self.triangles_.data() + p->record * 7;
+            std::copy_n(t, 6, cmd.uv.begin());
+            cmd.sheet = t[6];
         }
-    }
+        if (p->opcode == 7 || p->opcode == 18 || p->opcode == 19) {
+            if (table > 1) return 0;
+            cmd.lookup = table ? LisaLookup::transparency : LisaLookup::shade;
+        }
+        self.packets_.push_back(cmd);
+        return 1;
+    };
+    return rd_script_build(frame.commands.data(), u32(frame.commands.size()), coordinates_.data(),
+                           u32(frame.points.size() / 4), this, submit);
 }
 
 bool MenuBackdrop::advance(double delta, std::span<const u8> lookup) {

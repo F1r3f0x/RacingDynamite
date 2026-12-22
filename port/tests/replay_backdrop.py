@@ -4,6 +4,8 @@ from pathlib import Path
 import struct
 import tempfile
 import subprocess
+from unicorn import UC_HOOK_CODE
+from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_ESP
 from replay_lisa import (ROOT, ASSETS, FRAME, LIST, COMMANDS, SHADE, TABLE, TEXTURE, TRANSPARENT,
                          CTX, UC_X86_REG_ESI, machine, run, words, pefile, load_target)
 
@@ -31,29 +33,53 @@ def check_sizes(cpu, chunks):
 def original():
     cpu = machine(pefile.PE(data=load_target(ROOT)[1]))
     cpu.mem_map(ROWS, 0x700000)
-    cpu.mem_write(0x4c4c50, words(ROWS))
-    cpu.mem_write(0x4c4c58, words(QUADS, LIST, POINTS, TRIANGLES, SHADE, TRANSPARENT))
-    cpu.mem_write(0x4c4cac, words(COMMANDS))
-    cpu.mem_write(SHADE, (ASSETS / 'CANADA/CANADA.SHD').read_bytes())
-    cpu.mem_write(TRANSPARENT, bytes(range(256)) + b''.join(bytes([i])*256 for i in range(1, 256)))
     cpu.mem_write(TABLE, (DATA / 'MENU.TAB').read_bytes())
-    start = TEXTURE
-    for name in ('CANADA', 'CARS', 'DIVSPR', 'LIGHT', 'SMOKE', 'DARKSMOK', 'BOOM', 'EXSMOKE'):
-        data = (DATA / f'TEXTURES/{name}.TEX').read_bytes()[:0x100000]
-        cpu.mem_write(start, data)
-        start += (len(data) + 65535) // 65536 * 65536
+    cpu.mem_write(0x4be898, words(TEXTURE-3))
+    cpu.mem_write(0x4be804, words(SHADE-5))
+
+    def file_service(vm, address, size, user):
+        path, dest, length, offset = struct.unpack('<4I', vm.mem_read(vm.reg_read(UC_X86_REG_ESP)+4, 16))
+        name = bytes(vm.mem_read(path, 50)).split(b'\0')[0].decode().replace('\\', '/').upper()
+        assert name.startswith('BALTAZAR/DATA/TEXTURES/') or name == 'LEVELS/CANADA/CANADA.SHD'
+        data = (ASSETS.parent / name).read_bytes()
+        if address == 0x457420:
+            assert offset == 0 and length <= len(data)
+            vm.mem_write(dest, data[:length])
+        vm.reg_write(UC_X86_REG_EAX, len(data))
+
+    for address in (0x457630, 0x457420):
+        cpu.mem_write(address, b'\xc3')
+        cpu.hook_add(UC_HOOK_CODE, file_service, begin=address, end=address)
+    run(cpu, 0x40cd60)
+    run(cpu, 0x40ce00)
+    assert cpu.mem_read(0x4be660, 120) == words(*(TEXTURE+i*65536 for i in range(29)), 0)
+    assert cpu.mem_read(0x4be860, 12) == words(SHADE, TRANSPARENT, 0)
     blob = (DATA / 'TEST.PFM').read_bytes()
     cpu.mem_write(PFM, blob)
-    # Stub only Mem_Alloc. Both table parsers execute in the Windows image.
-    allocation, pages, blends = 0xd50000, 0xd50100, 0xd50200
-    cpu.mem_write(0x45ae10, b'\xa1' + words(allocation) + b'\xc3')
-    cpu.mem_write(pages, words(*(TEXTURE + i*65536 for i in range(31))))
-    cpu.mem_write(blends, words(SHADE, TRANSPARENT))
+    # Run the complete model loader, controlling only pool allocation.
+    allocations = {1597*28: TRIANGLES, 59*32: QUADS, 49986//4: LIST, 49986: COMMANDS,
+                   8840: POINTS, 1124*12: ROWS}
+
+    def allocate(vm, address, size, user):
+        length, = struct.unpack('<I', vm.mem_read(vm.reg_read(UC_X86_REG_ESP)+8, 4))
+        vm.reg_write(UC_X86_REG_EAX, allocations.pop(length))
+
+    cpu.mem_write(0x45ad80, b'\x31\xc0\xc3')
+    cpu.mem_write(0x45ae10, b'\xc3')
+    service = cpu.hook_add(UC_HOOK_CODE, allocate, begin=0x45ae10, end=0x45ae10)
+    run(cpu, 0x40ffe0, PFM, 0x4be660, 0x4be860)
+    assert not allocations and cpu.reg_read(UC_X86_REG_EAX) == 1124
+    cpu.hook_del(service)
+    assert cpu.mem_read(0x4c4c58, 24) == words(QUADS, LIST, POINTS, TRIANGLES, SHADE, TRANSPARENT)
+    assert cpu.mem_read(0x4c4cac, 4) == words(COMMANDS)
+    # Replay the record parsers separately with identity page tables.
+    cpu.hook_add(UC_HOOK_CODE, lambda vm, *_: vm.reg_write(UC_X86_REG_EAX, 0xd70000),
+                 begin=0x45ae10, end=0x45ae10)
+
     def compare_records(kind, records):
         # Use identity lookups for a direct comparison of every expanded word.
         source, dest, identity = 0xd60001, 0xd70000, 0xd80000
         cpu.mem_write(identity, words(*range(31)))
-        cpu.mem_write(allocation, words(dest))
         cpu.mem_write(source, words(0, len(records)) + records)
         if kind == 2:
             run(cpu, 0x410230, source, identity)
@@ -74,23 +100,27 @@ def original():
         if tag == b'li01':
             points, count = PFM + i, size // 4
         elif tag == b'li00':
-            cpu.mem_write(ROWS + row * 12, words(PFM+i, points, count))
+            assert cpu.mem_read(ROWS + row * 12, 12) == words(PFM+i, points, count)
             row += 1
         elif tag == b'li02':
             extra = b''.join(struct.pack('<6HI', 0, 1, 2, 32767, 32768, 65535, page)
                              for page in (30, 31, 0xffffffff))
             compare_records(2, blob[i:i+size] + extra)
-            cpu.mem_write(allocation, words(TRIANGLES))
-            run(cpu, 0x410230, PFM + i - 8, pages)
+            cpu.mem_write(0x4c4c64, words(TRIANGLES))
         elif tag == b'li03':
             extra = struct.pack('<hh6H', -32768, 32767, 0, 1, 32768, 65535, 30, 1)
             compare_records(3, blob[i:i+size] + extra)
-            cpu.mem_write(allocation, words(QUADS))
-            run(cpu, 0x410330, PFM + i - 8, pages, blends)
+            cpu.mem_write(0x4c4c58, words(QUADS))
         i += size
     check_sizes(cpu, [(tag, n) for tag in range(2) for n in
                       (0, 1, 0xffffffff, 0x80000001, 0x40000000, 0x15555556, 0x15555555, 0x3fffffff)])
     assert check_sizes(cpu, chunks) == [49986, 8840]
+    sequence = (DATA / 'DEFAULT.PSQ').read_bytes()
+    cpu.mem_write(0xd90000, sequence)
+    cpu.mem_write(0x403e70, b'\xc3')  # Menu_UpdateAudio
+    for addr, value in ((0x4be5dc, 0), (0x4be75c, 0), (0x4be760, len(sequence)), (0x4be630, 0xd90000),
+                        (0x4be610, TABLE), (0x4be81c, FRAME), (0x4be730, 0)):
+        cpu.mem_write(addr, words(value))
     return cpu
 
 
@@ -123,24 +153,91 @@ def check_lines(cpu):
         assert output == expected
 
 
+
+def compare_packets(cpu, trace, triangles, quads, frame):
+    sequence, offset, count = struct.unpack_from('<3I', trace)
+    assert cpu.mem_read(0x4be5dc, 4) == words(sequence)
+    assert cpu.mem_read(0x4be75c, 4) == words(offset)
+    assert cpu.mem_read(0x498730, 32) == words(LIST, FRAME, FRAME, TABLE, 0, 0, 319, 199)
+    pointers = struct.unpack(f'<{count+1}I', cpu.mem_read(LIST, 4*(count+1)))
+    assert pointers[-1] == 0
+    data = cpu.mem_read(COMMANDS, 48*count)
+    pos = 0
+    for i, ptr in enumerate(pointers[:-1]):
+        assert ptr == COMMANDS+pos
+        op = data[pos]
+        size = {7: 36, 11: 36, 15: 48, 17: 36, 18: 40, 19: 36}[op]
+        packet = struct.unpack_from(f'<{size//4}I', data, pos)
+        pos += size
+        color = shading = page = lookup = 0
+        uv, matrix = (0,)*6, (0,)*4
+        if op == 7:
+            assert packet[2] == ptr+20 and packet[6:8] == (0, 0)
+            xy = packet[3:5] + (0,)*4
+            q = struct.unpack_from('<8I', quads, packet[1]-QUADS)
+            uv = q[2:6] + (0, 0)
+            page, lookup = q[6:]
+            matrix = (*q[:2], packet[5], packet[8])
+        elif op in (11, 15):
+            xy = packet[1:3] + packet[4:6] + (packet[7:9] if op == 15 else (0, 0))
+            color, shading = packet[-2:]
+        else:
+            xy = packet[1:7]
+            if op == 19:
+                color, lookup = packet[7:]
+            else:
+                uv = struct.unpack_from('<6I', triangles, packet[7]-TRIANGLES)
+                page = packet[8]
+                if op == 18:
+                    lookup = packet[9]
+        if page:
+            assert (page-TEXTURE) % 65536 == 0
+            page = (page-TEXTURE)//65536
+        lookup = {0: 0, SHADE: 3, TRANSPARENT: 1}[lookup]
+        expected = (op, *xy, color, shading, page, lookup, *uv, *matrix)
+        actual = struct.unpack_from('<21I', trace, 12+84*i)
+        assert expected == actual, (frame, i, expected, actual)
+    return count
+
+
 def main():
     cpu = original()
     frames = [i for start, count, _ in struct.iter_unpack('<iii', (DATA / 'DEFAULT.PSQ').read_bytes())
               for i in range(start, start+count)]
     assert len(frames) == 1124
     elapsed = [58, 1] + [60]*len(frames)
-    output = subprocess.check_output([ROOT / 'port/build-san/rd_camera_tests', '--backdrop'],
-                                     input=' '.join(map(str, elapsed)).encode())
-    assert len(output) == len(elapsed)*64000 and not any(output[:64000])
+    trace = memoryview(subprocess.check_output([ROOT / 'port/build-san/rd_camera_tests', '--backdrop-trace'],
+                                               input=' '.join(map(str, elapsed)).encode()))
+    assert trace[:4] == words(1124)
+    for i in range(1124):
+        command, points, count = struct.unpack('<3I', cpu.mem_read(ROWS+i*12, 12))
+        assert struct.unpack_from('<3I', trace, 4+i*12) == (command-PFM, points-PFM, count)
+    trace = trace[4+1124*12:]
+    assert trace[:4] == words(29)
+    trace = trace[4:]
+    for addr in [TEXTURE+i*65536 for i in range(29)] + [SHADE, TRANSPARENT]:
+        assert trace[:65536] == cpu.mem_read(addr, 65536), hex(addr)
+        trace = trace[65536:]
+    assert not any(trace[:64012])
+    output = bytearray(trace[12:64012])
+    trace = trace[64012:]
+    triangles = cpu.mem_read(TRIANGLES, 1597*28)
+    quads = cpu.mem_read(QUADS, 59*32)
+    total = 0
     for n, frame in enumerate(frames + [0], 1):
-        run(cpu, 0x410440, frame)
-        cpu.reg_write(UC_X86_REG_ESI, CTX)
-        run(cpu, 0x44f0e9)
+        run(cpu, 0x40c740)
+        count = compare_packets(cpu, trace, triangles, quads, frame)
+        total += count
+        start = 12+84*count
+        actual = trace[start:start+64000]
+        output.extend(actual)
+        trace = trace[start+64000:]
         expected = cpu.mem_read(FRAME, 64000)
-        actual = output[n*64000:(n+1)*64000]
         if actual != expected:
             differences = [i for i in range(64000) if expected[i] != actual[i]]
             raise AssertionError((n, frame, len(differences), differences[:8]))
+    assert not trace
+    print(f'Matched {total} commands and 1,125 Windows script cursors.')
     check_lines(cpu)
     # The system picture contributes four 20x20 tiles over the backdrop.
     system = (ASSETS.parent / 'N_SYSGFX.PIC').read_bytes()[846:]
