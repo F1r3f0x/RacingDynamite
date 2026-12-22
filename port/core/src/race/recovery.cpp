@@ -75,16 +75,14 @@ bool link_car(gfx::LisaSystem& lisa, VehicleObjects& car, bool special, bool lin
 }
 } // namespace
 
-bool RaceWorldState::check_wreck(std::size_t index) {
+bool RaceWorldState::update_offroad(std::size_t index) {
     auto& r = racers[index];
     const auto& wheels = wheel_surfaces[index];
     const bool off =
         !r.airborne && std::ranges::all_of(wheels, [](const auto& w) { return w.hit.material > 40; });
     r.offroad_ticks = off ? r.offroad_ticks + 1 : 0;
-    if (r.offroad_ticks <= 5 &&
-        !std::ranges::all_of(wheels, [](const auto& w) { return w.hit.material < 0; }))
-        return false;
-    return begin_wreck(index);
+    return r.offroad_ticks > 5 ||
+           std::ranges::all_of(wheels, [](const auto& w) { return w.hit.material < 0; });
 }
 
 bool RaceWorldState::begin_wreck(std::size_t index, Kind kind) {
@@ -272,6 +270,13 @@ bool RaceWorldState::reset_vehicle(gfx::LisaSystem& lisa, std::size_t index) {
         if (!query.run(lisa, d.point, true, 50)) return false;
     }
     const auto& hit = query.result;
+    // Race_ResetVehicleToRoad seeds the four saved packets independently
+    // of the raw material array, which starts the next tick at -1.
+    wheel_surfaces.resize(racers.size());
+    for (auto& wheel : wheel_surfaces[index]) {
+        wheel.cached_material = hit.material;
+        wheel.hit.material = -1;
+    }
     const auto [nx, ny, nz] = hit.normal_or_offset;
     const auto& a = hit.vertices[0];
     const auto& b = hit.vertices[1];

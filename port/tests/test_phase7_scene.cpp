@@ -737,16 +737,17 @@ void run(hal::IFileSystem& fs, int index, int detail, Output output = Output::no
             wheel.hit.material = 90;
         r.airborne = 1;
         for (int n = 0; n < 7; ++n)
-            check(!w.check_wreck(0));
+            check(!w.update_offroad(0));
         r.airborne = 0;
         for (int n = 0; n < 5; ++n)
-            check(!w.check_wreck(0));
+            check(!w.update_offroad(0));
         wheels[1].hit.material = 40;
-        check(!w.check_wreck(0) && r.offroad_ticks == 0);
+        check(!w.update_offroad(0) && r.offroad_ticks == 0);
         wheels[1].hit.material = 90;
         for (int n = 0; n < 5; ++n)
-            check(!w.check_wreck(0));
-        check(w.check_wreck(0) && r.wrecked);
+            check(!w.update_offroad(0));
+        check(w.update_offroad(0) && !r.wrecked);
+        check(w.begin_wreck(0) && r.wrecked);
         auto wreck = s.particle_pool[0];
         check(wreck.kind == RaceParticle::Kind::wreck && wreck.lifetime == 80);
         // Exercise the whole pool on the real track before substituting the fixture mesh.

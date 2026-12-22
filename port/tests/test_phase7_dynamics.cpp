@@ -28,6 +28,44 @@ void dump_collision_voices(const RaceWorldState& w, const audio::AudioEngine& mi
 } // namespace
 
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--suspension") {
+        RaceWorldState w;
+        w.players.resize(1);
+        w.racers.resize(1);
+        w.physics.resize(1);
+        w.wheel_surfaces.resize(1);
+        auto& r = w.racers[0];
+        auto& p = w.physics[0];
+        auto& driver = w.players[0];
+        auto& wheels = w.wheel_surfaces[0];
+        bool remote;
+        std::cout << std::setprecision(17);
+        while (std::cin >> remote >> driver.car_model_id >> driver.controller_kind >>
+               w.settings.difficulty_tier >> r.speed_metric >> r.pos_y >> r.airborne >> p.raised_terrain >> r.spin_ticks) {
+            w.models.at(driver.car_model_id).bounds = {-40, 40, -20, 20};
+            r.ground_y = -4;
+            r.vel_y = 3;
+            r.pitch = r.roll = 0;
+            r.grip = .4;
+            p.traction_coefficient = p.resistance_coefficient = 4.2;
+            auto outer = wheels;
+            p.half_footprint = false;
+            for (auto& wheel : outer) {
+                if (!(std::cin >> wheel.hit.material >> wheel.height)) return 1;
+                if (!remote && wheel.hit.material > 19) p.half_footprint = true;
+            }
+            for (auto& wheel : wheels)
+                if (!(std::cin >> wheel.hit.material >> wheel.height >> wheel.cached_material)) return 1;
+            w.resolve_suspension(0, outer, remote);
+            if (remote) w.apply_terrain(0, 0, true);
+            std::cout << r.spin_ticks << ' ' << p.check_wall << ' ' << p.raised_terrain << ' ' << r.ground_y << ' ' << r.pitch
+                      << ' ' << r.roll << ' ' << r.grip << ' ' << p.traction_coefficient << ' '
+                      << p.resistance_coefficient;
+            for (const auto& wheel : wheels) std::cout << ' ' << wheel.cached_material;
+            std::cout << '\n';
+        }
+        return std::cin.eof() ? 0 : 1;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--contact-effects") {
         int timer;
         double vy, impact, x, z;

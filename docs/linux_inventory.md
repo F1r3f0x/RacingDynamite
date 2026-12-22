@@ -1014,6 +1014,30 @@ these bounds. The physics coordinator remains partial. The comparisons
 supply the bodies and edges and do not establish when a live multi-car race
 first reaches a contact or how long the resulting trajectories agree.
 
+## Wheel contacts and suspension
+
+The [suspension adapter](../port/suspension.py) compiles parts of
+[local physics](../decomp/src/race_physics_tick.c) and the
+[remote contact handler](../decomp/src/race_vehicle_contacts.c). Both
+use the model, ground, style and AI tables from the C sources. Raw wheel
+materials select grip. A negative local result retains the previous packet
+material for suspension and landing, including the one seeded at road reset.
+Remote cars use their four outer heights and their own grip addition order.
+
+The [controlled replay](../port/tests/replay_suspension.py) runs the Windows
+routines with supplied wheel packets across eleven models, four tiers and
+both controller branches. It checks 2,112 cases per routine, including
+cached materials, airborne tilt, wall and elevation flags, grip, traction,
+resistance and both signs of the suspension limit. The [Canada replay](../port/tests/replay_contact.py)
+separately compares 117 poses using the retail spatial grid. Two differences
+from the reconstructed local C are intentional. The executable accepts
+the exact suspension limit and uses a fixed lateral span at speed.
+
+Both parent functions remain partial. The tests do not cover complete
+multi-car trajectories, every terrain event, or packet timing in a live
+network race. The Linux implementation keeps the material from the prior
+packet. Other saved geometry fields are outside this comparison.
+
 ## Suspension, landing and body lean
 
 The [body adapter](../port/remote_motion.py) runs the vertical step and

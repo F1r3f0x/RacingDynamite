@@ -300,7 +300,7 @@ int RaceWorldState::terrain_event(const gfx::LisaSystem& lisa, std::size_t index
     return event;
 }
 
-bool RaceWorldState::sample_wheels(const gfx::LisaSystem& lisa, std::size_t index, bool half) {
+bool RaceWorldState::sample_wheels(const gfx::LisaSystem& lisa, std::size_t index, bool half, bool remote) {
     const auto& r = racers.at(index);
     const auto& bounds = models.at(players.at(index).car_model_id).bounds;
     const auto c = std::cos(r.yaw), s = std::sin(r.yaw);
@@ -320,7 +320,7 @@ bool RaceWorldState::sample_wheels(const gfx::LisaSystem& lisa, std::size_t inde
         double n = nz * (delta(2) - (z - v[0][2])) + nx * (delta(0) - (x - v[0][0])) + delta(1) * ny;
         if (ny) n /= ny;
         wheel.height = n + v[0][1];
-        if (track.index == 6 && r.road_section_index > 193 && r.road_section_index < 201 &&
+        if (!remote && track.index == 6 && r.road_section_index > 193 && r.road_section_index < 201 &&
             std::abs(wheel.height + r.ground_y) >= 5)
             wheel.height = -r.ground_y;
     }

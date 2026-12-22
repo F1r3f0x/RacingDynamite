@@ -547,6 +547,7 @@ struct WheelSurface {
     GroundResult hit;
     f64 height = 0;
     i32 outer_material = -1, previous_material = -1;
+    i32 cached_material = 0; // Last valid packet at 0x170, separate from the raw wheel result.
 };
 
 struct RaceSounds {
@@ -665,7 +666,7 @@ struct RaceWorldState {
     void step_landing_contact(std::size_t index, audio::AudioEngine* mixer);
     void finish_wall_contact(std::size_t index, audio::AudioEngine* mixer);
     void play_collision(audio::AudioEngine* mixer, std::size_t index, int sample, int volume) const;
-    bool check_wreck(std::size_t index);
+    bool update_offroad(std::size_t index);
     bool advance_wreck(gfx::LisaSystem& lisa, RaceParticle& wreck);
     bool reset_vehicle(gfx::LisaSystem& lisa, std::size_t index);
     bool advance_debris(gfx::LisaSystem& lisa, std::size_t slot);
@@ -690,8 +691,10 @@ struct RaceWorldState {
     GroundResult ray_result;
     std::vector<std::array<WheelSurface, 4>> wheel_surfaces;
     bool raycast(const gfx::LisaSystem& lisa, i32 x, i32 y, i32 z);
+    void resolve_suspension(std::size_t index, const std::array<WheelSurface, 4>& outer, bool remote);
     bool update_contact(const gfx::LisaSystem& lisa, std::size_t index);
-    bool sample_wheels(const gfx::LisaSystem& lisa, std::size_t racer, bool half = false);
+    bool sample_wheels(const gfx::LisaSystem& lisa, std::size_t racer, bool half = false,
+                       bool remote = false);
     RaceRasterTables raster;
     // Race_LoadHudFonts allocates all three groups once. Only these
     // instrument handles belong to the race. The system fonts stay live.

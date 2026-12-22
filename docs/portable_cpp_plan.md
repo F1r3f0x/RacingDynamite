@@ -870,7 +870,15 @@ footprints resets the previous ground height for vertical integration.
 When one to three wheels exceed suspension travel or meet wall materials,
 the solver substitutes the previous ground height adjusted by vertical
 velocity for those wheels. When all four fail that check, it uses the
-four measured heights.
+four measured heights. The integer height delta must strictly exceed
+the limit to trigger substitution. A missed local ray preserves its
+previous packet material for this check while the raw result remains
+available for grip and off-road detection.
+
+The [suspension replay](../port/tests/replay_suspension.py) checks local
+and remote contact responses with the same controlled surface inputs.
+Remote drivers use the outer footprint, bypass the Japan height correction
+and update grip even when no local controls are applied.
 
 The [contact comparison](../port/tests/replay_contact.py) runs the Windows
 physics tick at `0x424570` with ray results from the original Canada grid.

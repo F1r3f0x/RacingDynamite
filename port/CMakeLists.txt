@@ -63,6 +63,15 @@ add_custom_command(OUTPUT object_matrix.c
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/object_matrix.py"
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/lisa3d.c" "${CMAKE_CURRENT_BINARY_DIR}/object_matrix.c"
     DEPENDS object_matrix.py ../decomp/src/lisa3d.c VERBATIM)
+set(suspension_sources
+    "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race_physics_tick.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race_vehicle_contacts.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race_ai_setup.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race_ghost_save.c")
+add_custom_command(OUTPUT suspension.c
+    COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/suspension.py"
+        ${suspension_sources} "${CMAKE_CURRENT_BINARY_DIR}/suspension.c"
+    DEPENDS suspension.py ${suspension_sources} VERBATIM)
 add_custom_command(OUTPUT remote_motion.c
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/remote_motion.py"
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race.c"
@@ -193,6 +202,7 @@ add_library(rd_core STATIC
     race_packets.c
     network_roster.c
     remote_motion.c
+    suspension.c
     object_matrix.c
     vehicle_pose.c
     menu_script.c
