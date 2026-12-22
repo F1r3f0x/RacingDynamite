@@ -58,9 +58,12 @@ typedef struct {
     const uint8_t *page;
     const int32_t *rows;
     int32_t width, left, top, right, bottom;
-} RdLineTarget;
-void rd_raster_clear(const RdLineTarget *target, uint32_t color, uint32_t shading);
-void rd_raster_line(const RdLineTarget *target, uint32_t opcode,
+} RdRasterTarget;
+void rd_raster_triangle(const RdRasterTarget *target, const uint32_t reciprocals[15002],
+                        uint32_t opcode, const int32_t xy[6], const uint32_t shades[3],
+                        uint32_t color, uint32_t shading);
+void rd_raster_clear(const RdRasterTarget *target, uint32_t color, uint32_t shading);
+void rd_raster_line(const RdRasterTarget *target, uint32_t opcode,
                     int32_t x0, int32_t y0, int32_t x1, int32_t y1,
                     uint32_t color, uint32_t shading, const uint32_t attributes[2]);
 void rd_raster_point(uint8_t *frame, const uint8_t *page, const int32_t *rows,

@@ -1,5 +1,6 @@
 """Adapt Lisa raster packets to caller-owned surfaces and triangle storage."""
 from pathlib import Path
+import re
 import sys
 
 EMITTERS = {1: 'Lisa_EmitPointPacket', 2: 'Lisa_EmitShadedPointPacket',
@@ -13,12 +14,128 @@ BLEND = {18: 'Lisa_EmitTransparentDepthBlendTriangle', 19: 'Lisa_EmitShadedDepth
          22: 'Lisa_EmitBiasedTransparentDepthBlendTriangle', 23: 'Lisa_EmitBiasedShadedDepthBlendTriangle'}
 TABLES = ('Lisa_InitRasterizerTables', 'Lisa_InitRasterizerBridge', 'Lisa_InitRasterizerPerspectiveTables',
           'Lisa_InitRasterizerWidthStepsA', 'Lisa_InitRasterizerWidthStepsB', 'Lisa_InitRasterizerWidthStepsC')
-FUNCTIONS = (*TABLES, 'Lisa_ClearRasterCommand', 'Lisa_SelectScenePolygonHandlers', 'Lisa_EmitAdaptivePerspectiveBatch',
+TRIANGLES = ('Lisa_InitLookupTriangleLeftEdge', 'Lisa_InitLookupTriangleRightEdge',
+             'Lisa_DrawLookupTriangleRows', 'Lisa_DrawRasterLookupTriangle',
+             'Lisa_DrawShadedTriangleRows', 'Lisa_DrawRasterShadedTriangle', 'Lisa_DrawRasterFlatTriangle')
+FUNCTIONS = (*TRIANGLES, *TABLES, 'Lisa_ClearRasterCommand', 'Lisa_SelectScenePolygonHandlers', 'Lisa_EmitAdaptivePerspectiveBatch',
              'Lisa_EmitDepthBlendTriangle', *BLEND.values(), *EMITTERS.values(), *[name for name, _ in SCENE.values()],
              'Lisa_DrawRasterTransformedQuad', 'Lisa_DrawRasterPoint', 'Lisa_DrawRasterLookupPoint',
              'Lisa_DrawRasterFlatLine', 'Lisa_DrawRasterShadedLine', 'Lisa_DrawRasterLookupLine')
 
 
+
+
+
+def triangles(source, header):
+    def through(text, start, end):
+        i = text.index(start)
+        return text[i:text.index(end, i) + len(end)]
+
+    types = through(header, 'typedef struct LisaRasterLookupTriangleCommand', '} LisaRasterLookupTriangleWork;')
+    types += '\n' + through(header, 'typedef struct LisaRasterCommandRect', '} LisaRasterCommandRect;')
+    types += '\n#pragma pack(push, 1)\n' + through(header, 'typedef union LisaRasterTriangleX',
+                                                  '} LisaRasterShadedTriangleRow;')
+    # Each C helper receives the same caller-owned work area, including the
+    # two halves of a shaded triangle and both sides of a lookup triangle.
+    def block(begin, last):
+        start = source.index(begin)
+        stop = source.index('\n}', source.index('void ' + last + '(', start))
+        return source[start:stop+2]
+
+    lookup = block('#define LISA_LOOKUP_SAR8', 'Lisa_DrawRasterLookupTriangle')
+    color = block('void Lisa_DrawShadedTriangleRows(', 'Lisa_DrawRasterFlatTriangle')
+    body = lookup + '\n' + color
+    for name in (*TRIANGLES, 'Lisa_OrderLookupEdges'):
+        # Add the context to each definition and each indented call.
+        body = re.sub(r'(?m)^( +)' + name + r'\(', r'\1' + name + '(ctx, ', body)
+        body = body.replace('(ctx, );', '(ctx);')
+        body = body.replace('void ' + name + '(', 'void ' + name + '(RdTriangle *ctx, ')
+        body = body.replace('(RdTriangle *ctx, void)', '(RdTriangle *ctx)')
+        body = body.replace('\nvoid ' + name, '\nstatic void ' + name)
+    # Work only in row-relative indices. A clipped inverted shaded span
+    # can start outside the allocation and still write its right pixel.
+    body = body.replace('    uintptr_t clip_address = (uintptr_t)&g_lisaRasterCommandClip;', '')
+    body = body.replace('*(const volatile uint16_t *)clip_address', '(uint16_t)ctx->clip.left')
+    body = body.replace('*(const volatile uint16_t *)(clip_address + 8u)', '(uint16_t)ctx->clip.right')
+    body = body.replace('uint8_t *dst;', 'uint32_t dst;').replace('dst += (int32_t)row->frame_delta;', 'dst += row->frame_delta;')
+    body = body.replace('dst[(int32_t)count] = pixel;', """if (dst + count < ctx->limit) ctx->target->frame[dst + count] = pixel;""")
+    body = body.replace('(int32_t)(work->left_shade - work->right_shade) / diff',
+                        '(long long)(int32_t)(work->left_shade - work->right_shade) / diff')
+    body = body.replace('        if (diff != 0)', '        row->shade_step = 0;\n        if (diff != 0)')
+    body = body.replace('*(const uint8_t *)(uintptr_t)(lookup_hi | ((shade >> 8) & 0xffu))',
+                        'ctx->target->page[lookup_hi | ((shade >> 8) & 0xffu)]')
+    body = body.replace('*(volatile uint8_t *)(uintptr_t)(pixel - 1u)', 'ctx->target->frame[pixel - 1u]')
+    body = body.replace('*(volatile uint8_t *)(uintptr_t)pixel', 'ctx->target->frame[pixel]')
+    body = body.replace('*(const volatile uint8_t *)(uintptr_t)(lookup + index)', 'ctx->target->page[lookup + index]')
+    body = body.replace('*(const volatile uint8_t *)(uintptr_t)value', 'ctx->target->page[value]')
+    # Flat spans use the same byte in all four lanes. Avoid unaligned stores.
+    start = body.index('        right -= 3;')
+    body = body[:start] + """        if (destination < ctx->limit && right < ctx->limit - destination)
+            memset(ctx->target->frame + destination, (uint8_t)pattern, right + 1u);
+""" + body[body.index('    }\nrow_done:', start):]
+    for name, value in {
+        'RasterLookupTriangleWork': 'ctx->lookup', 'FlatTriangleWork': 'ctx->flat',
+        'ShadedTrianglePacket': 'ctx->packet', 'ShadedTriangleWork': 'ctx->shaded',
+        'ShadedTriangleRows': 'ctx->rows', 'RasterCommandClip': 'ctx->clip',
+        'RasterClipRightEnd': '(ctx->clip.right + 1)', 'RasterClipBottomRow': '(ctx->clip.bottom + 1)',
+        'RasterizerWidth': 'ctx->target->width', 'RowOffsets': 'ctx->target->rows',
+        'ReciprocalTableAddressA': '0u', 'ReciprocalTableAddressB': '0u',
+        'RasterCommandLookup': '0u', 'RasterCommandFrame': '0u',
+    }.items():
+        body = body.replace('g_lisa' + name, value)
+    body = body.replace('(uint32_t)(uintptr_t)0u', '0u').replace('(uintptr_t)0u', '0u')
+    assert 'g_lisa' not in body and 'uintptr_t' not in body
+    divide = through(source, '#define LISA_DIVIDE_EDGE_STEP(', '} while (0)')
+    divide = divide.replace('LISA_RAISE_INTEGER_DIVIDE_FAULT();', 'return 0;')
+    half = next(line for line in source.splitlines() if line.startswith('#define LISA_TRI_HALF_SIGNED'))
+    return '\n' + types + '\n' + divide + '\n' + half + """
+#define LISA_TRI_RECIP(i) (ctx->reciprocals[(i)])
+#define LISA_TRI_RECIP_PREVIOUS(i) (ctx->reciprocals[(i)-1u])
+typedef struct {
+    const RdRasterTarget *target;
+    const uint32_t *reciprocals;
+    LisaRasterCommandRect clip;
+    uint32_t limit;
+    LisaRasterLookupTriangleWork lookup;
+    LisaRasterFlatTriangleWork flat;
+    LisaRasterShadedTriangleWorkPacket packet;
+    LisaRasterShadedTriangleWork shaded;
+    LisaRasterShadedTriangleRow *rows;
+} RdTriangle;
+""" + body + """
+void rd_raster_triangle(const RdRasterTarget *target, const uint32_t reciprocals[15002],
+                        uint32_t opcode, const int32_t xy[6], const uint32_t shades[3],
+                        uint32_t color, uint32_t shading)
+{
+    RdTriangle ctx = {0};
+    ctx.target = target;
+    ctx.reciprocals = reciprocals;
+    ctx.clip = (LisaRasterCommandRect){target->left, target->top, target->right, target->bottom};
+    ctx.limit = (target->bottom + 1) * target->width;
+    if (opcode == 15) {
+        LisaRasterFlatTriangleCommand cmd = {0};
+        cmd.color_index_word = color;
+        cmd.shading_word = shading;
+        for (int i = 0; i < 3; ++i)
+            cmd.vertices[i] = (LisaRasterLineEndpoint){xy[2*i], xy[2*i+1], 0};
+        Lisa_DrawRasterFlatTriangle(&ctx, &cmd);
+    } else if (opcode == 16) {
+        LisaRasterShadedTriangleRow rows[600];
+        ctx.rows = rows;
+        LisaRasterShadedTriangleCommand cmd = {0};
+        cmd.color_index_word = color;
+        for (int i = 0; i < 3; ++i)
+            cmd.vertices[i] = (LisaRasterShadedTriangleVertex){xy[2*i], xy[2*i+1], 0, shades[i]};
+        Lisa_DrawRasterShadedTriangle(&ctx, &cmd);
+    } else {
+        LisaRasterLookupTriangleCommand cmd = {0};
+        cmd.color_index_word = color;
+        for (int i = 0; i < 3; ++i)
+            cmd.vertices[i] = (LisaRasterVertex8){xy[2*i], xy[2*i+1]};
+        Lisa_DrawRasterLookupTriangle(&ctx, &cmd);
+    }
+}
+"""
 
 
 def clear(source, header):
@@ -32,7 +149,7 @@ def clear(source, header):
     setup = setup.replace('(uintptr_t)g_lisaRasterCommandLookup', 'target->page')
     # Avoid unaligned word stores and a zero-block do/while underflow.
     return types + """
-void rd_raster_clear(const RdLineTarget *target, uint32_t color, uint32_t shading)
+void rd_raster_clear(const RdRasterTarget *target, uint32_t color, uint32_t shading)
 {
     LisaRasterClearWork storage, *work = &storage;
     uint32_t width, output, index, rows, fill;
@@ -163,9 +280,9 @@ def lines(source, header):
     code = source[source.index('void Lisa_DrawRasterFlatLine('):source.index('#define LISA_TRI_HALF_SIGNED')]
     for name in ('Flat', 'Shaded', 'Lookup'):
         fn = f'void Lisa_DrawRaster{name}Line('
-        code = code.replace(fn, 'static ' + fn + 'const RdLineTarget *target, ')
+        code = code.replace(fn, 'static ' + fn + 'const RdRasterTarget *target, ')
     code = code.replace('Lisa_DrawAttributeLine(', 'Lisa_DrawAttributeLine(target,')
-    code = code.replace('static void Lisa_DrawAttributeLine(target,', 'static void Lisa_DrawAttributeLine(const RdLineTarget *target,')
+    code = code.replace('static void Lisa_DrawAttributeLine(target,', 'static void Lisa_DrawAttributeLine(const RdRasterTarget *target,')
     code = code.replace('    volatile LisaRasterFlatLineClipWork *work', """    LisaRasterFlatLineClipWork g_lisaFlatLineClipWork;
     LisaRasterFlatLineSteps g_lisaFlatLineSteps;
     uint8_t g_lisaFlatLineColor;
@@ -187,7 +304,7 @@ def lines(source, header):
     code = code.replace('*(const volatile uint8_t *)(uintptr_t)addr', 'target->page[addr & 0xffffu]')
     assert 'uintptr_t' not in code and 'g_lisaRaster' not in code
     return types + helpers + code + """
-void rd_raster_line(const RdLineTarget *target, uint32_t opcode,
+void rd_raster_line(const RdRasterTarget *target, uint32_t opcode,
                     int32_t x0, int32_t y0, int32_t x1, int32_t y1,
                     uint32_t color, uint32_t shading, const uint32_t attributes[2])
 {
@@ -486,4 +603,4 @@ if __name__ == '__main__':
     source = path.read_text()
     header = (path.parents[1] / 'include/lisa3d.h').read_text()
     Path(sys.argv[2]).write_text('#include <rd/core/gfx/lisa/lisa_packets.h>\n' +
-                                 quad(source, header) + points(source, header) + lines(source, header) + emitters(source) + scene(source) + opaque(source) + tables(source) + clear(source, header))
+                                 quad(source, header) + points(source, header) + lines(source, header) + emitters(source) + scene(source) + opaque(source) + tables(source) + clear(source, header) + triangles(source, header))

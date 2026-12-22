@@ -292,10 +292,12 @@ int main(int argc, char** argv) {
         }
         return 0;
     }
-    if (argc == 2 && std::string_view(argv[1]) == "--primitives") {
+    if ((argc == 2 || argc == 4) && std::string_view(argv[1]) == "--primitives") {
         LisaSystem system;
-        CHECK(system.init_rasterizer_bridge(320, 200));
-        std::vector<u8> table(65536), shade(65536), frame(64000);
+        int width = argc == 4 ? std::stoi(argv[2]) : 320;
+        int height = argc == 4 ? std::stoi(argv[3]) : 200;
+        CHECK(system.init_rasterizer_tables(width, height));
+        std::vector<u8> table(65536), shade(65536), frame(width * height);
         for (u32 i = 0; i < table.size(); ++i) {
             table[i] = u8((i >> 8) * 37 + i * 13);
             shade[i] = u8((i >> 8) * 31 + i * 11);
@@ -308,9 +310,12 @@ int main(int argc, char** argv) {
             std::vector<LisaRasterCommand> packets(count);
             for (auto& p : packets) {
                 CHECK(std::cin >> p.opcode >> p.vertices[0].x >> p.vertices[0].y >> p.payload >> p.shading_word);
-                if (p.opcode >= 11)
+                if (p.opcode >= 15) {
+                    CHECK(std::cin >> p.vertices[1].x >> p.vertices[1].y >> p.vertices[2].x >> p.vertices[2].y);
+                    for (auto& shade : p.vertex_shades) CHECK(std::cin >> shade);
+                } else if (p.opcode >= 11)
                     CHECK(std::cin >> p.vertices[1].x >> p.vertices[1].y >> p.line_attributes[0] >> p.line_attributes[1]);
-                if (p.opcode == 2 || p.opcode == 13) p.lookup = LisaLookup::active_shade;
+                if (p.opcode == 2 || p.opcode == 13 || p.opcode == 19) p.lookup = LisaLookup::active_shade;
             }
             CHECK(system.execute_raster_commands(ctx, packets));
             std::cout.write(reinterpret_cast<const char*>(frame.data()), frame.size());

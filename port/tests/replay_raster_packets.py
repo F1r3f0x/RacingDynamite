@@ -298,14 +298,91 @@ def cases():
         yield (0, *(rng.choice((-2**31, 2**31-1, 0, rng.randrange(-2**31, 2**31))) for _ in range(12)))
 
 
-def compare(inputs, expected):
-    actual = subprocess.check_output([ROOT / 'port/build-san/rd_raster_tests', '--primitives'],
+def compare(inputs, expected, width=320, height=200):
+    actual = subprocess.check_output([ROOT / 'port/build-san/rd_raster_tests', '--primitives', str(width), str(height)],
                                      input=''.join(' '.join(map(str, row))+'\n' for row in inputs).encode())
     if actual != expected:
         assert len(actual) == len(expected)
         pos = next(i for i, (a, b) in enumerate(zip(actual, expected)) if a != b)
-        raise AssertionError((pos // 64000, pos % 320, pos % 64000 // 320, actual[pos], expected[pos]))
+        raise AssertionError((pos // (width*height), pos % width, pos // width % height, actual[pos], expected[pos]))
 
+
+
+
+def triangles(width, height, frames):
+    vm = machine(pefile.PE(data=load_target(ROOT)[1]))
+    vm.mem_write(TABLE, bytes(((i >> 8)*37 + i*13) & 255 for i in range(65536)))
+    vm.mem_write(SHADE, bytes(((i >> 8)*31 + i*11) & 255 for i in range(65536)))
+    run(vm, 0x43e6a0, width, height, 0)
+    # Larger frames would overlap TABLE at the default address.
+    address_frame = 0xb00000
+    frame = bytes(i*7 & 255 for i in range(width*height))
+    rng = random.Random(0x454604)
+    for op in (15, 16, 19):
+        inputs, expected = [], bytearray()
+        total = 0
+        for i in range(frames):
+            left, right = sorted(rng.sample(range(width), 2))
+            top, bottom = sorted(rng.sample(range(height), 2))
+            if i % 4 == 0:
+                left, top, right, bottom = 0, 0, width-1, height-1
+            elif i % 4 == 1:
+                right, bottom = left, top
+            clip = left, top, right, bottom
+            vm.mem_write(CTX, words(LIST, address_frame, 0, TABLE, *clip))
+            vm.mem_write(address_frame, frame)
+            pointers = []
+            count = 1 if i < frames//2 else 12
+            inputs.append((*clip, count))
+            for _ in range(count):
+                shape = total % 13
+                total += 1
+                x = [rng.randrange(-20000, width*256+20480) for _ in range(3)]
+                y = [rng.randrange(-16000, height*256+18800) for _ in range(3)]
+                if i == 0:
+                    x = [0, (width-1)*256, 0]
+                    y = [0, 0, height*256]
+                elif shape < 3:
+                    y[shape] = y[(shape+1) % 3]
+                elif shape == 3:
+                    y = [rng.randrange(height*256)] * 3
+                elif shape == 4:
+                    x[0] = x[1] = x[2]
+                elif shape in (5, 6, 7):
+                    # Short edges straddling a row boundary, around the
+                    # lookup slope's 64-unit cutoff.
+                    y[0] = (top+1)*256-1
+                    y[1] = y[0] + shape + 58
+                    x[0], x[1] = 0, 65535
+                elif shape == 8:
+                    x = [left*256, right*256+255, left*256]
+                    y = [top*256, top*256, bottom*256+255]
+                elif shape == 9:
+                    x[0], y[0] = x[1], y[1]
+                elif shape == 10:
+                    y = [-7500*256, 256, (7500 + i % 2)*256]
+                color, shading = rng.getrandbits(32), rng.getrandbits(32)
+                shades = [rng.randrange(65536) for _ in range(3)]
+                inputs.append((op, x[0], y[0], color, shading, x[1], y[1], x[2], y[2], *shades))
+                command = [op]
+                for j in range(3):
+                    command.extend((x[j], y[j]))
+                    if op != 19:
+                        command.append(0)
+                    if op == 16:
+                        command.append(shades[j])
+                command.append(color)
+                if op != 16:
+                    command.append(SHADE if op == 19 else shading)
+                address = COMMANDS + 64*len(pointers)
+                vm.mem_write(address, words(*command))
+                pointers.append(address)
+            vm.mem_write(LIST, words(*pointers, 0))
+            vm.reg_write(UC_X86_REG_ESI, CTX)
+            run(vm, 0x44f0e9)
+            expected.extend(vm.mem_read(address_frame, len(frame)))
+        compare(inputs, expected, width, height)
+        print(f'Matched {total} opcode {op} triangles across {frames} Windows frames at {width}x{height}.')
 
 
 def clears():
@@ -420,6 +497,10 @@ def main():
     scene()
     opaque()
     points()
+    triangles(320, 200, 240)
+    triangles(640, 480, 12)
+    triangles(800, 600, 12)
+    triangles(1400, 600, 12)
     clears()
     lines()
     vm = machine(pefile.PE(data=load_target(ROOT)[1]))

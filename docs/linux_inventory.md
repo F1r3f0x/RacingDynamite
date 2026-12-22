@@ -784,6 +784,20 @@ The replay checks complete frames for every clip width from 16 through
 the Windows block loop would underflow. The command cursor is private
 to Windows and is excluded from the comparison.
 
+The flat, shaded and lookup triangle commands compile the original C
+setup, both lookup edge initializers and the shaded and lookup row loops.
+Linux keeps the packed fixed-point views, uses a per-call 600-row buffer
+for shading and resolves destination offsets against the clipped frame.
+The flat span stores use a byte fill to support unaligned addresses.
+The [packet replay](../port/tests/replay_raster_packets.py) compares all
+pixels for 5,382 commands across 828 frames. The cases cover 320×200,
+640×480, 800×600 and the 1400×600 raster limit, including tied vertices,
+the lookup slope cutoff, inverted and clipped edges, overlapping draws
+and the 15,000-row height gate. Verification is for valid lookup pages
+and nonfaulting packets. Linux retains the zero slope fallback on lookup
+division overflow. The comparison excludes Windows scratch addresses,
+aliasing between the lookup page and framebuffer, and processor faults.
+
 The three line handlers reuse the C clipping, interpolation and drawing
 loops. The replay compares all pixels in 384 Windows frames containing
 14,976 flat, shaded and lookup lines. Cases include reversed endpoints,
