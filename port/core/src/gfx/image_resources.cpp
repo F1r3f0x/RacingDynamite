@@ -17,9 +17,11 @@ ImageResources::ImageResources() : lists_(static_cast<void**>(std::malloc(5 * si
     }
     rd_resource_init(lists_, counts_);
     rd_line_init(&meshes_);
+    rd_instances_init(&instances_);
 }
 
 ImageResources::~ImageResources() {
+    rd_instances_destroy(&instances_);
     rd_line_destroy(&meshes_);
     rd_named_destroy(&registry_);
     rd_resource_free(lists_);
@@ -41,6 +43,27 @@ std::span<const u32> ImageResources::mesh_ids() const {
 
 bool ImageResources::copy_mesh(i32 id, RdPrimitive& out) const {
     return id >= 8 && id < meshes_.capacity && rd_line_copy(&meshes_, &out, id);
+}
+
+bool ImageResources::place_meshes(std::span<const u32> meshes, const double position[3], const u32 rotation[3]) {
+    return rd_instances_transform(&instances_, meshes.data(), meshes.size(), nullptr, 0, position, rotation,
+                                  &lists_[2], &counts_[2]);
+}
+
+bool ImageResources::transform_instances(std::span<const u32> ids, const double position[3], const u32 rotation[3]) {
+    if (ids.empty()) return true;
+    return rd_instances_transform(&instances_, nullptr, 0, ids.data(), ids.size(), position, rotation,
+                                  &lists_[2], &counts_[2]);
+}
+
+std::span<const u32> ImageResources::instance_ids() const {
+    return {static_cast<const u32*>(lists_[2]), size_t(counts_[2])};
+}
+
+RdInstance ImageResources::instance(i32 id) const {
+    RdInstance result{};
+    rd_instance_copy(&instances_, &result, id);
+    return result;
 }
 
 std::span<const u32> ImageResources::named_ids() const {

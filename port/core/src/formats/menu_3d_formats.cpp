@@ -85,7 +85,7 @@ bool parse_legacy_binary_mesh_f3(std::span<const u8> data, std::vector<ImportedM
     for (i32 n = 0; n < instances; ++n) {
         i32 vertices, faces;
         if (!br.read_i32_le(vertices) || !br.read_i32_le(faces)) return false;
-        if (vertices >= 50000) return true; // Windows keeps earlier instances.
+        if (vertices >= 50000) break; // Windows keeps earlier instances.
         if (vertices < 0 || faces < 0 || std::size_t(vertices) > br.remaining() / 20 ||
             std::size_t(faces) > (br.remaining() - std::size_t(vertices) * 20) / 13) return false;
 
@@ -139,6 +139,14 @@ bool parse_legacy_binary_mesh_f3(std::span<const u8> data, std::vector<ImportedM
             if (!mesh.primitive_id) return false;
         }
         out.push_back(std::move(mesh));
+    }
+    if (context && context->placement) {
+        auto& resources = context->resources;
+        const auto& placement = *context->placement;
+        if (!resources.place_meshes(resources.mesh_ids().last(out.size()), placement.position.data(),
+                                    placement.rotation.data())) return false;
+        const auto ids = resources.instance_ids().last(out.size());
+        for (std::size_t i = 0; i < out.size(); ++i) out[i].instance_id = i32(ids[i]);
     }
     return true;
 }

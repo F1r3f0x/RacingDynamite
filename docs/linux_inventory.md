@@ -888,8 +888,7 @@ fails. [Table replay](../port/tests/replay_tables.py) compares 2,041 image
 operations and 10,205 walks with Windows, including three growth steps,
 sparse deletions, overwrites, cursor reuse and out-of-range IDs. The
 Windows replay substitutes allocation, name copying and pixel packing.
-The line walker also runs against a populated mesh table. The secondary
-walker still needs a live registry.
+Both the line and secondary walkers also run against populated registries.
 
 The [resource replay](../port/tests/replay_resources.py) compares 109 file
 requests through the Windows path builder and image loaders. It captures
@@ -936,6 +935,26 @@ expansion, 53 image packets, the three ID lists and eight replacement,
 deletion and reuse steps. Linux exposes counted spans. The test serializes
 their ends as zero to compare with Windows. Mutating and freeing a copy
 must leave the next copy unchanged.
+
+The [instance registry](../port/core/src/gfx/image_resources.cpp) uses
+the reconstructed secondary resource routines for mesh placement. Each
+stored record has a 52-byte workspace and a 44-byte payload. Linux uses
+aligned doubles when applying translations. A format 3 import with a
+placement creates one instance per newly published mesh. Without a position
+the transform returns immediately. Later updates add translations and wrap
+the three rotation words independently. The registry replay compares 995
+placements and two further transforms of every instance with Windows,
+including each mesh reference and all pose bytes.
+
+The [instance replay](../port/tests/replay_instances.py) compares 5,050
+snapshots through three table expansions, including default reads, nonzero
+flags, replacements, sparse walks, deletion, ID reuse and clearing slots.
+Verification covers valid independent records, initialized tables, bounded
+ID lists and successful allocations. ClearSecondarySlotNative remains
+partial. Its Windows growth branch increases capacity without publishing
+the allocated table. Linux installs the expanded storage and tests a write
+and read at the first new slot. The display of placed instances through
+the separate resource draw queue remains open.
 
 The [parameter replay](../port/tests/replay_parameter_copies.py) compares
 66 Windows chain walks and 180 copies through registration and retrieval.

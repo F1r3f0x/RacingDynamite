@@ -3,7 +3,11 @@ from pathlib import Path
 import sys
 from textwrap import dedent, indent
 
-FUNCTIONS = ('Gfx_CopyParameterChainSlots', 'Gfx_CopyPrimitiveKind2Parameters',
+FUNCTIONS = ('Gfx_InitSecondaryDefaultWords', 'Gfx_CopySecondaryResourceDescriptor',
+             'Gfx_SecondaryResourceOpNative', 'Gfx_StoreSecondaryResourceDescriptor',
+             'Gfx_LoadSecondaryResourceDescriptor', 'Gfx_TransformMeshSecondaryResources',
+             'Gfx_ClearSecondarySlotNative',
+             'Gfx_CopyParameterChainSlots', 'Gfx_CopyPrimitiveKind2Parameters',
              'Gfx_CopyPrimitiveKind3Parameters', 'Gfx_CopyPrimitiveKind4Parameters',
              'Gfx_InitPrimitiveLineControl', 'Gfx_CopyPrimitiveKind1Parameters', 'Gfx_PrimitiveResourceOpNative',
              'Gfx_InitPrimitiveKind1', 'Gfx_InitPrimitiveKind2', 'Gfx_InitPrimitiveKind3',
@@ -206,6 +210,119 @@ static int clone_chain(const RdParameterNode *source, RdParameterCopies *chain) 
     allocation->{link} = chain->nodes;
     return allocation;
 }}"""
+
+
+def instance_registry(body):
+    # Keep the eleven payload words in order, with naturally aligned doubles
+    # in the native record. The first 52 bytes are renderer workspace.
+    def adapt(name):
+        code = body(name)
+        for old, new in [
+            ('g_nativeSecondaryDefaultWords', 'registry->defaults'),
+            ('g_nativeSecondaryControl', 'registry->table'),
+            ('GfxPointerTable', 'RdResourceTable'),
+            ('opaque_prefix[0]', 'cursor'), ('opaque_prefix[1]', 'high_water'),
+            ('GfxSecondaryDescriptorTriple', 'uint32_t[3]'),
+            ('GfxSecondaryDescriptor', 'RdInstance'), ('GfxSecondaryRecord', 'RdInstanceRecord'),
+            ('descriptor.opaque_prefix', 'descriptor.position'), ('->opaque_prefix', '->position'),
+            ('opaque24.words', 'rotation'), ('opaque24', 'rotation'),
+            ('opaque36', 'primitive_id'), ('opaque40', 'flags'),
+            ('Gfx_StoreSecondaryResourceDescriptor(', 'store_instance('),
+            ('Gfx_LoadSecondaryResourceDescriptor(', 'load_instance('),
+            ('Gfx_CopySecondaryResourceDescriptor(', 'rd_instance_copy(registry, '),
+            ('Gfx_SecondaryResourceOpNative(', 'rd_instance_op(registry, '),
+        ]:
+            code = code.replace(old, new)
+        return code
+
+    init = adapt('InitSecondaryDefaultWords').replace('    return 0;', '')
+    copy = adapt('CopySecondaryResourceDescriptor').replace(
+        '((const RdInstanceRecord *volatile *)registry->table.records)[id]',
+        '(const RdInstanceRecord *)registry->table.records[id]')
+    op = adapt('SecondaryResourceOpNative').replace('volatile uint32_t *', 'volatile uintptr_t *')
+    op = op.replace('Gfx_GrowPointerTable((RdResourceTable *)table);', 'if (!rd_table_grow(&registry->table)) return 0;')
+    op = op.replace('(uint32_t)Gfx_AllocBytes(sizeof(RdInstanceRecord))', '(uintptr_t)calloc(1, sizeof(RdInstanceRecord))')
+    op = op.replace('    store_instance(', """    if (!*slot) {
+        if ((uint32_t)id < table->cursor) table->cursor = (uint32_t)id;
+        return 0;
+    }
+    store_instance(""")
+    clear = adapt('ClearSecondarySlotNative')
+    # Windows increments capacity but drops the replacement pointer. Install
+    # the expanded table so the selected slot and future IDs remain valid.
+    start = clear.index('            uintptr_t allocation')
+    end = clear.index('    offset =', start)
+    clear = clear[:start] + """            if (!rd_table_grow(&registry->table)) return 0;
+            table->high_water = (uint32_t)cursor;
+        }
+    }
+    if (selected < 0 || selected >= table->capacity) return 0;
+""" + clear[end:]
+    clear = clear.replace('cursor = selected;', 'cursor = selected;\n        if (cursor < 0 || cursor > table->capacity) return 0;')
+    clear = clear.replace('uint32_t offset;', 'uintptr_t offset;').replace('uint32_t value;', 'uintptr_t value;')
+    clear = clear.replace('volatile uint32_t *', 'volatile uintptr_t *').replace('sizeof(uint32_t)', 'sizeof(uintptr_t)')
+    clear = clear.replace('(uint32_t)selected *', '(uintptr_t)selected *')
+    transform = adapt('TransformMeshSecondaryResources')
+    transform = transform[transform.index('    const volatile uint32_t *delta'):]
+    transform = transform.replace('        return;', '        return 1;')
+    transform = transform.replace('    if (!existing)', '    if (!offset) return 0;\n    if (!existing)')
+    transform = transform.replace('while (*source)', 'while (source_count && *source)').replace(
+        'descriptor.primitive_id = *source++;', 'descriptor.primitive_id = *source++;\n                --source_count;')
+    transform = transform.replace('while (*existing)', 'while (existing_count && *existing)').replace(
+        '            rd_instance_copy(registry, &descriptor, (int32_t)*existing);',
+        '            --existing_count;\n            rd_instance_copy(registry, &descriptor, (int32_t)*existing);')
+    transform = transform.replace('Gfx_AppendResourceId(&lists->secondary_ids, &counts->secondary_count, (uint32_t)id);',
+                                  """if (!id) return 0;
+                if (!rd_resource_append(ids, count, (uint32_t)id)) {
+                    rd_instance_op(registry, NULL, id);
+                    return 0;
+                }""")
+    transform = transform.replace('Gfx_AppendResourceId(&lists->secondary_ids, &counts->secondary_count, 0);',
+                                  'if (!rd_resource_append(ids, count, 0)) return 0;\n        --*count;')
+    return f"""
+typedef struct {{
+    unsigned char workspace[52];
+    struct {{
+        uint32_t position[6], rotation[3], primitive_id, flags;
+    }} descriptor;
+}} RdInstanceRecord;
+_Static_assert(sizeof(RdInstanceRecord) == 96, "stored instance layout");
+_Static_assert(offsetof(RdInstance, flags) == 40, "instance payload layout");
+
+void rd_instances_init(RdInstanceRegistry *registry) {{
+    registry->table = (RdResourceTable){{0}};
+{init}
+}}
+static void store_instance(RdInstanceRecord *record, const RdInstance *input) {{
+{adapt('StoreSecondaryResourceDescriptor')}
+}}
+static void load_instance(RdInstance *output, const RdInstanceRecord *record) {{
+{adapt('LoadSecondaryResourceDescriptor')}
+}}
+void rd_instance_copy(const RdInstanceRegistry *registry, RdInstance *output, int32_t id) {{
+{copy}
+}}
+int32_t rd_instance_op(RdInstanceRegistry *registry, const RdInstance *descriptor, int32_t id) {{
+{op}
+}}
+int rd_instance_clear(RdInstanceRegistry *registry, int32_t scan) {{
+{clear}
+    return 1;
+}}
+int rd_instances_transform(RdInstanceRegistry *registry, const uint32_t *source, size_t source_count,
+                           const uint32_t *existing, size_t existing_count, const double *position,
+                           const uint32_t *offset, void **ids, int32_t *count) {{
+{transform}
+    return 1;
+}}
+void rd_instances_destroy(RdInstanceRegistry *registry) {{
+    RdResourceTable *table = &registry->table;
+    for (int32_t id = rd_next_secondary(0, table); id > 0; id = rd_next_secondary(id, table))
+        rd_instance_op(registry, NULL, id);
+    free(table->records);
+    rd_instances_init(registry);
+}}
+"""
 
 
 def line_registry(body):
@@ -669,6 +786,7 @@ int32_t rd_pairs_named(const char *name, size_t size, const RdNamePairs *control
 }}
 {named_registry(body)}
 {line_registry(body)}
+{instance_registry(body)}
 void rd_resource_init(void **list_state, int32_t *count_state) {{
 {body('InitResourceLists')}
 }}

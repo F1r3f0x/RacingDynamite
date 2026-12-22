@@ -634,9 +634,23 @@ static int dump_registered_meshes(const char* root) {
     rd::headless::PosixCaseInsensitiveVfs files(root);
     rd::gfx::ImageResources resources;
     rd::formats::LegacyMeshImport context{resources, files, "ART\\"};
+    const rd::formats::MeshPlacement placement{{-15.25, 300, 17.125}, {0xfffffffdu, 2, 900}};
+    context.placement = &placement;
     const std::vector<rd::u8> bytes(std::istreambuf_iterator<char>{std::cin}, {});
     std::vector<rd::formats::ImportedMesh> meshes;
     if (!rd::formats::parse_legacy_binary_mesh_f3(bytes, meshes, &context)) return 2;
+    if (resources.instance_ids().size() != meshes.size()) return 1;
+    const rd::formats::MeshPlacement shift{{0.5, -20.5, 0.25}, {7, 0xfffffffeu, 3500}};
+    for (int step = 0; step < 3; ++step) {
+        if (step && !resources.transform_instances(resources.instance_ids(), shift.position.data(),
+                                                     shift.rotation.data())) return 1;
+        for (const auto& mesh : meshes) {
+            const auto instance = resources.instance(mesh.instance_id);
+            if (int(instance.primitive_id) != mesh.primitive_id) return 1;
+            dump_bytes(&mesh.instance_id, 4);
+            dump_bytes(&instance, 44);
+        }
+    }
     for (const auto ids : {resources.named_ids(), resources.mesh_ids(), resources.image_ids()}) {
         dump_bytes(ids.data(), ids.size_bytes());
         const rd::u32 end = 0;
@@ -792,7 +806,54 @@ static int dump_parameter_copies() {
     return 0;
 }
 
+static int dump_instances() {
+    RdInstanceRegistry registry{};
+    rd_instances_init(&registry);
+    auto& table = registry.table;
+    void* list = nullptr;
+    rd::i32 count = 0;
+    const rd::u32 rotation[] = {0, 0, 0};
+    const double position[] = {0, 0, 0};
+    if (!rd_instances_transform(&registry, nullptr, 0, nullptr, 0, nullptr, nullptr, &list, &count) ||
+        list || count) return 1;
+    if (!rd_instances_transform(&registry, nullptr, 0, nullptr, 0, position, rotation, &list, &count) ||
+        !list || count || *static_cast<rd::u32*>(list)) return 1;
+    std::free(list);
+    rd::i32 request[4];
+    while (std::cin.read(reinterpret_cast<char*>(request), sizeof(request))) {
+        const auto [op, id, query, scan] = request;
+        RdInstance descriptor{};
+        rd::i32 result = 0;
+        if (op == 1) {
+            if (!std::cin.read(reinterpret_cast<char*>(&descriptor), 44)) return 1;
+            result = rd_instance_op(&registry, &descriptor, id);
+        } else if (op == 2) {
+            result = rd_instance_op(&registry, nullptr, id);
+        } else if (op == 3) {
+            table.high_water = id;
+            if (!rd_instance_clear(&registry, scan)) return 1;
+        }
+        rd_instance_copy(&registry, &descriptor, query);
+        const rd::i32 state[] = {result, int(table.cursor), int(table.high_water), table.capacity,
+                                 rd_next_secondary(scan, &table)};
+        dump_bytes(state, sizeof(state));
+        dump_bytes(&descriptor, 44);
+    }
+    // Exercise safe growth when the scan reaches the end. Windows drops
+    // the replacement pointer, so only Linux executes the subsequent write.
+    table.high_water = table.capacity;
+    const auto end = table.capacity;
+    if (!rd_instance_clear(&registry, 1) || table.capacity != end + 1000) return 1;
+    RdInstance extra{{1, 2, 3}, {4, 5, 6}, 7, 8}, check{};
+    if (rd_instance_op(&registry, &extra, end) != end) return 1;
+    rd_instance_copy(&registry, &check, end);
+    if (std::memcmp(&extra, &check, 44)) return 1;
+    rd_instances_destroy(&registry);
+    return 0;
+}
+
 int main(int argc, char** argv) {
+    if (argc == 2 && std::string_view(argv[1]) == "--instances") return dump_instances();
     if (argc == 2 && std::string_view(argv[1]) == "--parameter-copies") return dump_parameter_copies();
     if (argc == 3 && std::string_view(argv[1]) == "--registered-meshes") return dump_registered_meshes(argv[2]);
     if (argc == 2 && std::string_view(argv[1]) == "--primitives") return dump_primitives();

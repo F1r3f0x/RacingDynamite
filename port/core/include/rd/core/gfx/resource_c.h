@@ -90,6 +90,25 @@ typedef struct RdResourceTable {
     uintptr_t *records;
 } RdResourceTable;
 
+typedef struct {
+    double position[3];
+    uint32_t rotation[3], primitive_id, flags;
+} RdInstance;
+typedef struct {
+    RdResourceTable table;
+    uint32_t defaults[11];
+} RdInstanceRegistry;
+void rd_instances_init(RdInstanceRegistry *registry);
+void rd_instances_destroy(RdInstanceRegistry *registry);
+int32_t rd_instance_op(RdInstanceRegistry *registry, const RdInstance *input, int32_t id);
+void rd_instance_copy(const RdInstanceRegistry *registry, RdInstance *output, int32_t id);
+int rd_instance_clear(RdInstanceRegistry *registry, int scan);
+// With existing IDs, update in place. Otherwise append new instance IDs
+// for the supplied meshes. The logical count excludes the zero terminator.
+int rd_instances_transform(RdInstanceRegistry *registry, const uint32_t *source, size_t source_count,
+                           const uint32_t *existing, size_t existing_count, const double *position,
+                           const uint32_t *offset, void **ids, int32_t *count);
+
 // Fresh table, built-in IDs 0..7, registered kinds 1 through 4 from ID 8.
 // Inputs own their buffers. Copies must be released with rd_primitive_free_owned.
 void rd_line_init(RdResourceTable *table);

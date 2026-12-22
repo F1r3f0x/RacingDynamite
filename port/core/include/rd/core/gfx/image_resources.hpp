@@ -21,6 +21,10 @@ class ImageResources {
     std::span<const u32> mesh_ids() const;
     // Returns an independent descriptor. Release with rd_primitive_free_owned.
     bool copy_mesh(i32 id, RdPrimitive& out) const;
+    bool place_meshes(std::span<const u32> meshes, const double position[3], const u32 rotation[3]);
+    bool transform_instances(std::span<const u32> ids, const double position[3], const u32 rotation[3]);
+    std::span<const u32> instance_ids() const;
+    RdInstance instance(i32 id) const;
     i32 find(std::string_view name) const;
     std::span<const u32> named_ids() const;
     std::span<const u32> image_ids() const;
@@ -31,6 +35,7 @@ class ImageResources {
     SpriteAtlas atlas_;
     RdNamedRegistry registry_{};
     RdResourceTable meshes_{};
+    RdInstanceRegistry instances_{};
     void** lists_;
     i32 counts_[5];
 };

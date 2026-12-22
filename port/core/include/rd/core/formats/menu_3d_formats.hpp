@@ -50,14 +50,19 @@ struct ImportedMesh {
     std::vector<ImportedVertex> vertices;
     std::vector<ImportedFace> faces;
     std::vector<std::string> texture_files;
-    i32 primitive_id = 0;
+    i32 primitive_id = 0, instance_id = 0;
 };
 
 bool parse_text_mesh(std::string_view text, f32 coord_scale, ImportedMesh& out);
+struct MeshPlacement {
+    std::array<double, 3> position{};
+    std::array<u32, 3> rotation{};
+};
 struct LegacyMeshImport {
     gfx::ImageResources& resources;
     hal::IFileSystem& files;
     const char* prefix;
+    const MeshPlacement* placement = nullptr;
 };
 // Omit context for geometry-only inspection. IDs belong to the supplied registry.
 bool parse_legacy_binary_mesh_f3(std::span<const u8> data, std::vector<ImportedMesh>& out,

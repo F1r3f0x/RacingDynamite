@@ -64,6 +64,7 @@ def main(root):
     for pc in (0x469400, 0x4693b0, OPEN, LENGTH, READ, CLOSE, SPRITE, IMAGE, 0x4614b0):
         cpu.mem_write(pc, b'\xc3')
         cpu.hook_add(UC_HOOK_CODE, service, begin=pc, end=pc)
+    run(cpu, 0x45f640)
     run(cpu, 0x460b50)
     run(cpu, 0x45fa50)
     assert read(LINES) == 8
@@ -80,6 +81,18 @@ def main(root):
     run(cpu, 0x462110, OUT, INPUT, 0, 0, PREFIX)
     assert len(opened) == 53 and read(LINES + 8) == 2000
     expected = bytearray()
+    counts, position, rotation = OUT+128, OUT+160, OUT+192
+    cpu.mem_write(counts, bytes(20))
+    for step in range(3):
+        cpu.mem_write(position, struct.pack('<3d', *((0.5, -20.5, 0.25) if step else (-15.25, 300, 17.125))))
+        cpu.mem_write(rotation, words(7, -2, 3500) if step else words(-3, 2, 900))
+        run(cpu, 0x461d60, OUT, counts, position, rotation)
+        ids = read(OUT+8)
+        assert read(counts+8) == n+1 and not read(ids+4*n)
+        for i in range(n):
+            instance = read(ids+4*i)
+            run(cpu, 0x45f690, COPY, instance)
+            expected.extend(words(instance) + cpu.mem_read(COPY, 44))
     for offset, count in ((4, 53), (12, n), (16, 53)):
         ids = read(OUT+offset)
         assert read(ids + 4*count) == 0
@@ -122,6 +135,7 @@ def main(root):
     missing = words(1) + data[4:4+68] + words(0, 1, 2) + b'mat0\0' + words(2, 1, 0) + b'missing\0'
     assert subprocess.run([BINARY, '--registered-meshes', root], input=missing).returncode == 2
     print('Matched eight deletion, replacement and reuse steps and checked a missing material.')
+    print(f'Matched {3*n} Windows instance placements and transformations.')
     print(f'Matched {n} Windows mesh publications and copies, 53 image packets and three full ID lists.')
 
 
