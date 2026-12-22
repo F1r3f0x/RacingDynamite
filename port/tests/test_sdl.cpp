@@ -52,7 +52,7 @@ void trial(const char* path, double seconds, bool finished) {
 
 // Run the menu, the normal race loop, and the results fade with SDL input
 // and presentation. Use the same fixed clock and computer driver as rd_headless.
-void live_trial(const char* path, const char* assets, const char* recording, bool reload) {
+void live_trial(const char* path, const char* assets, const char* recording, bool reload, bool saved_route) {
     rd::sdl::Backend backend;
     check(backend.open());
     rd::headless::FixedStepClock clock(16);
@@ -86,9 +86,17 @@ void live_trial(const char* path, const char* assets, const char* recording, boo
         saved = true;
     };
 
+    const bool drive_saved = saved_route && !reload;
     auto step = [&] {
         check(backend.begin_frame() && engine.tick());
-        if (ctx.game.race_load_stage == 2) ctx.world.players.at(0).controller_kind = 1;
+        if (drive_saved) {
+            // Match the Windows capture's controller switch after vehicle
+            // setup, keeping the original human driver's car and name.
+            if (ctx.world.timing.active && ctx.world.timing.updates)
+                ctx.world.players.at(0).controller_kind = ctx.world.results.page ? 0 : 1;
+        } else if (ctx.game.race_load_stage == 2) {
+            ctx.world.players.at(0).controller_kind = 1;
+        }
         clock.advance();
     };
     auto tap = [&](SDL_Scancode scan) {
@@ -104,12 +112,12 @@ void live_trial(const char* path, const char* assets, const char* recording, boo
     tap(SDL_SCANCODE_RETURN);
     tap(SDL_SCANCODE_RETURN);
     // The settings file retains the selection for the mode page.
-    if (!reload) {
+    if (!saved_route) {
         tap(SDL_SCANCODE_DOWN);
         tap(SDL_SCANCODE_DOWN);
     }
     tap(SDL_SCANCODE_RETURN);
-    if (!reload) {
+    if (!saved_route) {
         tap(SDL_SCANCODE_RIGHT);
         for (int i = 0; i < 16; ++i) step();
     }
@@ -134,7 +142,7 @@ void live_trial(const char* path, const char* assets, const char* recording, boo
         std::cout << "Reloaded saved trial as the moving ghost opponent.\n";
     } else {
         check(w.results.page == 1 && w.racers.front().completed_laps == 3);
-        tap(SDL_SCANCODE_ESCAPE);
+        tap(drive_saved ? SDL_SCANCODE_N : SDL_SCANCODE_ESCAPE);
         for (int i = 0; i < 200 && ctx.game.in_race; ++i) step();
         check(saved && !ctx.game.in_race);
     }
@@ -383,11 +391,14 @@ int main(int argc, char** argv) {
         return 0;
     }
     check(SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD));
-    if (argc == 5 && std::string_view(argv[1]) == "--trial-profile")
+    if (argc == 5 && std::string_view(argv[1]) == "--trial-profile") {
         trial(argv[2], std::stod(argv[3]), std::stoi(argv[4]) != 0);
-    else if (argc == 6 && std::string_view(argv[1]) == "--live-trial")
-        live_trial(argv[2], argv[3], argv[4], std::string_view(argv[5]) == "reload");
-    else
+    } else if (argc == 6 && std::string_view(argv[1]) == "--live-trial") {
+        const std::string_view route(argv[5]);
+        check(route == "drive" || route == "drive-saved" || route == "reload");
+        live_trial(argv[2], argv[3], argv[4], route == "reload", route != "drive");
+    } else {
         test();
+    }
     SDL_Quit();
 }

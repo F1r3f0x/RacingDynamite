@@ -31,13 +31,15 @@ def main():
     vm = CaptureBuffer(oracle.engine(None))
     cases = [(2, 200, 1.25, 21599), (2, 200, 2, 21599), (2, 200, 2.01, 21599),
              (2, 3000000, 125.375, 97), (2, 12537, 125.37, 21599),
-             (2, -1, 125, 21599), (2, 15000, 130, 21600), (1, 15000, 130, 21599)]
+             (2, -1, 125, 21599), (2, 15000, 130, 21600), (1, 15000, 130, 21599),
+             (2, 3000000, 12.34, 97), (2, 1234, 12.34, 97),
+             (2, 3000000, 205.29, 97), (2, 20529, 205.29, 97)]
     for i, (mode, best, seconds, count) in enumerate(cases):
         track = i % 7
         vm.count = count
         # The capture routine wraps its cursor and disables saving at capacity.
         oracle.observe(vm, ENTRY, mode=mode, best=best, time=seconds, track=track,
-                       index=count % 21600, wrapped=int(count == 21600), cw=0x27f)
+                       index=count % 21600, wrapped=int(count == 21600), cw=0x37f)
         saved = any(call[0] == '_File_Write' for call in oracle.calls)
         expected = bytes(vm.uc.mem_read(IMAGE, SIZE)) if saved else b''
         args = f'{mode} 1 {track} {best} {seconds} {count}\n'.encode()

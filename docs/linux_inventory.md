@@ -1296,11 +1296,11 @@ below separate from whole-function credit.
 | 7 | Crash damage and impact effects | Partial | race/collisions.cpp, race/recovery.cpp | pairs, fragments, recovery and water cover contact and recovery. pair_effects compares heavy impact debris and collision voice volumes, including the strict 15-unit threshold. contact_effects checks 960 landing and wall cases and 792 sound requests. strikes checks bolt contacts. Compare live contact timing. |
 | 7 | Race messages | Partial | race/hud.cpp | The [notification replay](../port/tests/replay_notifications.py) compares 604 insertion results and text draws and 328 full queue snapshots. The [HUD replay](../port/tests/replay_hud_pixels.py) compares visible messages in all 24 layouts. Live network event ordering remains open. |
 | 7 | Alternate views and telemetry | Partial | race/camera.cpp | views and flyby cover view selection and leaders. The [intro camera](ports/transition-wave.md#intro-camera) has no established game caller. raster_packets checks the mirror routine separately. Live mirror and telemetry callers remain unknown. bitmap_hud checks coordinate and telemetry draws. |
-| 7 | Time trial recording | Partial | race/replay.cpp | opening_clock compares an independent Windows and Linux opening with the same controls and frame times, including the ghost recording count. capture verifies each field of a 134-sample run. profile compares a complete three-lap GST with the Windows save routine fed the 12,105 live poses. Compare independently driven completed trials. |
+| 7 | Time trial recording | Partial | race/replay.cpp | opening_clock compares independent starts with matching controls and frame times. capture verifies each field in 134 live poses. profile completes three laps in SDL and compares its GST to the Windows save routine on the same poses. Compare the complete synchronized driving trajectory. |
 | 7 | Network play | Partial | backends/headless/tcp_transport.cpp | Compare sustained cross-machine driving and disconnect handling |
 | 8 | Launch without music and recover playback | Partial | port/apps/racing_dynamite/main.cpp | sdl_media checks native startup without a TOC, insertion, track 7 playback state, removal, recovery, close and relaunch. Compare physical device output and poll timing. |
 | 8 | F12 screenshots | Partial | port/apps/racing_dynamite/main.cpp | screenshot and sdl --display-keys compare all bytes at three resolutions with the Windows writer. Linux saves in the profile directory and skips occupied names. |
-| 8 | Native profile and ghost restart | Partial | apps/racing_dynamite/main.cpp | profile checks edited name, seeded tier, retail ghost reload, ghost-save bytes and timestamps. The SDL test drives a complete Canada trial, saves on results exit and loads the new opponent in a fresh process. profile_reset checks both confirmation choices, seven deletions and restart. Compare independent Windows and Linux sessions. |
+| 8 | Native profile and ghost restart | Partial | apps/racing_dynamite/main.cpp | profile checks edited name, seeded tier, retail ghost reload, ghost-save bytes and timestamps. Each build completes a Canada trial and loads the other build's ghost. profile_reset checks both confirmation choices, seven deletions and restart. Compare completed live trial retries and the remaining courses. |
 | 8 | Native window, input and audio | Partial | backends/sdl3 | presentation and sdl_pause check software SDL against F12 at 18 resolution and window combinations for a ghost trial and a Spanish championship. sdl_flags compares Windows language frames on software and OpenGL. Compare hardware output, controller handling and mixed sound. See sdl, joystick, menu_joystick, music and sound. |
 
 ## Completion evidence
@@ -3079,10 +3079,39 @@ from the existing C source. The application supplies the recorded poses and
 writes the resulting GST through the profile writer. The capture replay
 compares all seven words of 512 records and checks the cursor and disabled
 flag in 48 cases. The save replay compares the write decisions and complete
-file bytes in eight cases, including a tie, a full capture buffer and an
-excluded race mode. [Capture adapter](../port/ghost_capture.py)
+file bytes in 12 cases at the live Windows precision, including a tie, a
+full capture buffer and an excluded race mode. The save adapter keeps
+both time products in extended precision. At this precision the input
+`12.34` serializes as `1233`, and Windows replaces a ghost at `1234`.
+The previous binary64 arithmetic produced `1234` and skipped that write.
+[Capture adapter](../port/ghost_capture.py)
 [Capture replay](../port/tests/replay_capture.py)
 [Save replay](../port/tests/replay_save_trial.py)
+[Centisecond boundary comparison](../build/live-session/full-time-trial/ghost-precision-after.json)
+
+An independent Windows Canada Time Trial uses the existing AI in the local
+slot for all three laps, restores keyboard control at results, then saves
+on exit. The third lap completes at 150.115 seconds. The saved 302,412-byte
+GST contains 11,050 captured poses and a time of 15,011 centiseconds. The
+profile replay checks the captured cursor, filled pose tail and time field.
+It also loads the original file in a fresh native SDL process and verifies
+that it becomes the moving opponent without rewriting the file.
+
+Linux starts from the same original BTZ, keeps car 0 and driver PL1, and
+accepts the same N input at results. It completes three laps in 147.520
+seconds with 10,863 poses. The Windows save routine produces the same
+302,412 bytes when fed the Linux run's poses and time. The test reloads
+that file as a moving opponent in a fresh SDL session and checks that the
+bytes and timestamp stay unchanged. The two independently driven races
+have different lap times and pose streams.
+[Live Windows trial](../build/live-session/full-time-trial/windows-run/frames.ndjson)
+[Native profile replay](../port/tests/replay_profile.py)
+[Same-profile completion and reload](../build/live-session/full-time-trial/profile-same-start-final.log)
+
+The reciprocal opening imports a native three-lap GST into Windows as the
+opponent. It matches all 260 indexed frames and projected vertex frames in
+the opening replay, including 62 frames with an active ghost opponent.
+[Windows replay with native ghost](../build/live-session/full-time-trial/windows-with-native-ghost/comparison.json)
 
 ### Championship advancement
 

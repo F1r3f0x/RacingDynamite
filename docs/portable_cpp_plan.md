@@ -2163,9 +2163,14 @@ original callback order with unlinkat in the selected ghost directory.
 The profile replay also drives a three-lap Canada trial using an SDL test
 window, a fixed clock and the existing computer driver. It exits through
 results, compares all 302,412 GST bytes with the Windows save routine given
-the same 12,105 poses, and starts a fresh SDL session that loads the new
-opponent through the menu. This verifies the save and restart path.
-The driving inputs and trajectory still need an independent Windows run.
+the same recorded poses, and starts a fresh SDL session that loads the new
+opponent through the menu. The optional `--windows-trial` argument takes
+the directory of a completed original Windows capture. It seeds the native
+run from the Windows starting profile and checks the original ghost in a
+fresh SDL session. A reciprocal opening imports a native ghost into
+Windows. See the [Time Trial comparisons](linux_inventory.md#time-trial-ghost-save)
+for the verified save and restart scope. A synchronized full-race
+trajectory comparison remains open.
 
 #### F12 race screenshots
 

@@ -35,10 +35,14 @@ void rd_capture_frame(const RdCaptureCar *g_pGameRacerStates, int32_t g_TrackSpl
     condition = save[a+8:b].replace('*(double *)(g_pGameRacerStates + 0x3a4)', 'seconds')
     condition = condition.replace('g_gameMode', 'mode').replace('g_ghostDisabledFlag', 'disabled')
     condition = condition.replace('g_ghostBestTime', 'best_centiseconds')
+    # The original compares and truncates the scaled times while they are
+    # still in x87 registers at the live race precision.
+    condition = condition.replace('best_centiseconds *', '(long double)best_centiseconds *')
     a = save.index('        image->centiseconds = ')
     b = save.index(';', a)
     centiseconds = save[a:b].split(' = ', 1)[1]
-    centiseconds = centiseconds.replace('__int64', 'long long').replace('*(double *)(g_pGameRacerStates + 0x3a4)', 'seconds')
+    centiseconds = centiseconds.replace('__int64', 'long long')
+    centiseconds = centiseconds.replace('*(double *)(g_pGameRacerStates + 0x3a4)', '(long double)seconds')
     a = save.index('        i = g_raceOrderingTrackIndex;')
     tail = save[a:save.index('\n\n        pool =', a)]
     tail = tail.replace('g_raceOrderingTrackIndex', 'count').replace('RaceCaptureRecord', 'RdCaptureRecord')
