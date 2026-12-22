@@ -1,4 +1,5 @@
 #include "../core/src/race/particle_c.h"
+#include <rd/core/race/suspension.h>
 #include <rd/core/race/transmission.h>
 #include <iomanip>
 #include <iostream>
@@ -8,6 +9,24 @@
 
 using namespace rd;
 namespace {
+void check_suspension_fallback_ground() {
+    constexpr double ulp = 0x1p-52;
+    RdSuspension suspension{};
+    suspension.half = 1;
+    suspension.scale = 1;
+    suspension.ground = -1;
+    suspension.vy = ulp;
+    suspension.height[0] = 1 + ulp;
+    suspension.height[1] = 1;
+    suspension.height[2] = suspension.height[3] = 2;
+    suspension.material[0] = suspension.material[1] = 14;
+    suspension.material[2] = suspension.material[3] = 110;
+    // The two fallback heights are 1 + ulp. Sum all four before rounding.
+    rd_suspension(&suspension, 0);
+    if (suspension.ground != -1 - ulp)
+        throw std::runtime_error("suspension fallback ground rounding");
+}
+
 void check_live_integration() {
     // Player's first accelerating physics step in Windows Canada Pursue.
     RaceCollisionMathState car{};
@@ -886,6 +905,7 @@ int main(int argc, char** argv) {
     check_live_pair_center();
     check_live_wall_contact();
     check_live_contact_corner();
+    check_suspension_fallback_ground();
     RaceWorldState jump;
     jump.racers.resize(1);
     jump.physics.resize(1);

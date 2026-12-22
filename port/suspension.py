@@ -54,6 +54,14 @@ def generate(local, remote, ai, ghost):
     # or converting an out-of-range plane intersection to a signed integer.
     fallback = fallback.replace('int32_t delta = abs((int32_t)', 'double delta = trunc(fabs(')
     fallback = fallback.replace('wheel_heights[w])));', 'wheel_heights[w]))));')
+    # The fallback stores the ground total after all four height subtractions.
+    sum_start = '        ground = 0.0;'
+    sum_update = '            ground -= wheel_heights[w];'
+    assert fallback.count(sum_start) == fallback.count(sum_update) == 1
+    fallback = fallback.replace(sum_start, '        long double fallback_ground = 0.0L;')
+    fallback = fallback.replace(sum_update, '            fallback_ground -= wheel_heights[w];')
+    end = fallback.rindex('    }')
+    fallback = fallback[:end] + '        ground = (double)fallback_ground;\n' + fallback[end:]
     tilt = between(local, '        double target_roll, target_pitch;', '        *(double *)(racer + 0x128)')
     # The executable scales only the longitudinal span (replay_contact).
     tilt = tilt.replace('(*(double *)(racer + 0x31c) - *(double *)(racer + 0x324)) * *(double *)(racer + 0x5cc)',

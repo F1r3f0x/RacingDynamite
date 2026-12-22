@@ -2010,6 +2010,41 @@ Both Canada results frames remain byte-identical.
 [Native CMake tests](../build/live-session/pro-yodel-retry-drift/product-ctest.log)
 [Canada results frames](../build/live-session/pro-yodel-retry-drift/canada-product-check.log)
 
+### Pitch input on the qualifying Pro attempt
+
+On the qualifying Yodel Peaks attempt, the input pitch for racer slot 2
+first differs at half-step 5808, at 75.096 seconds. The first observed
+integration difference in Z is one binary64 step at half-step 5839, at
+75.544 seconds. Replaying the native packet at that half-step with just
+the Windows pitch substituted reproduces the exact Windows Z output.
+The pitch difference entered before the integrator.
+
+Both the integrator and motion publication match their checked fields in
+all 866 same-input calls covering slots 2 and 3.
+[Live and same-input integration comparisons](../build/live-session/pro-yodel-qualifier-inputs/dynamics-comparison.json)
+[Pitch substitution](../build/live-session/pro-yodel-qualifier-inputs/pitch-boundary.json)
+[Motion publication comparison](../build/live-session/pro-yodel-qualifier-inputs/motion-comparison.json)
+
+All 536 wheel samples match on coordinates, height and footprint scale.
+At the two different tilt updates, the native solver still produced the
+same differing angles after substituting the Windows wheel heights.
+The preceding fallback ground totals used binary64 subtraction after each
+wheel in the native adapter. The original holds the sum in extended
+precision until the four subtractions finish. Carrying that total into
+the next half-step reproduces both Windows angles exactly at 75.096 and
+77.280 seconds with Clang and GCC.
+
+The native dynamics test now checks the rounding case with synthetic
+heights. The suspension, terrain contact and dynamics replays pass.
+All 17 CMake tests pass, and both Canada results frames retain their
+previous bytes.
+[Wheel coordinate and height replay](../build/live-session/pro-yodel-qualifier-inputs/wheel-math-after.json)
+[Controlled fallback comparison](../build/live-session/pro-yodel-qualifier-inputs/fallback-comparison.json)
+[Compiler comparison](../build/live-session/pro-yodel-qualifier-inputs/fallback-compiler-check.log)
+[Regression log](../build/live-session/pro-yodel-qualifier-inputs/fallback-regressions.log)
+[Native CMake tests](../build/live-session/pro-yodel-qualifier-inputs/fallback-ctest.log)
+[Canada results frames](../build/live-session/pro-yodel-qualifier-inputs/canada-fallback-check.log)
+
 ### Longer synchronized starts
 
 The replay holds acceleration for at least 8.5 seconds after green.
