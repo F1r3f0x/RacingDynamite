@@ -67,11 +67,62 @@ def fades():
     print(f'Matched {len(cases)} masked and unmasked Windows palette fades')
 
 
+def cells(oracle, vm):
+    import math
+    from race_weather_update.run import ENTRY, RACERS, STOP, STACK, execute_reusable
+    from table_init.contract import words
+    from unicorn.x86_const import UC_X86_REG_ESP, UC_X86_REG_EFLAGS, UC_X86_REG_FPTAG, UC_X86_REG_FPCW
+    xs = [1000.0, math.nextafter(1000.0, 0.0), 3000.0, math.nextafter(3000.0, 0.0),
+          math.nextafter(3000.0, 4000.0), 24000.0, math.nextafter(24000.0, 0.0), 29000.0]
+    ys = [3.0000000000000004, 3.0, math.nextafter(3.0, 0.0), -3.0000000000000004,
+          200.0, math.nextafter(200.0, 0.0), math.nextafter(200.0, 300.0), 0.0]
+    zs = [1000.0, math.nextafter(1000.0, 0.0), 29000.0, math.nextafter(29000.0, 30000.0)]
+    cases = list(product(xs, ys, zs))
+    # Run the original cell-position block at x87 extended precision (0x037f).
+    payload = ''.join(f'{x:.17g} {y:.17g} {z:.17g}\n' for x, y, z in cases)
+    actual = subprocess.check_output([BINARY.with_name('rd_scene_tests'), '--weather-cells'],
+                                     input=payload, text=True)
+    expected = []
+    for x, y, z in cases:
+        vm.reset()
+        uc = vm.uc
+        oracle.events = []
+        vm.write(0x5daffc, words(RACERS))
+        vm.write(0x553030, words(DESCS))
+        vm.write(0x553774, words(1))
+        vm.write(0x54f98c, words(1))
+        vm.write(0x563cf4, words(100))
+        vm.write(0x5285d8, struct.pack('<d', 0.0))
+        vm.write(0x54f980, struct.pack('<d', -1.0))
+        vm.write(0x563c34, words(RAIN))
+        vm.write(0x563c30, words(RAIN))
+        vm.write(0x4bb08c, words(12345))
+        vm.write(0x552f30, words(0, 0))
+        vm.write(0x563d28, words(0, 0))
+        vm.write(0x563d38, words(0, 0))
+        vm.write(RACERS + 0x00, struct.pack('<ddd', x, y, z))
+        vm.write(STACK, words(STOP))
+        uc.reg_write(UC_X86_REG_ESP, STACK)
+        uc.reg_write(UC_X86_REG_EFLAGS, 0x202)
+        uc.reg_write(UC_X86_REG_FPTAG, 0xffff)
+        uc.reg_write(UC_X86_REG_FPCW, 0x037f)
+        execute_reusable(uc, ENTRY, STOP)
+        row = []
+        for i in range(9):
+            row.extend(struct.unpack('<3i', uc.mem_read(DESCS + 32 * i + 4, 12)))
+        expected.append(row)
+    for case, want, line in zip(cases, expected, actual.splitlines(), strict=True):
+        got = list(map(int, line.split()))
+        assert got == want, (case, want[:3], got[:3])
+    print(f'Matched {len(cases)} extended-precision Windows weather cell positions at 0x037f')
+
+
 def main():
     bounds()
     fades()
     oracle = WeatherUpdateOracle()
     vm = oracle.engine(None)
+    cells(oracle, vm)
     inputs, expected = [], []
     for kind, active, pairs, speed, elapsed, finish in product(
             (1, 2, 3), (0, 1), (0, 1, 2), (0, 12, 99), (2, 3.25), (-1, 0, 120)):

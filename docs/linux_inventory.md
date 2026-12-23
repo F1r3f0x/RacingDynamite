@@ -978,6 +978,20 @@ and clear it on leaving the affected sections.
 [Bounds replay](../build/live-session/pursue-render-divergence/weather-replay.log) ·
 [Live passes](../build/live-session/pursue-render-divergence/weather-live.log)
 
+`RaceWeather::advance` now keeps the three cell-origin operations
+(`pos_x * 0.001`, `pos_y - 200.0`, `pos_z * 0.001`) in x87 extended precision
+before truncating to integers, matching `IGN_WIN.EXE` at
+`0x434fb8..0x434ff1`. At `pos_y = 3.0000000000000004`, binary64 subtraction
+rounds to `-197.0` while x87 `fsub` followed by `__ftol` truncates
+`-196.999999999999999556` to `-196`. That 1-unit shift moved all nine rain
+meshes on view 1 of split-screen Canada Pursue frame 1588 (`t=51904`).
+[Weather cell replay](../build/live-session/pursue-keyboard/weather-replay.log)
+checks 256 extended-precision boundary inputs at `0x037f` (with matching Clang
+and GCC Release results on `24000, 3.0000000000000004, 29000` -> `23000 -196 28000`).
+[Recovery replay](../build/live-session/pursue-keyboard/recovery-replay.log) ·
+[Smoke replay](../build/live-session/pursue-keyboard/smoke-replay.log) ·
+[Release CTest](../build/live-session/pursue-keyboard/phase7-clang-ctest.log)
+
 [Weather replay](../port/tests/replay_weather.py) compares all 768 output
 bytes in 72 direct Windows fades with no mask, a mixed mask and a full mask.
 [Display key replay](../port/tests/replay_display_keys.py) covers every rain

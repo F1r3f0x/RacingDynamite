@@ -111,10 +111,15 @@ void RaceWeather::advance(std::span<const RacerState> local, double elapsed, dou
             view.x = 0;
             view.y += 800;
         }
+        // Windows keeps the cell subtraction and scaling in x87 extended
+        // precision before __ftol (0x434fb8..0x434ff1).
+        const int cell_x = int(static_cast<long double>(r.pos_x) * static_cast<long double>(.001));
+        const int cell_y = int(static_cast<long double>(r.pos_y) - 200.0L);
+        const int cell_z = int(static_cast<long double>(r.pos_z) * static_cast<long double>(.001));
         for (int j = 0; j < 9; ++j) {
             auto& d = objects[9 * i + j];
-            d.position = {(int(r.pos_x * .001) + j % 3 - 1) * 1000 + view.x, int(r.pos_y - 200) + view.y,
-                          (int(r.pos_z * .001) + j / 3 - 1) * 1000};
+            d.position = {(cell_x + j % 3 - 1) * 1000 + view.x, cell_y + view.y,
+                          (cell_z + j / 3 - 1) * 1000};
             d.parameter = {};
         }
         view.volume = int(get(0) * .01 * 65536);

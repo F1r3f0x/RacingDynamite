@@ -1948,6 +1948,28 @@ int main(int argc, char** argv) {
         }
         return std::cin.eof() ? 0 : 1;
     }
+    if (argc == 2 && std::string_view(argv[1]) == "--weather-cells") {
+        double px, py, pz;
+        while (std::cin >> px >> py >> pz) {
+            RaceWeather weather;
+            weather.type = 1;
+            weather.tick = 100;
+            weather.active[0] = 0;
+            weather.objects.resize(9);
+            weather.meshes[0].resize(40000);
+            RacerState car;
+            car.pos_x = px;
+            car.pos_y = py;
+            car.pos_z = pz;
+            hal::Palette256 palette{};
+            u32 seed = 12345;
+            weather.advance({&car, 1}, 0, -1, seed, palette, 320, 240);
+            for (const auto& d : weather.objects)
+                for (auto x : d.position) std::cout << x << ' ';
+            std::cout << '\n';
+        }
+        return std::cin.eof() ? 0 : 1;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--weather") {
         int type, active, done, pairs, tick;
         double finish, elapsed, phase, speed;
