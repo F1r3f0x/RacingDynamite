@@ -6,7 +6,7 @@ Always wrap build and test commands with the workspace storage-guarded launcher 
 
 ---
 
-## 1. Native C++20 CTest Suite (`18` tests / `17` executables)
+## 1. Native C++20 CTest Suite (`21` tests / `20` executables)
 
 All native unit and subsystem tests live in `port/tests/test_*.cpp` and are registered in [`port/CMakeLists.txt`](../port/CMakeLists.txt):
 
@@ -30,6 +30,9 @@ All native unit and subsystem tests live in `port/tests/test_*.cpp` and are regi
 | `rd_camera_tests` | `port/tests/test_phase7_camera.cpp` | Chase camera smoothing, split-screen viewports, display rebuilds; also serves as the native trace/pixel runner for `replay_opening_clock.py` |
 | `rd_dynamics_tests` | `port/tests/test_phase7_dynamics.cpp` | Powertrain, transmission, suspension, wall/pair contacts, drift/skid dynamics, recovery easing |
 | `rd_ai_tests` | `port/tests/test_phase7_ai.cpp` | AI steering, lookahead, crush timer, recovery decisions |
+| `rd_launcher_tests` | `port/tests/test_launcher.cpp` | SHA-1 vectors, ISO-9660 / CUE+BIN / GOG extraction, `TocCdAudio` round-trip, `launcher.json` + unified profile extension (`enhanced.json`, `enhanced_save.json`, untouched `IGN_WIN.BTZ`) |
+| `rd_enhanced_tests` | `port/tests/test_enhanced.cpp` | `EnhancedClock` 28 ms / 36 Hz stepping, video/input proxies (including `F1` instant graphics toggle & legacy display key gating), `EnhancedSettingsMenu`, Options → Graphics (`page == 10`) intercept, `lut_blend` helper, 64-bit Hor+ projection (`depth_bias == 10.0`), `InterpolationState`, and bit-for-bit 36 Hz vs 144 Hz physics determinism |
+| `rd_enhanced_gl_tests` | `port/tests/test_enhanced_gl.cpp` | OpenGL 3.3 Core `GL_RG8UI` race renderer across 8 track suites (7 tracks + split-screen) × 6 resolutions (`720p`–`4K`, `21:9` Hor+, `4:3`, pause, countdown wave), Software-vs-GL `800×600` visual-parity regression checks (boost bezel, `.SHD` compositing, zero cyan terrain seams), instant Original Graphics toggle (`Enhanced → 320×200 → 800×600 → Enhanced`), and `--bench` frame-time measurement |
 
 ### Running the 4-Config CTest Matrix
 

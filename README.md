@@ -4,6 +4,7 @@ Racing Dynamite is a pure C reconstruction of the Windows version of *Ignition* 
 
 ## Features
 
+- **Enhanced Edition & integrated launcher**: Single `racing_dynamite` executable with a CD/GOG asset launcher, 3-option Main Menu (`Play Original` / `Play Enhanced` / `Exit`), bit-exact `GL_RG8UI` OpenGL 3.3 Core race renderer with arbitrary resolutions and Hor+ widescreen, instant in-race Original ↔ Enhanced graphics switching (`F1` / Gamepad `R3`), physics-preserving high-FPS frame interpolation, in-game Enhanced Settings (`F2` / Gamepad `Back` or **Options → Graphics**), and unified profile sidecars (`enhanced.json` / `enhanced_save.json`). See [docs/enhanced_edition_plan.md](docs/enhanced_edition_plan.md).
 - **Complete playable modes & tracks**: All 7 retail tracks, Single Race, Championship (with retries and car unlocks), Pursue, Time Trial with `.GST` ghosts, 2-player split-screen, the 6 intro clips, animated 3D menus, track weather, and localization.
 - **Faithful C/C++20 core**: Compiles selected pure C sources from `decomp/src/` alongside a portable C++20 engine, with optional IEEE-754 software 80-bit math (`SoftExt80`) for platforms without hardware x87.
 - **Music from disk (no CD required)**: Streams Red Book soundtrack tracks via `libsndfile` (`.flac`, `.ogg`, `.wav`, `.mp3`, with automatic resampling and mono upmix), using either `toc.json` or a plain music directory (`--music-dir`).
@@ -52,8 +53,10 @@ python3 tools/port_cd.py import-music --src /path/to/music --out build/port-asse
 
 ### Playing & CLI Options
 
-Launch with `port/build-san/racing_dynamite`. Common flags:
+Launch with `port/build-rel/racing_dynamite` (recommended Release build for Enhanced GPU performance) or `port/build-san/racing_dynamite`. Common flags:
 
+- `--launcher`: Force-open the CD/GOG Launcher setup UI even if assets are already valid.
+- `--mode original|enhanced`: Bypass the Main Menu and launch the specified edition directly.
 - `--assets DIR`: Override the default `build/port-assets` root.
 - `--music-dir DIR`: Stream soundtrack tracks from a folder without `toc.json`.
 - `--profile DIR`: Use an isolated settings and ghost profile directory.
@@ -63,7 +66,7 @@ Launch with `port/build-san/racing_dynamite`. Common flags:
 
 ### Controls
 
-**Keyboard**: Press **Enter** to confirm the language and skip the intro clips. Steer with the **Arrow keys**, use **Right Shift** for turbo (Player 1), **`'`** (Player 1) or **`S`** (Player 2) for rear view, **Esc** or **P** to pause, **Tab** to cycle results cameras, **Alt+Enter** to toggle fullscreen, and **Alt+F4** to exit.
+**Keyboard**: Press **Enter** to confirm the language and skip the intro clips. Steer with the **Arrow keys**, use **Right Shift** for turbo (Player 1), **`'`** (Player 1) or **`S`** (Player 2) for rear view, **Esc** or **P** to pause, **F1** to instantly toggle Original ↔ Enhanced graphics in-race (in Enhanced Edition, with **Numpad `+`/`-`** switching classic `320×200`/`640×480`/`800×600`), **F2** to open Enhanced Settings (in Enhanced Edition), **Tab** to cycle results cameras, **Alt+Enter** to toggle fullscreen, and **Alt+F4** to exit.
 
 **Gamepad (default Mode 1)**:
 
@@ -75,7 +78,8 @@ Launch with `port/build-san/racing_dynamite`. Common flags:
 | **A (`Cross`) / X (`Square`) / RB (`R1`)** | Turbo boost & horn (or Gas in Mode 3 / Shift Up in Mode 2) | **A**: Confirm / advance results / localized `Yes` on prompts |
 | **B (`Circle`) / Y (`Triangle`) / LB (`L1`)** | Rear view (or Brake in Mode 3 / Shift Down in Mode 2) | **B**: Back / `No` on confirmation prompts |
 | **Start (`Menu` / `Options`)** | Pause / resume race | Skip intro / cancel / back (`Esc`) |
-| **Back (`View` / `Select`)** | — | Cycle results camera (`Tab`) |
+| **Back (`View` / `Select`)** | Open Enhanced Settings (Enhanced Edition) | Cycle results camera (`Tab`) / Enhanced Settings |
+| **R3 (Right Stick Click)** | Instant Original ↔ Enhanced graphics toggle (Enhanced Edition) | — |
 
 ## Documentation
 
@@ -84,7 +88,8 @@ Launch with `port/build-san/racing_dynamite`. Common flags:
 - [Checking & maintaining a qualified checkout](docs/qualified_checkout.md)
 - [Linux 68-module behavior inventory](docs/linux_inventory.md)
 - [Portable C++20 core & multi-platform plan](docs/portable_cpp_plan.md)
-- [Enhanced Edition plan (launcher, GPU renderer, resolutions & frame interpolation)](docs/enhanced_edition_plan.md)
+- [Enhanced Edition architecture (launcher, bit-exact RG8UI GPU renderer, Hor+, interpolation)](docs/enhanced_edition_plan.md)
+- [Track architecture, world bounds & real-time editor feasibility](docs/track_architecture_and_editor.md)
 - [Portable software 80-bit extended precision (`SoftExt80`)](docs/soft_ext80.md)
 - [Testing & verification guide](docs/testing.md)
 - [Windows gameplay smoke tests & ghost diffing](docs/game_smoke.md)

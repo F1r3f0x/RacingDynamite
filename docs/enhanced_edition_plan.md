@@ -1,6 +1,8 @@
-# Enhanced Edition Architecture & Implementation Plan
+# Enhanced Edition Architecture & Implementation
 
-This document specifies the design, module boundaries, data formats, rendering pipeline, frame interpolation strategy, and phased implementation roadmap for the **Enhanced Edition** of Racing Dynamite, alongside the integrated **Launcher** and pre-game **Main Menu**.
+This document specifies the design, module boundaries, data formats, rendering pipeline, frame interpolation strategy, and implementation status for the **Enhanced Edition** of Racing Dynamite, alongside the integrated **Launcher** and pre-game **Main Menu**.
+
+> **Status**: Phases 1–4 and the bit-exact `GL_RG8UI` visual-parity renderer upgrade are **implemented and verified** with zero modifications to `port/core/` or `decomp/`.
 
 ---
 
@@ -16,7 +18,7 @@ This document specifies the design, module boundaries, data formats, rendering p
   - **Arbitrary frame rates** (`36` / `60` / `90` / `120` / `144` / `165` / `240` / `Match Display` / `Unlimited` + VSync) with **physics-preserving frame interpolation** so gameplay physics remain 100% identical to the original game.
   - **GPU-accelerated rendering** via **OpenGL 3.3 Core** (through SDL3 `SDL_GL_*`) with embedded GLSL 330 shaders.
 - **Unified extensible profile**: Original and Enhanced share `IGN_WIN.BTZ` and `GHOSTS/*.GST` unchanged, while Enhanced stores its settings and future gameplay progression in versioned JSON sidecars.
-- **Strict architectural constraint**: **zero modifications to `port/core/` (`librd_core.a`) or `decomp/`**. Original Edition stays bit-for-bit faithful to `IGN_WIN.EXE`, and all 18/18 CTest targets, `rd_headless`, `SoftExt80`, and `.githooks/pre-commit` remain unchanged by construction.
+- **Strict architectural constraint**: **zero modifications to `port/core/` (`librd_core.a`) or `decomp/`**. Original Edition stays bit-for-bit faithful to `IGN_WIN.EXE`, and all 18 original CTest targets (21 total with Launcher and Enhanced tests), `rd_headless`, `SoftExt80`, and `.githooks/pre-commit` remain unchanged by construction.
 
 ---
 
@@ -58,7 +60,7 @@ flowchart TD
 
 - **`EnhancedClock` (`hal::IClock`)**: Advances `rd::Engine::tick()` strictly on the exact `1/36 s` (`27,777,778 ns`) simulation boundary (leaving `rd_core` running in resolution mode `0`, `320×200`, where its throwaway race draw costs ~0.3 ms/tick).
 - **`EnhancedVideoProxy` (`hal::IVideoOutput`)**: During menus, intros, CD prompt, and loading screens, forwards `present()` to the GPU presenter; during active races (`ctx.game.in_race == 1`), suppresses `rd_core`'s `320×200` presentation so the OpenGL 3.3 Core renderer owns race rendering exclusively.
-- **`EnhancedInputProxy` (`hal::IInputSource`)**: Forwards keyboard and gamepad state during gameplay, intercepts the Enhanced Settings trigger (`F2` / Gamepad `Back`), and freezes `EnhancedClock` while the Enhanced Settings overlay is open.
+- **`EnhancedInputProxy` (`hal::IInputSource`)**: Forwards keyboard and gamepad state during gameplay, intercepts the instant Original/Enhanced graphics toggle (`F1` / Gamepad `R3`) and Enhanced Settings trigger (`F2` / Gamepad `Back`), unblocks legacy display keys (`Numpad +`/`-`, `-`/`=`) while Original graphics are active, and freezes `EnhancedClock` while the Enhanced Settings overlay is open.
 
 Running unmodified `rd_core` at `320×200` guarantees:
 - **Exact RNG & physics parity**: `ai_random` (which `rd_core` touches inside `render_scene` and `draw_hud`), 72 Hz physics (`while (physics_accumulator > 0.5)` in [`driving.cpp`](../port/core/src/race/driving.cpp)), AI decisions, `.GST` ghosts, and LAN multiplayer remain bit-for-bit identical.
@@ -216,33 +218,45 @@ While open, the overlay freezes `EnhancedClock`, applies supported settings live
 ## 7. GPU Renderer — OpenGL 3.3 Core (`port/enhanced/`)
 
 - **Context & shaders**: SDL3 `SDL_GL_*` OpenGL 3.3 Core profile with embedded GLSL 330 shaders (no external build-time shader compiler dependency in CMake or Ninja).
-- **64-bit Hor+ Widescreen Transform & Culling**:
-  - Computes square-pixel focal length from viewport height: `scale_x = scale_y = round(height * 550.0 / 600.0)` (preserving the vertical FOV of original `800×600` while expanding horizontal FOV naturally on widescreen and ultrawide displays, including split-screen viewports).
-  - Iterates all linked `ctx.lisa.spatial_objects` (~400–900 objects, ~15 µs) with 64-bit/`double` frustum culling and vertex projection — eliminating 4:3 spatial-grid edge pop-in and 32-bit projection wraparound at 1080p–4K.
+- **64-bit Hor+ Widescreen Transform & Culling** ([`lisa_projection.cpp`](../port/enhanced/src/lisa_projection.cpp)):
+  - Computes square-pixel focal length from viewport height: `scale_x = scale_y = height * 550.0 / 600.0` (preserving the vertical FOV of original `800×600` while expanding horizontal FOV naturally on widescreen and ultrawide displays, including split-screen viewports).
+  - Uses **`depth_bias = 10.0`** (`min_depth = 40.0`, matching 640×480 / 800×600 `rd_race_display(1/2)`) rather than mode-0's `25.0`, preventing near-camera cliff/tunnel triangles from bypassing `depth_sum <= 600` culling and covering the viewport.
+  - Iterates all linked `ctx.lisa.spatial_objects` with 64-bit/`double` frustum culling (far plane `150,000.0`, conservative radius padding `max(radius, 500) + 256`) and disables legacy 1997 `vis_region` (`option_c`) far-side culling (verified zero cross-region overlaps across all 7 retail tracks; eliminates Hor+ empty-map voids and chunk pop-in).
 - **Exact Depth Ordering**:
-  - Preserves LISA's 6,000-bucket painter's order (including material/extended biases `-80`, `-84`, `-92`) so car shadows and skid marks never Z-fight with road geometry.
+  - Preserves LISA's back-to-front painter's order with an expanded **`16,384`-bucket** depth table (preventing far-depth clamping at `5999` on `CARIB`/`BRAZIL`) and all material/extended biases (`-76`, `-80`, `-84`, `-92`).
 - **Full LISA Opcode Coverage**:
   - `1, 2`: flat and lookup points.
-  - `7, 8`: shaded and lookup billboards (flare, snow, smoke, fire — normalized to Enhanced resolution relative to `ctx.world.scene.projection` so sprites stay circular).
-  - `11, 12, 13`: flat, shaded, and lookup lines (including rain streaks).
-  - `15, 16`: flat and Gouraud-shaded triangles.
-  - `17, 21`: opaque textured triangles (with mipmaps from `LisaTextureSheet::mip_level()` / `expanded_plane()`).
-  - `18, 19, 22, 23`: transparent / depth-blended textured triangles.
-  - `20`: shadow and skid-mark triangles.
-- **Palette & LUT Shader Architecture**:
-  - Uploads the 8 texture sheets (+ mipmaps) as `R8UI` textures and the live 256-entry palette (reflecting live rain darkening and lightning flashes) as a `256×1` RGBA texture.
-  - For 64 KiB LUTs (`.SHD`, `.TAB`, `.PAN`, `transparency`), fits exact per-source-index `(add_rgb[s], mul_factor[s])` against `clear_palette` at track load (~0.1 ms) and composites with a single hardware blend state:
-    ```text
-    glBlendFunc(GL_ONE, GL_SRC_ALPHA)
-    dst_new = add_rgb + mul_factor * dst_old
-    ```
-    This handles keyed transparency (`discard`), opaque texels (`mul = 0`), alpha blending, additive flares/fire (`mul = 1`), and darkening shadows/skid marks (`add = 0`) cleanly at 4K / 240+ FPS.
+  - `7, 8`: depth-scaled (`.SHD`) and fixed-scale (`.PAN`) billboards (fog, smoke, dust, turbo flame, lights, flares — normalized to Enhanced resolution relative to `ctx.world.scene.projection` so sprites stay circular).
+  - `11, 12, 13`: flat, shaded, and lookup lines (including rain streaks via `.SHD`).
+  - `15, 16`: flat and Gouraud-shaded triangles (`.TAB`).
+  - `17, 21`: opaque textured triangles (solid terrain/geometry, coverage tag `1`).
+  - `18, 22`: cutout textured triangles (`transparency`, zero-snapshot `if (idx == 0u) discard;`, coverage tag `2`).
+  - `19, 23`: LUT-blended textured triangles (`.SHD` — water, jungle canopy, ski-lift truss, light cones).
+  - `20`: LUT-blended shadow and tiremark triangles (`.SHD`).
+- **Bit-Exact `GL_RG8UI` Palette-Indexed GPU Pipeline** ([`gl_race_renderer.cpp`](../port/enhanced/src/gl_race_renderer.cpp)):
+  - Replaces the earlier planned approximate `GL_ONE, GL_SRC_ALPHA` RGB blend (which could not accurately represent `.SHD`'s nonlinear over-brightened glow/fire/lights or palette-specific remaps). Standalone `lut_blend.{hpp,cpp}` remains unit-tested in `librd_enhanced`, while `GlRaceRenderer` performs exact indexed LUT lookups on the GPU.
+  - Renders every race frame into paired unsigned-integer offscreen FBOs (`idx_fbo_` / `snap_fbo_`, `GL_RG8UI`):
+    - Channel `.r` (`0..255`): exact 8-bit palette index.
+    - Channel `.g` (`0`, `1`, or `2`): coverage tag (`0` = sky/uncovered crack, `1` = solid opaque 3D geometry, `2` = cutout/blended/overlay pixels).
+  - Uploads all four raw 64 KiB 8-bit LUTs to a single `256×256×4` `GL_R8UI` `GL_TEXTURE_2D_ARRAY` (`luts_tex_`):
+    - Layer `0`: `.TAB` (`LisaLookup::none` — op `1, 11, 12, 15, 16`).
+    - Layer `1`: `.SHD` (`LisaLookup::active_shade` — op `2, 7, 13, 19, 20, 23`).
+    - Layer `2`: `transparency` (`LisaLookup::transparency` — op `18, 22`).
+    - Layer `3`: `.PAN` (`LisaLookup::shade` — op `8` and HUD / Wave / Results / Corners / Pause overlays).
+  - Uses a `32×32` screen-space tile-overlap batcher with dirty-rect `glBlitFramebuffer` snapshots (`idx_fbo_` → `snap_fbo_`) to preserve exact sequential painter's order for LUT-blended primitives while minimizing copies.
+- **Watertight Unrotated Transform & Enclosed-Crack Seam-Seal Pass**:
+  - Unrotated track chunks add local offsets in world space `(obj_pos + v) - cam_pos` before the `view_mat` multiply so shared chunk edges produce bit-identical clip coordinates.
+  - A post-3D seam-seal pass (`kSeamFrag`) scans 4 axes (H, V, Diag1, Diag2) within `R = clamp(round(vp.h / 240), 2, 8)` pixels for `g == 0u` pixels bounded on opposite sides by solid 3D geometry (`g == 1u`), sealing 1997 `.MSH` T-junction cracks without touching open sky or `g == 2u` tree/fence cutouts.
+- **Final Palette Resolve + Aspect-Fit Blit (`kResolveFrag`)**:
+  - Converts `idx_tex_.r` through the live `256×1` RGBA8 palette (reflecting live rain darkening and lightning flashes) directly into default framebuffer `0`: single-tap exact nearest for 1:1 / integer upscales, and 4-tap post-palette bilinear RGB for downscales / non-integer scaling.
+  - Enforces pure RGB `(0, 0, 0)` 4:3 pillarboxes and split-screen divider even on `CARIB` (where `pal[0] != (0, 0, 0)`).
 - **Overlays & Non-Race Presentation**:
-  - **Race HUD**: integer-scaled (`Auto` or `1×–4×`) reading `ctx.world.raster` small/normal/wide sheets, `ctx.world.instruments`, `ctx.fonts`, and `ctx.sprites` — covering speedometer dial/needle, turbo bar, gear indicator, lap/split/position readouts, road signs, Pursue progress bar, notifications, start lights, and finish panels.
-  - **Pause & Results**: scaled translucent panel compositing matching the active Enhanced resolution.
-  - **Sky/Horizon, Corners & Split Divider**: supports all 7 tracks (including CARIB horizon height), screen corners, and split-screen divider at arbitrary `W × H`.
-  - **Wave Transitions**: GPU shader resampling the `405×800` gradient table to arbitrary `W × H`.
+  - **Race HUD**: integer-scaled (`Auto` or `1×–4×`) reading `ctx.world.raster` small/normal/wide sheets, `ctx.world.instruments`, `ctx.fonts`, and `ctx.sprites` — covering speedometer dial/needle (computed directly from current/interpolated `needle_angle` without double-stepping `rd_hud_needle`), turbo bar (with bezel rect `27` composited in `hud_fg_` *after* `rd_hud_bar`, matching `hud.cpp`), gear indicator, lap/split/position readouts, road signs, Pursue progress bar, notifications, start lights, and finish panels.
+  - **Pause & Results**: scaled panel compositing through `.PAN` matching the active Enhanced resolution.
+  - **Sky/Horizon, Corners & Split Divider**: supports all 7 tracks (including CARIB horizon height with `g = 0`), screen corners, and split-screen divider at arbitrary `W × H`.
+  - **Wave Transitions**: GPU shader resampling the `405×800` gradient table through `.PAN` to arbitrary `W × H`.
   - **Original Menus & `.CDP` Intros**: presented pillarboxed at 4:3 with selectable `Nearest` / `Linear` filtering.
+- **Instant Original Graphics Toggle (`F1` / Gamepad `R3`)**: Switches instantaneously (0-tick latency, even while paused) between the Enhanced `GL_RG8UI` widescreen renderer and `rd_core`'s faithful 4:3 pillarboxed software frame (`ctx.primary_surface`, nearest-neighbor scaled) with a fading top-center mode toast and pause-menu hint pill. While in Original Graphics mode, legacy display keys (`Numpad +`/`-`, `-`/`=`) are unblocked so players can step authentic `320×200`, `640×480`, and `800×600` modes live. The toggle is ephemeral (never written to `enhanced.json`) and resets to Enhanced when returning to the main menu.
 
 ---
 
@@ -276,34 +290,44 @@ Menu animations render smoothly at high FPS in Enhanced mode without altering Or
 
 ## 9. Phased Implementation Roadmap
 
-1. **Phase 1 — Launcher, Main Menu & Unified Profile Wiring**:
-   - Create `port/launcher/` (`rd_launcher`): CD/ISO/CUE/GOG/`innoextract` extraction, `toc.json` generation, asset validation, `launcher.json`, and SDL3 UI.
-   - Add unified profile extension helpers (`enhanced.json`, `enhanced_save.json`, `enhanced_ghosts/`) alongside shared `IGN_WIN.BTZ` and `GHOSTS/*.GST`.
-   - Implement the 3-option Main Menu (`Play Original` / `Play Enhanced` / `Exit`) and CLI flags in `port/apps/racing_dynamite/`.
-   - Wire `rd_launcher` and `rd_enhanced` into both [`port/CMakeLists.txt`](../port/CMakeLists.txt) and [`port/configure_ninja.py`](../port/configure_ninja.py).
-2. **Phase 2 — Enhanced Runner & In-Game Settings UI**:
-   - Create `port/enhanced/` (`rd_enhanced`): `EnhancedClock`, `EnhancedVideoProxy`, `EnhancedInputProxy`, and `EnhancedRunner`.
-   - Implement the in-game Enhanced Settings overlay (`F2` / Gamepad `Back` and **Options → Graphics** `page == 10`), live-apply logic, and atomic `enhanced.json` persistence.
-3. **Phase 3 — OpenGL 3.3 Core GPU Renderer**:
-   - Implement GL context management, embedded GLSL 330 shaders, `R8UI` texture sheet + mipmap uploads, live `256×1` palette texture, and `(add_rgb, mul_factor)` LUT blend tables.
-   - Implement 64-bit Hor+ widescreen transform/culling and all LISA opcodes in 6,000-bucket painter's order.
-   - Implement scaled HUD, Pause, Results, Sky/Horizon, Split Divider, Screen Corners, GPU Wave Transition, and pillarboxed 4:3 Menu/Intro presentation.
-4. **Phase 4 — Frame Interpolation, Pacing & Verification**:
-   - Implement `InterpolationState` snapshot/lerp/snap table and VSync / `SDL_DelayPrecise` frame pacing.
-   - Add automated tests and benchmarks, verify zero changes to `port/core/` and `decomp/`, and run full regression checks.
+1. **Phase 1 — Launcher, Main Menu & Unified Profile Wiring** *(Implemented)*:
+   - Created `port/launcher/` (`rd_launcher`): CD/ISO/CUE/GOG/`innoextract` extraction, `toc.json` generation, asset validation, `launcher.json`, and SDL3 UI.
+   - Added unified profile extension helpers (`enhanced.json`, `enhanced_save.json`, `enhanced_ghosts/`) alongside shared `IGN_WIN.BTZ` and `GHOSTS/*.GST`.
+   - Implemented the 3-option Main Menu (`Play Original` / `Play Enhanced` / `Exit`) and CLI flags in `port/apps/racing_dynamite/`.
+   - Wired `rd_launcher` and `rd_enhanced` into both [`port/CMakeLists.txt`](../port/CMakeLists.txt) and [`port/configure_ninja.py`](../port/configure_ninja.py).
+2. **Phase 2 — Enhanced Runner & In-Game Settings UI** *(Implemented)*:
+   - Created `port/enhanced/` (`rd_enhanced`): `EnhancedClock`, `EnhancedVideoProxy`, `EnhancedInputProxy`, and `EnhancedRunner`.
+   - Implemented the in-game Enhanced Settings overlay (`F2` / Gamepad `Back` and **Options → Graphics** `page == 10`), live-apply logic, and atomic `enhanced.json` persistence.
+3. **Phase 3 — OpenGL 3.3 Core GPU Renderer** *(Implemented)*:
+   - Implemented GL context management, embedded GLSL 330 shaders, `R8UI` texture sheet uploads, live `256×1` palette texture, and 64-bit Hor+ widescreen transform/culling across all LISA opcodes.
+   - Implemented scaled HUD, Pause, Results, Sky/Horizon, Split Divider, Screen Corners, GPU Wave Transition, and pillarboxed 4:3 Menu/Intro presentation.
+4. **Phase 4 — Frame Interpolation, Pacing & Verification** *(Implemented)*:
+   - Implemented `InterpolationState` snapshot/lerp/snap table and VSync / `SDL_DelayPrecise` frame pacing.
+   - Added automated tests and benchmarks (`rd_launcher_tests`, `rd_enhanced_tests`, `rd_enhanced_gl_tests`) and verified zero changes to `port/core/` and `decomp/`.
+5. **Visual-Parity Upgrade — Bit-Exact `GL_RG8UI` Renderer** *(Implemented)*:
+   - Replaced approximate RGB `GL_BLEND` with the bit-exact `GL_RG8UI` palette-indexed pipeline using raw `256×256×4` `.TAB`/`.SHD`/`transparency`/`.PAN` LUT layers and a `32×32` tile-overlap dirty-rect `glBlitFramebuffer` batcher.
+   - Fixed `depth_bias = 10.0` (eliminating near-camera wall occlusion), disabled legacy `vis_region` far-side culling, padded culling radii, expanded depth buckets to `16,384`, and raised far-plane cull to `150,000.0`.
+   - Added watertight unrotated world-relative vertex transforms, the enclosed-crack seam-seal pass (`kSeamFrag`), HUD boost-bezel ordering (rect `27` in `hud_fg_`), and direct `needle_angle` drawing without double-stepping.
+6. **Instant Original Graphics Toggle (`F1` / Gamepad `R3`)** *(Implemented)*:
+   - Added press-edge `kScanF1` (`59`) interception in `EnhancedInputProxy` and `SDL_GAMEPAD_BUTTON_RIGHT_STICK` (`R3`) handling in `EnhancedSdlInput`.
+   - Added `GlUiRenderer::draw_indexed_4_3`, fading top-center `draw_mode_toast`, and stacked pause-menu `[F1 / R3]` hint in `draw_settings_badge`.
+   - Wired zero-latency in-race switching directly from `ctx.primary_surface` (nearest-neighbor 4:3 pillarboxed) while keeping `InterpolationState` snapshots warm, unblocking legacy display keys (`Numpad +`/`-`, `-`/`=`) in Original mode for live `320×200`/`640×480`/`800×600` stepping, and resetting to Enhanced on return to main menu.
 
 ---
 
 ## 10. Verification & Test Plan
 
 - **Zero-core-touch gate**: `git diff port/core/ decomp/` must be empty.
-- **Original regression suite**: Run all existing 18/18 CTest targets across Clang/GCC builds, `rd_headless` replays, and `.githooks/pre-commit` (`python ../run-build-scratch.py --private-wine -- sh .githooks/pre-commit`). See [testing.md](testing.md).
-- **New automated tests**:
-  1. **Physics determinism test**: Run identical race inputs in Original (`36 Hz`) vs. Enhanced (`144 Hz` interpolated, `1920×1080`) and assert bit-for-bit identical `RacerState`, `RacerPhysics`, and `.GST` output at every simulation step.
-  2. **Arbitrary resolution smoke test**: Render all 7 tracks (solo, split-screen, pause, results, wave transitions) at `1280×720`, `1920×1080`, `2560×1080` (21:9), `2560×1440`, `3840×2160`, and custom `1366×768` with valid non-empty frames and zero GL/ASan/UBSan errors.
-  3. **Interpolation unit tests**: Shortest-arc wrap (`3590 → 10` through `0`), teleport / wreck recovery / particle respawn / weather-wrap snapping, and paused-frame freeze.
-  4. **Launcher & unified profile tests**: ISO-9660/GOG extraction, soundtrack import/`toc.json`, `launcher.json` + `enhanced.json` + `enhanced_save.json` round-trip, and verification that `IGN_WIN.BTZ` remains byte-identical when Enhanced settings/saves change.
-- **Performance check**: Measure Release-build GPU/CPU frame times at `1080p`, `1440p`, and `4K` to confirm sustained high-FPS rendering.
+- **Native CTest suite (`21` targets / `20` executables)**: Includes all `18` original core/SDL tests plus `rd_launcher_tests`, `rd_enhanced_tests`, and `rd_enhanced_gl_tests` (see [testing.md](testing.md)).
+- **Enhanced automated checks**:
+  1. **Physics determinism & input proxy test** (`rd_enhanced_tests`): Runs identical race inputs in Original (`36 Hz`) vs. Enhanced (`144 Hz` interpolated, `1920×1080`) and asserts bit-for-bit identical `RacerState`, `RacerPhysics`, and `.GST` output at every simulation step; also verifies `F1` press-edge graphics toggle interception and dynamic legacy display key blocking/unblocking.
+  2. **Arbitrary resolution, visual-parity & instant toggle test** (`rd_enhanced_gl_tests`): Renders all 7 tracks + split-screen across 6 resolutions (`1280×720`, `1920×1080`, `2560×1080`, `2560×1440`, `3840×2160`, `1366×768`) with zero GL/ASan/UBSan errors, Software-vs-GL `800×600` pixel parity checks (`CANADA-t28 MAE=10.32, cyan_seams=0`, `CANADA-t85 MAE=12.43`, `CARIB-t28 MAE=13.26`, `AUSTRIA-t120 MAE=16.20`, `JAPAN-t28 MAE=4.70`), and `run_instant_classic_toggle_check` (`Enhanced → 320×200 → 800×600 → Enhanced`, cache-key isolation, black 4:3 pillarboxes, toast/badge, zero GL errors).
+  3. **Interpolation unit tests** (`rd_enhanced_tests`): Shortest-arc wrap (`3590 → 10` through `0`), teleport / wreck recovery / particle respawn / weather-wrap snapping, and paused-frame freeze.
+  4. **Launcher & unified profile tests** (`rd_launcher_tests`): ISO-9660/GOG extraction, soundtrack import/`toc.json`, `launcher.json` + `enhanced.json` + `enhanced_save.json` round-trip, and verification that `IGN_WIN.BTZ` remains byte-identical when Enhanced settings/saves change.
+- **Recorded Release Benchmark (`rd_enhanced_gl_tests --bench`, `CANADA`, 60 interpolated frames)**:
+  - **`1080p` (`1920×1080`)**: `3.64 ms/frame` (**`274.5 FPS`**)
+  - **`1440p` (`2560×1440`)**: `6.52 ms/frame` (**`153.4 FPS`**)
+  - **`4K` (`3840×2160`)**: `13.64 ms/frame` (**`73.3 FPS`**)
 
 ---
 
@@ -312,8 +336,13 @@ Menu animations render smoothly at high FPS in Enhanced mode without altering Or
 1. **`ai_random` touched during rendering**: `rd_core`'s `render_scene` and `draw_hud` consume `ctx.world.ai_random`. Keeping `rd_core`'s `320×200` tick running (while suppressing its `present()`) preserves RNG determinism bit-for-bit.
 2. **Spatial grid hash invariant**: `LisaSystem::unlink()` hashes `obj.position` into private `cells_`. Never mutate `LisaSpatialObject::position` for interpolation — always interpolate into a separate read-only snapshot structure.
 3. **32-bit projection overflow**: `port/core/src/gfx/lisa/lisa_transform.cpp` overflows `int32_t` in `panorama` mode above `800×600`. Always use 64-bit/`double` projection in `port/enhanced/`.
-4. **4:3 culling fan pop-in**: `rd_scan_rows` covers a fixed 4:3 frustum fan. Widescreen Hor+ rendering must scan all linked `spatial_objects` with 64-bit frustum culling so track geometry never pops out at screen edges.
+4. **4:3 culling fan & `vis_region` pop-in**: `rd_scan_rows` covers a fixed 4:3 frustum fan, and legacy `vis_region` (`option_c`) culls far-side chunks in Hor+ widescreen. Enhanced scans all linked `spatial_objects` with 64-bit frustum culling (far `150,000.0`, padded radius) and no `vis_region` culling.
 5. **Billboard scale coupling**: `ctx.world.scene.projection` reflects `rd_core`'s `320×200` mode; normalize flare, snow, and model-7 antenna billboard sizes to Enhanced viewport height so sprites remain circular.
-6. **CARIB horizon band**: Track index `2` (`CARIB`) has a special horizon-offset rule relative to `height / 200 * 25`; generalize cleanly for arbitrary viewport heights.
+6. **CARIB horizon band & non-black `pal[0]`**: Track index `2` (`CARIB`) has a `height / 200 * 25` horizon band (`g = 0`) and `pal[0] = (2, 2, 2)`. Handle 4:3 pillarboxes and the split-screen divider in `kResolveFrag` so borders are always pure RGB `(0, 0, 0)`.
 7. **Weather cell wrap discontinuities**: Rain/snow cells wrap every `800`/`1000` units; snap interpolation whenever `|delta| > 400` to avoid streaks flying across the screen.
 8. **Dual build systems**: Register all new sources, libraries, and tests in **both** [`port/CMakeLists.txt`](../port/CMakeLists.txt) and [`port/configure_ninja.py`](../port/configure_ninja.py).
+9. **Exact LUT layer assignment (`.TAB` vs `.SHD` vs `.PAN`)**: `LisaRasterContext` assigns `.TAB` (`lookup`, layer `0`) only to opcodes `1, 11, 12, 15, 16`; `.SHD` (`active_shade`, layer `1`) to opcodes `2, 7, 13, 19, 20, 23`; `transparency` (layer `2`) to `18, 22`; and `.PAN` (`shade`, layer `3`) to opcode `8` and overlays. Swapping `.TAB` into `.SHD` opcodes causes black billboard backgrounds, inverted glow/water/canopy colors, and opaque tiremarks/shadows.
+10. **Near-clip `depth_bias`**: `rd_race_display(1/2)` (640×480 / 800×600) uses `depth_bias = 10.0`, not mode-0's `25.0`. Using `25.0` adds `+180` to `depth_sum`, letting near-camera cliff/tunnel triangles occlude the whole screen.
+11. **`.MSH` T-junction cracks**: The 1997 track meshes contain 1–2 px T-junction cracks hidden in software only because software does not clear between frames. Use world-relative `(obj_pos + v) - cam_pos` transforms for unrotated chunks plus the `g == 1u`-only seam-seal pass (`kSeamFrag`) so open sky and `g == 2u` tree/fence cutouts stay untouched.
+12. **Integer `GL_RG8UI` FBO rules**: Clear integer attachments with `glClearBufferuiv` (never `glClear`), disable `GL_SCISSOR_TEST` around `glBlitFramebuffer` (which is scissor-clipped), and keep distinct sampler texture units bound in OpenGL 3.3 Core so `sampler2D` and `usampler2D` uniforms never collide on unit `0`.
+13. **Classic toggle GL state & texture cache isolation**: `GlRaceRenderer::resolve_to_screen` leaves `GL_TEXTURE1` active, so `GlUiRenderer::draw_indexed_4_3` must explicitly bind FBO `0`, disable `GL_SCISSOR_TEST`, and activate `GL_TEXTURE0` before binding/uploading `frame_tex_`. Classic race frames read `ctx.primary_surface` directly (avoiding suppressed/1-tick-lagged `video_proxy.last_frame()`) and tag uploads with `(1ull << 62) | race_surface_generation` so they never collide with menu `CapturedFrame::generation`.

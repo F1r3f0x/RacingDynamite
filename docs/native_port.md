@@ -1,6 +1,6 @@
 # Native Linux Port & Headless Runner
 
-This document covers the architecture, C-source adapters, and `rd_headless` differential replay capabilities of the native C++20/SDL3 port in `port/`. For building and playing, see the root [README](../README.md); for the 18-target CTest matrix and replay commands, see [testing.md](testing.md).
+This document covers the architecture, C-source adapters, and `rd_headless` differential replay capabilities of the native C++20/SDL3 port in `port/`. For building and playing, see the root [README](../README.md); for the 21-target CTest matrix and replay commands, see [testing.md](testing.md); for the integrated launcher and bit-exact `GL_RG8UI` OpenGL 3.3 Core Enhanced Edition, see [enhanced_edition_plan.md](enhanced_edition_plan.md).
 
 ## Native build architecture & C adapters
 
