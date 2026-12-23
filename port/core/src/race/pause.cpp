@@ -59,9 +59,7 @@ bool Engine::leave_race(bool restart, bool advance) {
         case RD_Race_PresentScreenThunk: {
             auto& surface = ctx.primary_surface;
             std::ranges::fill(surface.pixels, 0);
-            if (auto* video = ctx.services.video)
-                video->present({u32(surface.width), u32(surface.height), u32(surface.width),
-                                surface.pixels, &surface.palette});
+            engine.present_primary_surface();
             break;
         }
         case RD_Audio_StopCD: engine.stop_cd(); break;
@@ -348,7 +346,7 @@ bool Engine::process_pause() {
     // pause menu. Network pauses use the already running race viewport.
     const bool local = network != 3 && network != 4;
     const bool redraw = local || w.raster.display_dirty;
-    if (redraw && !render_race_frame()) return false;
+    if (redraw && (!refresh_race_display() || !render_race_frame())) return false;
     if (redraw || p.backdrop.empty()) p.backdrop = ctx_.primary_surface.pixels;
     if (draw_pause()) return true;
     w.load_error = "pause overlay";

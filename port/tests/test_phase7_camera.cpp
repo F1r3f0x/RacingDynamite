@@ -412,6 +412,18 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
     if (opening_size >= 0) {
         finish(2);
         check(w.results.reveal_width == 0);
+        struct BoardOutput : ModeOutput {
+            std::vector<u8> pixels;
+            int presents = 0;
+            void present(const hal::FrameView& frame) override {
+                ModeOutput::present(frame);
+                pixels.assign(frame.pixels.begin(), frame.pixels.end());
+                ++presents;
+            }
+        } board_output;
+        board_output.width = ctx.primary_surface.width;
+        board_output.height = ctx.primary_surface.height;
+        ctx.services.video = &board_output;
         write_roster();
         for (int i = 0; i < 2; ++i) {
             check(w.raster.view_count == (split && !i ? 2 : 1));
@@ -425,8 +437,17 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
                     check(std::cin.peek() == std::char_traits<char>::eof());
                 }
                 auto before = w.timing.updates;
+                const auto previous_board = ctx.primary_surface.pixels;
+                check(std::ranges::any_of(previous_board, [](u8 pixel) { return pixel != 0; }));
                 for (int j = 0; j < 4 && w.timing.updates == before; ++j) ticks(1);
                 check(w.timing.updates == before + 1);
+                check(board_output.presents == 1);
+                // The viewport rebuild clears the previous split board just
+                // before the dispatcher presents and draws the merged board.
+                if (split)
+                    check(std::ranges::all_of(board_output.pixels, [](u8 pixel) { return pixel == 0; }));
+                else
+                    check(board_output.pixels == previous_board);
             }
         }
         game.shutdown();

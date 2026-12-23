@@ -344,18 +344,30 @@ bool Engine::init() {
     return true;
 }
 
+bool Engine::refresh_race_display() {
+    auto& w = ctx_.world;
+    if (!w.raster.display_dirty) return true;
+    if (!prepare_raster(true)) return false;
+    auto& surface = ctx_.primary_surface;
+    if (surface.width != w.raster.width || surface.height != w.raster.height) {
+        if (!set_display_mode(w.settings.resolution_mode)) return false;
+    }
+    std::ranges::fill(surface.pixels, 0);
+    if (!reset_raster()) return false;
+    w.pause.backdrop.clear();
+    w.raster.display_dirty = false;
+    return true;
+}
+
+void Engine::present_primary_surface() {
+    if (auto* video = ctx_.services.video) {
+        const auto& surface = ctx_.primary_surface;
+        video->present({u32(surface.width), u32(surface.height), u32(surface.width), surface.pixels, &surface.palette});
+    }
+}
+
 bool Engine::render_race_frame(bool expand_results) {
     auto& w = ctx_.world;
-    if (w.raster.display_dirty) {
-        if (!prepare_raster(true)) return false;
-        const auto& surface = ctx_.primary_surface;
-        if (surface.width != w.raster.width || surface.height != w.raster.height) {
-            if (!set_display_mode(w.settings.resolution_mode)) return false;
-        }
-        if (!reset_raster()) return false;
-        w.pause.backdrop.clear();
-        w.raster.display_dirty = false;
-    }
     auto wave = [&](double progress) {
         return gfx::draw_wave(ctx_.primary_surface.pixels, ctx_.primary_surface.width,
                               ctx_.primary_surface.height, w.raster.panel_lookup,
@@ -520,6 +532,10 @@ bool Engine::tick() {
         if (!ctx_.world.step_drivers(ctx_.lisa, ctx_.input, &ctx_.mixer)) return false;
         auto& w = ctx_.world;
         if (ctx_.services.audio) ctx_.world.update_sounds(ctx_.mixer);
+        // The dispatcher presents the previous viewport after any display
+        // rebuild and before effects and the next viewport are drawn.
+        if (!refresh_race_display()) return false;
+        present_primary_surface();
         if (!w.update_emitters(ctx_.lisa, &ctx_.mixer, &ctx_.primary_surface.palette, &ctx_.input)) {
             if (w.load_error.empty()) w.load_error = "particle update";
             return false;
@@ -618,15 +634,7 @@ bool Engine::tick() {
             return false;
         }
     }
-    if (ctx_.services.video && ctx_.world.loading.top.empty()) {
-        hal::FrameView view{};
-        view.width = static_cast<u32>(ctx_.primary_surface.width);
-        view.height = static_cast<u32>(ctx_.primary_surface.height);
-        view.pitch_bytes = static_cast<u32>(ctx_.primary_surface.width);
-        view.pixels = ctx_.primary_surface.pixels;
-        view.palette = &ctx_.primary_surface.palette;
-        ctx_.services.video->present(view);
-    }
+    if ((!running || ctx_.platform.race_paused) && ctx_.world.loading.top.empty()) present_primary_surface();
     return true;
 }
 
