@@ -107,6 +107,114 @@ void live_driving() {
     CHECK(w.racers[0].gear == 1);
 }
 
+void keyboard_crushed_steering() {
+    RaceWorldState w;
+    auto& r = w.racers.emplace_back();
+    auto& p = w.physics.emplace_back();
+    auto& player = w.players.emplace_back();
+    w.ai_stats.emplace_back();
+    r.gear = 1;
+    r.grip = 1.0;
+    r.speed_metric = 10.0;
+    player.controller_kind = 0;
+    player.input_device = 0;
+    player.gearbox_or_status = 1;
+    player.key_bindings = {203, 205, 200, 208, 30, 44, 57, 29};
+
+    HeadlessInputSource source;
+    input::InputState keys;
+    u32 now = 1;
+    auto set_keys = [&](bool left, bool right, bool up = false, bool down = false) {
+        source.push_key({203, left});
+        source.push_key({205, right});
+        source.push_key({30, up});
+        source.push_key({44, down});
+        keys.poll(source, now += 16);
+    };
+    auto step = [&] {
+        p.smoothed_steering = 0.0;
+        r.wheel_angle = 0.0;
+        w.apply_controls(0, {}, keys, nullptr);
+    };
+
+    // Normal uncrushed keyboard steering
+    r.crushed_ticks = 0;
+    set_keys(true, false);
+    step();
+    CHECK(w.ai_stats[0].controls.steering == -100 && p.smoothed_steering < 0.0);
+    set_keys(false, true);
+    step();
+    CHECK(w.ai_stats[0].controls.steering == 100 && p.smoothed_steering > 0.0);
+    set_keys(true, true);
+    step();
+    CHECK(w.ai_stats[0].controls.steering == 100);
+    set_keys(false, false);
+    step();
+    CHECK(w.ai_stats[0].controls.steering == 0);
+
+    // Flattened (crushed_ticks > 0) keyboard steering must invert left/right
+    for (int ticks : {1, 199}) {
+        r.crushed_ticks = ticks;
+        set_keys(true, false);
+        step();
+        CHECK(w.ai_stats[0].controls.steering == 100 && p.smoothed_steering > 0.0);
+        set_keys(false, true);
+        step();
+        CHECK(w.ai_stats[0].controls.steering == -100 && p.smoothed_steering < 0.0);
+        set_keys(true, true);
+        step();
+        CHECK(w.ai_stats[0].controls.steering == -100);
+        set_keys(false, false);
+        step();
+        CHECK(w.ai_stats[0].controls.steering == 0);
+    }
+
+    // Recovery back to normal
+    r.crushed_ticks = 0;
+    set_keys(true, false);
+    step();
+    CHECK(w.ai_stats[0].controls.steering == -100);
+    set_keys(false, true);
+    step();
+    CHECK(w.ai_stats[0].controls.steering == 100);
+
+    // Mirror mode (difficulty_tier == 3 swaps key_bindings[0] and [1] at race start)
+    w.settings.difficulty_tier = 3;
+    std::swap(player.key_bindings[0], player.key_bindings[1]);
+    r.crushed_ticks = 0;
+    set_keys(true, false);
+    step();
+    CHECK(w.ai_stats[0].controls.steering == 100);
+    set_keys(false, true);
+    step();
+    CHECK(w.ai_stats[0].controls.steering == -100);
+    r.crushed_ticks = 10;
+    set_keys(true, false);
+    step();
+    CHECK(w.ai_stats[0].controls.steering == -100);
+    set_keys(false, true);
+    step();
+    CHECK(w.ai_stats[0].controls.steering == 100);
+
+    // Joystick device with manual gearbox still honors keyboard gear bindings
+    player.input_device = 1;
+    player.gearbox_or_status = 0;
+    r.gear = 1;
+    r.shift_latch = 0;
+    r.crushed_ticks = 0;
+    set_keys(false, false, true, false);
+    w.apply_controls(0, {}, keys, nullptr);
+    CHECK(r.gear == 2);
+    w.apply_controls(0, {}, keys, nullptr);
+    CHECK(r.gear == 2); // Latched while held
+    set_keys(false, false, false, false);
+    w.apply_controls(0, {}, keys, nullptr);
+    CHECK(r.shift_latch == 0);
+    set_keys(false, false, false, true);
+    w.apply_controls(0, {}, keys, nullptr);
+    CHECK(r.gear == 1);
+}
+
 void driving() {
     int first, second, i, x, y, buttons, flags;
     while (std::cin >> first >> second >> i >> x >> y >> buttons >> flags) {
@@ -833,5 +941,6 @@ int main(int argc, char** argv) {
     preview_history();
     keyboard();
     joystick();
+    keyboard_crushed_steering();
     std::cout << "Input tests passed\n";
 }

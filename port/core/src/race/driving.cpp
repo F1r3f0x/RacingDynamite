@@ -204,6 +204,7 @@ void RaceWorldState::apply_controls(std::size_t i, DriverControls controls, inpu
             controls.action = 2;
         r.previous_action = controls.action;
         controls.steering = held(1) ? 100 : held(0) ? -100 : 0;
+        if (r.crushed_ticks > 0) controls.steering = -controls.steering;
         controls.brake = held(3) ? 100 : 0;
         controls.throttle = held(2) || (player.auto_accelerate == 1 && !controls.brake) ? 100 : 0;
     }
@@ -265,7 +266,7 @@ void RaceWorldState::apply_controls(std::size_t i, DriverControls controls, inpu
     p.smoothed_steering = filter.steering;
     if (action) update_turbo(i, action, mixer, TurboPhase::activate);
     if (!ai && !joystick) select_gear();
-    if (!automatic && !joystick && !ai) {
+    if (!automatic && !ai) {
         for (int k : {4, 5}) {
             if (held(k) && r.shift_latch != player.key_bindings[k]) {
                 r.shift_latch = player.key_bindings[k];
