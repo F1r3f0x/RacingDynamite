@@ -2842,6 +2842,34 @@ in the full call sequence. The race and pause replays check the dispatched
 frames in the corresponding callers. `Race_PresentScreen` remains partial
 for the remaining modes, native surface paths and device output.
 
+### Two-keyboard split-screen Pursue
+
+Two Canada split-screen Pursue captures drive both local cars exclusively
+with scripted keyboard masks (no AI takeover on either player) from
+countdown through both local eliminations and results page 1. The
+`windows-130-95` schedule matches all **4,143 / 4,143** indexed frames,
+both tachometers, both elimination updates, and the results transition
+(`first_difference: null`, largest racer offset `7.03e-5`). The
+`windows-105-75` schedule previously differed by 46 pixels on view 1 of
+frame 1588 (`t=51904`) due to binary64 rounding of `r.pos_y - 200.0` at
+`pos_y = 3.0000000000000004`; after `ef95a6ab` preserves x87 precision in
+`RaceWeather::advance`, it matches all **4,208 / 4,208** indexed frames
+(`first_difference: null`, largest racer offset `7.06e-5`).
+
+The SDL quit replay on the `windows-130-95` mask (`confirmation_clock =
+132128`) matches all **115 / 115** presented surfaces and active palettes
+(including the black merge frame at `130464`, the 50-update fade, and both
+teardown clears), all **103 / 103** composed results renders captured
+immediately after `render_race_frame`, and the saved 1,431-byte
+`IGN_WIN.BTZ` byte for byte. An earlier gdb run broke before
+`render_race_frame` and reported `0 / 103` renders; moving the capture
+breakpoint to `engine.cpp:556` aligns it with `Race_RenderViewportFrame_return`.
+[130-95 replay](../build/live-session/pursue-keyboard/native-130-95-after.json) ·
+[105-75 replay](../build/live-session/pursue-keyboard/native-105-75-after.json) ·
+[Quit comparison](../build/live-session/pursue-keyboard/quit-after.json) ·
+[Comparison driver](../build/live-session/pursue-keyboard/compare_quit.py) ·
+[ASan/UBSan CTest](../build/live-session/pursue-keyboard/phase8-san-ctest.log)
+
 ## Surface, sprite and resource paths
 
 Menu and loading frames pass through the first type-1 buffer before

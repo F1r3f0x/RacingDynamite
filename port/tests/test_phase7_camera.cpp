@@ -805,6 +805,11 @@ int main(int argc, char** argv) {
             check(split && !computer_driver);
             ++output;
         }
+        const bool keyboard_mask = argc > output && std::string_view(argv[output]) == "--keyboard-mask";
+        if (keyboard_mask) {
+            check(split && !split_computer_drivers);
+            ++output;
+        }
         check(argc <= output + 2);
         const unsigned menu_ticks = 8 + (choices[3] != 0 ? 2 : 0) + (split ? 6 : 0);
         u8 menu_key = 28;
@@ -852,16 +857,33 @@ int main(int argc, char** argv) {
             };
         }
         u32 time;
-        bool accelerate, held = false;
+        unsigned controls, previous_mask = 0;
+        bool held = false;
         bool second, second_held = false;
-        while (std::cin >> time >> accelerate) {
+        while (std::cin >> time >> controls) {
             check(time > clock.monotonic_ms());
-            if (accelerate != held) keys.push_key({200, accelerate});
-            held = accelerate;
-            if (split) {
-                check(bool(std::cin >> second));
-                if (second != second_held) keys.push_key({33, second});
-                second_held = second;
+            if (keyboard_mask) {
+                check(controls <= 255);
+                for (unsigned player = 0; player < 2; ++player) {
+                    const auto& driver = ctx.world.players.at(player);
+                    check(driver.controller_kind == 0 && driver.input_device == 0);
+                    for (unsigned binding = 0; binding < 4; ++binding) {
+                        const unsigned bit = 1u << (4 * player + binding);
+                        if ((controls ^ previous_mask) & bit)
+                            keys.push_key({driver.key_bindings[binding], (controls & bit) != 0});
+                    }
+                }
+                previous_mask = controls;
+            } else {
+                check(controls <= 1);
+                const bool accelerate = controls != 0;
+                if (accelerate != held) keys.push_key({200, accelerate});
+                held = accelerate;
+                if (split) {
+                    check(bool(std::cin >> second));
+                    if (second != second_held) keys.push_key({33, second});
+                    second_held = second;
+                }
             }
             clock.set_ms(time);
             const auto before = ctx.world.timing.updates;

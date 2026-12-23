@@ -56,7 +56,8 @@ void trial(const char* path, double seconds, bool finished) {
 
 // Replay the same split-screen Canada route and confirmation clock as the
 // Windows capture. Save through the application's profile callback.
-void pursue_exit(const char* path, const std::filesystem::path& assets, bool retry, rd::u32 confirmation_clock) {
+void pursue_exit(const char* path, const std::filesystem::path& assets, bool retry, rd::u32 confirmation_clock,
+                 const char* keyboard_mask = nullptr, rd::u32 board_clock = 274112) {
     rd::sdl::Backend backend;
     check(backend.open());
     rd::headless::FixedStepClock clock(16);
@@ -76,7 +77,7 @@ void pursue_exit(const char* path, const std::filesystem::path& assets, bool ret
     engine.on_menu_settings_applied = [&] { profile.store(engine); };
 
     const auto confirmation = retry ? SDL_SCANCODE_Y : SDL_SCANCODE_N;
-    check(confirmation_clock > 274112 && confirmation_clock % 32 == 0);
+    check(confirmation_clock > board_clock && confirmation_clock % 32 == 0);
     const rd::u32 confirm_tick = confirmation_clock / 16 - 1;
     constexpr std::array taps{SDL_SCANCODE_RETURN, SDL_SCANCODE_DOWN, SDL_SCANCODE_RETURN, SDL_SCANCODE_RETURN,
                               SDL_SCANCODE_RETURN, SDL_SCANCODE_RETURN, SDL_SCANCODE_RETURN, SDL_SCANCODE_RETURN};
@@ -87,6 +88,23 @@ void pursue_exit(const char* path, const std::filesystem::path& assets, bool ret
         event.key.down = down;
         check(SDL_PushEvent(&event));
     };
+    constexpr std::array drive_keys{SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT, SDL_SCANCODE_UP, SDL_SCANCODE_DOWN,
+                                    SDL_SCANCODE_C, SDL_SCANCODE_B, SDL_SCANCODE_F, SDL_SCANCODE_V};
+    std::ifstream drive_schedule;
+    rd::u32 key_clock = 0;
+    unsigned mask = 0, previous_mask = 0;
+    const auto read_mask = [&] {
+        const auto previous_clock = key_clock;
+        key_clock = mask = 0;
+        if (!(drive_schedule >> std::ws).eof())
+            check(bool(drive_schedule >> key_clock >> mask) && key_clock > previous_clock &&
+                  key_clock % 32 == 0 && mask <= 255);
+    };
+    if (keyboard_mask) {
+        drive_schedule.open(keyboard_mask);
+        check(bool(drive_schedule));
+        read_mask();
+    }
     bool saw_board = false;
     bool saw_grid = false;
     bool saw_retry_pending = false;
@@ -96,20 +114,31 @@ void pursue_exit(const char* path, const std::filesystem::path& assets, bool ret
         for (const rd::u32 enter : {75u, 135u, 200u}) {
             if (tick == enter || tick == enter + 1) push_key(SDL_SCANCODE_RETURN, tick == enter);
         }
+        if (keyboard_mask && ((key_clock > 0 && now == key_clock) || (!key_clock && previous_mask))) {
+            for (std::size_t i = 0; i < drive_keys.size(); ++i) {
+                const unsigned bit = 1u << i;
+                if ((mask ^ previous_mask) & bit) push_key(drive_keys[i], (mask & bit) != 0);
+            }
+            previous_mask = mask;
+            if (key_clock) read_mask();
+        }
         if (tick == confirm_tick || tick == confirm_tick + 5) push_key(confirmation, tick == confirm_tick);
         check(backend.begin_frame() && engine.tick());
         if (ctx.game.race_load_stage == 2) {
             check(ctx.world.settings.game_mode == 3 && ctx.world.settings.game_splitscreen);
             if (saw_board) check(retry && saw_retry_pending);
-            ctx.world.players.at(0).controller_kind = 1;
-            ctx.world.players.at(1).controller_kind = 1;
+            for (std::size_t i = 0; i < 2; ++i) {
+                auto& player = ctx.world.players.at(i);
+                if (keyboard_mask) check(!player.controller_kind && !player.input_device);
+                else player.controller_kind = 1;
+            }
         }
         if (ctx.game.race_load_stage == 1) {
             check(retry && saw_board && !saw_retry_pending && !ctx.game.in_race && ctx.world.loading.top.empty());
             saw_retry_pending = true;
         }
         if (!saw_board && ctx.world.results.page) {
-            check(now == 274112 && ctx.world.results.page == 1);
+            check(now == board_clock && ctx.world.results.page == 1);
             saw_board = true;
         }
         if (now >= confirm_tick * 16 - 2048)
@@ -122,8 +151,8 @@ void pursue_exit(const char* path, const std::filesystem::path& assets, bool ret
         }
         clock.advance();
     }
-    check(saw_board && (retry ? saw_grid && ctx.world.timing.countdown < 0
-                             : ctx.game.menu_state == 1 && ctx.menu.active_page == 23));
+    check(!key_clock && saw_board && (retry ? saw_grid && ctx.world.timing.countdown < 0
+                                           : ctx.game.menu_state == 1 && ctx.menu.active_page == 23));
     engine.shutdown();
 }
 
@@ -711,10 +740,11 @@ int main(int argc, char** argv) {
     check(SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD));
     if (argc == 5 && std::string_view(argv[1]) == "--trial-profile") {
         trial(argv[2], std::stod(argv[3]), std::stoi(argv[4]) != 0);
-    } else if (argc == 6 && std::string_view(argv[1]) == "--pursue-exit") {
+    } else if ((argc == 6 || argc == 8) && std::string_view(argv[1]) == "--pursue-exit") {
         const std::string_view answer(argv[4]);
         check(answer == "y" || answer == "n");
-        pursue_exit(argv[2], argv[3], answer == "y", std::stoul(argv[5]));
+        pursue_exit(argv[2], argv[3], answer == "y", std::stoul(argv[5]), argc == 8 ? argv[6] : nullptr,
+                    argc == 8 ? std::stoul(argv[7]) : 274112);
     } else if (argc >= 6 && argc <= 8 && std::string_view(argv[1]) == "--live-trial") {
         const std::string_view route(argv[5]);
         check(argc == 8 ? route == "retry-saved" : route == "drive" || route == "drive-saved" || route == "reload");
