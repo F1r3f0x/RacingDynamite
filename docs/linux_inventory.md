@@ -2733,7 +2733,7 @@ application's save callback and dummy video and audio drivers.
 These checks cover the Pursue board in `Race_UpdateResultsUi`, the local
 confirmation in `Input_ProcessRaceHotkeys`, and the shuffle and profile
 writes in `Race_SaveGhostAndStandings`, `Race_SaveSettings` and
-`Race_Teardown`. Other mode branches and composed fade output remain open.
+`Race_Teardown`. Other mode branches remain open.
 [Windows retry capture](../build/live-session/pursue-split-exits/windows-y-full/drive.json) ·
 [Windows quit capture](../build/live-session/pursue-split-exits/windows-n-seed/drive.json) ·
 [SDL retry](../build/live-session/pursue-split-exits/retry-sdl-comparison.json) ·
@@ -2741,6 +2741,35 @@ writes in `Race_SaveGhostAndStandings`, `Race_SaveSettings` and
 [Headless quit export](../build/live-session/pursue-split-exits/quit-headless-comparison.json) ·
 [Comparison driver](../build/live-session/pursue-split-exits/compare.py) ·
 [Native CTest](../build/live-session/pursue-split-exits/ctest.log)
+
+### Split-screen Pursue fade composition and presentation
+
+At 320×200 the retry and quit replays compare 83 and 88 composed frames.
+All 171 indexed surfaces and active 256-color palettes match, including all
+50 fade updates for each key. The rebuilt SDL fixture still writes both
+profiles byte for byte. The SDL capture reads the frame passed to the backend
+with dummy video and audio drivers.
+
+The Windows quit capture also records `Race_PresentScreen`. Windows normally
+presents the previous render one dispatcher update later. The viewport merge
+rebuild at clock 274144 ms clears the surface before that present. SDL
+presents the internally matching board from clock 274112 ms instead. The
+black Windows frame differs from it in 63,587 indexed pixels. The subsequent
+86 board and fade presentations match when joined by their composed frame.
+The merge presentation and physical output timing remain open.
+
+Windows clears both the surface and the palette for the two teardown
+presents. Linux previously sent cleared indices with 254 nonblack palette
+entries still active. The native adapter now publishes the black palette
+before both presents. Six live pause exits check both clears, the palette,
+profile writes and audio discard across all three resolutions in solo and
+split-screen configurations.
+[Retry frames and palette](../build/live-session/pursue-split-presentation/retry-after.json) ·
+[Quit frames, palette and presents](../build/live-session/pursue-split-presentation/quit-after.json) ·
+[Previous teardown palettes](../build/live-session/pursue-split-presentation/quit-before.json) ·
+[Comparison driver](../build/live-session/pursue-split-presentation/compare.py) ·
+[Six live exits](../build/live-session/pursue-split-presentation/teardown.log) ·
+[Native CTest](../build/live-session/pursue-split-presentation/ctest.log)
 
 ## Surface, sprite and resource paths
 
