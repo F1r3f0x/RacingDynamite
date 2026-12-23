@@ -71,9 +71,12 @@ def tables(text):
     yield 'static const WidgetPage pages[6][25] = {'
     for lang in range(6):
         yield '    {'
-        for page in PAGES:
-            key = f'p{lang}_{page}'
-            yield f'        [{page}] = {{{key}, sizeof({key}) / sizeof(WidgetRow)}},'
+        for page in range(25):
+            if page in PAGES:
+                key = f'p{lang}_{page}'
+                yield f'        {{{key}, sizeof({key}) / sizeof(WidgetRow)}},'
+            else:
+                yield '        {NULL, 0},'
         yield '    },'
     yield '};'
 
@@ -106,7 +109,7 @@ void rd_menu_codes(RdMenuLimits *limits, uint32_t g_gameStateArray[7], int32_t g
                    void *context, int (*match)(void *, const char *), void (*play)(void *, int, int)) {
     MenuItem a = {{0, 0, limits->maximum[0]}}, b = {{0, 0, limits->maximum[1]}};
     MenuItem options = {{0, 0, limits->limit}};
-    MenuItem *g_menuItemPointers[16] = {[4] = &a, [5] = &b, [15] = &options};
+    MenuItem *g_menuItemPointers[16] = {NULL, NULL, NULL, NULL, &a, &b, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, &options};
 ''' + poll + '''
     limits->limit = options.sub_data[2];
     limits->maximum[0] = a.sub_data[2];
@@ -225,6 +228,7 @@ def generate(source, memory):
         return text[start+1:text.index('\n}', start)]
 
     yield '''#include <rd/core/gfx/menu_widgets.h>
+#include <rd/core/math/x87_trig.h>
 #include "menu_audio_choice_labels.h"
 #include "menu_extra_text.h"
 #include "menu_key_option_labels.h"
@@ -330,7 +334,7 @@ typedef struct {
 } Target;
 
 static void caption_text(void *context, const char *string, int32_t font, int32_t x, int32_t y) {
-    Target *target = context;
+    Target *target = (Target *)context;
     const RdWidgetPage *input = target->input;
     RdWidgetCaption *caption = &target->layer->captions[target->layer->count++];
     caption->x = x;
@@ -431,7 +435,7 @@ static RdMenuSprite request(uint32_t handle, const Point2D *pos, const GfxSprite
     yield code.replace('Gfx_DrawDispatch(', 'return request(')
 
     yield '''RdMenuSprite rd_menu_preview_sprite(uint32_t handle, int track, int32_t timer) {
-    long double phase;
+    rd_ext80_t phase;
     double scale;
     if (track) {'''
     for timer in ('g_menuTrackPreviewAnimTimer', 'g_menuCarSelectAnimTimer'):
@@ -477,7 +481,7 @@ def frame_layers(source):
     flags = flags.replace('g_menuFlagHandles[index]', 'flags[index + (index == language ? 6 : 0)]')
     flags = flags.replace('Menu_DrawSprite((GfxSpriteHandle *)(uintptr_t)handle,', 'out[value] = rd_menu_sprite(handle,')
     return '''int rd_menu_advance_script(double *stored, double g_menuDeltaTime) {
-    long double phase;
+    rd_ext80_t phase;
 ''' + indent(dedent(phase), '    ') + '''
     return 0;
 }
@@ -581,8 +585,8 @@ int rd_menu_wake(double *timer, double *intro, int32_t *dirty) {
     opening = timer_block('double t = g_menuTimer5a8.value +', '\n            }')
     wave = timer_block('double w = g_menuTimer5a8.value *', 'Menu_DrawTransitionWave(w);')
     # At 0x40304f x87 compares the sum before rounding it into the timer.
-    opening = opening.replace('double t = timer +', 'long double t = (long double)timer +')
-    wave = wave.replace('timer *', '(long double)timer *')
+    opening = opening.replace('double t = timer +', 'rd_ext80_t t = (rd_ext80_t)timer +')
+    wave = wave.replace('timer *', '(rd_ext80_t)timer *')
     idle = timer_block('double t = g_menuTimer598.value +', '\n                }')
     start = source.index('        if (!Menu_LtOrUnord(g_menuTimer850.value, c[1])', source.index('int32_t Menu_Tick(void)'))
     audio = source.index(' else if (g_menuStartupTables.resources.flag_47dc48', start)
@@ -599,7 +603,7 @@ int rd_menu_wake(double *timer, double *intro, int32_t *dirty) {
             out.volume = %s;
             out.rate = %s;
         }''' % sounds[0]
-    for token, replacement in [('g_menuTimer850.value', '(long double)elapsed'),
+    for token, replacement in [('g_menuTimer850.value', '(rd_ext80_t)elapsed'),
                                ('g_menuPaletteBufferPrimary', 'RD_FADE_WHITE'),
                                ('g_menuCdpStream.palette', 'RD_FADE_MOVIE'),
                                ('g_menuActivePalette', 'RD_FADE_MENU'),
@@ -688,4 +692,7 @@ int rd_menu_credits(RdCredits *out, double timer, int language) {
 
 
 if __name__ == '__main__':
-    Path(sys.argv[3]).write_text('\n'.join(generate(Path(sys.argv[1]), Path(sys.argv[2]))))
+    emitted = '\n'.join(generate(Path(sys.argv[1]), Path(sys.argv[2])))
+    emitted = emitted.replace('(long double)', '(rd_ext80_t)').replace('long double', 'rd_ext80_t')
+    emitted = re.sub(r'\b(\d+\.\d+)L\b', r'RD_EXT80(\1)', emitted)
+    Path(sys.argv[3]).write_text(emitted)

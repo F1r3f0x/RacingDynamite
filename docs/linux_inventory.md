@@ -4914,3 +4914,71 @@ multi-compiler checks under `build/live-session/phase8-closure/`:
 [Clang Release CTest](../build/live-session/phase8-closure/ctest-clang-rel.log) ·
 [Clang ASan/UBSan CTest](../build/live-session/phase8-closure/ctest-clang-san.log) ·
 [GCC Release CTest](../build/live-session/phase8-closure/ctest-gcc-rel.log)
+
+## Portable software 80-bit extended precision (`SoftExt80`, Phase 7)
+
+To prepare for ARM64 (`aarch64`) and eliminate hardware x87 dependencies on
+extended-precision math paths, `port/` now includes a self-contained,
+zero-dependency IEEE-754 binary80 implementation
+([ext80.hpp](../port/core/include/rd/core/math/ext80.hpp),
+[ext80.cpp](../port/core/src/math/ext80.cpp)) wired through
+[x87_trig.h](../port/core/include/rd/core/math/x87_trig.h):
+
+- **Selection**: `RD_USE_SOFT_EXT80` auto-defaults to `0` (hardware x87) on
+  x86/x86-64 and `1` (software `SoftExt80`) on ARM/non-x86. On `x86_64`, opt in
+  explicitly with `-DRD_SOFT_EXT80=ON` (CMake) or `--soft-ext80` (Ninja), which
+  compiles the 19 `RD_EXT80_UNITS` generated translation units as C++20 with
+  `-DRD_USE_SOFT_EXT80=1`.
+- **Precision**: `ext80.cpp` delivers **0 ULP** on conversions, add/sub/mul/div,
+  sqrt, floor, ceil, and comparisons against hardware x87 `long double`.
+  Transcendentals (`sin`/`cos`/`tan`/`atan`/`atan2`/`asin`) run in `Q3.124`
+  fixed-point with Intel's exact 66-bit `pi/2` range reduction for `|x| > 1.25`
+  (keeping unrounded `Q3.124` `r` and single-rounding `div_q124_to_ext80` for
+  `tan`), direct polynomial evaluation for `|x| <= 1.25`, and factored
+  `(1 - |x|) * (1 + |x|)` in `ext80_asin` to match both glibc `asinl` and
+  VC4.2 x87 on exact wave boundaries (`320×200 p=13` `shift=24` and
+  `640×480 p=5` `shift=32`). `rd_ext80_tests` reports max ULP (64-bit
+  significand) of **`sin=1 cos=1 tan=1 atan=1 atan2=1 asin=1`**.
+- **4-config CTest sweep (18 / 18 each)**:
+  - Clang Release (`RD_SOFT_EXT80=OFF`): **18/18** in `1.67s`.
+  - Clang Release (`RD_SOFT_EXT80=ON`): **18/18** in `2.34s`.
+  - Clang ASan/UBSan (`RD_SOFT_EXT80=ON`): **18/18** in `5.99s`.
+  - GCC Release (`RD_SOFT_EXT80=ON`): **18/18** in `2.53s`.
+- **Zero-leak & zero-x87 audits (`clang-rel-soft`)**: **0** matches for
+  `long double`/`*L`/`*l` in generated `.c` files and **0** matches for x87
+  instructions (`fsin`, `fcos`, `fptan`, `fpatan`, `fsqrt`, `fldt`, `fstpt`,
+  `faddp`, `fmulp`, `fdivp`, `fsubp`, `fild`, `fistp`) in `librd_core.a`.
+- **Regression replays (`port/build-san --soft-ext80`)**: **9/9 PASS** —
+  `replay_collision_math`, `replay_walls` (480), `replay_road` (all 7 tracks,
+  max angle error 0), `replay_save_trial` (12), `replay_wave` (324,000 gradient
+  bytes, 141 menu transitions, 306 race wave frames), `replay_recovery`
+  (801+82+80), `replay_weather` (32,340+72+256+252), `replay_single_race`, and
+  `replay_awards` (60).
+- **Live Windows-vs-Linux Canada Pursue (`RD_SOFT_EXT80=ON`)**:
+  - `mode-pursue-CANADA-45sec` (`1,808` frames, `45.052s`): **`1,378 / 1,378`
+    exact AI decisions**, `first_step: null`, `first_position: null`
+    (`largest_position_offset: 7.034e-5`), `camera.first_difference: null`,
+    `pursuit.first_difference: null`.
+  - `mode-pursue-CANADA-results-pixels` (`2,878` frames, `75.029s`):
+    **`2,534 / 2,878` exact indexed frames** (`first_difference` frame `2,534`
+    at `65.425s`, 56 pixels), `first_step: null`, `speedometer.first_difference:
+    null`, `pursuit.first_difference: null`, `finish.first_differences: {}`,
+    `first_position` frame `1,379` racer 5 (`dist=1.018e-4`,
+    `largest_position_offset: 619.30`, `camera.first_difference` frame `2,723`,
+    `same_results_page: 105/449`). Note: hardware x87 remains the default on
+    `x86_64` (2,878/2,878 exact indexed frames on this capture) while
+    `SoftExt80` eliminates the remaining 1-ULP gap between `x86_64` and future
+    `aarch64` builds.
+- **ARM64 toolchain note**: `aarch64` cross-compilation was not run on this host
+  because no `aarch64` compiler or `qemu-aarch64` is installed; `x86_64`
+  `-DRD_SOFT_EXT80=ON` exercises the identical zero-x87 software codepath.
+
+[Clang HW CTest](../build/live-session/phase7-soft-ext80/ctest-clang-rel-hw.log) ·
+[Clang Soft CTest](../build/live-session/phase7-soft-ext80/ctest-clang-rel-soft.log) ·
+[Clang ASan/UBSan Soft CTest](../build/live-session/phase7-soft-ext80/ctest-clang-san-soft.log) ·
+[GCC Soft CTest](../build/live-session/phase7-soft-ext80/ctest-gcc-rel-soft.log) ·
+[Leak audit](../build/live-session/phase7-soft-ext80/generated-leak-audit.log) ·
+[x87 audit](../build/live-session/phase7-soft-ext80/x87-audit-soft-broad.log) ·
+[Wave replay](../build/live-session/phase7-soft-ext80/replay_wave.log) ·
+[45s Pursue Soft](../build/live-session/phase7-soft-ext80/pursue-45s-soft.log) ·
+[Results Pursue Soft](../build/live-session/phase7-soft-ext80/pursue-results-soft.log)

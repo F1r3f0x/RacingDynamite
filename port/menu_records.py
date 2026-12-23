@@ -10,9 +10,9 @@ def clock(source, prefix):
     body = source[start:source.index('\n}', start)]
     body = body[:body.index('    return ')]
     # The executable multiplies by a binary64 reciprocal on the x87 stack.
-    body = body.replace('(long double)seconds * 0.016666666666666666L', 'seconds * 0.016666666666666666')
-    body = body.replace('seconds * 0.016666666666666666', '(long double)seconds * 0.016666666666666666')
-    body = body.replace('(seconds - (double)converted)', '((long double)seconds - converted)')
+    body = body.replace('(rd_ext80_t)seconds * RD_EXT80(0.016666666666666666)', 'seconds * 0.016666666666666666')
+    body = body.replace('seconds * 0.016666666666666666', '(rd_ext80_t)seconds * 0.016666666666666666')
+    body = body.replace('(seconds - (double)converted)', '((rd_ext80_t)seconds - converted)')
     body = body.replace('sprintf((char *)g_menuFormattedTime,', 'snprintf(text, 48,')
     body = body.replace('sprintf(g_raceFormattedTime,', 'snprintf(text, 48,')
     body = body.replace('    minutes = (int32_t)', '''    if (!isfinite(seconds) || seconds < INT_MIN || seconds > INT_MAX) {
@@ -25,6 +25,7 @@ def clock(source, prefix):
 
 def generate(menu, race):
     yield '''#include <rd/core/gfx/menu_records.h>
+#include <rd/core/math/x87_trig.h>
 #include "menu_key_option_labels.h"
 #include <math.h>
 #include <limits.h>
@@ -75,4 +76,8 @@ void rd_record_defaults(uint8_t records[840]) {
 
 
 if __name__ == '__main__':
-    Path(sys.argv[3]).write_text('\n'.join(generate(Path(sys.argv[1]).read_text(), Path(sys.argv[2]).read_text())) + '\n')
+    import re as _re
+    emitted = '\n'.join(generate(Path(sys.argv[1]).read_text(), Path(sys.argv[2]).read_text())) + '\n'
+    emitted = emitted.replace('(long double)(rd_ext80_t)', '(rd_ext80_t)').replace('(long double)', '(rd_ext80_t)').replace('long double', 'rd_ext80_t')
+    emitted = _re.sub(r'\b(\d+\.\d+)L\b', r'RD_EXT80(\1)', emitted)
+    Path(sys.argv[3]).write_text(emitted)

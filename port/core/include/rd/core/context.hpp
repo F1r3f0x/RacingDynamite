@@ -2,6 +2,7 @@
 #define RD_CORE_CONTEXT_HPP
 
 #include <array>
+#include <rd/core/math/x87_trig.h>
 #include <rd/core/gfx/race_notices.h>
 #include <rd/core/race/contact.h>
 #include <rd/core/race/spline_stats.h>
@@ -565,7 +566,7 @@ struct WheelSurface {
 
 struct WheelSamplePoint {
     f64 x = 0;
-    long double ray_z = 0;
+    rd_ext80_t ray_z = 0;
     f64 z = 0;
 };
 

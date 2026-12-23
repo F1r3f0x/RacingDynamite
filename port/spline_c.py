@@ -14,6 +14,7 @@ def generate(source):
         return text[i:text.index(after, i)]
 
     yield '''#include "spline_c.h"
+#include <rd/core/math/x87_trig.h>
 #include "track_spline_load.h"
 #include <math.h>
 #include <string.h>'''
@@ -211,7 +212,7 @@ int rd_ai_speed_limit(int g_CurrentTrackIndex, int signed_sec, double speed, dou
     yield r'''
 #define WRITE_HEADING(offset,dy,dx) heading[((offset)-42)/4] = (float)atan2((double)(dy), (double)(dx))
 #define WRITE_INSET(out,coord,angle,fn) inset[((out)-26)/4] = (int32_t)( \
-    (long double)coordinates[((coord)-2)/4] + fn##l((long double)heading[((angle)-42)/4]) * g_trackSplineInsetRadius)
+    (rd_ext80_t)coordinates[((coord)-2)/4] + rd_x87_##fn((rd_ext80_t)heading[((angle)-42)/4]) * g_trackSplineInsetRadius)
 '''
     yield block(loader, '#define COMPLETE_DIRECTIONS()', '\n\n')
     yield '''

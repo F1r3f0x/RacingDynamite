@@ -14,9 +14,13 @@ def generate(source, save_source):
     constants = [line for line in text[start:body].splitlines() if line.startswith('const double ')]
     assert len(constants) == 3
     capture = '''#include <rd/core/formats/ghost_capture.h>
+#include <rd/core/math/x87_trig.h>
 typedef RdCaptureRecord RaceCaptureRecord;
 typedef RdCaptureCar RaceCollisionVehicleView;
 _Static_assert(sizeof(RaceCaptureRecord) == 14, "GST record");
+#ifdef __cplusplus
+extern "C"
+#endif
 double Math_NormalizeAngleRadians(double);
 
 #define g_raceOrderingTrackIndex cursor->index
@@ -37,12 +41,12 @@ void rd_capture_frame(const RdCaptureCar *g_pGameRacerStates, int32_t g_TrackSpl
     condition = condition.replace('g_ghostBestTime', 'best_centiseconds')
     # The original compares and truncates the scaled times while they are
     # still in x87 registers at the live race precision.
-    condition = condition.replace('best_centiseconds *', '(long double)best_centiseconds *')
+    condition = condition.replace('best_centiseconds *', '(rd_ext80_t)best_centiseconds *')
     a = save.index('        image->centiseconds = ')
     b = save.index(';', a)
     centiseconds = save[a:b].split(' = ', 1)[1]
     centiseconds = centiseconds.replace('__int64', 'long long')
-    centiseconds = centiseconds.replace('*(double *)(g_pGameRacerStates + 0x3a4)', '(long double)seconds')
+    centiseconds = centiseconds.replace('*(double *)(g_pGameRacerStates + 0x3a4)', '(rd_ext80_t)seconds')
     a = save.index('        i = g_raceOrderingTrackIndex;')
     tail = save[a:save.index('\n\n        pool =', a)]
     tail = tail.replace('g_raceOrderingTrackIndex', 'count').replace('RaceCaptureRecord', 'RdCaptureRecord')

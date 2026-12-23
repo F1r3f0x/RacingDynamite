@@ -30,7 +30,10 @@ static _Thread_local uint32_t *random_seed;
 #define g_pGameRacerStates ((uint8_t *)&cars)
 #define g_pVehicleCameraStates ((uint8_t *)cameras_in)
 
-extern float rd_impact_random(uint32_t *seed);
+#ifdef __cplusplus
+extern "C"
+#endif
+float rd_impact_random(uint32_t *seed);
 #define Random_GetUnitFloat() rd_impact_random(random_seed)
 
 static void Race_PlaySpatialSound(int bank, int group, int sample, int loops, int volume,

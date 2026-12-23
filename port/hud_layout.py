@@ -23,8 +23,8 @@ def display_setup(race):
     sizes = sizes.replace('g_ScreenSizeSetting', 'size')
     # The live x87 keeps both scale products until conversion. A double
     # rounded up here can move both edges of a reduced viewport.
-    sizes = sizes.replace('width * scale->x', 'width * (long double)scale->x')
-    sizes = sizes.replace('height * scale->y', 'height * (long double)scale->y')
+    sizes = sizes.replace('width * scale->x', 'width * (rd_ext80_t)scale->x')
+    sizes = sizes.replace('height * scale->y', 'height * (rd_ext80_t)scale->y')
     start = init.index('    if (split && g_SplitScreenMode != 1)')
     views = init[start:init.index('    split = g_IsSplitScreen &&', start)]
     views = views.replace('split && g_SplitScreenMode != 1', 'split')
@@ -97,6 +97,7 @@ def generate(race, scene, hud):
         'const double g_hudNoCountdown=', 'char g_hudBlankLapTime[', 'char g_hudPositionFormat[',
         'char g_hudPositionTotalFormat[')))
     return '''#include <rd/core/gfx/hud_layout.h>
+#include <rd/core/math/x87_trig.h>
 #include <rd/core/gfx/menu_records.h>
 #include <math.h>
 #include <stdio.h>

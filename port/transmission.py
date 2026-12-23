@@ -29,15 +29,15 @@ def steering(text, body):
     # The live x87 sequence stores the filter, factor and delta separately.
     # Each expression before its store uses extended precision.
     code = code.replace('double numerator, scaled_time, raw_zoom, filter_step, response;',
-                        'double numerator, response;\n    long double scaled_time, raw_zoom, filter_step;')
-    code = code.replace('racer->control_a8 *', '(long double)racer->control_a8 *')
+                        'double numerator, response;\n    rd_ext80_t scaled_time, raw_zoom, filter_step;')
+    code = code.replace('racer->control_a8 *', '(rd_ext80_t)racer->control_a8 *')
     code = code.replace('(filter_step * response) * delta.value', '(filter_step * delta.value) * response')
-    code = code.replace('(*threshold - racer->speed)', '((long double)*threshold - racer->speed)')
-    code = code.replace('scaled_time = delta.value *', 'scaled_time = (long double)delta.value *')
-    code = code.replace('(numerator / racer->scale_148)', '((long double)numerator / racer->scale_148)')
-    code = code.replace('(delta.value - state->steering)', '((long double)delta.value - state->steering)')
+    code = code.replace('(*threshold - racer->speed)', '((rd_ext80_t)*threshold - racer->speed)')
+    code = code.replace('scaled_time = delta.value *', 'scaled_time = (rd_ext80_t)delta.value *')
+    code = code.replace('(numerator / racer->scale_148)', '((rd_ext80_t)numerator / racer->scale_148)')
+    code = code.replace('(delta.value - state->steering)', '((rd_ext80_t)delta.value - state->steering)')
     code = re.sub(r'(?:player|racer|state)->', 's->', code)
-    return ('#include <math.h>\n' + '\n'.join('static const ' + table for table in tables)
+    return ('#include <math.h>\n#include <rd/core/math/x87_trig.h>\n' + '\n'.join('static const ' + table for table in tables)
             + '\n' + '\n'.join(constants)
             + '\nvoid rd_steer(RdSteering *s, int32_t delta_time) {\n' + code + '\n}\n')
 
@@ -110,6 +110,7 @@ void rd_drive_direction(RdTransmission *s, int32_t first, int32_t second) {{
 {direction}
 }}
 
+#include <rd/core/math/x87_trig.h>
 {powertrain(text, body(FUNCTIONS[3]))}
 #include "race_vehicle_camera.h"
 {steering(text, body(FUNCTIONS[4]))}

@@ -13,7 +13,7 @@ def powertrain(text, body):
     # At live x87 precision, 91 divided by the binary64 value 1.3 is just
     # below 70. Truncating the extended quotient selects torque entry 69.
     code = code.replace('(double)converted / g_racePowertrainStyleDivisors',
-                        '(long double)converted / g_racePowertrainStyleDivisors')
+                        '(rd_ext80_t)converted / g_racePowertrainStyleDivisors')
     code = code.replace('*(const volatile int16_t *)((uint32_t)curve + (uint32_t)index * 2u)', 'curve[index]')
     code = re.sub(r'parameter = .*?\n +\(model \* 3u .*?;', 'parameter = &rd_torque_parameters[model][gear][4];', code)
     code = re.sub(r'parameter = .*?\n +11u \* .*?;', 'parameter = &rd_torque_parameters[11][gear][4];', code)
@@ -46,21 +46,21 @@ def powertrain(text, body):
     # Preserve the x87 intermediates at the live precision. The force target
     # and RPM ratio still spill to scratch.value at the original boundaries.
     for original, extended in [
-        ('s->speed * g_racePowertrainSpeedScale', '(long double)s->speed * g_racePowertrainSpeedScale'),
-        ('(double)temporary * g_racePowertrainFinishDelay', '(long double)temporary * g_racePowertrainFinishDelay'),
-        ('s->last_boost + g_racePowertrainBoostInterval', '(long double)s->last_boost + g_racePowertrainBoostInterval'),
+        ('s->speed * g_racePowertrainSpeedScale', '(rd_ext80_t)s->speed * g_racePowertrainSpeedScale'),
+        ('(double)temporary * g_racePowertrainFinishDelay', '(rd_ext80_t)temporary * g_racePowertrainFinishDelay'),
+        ('s->last_boost + g_racePowertrainBoostInterval', '(rd_ext80_t)s->last_boost + g_racePowertrainBoostInterval'),
         ('double base_force = (double)s->adjustment + (double)temporary',
-         'long double base_force = (long double)s->adjustment + temporary'),
-        ('double throttle_scaled = (double)throttle', 'long double throttle_scaled = (long double)throttle'),
-        ('(scratch.value - s->force)', '((long double)scratch.value - s->force)'),
-        ('s->speed * g_racePowertrainCoastScale', '(long double)s->speed * g_racePowertrainCoastScale'),
-        ('double rpm;', 'long double rpm;'),
-        ('rpm = (double)index / (double)(*parameter)', 'rpm = (long double)index / *parameter'),
-        ('scratch.value * g_racePowertrainRpmScale', '(long double)scratch.value * g_racePowertrainRpmScale'),
-        ('((double)temporary - s->rpm)', '((long double)temporary - s->rpm)'),
-        ('((double)throttle - s->rpm)', '((long double)throttle - s->rpm)'),
-        ('(g_racePowertrainRpmTarget - s->rpm)', '((long double)g_racePowertrainRpmTarget - s->rpm)'),
-        ('(-s->rpm)', '(-(long double)s->rpm)'),
+         'rd_ext80_t base_force = (rd_ext80_t)s->adjustment + temporary'),
+        ('double throttle_scaled = (double)throttle', 'rd_ext80_t throttle_scaled = (rd_ext80_t)throttle'),
+        ('(scratch.value - s->force)', '((rd_ext80_t)scratch.value - s->force)'),
+        ('s->speed * g_racePowertrainCoastScale', '(rd_ext80_t)s->speed * g_racePowertrainCoastScale'),
+        ('double rpm;', 'rd_ext80_t rpm;'),
+        ('rpm = (double)index / (double)(*parameter)', 'rpm = (rd_ext80_t)index / *parameter'),
+        ('scratch.value * g_racePowertrainRpmScale', '(rd_ext80_t)scratch.value * g_racePowertrainRpmScale'),
+        ('((double)temporary - s->rpm)', '((rd_ext80_t)temporary - s->rpm)'),
+        ('((double)throttle - s->rpm)', '((rd_ext80_t)throttle - s->rpm)'),
+        ('(g_racePowertrainRpmTarget - s->rpm)', '((rd_ext80_t)g_racePowertrainRpmTarget - s->rpm)'),
+        ('(-s->rpm)', '(-(rd_ext80_t)s->rpm)'),
     ]:
         code = code.replace(original, extended)
     return '\n'.join('static ' + line for line in constants) + '''

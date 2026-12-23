@@ -73,6 +73,7 @@ def generate(source):
     pose = pose.replace('camera->position[1]', '*camera_y_out').replace('camera->position[2]', '*camera_z_out')
     pose = pose.replace('descriptor->parameter_y', '*angle')
     return f"""#include <rd/core/gfx/menu_preview.h>
+#include <rd/core/math/x87_trig.h>
 #include <rd/core/input/menu_joystick.h>
 #include <stddef.h>
 #include <math.h>
@@ -178,7 +179,7 @@ int rd_preview_cars(RdPreviewCar out[4], const int32_t *g_carIndexMap, int32_t g
     int32_t count, index, wrapped, limit, car_indices[4], rotation, model, center, used = 0;
     int32_t g_menuCarSelectAnimTimer = moving;
     volatile double distance;
-    long double phase, wave, rotation_value;
+    rd_ext80_t phase, wave, rotation_value;
 #line {text.count(chr(10), 0, body) + 1} "decomp/src/menu.c"
 {text[body:finish]}
     return used;
@@ -187,4 +188,8 @@ int rd_preview_cars(RdPreviewCar out[4], const int32_t *g_carIndexMap, int32_t g
 
 
 if __name__ == '__main__':
-    Path(sys.argv[2]).write_text(generate(Path(sys.argv[1])))
+    import re as _re
+    emitted = generate(Path(sys.argv[1]))
+    emitted = emitted.replace('(long double)', '(rd_ext80_t)').replace('long double', 'rd_ext80_t')
+    emitted = _re.sub(r'\b(\d+\.\d+)L\b', r'RD_EXT80(\1)', emitted)
+    Path(sys.argv[2]).write_text(emitted)

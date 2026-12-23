@@ -52,7 +52,7 @@ def generate(source):
         '                               : r01 * cm[6] + r11 * cm[7] + r21 * cm[8]')
     for i in range(9):
         steps = steps.replace(f'm{i//3}{i%3} = (int32_t)(', f'output[{i}] = truncate_word(')
-        steps = steps.replace(f'* cm[{i}]', f'* (long double)camera[{i}]')
+        steps = steps.replace(f'* cm[{i}]', f'* (rd_ext80_t)camera[{i}]')
     visibility = source.split('void Lisa_BuildVisibilityMatrix(', 1)[1]
     visibility = visibility[visibility.index('    double radians'):visibility.index('\n}')]
     for i in range(3):
@@ -60,6 +60,7 @@ def generate(source):
     visibility = visibility.replace('(int32_t)(', 'truncate_word(')
     scale = next(line for line in source.splitlines() if line.startswith('const volatile double g_lisaVisibilityScale ='))
     return '''#include <rd/core/gfx/lisa/object_matrix.h>
+#include <rd/core/math/x87_trig.h>
 #include <math.h>
 
 ''' + constants + '''
@@ -68,7 +69,7 @@ void rd_camera_matrix(const double rotation[3], double zoom, int32_t scale_x, in
     double sx_scale, sy_scale, sx_sy, sx_cy, cz_f;
 ''' + setup + projection + '''}
 
-static int32_t truncate_word(long double value) {
+static int32_t truncate_word(rd_ext80_t value) {
     if (value >= -2147483648.0 && value < 2147483648.0) return (int32_t)value;
     return (-2147483647 - 1);
 }

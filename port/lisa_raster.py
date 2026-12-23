@@ -417,7 +417,7 @@ static int blend(const RdSceneView *view, uint32_t header, int16_t material, con
 
 def scene(source):
     # Replace Windows pointer slots by 32-bit offsets or table identifiers.
-    result = '#include <string.h>\n'
+    result = '#include <string.h>\n#include <rd/core/math/x87_trig.h>\n'
     for kind in dict.fromkeys(kind for _, kind in SCENE.values()):
         start = source.index('typedef struct ' + kind + ' {')
         end = source.index('} ' + kind + ';', start)
@@ -453,7 +453,7 @@ int rd_emit_scene(const RdSceneView *view, uint32_t header, int16_t material,
         memcpy(packet, output, sizeof(storage));
 """
         if sprite:
-            result += ''.join('    ' + line.replace('    double ', '    long double ', 1) + '\n'
+            result += ''.join('    ' + line.replace('    double ', '    rd_ext80_t ', 1) + '\n'
                               for line in text.splitlines()
                               if 'static const volatile' in line or line.startswith('    double '))
             result += """        uint32_t depth_z, u0, u1, v0, v1, sum, sign, half, x, y;
@@ -489,7 +489,7 @@ int rd_emit_scene(const RdSceneView *view, uint32_t header, int16_t material,
         if sprite:
             # The live x87 keeps the billboard extents and depth product
             # through conversion. Rounding up can change the sort bucket.
-            body = body.replace('(double)billboardSize', '(long double)billboardSize')
+            body = body.replace('(double)billboardSize', '(rd_ext80_t)billboardSize')
         for offset in (20, 52):
             body = body.replace(f'(int32_t *)((uint8_t *)packet + {offset}u)', f'{offset}u')
         body = body.replace('(void *)(uintptr_t)shade', 'shade').replace('(uint8_t *)(uintptr_t)texture', 'texture')

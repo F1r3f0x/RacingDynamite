@@ -216,9 +216,9 @@ bool RaceWorldState::advance_wreck(gfx::LisaSystem& lisa, RaceParticle& wreck) {
         r.pos_z = z + ease * (d.point[2] - z);
         // The original multiplies the displacement by the step and then
         // the binary64 scale, keeping the intermediate on the x87 stack.
-        r.pos_y = (static_cast<long double>(d.point[1]) - y) * step * .025 + y;
+        r.pos_y = (RD_EXT80(d.point[1]) - y) * step * .025 + y;
         if (std::abs(d.yaw - turn - yaw) < std::abs(d.yaw - yaw)) d.yaw -= turn;
-        r.yaw = (static_cast<long double>(d.yaw) - yaw) * step * .025 + yaw;
+        r.yaw = (RD_EXT80(d.yaw) - yaw) * step * .025 + yaw;
         if (r.yaw > turn / 2) r.yaw -= turn;
         if (r.yaw < -turn / 2) r.yaw += turn;
     }

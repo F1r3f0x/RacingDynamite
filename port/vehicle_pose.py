@@ -11,7 +11,7 @@ def grid_position(setup):
     grid = setup[setup.index('        cosine=cos(angle_argument);'):]
     grid = grid[:grid.index('        R32(0x568)')]
     constants = re.findall(r'^const double g_raceSetup(?:HalfPi|GridDistance)=[^;]+;', setup, re.M)
-    return '\n'.join(['#include <math.h>', *('static '+c for c in constants), '''
+    return '\n'.join(['#include <math.h>\n#include <rd/core/math/x87_trig.h>', *('static '+c for c in constants), '''
 double rd_grid_position(int count, int32_t slot, int32_t x, int32_t y, int32_t z,
                         double angle, double pos[3]) {
     const int32_t placement[] = {0,0,0,x,y,z};
@@ -92,7 +92,7 @@ def recovery_easing(race, easing):
     # The original x87 conversion truncates the extended product.
     body = body.replace('Race_LookupEasingSample', 'rd_recovery_ease')
     body = body.replace('(fraction * g_raceEasingInputScale)',
-                        '((long double)fraction * g_raceEasingInputScale)')
+                        '((rd_ext80_t)fraction * g_raceEasingInputScale)')
     return f'\n{data}\n\n{body}\n'
 
 

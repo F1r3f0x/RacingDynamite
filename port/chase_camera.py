@@ -26,11 +26,12 @@ def generate(source):
     # During a race the original retains the extended x87 result through
     # the distance-to-integer conversion. A double rounding can cross it.
     body = body.replace('double old_distance = (double)cfg->distance;',
-                        'long double old_distance = cfg->distance;')
+                        'rd_ext80_t old_distance = cfg->distance;')
     body = body.replace('cfg->distance = (int32_t)(((lookahead *',
-                        'cfg->distance = (int32_t)((((long double)lookahead *')
-    assert '(long double)lookahead' in body
+                        'cfg->distance = (int32_t)((((rd_ext80_t)lookahead *')
+    assert '(rd_ext80_t)lookahead' in body
     return '''#include "chase_camera.h"
+#include <rd/core/math/x87_trig.h>
 #include <math.h>
 ''' + constants.replace('const volatile double', 'static const double') + '''
 int rd_update_chase(RdChaseConfig *cfg, const RdChaseRacer *racer, double g_RaceTimer_P2,

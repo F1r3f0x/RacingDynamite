@@ -35,13 +35,13 @@ int rd_pos_ticks(uint32_t now, uint32_t origin, double *fraction, double *elapse
 {
     /* The dispatcher compares each extended value before storing it as a
      * double. The next subtraction starts from the value actually stored. */
-    const long double sample = (long double)(int32_t)(now - origin) * ''' + scale + ''';
-    long double remaining = sample - *elapsed + *fraction;
+    const rd_ext80_t sample = (rd_ext80_t)(int32_t)(now - origin) * ''' + scale + ''';
+    rd_ext80_t remaining = sample - *elapsed + *fraction;
     int steps = 0;
     *fraction = (double)remaining;
     while (remaining >= 1.0) {
         ++steps;
-        remaining = (long double)*fraction - 1.0;
+        remaining = (rd_ext80_t)*fraction - 1.0;
         *fraction = (double)remaining;
     }
     *elapsed = (double)sample;
@@ -104,17 +104,17 @@ def motion(source):
     # The live x87 path subtracts from the scaled position before storing
     # it as binary64. AI heading uses even this residual on the grid.
     for axis in ('x', 'z'):
-        publish = publish.replace(f'{axis} * g_coordinatorPositionScale', f'(long double){axis} * g_coordinatorPositionScale')
+        publish = publish.replace(f'{axis} * g_coordinatorPositionScale', f'(rd_ext80_t){axis} * g_coordinatorPositionScale')
     # Subtract the old axle positions from the extended registers before the
     # final stores. The original also saves the front slip argument after
     # subtracting the extended steering + yaw sum.
     publish = (publish.replace('cos(heading)', 'rd_x87_cos(heading)')
                .replace('sin(heading)', 'rd_x87_sin(heading)')
                .replace('atan2(', 'rd_x87_atan2(')
-               .replace('fabs(speed *', 'fabsl((long double)speed *')
-               .replace('r->rear_heading - r->yaw', '(long double)r->rear_heading - r->yaw')
+               .replace('fabs(speed *', 'rd_x87_fabs((rd_ext80_t)speed *')
+               .replace('r->rear_heading - r->yaw', '(rd_ext80_t)r->rear_heading - r->yaw')
                .replace('r->front_heading - (steering + r->yaw)',
-                        'r->front_heading - ((long double)steering + r->yaw)'))
+                        'r->front_heading - ((rd_ext80_t)steering + r->yaw)'))
     midpoint = source.with_name('race_midpoint.c').read_text()
     body = midpoint[midpoint.index('    double value;'):]
     body = body.replace('    racer = g_pGameRacerStates + offset;\n', '')
@@ -127,14 +127,20 @@ def motion(source):
     return """
 #include <math.h>
 #include <rd/core/math/x87_trig.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
 double Math_NormalizeAngleRadians(double);
 double Math_WrapRange(double, double);
+#ifdef __cplusplus
+}
+#endif
 
 void rd_publish_motion(RdMotion *r, int i, int mode, int kind, int front, int rear,
                        double angle, double x, double z, double speed, double steering)
 {
     double heading, rear_off, front_off;
-    long double ch, sh, nx_r, nz_r, nx_f, nz_f;
+    rd_ext80_t ch, sh, nx_r, nz_r, nx_f, nz_f;
 """ + indent('\n'.join(constants) + '\n' + dedent(publish), '    ') + """
 }
 
@@ -319,28 +325,29 @@ def generate(source):
     # The Windows race thread keeps the x87 product on its stack for the
     # delta. Only the published absolute accumulator rounds to binary64.
     timer = timer.replace('    scaled.value = (double)first_tick * factors->units_per_tick;',
-                          '    long double scaled_ticks = (long double)first_tick * factors->units_per_tick;\n'
+                          '    rd_ext80_t scaled_ticks = (rd_ext80_t)first_tick * factors->units_per_tick;\n'
                           '    scaled.value = (double)scaled_ticks;')
     timer = timer.replace('    if (!((elapsed = scaled.value - g_timerFrameDeltaAccumulator) >= factors->minimum_sample))',
-                          '    long double difference = scaled_ticks - g_timerFrameDeltaAccumulator;\n'
+                          '    rd_ext80_t difference = scaled_ticks - g_timerFrameDeltaAccumulator;\n'
                           '    elapsed = (double)difference;\n'
                           '    if (!(difference >= factors->minimum_sample))')
-    timer = timer.replace('double frequency;', 'long double frequency;')
+    timer = timer.replace('double frequency;', 'rd_ext80_t frequency;')
     timer = timer.replace('frequency = factors->units_per_second / elapsed;',
-                          'frequency = (long double)factors->units_per_second / elapsed;')
+                          'frequency = (rd_ext80_t)factors->units_per_second / elapsed;')
     for name in ('g_frameRateEstimateSum', 'g_frameRateSampleCount'):
         timer = timer.replace('*(volatile uint32_t *)&' + name, name)
     # The VC4.2 conversion keeps the low DWORD of a signed 64-bit result.
     timer = timer.replace('= (int32_t)(paused_milliseconds +', '= low_word(paused_milliseconds +')
     timer = timer.replace('elapsed * factors->milliseconds_per_unit);',
-                          '(long double)elapsed * factors->milliseconds_per_unit);')
+                          '(rd_ext80_t)elapsed * factors->milliseconds_per_unit);')
     timer = timer.replace('(double)race_tick * factors->seconds_per_tick;',
-                          '(double)((long double)race_tick * factors->seconds_per_tick);')
+                          '(double)((rd_ext80_t)race_tick * factors->seconds_per_tick);')
     timer = timer.replace('double Timer_GetDeltaTime(void)',
                           'double rd_timer_delta(RdRaceClock *clock, uint32_t g_nativeLastFrameTime, '
                           'int32_t g_racePaused, int32_t g_MultiplayerMode)')
-    assert 'accumulator_words' not in timer and 'low_word(' in timer and 'long double difference' in timer
+    assert 'accumulator_words' not in timer and 'low_word(' in timer and 'rd_ext80_t difference' in timer
     return '''#include <rd/core/hal/game_time.h>
+#include <rd/core/math/x87_trig.h>
 #include <math.h>
 
 typedef volatile int32_t GameCdLengthStateView[4];
@@ -369,7 +376,7 @@ uint32_t rd_game_time(RdGameClock *clock, int g_nativeIsAppActive, int g_nativeP
                                   g_nativePerfFrequency = {frequency};
 ''' + game[1:] + '''
 
-static int32_t low_word(long double value) {
+static int32_t low_word(rd_ext80_t value) {
     if (!(value >= -0x1p63 && value < 0x1p63)) return 0;
     return (int32_t)(uint32_t)(long long)value;
 }
@@ -384,12 +391,12 @@ static int32_t low_word(long double value) {
 
 uint32_t rd_race_timer_wait_ms(uint32_t tick, double accumulator)
 {
-    const long double scale = g_timerDeltaFactors.units_per_tick;
-    const long double scaled = (long double)(int32_t)tick * scale;
-    const long double remaining = g_timerDeltaFactors.minimum_sample - (scaled - accumulator);
+    const rd_ext80_t scale = g_timerDeltaFactors.units_per_tick;
+    const rd_ext80_t scaled = (rd_ext80_t)(int32_t)tick * scale;
+    const rd_ext80_t remaining = g_timerDeltaFactors.minimum_sample - (scaled - accumulator);
     // A race clock spanning the Windows signed tick wrap still needs polling.
     if (!(remaining > 0 && remaining <= g_timerDeltaFactors.units_per_second)) return 0;
-    return (uint32_t)ceill(remaining / scale);
+    return (uint32_t)rd_x87_ceil(remaining / scale);
 }
 ''' + motion(source) + host_ticks(source) + race_ticks(source) + ai_dispatch(source) + countdown(source) + display(source) + pos_ticks(source) + subsystems(source) + cd_prompt(source)
 

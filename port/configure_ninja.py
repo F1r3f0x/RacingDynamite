@@ -50,6 +50,7 @@ CORE_SRCS = [
     'core/src/foundation/memory_pool.cpp',
     'core/src/foundation/random.cpp',
     'core/src/foundation/vfs_file.cpp',
+    'core/src/math/ext80.cpp',
     'core/src/math/lightmap.cpp',
     'core/src/math/scalar_math.cpp',
     'core/src/math/vec3.cpp',
@@ -100,7 +101,15 @@ TEST_SRCS = [
     'tests/test_phase7_camera.cpp',
     'tests/test_phase7_dynamics.cpp',
     'tests/test_phase7_ai.cpp',
+    'tests/test_ext80.cpp',
 ]
+
+EXT80_UNITS = {
+    'obstacle_math', 'ghost_capture', 'hud_motion', 'menu_widgets', 'object_matrix',
+    'lisa_raster', 'spline_c', 'transmission', 'suspension', 'chase_camera',
+    'hud_layout', 'vehicle_pose', 'remote_motion', 'wave_c', 'menu_records',
+    'font_scan', 'game_time', 'menu_preview', 'skid_audio',
+}
 
 COMMON_FLAGS = [
     '-Wall',
@@ -124,10 +133,12 @@ def _pick_cxx(requested):
     raise RuntimeError('No C++20 compiler found (checked clang++, g++)')
 
 
-def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None):
+def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None, soft_ext80=False):
     build_dir = Path(build_dir).resolve()
     build_dir.mkdir(parents=True, exist_ok=True)
     flags = list(COMMON_FLAGS)
+    if soft_ext80:
+        flags.append('-DRD_USE_SOFT_EXT80=1')
     deps = ['sndfile', 'nlohmann_json']
     flags += subprocess.check_output(['pkg-config', '--cflags', *deps], text=True).split()
     ldflags = subprocess.check_output(['pkg-config', '--libs', *deps], text=True).split()
@@ -268,6 +279,7 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
         f'build wave_c.c: race_c {PORT_ROOT}/wave_c.py {PORT_ROOT.parent}/decomp/src/platform.c '
         f'{PORT_ROOT.parent}/decomp/src/menu.c {PORT_ROOT.parent}/decomp/src/race.c',
         'build obj/c__wave_c.o: cc wave_c.c',
+        f'  cflags = $cflags -I{PORT_ROOT}/core/include',
         f'build menu_widgets.c: race_c {PORT_ROOT}/menu_widgets.py {PORT_ROOT.parent}/decomp/src/menu.c {PORT_ROOT.parent}/decomp/src/mem.c',
         'build obj/c__menu_widgets.o: cc menu_widgets.c',
         f'  cflags = $cflags -I{PORT_ROOT}/core/include',
@@ -371,12 +383,40 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
     lines.append(f'build rd_dynamics_tests: link {obj_name(TEST_SRCS[13])} librd_backend_headless.a librd_core.a')
     lines.append(f'build rd_ai_tests: link {obj_name(TEST_SRCS[14])} librd_backend_headless.a librd_core.a')
     lines.append(f'build rd_audio_tests: link {obj_name(TEST_SRCS[5])} librd_backend_headless.a librd_core.a')
-    lines.append('default rd_headless rd_core_tests rd_phase4_tests rd_phase5_tests rd_phase5b_tests rd_raster_tests rd_audio_tests rd_input_tests rd_road_tests rd_vehicle_tests rd_scene_tests rd_ground_tests rd_timing_tests rd_camera_tests rd_dynamics_tests rd_ai_tests')
+    lines.append(f'build rd_ext80_tests: link {obj_name(TEST_SRCS[15])} librd_core.a')
+    lines.append('default rd_headless rd_core_tests rd_ext80_tests rd_phase4_tests rd_phase5_tests rd_phase5b_tests rd_raster_tests rd_audio_tests rd_input_tests rd_road_tests rd_vehicle_tests rd_scene_tests rd_ground_tests rd_timing_tests rd_camera_tests rd_dynamics_tests rd_ai_tests')
     lines.append('')
+
+    if soft_ext80:
+        rewritten = []
+        prev_ext80 = False
+        for entry in lines:
+            matched = False
+            for unit in EXT80_UNITS:
+                if entry.startswith(f'build obj/c__{unit}.o: cc {unit}.c'):
+                    rewritten.append(f'build obj/c__{unit}.o: cxx {unit}.c')
+                    warn_flags = '-Wno-write-strings -Wno-deprecated -Wno-missing-field-initializers'
+                    warn_flags += ' -Wno-narrowing -D_Static_assert=static_assert -D_Alignas=alignas -D_Thread_local=thread_local' if 'g++' in cxx else ' -Wno-c++11-narrowing -Wno-c99-extensions'
+                    rewritten.append(f'  cxxflags = $cxxflags -I{PORT_ROOT}/core/src/race -idirafter {PORT_ROOT.parent}/decomp/include {warn_flags}')
+                    prev_ext80 = True
+                    matched = True
+                    break
+            if matched:
+                continue
+            if prev_ext80 and entry.strip().startswith('cflags = '):
+                if '$cflags' in entry:
+                    extra = entry.split('$cflags', 1)[1].strip()
+                    if extra:
+                        rewritten[-1] += ' ' + extra
+                prev_ext80 = False
+                continue
+            prev_ext80 = False
+            rewritten.append(entry)
+        lines = rewritten
 
     ninja_file = build_dir / 'build.ninja'
     ninja_file.write_text('\n'.join(lines), encoding='utf-8')
-    print(f'Wrote {ninja_file} (cxx={cxx}, sanitizers={sanitizers})')
+    print(f'Wrote {ninja_file} (cxx={cxx}, sanitizers={sanitizers}, soft_ext80={soft_ext80})')
 
 
 def main():
@@ -385,8 +425,9 @@ def main():
     cli.add_argument('--cc', help='C compiler matching --cxx')
     cli.add_argument('--cxx', type=str, default=None)
     cli.add_argument('--no-sanitizers', action='store_true')
+    cli.add_argument('--soft-ext80', action='store_true')
     args = cli.parse_args()
-    write_ninja(args.build_dir, cxx=_pick_cxx(args.cxx), cc=args.cc, sanitizers=not args.no_sanitizers)
+    write_ninja(args.build_dir, cxx=_pick_cxx(args.cxx), cc=args.cc, sanitizers=not args.no_sanitizers, soft_ext80=args.soft_ext80)
 
 
 if __name__ == '__main__':

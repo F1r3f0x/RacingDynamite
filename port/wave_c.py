@@ -10,8 +10,12 @@ def routine(src, signature):
 platform, menu, race, output = map(Path, sys.argv[1:])
 builder = routine(platform.read_text(), 'void Game_InitViewGradientTable(void) {')
 builder = builder.replace('    g_gameViewGradientTable = (uint8_t *)Mem_Calloc(g_gameMainPoolId, 324000);', '')
-code = """#include <math.h>
+code = """#include <rd/core/math/x87_trig.h>
+#include <math.h>
 #include <stdint.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
 #define GRADIENT_PIXEL(column, offset) g_gameViewGradientTable[(offset) + (column)]
 void rd_wave_build(uint8_t *g_gameViewGradientTable) {
 """ + builder
@@ -37,13 +41,14 @@ void rd_wave_menu(uint8_t *g_menuFrameBuffer, int32_t w, int32_t h,
     else:
         # The live race uses x87 extended precision through the integer
         # conversion of the gradient row. A rounded double can move the edge.
-        body = body.replace('double normalized, arc;', 'long double normalized, arc;')
-        body = body.replace('factors[2] * radius', '(long double)factors[2] * radius')
-        body = body.replace('asin(normalized)', 'asinl(normalized)').replace('cos(arc)', 'cosl(arc)')
+        body = body.replace('double normalized, arc;', 'rd_ext80_t normalized, arc;')
+        body = body.replace('factors[2] * radius', '(rd_ext80_t)factors[2] * radius')
+        body = body.replace('asin(normalized)', 'rd_x87_asin(normalized)').replace('cos(arc)', 'rd_x87_cos(arc)')
         code += """
 void rd_wave_race(uint8_t *g_gameSurfaceBuffer, int32_t g_gameWidth, int32_t g_gameHeight,
                   const uint8_t *g_pShadeTable, const uint8_t *g_gameViewGradientTable,
                   int32_t progress) {
 """
     code += body
+code += '#ifdef __cplusplus\n}\n#endif\n'
 output.write_text(code)

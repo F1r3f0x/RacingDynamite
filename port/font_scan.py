@@ -27,6 +27,7 @@ def lifecycle(font):
     yield 'int rd_font_shutdown(RdFontRuntime *rt) ' + shutdown.replace('Font_Unload(i)', 'rd_font_unload(rt, i)')
 
     yield '''#include <string.h>
+#include <rd/core/math/x87_trig.h>
 enum { FONT_STATE_SIGNATURE_BYTES = 4 };
 static const char g_fontFileSignature[] = "LFT";
 typedef struct { intptr_t words[8]; } GfxSpriteDescriptor;'''
@@ -105,7 +106,7 @@ static uint32_t slot_read(const FontSlot *slots, int id, int offset, size_t byte
         body = body.replace('*(volatile int *)&g_fileErrorLine', '*error')
         # Preserve the binary64 factor but keep the product in x87 precision
         # until truncation. At height 20, rounding to double changes 6 to 7.
-        body = body.replace('double space = height *', 'long double space = (long double)height *')
+        body = body.replace('double space = height *', 'rd_ext80_t space = (rd_ext80_t)height *')
         body = body.replace('*(const volatile uint8_t *)(base + FONT_PRESENCE_BIAS + ch)',
                             'slot_read(g_fonts, font_id, (int)offsetof(FontSlot, glyph_present) + ch - FONT_CHARACTER_BASE, 1)')
         body = body.replace('*(const volatile int16_t *)(base + FONT_WIDTH_BIAS + ch * 2)',
@@ -164,4 +165,4 @@ def system_assets(resources, platform, race):
 
 if __name__ == '__main__':
     font, menu, resources, platform, race = (Path(arg).read_text() for arg in sys.argv[1:6])
-    Path(sys.argv[6]).write_text('\n'.join((*generate(font, menu), *system_assets(resources, platform, race))) + '\n')
+    Path(sys.argv[6]).write_text('#ifdef __cplusplus\n#define _Static_assert static_assert\n#endif\n' + '\n'.join((*generate(font, menu), *system_assets(resources, platform, race))) + '\n')

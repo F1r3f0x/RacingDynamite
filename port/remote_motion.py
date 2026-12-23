@@ -18,6 +18,7 @@ def generate(source, header):
         code = code.replace('void '+name+'(int32_t index)',
                             'static void remote_'+name+'(RemoteViews *views, int32_t index)')
     return '''#include <rd/core/hal/remote_motion.h>
+#include <rd/core/math/x87_trig.h>
 #include <stddef.h>
 ''' + types + '#pragma pack(pop)\n' + layouts + '''
 
@@ -80,19 +81,19 @@ def body_motion(source):
         raise ValueError('review landing particle capacity')
     # The x87 ground comparison precedes the binary64 ride-height store.
     # Gravity also stores the new velocity before the separate Y update.
-    code = code.replace('double delta, ride, neg_floor;', 'double delta, neg_floor;\n    long double ride;')
-    code = code.replace('delta = *(double *)', 'delta = (long double)*(double *)')
+    code = code.replace('double delta, ride, neg_floor;', 'double delta, neg_floor;\n    rd_ext80_t ride;')
+    code = code.replace('delta = *(double *)', 'delta = (rd_ext80_t)*(double *)')
     code = code.replace('fabs(*(double *)(racer + 0x118) * g_raceVerticalSlopeScale)',
-                        'fabsl((long double)*(double *)(racer + 0x118) * g_raceVerticalSlopeScale)')
-    code = code.replace('+= g_raceVerticalGravity;', '= (long double)*(double *)(racer + 0x20) + g_raceVerticalGravity;')
+                        'rd_x87_fabs((rd_ext80_t)*(double *)(racer + 0x118) * g_raceVerticalSlopeScale)')
+    code = code.replace('+= g_raceVerticalGravity;', '= (rd_ext80_t)*(double *)(racer + 0x20) + g_raceVerticalGravity;')
     code = code.replace('*(double *)(racer + 0x08) -= *(double *)(racer + 0x20);',
-                        '*(double *)(racer + 0x08) = (long double)*(double *)(racer + 0x08) - *(double *)(racer + 0x20);')
-    code = code.replace('ride = *(double *)', 'ride = (long double)*(double *)')
+                        '*(double *)(racer + 0x08) = (rd_ext80_t)*(double *)(racer + 0x08) - *(double *)(racer + 0x20);')
+    code = code.replace('ride = *(double *)', 'ride = (rd_ext80_t)*(double *)')
     for factor in ('HardBounce', 'SoftBounce'):
         code = code.replace(f'*= g_raceVertical{factor};',
-                            f'= (long double)*(double *)(racer + 0x20) * g_raceVertical{factor};')
+                            f'= (rd_ext80_t)*(double *)(racer + 0x20) * g_raceVertical{factor};')
     code = code.replace('fabs(*(double *)(racer + 0x20) * g_raceVerticalVolumeScale)',
-                        'fabsl((long double)*(double *)(racer + 0x20) * g_raceVerticalVolumeScale)')
+                        'rd_x87_fabs((rd_ext80_t)*(double *)(racer + 0x20) * g_raceVerticalVolumeScale)')
     # Remote cars get lean from the network. Project the same coordinates
     # at placement time for both paths, without applying damping twice.
     split = code.index('    if (*(int32_t *)((uint8_t *)g_pGamePlayers')

@@ -15,8 +15,11 @@ def smoke(text):
     body = body.replace('(int32_t)g_raceSmokeFrames', '0')
     # The original converts the x87 quotient to int before spilling to binary64.
     body = body.replace('(g_skidSpeedThreshold / p_scale)',
-                        '((long double)g_skidSpeedThreshold / p_scale)')
-    return '''extern float rd_impact_random(uint32_t *seed);
+                        '((rd_ext80_t)g_skidSpeedThreshold / p_scale)')
+    return '''#ifdef __cplusplus
+extern "C"
+#endif
+float rd_impact_random(uint32_t *seed);
 
 void rd_skid_smoke(double x, double y, double z, double p_angle, double p_w,
                    uint32_t *seed, SceneryParticle *out)
@@ -70,6 +73,7 @@ def generate(source):
                           if line.startswith('const double g_skid') and
                           line.split('=')[0].split()[-1] in body + slip + ''.join(gates) + smoke_source)
     return f'''#include "skid_audio.h"
+#include <rd/core/math/x87_trig.h>
 #include <math.h>
 #include <stddef.h>
 #include <string.h>

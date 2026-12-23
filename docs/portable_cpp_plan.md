@@ -2327,6 +2327,7 @@ for complete evidence links and documented hardware/passive-AI limits.
 
 ### Phase 9 — ARM64 (`aarch64-linux-gnu`) Cross-Build & Parity Certification *(deferred)*
 - Cross-compile `port/` for `aarch64-linux-gnu` and replay the full Phase 1 flight-recorder trace and `.GST` ghost regression suite under `qemu-aarch64` (or ARM64 hardware).
+- **Portable binary80 readiness (`SoftExt80`, completed on `x86_64`)**: `port/core/include/rd/core/math/ext80.hpp` and `port/core/src/math/ext80.cpp` provide zero-dependency IEEE-754 binary80 math (auto-enabled on ARM/non-x86 via `RD_USE_SOFT_EXT80`, selectable on `x86_64` via `-DRD_SOFT_EXT80=ON` / `--soft-ext80`, compiling the 19 `RD_EXT80_UNITS` generated files as C++20). Verified across 4 compiler/sanitizer configs (**18/18** CTest each, 0 ULP arithmetic/conversions, max `1` ULP on `sin`/`cos`/`tan`/`atan`/`atan2`/`asin`), **0** generated leaks, **0** x87 instructions in `librd_core.a`, **9/9** regression replays (including all 306 `replay_wave` frames), and `1,378/1,378` exact AI decisions on 45s Canada Pursue (`2,534/2,878` exact indexed frames on full Canada Pursue results capture due to remaining 1-ULP transcendental residual vs hardware x87; `aarch64` cross-build itself was not run because no `aarch64` toolchain is installed on this host). See [linux_inventory.md](linux_inventory.md#portable-software-80-bit-extended-precision-softext80-phase-7).
 - **Exit Gate**: 100% `x86_64` <-> `ARM64` parity across all headless asset, rasterizer, mixer, CD TOC, race trace, and `.GST` ghost tests.
 
 ---

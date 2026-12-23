@@ -406,6 +406,7 @@ add_library(rd_core STATIC
     core/src/foundation/vfs_file.cpp
     core/src/math/lightmap.cpp
     lightmap_c.c
+    core/src/math/ext80.cpp
     core/src/math/scalar_math.cpp
     core/src/math/vec3.cpp
     core/src/formats/audio_formats.cpp
@@ -437,6 +438,26 @@ target_include_directories(rd_core PUBLIC core/include PRIVATE
 set_source_files_properties(../decomp/src/random.c PROPERTIES COMPILE_DEFINITIONS "Log_Printf=rd_random_range_warning")
 set_target_properties(rd_core PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
 target_compile_options(rd_core PUBLIC ${RD_COMMON_FLAGS})
+
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|i[3-6]86|x86)$")
+    set(RD_SOFT_EXT80_DEFAULT OFF)
+else()
+    set(RD_SOFT_EXT80_DEFAULT ON)
+endif()
+option(RD_SOFT_EXT80 "Use portable software IEEE-754 binary80 extended precision" ${RD_SOFT_EXT80_DEFAULT})
+if(RD_SOFT_EXT80)
+    target_compile_definitions(rd_core PUBLIC RD_USE_SOFT_EXT80=1)
+    set(RD_EXT80_UNITS
+        obstacle_math.c ghost_capture.c hud_motion.c menu_widgets.c object_matrix.c
+        lisa_raster.c spline_c.c transmission.c suspension.c chase_camera.c
+        hud_layout.c vehicle_pose.c remote_motion.c wave_c.c menu_records.c
+        font_scan.c game_time.c menu_preview.c skid_audio.c
+    )
+    set_source_files_properties(${RD_EXT80_UNITS} PROPERTIES
+        LANGUAGE CXX
+        COMPILE_OPTIONS "-Wno-write-strings;-Wno-deprecated;-Wno-missing-field-initializers;$<$<CXX_COMPILER_ID:Clang>:-Wno-c++11-narrowing>;$<$<CXX_COMPILER_ID:Clang>:-Wno-c99-extensions>;$<$<CXX_COMPILER_ID:GNU>:-Wno-narrowing>;$<$<CXX_COMPILER_ID:GNU>:-D_Static_assert=static_assert>;$<$<CXX_COMPILER_ID:GNU>:-D_Alignas=alignas>;$<$<CXX_COMPILER_ID:GNU>:-D_Thread_local=thread_local>;-idirafter;${CMAKE_CURRENT_SOURCE_DIR}/../decomp/include"
+    )
+endif()
 
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(CD_DEPS REQUIRED IMPORTED_TARGET sndfile nlohmann_json)
@@ -488,6 +509,13 @@ add_executable(rd_core_tests
 target_link_libraries(rd_core_tests PRIVATE rd_backend_headless)
 target_link_options(rd_core_tests PRIVATE ${RD_LINK_FLAGS})
 add_test(NAME rd_core_tests COMMAND rd_core_tests)
+
+add_executable(rd_ext80_tests
+    tests/test_ext80.cpp
+)
+target_link_libraries(rd_ext80_tests PRIVATE rd_core)
+target_link_options(rd_ext80_tests PRIVATE ${RD_LINK_FLAGS})
+add_test(NAME rd_ext80_tests COMMAND rd_ext80_tests)
 
 add_executable(rd_phase4_tests
     tests/test_phase4_formats.cpp
