@@ -95,6 +95,18 @@ def generate(source):
             endpoints = (('a0x', 'a0z', 'b0x', 'b0z') if name == 'Race_FindVehiclePairContacts'
                          else ('x1', 'z1', 'ax', 'az'))
             body = contact_precision(body, endpoints)
+        if name == 'Race_FindVehiclePairContacts':
+            # Keep edge products and denominators in x87 extended precision
+            # before their binary64 spills, and use hardware fpatan for angle.
+            for before, after in (
+                ('prod_a = dz2 * dx1;', 'prod_a = (long double)dz2 * dx1;'),
+                ('prod_b = dx2 * dz1;', 'prod_b = (long double)dx2 * dz1;'),
+                ('denom1 = prod_a - prod_b;', 'denom1 = (long double)prod_a - prod_b;'),
+                ('denom2 = prod_b - prod_a;', 'denom2 = (long double)prod_b - prod_a;'),
+                ('angle = atan2(fdz, fdx);', 'angle = rd_x87_atan2(fdz, fdx);'),
+            ):
+                assert body.count(before) == 1, before
+                body = body.replace(before, after)
         if name == 'Race_FindSegmentQuadContacts':
             # The edge products use extended precision before each binary64 spill.
             for product in ('dz2 * dx1', 'dx2 * dz1'):

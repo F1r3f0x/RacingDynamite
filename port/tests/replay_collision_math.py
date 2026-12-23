@@ -129,9 +129,113 @@ def polygons(binary):
     print(f'Matched {len(cases)} polygon results, centers, angles and all contact slots')
 
 
+def pair_contacts(binary):
+    import pefile
+    from unicorn import UC_PROT_ALL
+    from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_EFLAGS, UC_X86_REG_ESP, UC_X86_REG_FPCW, UC_X86_REG_FPTAG
+    from port_harness_v2 import ReusableEmulator, execute_reusable
+    from table_init.contract import BASE, PRESERVED, STACK, STOP, VALUES, words
+    from windows_tracking import load_target
+
+    # Captured step-687 pair hit (racers 2 and 3) from the synchronized Canada Pursue race.
+    def make_car(fields):
+        buf = bytearray(0x1d0)
+        for off, val in fields.items():
+            struct.pack_into('<d', buf, off, val)
+        return bytes(buf)
+
+    car_a = make_car({
+        0x00: 570.0, 0x08: 8000.0, 0x10: 0.6,
+        0x28: 4.720871547489356, 0x30: 0.07770978471324386,
+        0x68: 1203.3274038318923, 0x70: 1077.2477040855492,
+        0x78: 0.30293553875815754, 0x80: -35.704819641359904,
+        0x130: 4.0,
+        0x138: 1202.3505784881202, 0x140: 1079.1606150187201,
+        0x148: 1204.1705290098475, 0x150: 1079.17605324143,
+        0x158: 1204.2039784923857, 0x160: 1075.2328271110207,
+        0x168: 1202.3840279706583, 0x170: 1075.217388888311,
+    })
+    car_b = make_car({
+        0x00: 1000.0, 0x08: 8000.0, 0x10: 0.6,
+        0x28: 4.71696418101147, 0x30: 0.49677968744180895,
+        0x68: 1201.2970093095812, 0x70: 1079.8753716803321,
+        0x78: 1.404735989268783, 0x80: -35.860602836844606,
+        0x130: 4.0,
+        0x138: 1200.1145727215132, 0x140: 1084.167266734471,
+        0x148: 1202.4906798524116, 0x150: 1084.1781379771596,
+        0x158: 1202.5214431561901, 0x160: 1077.4542603514258,
+        0x168: 1200.1453360252917, 0x170: 1077.4433891087372,
+    })
+    cases = [(car_a, car_b)]
+    rng = random.Random(0x40f050)
+    for _ in range(128):
+        def rand_car(cx, cz):
+            ang = rng.uniform(0.0, math.tau)
+            hx, hz = rng.uniform(1.0, 2.5), rng.uniform(1.5, 4.5)
+            c, s = math.cos(ang), math.sin(ang)
+            pts = [(-hx, -hz), (hx, -hz), (hx, hz), (-hx, hz)]
+            fields = {
+                0x00: rng.uniform(400.0, 1200.0), 0x08: rng.uniform(5000.0, 12000.0),
+                0x10: 0.6, 0x28: ang, 0x30: rng.uniform(-1.0, 1.0),
+                0x68: cx, 0x70: cz,
+                0x78: rng.uniform(-40.0, 40.0), 0x80: rng.uniform(-40.0, 40.0),
+                0x130: 5.0,
+            }
+            for k, (lx, lz) in enumerate(pts):
+                fields[0x138 + k * 16] = cx + c * lx - s * lz
+                fields[0x140 + k * 16] = cz + s * lx + c * lz
+            return make_car(fields)
+        ox, oz = rng.uniform(-1200, 1200), rng.uniform(-1200, 1200)
+        cases.append((rand_car(ox, oz), rand_car(ox + rng.uniform(-3.0, 3.0), oz + rng.uniform(-3.0, 3.0))))
+
+    payload = b''.join(b'v' + a + b for a, b in cases)
+    out = subprocess.check_output([binary], input=payload)
+    stride = 4 + 2 * 0x1d0
+    assert len(out) == len(cases) * stride
+    # Real Windows step-688 outputs for the captured step-687 pair hit:
+    ret0, = struct.unpack_from('<i', out, 0)
+    yaw0, vx0, vz0 = (struct.unpack_from('<d', out, 4 + off)[0] for off in (0x30, 0x78, 0x80))
+    cx0, cz0 = struct.unpack_from('<dd', out, 4 + 0x1c0)
+    assert ret0 == 1
+    assert (yaw0, vx0, vz0, cx0, cz0) == (
+        -0.1258097831753936, 1.7560791020962037, -35.831188057540146,
+        1202.439344515634, 1078.30777150221), (yaw0, vx0, vz0, cx0, cz0)
+    # Check contact point and return value against Unicorn 0x40f050 at 0x037f.
+    # Response trig is verified against real Windows above because Unicorn's
+    # fcos rounds to 53-bit significand instead of x87 64-bit extended.
+    _, raw = load_target(ROOT)
+    pe = pefile.PE(data=raw)
+    car_a_addr, car_b_addr = 0x760000, 0x760200
+    vm = ReusableEmulator(BASE, pe.get_memory_mapped_image(), [(car_a_addr, bytes(0x1000), UC_PROT_ALL)],
+                          candidate_size=0x4000)
+    hits = 0
+    for i, (a, b) in enumerate(cases):
+        got_ret, = struct.unpack_from('<i', out, i * stride)
+        got_cx, got_cz = struct.unpack_from('<dd', out, i * stride + 4 + 0x1c0)
+        vm.reset()
+        uc = vm.uc
+        vm.write(car_a_addr, a)
+        vm.write(car_b_addr, b)
+        vm.write(STACK, words(STOP, car_a_addr, car_b_addr))
+        uc.reg_write(UC_X86_REG_ESP, STACK)
+        uc.reg_write(UC_X86_REG_EFLAGS, 0x202)
+        uc.reg_write(UC_X86_REG_FPTAG, 0xffff)
+        uc.reg_write(UC_X86_REG_FPCW, 0x037f)
+        for reg, val in zip(PRESERVED, VALUES):
+            uc.reg_write(reg, val)
+        execute_reusable(uc, 0x40f050, STOP)
+        want_ret = uc.reg_read(UC_X86_REG_EAX)
+        want_cx, want_cz = struct.unpack('<dd', uc.mem_read(car_a_addr + 0x1c0, 16))
+        assert (got_ret, got_cx, got_cz) == (want_ret, want_cx, want_cz), (
+            i, (got_ret, got_cx, got_cz), (want_ret, want_cx, want_cz))
+        hits += want_ret
+    print(f'Matched {len(cases)} Windows vehicle pair contacts ({hits} hits) at 0x037f (including step-687 exact response)')
+
+
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory(dir=os.environ['RACING_BUILD_SCRATCH']) as tmp:
         binary = build(Path(tmp))
         signs(binary)
         polygons(binary)
         responses(binary)
+        pair_contacts(binary)

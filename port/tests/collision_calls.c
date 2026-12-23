@@ -48,6 +48,13 @@ int main(void) {
             if (!fread(&packet, sizeof(packet), 1, stdin)) return 1;
             Race_ReflectVelocityOnNormal(&packet);
             fwrite(&packet, sizeof(packet), 1, stdout);
+        } else if (op == 'v') {
+            RaceCollisionMathState a, b;
+            if (!fread(&a, 0x1d0, 1, stdin) || !fread(&b, 0x1d0, 1, stdin)) return 1;
+            int32_t rc = Race_FindVehiclePairContacts(&a, &b);
+            fwrite(&rc, sizeof(rc), 1, stdout);
+            fwrite(&a, 0x1d0, 1, stdout);
+            fwrite(&b, 0x1d0, 1, stdout);
         } else return 1;
     }
     return ferror(stdin) || ferror(stdout);

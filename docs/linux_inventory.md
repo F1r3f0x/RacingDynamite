@@ -4392,6 +4392,27 @@ the same frames. The first results camera difference is at 62.513 seconds.
 [45-second replay](../build/live-session/phase7-sustained-driving/drive-control-45sec-final/comparison.json)
 [Results replay](../build/live-session/phase7-sustained-driving/drive-control-results-final/comparison.json)
 
+`Race_FindVehiclePairContacts` in [obstacle_math.py](../port/obstacle_math.py)
+now keeps its two edge products and both denominators in x87 extended
+precision before their binary64 spills (`0x40f360..0x40f3dc`) and calls
+hardware `fpatan` (`rd_x87_atan2`) for the contact normal angle
+(`0x40f618`), matching the adaptation already used by
+`Race_FindSegmentQuadContacts`. That closes the step-687 pair-contact
+divergence between racers 2 and 3. All **4,200 / 4,200** integrator input
+packets now agree bit for bit (`first: {}`, `counts: {}`). On the
+45-second Canada Pursue replay, all **1,378 / 1,378** AI control decisions
+match with zero position differences above `0.0001` (largest offset
+`7.03e-5` world units, down from `1,888.64`). Both Clang and GCC match
+129 Windows pair-contact cases (126 hits) at `0x037f` including the exact
+step-687 response values, and both split-screen two-keyboard Pursue runs
+still match all `4,208 / 4,208` and `4,143 / 4,143` indexed frames.
+[Pair-contact integrator join](../build/live-session/phase7-sustained-driving/integrator-input-join-pair-precision.json) ·
+[45-second replay after fix](../build/live-session/phase7-sustained-driving/pair-precision-45sec.json) ·
+[Clang collision replay](../build/live-session/phase7-sustained-driving/replay-collision-math-clang.log) ·
+[GCC collision replay](../build/live-session/phase7-sustained-driving/replay-collision-math-gcc.log) ·
+[Release CTest](../build/live-session/phase7-sustained-driving/pair-precision-rel-ctest.log) ·
+[ASan/UBSan CTest](../build/live-session/phase7-sustained-driving/pair-precision-san-ctest.log)
+
 ## Turbo, exhaust and burst audio
 
 The [adapter](../port/turbo.py) binds the transition parent, active trail,
