@@ -4575,3 +4575,39 @@ The replay checks that the first flag skips the movie, Down in the same
 scan moves the selection once, and Down on the next tick also works during
 the fade. The Windows callback accepts navigation at exactly 1,278 units.
 These checks leave full transition rendering during the fade unverified.
+
+## Chunk input, mesh readers and text mesh parsing
+
+The [format replay](../port/tests/replay_formats.py) differentially checks
+`ChunkStream` ([chunk_reader.cpp](../port/core/src/foundation/chunk_reader.cpp))
+and `rd::formats::text_mesh_next_line` / `parse_text_mesh`
+([menu_3d_formats.cpp](../port/core/src/formats/menu_3d_formats.cpp)) against
+`IGN_WIN.EXE`:
+
+- `ChunkInput_Enter`, `ChunkInput_Leave`, `ChunkInput_HasRemaining`,
+  `ChunkInput_ReadU16`, `ChunkInput_ReadU32` and `ChunkInput_ReadF32`
+  (`0x468b50..0x468c60`): matched all 16 nested operations including
+  empty-stack `HasRemaining`/`Leave`, unread trailing bytes skipped on `Leave`,
+  and an empty inner chunk.
+- `Gfx_MeshReadU8`, `Gfx_MeshReadU16`, `Gfx_MeshReadU32` and `Gfx_MeshReadF32`
+  (`0x463210..0x463240`): matched all 10 aligned and unaligned reads including
+  negative, zero, sign-bit and subnormal float bit patterns.
+- `Gfx_TextMeshNextLine` (`0x4620d0`): matched all 7 newline-terminated cases
+  (LF, CRLF, CR, blank lines, trailing-newline EOF, mixed runs and leading CRLF).
+  On inputs containing no `\r` or `\n`, native safely returns `npos`, whereas
+  `IGN_WIN.EXE` loops on `c != 10 && c != 13` before a dead `c == 0` check
+  ([graphics_text_mesh.c](../decomp/src/graphics_text_mesh.c)).
+- `parse_text_mesh` fixed a mismatch where face lines previously read 3 ints
+  instead of `"%d %u %u %u"` (ignoring the leading vertex count as in
+  `Gfx_TextMeshLoad`). Vertex lines now scan with `std::sscanf("%f %f %f")` to
+  preserve per-coordinate partial-line reuse before scaling by `coord_scale`.
+  `Gfx_TextMeshLoad` remains `partial` because the retail disc has no text-mesh
+  files and the kind-1 primitive `count12 = face + 1` publication path is not
+  wired. `Gfx_MeshRead3ds`, `Gfx_MeshReadChunk` and `Screenshot_SaveTGA` remain
+  `partial` (the screenshot replay preserves existing `IGN%d.TGA` files across
+  sessions).
+
+[Format replay log](../build/live-session/format-readers/replay-formats.log) ·
+[Screenshot replay log](../build/live-session/format-readers/replay-screenshot.log) ·
+[Release CTest](../build/live-session/format-readers/rel-ctest.log) ·
+[ASan/UBSan CTest](../build/live-session/format-readers/san-ctest.log)

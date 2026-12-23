@@ -53,6 +53,7 @@ struct ImportedMesh {
     i32 primitive_id = 0, instance_id = 0;
 };
 
+std::size_t text_mesh_next_line(std::string_view text, std::size_t pos) noexcept;
 bool parse_text_mesh(std::string_view text, f32 coord_scale, ImportedMesh& out);
 struct MeshPlacement {
     std::array<double, 3> position{};

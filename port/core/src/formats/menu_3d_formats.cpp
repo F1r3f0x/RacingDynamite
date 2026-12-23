@@ -1,5 +1,6 @@
 #include <rd/core/formats/menu_3d_formats.hpp>
 
+#include <cstdio>
 #include <cstring>
 #include <memory>
 #include <rd/core/gfx/image_resources.hpp>
@@ -50,28 +51,48 @@ bool scan_pfm_file(std::span<const u8> data, PfmChunkSummary& out) {
     return out.lixx_count > 0;
 }
 
+std::size_t text_mesh_next_line(std::string_view text, std::size_t pos) noexcept {
+    const std::size_t nl = text.find_first_of("\r\n", pos);
+    if (nl == std::string_view::npos) return std::string_view::npos;
+    std::size_t cur = nl;
+    while (cur < text.size() && (text[cur] == '\r' || text[cur] == '\n')) ++cur;
+    return cur < text.size() ? cur : std::string_view::npos;
+}
+
 bool parse_text_mesh(std::string_view text, f32 coord_scale, ImportedMesh& out) {
     out = ImportedMesh{};
-    const std::size_t nl = text.find_first_of("\r\n");
-    if (nl == std::string_view::npos) return false;
-    std::size_t start = nl;
-    while (start < text.size() && (text[start] == '\r' || text[start] == '\n')) ++start;
+    std::size_t pos = text_mesh_next_line(text, 0);
+    if (pos == std::string_view::npos) return false;
 
-    std::istringstream iss(std::string(text.substr(start)));
     i32 vcount = 0;
-    if (!(iss >> vcount) || vcount < 0 || vcount >= 100000) {
-        return false;
+    {
+        std::istringstream hdr(std::string(text.substr(pos)));
+        if (!(hdr >> vcount) || vcount < 0 || vcount >= 100000) return false;
     }
+    pos = text_mesh_next_line(text, pos);
     out.vertices.resize(static_cast<std::size_t>(vcount));
-    for (auto& v : out.vertices) {
-        if (!(iss >> v.x >> v.y >> v.z)) break;
-        v.x *= coord_scale;
-        v.y *= coord_scale;
-        v.z *= coord_scale;
+    float coords[3] = {0.0f, 0.0f, 0.0f};
+    for (i32 i = 0; i < vcount; ++i) {
+        if (pos == std::string_view::npos) return false;
+        const std::size_t nl = text.find_first_of("\r\n", pos);
+        const std::string line_str(text.substr(pos, nl == std::string_view::npos ? std::string_view::npos : nl - pos));
+        // Preserve partial-line coordinate reuse from Gfx_TextMeshLoad.
+        std::sscanf(line_str.c_str(), "%f %f %f", &coords[0], &coords[1], &coords[2]);
+        auto& v = out.vertices[static_cast<std::size_t>(i)];
+        v.x = coords[0] * coord_scale;
+        v.y = coords[1] * coord_scale;
+        v.z = coords[2] * coord_scale;
+        pos = text_mesh_next_line(text, pos);
     }
-    u32 i0 = 0, i1 = 0, i2 = 0;
-    while (iss >> i0 >> i1 >> i2) {
-        out.faces.push_back(ImportedFace{i0, i1, i2, 0, 0, 0, 0, 0, 0, {}});
+    while (pos != std::string_view::npos) {
+        const std::size_t nl = text.find_first_of("\r\n", pos);
+        const std::string line_str(text.substr(pos, nl == std::string_view::npos ? std::string_view::npos : nl - pos));
+        i32 ignored = 0;
+        u32 i0 = 0, i1 = 0, i2 = 0;
+        if (std::sscanf(line_str.c_str(), "%d %u %u %u", &ignored, &i0, &i1, &i2) == 4) {
+            out.faces.push_back(ImportedFace{i0, i1, i2, 0, 0, 0, 0, 0, 0, {}});
+        }
+        pos = text_mesh_next_line(text, pos);
     }
     return true;
 }

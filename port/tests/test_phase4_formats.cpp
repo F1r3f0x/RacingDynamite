@@ -217,10 +217,12 @@ void test_synthetic_formats() {
     assert(rd::formats::load_gst_ghost(gst_raw, gst2));
     assert(gst2.car == 3 && gst2.centiseconds == 15898 && gst2.records[123].progress == 55);
 
-    // Text mesh & 3DS container parsing.
+    // Text mesh & 3DS container parsing (including partial vertex line reusing previous z).
     rd::formats::ImportedMesh tm{};
-    assert(rd::formats::parse_text_mesh("header\n3\n0 0 0\n1 0 0\n0 1 0\n0 1 2\n", 2.0f, tm));
+    assert(rd::formats::parse_text_mesh("header\n3\n0 0 0.5\n1 0 0.25\n1.5 2.0\n3 0 1 2\n", 2.0f, tm));
     assert(tm.vertices.size() == 3 && tm.vertices[1].x == 2.0f && tm.faces.size() == 1);
+    assert(tm.vertices[2].x == 3.0f && tm.vertices[2].y == 4.0f && tm.vertices[2].z == 0.5f);
+    assert(tm.faces[0].i0 == 0 && tm.faces[0].i1 == 1 && tm.faces[0].i2 == 2);
 
     // Format 3 legacy binary mesh (1 vertex, 0 faces).
     std::vector<rd::u8> f3(32, 0);
@@ -1065,6 +1067,87 @@ int main(int argc, char** argv) {
             const auto unit = rd::random_unit_float(seed, &warned);
             if (warned || crt_seed != seed || world.random_unit() != unit || world.ai_random != seed) return 1;
             std::cout << value << ' ' << seed << ' ' << std::bit_cast<rd::u32>(unit) << '\n';
+        }
+        return std::cin.eof() ? 0 : 1;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--chunk-readers") {
+        rd::u32 size = 0;
+        while (std::cin.read(reinterpret_cast<char*>(&size), sizeof(size))) {
+            std::vector<rd::u8> data(size);
+            if (size && !std::cin.read(reinterpret_cast<char*>(data.data()), size)) return 1;
+            rd::ChunkStream cs(data);
+            rd::u32 ops = 0;
+            if (!std::cin.read(reinterpret_cast<char*>(&ops), sizeof(ops))) return 1;
+            for (rd::u32 i = 0; i < ops; ++i) {
+                char op = 0;
+                if (!std::cin.get(op)) return 1;
+                rd::u32 val = 0;
+                rd::u8 ok = 0;
+                if (op == 'E') {
+                    rd::u16 id = 0;
+                    ok = cs.enter(id);
+                    val = id;
+                } else if (op == 'L') {
+                    ok = cs.leave();
+                } else if (op == 'R') {
+                    ok = cs.has_remaining();
+                    val = ok;
+                } else if (op == 'B') {
+                    rd::u8 b = 0;
+                    ok = cs.read_u8(b);
+                    val = b;
+                } else if (op == 'W') {
+                    rd::u16 w = 0;
+                    ok = cs.read_u16(w);
+                    val = w;
+                } else if (op == 'D') {
+                    ok = cs.read_u32(val);
+                } else if (op == 'F') {
+                    float f = 0;
+                    ok = cs.read_f32(f);
+                    std::memcpy(&val, &f, 4);
+                } else return 1;
+                const rd::u32 cur = cs.cursor();
+                std::cout.put(char(ok));
+                std::cout.write(reinterpret_cast<const char*>(&val), 4);
+                std::cout.write(reinterpret_cast<const char*>(&cur), 4);
+            }
+        }
+        return std::cin.eof() ? 0 : 1;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--text-next-line") {
+        rd::u32 size = 0;
+        while (std::cin.read(reinterpret_cast<char*>(&size), sizeof(size))) {
+            std::string text(size, '\0');
+            if (size && !std::cin.read(text.data(), size)) return 1;
+            const std::size_t off = rd::formats::text_mesh_next_line(text, 0);
+            const rd::u32 out_off = (off == std::string_view::npos) ? 0xffffffffu : rd::u32(off);
+            std::cout.write(reinterpret_cast<const char*>(&out_off), 4);
+        }
+        return std::cin.eof() ? 0 : 1;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--text-mesh") {
+        rd::u32 size = 0;
+        while (std::cin.read(reinterpret_cast<char*>(&size), sizeof(size))) {
+            std::string text(size, '\0');
+            if (size && !std::cin.read(text.data(), size)) return 1;
+            rd::formats::ImportedMesh mesh{};
+            const rd::u8 ok = rd::formats::parse_text_mesh(text, 1000.0f, mesh);
+            const rd::u32 vc = ok ? rd::u32(mesh.vertices.size()) : 0;
+            const rd::u32 fc = ok ? rd::u32(mesh.faces.size()) : 0;
+            std::cout.put(char(ok));
+            std::cout.write(reinterpret_cast<const char*>(&vc), 4);
+            std::cout.write(reinterpret_cast<const char*>(&fc), 4);
+            for (const auto& v : mesh.vertices) {
+                std::cout.write(reinterpret_cast<const char*>(&v.x), 4);
+                std::cout.write(reinterpret_cast<const char*>(&v.y), 4);
+                std::cout.write(reinterpret_cast<const char*>(&v.z), 4);
+            }
+            for (const auto& f : mesh.faces) {
+                std::cout.write(reinterpret_cast<const char*>(&f.i0), 4);
+                std::cout.write(reinterpret_cast<const char*>(&f.i1), 4);
+                std::cout.write(reinterpret_cast<const char*>(&f.i2), 4);
+            }
         }
         return std::cin.eof() ? 0 : 1;
     }
