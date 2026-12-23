@@ -563,7 +563,7 @@ REVIEWS = {
     'File_ReadAt': ('partial', 'foundation/vfs_file.cpp', 'test_phase4_formats.cpp'),
     'File_Write': ('partial', 'foundation/vfs_file.cpp', 'test_phase4_formats.cpp'),
     'File_OpenInSearchPaths': ('partial', 'foundation/vfs_file.cpp', 'test_phase4_formats.cpp'),
-    'File_Delete': ('missing', 'foundation/vfs_file.cpp', ''),
+    'File_Delete': ('partial', 'port/apps/racing_dynamite/profile.hpp', 'reset profile_reset'),
     'File_Rename': ('missing', 'foundation/vfs_file.cpp', ''),
     'Mem_CreatePool': ('partial', 'foundation/memory_pool.cpp', 'test_phase4_formats.cpp'),
     'Mem_Alloc': ('partial', 'foundation/memory_pool.cpp', 'test_phase4_formats.cpp'),

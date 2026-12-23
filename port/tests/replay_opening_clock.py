@@ -473,9 +473,7 @@ def compare(frames, native, split=False):
     camera_count = 0
     first_camera = None
     worst_camera_pos, worst_camera_angle = 0., 0.
-    needle_count = 0
-    first_needle = None
-    worst_needle_angle = 0.
+    needles = [dict(frames=0, first_difference=None, largest_angle_offset=0.) for _ in range(1 + split)]
     worst = 0.
     pursuit_changes = []
     native_pursuit_changes = []
@@ -549,16 +547,21 @@ def compare(frames, native, split=False):
                     first_camera = dict(frame=i, time=clock['seconds'], countdown=clock['countdown'],
                                         windows_position=position, windows_angles=angles,
                                         native_position=camera['pos'], native_angles=camera['angles'])
-            # The Windows tracer's legacy rpm field reads the smoothed
-            # instrument angle. Only the viewport return includes this draw.
-            win_angle = original['racers'][0].get('rpm')
-            linux_angle = port['racers'][0].get('needle_angle')
-            if original['site'] == FRAME_RETURN_SITE and win_angle is not None and linux_angle is not None:
-                needle_count += 1
-                error = abs(win_angle - linux_angle)
-                worst_needle_angle = max(worst_needle_angle, error)
-                if first_needle is None and error > 1e-10:
-                    first_needle = dict(frame=i, countdown=clock['countdown'], windows=win_angle, native=linux_angle)
+            if original['site'] == FRAME_RETURN_SITE:
+                for player, needle in enumerate(needles):
+                    # The Windows tracer's legacy rpm field contains the drawn
+                    # needle angle, which is distinct from powertrain RPM.
+                    win_angle = original['racers'][player].get('rpm')
+                    linux_angle = port['racers'][player].get('needle_angle')
+                    if win_angle is None or linux_angle is None:
+                        continue
+                    needle['frames'] += 1
+                    error = abs(win_angle - linux_angle)
+                    needle['largest_angle_offset'] = max(needle['largest_angle_offset'], error)
+                    if needle['first_difference'] is None and error > 1e-10:
+                        needle['first_difference'] = dict(frame=i, time=clock['seconds'],
+                                                          countdown=clock['countdown'],
+                                                          windows=win_angle, native=linux_angle)
             for win, linux in zip(original['racers'], port['racers'], strict=True):
                 distance = math.dist(win['pos'], linux['pos'])
                 worst = max(worst, distance)
@@ -570,9 +573,10 @@ def compare(frames, native, split=False):
     if camera_count:
         report['camera'] = dict(frames=camera_count, first_difference=first_camera,
                                 largest_position_offset=worst_camera_pos, largest_angle_offset=worst_camera_angle)
-    if needle_count:
-        report['speedometer'] = dict(frames=needle_count, first_difference=first_needle,
-                                     largest_angle_offset=worst_needle_angle)
+    if any(needle['frames'] for needle in needles):
+        report['speedometer'] = needles[0]
+        if split:
+            report['speedometer']['secondary'] = needles[1]
     if pursuit_changes:
         report['pursuit'] = dict(changes=pursuit_changes, native_changes=native_pursuit_changes,
                                  first_difference=first_pursuit, first_lap_difference=first_pursuit_lap)
@@ -602,6 +606,8 @@ if __name__ == '__main__':
     parser.add_argument('--require-match', action='store_true', help='Fail if recorded step counts, positions or camera pose differ')
     parser.add_argument('--require-pixels', action='store_true', help='Fail if any indexed framebuffer bytes differ')
     parser.add_argument('--require-vertices', action='store_true', help='Fail if any projected vertices differ')
+    parser.add_argument('--require-speedometer', action='store_true',
+                        help='Require the needle angle in every frame for each local player')
     parser.add_argument('--require-ai-controls', action='store_true', help='Require matching AI steps, controls and recovery counters')
     parser.add_argument('--binary', type=Path, default=ROOT / 'port/build-san/rd_camera_tests')
     args = parser.parse_args()
@@ -648,5 +654,10 @@ if __name__ == '__main__':
         sys.exit(1)
     if args.require_vertices and report['vertices']['differences']:
         sys.exit(1)
+    if args.require_speedometer:
+        primary = report.get('speedometer', {})
+        needles = [primary, primary.get('secondary', {})] if report['split'] else [primary]
+        if any(needle.get('frames') != report['frames'] or needle['first_difference'] for needle in needles):
+            sys.exit(1)
     if args.require_ai_controls and (not report.get('ai_controls') or report['ai_controls']['first_difference']):
         sys.exit(1)

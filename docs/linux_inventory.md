@@ -1405,6 +1405,14 @@ palette and every saved settings byte at race entry. The live Championship
 progression cases below separately cover unlocks earned by completing cups.
 [Course selection replay](../build/live-session/phase8-fresh-profile/sdl_courses.log)
 
+The [SDL profile](../port/apps/racing_dynamite/profile.hpp) implements
+the live ghost deletion used by the original [File_Delete](../decomp/src/file.c).
+The two reset replays cover confirmation order, all seven saved ghosts,
+unrelated files, a repeated reset with the files absent, and restart.
+Windows returns a CRT error code and the menu discards it. SDL reports
+filesystem failures other than an absent file through the profile error path.
+[Ghost reset replays](../build/live-session/pursue-split-reset/profile-reset.log)
+
 The Spanish pause replay checks six window sizes at each game resolution
 and checks the pause and confirmation overlays on a fixed race scene.
 The headless video replay reloads the four combinations of mipmapping and
@@ -2641,17 +2649,27 @@ The split-screen opening matches all 260 indexed frames and both
 projected viewports, plus 63 sampled AI decisions.
 
 A fresh 90-second Windows split-screen drive holds accelerate for both
-local players. Its native replay matches the half-step schedule and
-keeps racer and camera positions within 0.0001 world units through all
-3,413 frames. Both runs keep six racers active throughout. Of the 3,413
-indexed frames, 3,385 match. The first difference is 25 pixels in the
-lower viewport at 83.765 seconds. A split-screen results run, active
-palette samples, final display output and mixed audio remain open.
+local players. Its native replay matches all 3,413 indexed frames, all
+physics half-step counts and both tachometer angles in every frame.
+Racer and camera positions agree within 0.0001 world units. Both runs
+keep six racers active throughout.
+
+The previous Linux replay differed by 666 pixels across 28 frames.
+The first difference was in player two's left viewport at 83.765 seconds.
+All 52 pairs of projected vertex lists and the scenes before player two's
+HUD agreed. Windows cleared powertrain RPM on road reset, and the retained
+needle angle moved from about 270 to 202.5 degrees on the next HUD draw.
+The native reset now clears RPM as well. The replay compares the two
+local tachometers independently. A split-screen results run, active palette
+samples, final display output and mixed audio remain open.
 [Y retry](../build/live-session/pursue-render-divergence/retry/comparison.json) ·
 [N quit](../build/live-session/pursue-render-divergence/quit/comparison.json) ·
 [Split-screen opening](../build/live-session/pursue-render-divergence/split-opening/comparison.json) ·
-[Split-screen drive](../build/live-session/pursue-render-divergence/native-split-full/comparison.json) ·
-[Native CTest](../build/live-session/pursue-render-divergence/final-ctest.log)
+[Split-screen drive](../build/live-session/pursue-split-reset/replay-split-verified/comparison.json) ·
+[Solo regression](../build/live-session/pursue-split-reset/replay-solo-verified/comparison.json) ·
+[Previous needle comparison](../build/live-session/pursue-split-reset/baseline-needles.json) ·
+[Before and after HUD snapshots](../build/live-session/pursue-split-reset/hud-boundary.json) ·
+[Native CTest](../build/live-session/pursue-split-reset/ctest.log)
 
 ## Surface, sprite and resource paths
 
