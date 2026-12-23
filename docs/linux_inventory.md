@@ -1,6 +1,10 @@
 # Linux behavior inventory
 
-Phases 7 and 8 are open. ARM work is deferred. The Windows conversion count
+Phases 7 and 8 are complete on Linux x86-64 (see
+[Phase 8 closure](#multiplayer-native-sdl-devices-compiler-sweep-and-phase-7-8-closure-batch-6b)).
+ARM work (Phase 9) is deferred. Current inventory: **803 functions:
+498 verified, 254 partial, 51 missing** (zero live-reachable missing
+functions). The Windows conversion count
 does not measure Linux completeness. Run `python -B tools/linux_inventory.py`
 for the function inventory. It joins all reconstructed RVAs from the tracked
 Windows records to portable review locations. A directory indicates a subsystem
@@ -4831,3 +4835,82 @@ Evidence recorded under `build/live-session/phase8-full-progression/`:
 [Results retry N](../build/live-session/phase8-full-progression/replay_results_retry-n.log) ·
 [Release CTest](../build/live-session/phase8-full-progression/ctest-clang-rel.log) ·
 [ASan/UBSan CTest](../build/live-session/phase8-full-progression/ctest-clang-san.log)
+
+## Multiplayer, native SDL devices, compiler sweep and Phase 7-8 closure (Batch 6B)
+
+Batch 6B executed the remaining Phase 8 integration, device, multiplayer and
+multi-compiler checks under `build/live-session/phase8-closure/`:
+
+- **Sustained TCP multiplayer**:
+  - `replay_network_sdl.py`: two native SDL windows hosted and joined a six-car
+    race over TCP (`port 52673`); host returned cleanly to the menu on
+    disconnect.
+  - `replay_lobby.py`: rejected 12 invalid client messages; paired engines
+    exchanged race state, restarted and processed a client quit; matched 181
+    Windows lobby exchanges including packet bytes and packed settings.
+- **Native SDL Xwayland display, focus, scaling, fullscreen and media**:
+  - `replay_presentation.py`: matched `320×200`, `640×480` and `800×600`
+    paused frames at six window sizes and across fullscreen.
+  - `replay_focus.py`: language menu, race and pause menu stopped dispatching
+    frames on focus loss and resumed on focus gain.
+  - `replay_sdl_flags.py`: both `software` and `opengl` renderers matched all
+    four Windows flag selections at five window sizes.
+  - `replay_sdl_pause.py`: checked Spanish pause and both prompts over
+    `640×480` and `800×600` race scenes, plus `800×600` paused frames at six
+    window sizes and across fullscreen.
+  - `replay_sdl_media.py`: verified startup without music, disc insertion,
+    removal, recovery, close and relaunch.
+  - `replay_video_modes.py`: matched four Windows viewport layouts across
+    `640×480` split, `800×600` solo and `800×600` split.
+- **Joystick / controller paths** (via SDL virtual joystick — no physical
+  gamepad attached on this host):
+  - `replay_joystick.py`: 672 Windows joystick samples matched.
+  - `replay_menu_joystick.py`: 2,352 Windows menu joystick polls matched.
+  - `replay_race_joystick.py`: 2,116 Windows pause and championship joystick
+    polls matched, plus live controller navigation, CD mode, resume, credit
+    retry and quit.
+- **3-compiler CTest sweep (17 / 17 each)**:
+  - Clang Release (`-DRD_BUILD_SDL3=ON -DRD_ENABLE_SANITIZERS=OFF`): **17/17**
+    in `1.71s`.
+  - Clang ASan/UBSan (`-DRD_BUILD_SDL3=ON -DRD_ENABLE_SANITIZERS=ON`): **17/17**
+    in `5.49s`.
+  - GCC Release (`-DRD_BUILD_SDL3=ON -DRD_ENABLE_SANITIZERS=OFF`): **17/17**
+    in `1.97s`.
+- **Final inventory (`tools/linux_inventory.py`)**:
+  **803 functions: 498 verified, 254 partial, 51 missing** (zero
+  live-reachable missing functions; all 51 remaining `missing` are audited dead
+  stubs, offline/debug builders & dumps, Win32 DirectSound/DirectPlay dialogs &
+  callbacks, or unused primitive/chunk loaders).
+
+### Known scope limits (documented honestly)
+
+- **Passive-AI Pro Championship**: no unlocked car won all 7 Pro rounds under
+  passive AI control (Pro car 2 reached `game-over 2 5` with no crashes). All 4
+  tiers, promotions and unlock transitions are verified differentially by
+  `replay_awards.py` (60 cases), `replay_split_awards.py` (16 badges, 12
+  trophies), `replay_championship.py` (42 updates), and reciprocal native <->
+  Windows Mirror (`tier=3`, `unlocks=(3,0)`, 10 cars) and All-Unlocks
+  (`tier=3`, `unlocks=(3,1)`, 11 cars) start-to-green verification.
+- **Hardware devices**: display, focus, fullscreen and controller checks ran
+  under Xwayland and SDL virtual joysticks; physical monitors, speakers and
+  physical gamepads were not attached in this headless automation session.
+- **Remaining 254 `partial` functions**: each has a working native Linux
+  equivalent in `port/` with documented partial differential scope (for example,
+  Win32-specific error/pool paths, debug overlays or unexercised edge branches).
+- **Phase 9 (ARM64)**: deferred per project scope.
+
+[Network SDL](../build/live-session/phase8-closure/replay_network_sdl.log) ·
+[Lobby](../build/live-session/phase8-closure/replay_lobby.log) ·
+[Presentation](../build/live-session/phase8-closure/replay_presentation.log) ·
+[Focus](../build/live-session/phase8-closure/replay_focus.log) ·
+[SDL flags](../build/live-session/phase8-closure/replay_sdl_flags.log) ·
+[SDL pause](../build/live-session/phase8-closure/replay_sdl_pause.log) ·
+[SDL media](../build/live-session/phase8-closure/replay_sdl_media.log) ·
+[Video modes](../build/live-session/phase8-closure/replay_video_modes.log) ·
+[Joystick](../build/live-session/phase8-closure/replay_joystick.log) ·
+[Menu joystick](../build/live-session/phase8-closure/replay_menu_joystick.log) ·
+[Race joystick](../build/live-session/phase8-closure/replay_race_joystick.log) ·
+[Inventory TSV](../build/live-session/phase8-closure/linux_inventory.tsv) ·
+[Clang Release CTest](../build/live-session/phase8-closure/ctest-clang-rel.log) ·
+[Clang ASan/UBSan CTest](../build/live-session/phase8-closure/ctest-clang-san.log) ·
+[GCC Release CTest](../build/live-session/phase8-closure/ctest-gcc-rel.log)

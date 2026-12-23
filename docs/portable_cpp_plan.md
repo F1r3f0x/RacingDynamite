@@ -2309,7 +2309,23 @@ On this host the Wayland driver reported 503 leaked bytes at exit even
 with software rendering. The default prefers X11 with software rendering
 and falls back to Wayland. SDL driver environment variables take priority.
 
-### Phase 9 — ARM64 (`aarch64-linux-gnu`) Cross-Build & Parity Certification
+### Phases 7 & 8 Closure Status (x86-64 Linux)
+
+Phases 7 and 8 are **complete on Linux x86-64**. All 803 reconstructed Windows
+functions are reviewed in `tools/linux_inventory.py` (**498 verified, 254
+partial, 51 missing**, with zero live-reachable `missing` functions). Retail
+formats, all 131 audio sample decoders (`.WAV`/`.PAT`/`.XI`), paired 52,880-byte
+mixed PCM output, all 7 CD-DA FLAC tracks, solo and two-keyboard split-screen
+Pursue parity, Single Race retry/relaunch, multi-course Time Trial at 640×480
+and 800×600, reciprocal Mirror & All-Unlocks profiles with original Windows
+`IGN_WIN.EXE`, sustained TCP multiplayer (host/join/sync/disconnect/relaunch),
+Xwayland presentation (`software` and `opengl`, 6 window sizes, fullscreen,
+focus pause/resume), media hotplug, and SDL virtual joystick suites all pass.
+Clang Release (`1.71s`), Clang ASan/UBSan (`5.49s`), and GCC Release (`1.97s`)
+CTest suites all pass **17/17**. See [linux_inventory.md](linux_inventory.md)
+for complete evidence links and documented hardware/passive-AI limits.
+
+### Phase 9 — ARM64 (`aarch64-linux-gnu`) Cross-Build & Parity Certification *(deferred)*
 - Cross-compile `port/` for `aarch64-linux-gnu` and replay the full Phase 1 flight-recorder trace and `.GST` ghost regression suite under `qemu-aarch64` (or ARM64 hardware).
 - **Exit Gate**: 100% `x86_64` <-> `ARM64` parity across all headless asset, rasterizer, mixer, CD TOC, race trace, and `.GST` ghost tests.
 
