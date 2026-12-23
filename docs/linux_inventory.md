@@ -2699,8 +2699,9 @@ projected viewports for Canada at 640×480 (261 frames) and Snake Island at
 800×600 (258 frames).
 
 This comparison covers the computed results and the split-to-merged viewport
-transition with computer controllers. Human-controlled split-screen results,
-active palette samples, final presentation and mixed audio remain open.
+transition with computer controllers. The later presentation replays cover
+active palettes and frames passed to SDL. Human-controlled split-screen
+results, physical output timing and mixed audio remain open.
 [Controlled Windows run](../build/live-session/pursue-split-results/windows-layout/drive.json) ·
 [Native comparison](../build/live-session/pursue-split-results/native-verified/comparison.json) ·
 [Windows viewport change](../build/live-session/pursue-split-results/windows-viewport-transitions.json) ·
@@ -2778,8 +2779,9 @@ the black merge frame, the last visible fade frame and both teardown clears.
 All 88 composed frames and both saved profiles also match in each run. The
 seeded resize replay covers solo and split results at all three resolutions.
 Independent Xwayland tests verify the paused window and Spanish overlays.
-The direct comparison ends at teardown. Restart loading and physical output
-timing still need paired captures, and mixed audio remains open.
+The clock-aligned comparison ends at teardown. The retry loading comparison
+below follows the next race by stage. Physical output timing and mixed audio
+remain open.
 [Retry presents](../build/live-session/pursue-present-order/retry.json) ·
 [Quit presents](../build/live-session/pursue-present-order/quit.json) ·
 [Clock-aligned comparison driver](../build/live-session/pursue-present-order/compare.py) ·
@@ -2788,6 +2790,43 @@ timing still need paired captures, and mixed audio remains open.
 [Spanish SDL pause](../build/live-session/pursue-present-order/sdl-pause.log) ·
 [Display keys](../build/live-session/pursue-present-order/display-keys.log) ·
 [Native CTest](../build/live-session/pursue-present-order/ctest.log)
+
+### Split-screen Pursue retry loading and grid
+
+Windows leaves stage one pending when the results fade ends and runs the
+loader on the next dispatcher update. Linux now leaves the same stage pending
+and starts loading on the next host tick. The original probe advances the
+dispatcher by 32 ms per update and Linux advances the host clock by 16 ms.
+Both publish the same 7, 6 and 7 loading presentations across stages one,
+two and three. The before-change capture put the first seven on the same
+tick as the two teardown clears.
+
+The 320×200, 640×480 and 800×600 Canada fixtures match all 20 loading
+presentations and 174 grid presentations through green, including the index
+buffers and palettes. The six positions, ranks and lap counts also agree
+for all 174 restarted updates at native trace precision. All three profiles
+match byte for byte. The board, fade and teardown match all 100, 99 and 102
+presentations respectively. The independent Canada Time Trial replay carries
+the previous opponent through the same stage sequence and matches 263
+restarted updates, the BTZ profile and the GST ghost.
+[320×200 before](../build/live-session/pursue-retry-loading/320-before.json) ·
+[320×200 retry](../build/live-session/pursue-retry-loading/320-after.json) ·
+[640×480 retry](../build/live-session/pursue-retry-loading/640-after.json) ·
+[640×480 results](../build/live-session/pursue-retry-loading/640-results.json) ·
+[800×600 retry](../build/live-session/pursue-retry-loading/800-after.json) ·
+[800×600 results](../build/live-session/pursue-retry-loading/800-results.json) ·
+[Time Trial restart](../build/live-session/pursue-retry-loading/time-trial-verify/comparison.json) ·
+[Loading and teardown regressions](../build/live-session/pursue-retry-loading/loading-and-teardown.log) ·
+[Native CTest](../build/live-session/pursue-retry-loading/ctest.log) ·
+[Comparison driver](../build/live-session/pursue-retry-loading/compare.py)
+
+`Race_PresentScreenThunk` is verified for its single forwarding call on a
+configured video surface. Windows tail-jumps to the race presenter. The
+native `present_primary_surface` forwards the surface and palette to the
+configured output once. The teardown replay checks both forwarding calls
+in the full call sequence. The race and pause replays check the dispatched
+frames in the corresponding callers. `Race_PresentScreen` remains partial
+for the remaining modes, native surface paths and device output.
 
 ## Surface, sprite and resource paths
 
