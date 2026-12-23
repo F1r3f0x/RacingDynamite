@@ -16,11 +16,48 @@ from race_dynamics_clearance.run import CASES, ClearanceOracle
 BIN = ROOT / 'port/build-san'
 
 
+def extra_edge_cases():
+    tri = [(0, 0, 0), (100, 0, 0), (0, 0, 100)]
+    extra = []
+    # Exact mode=0 vertical limits for all 7 tracks (0..6): 350, 350, 200, 450, 350, 350, 125.
+    limits = (350, 350, 200, 450, 350, 350, 125)
+    for track, lim in enumerate(limits):
+        for dy in (lim - 1, lim):
+            extra.append((f'track-{track}-dy-{dy}', dict(
+                x=0, y=0, z=0, track=track, mode=0,
+                objs=[dict(px=0, py=dy, pz=0, opt_a=0, mat=0, verts=tri, tris=[(0, 0, 1, 2)])])))
+    # mode=1 vertical limit (2500) and horizontal limit (700).
+    for dy, px in ((2499, 699), (2500, 699), (0, 700)):
+        extra.append((f'mode1-dy-{dy}-px-{px}', dict(
+            x=0, y=0, z=0, track=6, mode=1,
+            objs=[dict(px=px, py=dy, pz=0, opt_a=0, mat=0, verts=tri, tris=[(0, 0, 1, 2)])])))
+    # Material filter boundaries in both mode=0 and mode=1.
+    for mode in (0, 1):
+        for mat in (0, 39, 40, 99, 100, 101, 109, 110, 131, 132):
+            extra.append((f'mode-{mode}-mat-{mat}', dict(
+                x=0, y=0, z=0, track=0, mode=mode,
+                objs=[dict(px=0, py=0, pz=0, opt_a=0, mat=mat, verts=tri, tris=[(mat, 0, 1, 2)])])))
+    # option_a boundary: 99 included vs 100 skipped.
+    for opt in (99, 100):
+        extra.append((f'opt-{opt}', dict(
+            x=0, y=0, z=0, track=0, mode=0,
+            objs=[dict(px=0, py=0, pz=0, opt_a=opt, mat=0, verts=tri, tris=[(0, 0, 1, 2)])])))
+    # Reversed shared edge cancellation (< 16 tolerance cancelled vs >= 16 kept).
+    for shift in (15, 16):
+        extra.append((f'cancel-shift-{shift}', dict(
+            x=0, y=0, z=0, track=0, mode=0,
+            objs=[dict(px=0, py=0, pz=0, opt_a=0, mat=0,
+                       verts=[(0, 0, 0), (100, 0, 0), (0, 0, 100), (100 + shift, 0, 100)],
+                       tris=[(0, 0, 1, 2), (0, 2, 1, 3)])])))
+    return extra
+
+
 def edges():
+    all_cases = list(CASES) + extra_edge_cases()
     win = ClearanceOracle()
     vm = win.engine(None)
     rows, refs = [], []
-    for name, case in CASES:
+    for name, case in all_cases:
         out = win.observe(vm, True, **case)['final']
         refs.append([out['ret'], *out['out']])
         row = [case[k] for k in ('x', 'y', 'z', 'track', 'mode')]
@@ -37,7 +74,7 @@ def edges():
         rows.append(' '.join(map(str, row)))
     lines = subprocess.check_output([BIN/'rd_ground_tests', '--edges'],
                                     input='\n'.join(rows), text=True).splitlines()
-    for (name, _), ref, line in zip(CASES, refs, lines, strict=True):
+    for (name, _), ref, line in zip(all_cases, refs, lines, strict=True):
         assert ref == list(map(float, line.split())), (name, ref, line)
     print(f'Matched {len(lines)} Windows clearance edge lists')
 

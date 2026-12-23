@@ -55,6 +55,24 @@ int main(void) {
             fwrite(&rc, sizeof(rc), 1, stdout);
             fwrite(&a, 0x1d0, 1, stdout);
             fwrite(&b, 0x1d0, 1, stdout);
+        } else if (op == 'd') {
+            int32_t args[2];
+            if (fread(args, sizeof(args[0]), 2, stdin) != 2) return 1;
+            int32_t rc = Menu_Div16(args[0], args[1]);
+            fwrite(&rc, sizeof(rc), 1, stdout);
+        } else if (op == 't') {
+            double pts[8];
+            RaceLineAccumulator acc;
+            if (fread(pts, sizeof(pts[0]), 8, stdin) != 8 ||
+                !fread(&acc, sizeof(acc), 1, stdin)) return 1;
+            Race_TestSegmentIntersection(pts[0], pts[1], pts[2], pts[3],
+                                         pts[4], pts[5], pts[6], pts[7], &acc);
+            fwrite(&acc, sizeof(acc), 1, stdout);
+        } else if (op == 'h') {
+            double args[2];
+            if (fread(args, sizeof(args[0]), 2, stdin) != 2) return 1;
+            double rc = Race_ComputeHeadingAngle(args[0], args[1]);
+            fwrite(&rc, sizeof(rc), 1, stdout);
         } else return 1;
     }
     return ferror(stdin) || ferror(stdout);

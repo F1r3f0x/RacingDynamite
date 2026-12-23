@@ -46,10 +46,19 @@ void rd_obstacle_advance(RdObstacle *cp);
 void rd_obstacle_bounce(RdObstacle *cp, const int32_t ground[13]);
 void rd_obstacle_light(RdObstacle *cp, SceneryParticle *out);
 
+typedef struct RaceLineAccumulator {
+    int32_t count, sum_x, sum_y;
+} RaceLineAccumulator;
+
 void Race_ReflectVelocityOnNormal(RaceCollisionReflection *packet);
 int Race_FindPolygonEdgeContacts(const volatile RaceCollisionPoint *a, int countA,
                                  const volatile RaceCollisionPoint *b, int countB);
 int Race_SolveCollisionImpulse(volatile RaceCollisionImpulseBody *a, volatile RaceCollisionImpulseBody *b);
+int32_t Menu_Div16(int32_t num, int32_t denom);
+void Race_TestSegmentIntersection(double x0, double y0, double x1, double y1,
+                                  double x2, double y2, double x3, double y3,
+                                  RaceLineAccumulator *result);
+double Race_ComputeHeadingAngle(double first, double second);
 
 #ifdef __cplusplus
 }

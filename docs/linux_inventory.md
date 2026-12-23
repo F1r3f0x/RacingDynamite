@@ -4611,3 +4611,69 @@ and `rd::formats::text_mesh_next_line` / `parse_text_mesh`
 [Screenshot replay log](../build/live-session/format-readers/replay-screenshot.log) ·
 [Release CTest](../build/live-session/format-readers/rel-ctest.log) ·
 [ASan/UBSan CTest](../build/live-session/format-readers/san-ctest.log)
+
+## Solo Canada Pursue results parity and Race Batch 4A
+
+After `7ef095f9` preserved x87 extended precision in
+`Race_FindVehiclePairContacts`, re-running the full solo Canada Pursue
+elimination and results capture
+(`mode-pursue-CANADA-results-pixels`) now matches all **2,878 / 2,878**
+indexed frames (up from 2,428 / 2,878), including all **449 / 449**
+results-page frames, with `first_step: null`, `first_position: null`
+(max offset `7.04e-5`), `camera.first_difference: null` (max offset
+`6.98e-5`, max angle `5.02e-6`), `speedometer.first_difference: null`,
+`pursuit.first_difference: null`, and `finish.first_differences: {}`.
+[Results replay log](../build/live-session/phase7-sustained-driving/pair-precision-results.log) ·
+[Comparison JSON](../build/live-session/phase7-sustained-driving/pair-precision-results/comparison.json)
+
+Batch 4A directly reuses three additional C routines via
+[obstacle_math.py](../port/obstacle_math.py) (`Menu_Div16` from
+[menu.c](../decomp/src/menu.c), and `Race_TestSegmentIntersection` and
+`Race_ComputeHeadingAngle` from [race.c](../decomp/src/race.c)), expands
+[replay_walls.py](../port/tests/replay_walls.py) across all 7 tracks and
+material/edge-cancellation boundaries, and confirms 12 race functions:
+
+- `Menu_Div16` (`0x012640`): matched 284 signed 16.16 divisions on both Clang
+  and GCC inside the non-overflowing signed 16.16 range (`denom != 0`,
+  `|num/denom| < 32768`).
+- `Race_TestSegmentIntersection` (`0x0290a0`): matched 264 cases (58 interior
+  hits) including reversed endpoints, vertical/horizontal epsilon perturbation,
+  parallel/degenerate segments, and non-zero initial accumulators.
+- `Race_ComputeHeadingAngle` (`0x029280`): matched 240 binary64 outputs
+  bit-for-bit at `0x027f` across all quadrants, axes, signed zeros, and wrap
+  boundaries on both Clang and GCC.
+- `Race_CollectClearanceEdges` (`0x028b90`): matched 50 Windows edge lists
+  covering all 7 track `mode=0` vertical limits (`350, 350, 200, 450, 350,
+  350, 125`), `mode=1` vertical/horizontal limits (`2500`/`700`), material
+  boundaries (`0, 39, 40, 99, 100, 101, 109, 110, 131, 132`), `option_a`
+  (`99` vs `100`), and reversed-edge cancellation (`< 16` vs `>= 16`).
+- `Race_InitTrackSegments` (`0x01b360`) and `Race_BuildRoadSequence`
+  (`0x016250`): matched all 7 valid retail `.PLC`/`.MSH` tracks with maximum
+  angle error `0`.
+- `Race_CaptureImpactParticles` (`0x0242b0`),
+  `Race_UpdateCheckpointCollisions` (`0x029a40`),
+  `Race_UpdatePaletteParticleType6` (`0x030300`),
+  `Race_UpdateWreckParticleType7` (`0x0307b0`),
+  `Race_UpdateMovingParticleType3` (`0x02ed60`), and
+  `Race_UpdateWreckParticle` (`0x032040`): matched across their differential
+  replays at intercepted renderer/audio boundaries (378 pair contacts / 864
+  admitted fragments / 594 voice requests; 96 debris + 90 flying updates;
+  148 retail obstacles across 7 tracks and 592 hits / 740 misses / 12,994
+  ticks; 28 lightning decisions / 600 ticks; 80 water wreck updates / 372
+  splash meshes / 576 wheel spray cases; 801 easing samples, 82 wreck updates,
+  and 80 rolling wreck updates).
+
+[Collision math Clang](../build/live-session/race-batch4a/replay-collision-math-clang.log) ·
+[Collision math GCC](../build/live-session/race-batch4a/replay-collision-math-gcc.log) ·
+[Walls](../build/live-session/race-batch4a/replay-walls.log) ·
+[Road](../build/live-session/race-batch4a/replay-road.log) ·
+[Ground](../build/live-session/race-batch4a/replay-ground.log) ·
+[Pair effects](../build/live-session/race-batch4a/replay-pair-effects.log) ·
+[Fragments](../build/live-session/race-batch4a/replay-fragments.log) ·
+[Checkpoints](../build/live-session/race-batch4a/replay-checkpoints.log) ·
+[Obstacles](../build/live-session/race-batch4a/replay-obstacles.log) ·
+[Lightning](../build/live-session/race-batch4a/replay-lightning.log) ·
+[Water](../build/live-session/race-batch4a/replay-water.log) ·
+[Recovery](../build/live-session/race-batch4a/replay-recovery.log) ·
+[Release CTest](../build/live-session/race-batch4a/rel-ctest.log) ·
+[ASan/UBSan CTest](../build/live-session/race-batch4a/san-ctest.log)

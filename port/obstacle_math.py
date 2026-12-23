@@ -4,12 +4,12 @@ import re
 import sys
 from textwrap import dedent, indent
 
-FUNCTIONS = ('Menu_SignDouble', 'Race_ReflectVelocityOnNormal', 'Race_FindPolygonEdgeContacts',
+FUNCTIONS = ('Menu_SignDouble', 'Menu_Div16', 'Race_ReflectVelocityOnNormal', 'Race_FindPolygonEdgeContacts',
              'Race_CollisionFloatSignBits', 'Race_SolveCollisionImpulse',
              'Race_IntegrateVehicleDynamics', 'Race_TransformFourPoints', 'Race_ResolveVehiclePairResponse',
              'Race_FindVehiclePairContacts', 'Race_ApplySceneCollisionResponse',
              'Race_FindSegmentQuadContacts', 'Race_CaptureImpactParticles', 'Race_UpdateCheckpointCollisions',
-             'Race_SpawnScenerySourceParticles')
+             'Race_SpawnScenerySourceParticles', 'Race_TestSegmentIntersection', 'Race_ComputeHeadingAngle')
 
 PREAMBLE = """#include "obstacle_math.h"
 #include <rd/core/race/contact.h>
@@ -42,7 +42,8 @@ def generate(source):
     menu = source.with_name('menu.c').read_text().splitlines()
     yield next(s for s in menu if s.startswith('const double g_menuSignZero ='))
     for line in lines:
-        if line.startswith(('const double g_raceCollision', 'volatile int32_t g_raceCollisionPairEdges',
+        if line.startswith(('const double g_raceCollision', 'const double g_raceLine', 'const double g_raceHeading',
+                            'volatile int32_t g_raceCollisionPairEdges',
                             'volatile int32_t g_raceCollisionSceneEdges')):
             yield 'static ' + line
         if line.startswith(('extern volatile double g_raceCollisionPair', 'extern volatile double g_raceCollisionScene')):
@@ -53,8 +54,8 @@ def generate(source):
         line, = (s for s in lines if s.startswith('const volatile ') and f' {name} = ' in s)
         yield line
     for name in FUNCTIONS:
-        owner = menu if name == 'Menu_SignDouble' else lines
-        start, = (i for i, s in enumerate(owner) if s.startswith(('void ', 'int ', 'int32_t ')) and f' {name}(' in s)
+        owner = menu if name in ('Menu_SignDouble', 'Menu_Div16') else lines
+        start, = (i for i, s in enumerate(owner) if s.startswith(('void ', 'int ', 'int32_t ', 'double ')) and f' {name}(' in s)
         # Only top-level closing braces are unindented in the reviewed functions.
         stop = owner.index('}', start)
         body = '\n'.join(owner[start:stop + 1])

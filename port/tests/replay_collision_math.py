@@ -232,6 +232,92 @@ def pair_contacts(binary):
     print(f'Matched {len(cases)} Windows vehicle pair contacts ({hits} hits) at 0x037f (including step-687 exact response)')
 
 
+def div16(binary):
+    _, call = machine()
+    rng = random.Random(0x412640)
+    pairs = [
+        (0, 1), (0, -1), (1, 1), (-1, 1), (1, -1), (-1, -1),
+        (1, 2), (-1, 2), (1, -2), (-1, -2), (1, 3), (-1, 3),
+        (100, 7), (-100, 7), (100, -7), (-100, -7),
+        (32767, 1), (-32767, 1), (32767, -1), (-32768, 1),
+        (65535, 2), (-65535, 2), (1, 65536), (-1, 65536),
+        (1, 65535), (-1, 65535), (0x7fffffff, 0x10001), (-0x7fffffff, 0x10001),
+    ]
+    for _ in range(256):
+        denom = rng.choice([-1, 1]) * rng.randint(1, 0x7fff0000)
+        limit = min(0x7fffffff, abs(denom) * 32767)
+        num = rng.randint(-limit, limit)
+        pairs.append((num, denom))
+    payload = b''.join(b'd' + struct.pack('<ii', n, d) for n, d in pairs)
+    out = subprocess.check_output([binary], input=payload)
+    for (n, d), (got,) in zip(pairs, struct.iter_unpack('<i', out), strict=True):
+        want = call(0x412640, 'ii', n, d)
+        if want >= 0x80000000:
+            want -= 0x100000000
+        assert got == want, ((n, d), got, want)
+    print(f'Matched {len(pairs)} Windows Menu_Div16 signed 16.16 divisions')
+
+
+def segment_intersection(binary):
+    cpu, call = machine()
+    rng = random.Random(0x4290a0)
+    cases = [
+        # Strict interior cross
+        ((0.0, 0.0, 10.0, 10.0, 0.0, 10.0, 10.0, 0.0), (0, 0, 0)),
+        # Reversed endpoints (y1 < y0 and y3 < y2)
+        ((10.0, 10.0, 0.0, 0.0, 10.0, 0.0, 0.0, 10.0), (2, 100, -50)),
+        # Endpoint touch (miss)
+        ((0.0, 0.0, 5.0, 5.0, 5.0, 5.0, 10.0, 0.0), (1, 10, 20)),
+        # Vertical and horizontal (triggers epsilon perturbation)
+        ((5.0, 0.0, 5.0, 10.0, 0.0, 5.0, 10.0, 5.0), (0, 0, 0)),
+        ((5.0, 10.0, 5.0, 0.0, 10.0, 5.0, 0.0, 5.0), (3, -5, 7)),
+        # Parallel segments
+        ((0.0, 0.0, 10.0, 10.0, 0.0, 2.0, 10.0, 12.0), (4, 1, 2)),
+        # Degenerate zero-length segments
+        ((3.0, 3.0, 3.0, 3.0, 0.0, 6.0, 6.0, 0.0), (0, 0, 0)),
+        # Coincident vertical / horizontal
+        ((0.0, 0.0, 0.0, 10.0, 0.0, 0.0, 0.0, 10.0), (0, 0, 0)),
+    ]
+    for _ in range(256):
+        pts = tuple(rng.uniform(-500.0, 500.0) for _ in range(8))
+        acc = (rng.randint(0, 20), rng.randint(-1000, 1000), rng.randint(-1000, 1000))
+        cases.append((pts, acc))
+    payload = b''.join(b't' + struct.pack('<8d3i', *pts, *acc) for pts, acc in cases)
+    out = subprocess.check_output([binary], input=payload)
+    hits = 0
+    for (pts, acc), got in zip(cases, struct.iter_unpack('<3i', out), strict=True):
+        cpu.mem_write(A, struct.pack('<3i', *acc))
+        call(0x4290a0, '8dI', *pts, A)
+        want = struct.unpack('<3i', cpu.mem_read(A, 12))
+        assert got == want, (pts, acc, got, want)
+        hits += want[0] - acc[0]
+    assert hits > 0
+    print(f'Matched {len(cases)} Windows Race_TestSegmentIntersection cases ({hits} interior hits)')
+
+
+def heading_angle(binary):
+    _, call = machine()
+    rng = random.Random(0x429280)
+    pairs = [
+        (0.0, 1.0), (1.0, 0.0), (0.0, -1.0), (-1.0, 0.0),
+        (1.0, 1.0), (-1.0, 1.0), (-1.0, -1.0), (1.0, -1.0),
+        (0.0, 0.0), (-0.0, 1.0), (0.0, -0.0), (-0.0, -1.0),
+        (1e-12, 1.0), (-1e-12, 1.0), (1.0, 1e-12), (1.0, -1e-12),
+    ]
+    for k in range(64):
+        ang = -math.pi + k * (math.tau / 64.0)
+        pairs.append((math.sin(ang), math.cos(ang)))
+    for _ in range(160):
+        pairs.append((rng.uniform(-1000.0, 1000.0), rng.uniform(-1000.0, 1000.0)))
+    payload = b''.join(b'h' + struct.pack('<dd', a, b) for a, b in pairs)
+    out = subprocess.check_output([binary], input=payload)
+    for (a, b), (got_bits,) in zip(pairs, struct.iter_unpack('<Q', out), strict=True):
+        want_val = call(0x429280, 'dd', a, b, fp=True)
+        want_bits, = struct.unpack('<Q', struct.pack('<d', want_val))
+        assert got_bits == want_bits, ((a, b), hex(got_bits), hex(want_bits), struct.unpack('<d', struct.pack('<Q', got_bits))[0], want_val)
+    print(f'Matched {len(pairs)} Windows Race_ComputeHeadingAngle bit-exact outputs at 0x027f')
+
+
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory(dir=os.environ['RACING_BUILD_SCRATCH']) as tmp:
         binary = build(Path(tmp))
@@ -239,3 +325,6 @@ if __name__ == '__main__':
         polygons(binary)
         responses(binary)
         pair_contacts(binary)
+        div16(binary)
+        segment_intersection(binary)
+        heading_angle(binary)
