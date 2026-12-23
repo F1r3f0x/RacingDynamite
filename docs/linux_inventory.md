@@ -2750,13 +2750,14 @@ All 171 indexed surfaces and active 256-color palettes match, including all
 profiles byte for byte. The SDL capture reads the frame passed to the backend
 with dummy video and audio drivers.
 
-The Windows quit capture also records `Race_PresentScreen`. Windows normally
-presents the previous render one dispatcher update later. The viewport merge
-rebuild at clock 274144 ms clears the surface before that present. SDL
-presents the internally matching board from clock 274112 ms instead. The
-black Windows frame differs from it in 63,587 indexed pixels. The subsequent
-86 board and fade presentations match when joined by their composed frame.
-The merge presentation and physical output timing remain open.
+The Windows retry and quit captures also record `Race_PresentScreen`.
+The dispatcher normally presents the previous render before drawing the next
+viewport. The split-to-merged rebuild at clock 274144 ms clears the surface
+before the present. Previously SDL displayed the composed board at clock
+274112 ms, producing 63,587 differing indices against the black Windows
+frame. The live race tick now refreshes the display before presenting and
+submits the frame once per advancing viewport tick. The pause overlay keeps
+its own presentation path.
 
 Windows clears both the surface and the palette for the two teardown
 presents. Linux previously sent cleared indices with 254 nonblack palette
@@ -2770,6 +2771,23 @@ split-screen configurations.
 [Comparison driver](../build/live-session/pursue-split-presentation/compare.py) ·
 [Six live exits](../build/live-session/pursue-split-presentation/teardown.log) ·
 [Native CTest](../build/live-session/pursue-split-presentation/ctest.log)
+
+After the presentation-order change each route matches all 100 indexed
+presents and active palettes at identical dispatcher clocks. That includes
+the black merge frame, the last visible fade frame and both teardown clears.
+All 88 composed frames and both saved profiles also match in each run. The
+seeded resize replay covers solo and split results at all three resolutions.
+Independent Xwayland tests verify the paused window and Spanish overlays.
+The direct comparison ends at teardown. Restart loading and physical output
+timing still need paired captures, and mixed audio remains open.
+[Retry presents](../build/live-session/pursue-present-order/retry.json) ·
+[Quit presents](../build/live-session/pursue-present-order/quit.json) ·
+[Clock-aligned comparison driver](../build/live-session/pursue-present-order/compare.py) ·
+[Results resize and teardown](../build/live-session/pursue-present-order/results-and-teardown.log) ·
+[Window scaling](../build/live-session/pursue-present-order/sdl-window.log) ·
+[Spanish SDL pause](../build/live-session/pursue-present-order/sdl-pause.log) ·
+[Display keys](../build/live-session/pursue-present-order/display-keys.log) ·
+[Native CTest](../build/live-session/pursue-present-order/ctest.log)
 
 ## Surface, sprite and resource paths
 
