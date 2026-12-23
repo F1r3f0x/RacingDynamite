@@ -5,10 +5,14 @@ This guide covers the engine and asset formats of *Ignition* (1997). The port ta
 [Windows spline selection and filtered track mean](ports/menu-spline-helpers.md) documents the two helper contracts and their caller/asset limits.
 
 **Native Linux Port & Portability Docs**:
+- [Project status, roadmap & behavioral coverage](project_status.md) — pure C oracle status (`803/803`), roadmap, and per-subsystem behavioral coverage index.
+- [Native Linux port & headless runner](native_port.md) — build architecture, Python C-selector adapters, and `rd_headless` subsystem replays.
+- [Checking & maintaining a qualified checkout](qualified_checkout.md) — public checks, `behavior-v2` staged gate, retention pruning, and optional oracle tools.
 - [Linux behavior inventory & 68-module breakdown](linux_inventory.md) — **803 functions (`498` verified, `254` partial, `51` missing, zero live-reachable missing)** and Phase 7/8 closure evidence.
 - [Portable C++20 core & multi-platform plan](portable_cpp_plan.md) — `port/` architecture, LP64/ARM portability rules, and Phase 9 ARM64 roadmap.
 - [Portable software 80-bit extended precision (`SoftExt80`)](soft_ext80.md) — zero-dependency IEEE-754 binary80 math for `x86_64` and `ARM64`.
 - [Testing & verification guide](testing.md) — 18-target CTest suite, 200 differential/live replay scripts, pre-commit hook tests, and static x87 audits.
+- [Enhanced Edition architecture & implementation plan](enhanced_edition_plan.md) — integrated CD/GOG launcher, 3-option main menu, zero-core-touch OpenGL 3.3 Core renderer, arbitrary resolutions, physics-preserving frame interpolation, and unified profile extension.
 
 ---
 
