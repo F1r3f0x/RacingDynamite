@@ -1118,6 +1118,43 @@ int main(int argc, char** argv) {
         }
         return std::cin.eof() ? 0 : 1;
     }
+    if (argc == 2 && std::string_view(argv[1]) == "--audio-formats") {
+        char op = 0;
+        while (std::cin.get(op)) {
+            if (op == 'R') {
+                rd::u32 div = 0;
+                if (!std::cin.read(reinterpret_cast<char*>(&div), 4)) return 1;
+                const rd::u32 res = rd::formats::compute_reciprocal_32(div);
+                std::cout.write(reinterpret_cast<const char*>(&res), 4);
+            } else if (op == 'W' || op == 'P' || op == 'X' || op == '8') {
+                rd::u32 size = 0;
+                if (!std::cin.read(reinterpret_cast<char*>(&size), 4)) return 1;
+                std::vector<rd::u8> raw(size);
+                if (size && !std::cin.read(reinterpret_cast<char*>(raw.data()), size)) return 1;
+                rd::formats::SoundSampleData sample{};
+                bool ok = false;
+                if (op == 'W') ok = rd::formats::decode_wav_sample(raw, sample);
+                else if (op == 'P') ok = rd::formats::decode_pat_sample(raw, sample);
+                else if (op == 'X') ok = rd::formats::decode_xi_sample(raw, sample);
+                else ok = rd::formats::decode_rw8_sample(raw, sample);
+                std::cout.put(char(ok ? 1 : 0));
+                std::cout.write(reinterpret_cast<const char*>(&sample.length), 4);
+                std::cout.write(reinterpret_cast<const char*>(&sample.loop_start), 4);
+                std::cout.write(reinterpret_cast<const char*>(&sample.loop_length), 4);
+                std::cout.write(reinterpret_cast<const char*>(&sample.bits_per_sample), 4);
+                std::cout.write(reinterpret_cast<const char*>(&sample.sample_rate), 4);
+                std::cout.write(reinterpret_cast<const char*>(&sample.chunk_reciprocal), 4);
+                std::cout.write(reinterpret_cast<const char*>(&sample.envelope_shift), 4);
+                std::cout.write(reinterpret_cast<const char*>(sample.envelope.data()), 64);
+                const rd::u32 pcm_bytes = ok ? rd::u32(sample.pcm.size()) : 0;
+                std::cout.write(reinterpret_cast<const char*>(&pcm_bytes), 4);
+                if (pcm_bytes) std::cout.write(reinterpret_cast<const char*>(sample.pcm.data()), pcm_bytes);
+            } else {
+                return 1;
+            }
+        }
+        return std::cin.eof() ? 0 : 1;
+    }
     if (argc == 2 && std::string_view(argv[1]) == "--lisa-version") {
         return Lisa_PrintVersion();
     }

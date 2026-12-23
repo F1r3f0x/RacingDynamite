@@ -5,7 +5,8 @@ import sys
 FUNCTIONS = ('Audio_InitSoundRequest', 'Audio_SetMasterVolume', 'Audio_ResolveVoiceHandle',
              'Audio_PlaySoundRequest', 'Audio_SuspendSound', 'Audio_ResumeSound',
              'Audio_InitSoundSystem', 'Audio_ShutdownSoundSystem', 'Audio_MixCallback',
-             'Audio_BuildMixerVolumeTable', 'Audio_AdvanceVoiceCursor', 'Audio_MulHighU32')
+             'Audio_BuildMixerVolumeTable', 'Audio_AdvanceVoiceCursor', 'Audio_MulHighU32',
+             'Audio_ComputeReciprocal32', 'Audio_ConvertSampleSign', 'Audio_BuildSampleEnvelope')
 
 
 def generate(text):
@@ -103,6 +104,16 @@ int32_t rd_voice_start(const RdSoundRequest *req, int32_t rate, uint32_t slot,
                        int16_t *generation, RdSoundRequest *voice) {{
     int16_t gen;
 {setup}{generation}
+}}
+
+uint32_t Audio_ComputeReciprocal32(uint32_t divisor) {{{body('Audio_ComputeReciprocal32')}
+}}
+
+typedef RdSoundSample SoundSample;
+int32_t rd_audio_convert_sign(RdSoundSample *sample) {{{body('Audio_ConvertSampleSign')}
+}}
+
+int32_t rd_audio_build_envelope(RdSoundSample *sample) {{{body('Audio_BuildSampleEnvelope')}
 }}
 '''
 

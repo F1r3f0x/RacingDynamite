@@ -1,4 +1,5 @@
 #include <rd/core/formats/audio_formats.hpp>
+#include <rd/core/audio/request.h>
 
 #include <algorithm>
 #include <cctype>
@@ -19,15 +20,12 @@ bool allocate_sample(SoundSampleData& sample, std::size_t bytes) {
 }
 
 void convert_sample_sign(SoundSampleData& sample) noexcept {
-    if (sample.bits_per_sample == 8) {
-        for (i32 i = 0; i < sample.length && static_cast<std::size_t>(i) < sample.pcm.size(); ++i) {
-            sample.pcm[static_cast<std::size_t>(i)] ^= 0x80u;
-        }
-    } else if (sample.bits_per_sample == 16) {
-        for (i32 i = 0; i < sample.length && static_cast<std::size_t>(i) * 2u + 1u < sample.pcm.size(); ++i) {
-            sample.pcm[static_cast<std::size_t>(i) * 2u + 1u] ^= 0x80u;
-        }
-    }
+    if (sample.length <= 0) return;
+    const std::size_t stride = (sample.bits_per_sample == 16) ? 2u : 1u;
+    if (sample.bits_per_sample != 8 && sample.bits_per_sample != 16) return;
+    if (sample.pcm.size() < static_cast<std::size_t>(sample.length) * stride) return;
+    RdSoundSample s{sample.pcm.data(), sample.length, sample.bits_per_sample, 0, 0, {}};
+    rd_audio_convert_sign(&s);
 }
 
 std::string upper_ascii(std::string_view s) {
@@ -52,10 +50,7 @@ std::string join_vfs(std::string_view dir, std::string_view name) {
 
 u32 compute_reciprocal_32(u32 divisor) noexcept {
     if (divisor == 0u) return 0u; // Rule #5: guard zero divisor.
-    constexpr u32 kMaxWord = 0xFFFFFFFFu;
-    const u32 quotient = kMaxWord / divisor;
-    const u32 remainder = kMaxWord - quotient * divisor;
-    return quotient + ((remainder == divisor - 1u) ? 1u : 0u);
+    return Audio_ComputeReciprocal32(divisor);
 }
 
 bool build_sample_envelope(SoundSampleData& sample) noexcept {
@@ -69,53 +64,15 @@ bool build_sample_envelope(SoundSampleData& sample) noexcept {
     if (chunk <= 0) {
         return false;
     }
-    sample.chunk_reciprocal = compute_reciprocal_32(static_cast<u32>(chunk));
-    const i32 bits = sample.bits_per_sample;
-    const std::size_t stride = (bits == 8) ? 1u : 2u;
-    std::array<i32, 64> energy{};
-    std::size_t pos = 0;
-
-    for (std::size_t i = 0; i < 64; ++i) {
-        u32 sum = 0;
-        for (i32 j = 0; j < chunk; ++j) {
-            i32 from = 0, to = 0;
-            if (bits == 8) {
-                if (pos + 1 < sample.pcm.size()) {
-                    from = static_cast<i8>(sample.pcm[pos]);
-                    to = static_cast<i8>(sample.pcm[pos + 1]);
-                }
-            } else {
-                if (pos + 3 < sample.pcm.size()) {
-                    i16 w0 = 0, w1 = 0;
-                    std::memcpy(&w0, sample.pcm.data() + pos, 2);
-                    std::memcpy(&w1, sample.pcm.data() + pos + 2, 2);
-                    from = w0;
-                    to = w1;
-                }
-            }
-            const i32 delta = from - to;
-            sum += static_cast<u32>(delta < 0 ? -delta : delta);
-            pos += stride;
-        }
-        if (bits == 8) {
-            sum <<= 8;
-        }
-        energy[i] = static_cast<i32>(sum) / chunk;
+    const std::size_t stride = (sample.bits_per_sample == 8) ? 1u : 2u;
+    if (sample.pcm.size() < static_cast<std::size_t>(sample.length) * stride) {
+        return false;
     }
-
-    i32 peak = 0;
-    for (i32 e : energy) {
-        if (e > peak) peak = e;
-    }
-    i32 shift = 0;
-    while (peak > 255) {
-        peak >>= 1;
-        ++shift;
-    }
-    sample.envelope_shift = 8 - shift;
-    for (std::size_t i = 0; i < 64; ++i) {
-        sample.envelope[i] = static_cast<u8>(energy[i] >> shift);
-    }
+    RdSoundSample s{sample.pcm.data(), sample.length, sample.bits_per_sample, 0, 0, {}};
+    rd_audio_build_envelope(&s);
+    sample.chunk_reciprocal = s.chunk_reciprocal;
+    sample.envelope_shift = s.envelope_shift;
+    std::copy_n(s.envelope, 64, sample.envelope.begin());
     return true;
 }
 

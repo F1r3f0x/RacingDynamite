@@ -7,6 +7,7 @@
 #include <rd/core/race/voices.h>
 #include <rd/core/audio/menu_audio.h>
 #include <rd/core/audio/cd_transport.h>
+#include <sndfile.h>
 #include <stdexcept>
 
 namespace {
@@ -966,6 +967,88 @@ int main(int argc, char** argv) {
     }
     if (argc == 2 && std::string_view(argv[1]) == "--requests") {
         request_cases();
+        return 0;
+    }
+    if (argc == 3 && std::string_view(argv[1]) == "--retail-mix") {
+        // Play 5 retail samples (WAV, PAT, XI) at 22050 Hz and 44100 Hz (limit=8) for 20 ticks,
+        // changing master volume on tick 5 and stopping voice 2 on tick 10.
+        headless::PosixCaseInsensitiveVfs vfs(std::filesystem::path(argv[2]) / "data");
+        struct Spec {
+            const char* path;
+            char kind;
+            i32 volume, freq, loops, prio, retain;
+        };
+        const Spec specs[] = {
+            {"BALTAZAR/DATA/SOUND/0_GRP0/0_SEL.WAV", 'W', 65536, 22050, 0, 0, 0},
+            {"CARS/COOPER/SOUND/00_A.WAV", 'W', 57344, 18500, -1, 1, 0},
+            {"CARS/COP/SOUND/00_A.PAT", 'P', 49152, 24000, 3, -1, 0},
+            {"GENERAL/SOUND/BOOST/03_SIREN.PAT", 'P', 40960, 22050, 2, 0, 1},
+            {"GENERAL/SOUND/SKID/00_S_ASF.XI", 'X', 32768, 22050, -1, 0, 0},
+        };
+        std::vector<std::shared_ptr<Sample>> loaded;
+        for (const auto& sp : specs) {
+            std::vector<u8> raw;
+            CHECK(vfs.read_file(sp.path, raw));
+            auto s = std::make_shared<Sample>();
+            bool ok = sp.kind == 'W' ? formats::decode_wav_sample(raw, *s)
+                    : sp.kind == 'P' ? formats::decode_pat_sample(raw, *s)
+                                     : formats::decode_xi_sample(raw, *s);
+            CHECK(ok);
+            loaded.push_back(std::move(s));
+        }
+        for (u32 rate : {22050u, 44100u}) {
+            AudioEngine mixer;
+            CHECK(mixer.configure(rate, 8));
+            std::array<u32, 5> handles{};
+            for (std::size_t i = 0; i < 5; ++i) {
+                handles[i] = mixer.play(loaded[i], {specs[i].volume, u32(specs[i].freq), specs[i].loops,
+                                                    specs[i].prio, specs[i].retain != 0});
+                CHECK(handles[i] != 0);
+            }
+            const std::size_t frames = rate / 100u;
+            std::vector<i16> pcm(frames * 2u);
+            for (int tick = 0; tick < 20; ++tick) {
+                if (tick == 5) CHECK(mixer.set_master_volume(48325));
+                if (tick == 10) CHECK(mixer.stop(handles[2]));
+                mixer.mix_frames(pcm);
+                std::cout.write(reinterpret_cast<const char*>(pcm.data()), std::streamsize(pcm.size() * 2u));
+            }
+        }
+        return 0;
+    }
+    if (argc == 3 && std::string_view(argv[1]) == "--cdda-check") {
+        const std::filesystem::path assets(argv[2]);
+        headless::TocCdAudio cd(assets / "toc.json");
+        CHECK(cd.probe_media());
+        CHECK(cd.track_count() == 8);
+        std::array<i16, 2048> mixed{}, direct{};
+        for (i32 track = 2; track <= 8; ++track) {
+            hal::CdTrackInfo info{};
+            CHECK(cd.query_track(track, info) && !info.is_data);
+            const auto flac = assets / "music" / ((track < 10 ? "track0" : "track") + std::to_string(track) + ".flac");
+            const i32 offset_frames = std::min(info.length_frames / 2, 75 * 5);
+            const i64 offset_samples = i64(offset_frames) * (44100 / 75);
+            SF_INFO sfinfo{};
+            SNDFILE* sf = sf_open(flac.c_str(), SFM_READ, &sfinfo);
+            CHECK(sf != nullptr && sfinfo.channels == 2 && sfinfo.samplerate == 44100);
+            CHECK(sf_seek(sf, offset_samples, SEEK_SET) == offset_samples);
+            CHECK(sf_readf_short(sf, direct.data(), 1024) == 1024);
+            sf_close(sf);
+
+            CHECK(cd.play_range(info.start_frame + offset_frames, info.start_frame + info.length_frames - 1));
+            std::ranges::fill(mixed, 0);
+            cd.mix_into(mixed, 44100);
+            CHECK(mixed == direct);
+            CHECK(std::ranges::any_of(mixed, [](i16 s) { return s != 0; }));
+
+            // Also verify resampling into 22050 Hz output stays non-zero and advances frame cursor.
+            std::ranges::fill(mixed, 0);
+            cd.mix_into(mixed, 22050);
+            CHECK(std::ranges::any_of(mixed, [](i16 s) { return s != 0; }));
+            CHECK(cd.current_track() == track && cd.is_playing());
+            CHECK(cd.close() && !cd.is_playing() && cd.current_track() == 0);
+        }
+        std::cout << "Verified all 7 CD-DA FLAC tracks (tracks 2-8) bit-exact at 44100 Hz and resampled at 22050 Hz\n";
         return 0;
     }
     if (argc == 2 && std::string_view(argv[1]) == "--race-voices") {

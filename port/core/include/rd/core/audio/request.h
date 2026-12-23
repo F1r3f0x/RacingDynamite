@@ -43,6 +43,18 @@ int32_t rd_voice_slot(int32_t handle, int32_t initialized, int32_t disabled, con
 int32_t rd_voice_start(const RdSoundRequest *req, int32_t rate, uint32_t slot, int16_t *generation,
                        RdSoundRequest *voice);
 
+typedef struct RdSoundSample {
+    uint8_t *data;
+    int32_t length;
+    int32_t bits_per_sample;
+    uint32_t chunk_reciprocal;
+    int32_t envelope_shift;
+    uint8_t envelope[64];
+} RdSoundSample;
+uint32_t Audio_ComputeReciprocal32(uint32_t divisor);
+int32_t rd_audio_convert_sign(RdSoundSample *sample);
+int32_t rd_audio_build_envelope(RdSoundSample *sample);
+
 #ifdef __cplusplus
 }
 #endif

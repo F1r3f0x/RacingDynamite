@@ -4728,3 +4728,42 @@ an unlocked `ctx_primary.pitch_bytes`, restoring the **20 / 20** tick match in
 | Offline / debug-only builders & dumps | 12 | `Menu_BuildSpatialGrid`, `Menu_PopulateSpatialGridCell`, `Menu_RegisterSpatialTreeNodes`, `Menu_EmitSpatialTreeNodeTriangles`, `Menu_DrawDebugInt`, `Menu_DrawDebugFloat`, `Menu_DrawDebugTrackRadar`, `Menu_DrawDebugRacerBars`, `Menu_DrawDebugCrosshair`, `Menu_DrawDebugPointStub`, `Menu_DumpAISplineLists`, `Gfx_BakeResourceLightmaps` |
 | Win32 DirectSound / DirectPlay dialogs & callbacks | 8 | `Audio_LockDirectSoundBuffer`, `Audio_UnlockDirectSoundBuffer`, `Network_DialogCloseSession`, `Network_DialogEnableControl`, `Network_DialogFreeListItems`, `Network_DialogProviderCallback`, `Network_DialogEnumerateSessions`, `Network_DialogSessionCallback` |
 | Unused / Win32-only primitive & chunk loaders | 6 | `Gfx_InstallSpriteDispatch`, `Gfx_InitPrimitiveState`, `Gfx_EnablePrimitiveControl`, `Gfx_FindKeyedRecord`, `ChunkInput_LoadResources`, `ChunkInput_ParseResourceEntries` |
+
+## Retail audio decoders, paired mixed PCM and CD-DA FLAC (Batch 5A)
+
+Batch 5A directly reuses `Audio_ComputeReciprocal32`,
+`Audio_ConvertSampleSign` and `Audio_BuildSampleEnvelope` from
+[audio.c](../decomp/src/audio.c) inside
+[sound_requests.py](../port/sound_requests.py) and wires
+[audio_formats.cpp](../port/core/src/formats/audio_formats.cpp) to call them
+with bounds and zero-divisor guards.
+
+The new [audio-format replay](../port/tests/replay_audio_formats.py) checks:
+
+- `Audio_ComputeReciprocal32` (`0x458240`): matched 256 non-zero divisors
+  including boundary powers of two, `0x7fffffff`, `0x80000000`, `0xfffffffe`
+  and `0xffffffff` (native guards divisor `0` to return `0`).
+- **All 131 retail audio sample files** (`82 .WAV`, `41 .PAT`, `8 .XI`) plus
+  4 synthetic `.RW8` files (lengths 65, 256, 1,025, 4,096) matched
+  `IGN_WIN.EXE`'s `Audio_LoadWavSample`, `Audio_LoadPatSample`,
+  `Audio_LoadXiSample` and `Audio_LoadRawSample` **byte-for-byte** on
+  `length`, `loop_start`, `loop_length`, `bits_per_sample`, `sample_rate`,
+  `chunk_reciprocal`, `envelope_shift`, all 64 `envelope` bytes and every PCM
+  byte.
+- **Paired retail mixed-audio PCM**: 5 concurrent retail samples
+  (`0_SEL.WAV`, `00_A.WAV`, `00_A.PAT`, `03_SIREN.PAT`, `00_S_ASF.XI`) matched
+  `IGN_WIN.EXE` `Audio_MixPoolToOutput` (`0x465f20`) **bit-for-bit** across all
+  **52,880 bytes** (22,050 Hz and 44,100 Hz, 20 ticks each, including a master
+  volume change on tick 5 and voice stop on tick 10).
+- **All 7 CD-DA FLAC tracks (`track02.flac..track08.flac`)**: verified
+  bit-exact against `libsndfile` PCM at 44,100 Hz, non-zero resampled mixing at
+  22,050 Hz, active track tracking, and `TocCdAudio::close()` cleanup.
+
+[Audio formats replay](../build/live-session/audio-batch5a/replay-audio-formats.log) ·
+[Voice pool replay](../build/live-session/audio-batch5a/replay-audio.log) ·
+[Mixer replay](../build/live-session/audio-batch5a/replay-mixer.log) ·
+[Requests replay](../build/live-session/audio-batch5a/replay-requests.log) ·
+[Sample banks replay](../build/live-session/audio-batch5a/replay-sample-banks.log) ·
+[Sound replay](../build/live-session/audio-batch5a/replay-sound.log) ·
+[Release CTest](../build/live-session/audio-batch5a/rel-ctest.log) ·
+[ASan/UBSan CTest](../build/live-session/audio-batch5a/san-ctest.log)
