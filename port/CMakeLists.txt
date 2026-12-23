@@ -476,6 +476,8 @@ add_library(rd_enhanced STATIC
     enhanced/src/enhanced_clock.cpp
     enhanced/src/enhanced_proxies.cpp
     enhanced/src/settings_menu.cpp
+    enhanced/src/lut_blend.cpp
+    enhanced/src/lisa_projection.cpp
 )
 target_include_directories(rd_enhanced PUBLIC enhanced/include)
 target_link_libraries(rd_enhanced PUBLIC rd_core PRIVATE PkgConfig::CD_DEPS)
@@ -510,6 +512,7 @@ if(RD_BUILD_SDL3)
     add_library(rd_enhanced_sdl STATIC
         enhanced/src/gl_api.cpp
         enhanced/src/gl_ui_renderer.cpp
+        enhanced/src/gl_race_renderer.cpp
         enhanced/src/enhanced_runner.cpp
     )
     target_include_directories(rd_enhanced_sdl PUBLIC enhanced/include PRIVATE apps/racing_dynamite)
@@ -536,6 +539,14 @@ if(RD_BUILD_SDL3)
     add_test(NAME rd_sdl_no_device COMMAND rd_sdl_tests --no-device)
     set_tests_properties(rd_sdl_no_device PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=rd_unavailable")
     set_tests_properties(rd_sdl_tests PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy")
+    add_executable(rd_enhanced_gl_tests tests/test_enhanced_gl.cpp)
+    target_link_libraries(rd_enhanced_gl_tests PRIVATE rd_enhanced_sdl rd_enhanced rd_backend_headless PkgConfig::SDL3 PkgConfig::CD_DEPS)
+    target_compile_options(rd_enhanced_gl_tests PRIVATE ${RD_COMMON_FLAGS})
+    target_link_options(rd_enhanced_gl_tests PRIVATE ${RD_LINK_FLAGS})
+    add_test(NAME rd_enhanced_gl_tests COMMAND rd_enhanced_gl_tests)
+    set_tests_properties(rd_enhanced_gl_tests PROPERTIES
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/.."
+        ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy")
 endif()
 
 add_executable(rd_core_tests

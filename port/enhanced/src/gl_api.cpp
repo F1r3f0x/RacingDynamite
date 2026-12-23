@@ -48,6 +48,8 @@ bool load_gl_api(GlApi& api, std::string* error) {
     RD_LOAD_GL(TexSubImage2D);
     RD_LOAD_GL(TexParameteri);
     RD_LOAD_GL(GenerateMipmap);
+    RD_LOAD_GL(TexImage3D);
+    RD_LOAD_GL(TexSubImage3D);
 
     RD_LOAD_GL(CreateShader);
     RD_LOAD_GL(DeleteShader);
@@ -78,6 +80,7 @@ bool load_gl_api(GlApi& api, std::string* error) {
     RD_LOAD_GL(BufferSubData);
     RD_LOAD_GL(EnableVertexAttribArray);
     RD_LOAD_GL(VertexAttribPointer);
+    RD_LOAD_GL(VertexAttribIPointer);
 
     RD_LOAD_GL(GenFramebuffers);
     RD_LOAD_GL(DeleteFramebuffers);

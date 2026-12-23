@@ -39,6 +39,12 @@ struct GlApi {
                                   const void* pixels) = nullptr;
     void(APIENTRY* TexParameteri)(GLenum target, GLenum pname, GLint param) = nullptr;
     void(APIENTRY* GenerateMipmap)(GLenum target) = nullptr;
+    void(APIENTRY* TexImage3D)(GLenum target, GLint level, GLint internalformat, GLsizei width,
+                               GLsizei height, GLsizei depth, GLint border, GLenum format,
+                               GLenum type, const void* pixels) = nullptr;
+    void(APIENTRY* TexSubImage3D)(GLenum target, GLint level, GLint xoffset, GLint yoffset,
+                                  GLint zoffset, GLsizei width, GLsizei height, GLsizei depth,
+                                  GLenum format, GLenum type, const void* pixels) = nullptr;
 
     // Shaders & programs
     GLuint(APIENTRY* CreateShader)(GLenum type) = nullptr;
@@ -76,6 +82,8 @@ struct GlApi {
     void(APIENTRY* EnableVertexAttribArray)(GLuint index) = nullptr;
     void(APIENTRY* VertexAttribPointer)(GLuint index, GLint size, GLenum type, GLboolean normalized,
                                         GLsizei stride, const void* pointer) = nullptr;
+    void(APIENTRY* VertexAttribIPointer)(GLuint index, GLint size, GLenum type, GLsizei stride,
+                                         const void* pointer) = nullptr;
 
     // Framebuffers
     void(APIENTRY* GenFramebuffers)(GLsizei n, GLuint* framebuffers) = nullptr;

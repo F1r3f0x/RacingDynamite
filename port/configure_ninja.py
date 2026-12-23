@@ -93,6 +93,8 @@ ENHANCED_SRCS = [
     'enhanced/src/enhanced_clock.cpp',
     'enhanced/src/enhanced_proxies.cpp',
     'enhanced/src/settings_menu.cpp',
+    'enhanced/src/lut_blend.cpp',
+    'enhanced/src/lisa_projection.cpp',
 ]
 APP_SRCS = [
     'apps/rd_headless/main.cpp',
@@ -213,20 +215,24 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
     if not out_arch_flags and subprocess.call(['pkg-config', '--exists', 'sdl3 >= 3.2']) == 0:
         sdl = ['backends/sdl3/sdl_backend.cpp', 'launcher/src/launcher_ui.cpp',
                'enhanced/src/gl_api.cpp', 'enhanced/src/gl_ui_renderer.cpp',
+               'enhanced/src/gl_race_renderer.cpp',
                'enhanced/src/enhanced_runner.cpp',
                'apps/racing_dynamite/main.cpp', 'apps/racing_dynamite/main_menu.cpp']
         cflags = subprocess.check_output(['pkg-config', '--cflags', 'sdl3'], text=True).strip()
         libs = subprocess.check_output(['pkg-config', '--libs', 'sdl3'], text=True).strip()
-        for src in sdl + ['tests/test_sdl.cpp']:
+        for src in sdl + ['tests/test_sdl.cpp', 'tests/test_enhanced_gl.cpp']:
             lines.append(f'build {obj_name(src)}: cxx {PORT_ROOT}/{src}')
             extra_inc = f' -I{PORT_ROOT}/apps/racing_dynamite' if src.startswith('enhanced/') else ''
             lines.append(f'  cxxflags = $cxxflags -I{PORT_ROOT}/backends/sdl3{extra_inc} {cflags}')
         tests = obj_name('tests/test_sdl.cpp')
+        gl_tests = obj_name('tests/test_enhanced_gl.cpp')
         lines.append(f'build rd_sdl_tests: link {tests} {obj_name(sdl[0])} librd_backend_headless.a librd_core.a')
         lines.append(f'  ldflags = $ldflags {libs}')
         lines.append(f'build librd_launcher_ui.a: ar {obj_name(sdl[1])}')
-        lines.append(f'build librd_enhanced_sdl.a: ar {obj_name(sdl[2])} {obj_name(sdl[3])} {obj_name(sdl[4])}')
-        app_objs = f'{obj_name(sdl[0])} {obj_name(sdl[5])} {obj_name(sdl[6])}'
+        lines.append(f'build librd_enhanced_sdl.a: ar {obj_name(sdl[2])} {obj_name(sdl[3])} {obj_name(sdl[4])} {obj_name(sdl[5])}')
+        lines.append(f'build rd_enhanced_gl_tests: link {gl_tests} librd_enhanced_sdl.a librd_enhanced.a librd_backend_headless.a librd_core.a')
+        lines.append(f'  ldflags = $ldflags {libs}')
+        app_objs = f'{obj_name(sdl[0])} {obj_name(sdl[6])} {obj_name(sdl[7])}'
         lines.append(f'build racing_dynamite: link {app_objs} librd_launcher_ui.a librd_enhanced_sdl.a librd_launcher.a librd_enhanced.a librd_backend_headless.a librd_core.a')
         lines.append(f'  ldflags = $ldflags {libs}')
 

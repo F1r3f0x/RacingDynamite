@@ -10,6 +10,7 @@
 #include <rd/enhanced/enhanced_proxies.hpp>
 #include <rd/enhanced/enhanced_save.hpp>
 #include <rd/enhanced/gl_api.hpp>
+#include <rd/enhanced/gl_race_renderer.hpp>
 #include <rd/enhanced/gl_ui_renderer.hpp>
 #include <rd/enhanced/settings_menu.hpp>
 
@@ -528,6 +529,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
     SDL_GLContext gl_ctx = nullptr;
     GlApi gl_api{};
     GlUiRenderer ui_renderer;
+    GlRaceRenderer race_renderer;
     bool gl_active = false;
 
     if (!is_dummy) {
@@ -547,8 +549,10 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                 window = nullptr;
             } else {
                 std::string gl_err;
-                if (!load_gl_api(gl_api, &gl_err) || !ui_renderer.init(gl_api, &gl_err)) {
+                if (!load_gl_api(gl_api, &gl_err) || !ui_renderer.init(gl_api, &gl_err) ||
+                    !race_renderer.init(gl_api, &gl_err)) {
                     if (!opts.tick_limit) throw std::runtime_error(gl_err);
+                    race_renderer.shutdown();
                     ui_renderer.shutdown();
                     SDL_GL_DestroyContext(gl_ctx);
                     gl_ctx = nullptr;
@@ -562,10 +566,12 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
     }
 
     struct Cleanup {
+        GlRaceRenderer& race;
         GlUiRenderer& ui;
         SDL_GLContext& gl_ctx;
         SDL_Window*& window;
         ~Cleanup() {
+            race.shutdown();
             ui.shutdown();
             if (gl_ctx) {
                 SDL_GL_DestroyContext(gl_ctx);
@@ -576,7 +582,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                 window = nullptr;
             }
         }
-    } cleanup{ui_renderer, gl_ctx, window};
+    } cleanup{race_renderer, ui_renderer, gl_ctx, window};
 
     EnhancedSdlInput sdl_input;
     sdl_input.window = window;
@@ -590,8 +596,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
 
     EnhancedClock clock;
     EnhancedVideoProxy video_proxy;
-    // Phase 2 presents rd_core's indexed frames via OpenGL 3.3 Core; Phase 3 flips this true.
-    video_proxy.set_suppress_race_present(false);
+    video_proxy.set_suppress_race_present(gl_active);
     EnhancedInputProxy input_proxy(sdl_input);
 
     rd::headless::PosixCaseInsensitiveVfs files(opts.assets_dir / "data");
@@ -664,6 +669,17 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
     engine.on_best_trial = [&](const auto& best) { profile.save_trial(best); };
     ctx.intro.requested = opts.intro && opts.ghost_path.empty();
 
+    auto clamp_core_race_display = [&]() {
+        if (!gl_active) return;
+        if (ctx.game.race_load_stage == 2 || ctx.game.in_race != 0) {
+            if (ctx.world.settings.resolution_mode != 0 || ctx.world.settings.screen_size != 0) {
+                ctx.world.settings.resolution_mode = 0;
+                ctx.world.settings.screen_size = 0;
+                if (ctx.game.in_race != 0) ctx.world.raster.display_dirty = true;
+            }
+        }
+    };
+
     if (!opts.ghost_path.empty()) {
         std::ifstream file(opts.ghost_path, std::ios::binary);
         std::vector<rd::u8> bytes(rd::formats::kGstFileSize);
@@ -671,6 +687,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             file.peek() != std::char_traits<char>::eof() || !engine.start_trial(bytes)) {
             throw std::runtime_error("Cannot start ghost trial " + ctx.world.load_error);
         }
+        clamp_core_race_display();
     }
 
     std::unique_ptr<rd::headless::DebugSocketServer> debug;
@@ -751,6 +768,8 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
         {
             const auto& w = ctx.world;
             const bool in_race = ctx.game.in_race != 0;
+            const bool gpu_race_active = gl_active && in_race && ctx.world.timing.active &&
+                                         !ctx.world.racers.empty() && !ctx.world.cameras.empty();
             const bool paused = ctx.platform.race_paused != 0;
             const auto page = w.results.page;
             const bool play_again = in_race && page != 0 && !paused && w.settings.game_mode != 0 &&
@@ -763,7 +782,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             hints.confirm_yes_scan = yes_scans[std::min<rd::u32>(5u, w.settings.language_id)];
             sdl_input.ui_hints = hints;
             sdl_input.back_toggles_settings = !in_race || paused;
-            video_proxy.set_in_race(in_race);
+            video_proxy.set_in_race(gpu_race_active);
             input_proxy.set_in_race(in_race);
         }
 
@@ -855,6 +874,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             was_racing_timed = race_timed;
 
             auto run_one_tick = [&]() -> bool {
+                clamp_core_race_display();
                 if (!engine.tick()) {
                     if (!sdl_input.quit && !ctx.menu.exit_requested) {
                         throw std::runtime_error("Frame failed " + ctx.world.load_error);
@@ -906,8 +926,14 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
         if (gl_active && window) {
             int fb_w = 0, fb_h = 0;
             SDL_GetWindowSizeInPixels(window, &fb_w, &fb_h);
-            ui_renderer.draw_frame_4_3(fb_w, fb_h, video_proxy.last_frame(),
-                                       enh_profile.config().menu_filter);
+            const bool gpu_race_active = ctx.game.in_race != 0 && ctx.world.timing.active &&
+                                         !ctx.world.racers.empty() && !ctx.world.cameras.empty();
+            if (gpu_race_active) {
+                race_renderer.render_race(ctx, fb_w, fb_h, enh_profile.config());
+            } else {
+                ui_renderer.draw_frame_4_3(fb_w, fb_h, video_proxy.last_frame(),
+                                           enh_profile.config().menu_filter);
+            }
             if (!settings_open &&
                 ((!ctx.game.in_race && ctx.game.menu_state == 1 && ctx.intro.elapsed == 0.0) ||
                  (ctx.game.in_race && ctx.platform.race_paused != 0))) {
