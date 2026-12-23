@@ -53,6 +53,7 @@ class EnhancedInputProxy final : public hal::IInputSource {
     static constexpr u8 kScanEsc = 1;
     static constexpr u8 kScanMinus = 12;
     static constexpr u8 kScanEquals = 13;
+    static constexpr u8 kScanF1 = 59;
     static constexpr u8 kScanF2 = 60;
     static constexpr u8 kScanKpMinus = 74;
     static constexpr u8 kScanKpPlus = 78;
@@ -64,6 +65,7 @@ class EnhancedInputProxy final : public hal::IInputSource {
     void set_settings_open(bool open) noexcept;
 
     void inject_key_tap(u8 pc_scancode);
+    bool consume_graphics_toggle() noexcept;
     bool consume_settings_toggle() noexcept;
 
     void poll() override;
@@ -77,6 +79,8 @@ class EnhancedInputProxy final : public hal::IInputSource {
     bool in_race_ = false;
     bool block_legacy_display_keys_ = true;
     bool settings_open_ = false;
+    bool f1_held_ = false;
+    bool graphics_toggle_requested_ = false;
     bool f2_held_ = false;
     bool settings_toggle_requested_ = false;
     std::array<bool, 256> core_held_{};

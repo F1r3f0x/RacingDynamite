@@ -146,16 +146,32 @@ void test_input_proxy() {
     rd::enhanced::EnhancedInputProxy proxy(upstream);
     upstream.set_axes(0, {0.5f, 1.0f, 0.0f, 1u, true});
 
+    // F1 toggles Original/Enhanced graphics on press edge only and is never forwarded to rd_core
+    upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanF1, true});
+    upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanF1, true});
+    proxy.poll();
+    require(proxy.consume_graphics_toggle());
+    require(!proxy.consume_graphics_toggle());
+    rd::hal::KeyEvent ev{};
+    require(!proxy.pop_key_event(ev), "F1 must never be forwarded");
+    upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanF1, true});
+    proxy.poll();
+    require(!proxy.consume_graphics_toggle(), "held F1 must not re-trigger");
+    upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanF1, false});
+    upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanF1, true});
+    proxy.poll();
+    require(proxy.consume_graphics_toggle(), "re-pressed F1 must trigger");
+    require(!proxy.pop_key_event(ev), "F1 release/press must never be forwarded");
+
     // F2 toggles settings and is never forwarded to rd_core
     upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanF2, true});
     upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanF2, false});
     proxy.poll();
     require(proxy.consume_settings_toggle());
     require(!proxy.consume_settings_toggle());
-    rd::hal::KeyEvent ev{};
     require(!proxy.pop_key_event(ev), "F2 must never be forwarded");
 
-    // Block legacy display keys in race, allow F12 (0x58) screenshot
+    // Block legacy display keys in race (Enhanced mode), allow F12 (0x58) screenshot
     proxy.set_in_race(true);
     proxy.set_block_legacy_display_keys(true);
     upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanKpPlus, true});
@@ -166,6 +182,29 @@ void test_input_proxy() {
     proxy.poll();
     require(proxy.pop_key_event(ev) && ev.pc_scancode == 0x58 && ev.pressed);
     require(!proxy.pop_key_event(ev));
+
+    // Unblock legacy display keys (Original Graphics mode) forwards them cleanly
+    proxy.set_block_legacy_display_keys(false);
+    upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanKpPlus, true});
+    upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanKpMinus, true});
+    upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanMinus, true});
+    upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanEquals, true});
+    proxy.poll();
+    require(proxy.pop_key_event(ev) && ev.pc_scancode == rd::enhanced::EnhancedInputProxy::kScanKpPlus && ev.pressed);
+    require(proxy.pop_key_event(ev) && ev.pc_scancode == rd::enhanced::EnhancedInputProxy::kScanKpMinus && ev.pressed);
+    require(proxy.pop_key_event(ev) && ev.pc_scancode == rd::enhanced::EnhancedInputProxy::kScanMinus && ev.pressed);
+    require(proxy.pop_key_event(ev) && ev.pc_scancode == rd::enhanced::EnhancedInputProxy::kScanEquals && ev.pressed);
+    require(!proxy.pop_key_event(ev));
+    upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanKpPlus, false});
+    upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanKpMinus, false});
+    upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanMinus, false});
+    upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanEquals, false});
+    proxy.poll();
+    while (proxy.pop_key_event(ev)) {}
+    proxy.set_block_legacy_display_keys(true);
+    upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanKpPlus, true});
+    proxy.poll();
+    require(!proxy.pop_key_event(ev), "re-blocking legacy display keys must suppress Numpad +");
 
     // Opening settings releases previously held key and suppresses upstream axes/keys
     upstream.push_key({200, true}); // Up arrow
@@ -497,6 +536,7 @@ void test_lisa_projection_64bit() {
     require(l1080.canvas.x == 0 && l1080.canvas.w == 1920 && l1080.canvas.h == 1080);
     require(std::abs(l1080.scale_y - 1080.0 * 550.0 / 600.0) < 1e-9);
     require(l1080.scale_x == l1080.scale_y);
+    require(l1080.depth_bias == 10.0, "depth_bias must match 800x600 rd_race_display(2)");
 
     cfg.aspect_mode = rd::enhanced::AspectMode::aspect_4_3;
     const auto l43 = rd::enhanced::compute_viewport_layout(1920, 1080, cfg, false);

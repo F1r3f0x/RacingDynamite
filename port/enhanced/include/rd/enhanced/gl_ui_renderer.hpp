@@ -6,6 +6,7 @@
 #include <rd/enhanced/gl_api.hpp>
 #include <rd/enhanced/settings_menu.hpp>
 
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -23,8 +24,13 @@ class GlUiRenderer {
     bool init(const GlApi& api, std::string* error = nullptr);
     void shutdown();
 
+    void draw_indexed_4_3(int fb_w, int fb_h, u32 width, u32 height, std::span<const u8> pixels,
+                          const hal::Palette256& palette, u64 cache_key, MenuFilter filter);
     void draw_frame_4_3(int fb_w, int fb_h, const CapturedFrame& frame, MenuFilter filter);
-    void draw_settings_badge(int fb_w, int fb_h, bool gamepad_connected);
+    void draw_settings_badge(int fb_w, int fb_h, bool gamepad_connected,
+                             bool show_graphics_hint = false, bool classic_graphics = false);
+    void draw_mode_toast(int fb_w, int fb_h, std::string_view text, bool classic_graphics,
+                         float alpha);
     void draw_settings_overlay(int fb_w, int fb_h, const EnhancedSettingsMenu& menu,
                                std::string_view status_msg);
 

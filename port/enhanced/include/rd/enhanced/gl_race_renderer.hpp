@@ -6,7 +6,6 @@
 #include <rd/enhanced/gl_api.hpp>
 #include <rd/enhanced/interpolation.hpp>
 #include <rd/enhanced/lisa_projection.hpp>
-#include <rd/enhanced/lut_blend.hpp>
 
 #include <array>
 #include <cstddef>
@@ -30,6 +29,8 @@ class GlRaceRenderer {
                      const InterpolationState* interp = nullptr, f64 alpha = 1.0);
 
   private:
+    static constexpr i32 kNumBuckets = 16384;
+
     struct SceneVertex {
         f32 x, y, z, w;
         f32 u, v;
@@ -52,56 +53,75 @@ class GlRaceRenderer {
         i32 layer_count = 0;
     };
 
-    struct LutCacheEntry {
+    struct RawLutCacheEntry {
         const u8* ptr = nullptr;
         std::size_t size = 0;
         u64 hash = 0;
-        std::array<LutBlendEntry, 256> fitted{};
+        bool valid = false;
     };
 
     const GlApi* gl_ = nullptr;
     i32 max_array_layers_ = 256;
+    bool scissor_enabled_ = false;
 
-    // Scene 3D program
+    // Scene 3D program (renders into RG8UI idx_fbo_)
     GLuint scene_prog_ = 0;
     GLuint scene_vao_ = 0;
     GLuint scene_vbo_ = 0;
     GLint scene_u_sheets_ = -1;
-    GLint scene_u_palette_ = -1;
-    GLint scene_u_active_shade_ = -1;
-    GLint scene_u_lut_blend_ = -1;
+    GLint scene_u_luts_ = -1;
+    GLint scene_u_dst_idx_ = -1;
     GLint scene_u_total_layers_ = -1;
 
-    // Indexed 2D overlay program (HUD / Pause / Results / Corners)
+    // Enclosed-crack seam-seal program (RG8UI snap_tex_ -> idx_fbo_)
+    GLuint seam_prog_ = 0;
+    GLuint seam_vao_ = 0;
+    GLuint seam_vbo_ = 0;
+    GLint seam_u_src_idx_ = -1;
+    GLint seam_u_vp_bounds_ = -1;
+    GLint seam_u_radius_ = -1;
+
+    // Indexed 2D overlay program (HUD / Pause / Results / Corners -> idx_fbo_)
     GLuint overlay_prog_ = 0;
     GLuint overlay_vao_ = 0;
     GLuint overlay_vbo_ = 0;
     GLuint overlay_tex_ = 0;
     GLint overlay_u_tex_ = -1;
-    GLint overlay_u_lut_blend_ = -1;
+    GLint overlay_u_luts_ = -1;
+    GLint overlay_u_dst_idx_ = -1;
     GLint overlay_u_lut_row_ = -1;
     i32 overlay_tex_w_ = 0;
     i32 overlay_tex_h_ = 0;
 
-    // GPU wave transition program
+    // GPU wave transition program (-> idx_fbo_)
     GLuint wave_prog_ = 0;
     GLuint wave_vao_ = 0;
     GLuint wave_vbo_ = 0;
     GLuint wave_tex_ = 0;
     GLint wave_u_grad_ = -1;
-    GLint wave_u_lut_blend_ = -1;
+    GLint wave_u_luts_ = -1;
+    GLint wave_u_dst_idx_ = -1;
     GLint wave_u_canvas_ = -1;
     GLint wave_u_progress_ = -1;
 
-    // Offscreen FBO blit program
-    GLuint blit_prog_ = 0;
-    GLuint blit_vao_ = 0;
-    GLuint blit_vbo_ = 0;
-    GLint blit_u_tex_ = -1;
-    GLuint fbo_ = 0;
-    GLuint fbo_tex_ = 0;
-    i32 fbo_w_ = 0;
-    i32 fbo_h_ = 0;
+    // Final palette resolve + aspect-fit blit program (idx_tex_ -> default FBO 0)
+    GLuint resolve_prog_ = 0;
+    GLuint resolve_vao_ = 0;
+    GLuint resolve_vbo_ = 0;
+    GLint resolve_u_idx_tex_ = -1;
+    GLint resolve_u_palette_ = -1;
+    GLint resolve_u_src_size_ = -1;
+    GLint resolve_u_canvas_gl_ = -1;
+    GLint resolve_u_divider_x_ = -1;
+    GLint resolve_u_filter_linear_ = -1;
+
+    // Offscreen RG8UI palette-indexed framebuffer pair (idx + snapshot)
+    GLuint idx_fbo_ = 0;
+    GLuint idx_tex_ = 0;
+    GLuint snap_fbo_ = 0;
+    GLuint snap_tex_ = 0;
+    i32 idx_w_ = 0;
+    i32 idx_h_ = 0;
 
     // Texture caches
     GLuint sheets_tex_ = 0;
@@ -115,40 +135,40 @@ class GlRaceRenderer {
     hal::Palette256 cached_palette_{};
     std::array<u8, 256 * 4> palette_rgba_{};
 
-    GLuint active_shade_raw_tex_ = 0;
-    u64 active_shade_raw_hash_ = 0;
-    const u8* active_shade_raw_ptr_ = nullptr;
-    std::size_t active_shade_raw_size_ = 0;
-
-    GLuint lut_blend_tex_ = 0;
-    std::array<LutCacheEntry, 4> lut_cache_{};
-    std::array<f32, 256 * 4 * 4> lut_rgba_{};
+    // Raw 256x256x4 GL_R8UI LUT array: 0=.TAB, 1=.SHD, 2=transparency, 3=.PAN
+    GLuint luts_tex_ = 0;
+    std::array<RawLutCacheEntry, 4> lut_cache_{};
+    std::vector<u8> lut_identity_;
 
     // Reusable per-frame buffers
     std::vector<u8> id_lut_;
     std::vector<u32> candidates_;
     std::vector<ProjectedVertex> proj_verts_;
-    std::array<i32, 6000> bucket_heads_{};
+    std::array<i32, kNumBuckets> bucket_heads_{};
     std::vector<BucketItem> bucket_items_;
-    std::vector<SceneVertex> scene_verts_;
+    std::vector<SceneVertex> opaque_verts_;
+    std::vector<SceneVertex> blend_verts_;
     std::vector<u8> hud_bg_;
     std::vector<u8> hud_fg_;
     std::vector<u8> overlay_scratch_;
 
     void sync_sheets(const gfx::LisaTextures& textures);
     void sync_palette_and_luts(const EngineContext& ctx);
-    bool ensure_fbo(i32 w, i32 h);
-    void blit_fbo_to_screen(i32 fb_w, i32 fb_h);
+    bool ensure_idx_fbos(i32 w, i32 h);
+    void snapshot_rect(i32 gl_x0, i32 gl_y0, i32 gl_x1, i32 gl_y1);
+    void resolve_to_screen(i32 fb_w, i32 fb_h, const EnhancedViewportLayout& layout);
 
     void set_viewport_top_down(i32 target_h, const RectI& r, bool scissor);
-    void flush_scene_verts();
+    void draw_scene_batch(const std::vector<SceneVertex>& verts, bool bind_snapshot);
+    void flush_opaque();
     void push_2d_quad(const RectI& vp, f32 x0, f32 y0, f32 x1, f32 y1, f32 u0, f32 v0, f32 u1,
-                      f32 v1, i32 mode, i32 lut_id, i32 byte_offset);
+                      f32 v1, i32 mode, i32 lut_id, i32 byte_offset, i32 flags);
     void push_bucket_tri(i32 bucket, const SceneVertex& a, const SceneVertex& b,
                          const SceneVertex& c);
+    void run_seam_seal_pass(i32 target_h, const RectI& vp);
 
-    void render_scene_viewport(const EngineContext& ctx, std::size_t view_idx, const RectI& vp,
-                               f64 scale_x, f64 scale_y, f64 depth_bias,
+    void render_scene_viewport(const EngineContext& ctx, std::size_t view_idx, i32 target_h,
+                               const RectI& vp, f64 scale_x, f64 scale_y, f64 depth_bias,
                                const InterpolationState* interp, f64 alpha);
     void draw_overlay_buffer(i32 target_h, const RectI& dst, std::span<const u8> pixels, i32 tex_w,
                              i32 tex_h, i32 lut_row = 3);

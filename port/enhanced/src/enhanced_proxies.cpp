@@ -55,6 +55,12 @@ void EnhancedInputProxy::inject_key_tap(u8 pc_scancode) {
     injected_.push_back({pc_scancode, false});
 }
 
+bool EnhancedInputProxy::consume_graphics_toggle() noexcept {
+    const bool requested = graphics_toggle_requested_;
+    graphics_toggle_requested_ = false;
+    return requested;
+}
+
 bool EnhancedInputProxy::consume_settings_toggle() noexcept {
     const bool requested = settings_toggle_requested_;
     settings_toggle_requested_ = false;
@@ -65,6 +71,13 @@ void EnhancedInputProxy::poll() {
     upstream_.poll();
     hal::KeyEvent ev{};
     while (upstream_.pop_key_event(ev)) {
+        if (ev.pc_scancode == kScanF1) {
+            if (ev.pressed && !f1_held_) {
+                graphics_toggle_requested_ = true;
+            }
+            f1_held_ = ev.pressed;
+            continue;
+        }
         if (ev.pc_scancode == kScanF2) {
             if (ev.pressed && !f2_held_) {
                 settings_toggle_requested_ = true;

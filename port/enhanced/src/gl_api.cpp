@@ -29,6 +29,7 @@ bool load_gl_api(GlApi& api, std::string* error) {
     RD_LOAD_GL(Scissor);
     RD_LOAD_GL(ClearColor);
     RD_LOAD_GL(Clear);
+    RD_LOAD_GL(ClearBufferuiv);
     RD_LOAD_GL(Enable);
     RD_LOAD_GL(Disable);
     RD_LOAD_GL(BlendFunc);
@@ -66,6 +67,8 @@ bool load_gl_api(GlApi& api, std::string* error) {
     RD_LOAD_GL(UseProgram);
     RD_LOAD_GL(GetUniformLocation);
     RD_LOAD_GL(Uniform1i);
+    RD_LOAD_GL(Uniform2i);
+    RD_LOAD_GL(Uniform4i);
     RD_LOAD_GL(Uniform1f);
     RD_LOAD_GL(Uniform2f);
     RD_LOAD_GL(Uniform4f);
@@ -86,6 +89,7 @@ bool load_gl_api(GlApi& api, std::string* error) {
     RD_LOAD_GL(DeleteFramebuffers);
     RD_LOAD_GL(BindFramebuffer);
     RD_LOAD_GL(FramebufferTexture2D);
+    RD_LOAD_GL(BlitFramebuffer);
     RD_LOAD_GL(CheckFramebufferStatus);
 
 #undef RD_LOAD_GL

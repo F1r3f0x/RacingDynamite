@@ -329,44 +329,50 @@ void GlUiRenderer::compute_logical_transform(int fb_w, int fb_h, float& scale, f
     oy = (static_cast<float>(fb_h) - kLogicalH * scale) * 0.5f;
 }
 
-void GlUiRenderer::draw_frame_4_3(int fb_w, int fb_h, const CapturedFrame& frame,
-                                  MenuFilter filter) {
+void GlUiRenderer::draw_indexed_4_3(int fb_w, int fb_h, u32 width, u32 height,
+                                    std::span<const u8> pixels, const hal::Palette256& palette,
+                                    u64 cache_key, MenuFilter filter) {
     if (!gl_ || fb_w <= 0 || fb_h <= 0) return;
+    gl_->BindFramebuffer(GL_FRAMEBUFFER, 0);
+    gl_->Disable(GL_SCISSOR_TEST);
     gl_->Viewport(0, 0, fb_w, fb_h);
     gl_->Disable(GL_DEPTH_TEST);
     gl_->Disable(GL_BLEND);
     gl_->ClearColor(0.0f, 0.0f, 0.0f, 1.0f);
     gl_->Clear(GL_COLOR_BUFFER_BIT);
-    if (frame.width == 0 || frame.height == 0 || frame.pixels.empty()) return;
+    if (width == 0 || height == 0 || pixels.size() < static_cast<std::size_t>(width) * height) {
+        return;
+    }
 
+    gl_->ActiveTexture(GL_TEXTURE0);
     gl_->BindTexture(GL_TEXTURE_2D, frame_tex_);
     const GLint gl_filter = (filter == MenuFilter::linear) ? GL_LINEAR : GL_NEAREST;
     gl_->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, gl_filter);
     gl_->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, gl_filter);
 
-    if (frame.generation != uploaded_gen_) {
-        const std::size_t count = static_cast<std::size_t>(frame.width) * frame.height;
+    if (cache_key == 0 || cache_key != uploaded_gen_ || width != tex_w_ || height != tex_h_) {
+        const std::size_t count = static_cast<std::size_t>(width) * height;
         rgba_staging_.resize(count * 4);
         for (std::size_t i = 0; i < count; ++i) {
-            const auto& c = frame.palette[frame.pixels[i]];
+            const auto& c = palette[pixels[i]];
             rgba_staging_[i * 4 + 0] = c.r;
             rgba_staging_[i * 4 + 1] = c.g;
             rgba_staging_[i * 4 + 2] = c.b;
             rgba_staging_[i * 4 + 3] = 255u;
         }
         gl_->PixelStorei(GL_UNPACK_ALIGNMENT, 4);
-        if (frame.width != tex_w_ || frame.height != tex_h_) {
-            gl_->TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, static_cast<GLsizei>(frame.width),
-                            static_cast<GLsizei>(frame.height), 0, GL_RGBA, GL_UNSIGNED_BYTE,
+        if (width != tex_w_ || height != tex_h_) {
+            gl_->TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, static_cast<GLsizei>(width),
+                            static_cast<GLsizei>(height), 0, GL_RGBA, GL_UNSIGNED_BYTE,
                             rgba_staging_.data());
-            tex_w_ = frame.width;
-            tex_h_ = frame.height;
+            tex_w_ = width;
+            tex_h_ = height;
         } else {
-            gl_->TexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, static_cast<GLsizei>(frame.width),
-                               static_cast<GLsizei>(frame.height), GL_RGBA, GL_UNSIGNED_BYTE,
+            gl_->TexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, static_cast<GLsizei>(width),
+                               static_cast<GLsizei>(height), GL_RGBA, GL_UNSIGNED_BYTE,
                                rgba_staging_.data());
         }
-        uploaded_gen_ = frame.generation;
+        uploaded_gen_ = cache_key;
     }
 
     const int unit = std::min(fb_w / 4, fb_h / 3);
@@ -397,6 +403,12 @@ void GlUiRenderer::draw_frame_4_3(int fb_w, int fb_h, const CapturedFrame& frame
     gl_->BufferSubData(GL_ARRAY_BUFFER, 0, sizeof(quad), quad);
     gl_->DrawArrays(GL_TRIANGLES, 0, 6);
     gl_->BindVertexArray(0);
+}
+
+void GlUiRenderer::draw_frame_4_3(int fb_w, int fb_h, const CapturedFrame& frame,
+                                  MenuFilter filter) {
+    draw_indexed_4_3(fb_w, fb_h, frame.width, frame.height, frame.pixels, frame.palette,
+                     frame.generation, filter);
 }
 
 void GlUiRenderer::begin_ui() {
@@ -446,6 +458,9 @@ void GlUiRenderer::push_text(float x, float y, float scale, std::string_view tex
 
 void GlUiRenderer::flush_ui(int fb_w, int fb_h) {
     if (!gl_ || vertices_.empty() || fb_w <= 0 || fb_h <= 0) return;
+    gl_->BindFramebuffer(GL_FRAMEBUFFER, 0);
+    gl_->Disable(GL_SCISSOR_TEST);
+    gl_->Disable(GL_DEPTH_TEST);
     gl_->Viewport(0, 0, fb_w, fb_h);
     gl_->Enable(GL_BLEND);
     gl_->BlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
@@ -464,7 +479,8 @@ void GlUiRenderer::flush_ui(int fb_w, int fb_h) {
     gl_->Disable(GL_BLEND);
 }
 
-void GlUiRenderer::draw_settings_badge(int fb_w, int fb_h, bool gamepad_connected) {
+void GlUiRenderer::draw_settings_badge(int fb_w, int fb_h, bool gamepad_connected,
+                                       bool show_graphics_hint, bool classic_graphics) {
     if (!gl_ || fb_w <= 0 || fb_h <= 0) return;
     float s = 1.0f, ox = 0.0f, oy = 0.0f;
     compute_logical_transform(fb_w, fb_h, s, ox, oy);
@@ -479,6 +495,44 @@ void GlUiRenderer::draw_settings_badge(int fb_w, int fb_h, bool gamepad_connecte
     push_rect(x, y, w * s, h * s, 0.06f, 0.07f, 0.11f, 0.78f);
     push_rect(x, y, 3.0f * s, h * s, 1.0f, 0.816f, 0.165f, 0.95f);
     push_text(x + 9.0f * s, y + 6.0f * s, s, label, 0.95f, 0.96f, 0.98f, 0.95f);
+    if (show_graphics_hint) {
+        const std::string_view gfx_label =
+            classic_graphics
+                ? (gamepad_connected ? "[F1 / R3] Enhanced Graphics" : "[F1] Enhanced Graphics")
+                : (gamepad_connected ? "[F1 / R3] Original Graphics" : "[F1] Original Graphics");
+        const float gw = static_cast<float>(gfx_label.size()) * 8.0f + 16.0f;
+        const float gx = (static_cast<float>(fb_w) - (gw + 12.0f) * s);
+        const float gy = y - (h + 6.0f) * s;
+        push_rect(gx, gy, gw * s, h * s, 0.06f, 0.07f, 0.11f, 0.78f);
+        if (classic_graphics) {
+            push_rect(gx, gy, 3.0f * s, h * s, 1.0f, 0.816f, 0.165f, 0.95f);
+        } else {
+            push_rect(gx, gy, 3.0f * s, h * s, 0.85f, 0.22f, 0.18f, 0.95f);
+        }
+        push_text(gx + 9.0f * s, gy + 6.0f * s, s, gfx_label, 0.95f, 0.96f, 0.98f, 0.95f);
+    }
+    flush_ui(fb_w, fb_h);
+}
+
+void GlUiRenderer::draw_mode_toast(int fb_w, int fb_h, std::string_view text, bool classic_graphics,
+                                   float alpha) {
+    if (!gl_ || fb_w <= 0 || fb_h <= 0 || text.empty() || alpha <= 0.0f) return;
+    const float a = std::clamp(alpha, 0.0f, 1.0f);
+    float s = 1.0f, ox = 0.0f, oy = 0.0f;
+    compute_logical_transform(fb_w, fb_h, s, ox, oy);
+    const float w = static_cast<float>(text.size()) * 8.0f + 20.0f;
+    const float h = 22.0f;
+    const float x = (static_cast<float>(fb_w) - w * s) * 0.5f;
+    const float y = 14.0f * s;
+
+    begin_ui();
+    push_rect(x, y, w * s, h * s, 0.06f, 0.07f, 0.11f, 0.84f * a);
+    if (classic_graphics) {
+        push_rect(x, y, 3.0f * s, h * s, 0.85f, 0.22f, 0.18f, 0.98f * a);
+    } else {
+        push_rect(x, y, 3.0f * s, h * s, 1.0f, 0.816f, 0.165f, 0.98f * a);
+    }
+    push_text(x + 11.0f * s, y + 7.0f * s, s, text, 0.96f, 0.97f, 0.99f, 0.98f * a);
     flush_ui(fb_w, fb_h);
 }
 
@@ -504,7 +558,7 @@ void GlUiRenderer::draw_settings_overlay(int fb_w, int fb_h, const EnhancedSetti
     push_text(lx(kRowX), ly(44.0f), 1.0f * s, "ENHANCED EDITION  //  SETTINGS", 1.0f, 0.816f,
               0.165f);
     push_text(lx(kRowX), ly(60.0f), 1.0f * s,
-              "Changes apply live and save to enhanced.json", 0.70f, 0.74f, 0.82f);
+              "Live apply -> enhanced.json  |  Original GFX: F1 / R3", 0.70f, 0.74f, 0.82f);
 
     const int count = menu.row_count();
     for (int i = 0; i < count; ++i) {

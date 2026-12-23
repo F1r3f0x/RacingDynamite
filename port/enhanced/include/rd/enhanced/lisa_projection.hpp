@@ -27,7 +27,7 @@ struct EnhancedViewportLayout {
     i32 divider_w = 0;
     f64 scale_x = 550.0;
     f64 scale_y = 550.0;
-    f64 depth_bias = 25.0;
+    f64 depth_bias = 10.0;
     bool uses_fbo = false;
 };
 
@@ -36,8 +36,8 @@ struct CameraBasis {
     std::array<f64, 9> view_mat{}; // row-major 3x3: rows vx, vy, vz
     f64 scale_x = 550.0;
     f64 scale_y = 550.0;
-    f64 depth_bias = 25.0;
-    f64 min_depth = 100.0;
+    f64 depth_bias = 10.0;
+    f64 min_depth = 40.0;
     f64 vp_w = 800.0;
     f64 vp_h = 600.0;
     bool mirrored = false;

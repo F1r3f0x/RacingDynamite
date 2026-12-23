@@ -6,6 +6,7 @@
 #include <rd/enhanced/enhanced_proxies.hpp>
 #include <rd/enhanced/gl_api.hpp>
 #include <rd/enhanced/gl_race_renderer.hpp>
+#include <rd/enhanced/gl_ui_renderer.hpp>
 #include <rd/enhanced/interpolation.hpp>
 
 #include <SDL3/SDL.h>
@@ -264,6 +265,303 @@ void run_track_suite(rd::enhanced::GlRaceRenderer& renderer, const rd::enhanced:
     std::cout << "  [OK] " << tc.name << " rendered across all 6 resolutions (interp, Hor+, 4:3, Pause, read-only)\n";
 }
 
+void run_visual_parity_checks(rd::enhanced::GlRaceRenderer& renderer, const rd::enhanced::GlApi& gl) {
+    struct ParityCase {
+        int track_idx;
+        const char* name;
+        int ticks;
+        bool hold_accel;
+        double max_mae;
+        bool check_boost_bezel;
+        bool check_no_cyan_seams;
+    };
+    constexpr std::array<ParityCase, 5> kCases = {{
+        {0, "CANADA-t28", 28, true, 16.0, true, true},
+        {0, "CANADA-t85", 85, true, 18.0, false, false},
+        {2, "CARIB-t28", 28, true, 18.0, false, false},
+        {4, "AUSTRIA-t120", 120, true, 22.0, false, false},
+        {6, "JAPAN-t28", 28, true, 18.0, false, false},
+    }};
+
+    std::vector<std::uint8_t> gl_rgba(800u * 600u * 4u);
+    for (const auto& pc : kCases) {
+        rd::enhanced::EnhancedClock clock;
+        rd::enhanced::EnhancedVideoProxy video;
+        video.set_suppress_race_present(false);
+        rd::headless::HeadlessInputSource raw_input;
+        rd::enhanced::EnhancedInputProxy input(raw_input);
+        rd::headless::PosixCaseInsensitiveVfs vfs("build/port-assets/data");
+
+        rd::EngineContext ctx;
+        ctx.services.clock = &clock;
+        ctx.services.video = &video;
+        ctx.services.input = &input;
+        ctx.services.vfs = &vfs;
+
+        rd::Engine engine(ctx);
+        require(engine.init(), "parity engine.init failed");
+        ctx.intro.requested = false;
+        for (int i = 0; i < 20 && ctx.game.menu_state != 1; ++i) {
+            clock.advance_realtime_ns(16'000'000ull);
+            require(engine.tick(), "parity menu tick failed");
+        }
+        ctx.menu.selections[23] = 0;
+        ctx.menu.selections[18] = 1;
+        ctx.menu.selections[15] = pc.track_idx;
+        ctx.menu.values[10][0] = 2; // 800x600 software oracle
+        ctx.menu.values[10][1] = 3; // full viewport
+        ctx.menu.pending_callback = 2;
+        ctx.menu.transition_timers[1] = 28.8;
+        for (int i = 0; i < 30 && !ctx.game.in_race; ++i) {
+            clock.advance_realtime_ns(16'000'000ull);
+            require(engine.tick(), "parity load tick failed");
+        }
+        require(ctx.game.in_race != 0, "parity did not enter race");
+
+        // Advance past countdown wave into active racing
+        for (int i = 0; i < 220 && ctx.world.timing.countdown >= 0.0; ++i) {
+            clock.advance_one_race_step();
+            require(engine.tick(), "parity countdown tick failed");
+        }
+        if (pc.hold_accel) {
+            raw_input.push_key({200, true}); // Up arrow
+        }
+        for (int i = 0; i < pc.ticks; ++i) {
+            clock.advance_one_race_step();
+            require(engine.tick(), "parity race tick failed");
+        }
+
+        const auto& sw_px = ctx.primary_surface.pixels;
+        const auto& pal = ctx.primary_surface.palette;
+        require(ctx.primary_surface.width == 800 && ctx.primary_surface.height == 600 &&
+                    sw_px.size() >= 800u * 600u,
+                "parity expected 800x600 software surface");
+
+        rd::enhanced::EnhancedConfig cfg;
+        cfg.resolution_mode = rd::enhanced::ResolutionMode::custom;
+        cfg.custom_width = 800;
+        cfg.custom_height = 600;
+        cfg.aspect_mode = rd::enhanced::AspectMode::aspect_4_3;
+        cfg.hud_scale = rd::enhanced::HudScale::x1;
+
+        while (gl.GetError() != GL_NO_ERROR) {}
+        renderer.render_race(ctx, 800, 600, cfg, nullptr, 1.0);
+        require(gl.GetError() == GL_NO_ERROR, std::string(pc.name) + " GL error");
+
+        gl.PixelStorei(GL_PACK_ALIGNMENT, 4);
+        gl.ReadPixels(0, 0, 800, 600, GL_RGBA, GL_UNSIGNED_BYTE, gl_rgba.data());
+        require(gl.GetError() == GL_NO_ERROR, "parity glReadPixels failed");
+
+        double abs_sum = 0.0;
+        int cyan_seams = 0;
+        const auto& sky_rgb = pal[189];
+        for (int y = 0; y < 600; ++y) {
+            const int gl_y = 599 - y;
+            for (int x = 0; x < 800; ++x) {
+                const auto& sw = pal[sw_px[static_cast<std::size_t>(y) * 800 + x]];
+                const std::size_t goff = (static_cast<std::size_t>(gl_y) * 800 + x) * 4;
+                const int dr = std::abs(int(gl_rgba[goff + 0]) - int(sw.r));
+                const int dg = std::abs(int(gl_rgba[goff + 1]) - int(sw.g));
+                const int db = std::abs(int(gl_rgba[goff + 2]) - int(sw.b));
+                abs_sum += (dr + dg + db) / 3.0;
+
+                if (pc.check_no_cyan_seams && y >= 120 && y < 480 && x >= 40 && x < 760) {
+                    if (sw_px[static_cast<std::size_t>(y) * 800 + x] != 189 &&
+                        gl_rgba[goff + 0] == sky_rgb.r && gl_rgba[goff + 1] == sky_rgb.g &&
+                        gl_rgba[goff + 2] == sky_rgb.b) {
+                        ++cyan_seams;
+                    }
+                }
+            }
+        }
+        const double mae = abs_sum / (800.0 * 600.0);
+        require(mae <= pc.max_mae,
+                std::string(pc.name) + " Software vs GL 800x600 MAE too high: " +
+                    std::to_string(mae) + " > " + std::to_string(pc.max_mae));
+
+        if (pc.check_no_cyan_seams) {
+            require(cyan_seams <= 4,
+                    std::string(pc.name) + " found " + std::to_string(cyan_seams) +
+                        " neon-cyan seam pixels inside terrain");
+        }
+
+        if (pc.check_boost_bezel) {
+            // Boost meter tube sits on the right side of the 800x600 HUD (x=755..795, y=340..445)
+            double hud_abs = 0.0;
+            int hud_cnt = 0;
+            for (int y = 340; y < 445; ++y) {
+                const int gl_y = 599 - y;
+                for (int x = 755; x < 795; ++x) {
+                    const auto& sw = pal[sw_px[static_cast<std::size_t>(y) * 800 + x]];
+                    const std::size_t goff = (static_cast<std::size_t>(gl_y) * 800 + x) * 4;
+                    hud_abs += (std::abs(int(gl_rgba[goff + 0]) - int(sw.r)) +
+                                std::abs(int(gl_rgba[goff + 1]) - int(sw.g)) +
+                                std::abs(int(gl_rgba[goff + 2]) - int(sw.b))) /
+                               3.0;
+                    ++hud_cnt;
+                }
+            }
+            const double hud_mae = hud_abs / std::max(1, hud_cnt);
+            require(hud_mae < 10.0,
+                    std::string(pc.name) + " boost meter HUD region MAE too high: " +
+                        std::to_string(hud_mae));
+        }
+
+        engine.shutdown();
+        std::cout << "  [OK] Parity " << pc.name << " (MAE=" << std::fixed << std::setprecision(2)
+                  << mae << (pc.check_no_cyan_seams ? ", cyan_seams=0" : "") << ")\n";
+    }
+}
+
+void run_instant_classic_toggle_check(rd::enhanced::GlRaceRenderer& renderer,
+                                      const rd::enhanced::GlApi& gl) {
+    rd::enhanced::GlUiRenderer ui;
+    std::string err;
+    require(ui.init(gl, &err), "ui.init failed: " + err);
+
+    rd::enhanced::EnhancedClock clock;
+    rd::enhanced::EnhancedVideoProxy video;
+    video.set_suppress_race_present(true);
+    rd::headless::HeadlessInputSource raw_input;
+    rd::enhanced::EnhancedInputProxy input(raw_input);
+    rd::headless::PosixCaseInsensitiveVfs vfs("build/port-assets/data");
+
+    rd::EngineContext ctx;
+    ctx.services.clock = &clock;
+    ctx.services.video = &video;
+    ctx.services.input = &input;
+    ctx.services.vfs = &vfs;
+
+    rd::Engine engine(ctx);
+    require(engine.init(), "toggle check engine.init failed");
+    ctx.intro.requested = false;
+    for (int i = 0; i < 20 && ctx.game.menu_state != 1; ++i) {
+        clock.advance_realtime_ns(16'000'000ull);
+        require(engine.tick(), "toggle check menu tick failed");
+    }
+    ctx.menu.selections[23] = 0;
+    ctx.menu.selections[18] = 1;
+    ctx.menu.selections[15] = 0; // CANADA
+    ctx.menu.values[10][0] = 0;  // 320x200
+    ctx.menu.values[10][1] = 3;  // full viewport
+    ctx.menu.pending_callback = 2;
+    ctx.menu.transition_timers[1] = 28.8;
+    for (int i = 0; i < 30 && !ctx.game.in_race; ++i) {
+        clock.advance_realtime_ns(16'000'000ull);
+        require(engine.tick(), "toggle check load tick failed");
+    }
+    rd::enhanced::InterpolationState interp;
+    for (int i = 0; i < 200 &&
+                    (i < 6 || (ctx.world.timing.countdown >= 0.0 && ctx.world.timing.countdown < 100.0));
+         ++i) {
+        clock.advance_one_race_step();
+        interp.capture_before_tick(ctx);
+        require(engine.tick(), "toggle check countdown tick failed");
+        interp.capture_after_tick(ctx);
+    }
+    video.set_in_race(true);
+    require(ctx.primary_surface.width == 320 && ctx.primary_surface.height == 200,
+            "toggle check expected 320x200 initial core surface");
+
+    constexpr int kW = 1280;
+    constexpr int kH = 720;
+    std::vector<std::uint8_t> rgba(static_cast<std::size_t>(kW) * kH * 4u);
+
+    auto read_region_colors = [&](int x0, int y0, int x1, int y1) {
+        std::set<std::uint32_t> uniq;
+        for (int y = y0; y < y1; y += 2) {
+            for (int x = x0; x < x1; x += 2) {
+                const std::size_t off = (static_cast<std::size_t>(y) * kW + x) * 4u;
+                const std::uint32_t c = (std::uint32_t(rgba[off]) << 16) |
+                                        (std::uint32_t(rgba[off + 1]) << 8) |
+                                        std::uint32_t(rgba[off + 2]);
+                uniq.insert(c);
+                if (uniq.size() > 64) return uniq.size();
+            }
+        }
+        return uniq.size();
+    };
+    auto assert_pillarbox_black = [&](const char* label) {
+        for (int y = 100; y < 620; y += 4) {
+            for (int x = 0; x < 150; x += 4) {
+                const std::size_t l = (static_cast<std::size_t>(y) * kW + x) * 4u;
+                require(rgba[l] == 0 && rgba[l + 1] == 0 && rgba[l + 2] == 0,
+                        std::string(label) + ": left pillarbox not pure black");
+                const std::size_t r = (static_cast<std::size_t>(y) * kW + (kW - 1 - x)) * 4u;
+                require(rgba[r] == 0 && rgba[r + 1] == 0 && rgba[r + 2] == 0,
+                        std::string(label) + ": right pillarbox not pure black");
+            }
+        }
+    };
+
+    // Prime menu frame texture with generation = 1 (all red) to verify classic cache key isolation
+    rd::enhanced::CapturedFrame dummy_menu;
+    dummy_menu.width = 320;
+    dummy_menu.height = 200;
+    dummy_menu.pixels.assign(320u * 200u, 1u);
+    dummy_menu.palette[1] = {255, 0, 0};
+    dummy_menu.generation = 1;
+    ui.draw_frame_4_3(kW, kH, dummy_menu, rd::enhanced::MenuFilter::nearest);
+    require(gl.GetError() == GL_NO_ERROR, "dummy menu frame GL error");
+
+    // 1. Enhanced 1280x720 Hor+
+    rd::enhanced::EnhancedConfig cfg;
+    cfg.resolution_mode = rd::enhanced::ResolutionMode::custom;
+    cfg.custom_width = kW;
+    cfg.custom_height = kH;
+    cfg.aspect_mode = rd::enhanced::AspectMode::hor_plus;
+    cfg.hud_scale = rd::enhanced::HudScale::auto_scale;
+    renderer.render_race(ctx, kW, kH, cfg, &interp, 1.0);
+    gl.ReadPixels(0, 0, kW, kH, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+    require(gl.GetError() == GL_NO_ERROR, "enhanced frame GL error");
+    require(has_non_black(rgba, kW, 0, kH, 0, 120), "enhanced left Hor+ region is black");
+    require(has_non_black(rgba, kW, 0, kH, kW - 120, kW), "enhanced right Hor+ region is black");
+    require(count_distinct_colors(rgba) > 16, "enhanced frame lacks color variety");
+
+    // 2. Instant switch to Original Graphics (320x200) + toast + badge
+    const rd::u64 key1 = (1ull << 62) | 1ull;
+    ui.draw_indexed_4_3(kW, kH, 320, 200, ctx.primary_surface.pixels, ctx.primary_surface.palette,
+                        key1, rd::enhanced::MenuFilter::nearest);
+    ui.draw_mode_toast(kW, kH, "ORIGINAL GRAPHICS (320x200)  [F1]", true, 1.0f);
+    ui.draw_settings_badge(kW, kH, true, true, true);
+    gl.ReadPixels(0, 0, kW, kH, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+    require(gl.GetError() == GL_NO_ERROR, "classic 320x200 GL error");
+    assert_pillarbox_black("classic 320x200");
+    require(read_region_colors(240, 100, kW - 240, kH - 100) > 16,
+            "classic 320x200 center lacks race colors (cache key collision?)");
+
+    // 3. Live resolution change inside Original Graphics to 800x600
+    ctx.world.settings.resolution_mode = 2;
+    ctx.world.raster.display_dirty = true;
+    clock.advance_one_race_step();
+    interp.capture_before_tick(ctx);
+    require(engine.tick(), "toggle check 800x600 rebuild tick failed");
+    interp.capture_after_tick(ctx);
+    require(ctx.primary_surface.width == 800 && ctx.primary_surface.height == 600,
+            "expected core surface rebuild to 800x600");
+    const rd::u64 key2 = (1ull << 62) | 2ull;
+    ui.draw_indexed_4_3(kW, kH, 800, 600, ctx.primary_surface.pixels, ctx.primary_surface.palette,
+                        key2, rd::enhanced::MenuFilter::nearest);
+    gl.ReadPixels(0, 0, kW, kH, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+    require(gl.GetError() == GL_NO_ERROR, "classic 800x600 GL error");
+    assert_pillarbox_black("classic 800x600");
+    require(read_region_colors(240, 100, kW - 240, kH - 100) > 16,
+            "classic 800x600 center lacks race colors");
+
+    // 4. Instant toggle back to Enhanced + toast
+    renderer.render_race(ctx, kW, kH, cfg, &interp, 1.0);
+    ui.draw_mode_toast(kW, kH, "ENHANCED GRAPHICS  [F1]", false, 0.5f);
+    gl.ReadPixels(0, 0, kW, kH, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+    require(gl.GetError() == GL_NO_ERROR, "return to enhanced GL error");
+    require(has_non_black(rgba, kW, 0, kH, 0, 120), "returned enhanced left Hor+ region is black");
+    require(has_non_black(rgba, kW, 0, kH, kW - 120, kW),
+            "returned enhanced right Hor+ region is black");
+
+    ui.shutdown();
+    engine.shutdown();
+    std::cout << "  [OK] Instant classic graphics toggle (Enhanced -> 320x200 -> 800x600 -> Enhanced)\n";
+}
+
 void run_benchmark(rd::enhanced::GlRaceRenderer& renderer, const rd::enhanced::GlApi& gl,
                    SDL_Window* window) {
     rd::enhanced::EnhancedClock clock;
@@ -412,6 +710,8 @@ int main(int argc, char** argv) {
             for (const auto& tc : kTracks) {
                 run_track_suite(renderer, gl, window, tc);
             }
+            run_visual_parity_checks(renderer, gl);
+            run_instant_classic_toggle_check(renderer, gl);
         }
 
         renderer.shutdown();

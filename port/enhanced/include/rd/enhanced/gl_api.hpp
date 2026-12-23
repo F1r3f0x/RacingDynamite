@@ -14,6 +14,7 @@ struct GlApi {
     void(APIENTRY* Scissor)(GLint x, GLint y, GLsizei width, GLsizei height) = nullptr;
     void(APIENTRY* ClearColor)(GLfloat r, GLfloat g, GLfloat b, GLfloat a) = nullptr;
     void(APIENTRY* Clear)(GLbitfield mask) = nullptr;
+    void(APIENTRY* ClearBufferuiv)(GLenum buffer, GLint drawbuffer, const GLuint* value) = nullptr;
     void(APIENTRY* Enable)(GLenum cap) = nullptr;
     void(APIENTRY* Disable)(GLenum cap) = nullptr;
     void(APIENTRY* BlendFunc)(GLenum sfactor, GLenum dfactor) = nullptr;
@@ -65,6 +66,8 @@ struct GlApi {
     void(APIENTRY* UseProgram)(GLuint program) = nullptr;
     GLint(APIENTRY* GetUniformLocation)(GLuint program, const GLchar* name) = nullptr;
     void(APIENTRY* Uniform1i)(GLint location, GLint v0) = nullptr;
+    void(APIENTRY* Uniform2i)(GLint location, GLint v0, GLint v1) = nullptr;
+    void(APIENTRY* Uniform4i)(GLint location, GLint v0, GLint v1, GLint v2, GLint v3) = nullptr;
     void(APIENTRY* Uniform1f)(GLint location, GLfloat v0) = nullptr;
     void(APIENTRY* Uniform2f)(GLint location, GLfloat v0, GLfloat v1) = nullptr;
     void(APIENTRY* Uniform4f)(GLint location, GLfloat v0, GLfloat v1, GLfloat v2, GLfloat v3) = nullptr;
@@ -91,6 +94,9 @@ struct GlApi {
     void(APIENTRY* BindFramebuffer)(GLenum target, GLuint framebuffer) = nullptr;
     void(APIENTRY* FramebufferTexture2D)(GLenum target, GLenum attachment, GLenum textarget,
                                          GLuint texture, GLint level) = nullptr;
+    void(APIENTRY* BlitFramebuffer)(GLint srcX0, GLint srcY0, GLint srcX1, GLint srcY1,
+                                    GLint dstX0, GLint dstY0, GLint dstX1, GLint dstY1,
+                                    GLbitfield mask, GLenum filter) = nullptr;
     GLenum(APIENTRY* CheckFramebufferStatus)(GLenum target) = nullptr;
 
     int major_version = 0;

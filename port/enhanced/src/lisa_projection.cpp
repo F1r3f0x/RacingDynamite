@@ -72,7 +72,7 @@ EnhancedViewportLayout compute_viewport_layout(i32 fb_w, i32 fb_h, const Enhance
     // Classic 800x600 square-pixel focal length: preserves exact vertical FOV while Hor+ expands X.
     layout.scale_y = static_cast<f64>(layout.canvas.h) * (550.0 / 600.0);
     layout.scale_x = layout.scale_y;
-    layout.depth_bias = 25.0;
+    layout.depth_bias = 10.0;
     return layout;
 }
 
@@ -238,7 +238,7 @@ bool is_object_in_frustum_f64(const CameraBasis& basis, const std::array<f64, 3>
     const f64 w = basis.depth_bias + zc;
 
     if (w + radius <= 1.0) return false;
-    if (zc - radius > 26000.0) return false;
+    if (zc - radius > 150000.0) return false;
 
     const f64 half_tan_x = (basis.vp_w * 0.5) / basis.scale_x;
     const f64 half_tan_y = (basis.vp_h * 0.5) / basis.scale_y;

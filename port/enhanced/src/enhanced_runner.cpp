@@ -76,6 +76,7 @@ class EnhancedSdlInput final : public hal::IInputSource {
     bool settings_open = false;
     bool back_toggles_settings = true;
     bool gamepad_toggle_requested = false;
+    bool gamepad_graphics_toggle_requested = false;
     bool fullscreen_toggle_requested = false;
     bool f2_toggle_requested = false;
     UiHints ui_hints{};
@@ -379,6 +380,10 @@ class EnhancedSdlInput final : public hal::IInputSource {
             else if (btn == SDL_GAMEPAD_BUTTON_BACK) gamepad_toggle_requested = true;
             return;
         }
+        if (b.down && btn == SDL_GAMEPAD_BUTTON_RIGHT_STICK) {
+            gamepad_graphics_toggle_requested = true;
+            return;
+        }
         if (b.down && btn == SDL_GAMEPAD_BUTTON_BACK && back_toggles_settings) {
             gamepad_toggle_requested = true;
             return;
@@ -670,8 +675,9 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
     engine.on_best_trial = [&](const auto& best) { profile.save_trial(best); };
     ctx.intro.requested = opts.intro && opts.ghost_path.empty();
 
+    bool classic_graphics = false;
     auto clamp_core_race_display = [&]() {
-        if (!gl_active) return;
+        if (!gl_active || classic_graphics) return;
         if (ctx.game.race_load_stage == 2 || ctx.game.in_race != 0) {
             if (ctx.world.settings.resolution_mode != 0 || ctx.world.settings.screen_size != 0) {
                 ctx.world.settings.resolution_mode = 0;
@@ -731,6 +737,30 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
     int exit_page_10_guard = 0;
     std::string status_msg;
     u64 status_until_ns = 0;
+    u64 race_surface_generation = 1;
+    i32 last_classic_w = 0;
+    i32 last_classic_h = 0;
+    std::string mode_toast_msg;
+    u64 mode_toast_until_ns = 0;
+    constexpr u64 kModeToastDurationNs = 1'800'000'000ull;
+    constexpr u64 kModeToastFadeNs = 500'000'000ull;
+
+    auto is_gpu_race_active = [&]() {
+        return gl_active && ctx.game.in_race != 0 && ctx.world.timing.active &&
+               !ctx.world.racers.empty() && !ctx.world.cameras.empty();
+    };
+    auto show_mode_toast = [&](u64 now_ns) {
+        const std::string_view hint = sdl_input.any_gamepad() ? "[F1 / R3]" : "[F1]";
+        if (classic_graphics) {
+            const i32 sw = ctx.primary_surface.width > 0 ? ctx.primary_surface.width : 320;
+            const i32 sh = ctx.primary_surface.height > 0 ? ctx.primary_surface.height : 200;
+            mode_toast_msg = "ORIGINAL GRAPHICS (" + std::to_string(sw) + "x" +
+                             std::to_string(sh) + ")  " + std::string(hint);
+        } else {
+            mode_toast_msg = "ENHANCED GRAPHICS  " + std::string(hint);
+        }
+        mode_toast_until_ns = now_ns + kModeToastDurationNs;
+    };
 
     auto set_settings_open = [&](bool open, bool from_page_10 = false) {
         settings_open = open;
@@ -770,8 +800,13 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
         {
             const auto& w = ctx.world;
             const bool in_race = ctx.game.in_race != 0;
-            const bool gpu_race_active = gl_active && in_race && ctx.world.timing.active &&
-                                         !ctx.world.racers.empty() && !ctx.world.cameras.empty();
+            if (ctx.game.menu_state == 1 && !in_race && !ctx.game.race_load_stage) {
+                classic_graphics = false;
+                last_classic_w = 0;
+                last_classic_h = 0;
+                mode_toast_until_ns = 0;
+            }
+            const bool gpu_race_active = is_gpu_race_active();
             const bool paused = ctx.platform.race_paused != 0;
             const auto page = w.results.page;
             const bool play_again = in_race && page != 0 && !paused && w.settings.game_mode != 0 &&
@@ -786,6 +821,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             sdl_input.back_toggles_settings = !in_race || paused;
             video_proxy.set_in_race(gpu_race_active);
             input_proxy.set_in_race(in_race);
+            input_proxy.set_block_legacy_display_keys(!classic_graphics);
         }
 
         sdl_input.pump();
@@ -812,6 +848,8 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             bool close = sdl_input.f2_toggle_requested || sdl_input.gamepad_toggle_requested;
             sdl_input.f2_toggle_requested = false;
             sdl_input.gamepad_toggle_requested = false;
+            sdl_input.gamepad_graphics_toggle_requested = false;
+            (void)input_proxy.consume_graphics_toggle();
 
             if (gl_active && window) {
                 int fb_w = 0, fb_h = 0;
@@ -848,8 +886,24 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             sdl_input.menu_inputs.clear();
             if (close) set_settings_open(false);
         } else {
-            // Check F2 or Gamepad Back toggle during gameplay/menus
+            // Check F1 / R3 instant graphics toggle and F2 / Gamepad Back settings toggle
             input_proxy.poll();
+            const bool gfx_toggle = input_proxy.consume_graphics_toggle() ||
+                                    sdl_input.gamepad_graphics_toggle_requested;
+            sdl_input.gamepad_graphics_toggle_requested = false;
+            if (gfx_toggle && is_gpu_race_active()) {
+                classic_graphics = !classic_graphics;
+                input_proxy.set_block_legacy_display_keys(!classic_graphics);
+                if (!classic_graphics) {
+                    clamp_core_race_display();
+                    last_classic_w = 0;
+                    last_classic_h = 0;
+                } else {
+                    last_classic_w = ctx.primary_surface.width;
+                    last_classic_h = ctx.primary_surface.height;
+                }
+                show_mode_toast(frame_start_ns);
+            }
             const bool toggle = input_proxy.consume_settings_toggle() || sdl_input.gamepad_toggle_requested;
             sdl_input.gamepad_toggle_requested = false;
             if (toggle) {
@@ -886,6 +940,9 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                     }
                     running = false;
                     return false;
+                }
+                if (ctx.game.in_race != 0) {
+                    if (++race_surface_generation == 0) race_surface_generation = 1;
                 }
                 if (ctx.game.in_race != 0 && ctx.world.timing.active) {
                     interp.capture_after_tick(ctx);
@@ -928,6 +985,14 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                     run_one_tick();
                 }
             }
+            if (classic_graphics && is_gpu_race_active() && ctx.primary_surface.width > 0 &&
+                ctx.primary_surface.height > 0 &&
+                (ctx.primary_surface.width != last_classic_w ||
+                 ctx.primary_surface.height != last_classic_h)) {
+                if (last_classic_w != 0) show_mode_toast(frame_start_ns);
+                last_classic_w = ctx.primary_surface.width;
+                last_classic_h = ctx.primary_surface.height;
+            }
         }
 
         sdl_audio.fill_audio(engine);
@@ -936,14 +1001,25 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
         if (gl_active && window) {
             int fb_w = 0, fb_h = 0;
             SDL_GetWindowSizeInPixels(window, &fb_w, &fb_h);
-            const bool gpu_race_active = ctx.game.in_race != 0 && ctx.world.timing.active &&
-                                         !ctx.world.racers.empty() && !ctx.world.cameras.empty();
+            const bool gpu_race_active = is_gpu_race_active();
             if (gpu_race_active) {
-                const bool freeze_interp = settings_open || ctx.platform.race_paused != 0 ||
-                                           !enh_profile.config().interpolation ||
-                                           opts.tick_limit != 0;
-                const f64 alpha = freeze_interp ? 1.0 : clock.interpolation_alpha(true);
-                race_renderer.render_race(ctx, fb_w, fb_h, enh_profile.config(), &interp, alpha);
+                if (classic_graphics) {
+                    const u32 sw =
+                        ctx.primary_surface.width > 0 ? static_cast<u32>(ctx.primary_surface.width) : 0u;
+                    const u32 sh =
+                        ctx.primary_surface.height > 0 ? static_cast<u32>(ctx.primary_surface.height) : 0u;
+                    const u64 classic_key =
+                        (1ull << 62) | (race_surface_generation & ((1ull << 62) - 1ull));
+                    ui_renderer.draw_indexed_4_3(fb_w, fb_h, sw, sh, ctx.primary_surface.pixels,
+                                                 ctx.primary_surface.palette, classic_key,
+                                                 MenuFilter::nearest);
+                } else {
+                    const bool freeze_interp = settings_open || ctx.platform.race_paused != 0 ||
+                                               !enh_profile.config().interpolation ||
+                                               opts.tick_limit != 0;
+                    const f64 alpha = freeze_interp ? 1.0 : clock.interpolation_alpha(true);
+                    race_renderer.render_race(ctx, fb_w, fb_h, enh_profile.config(), &interp, alpha);
+                }
             } else {
                 interp.reset();
                 ui_renderer.draw_frame_4_3(fb_w, fb_h, video_proxy.last_frame(),
@@ -952,7 +1028,19 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             if (!settings_open &&
                 ((!ctx.game.in_race && ctx.game.menu_state == 1 && ctx.intro.elapsed == 0.0) ||
                  (ctx.game.in_race && ctx.platform.race_paused != 0))) {
-                ui_renderer.draw_settings_badge(fb_w, fb_h, sdl_input.any_gamepad());
+                ui_renderer.draw_settings_badge(fb_w, fb_h, sdl_input.any_gamepad(),
+                                                gpu_race_active && ctx.platform.race_paused != 0,
+                                                classic_graphics);
+            }
+            if (!settings_open && gpu_race_active && frame_start_ns < mode_toast_until_ns &&
+                !mode_toast_msg.empty()) {
+                const u64 rem_ns = mode_toast_until_ns - frame_start_ns;
+                const float toast_alpha =
+                    (rem_ns < kModeToastFadeNs)
+                        ? static_cast<float>(rem_ns) / static_cast<float>(kModeToastFadeNs)
+                        : 1.0f;
+                ui_renderer.draw_mode_toast(fb_w, fb_h, mode_toast_msg, classic_graphics,
+                                            toast_alpha);
             }
             if (settings_open) {
                 const std::string_view msg =
