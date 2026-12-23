@@ -224,9 +224,25 @@ bool play_championship(const std::filesystem::path& path, rd::EngineContext& ctx
                   << ctx.game.championship_credits << ' ' << std::setprecision(17)
                   << driver.race_time_snapshot;
         for (double lap : driver.splits) std::cout << ' ' << lap;
+        for (std::size_t i = 0; i < scores.size(); ++i) check(world.results.scores[i] == scores[i]);
+        const int credits = ctx.game.championship_credits;
+        tap(SDL_SCANCODE_RETURN);
+        std::array<rd::i32, 6> settled{};
+        if (qualified && round + 1 < courses) {
+            // Unfinished AI cars keep racing during the 50-frame fade-out until
+            // leave_race() passes finish_position to rd_advance_round().
+            for (int i = 0; i < 200 && ctx.game.in_race; ++i) {
+                for (std::size_t j = 0; j < settled.size(); ++j)
+                    settled[j] = world.racers[j].finish_position;
+                step();
+            }
+            check(!ctx.game.in_race);
+        } else {
+            for (std::size_t j = 0; j < settled.size(); ++j)
+                settled[j] = world.racers[j].finish_position;
+        }
         for (std::size_t i = 0; i < scores.size(); ++i) {
-            check(world.results.scores[i] == scores[i]);
-            const auto place = world.racers[i].finish_position;
+            const auto place = settled[i];
             if (qualified) {
                 check(place >= 1 && place <= 6);
                 previous_places[i] = place;
@@ -235,8 +251,6 @@ bool play_championship(const std::filesystem::path& path, rd::EngineContext& ctx
             std::cout << ' ' << place;
         }
         std::cout << std::endl;
-        const int credits = ctx.game.championship_credits;
-        tap(SDL_SCANCODE_RETURN);
         if (qualified) {
             ++round;
             retries = 0;
@@ -474,6 +488,8 @@ void live_race(const char* path, const char* assets, const char* recording, std:
     } else {
         check(w.results.page == 1 && w.racers.front().completed_laps == 3);
         if (single) {
+            for (int i = 0; i < 8 && !w.results.published[0]; ++i) step();
+            check(w.results.published[0]);
             const auto& car = w.racers.front();
             const auto& player = w.players.front();
             check(w.racers.size() == 6 && player.controller_kind == 0 && car.has_quit_or_finished);
@@ -494,6 +510,339 @@ void live_race(const char* path, const char* assets, const char* recording, std:
     } else if (!single) {
         profile.store(engine);
     }
+    engine.shutdown();
+}
+
+void live_single_race_retry(const char* path, const char* assets) {
+    rd::sdl::Backend backend;
+    check(backend.open());
+    rd::headless::FixedStepClock clock(16);
+    rd::headless::PosixCaseInsensitiveVfs files(assets);
+    rd::sdl::Profile profile(path);
+    rd::EngineContext ctx;
+    ctx.services.clock = &clock;
+    ctx.services.input = &backend;
+    ctx.services.video = &backend;
+    ctx.services.vfs = &files;
+    rd::Engine engine(ctx);
+    check(engine.init());
+    profile.load(engine);
+    ctx.intro.requested = false;
+    engine.on_menu_settings_applied = [&] { profile.store(engine); };
+
+    int fade_updates = 0;
+    auto step = [&] {
+        const bool was_racing = ctx.game.in_race;
+        const int fade = ctx.world.results.fade;
+        check(backend.begin_frame() && engine.tick());
+        if (ctx.world.results.fade < fade || (was_racing && !ctx.game.in_race)) ++fade_updates;
+        if (ctx.world.timing.active && ctx.world.timing.updates)
+            ctx.world.players.at(0).controller_kind = ctx.world.results.page ? 0 : 1;
+        clock.advance();
+    };
+    const auto push_key = [](SDL_Scancode scan, bool down) {
+        SDL_Event key{};
+        key.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+        key.key.scancode = scan;
+        key.key.down = down;
+        check(SDL_PushEvent(&key));
+    };
+    auto tap = [&](SDL_Scancode scan) {
+        for (bool down : {true, false}) {
+            push_key(scan, down);
+            step();
+        }
+    };
+    auto wait_menu = [&] {
+        for (int f = 0; f < 120 && ctx.menu.control_delay; ++f) step();
+        check(!ctx.menu.control_delay);
+    };
+
+    tap(SDL_SCANCODE_RETURN); // language (24) -> main (23)
+    tap(SDL_SCANCODE_RETURN); // main (23) -> race_mode (18)
+    check(ctx.menu.active_page == 18);
+    for (int guard = 0; guard < 4 && ctx.menu.selected_item != 1; ++guard) {
+        tap(SDL_SCANCODE_DOWN);
+        wait_menu();
+    }
+    check(ctx.menu.selected_item == 1);
+    tap(SDL_SCANCODE_RETURN); // Single Race -> car select (16/17)
+    check(ctx.menu.active_page == 16 || ctx.menu.active_page == 17);
+    for (int guard = 0; guard < 12 && ctx.menu.values[ctx.menu.active_page][0] != 0; ++guard) {
+        tap(SDL_SCANCODE_LEFT);
+        wait_menu();
+    }
+    tap(SDL_SCANCODE_RETURN); // car -> track select (15)
+    check(ctx.menu.active_page == 15);
+    for (int guard = 0; guard < 8 && ctx.menu.selected_item != 0; ++guard) {
+        tap(SDL_SCANCODE_UP);
+        wait_menu();
+    }
+    check(ctx.menu.selected_item == 0);
+    tap(SDL_SCANCODE_RETURN); // track 0 (Canada) -> race load
+
+    auto& w = ctx.world;
+    auto run_to_board = [&] {
+        for (int i = 0; i < 15000 && !(ctx.game.in_race && w.results.page == 1); ++i) step();
+        check(ctx.game.in_race && w.settings.game_mode == 1 && w.track.index == 0 && w.results.page == 1);
+        // Wait for an advanced results-board frame with controller_kind == 0 and
+        // !results_fading() so publish_records() commits the lap/race times.
+        for (int i = 0; i < 8 && !w.results.published[0]; ++i) step();
+        check(w.results.published[0]);
+        check(w.racers.size() == 6 && w.racers.front().completed_laps == 3 && w.racers.front().has_quit_or_finished);
+        const auto& c = w.racers.front();
+        return std::pair{c.race_time_snapshot, c.splits};
+    };
+
+    const auto initial_records = ctx.menu.saved_settings().track_records[0];
+    const auto [total1, laps1] = run_to_board();
+    const auto grid1 = w.settings.driver_order;
+    std::cout << "race1 " << std::setprecision(17) << total1;
+    for (double lap : laps1) std::cout << ' ' << lap;
+    std::cout << " place=" << w.racers.front().finish_position << std::endl;
+
+    fade_updates = 0;
+    tap(SDL_SCANCODE_Y);
+    for (int i = 0; i < 200 && ctx.game.in_race; ++i) step();
+    check(!ctx.game.in_race && ctx.game.race_load_stage && fade_updates == 50);
+    for (int i = 0; i < 2000 && !(ctx.game.in_race && w.timing.countdown < 0); ++i) step();
+    check(ctx.game.in_race && w.timing.countdown < 0 && w.track.index == 0);
+    const auto grid2 = w.settings.driver_order;
+    check(grid2 == ctx.menu.saved_settings().driver_order);
+    std::array<bool, 6> seen{};
+    for (int i = 0; i < 6; ++i) {
+        check(grid2[i] >= 0 && grid2[i] < 6 && !seen[grid2[i]]);
+        seen[grid2[i]] = true;
+    }
+
+    (void)grid1;
+    const auto [total2, laps2] = run_to_board();
+    std::cout << "race2 " << std::setprecision(17) << total2;
+    for (double lap : laps2) std::cout << ' ' << lap;
+    std::cout << " place=" << w.racers.front().finish_position << std::endl;
+
+    fade_updates = 0;
+    tap(SDL_SCANCODE_N);
+    for (int i = 0; i < 200 && (ctx.game.in_race || ctx.game.menu_state != 1); ++i) step();
+    check(!ctx.game.in_race && ctx.game.menu_state == 1 && fade_updates == 50);
+    profile.store(engine);
+    engine.shutdown();
+
+    rd::EngineContext restarted;
+    restarted.services = ctx.services;
+    rd::Engine next(restarted);
+    check(next.init());
+    profile.load(next);
+    const auto& records = restarted.menu.saved_settings().track_records[0];
+    auto expected = initial_records;
+    auto insert_sorted = [](rd::formats::TrackRecordEntry& table, double t) {
+        if (t >= table.times.back()) return;
+        table.times.back() = t;
+        for (std::size_t i = table.times.size() - 1; i > 0; --i)
+            if (table.times[i] < table.times[i - 1]) std::swap(table.times[i], table.times[i - 1]);
+    };
+    insert_sorted(expected[0], total1);
+    insert_sorted(expected[0], total2);
+    for (double lap : laps1) insert_sorted(expected[1], lap);
+    for (double lap : laps2) insert_sorted(expected[1], lap);
+    check(std::is_sorted(records[0].times.begin(), records[0].times.end()));
+    check(std::is_sorted(records[1].times.begin(), records[1].times.end()));
+    for (std::size_t i = 0; i < records[0].times.size(); ++i) {
+        check(std::abs(records[0].times[i] - expected[0].times[i]) < 1e-9);
+        check(std::abs(records[1].times[i] - expected[1].times[i]) < 1e-9);
+    }
+    std::cout << "relaunch_ok race_top=" << std::setprecision(17) << records[0].times[0]
+              << " lap_top=" << records[1].times[0] << " fade1=50 fade2=50" << std::endl;
+    next.shutdown();
+}
+
+void live_time_trial_course(const char* path, const char* assets, int track_index, int res_mode) {
+    check(track_index >= 0 && track_index < 7 && res_mode >= 0 && res_mode <= 2);
+    constexpr std::array widths{320, 640, 800};
+    constexpr std::array heights{200, 480, 600};
+    const int expected_w = widths[res_mode];
+    const int expected_h = heights[res_mode];
+
+    // Pre-configure resolution and track in the profile's IGN_WIN.BTZ so the
+    // run enters through the normal menu loader and persisted settings path.
+    const std::filesystem::path profile_dir(path);
+    {
+        const auto btz_path = profile_dir / "IGN_WIN.BTZ";
+        std::ifstream in(btz_path, std::ios::binary);
+        std::vector<rd::u8> bytes(rd::formats::kBtzFileSize);
+        check(bool(in.read(reinterpret_cast<char*>(bytes.data()), bytes.size())));
+        rd::formats::BtzSettings s;
+        check(rd::formats::load_btz_settings(bytes, s));
+        s.resolution_mode = res_mode;
+        s.menu_setting_choice[6] = track_index;
+        s.track_index = track_index;
+        const auto out_bytes = rd::formats::save_btz_settings(s);
+        std::ofstream out(btz_path, std::ios::binary);
+        out.write(reinterpret_cast<const char*>(out_bytes.data()), out_bytes.size());
+        check(bool(out));
+    }
+
+    auto run_session = [&](bool reload, std::vector<rd::u8>& saved_gst) {
+        rd::sdl::Backend backend;
+        check(backend.open());
+        rd::headless::FixedStepClock clock(16);
+        rd::headless::PosixCaseInsensitiveVfs files(assets);
+        rd::sdl::Profile profile(path);
+        rd::EngineContext ctx;
+        ctx.services.clock = &clock;
+        ctx.services.input = &backend;
+        ctx.services.video = &backend;
+        ctx.services.vfs = &files;
+        rd::Engine engine(ctx);
+        check(engine.init());
+        profile.load(engine);
+        ctx.intro.requested = false;
+        engine.on_menu_settings_applied = [&] { profile.store(engine); };
+        bool saved = false;
+        engine.on_best_trial = [&](const auto& best) {
+            check(!reload && !saved);
+            saved_gst = rd::formats::save_gst_ghost(best);
+            check(saved_gst.size() == rd::formats::kGstFileSize);
+            profile.save_trial(best);
+            saved = true;
+            std::cout << "saved track=" << best.track << " car=" << best.car
+                      << " res=" << expected_w << 'x' << expected_h
+                      << " gst_bytes=" << saved_gst.size()
+                      << " time=" << std::setprecision(17) << ctx.world.racers.front().race_time_snapshot << '\n';
+        };
+        int fade_updates = 0;
+        auto step = [&] {
+            const bool was_racing = ctx.game.in_race;
+            const int fade = ctx.world.results.fade;
+            check(backend.begin_frame() && engine.tick());
+            if (ctx.world.results.fade < fade || (was_racing && !ctx.game.in_race)) ++fade_updates;
+            if (!reload && !saved && ctx.world.timing.active && ctx.world.timing.updates)
+                ctx.world.players.at(0).controller_kind = ctx.world.results.page ? 0 : 1;
+            else if (reload && ctx.game.race_load_stage == 2)
+                ctx.world.players.at(0).controller_kind = 1;
+            clock.advance();
+        };
+        const auto push_key = [](SDL_Scancode scan, bool down) {
+            SDL_Event key{};
+            key.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+            key.key.scancode = scan;
+            key.key.down = down;
+            check(SDL_PushEvent(&key));
+        };
+        auto tap = [&](SDL_Scancode scan) {
+            for (bool down : {true, false}) {
+                push_key(scan, down);
+                step();
+            }
+        };
+        auto wait_menu = [&] {
+            for (int f = 0; f < 120 && ctx.menu.control_delay; ++f) step();
+            check(!ctx.menu.control_delay);
+        };
+        tap(SDL_SCANCODE_RETURN); // language -> main
+        tap(SDL_SCANCODE_RETURN); // main -> race_mode
+        check(ctx.menu.active_page == 18);
+        for (int guard = 0; guard < 4 && ctx.menu.selected_item != 2; ++guard) {
+            tap(SDL_SCANCODE_DOWN);
+            wait_menu();
+        }
+        check(ctx.menu.selected_item == 2);
+        tap(SDL_SCANCODE_RETURN); // Time Trial -> car select
+        tap(SDL_SCANCODE_RETURN); // car -> track select
+        check(ctx.menu.active_page == 15 && ctx.menu.selected_item == track_index);
+        tap(SDL_SCANCODE_RETURN); // start race
+
+        auto& w = ctx.world;
+        for (int i = 0; i < 15000; ++i) {
+            step();
+            if (ctx.game.in_race) {
+                check(w.settings.game_mode == 2 && w.track.index == track_index);
+                check(w.raster.width == expected_w && w.raster.height == expected_h);
+                if (reload && w.replay.captured.size() >= 128) break;
+                if (!reload && w.results.page == 1) break;
+            }
+        }
+        check(ctx.game.in_race && w.raster.width == expected_w && w.raster.height == expected_h);
+        if (reload) {
+            const auto& best = engine.best_trials()[track_index];
+            const auto* pose = w.replay.opponent_pose();
+            check(best.records.size() == rd::formats::kGstRecordCount && w.replay.captured.size() >= 128 && pose);
+            check(rd::formats::save_gst_ghost(best) == saved_gst);
+            check(rd::formats::save_gst_ghost(w.replay.opponent) == saved_gst);
+            check(pose == &w.replay.opponent.records[w.replay.captured.size()]);
+            std::cout << "reloaded track=" << track_index << " res=" << expected_w << 'x' << expected_h
+                      << " captured=" << w.replay.captured.size() << " ghost_match=exact\n";
+        } else {
+            check(w.results.page == 1 && w.racers.front().completed_laps == 3);
+            fade_updates = 0;
+            tap(SDL_SCANCODE_N);
+            for (int i = 0; i < 200 && (ctx.game.in_race || ctx.game.menu_state != 1); ++i) step();
+            check(saved && !ctx.game.in_race && ctx.game.menu_state == 1 && fade_updates == 50);
+            std::cout << "menu_return track=" << track_index << " fade=50\n";
+            profile.store(engine);
+        }
+        engine.shutdown();
+    };
+
+    std::vector<rd::u8> saved_gst;
+    run_session(false, saved_gst);
+    run_session(true, saved_gst);
+}
+
+void check_profile_start(const char* path, const char* assets, int expected_cars, int car_steps) {
+    rd::sdl::Backend backend;
+    check(backend.open());
+    rd::headless::FixedStepClock clock(28);
+    rd::headless::PosixCaseInsensitiveVfs files(assets);
+    rd::sdl::Profile profile(path);
+    rd::EngineContext ctx;
+    ctx.services.clock = &clock;
+    ctx.services.input = &backend;
+    ctx.services.video = &backend;
+    ctx.services.vfs = &files;
+    rd::Engine engine(ctx);
+    check(engine.init());
+    profile.load(engine);
+    ctx.intro.requested = false;
+
+    auto step = [&] {
+        check(backend.begin_frame() && engine.tick());
+        clock.advance();
+    };
+    const auto push_key = [](SDL_Scancode scan, bool down) {
+        SDL_Event key{};
+        key.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+        key.key.scancode = scan;
+        key.key.down = down;
+        check(SDL_PushEvent(&key));
+    };
+    auto tap = [&](SDL_Scancode scan) {
+        for (bool down : {true, false}) {
+            push_key(scan, down);
+            step();
+        }
+    };
+    tap(SDL_SCANCODE_RETURN); // language -> main (calls configure_cars())
+    check(ctx.menu.course_count() == 7 && ctx.menu.available_cars == expected_cars);
+    tap(SDL_SCANCODE_RETURN); // main -> race_mode
+    tap(SDL_SCANCODE_RETURN); // Championship -> car select (17)
+    check(ctx.menu.active_page == 17 && car_steps >= 0 && car_steps < ctx.menu.available_cars);
+    for (int i = 0; i < car_steps; ++i) {
+        tap(SDL_SCANCODE_RIGHT);
+        for (int f = 0; f < 120 && ctx.menu.control_delay; ++f) step();
+        check(!ctx.menu.control_delay);
+    }
+    tap(SDL_SCANCODE_RETURN); // start Mirror round 1
+    auto& w = ctx.world;
+    for (int i = 0; i < 2000 && !(ctx.game.in_race && w.timing.countdown < 0); ++i) step();
+    check(ctx.game.in_race && w.timing.countdown < 0);
+    check(w.settings.game_mode == 0 && w.settings.difficulty_tier == 3 && w.track.index == 5);
+    check(int(w.players.front().car_model_id) == car_steps);
+    std::cout << "profile_start_ok courses=" << ctx.menu.course_count()
+              << " available_cars=" << ctx.menu.available_cars
+              << " tier=" << w.settings.difficulty_tier
+              << " track=" << w.track.index
+              << " car=" << int(w.players.front().car_model_id) << '\n';
     engine.shutdown();
 }
 
@@ -752,6 +1101,12 @@ int main(int argc, char** argv) {
                   argc == 8 ? argv[7] : nullptr);
     } else if (argc == 4 && std::string_view(argv[1]) == "--live-single-race") {
         live_race(argv[2], argv[3], nullptr, "single");
+    } else if (argc == 4 && std::string_view(argv[1]) == "--live-single-race-retry") {
+        live_single_race_retry(argv[2], argv[3]);
+    } else if (argc == 6 && std::string_view(argv[1]) == "--live-time-trial-course") {
+        live_time_trial_course(argv[2], argv[3], std::stoi(argv[4]), std::stoi(argv[5]));
+    } else if (argc == 6 && std::string_view(argv[1]) == "--check-profile-start") {
+        check_profile_start(argv[2], argv[3], std::stoi(argv[4]), std::stoi(argv[5]));
     } else if (argc >= 4 && argc <= 6 && std::string_view(argv[1]) == "--live-championship") {
         live_race(argv[2], argv[3], nullptr, "championship", argc >= 5 ? std::stoi(argv[4]) : 0,
                   argc == 6 ? argv[5] : nullptr);

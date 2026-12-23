@@ -4767,3 +4767,67 @@ The new [audio-format replay](../port/tests/replay_audio_formats.py) checks:
 [Sound replay](../build/live-session/audio-batch5a/replay-sound.log) ·
 [Release CTest](../build/live-session/audio-batch5a/rel-ctest.log) ·
 [ASan/UBSan CTest](../build/live-session/audio-batch5a/san-ctest.log)
+
+## Reciprocal unlocks, Single Race retry and multi-course Time Trial (Batch 6A)
+
+Batch 6A extended [test_sdl.cpp](../port/tests/test_sdl.cpp) to:
+
+- Capture settled AI `finish_position` values across the 50-frame fade-out in
+  `play_championship()` before `leave_race()` calls `rd_advance_round()`, fixing
+  the timing race on Pro car 2.
+- Wait for `w.results.published[0]` on an advanced results-board frame before
+  tapping `Y`/`N` in `live_race(single)` and `live_single_race_retry()`,
+  matching the original viewport rule that skips record publication once the
+  exit fade starts.
+- Add `--live-single-race-retry`, `--live-time-trial-course` and
+  `--check-profile-start`.
+
+Evidence recorded under `build/live-session/phase8-full-progression/`:
+
+- **Pro car 2 passive-AI Championship**: completed cleanly with no assertion
+  failure (`game-over 2 5`, `profile 7 9`): qualified through 5 rounds
+  (including 3 retries survived on round 4 with 0 credits remaining) before
+  missing qualification on round 5. As previously recorded, no unlocked car
+  won all 7 Pro rounds under passive AI control; all 4 tiers and promotions
+  are covered differentially by `replay_awards.py` (60 Windows podium rankings
+  and unlocks, 12 trophies, 6 languages), `replay_split_awards.py` (16 badge
+  images, 12 trophy positions across 3 resolutions) and `replay_championship.py`
+  (42 stage, score and grid updates).
+- **Mirror & All-Unlocks reciprocal profile checks**: valid 1,431-byte
+  `IGN_WIN.BTZ` profiles for Mirror (`tier=3`, `unlocks=(3,0)`, 10 cars) and
+  All-Unlocks (`tier=3`, `unlocks=(3,1)`, 11 cars) passed both native
+  `--check-profile-start` (`courses=7`, `available_cars=10/11`, `tier=3`,
+  `track=5`, `car=9/10`) and original Windows `IGN_WIN.EXE`
+  `capture_tier.py --start-only` (`track=5`, `tier=3`, `round=0`,
+  `timer_p2=-1`, `car_steps=9/10`, `unlocks=(3,0)/(3,1)`).
+- **Single Race retry & relaunch**: Canada Single Race completed race 1
+  (`141.696`, place 1), retried with `Y` (`fade1=50`, valid shuffled grid
+  permutation matching `saved_settings().driver_order`), completed race 2
+  (`147.488`, place 1), exited with `N` (`fade2=50`), and reloaded both sorted
+  top-5 record tables after engine relaunch (`race_top=141.696`,
+  `lap_top=45.983999999999995`).
+- **Multi-course Time Trial at 640×480 and 800×600**: Austria
+  (`track=4`, `640x480`, `175.296s`, `302412`-byte `.GST`, `fade=50`) and
+  Tokyo Bullet (`track=6`, `800x600`, `174.688s`, `302412`-byte `.GST`,
+  `fade=50`) both reloaded byte-for-byte as moving ghost opponents
+  (`captured=129`, `ghost_match=exact`).
+- **Regression replays & CTest**: `replay_single_race.py` (`place=1`,
+  `total=142.496`, `fade_updates=50`), `replay_save_trial.py` (12 cases),
+  `replay_results_retry.py` (`y` and `n` solo Pursue captures), Clang Release
+  CTest (17/17) and Clang ASan/UBSan CTest (17/17).
+
+[Pro car 2](../build/live-session/phase8-full-progression/native-pro-car2.log) ·
+[Native profiles](../build/live-session/phase8-full-progression/profiles-prepared.log) ·
+[Windows Mirror start](../build/live-session/phase8-full-progression/windows-mirror-start.log) ·
+[Windows All-Unlocks start](../build/live-session/phase8-full-progression/windows-all-unlocks-start.log) ·
+[Single Race retry](../build/live-session/phase8-full-progression/single-race-retry.log) ·
+[Multi-course Time Trial](../build/live-session/phase8-full-progression/multi-course-time-trial.log) ·
+[Awards replay](../build/live-session/phase8-full-progression/replay_awards.log) ·
+[Split awards replay](../build/live-session/phase8-full-progression/replay_split_awards.log) ·
+[Championship replay](../build/live-session/phase8-full-progression/replay_championship.log) ·
+[Single Race replay](../build/live-session/phase8-full-progression/replay_single_race.log) ·
+[Save trial replay](../build/live-session/phase8-full-progression/replay_save_trial.log) ·
+[Results retry Y](../build/live-session/phase8-full-progression/replay_results_retry-y.log) ·
+[Results retry N](../build/live-session/phase8-full-progression/replay_results_retry-n.log) ·
+[Release CTest](../build/live-session/phase8-full-progression/ctest-clang-rel.log) ·
+[ASan/UBSan CTest](../build/live-session/phase8-full-progression/ctest-clang-san.log)
