@@ -451,6 +451,53 @@ bool Engine::wait_for_peers() {
     return true;
 }
 
+bool Engine::process_cd_prompt() {
+    if (on_entry) on_entry("Game_ProcessCDPrompt", 0x004182d0);
+    auto& frame = ctx_.primary_surface;
+    const i32 width = i32(frame.width);
+    const i32 height = i32(frame.height);
+    RdCdPromptLayout layout{};
+    rd_cd_prompt_layout(ctx_.menu.values[24][0], width, height, &layout);
+    const bool can_draw = ctx_.services.vfs && ctx_.services.video && ensure_system_resources();
+    if (can_draw) {
+        auto& renderer = ctx_.renderer_2d;
+        const int font_id = ctx_.fonts.system_fonts[6];
+        if (!renderer.configure(frame.pixels.data(), width, width, height, 8) ||
+            !renderer.set_clip(0, 0, width, height)) {
+            return false;
+        }
+        renderer.set_render_lookup(ctx_.menu_graphics.lookup.data());
+        ctx_.fonts.fonts[font_id].alignment = 1;
+        ctx_.fonts.draw_text(ctx_.sprites, renderer, layout.line1, font_id, layout.x, layout.y1);
+        ctx_.fonts.draw_text(ctx_.sprites, renderer, layout.line2, font_id, layout.x, layout.y2);
+        ctx_.fonts.fonts[font_id].alignment = 0;
+        present_primary_surface();
+    }
+    if (ctx_.input.key(0x1C).held) {
+        rd_init_state(this, [](void* p) { static_cast<Engine*>(p)->check_cd_media_present(); },
+                      [](void* p) { static_cast<Engine*>(p)->init_cd_tracks(); },
+                      &ctx_.cd.media_present, ctx_.cd.track_lengths.data(), &ctx_.world.camera_shake,
+                      &ctx_.game.state_flag, &ctx_.game.main_state);
+    }
+    if (ctx_.input.key(0x01).held) {
+        ctx_.platform.native_stage = 2;
+        ctx_.game.main_state = 0;
+        ctx_.game.state_flag = 0;
+        return false;
+    }
+    if (ctx_.game.state_flag != 1) return true;
+    std::ranges::fill(frame.pixels, 0);
+    if (can_draw) {
+        auto& renderer = ctx_.renderer_2d;
+        const int font_id = ctx_.fonts.system_fonts[6];
+        ctx_.fonts.fonts[font_id].alignment = 1;
+        ctx_.fonts.draw_text(ctx_.sprites, renderer, layout.loading, font_id, layout.x, layout.y_loading);
+        ctx_.fonts.fonts[font_id].alignment = 0;
+        present_primary_surface();
+    }
+    return true;
+}
+
 bool Engine::tick() {
     if (!initialized_ && !init()) {
         return false;
@@ -484,6 +531,10 @@ bool Engine::tick() {
             return false;
         }
     }
+    if (ctx_.game.main_state == 2 && ctx_.game.menu_state == 0 && ctx_.game.in_race == 0 &&
+        !ctx_.game.race_load_stage) {
+        return process_cd_prompt();
+    }
     if (ctx_.game.main_state == 1 && ctx_.game.menu_state == 0 && ctx_.game.in_race == 0 &&
         !ctx_.game.race_load_stage) {
         menu_io_.enabled = 0;
@@ -498,6 +549,7 @@ bool Engine::tick() {
         if (!present_menu_loading()) return false;
         rd_menu_init_audio(&menu_io_);
         menu_io_.preview_audio = menu_io_.enabled;
+        ctx_.memory_pools.create_pool(0, "menu");
         ctx_.game.main_state = 0;
         ctx_.game.menu_state = 1;
         music_ = {0, -99, -99};
@@ -671,7 +723,11 @@ void Engine::shutdown() {
     ctx_.mixer.shutdown();
     ctx_.menu_samples.clear();
     stop_cd();
-    if (auto* cd = ctx_.services.cd_audio) cd->set_audio_enabled(true);
+    if (auto* cd = ctx_.services.cd_audio) {
+        cd->set_audio_enabled(true);
+        if (on_entry) on_entry("Audio_CloseCD", 0x004580a0);
+        cd->close();
+    }
     ctx_.platform.native_stage = 2;
     ctx_.platform.shutdown_guard = 1;
     initialized_ = false;

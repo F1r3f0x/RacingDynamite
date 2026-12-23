@@ -11,6 +11,7 @@
 #include <rd/core/formats/fonts.hpp>
 #include <rd/core/formats/persistence_formats.hpp>
 #include <rd/core/formats/track_formats.hpp>
+#include <rd/core/foundation/memory_pool.hpp>
 #include <rd/core/gfx/color.hpp>
 #include <rd/core/gfx/bitmap_hud.h>
 #include <rd/core/gfx/pursue_hud.h>
@@ -831,6 +832,7 @@ struct EngineContext {
     gfx::LisaSystem lisa{};
     audio::AudioEngine mixer{};
     CdState cd{};
+    MemoryPoolSystem memory_pools{};
     RaceWorldState world{};
 
     // Emit one NDJSON record matching tools/port_trace.py diff schema.

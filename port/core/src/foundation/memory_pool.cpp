@@ -1,9 +1,17 @@
 #include <rd/core/foundation/memory_pool.hpp>
 
 #include <algorithm>
+#include <cstdlib>
 #include <memory>
 
 namespace rd {
+
+void fatal_out_of_memory(FILE* stream) {
+    FILE* out = stream ? stream : stderr;
+    std::fwrite(kOutOfMemoryMessage.data(), 1, kOutOfMemoryMessage.size(), out);
+    std::fflush(out);
+    std::exit(1);
+}
 
 MemoryPoolSystem::~MemoryPoolSystem() {
     shutdown_all();

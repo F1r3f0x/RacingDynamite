@@ -7,7 +7,7 @@ import sys
 FUNCTIONS = ('Game_InitSubsystems', 'Game_ShutdownSubsystems', 'Gfx_SelectBackend',
              'Gfx_Open', 'Gfx_Rebuild', 'Gfx_Shutdown', 'Gfx_SetPaletteNative', 'Gfx_SpriteOpenNative', 'Gfx_SpriteShutdownNative',
              'Game_SetDisplayResolution', 'Game_InitState', 'Game_GetTime', 'Timer_GetDeltaTime', 'Game_StateDispatcher', 'Race_StepPhysicsFrame',
-             'Race_UpdateCountdown', 'Race_UpdateLapTimes', 'Race_UpdateRacerMidpoint')
+             'Race_UpdateCountdown', 'Race_UpdateLapTimes', 'Race_UpdateRacerMidpoint', 'Game_ProcessCDPrompt')
 
 
 def host_ticks(source):
@@ -275,6 +275,34 @@ int32_t rd_set_resolution(int32_t g_gameResolutionMode, RdDisplayMode *state,
 ''' + body + '\n'
 
 
+def cd_prompt(source):
+    text = source.read_text()
+    strings_start = text.index('CdPromptStringEntry g_cdPromptStrings[6] = {')
+    strings_end = text.index('};', strings_start) + 2
+    strings_decl = text[strings_start:strings_end]
+    scale_line = next(line for line in text.splitlines() if line.startswith('const double g_cdPromptScale[3] = '))
+    return '''
+typedef struct {
+    char line1[50];
+    char line2[50];
+} CdPromptStringEntry;
+static ''' + strings_decl + '''
+static ''' + scale_line + '''
+
+void rd_cd_prompt_layout(int32_t language, int32_t width, int32_t height, RdCdPromptLayout *out)
+{
+    int32_t lang = (language >= 0 && language < 6) ? language : 0;
+    out->line1 = g_cdPromptStrings[lang].line1;
+    out->line2 = g_cdPromptStrings[lang].line2;
+    out->loading = "LOADING";
+    out->x = (int32_t)(width * g_cdPromptScale[1]);
+    out->y1 = (int32_t)(height * g_cdPromptScale[0]);
+    out->y2 = (int32_t)(height * g_cdPromptScale[2]);
+    out->y_loading = (int32_t)(height * g_cdPromptScale[1]);
+}
+'''
+
+
 def generate(source):
     text = source.read_text()
     start = text.index('int32_t Game_InitState(void) {')
@@ -363,7 +391,7 @@ uint32_t rd_race_timer_wait_ms(uint32_t tick, double accumulator)
     if (!(remaining > 0 && remaining <= g_timerDeltaFactors.units_per_second)) return 0;
     return (uint32_t)ceill(remaining / scale);
 }
-''' + motion(source) + host_ticks(source) + race_ticks(source) + ai_dispatch(source) + countdown(source) + display(source) + pos_ticks(source) + subsystems(source)
+''' + motion(source) + host_ticks(source) + race_ticks(source) + ai_dispatch(source) + countdown(source) + display(source) + pos_ticks(source) + subsystems(source) + cd_prompt(source)
 
 
 if __name__ == '__main__':

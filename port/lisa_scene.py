@@ -3,7 +3,8 @@ from pathlib import Path
 import sys
 
 FUNCTIONS = ('Lisa_CreateDynamicObject', 'Lisa_SetDynamicObjectMesh',
-             'Lisa_TouchRandomMemory', 'Lisa_FlattenDepthBuckets', 'Lisa_RenderScene')
+             'Lisa_TouchRandomMemory', 'Lisa_FlattenDepthBuckets', 'Lisa_RenderScene',
+             'Lisa_PrintVersion')
 
 
 def radius_loop(source, name):
@@ -36,9 +37,11 @@ def generate(source):
     flatten = flatten.replace('volatile LisaDepthCommand *', 'uint32_t ').replace('LisaDepthCommand *', 'uint32_t ')
     flatten = flatten.replace('void *packet', 'uint32_t packet').replace('command->packet', 'command - 1u')
     flatten = flatten.replace('command->next', 'links[command - 1u]')
+    version = 'int Lisa_PrintVersion(void)' + source.split('int Lisa_PrintVersion(void)', 1)[1].split('\n}', 1)[0] + '\n}'
     magnitude = next(line for line in source.splitlines() if line.startswith('#define LISA_MAGNITUDE('))
     return '''#include <rd/core/gfx/lisa/lisa_scene.h>
 #include <math.h>
+#include <stdio.h>
 
 static int32_t coordinate(const uint8_t *p) {
     return (int32_t)(p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24));
@@ -67,6 +70,8 @@ void rd_scene_finish(const RdTouchRegion *regions, int32_t region_count, uint32_
 void rd_flatten_buckets(uint32_t buckets[6000], const uint32_t *links, uint32_t *output) {
 ''' + flatten + '''
 }
+
+''' + version + '''
 '''
 
 

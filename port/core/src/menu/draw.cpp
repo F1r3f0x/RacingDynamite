@@ -158,6 +158,11 @@ bool Engine::draw_screen_corners(std::span<const u8> lookup) {
 
 // Menu_InitMenuData and Menu_ProcessPageKey both flip the loading label
 // before doing more work. Keep the intermediate frame out of the tick clock.
+bool Engine::ensure_system_resources() {
+    if (ctx_.fonts.system_fonts[6] >= 0 && !ctx_.menu_graphics.lookup.empty()) return true;
+    return load_system(ctx_);
+}
+
 bool Engine::present_menu_loading() {
     auto* video = ctx_.services.video;
     if (!video || !ctx_.services.vfs) return true;

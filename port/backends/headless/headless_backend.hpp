@@ -123,6 +123,7 @@ public:
     bool resume() override;
     void mix_into(std::span<i16> stereo, u32 rate) override;
     void stop() override { playing_ = false; }
+    bool close() override;
 
 private:
     struct Stream;

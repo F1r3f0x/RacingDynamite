@@ -65,6 +65,10 @@ public:
     // Add CD audio to signed stereo output and advance only by the requested frames.
     virtual void mix_into(std::span<i16> stereo, u32 rate) = 0;
     virtual void stop() = 0;
+    virtual bool close() {
+        stop();
+        return true;
+    }
 };
 
 } // namespace rd::hal

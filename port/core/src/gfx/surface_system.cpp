@@ -63,7 +63,7 @@ i32 SurfaceSystem::publish(SurfaceState& ctx_primary, hal::IVideoOutput* video, 
         ctx_primary.resize(surf.width, surf.height);
     }
     std::memcpy(ctx_primary.pixels.data(), surf.storage.data(), surf.storage.size());
-    ctx_primary.pitch_bytes = (surf.pitch_bytes > 0) ? surf.pitch_bytes : static_cast<i32>(surf.width);
+    const i32 pitch = (surf.pitch_bytes > 0) ? surf.pitch_bytes : static_cast<i32>(surf.width);
     ctx_primary.bit_depth = static_cast<i32>(surf.bit_depth);
     ctx_primary.palette = palette;
 
@@ -71,7 +71,7 @@ i32 SurfaceSystem::publish(SurfaceState& ctx_primary, hal::IVideoOutput* video, 
         const hal::FrameView frame{
             surf.width,
             surf.height,
-            static_cast<u32>(ctx_primary.pitch_bytes),
+            static_cast<u32>(pitch),
             ctx_primary.pixels,
             &ctx_primary.palette,
         };

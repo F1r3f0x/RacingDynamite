@@ -2,6 +2,7 @@
 #define RD_CORE_FOUNDATION_MEMORY_POOL_HPP
 
 #include <array>
+#include <cstdio>
 #include <functional>
 #include <memory>
 #include <rd/core/types.hpp>
@@ -10,6 +11,10 @@
 #include <vector>
 
 namespace rd {
+
+inline constexpr std::string_view kOutOfMemoryMessage =
+    "Out of memory, please refer to the manual!\n";
+[[noreturn]] void fatal_out_of_memory(FILE* stream = stderr);
 
 // 64-bit-safe pool allocator and shutdown handle registry (port of decomp/src/mem.c).
 class MemoryPoolSystem {

@@ -986,5 +986,42 @@ int main(int argc, char** argv) {
     short_loop_overrun();
     fragmented_output();
     retail_samples();
+    {
+        headless::TocCdAudio cd;
+        cd.set_tracks({{1, true, hal::CdMsf::from_frames(150), 150, 100},
+                       {2, false, hal::CdMsf::from_frames(250), 250, 100}},
+                      350);
+        CHECK(cd.play_range(250, 349));
+        CHECK(cd.is_playing());
+        CHECK(cd.close());
+        CHECK(!cd.is_playing());
+        CHECK(cd.current_track() == 0);
+        struct SpyCd final : hal::ICdAudio {
+            bool closed = false;
+            bool media_present() const noexcept override { return false; }
+            i32 track_count() const noexcept override { return 0; }
+            i32 total_length_frames() const noexcept override { return 0; }
+            bool query_track(i32, hal::CdTrackInfo&) const noexcept override { return false; }
+            i32 current_frame() const noexcept override { return 0; }
+            i32 current_track() const noexcept override { return 0; }
+            bool is_playing() const noexcept override { return false; }
+            bool set_audio_enabled(bool) override { return true; }
+            bool seek_frame(i32) override { return false; }
+            bool play_range(i32, i32) override { return false; }
+            bool resume() override { return false; }
+            void mix_into(std::span<i16>, u32) override {}
+            void stop() override {}
+            bool close() override { closed = true; return true; }
+        } spy;
+        EngineContext ctx;
+        ctx.services.cd_audio = &spy;
+        Engine engine(ctx);
+        bool saw_close = false;
+        engine.on_entry = [&](std::string_view name, u32) {
+            if (name == "Audio_CloseCD") saw_close = true;
+        };
+        engine.shutdown();
+        CHECK(spy.closed && saw_close);
+    }
     std::cout << "Audio mixer tests passed\n";
 }

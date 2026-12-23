@@ -191,6 +191,17 @@ bool TocCdAudio::resume() {
     return true;
 }
 
+bool TocCdAudio::close() {
+    playing_ = false;
+    stream_.reset();
+    sample_ = 0;
+    end_sample_ = 0;
+    phase_ = 0;
+    rate_ = 0;
+    current_track_ = 0;
+    return true;
+}
+
 void TocCdAudio::mix_into(std::span<i16> stereo, u32 rate) {
     if (!playing_ || !rate || stereo.size() % 2) return;
     if (rate_ != rate) {

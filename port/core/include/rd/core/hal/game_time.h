@@ -96,6 +96,14 @@ int32_t rd_init_state(void *engine, RdStartupStep probe, RdStartupStep tracks,
                       const int32_t *present, const int32_t *lengths, volatile int32_t *shake,
                       int32_t *flag, int32_t *state);
 
+typedef struct {
+    const char *line1;
+    const char *line2;
+    const char *loading;
+    int32_t x, y1, y2, y_loading;
+} RdCdPromptLayout;
+void rd_cd_prompt_layout(int32_t language, int32_t width, int32_t height, RdCdPromptLayout *out);
+
 uint32_t rd_game_time(RdGameClock *clock, int active, int available, long long start,
                       long long counter, long long frequency, uint32_t fallback);
 double rd_timer_delta(RdRaceClock *clock, uint32_t tick, int32_t paused, int32_t mode);

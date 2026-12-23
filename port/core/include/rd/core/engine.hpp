@@ -79,6 +79,8 @@ private:
     bool advance_replay();
     bool set_display_mode(i32 mode);
     bool prepare_menu();
+    bool ensure_system_resources();
+    bool process_cd_prompt();
     bool load_race_hud(RaceWorldState& world);
     bool prepare_loading(RaceWorldState& world, const std::string& base);
     void draw_loading(RaceWorldState& world, int progress);

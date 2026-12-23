@@ -1,4 +1,7 @@
 #include <rd/core/gfx/resource_projection.h>
+#include <rd/core/gfx/lisa/lisa_scene.h>
+#include <rd/core/hal/game_time.h>
+#include <rd/core/engine.hpp>
 #include "headless_backend.hpp"
 
 #include <array>
@@ -1114,6 +1117,109 @@ int main(int argc, char** argv) {
             }
         }
         return std::cin.eof() ? 0 : 1;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--lisa-version") {
+        return Lisa_PrintVersion();
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--fatal-oom") {
+        rd::fatal_out_of_memory(stderr);
+    }
+    if ((argc == 2 || argc == 3) && std::string_view(argv[1]) == "--cd-prompt") {
+        // Output layout (line1, line2, loading, x, y1, y2, y_loading) for all 6 languages at 320x200 & 640x480.
+        for (rd::i32 res : {0, 1}) {
+            const rd::i32 w = res == 0 ? 320 : 640;
+            const rd::i32 h = res == 0 ? 200 : 480;
+            for (rd::i32 lang = 0; lang < 6; ++lang) {
+                RdCdPromptLayout layout{};
+                rd_cd_prompt_layout(lang, w, h, &layout);
+                std::cout << lang << ' ' << w << ' ' << h << ' ' << layout.x << ' ' << layout.y1 << ' '
+                          << layout.y2 << ' ' << layout.y_loading << '|' << layout.line1 << '|'
+                          << layout.line2 << '|' << layout.loading << '\n';
+            }
+        }
+        // Drive live Engine::tick() CD prompt transitions + Menu_DestroyPool + Audio_CloseCD.
+        rd::headless::HeadlessInputSource input;
+        rd::headless::HeadlessVideoOutput video;
+        struct SpyCd final : rd::hal::ICdAudio {
+            bool present = false, closed = false;
+            bool media_present() const noexcept override { return present; }
+            bool probe_media() override { return present; }
+            rd::i32 track_count() const noexcept override { return present ? 2 : 0; }
+            rd::i32 total_length_frames() const noexcept override { return present ? 350 : 0; }
+            bool query_track(rd::i32 idx, rd::hal::CdTrackInfo& out) const noexcept override {
+                if (!present || idx < 1 || idx > 2) return false;
+                out = {idx, idx == 1, rd::hal::CdMsf::from_frames(idx == 1 ? 150 : 250), idx == 1 ? 150 : 250, 100};
+                return true;
+            }
+            rd::i32 current_frame() const noexcept override { return present ? 150 : 0; }
+            rd::i32 current_track() const noexcept override { return present ? 1 : 0; }
+            bool is_playing() const noexcept override { return false; }
+            bool set_audio_enabled(bool) override { return true; }
+            bool seek_frame(rd::i32) override { return present; }
+            bool play_range(rd::i32, rd::i32) override { return present; }
+            bool resume() override { return false; }
+            void mix_into(std::span<rd::i16>, rd::u32) override {}
+            void stop() override {}
+            bool close() override { closed = true; return true; }
+        } cd;
+        const std::filesystem::path data_root = argc == 3 ? std::filesystem::path(argv[2]) : std::filesystem::path("build/port-assets/data");
+        rd::headless::PosixCaseInsensitiveVfs vfs(data_root);
+        rd::EngineContext ctx;
+        ctx.services.vfs = &vfs;
+        ctx.services.video = &video;
+        ctx.services.input = &input;
+        ctx.services.cd_audio = &cd;
+        rd::Engine engine(ctx);
+        bool saw_prompt = false, saw_destroy_pool = false, saw_close_cd = false;
+        engine.on_entry = [&](std::string_view name, rd::u32) {
+            if (name == "Game_ProcessCDPrompt") saw_prompt = true;
+            if (name == "Menu_DestroyPool") saw_destroy_pool = true;
+            if (name == "Audio_CloseCD") saw_close_cd = true;
+        };
+        assert(engine.init());
+        // Game_InitState() unconditionally sets main_state=1, state_flag=1.
+        // Force the CD prompt state (main_state=2, state_flag=0) to exercise Game_ProcessCDPrompt.
+        ctx.game.main_state = 2;
+        ctx.game.state_flag = 0;
+        // 1. Idle (no CD, no key)
+        assert(engine.tick());
+        std::cout << "STATE idle " << ctx.platform.native_stage << ' ' << ctx.game.main_state << ' '
+                  << ctx.game.state_flag << ' ' << video.present_count() << '\n';
+        // 2. Return pressed with no CD -> Game_InitState sets main_state=1, state_flag=1 -> LOADING draw (2 presents)
+        input.push_key({0x1C, true});
+        const auto p2 = video.present_count();
+        assert(engine.tick());
+        std::cout << "STATE ret_nocd " << ctx.platform.native_stage << ' ' << ctx.game.main_state << ' '
+                  << ctx.game.state_flag << ' ' << (video.present_count() - p2) << '\n';
+        // 3. Re-enter CD prompt with CD inserted, Return pressed -> LOADING + main_state=1, state_flag=1 (2 presents)
+        ctx.game.main_state = 2;
+        ctx.game.state_flag = 0;
+        cd.present = true;
+        const auto p3 = video.present_count();
+        assert(engine.tick());
+        std::cout << "STATE ret_cd " << ctx.platform.native_stage << ' ' << ctx.game.main_state << ' '
+                  << ctx.game.state_flag << ' ' << (video.present_count() - p3) << '\n';
+        input.push_key({0x1C, false});
+        // 4. Advance once more -> enters menu, creates memory pool 0
+        assert(engine.tick());
+        assert(ctx.game.menu_state == 1 && ctx.memory_pools.pool_exists(0));
+        void* p = ctx.memory_pools.alloc(0, 128);
+        assert(p != nullptr && ctx.memory_pools.pool_bytes(0) == 128);
+        // 5. Escape from CD prompt on fresh state -> native_stage=2, main_state=0, state_flag=0
+        ctx.game.menu_state = 0;
+        ctx.game.main_state = 2;
+        ctx.game.state_flag = 1;
+        input.push_key({0x01, true});
+        const auto p5 = video.present_count();
+        assert(!engine.tick());
+        std::cout << "STATE escape " << ctx.platform.native_stage << ' ' << ctx.game.main_state << ' '
+                  << ctx.game.state_flag << ' ' << (video.present_count() - p5) << ' ' << int(saw_prompt) << '\n';
+        // 6. Shutdown destroys menu memory pool and closes CD
+        engine.shutdown();
+        assert(saw_destroy_pool && !ctx.memory_pools.pool_exists(0) && ctx.memory_pools.pool_bytes(0) == 0);
+        assert(saw_close_cd && cd.closed);
+        std::cout << "POOL_CD_OK\n";
+        return 0;
     }
     if (argc == 2 && std::string_view(argv[1]) == "--text-next-line") {
         rd::u32 size = 0;

@@ -4677,3 +4677,54 @@ material/edge-cancellation boundaries, and confirms 12 race functions:
 [Recovery](../build/live-session/race-batch4a/replay-recovery.log) ·
 [Release CTest](../build/live-session/race-batch4a/rel-ctest.log) ·
 [ASan/UBSan CTest](../build/live-session/race-batch4a/san-ctest.log)
+
+## Reachable missing functions and remaining 51-function triage
+
+Batch 4B implements and verifies all 5 runtime-reachable functions that were
+previously `missing` in [linux_inventory.py](../tools/linux_inventory.py),
+reducing `missing` from 56 to **51** (`491 verified, 261 partial, 51 missing`):
+
+- `Lisa_PrintVersion` (`0x05b4f0`): reused verbatim from
+  [lisa3d.c](../decomp/src/lisa3d.c) via [lisa_scene.py](../port/lisa_scene.py);
+  matched `IGN_WIN.EXE` stdout (77 bytes) and return value (`0`).
+- `Mem_FatalOutOfMemory` (`0x046560`): implemented as
+  `rd::fatal_out_of_memory(FILE*)` in
+  [memory_pool.cpp](../port/core/src/foundation/memory_pool.cpp); matched the
+  exact 43-byte message (`"Out of memory, please refer to the manual!\n"`) and
+  exit code `1`.
+- `Audio_CloseCD` (`0x0580a0`): added `hal::ICdAudio::close()` and
+  `headless::TocCdAudio::close()` ([cd_audio.cpp](../port/backends/headless/cd_audio.cpp))
+  and wired `Engine::shutdown()` to close the CD device after stopping playback.
+- `Menu_DestroyPool` (`0x010920`): added `MemoryPoolSystem memory_pools` to
+  `EngineContext`, creating pool `0` on menu entry and destroying it in
+  `Engine::release_menu_scene()` ([models.cpp](../port/core/src/menu/models.cpp)).
+- `Game_ProcessCDPrompt` (`0x0182d0`): reused `g_cdPromptStrings[6]` and
+  `g_cdPromptScale[3]` verbatim from [platform.c](../decomp/src/platform.c) via
+  [game_time.py](../port/game_time.py) (`rd_cd_prompt_layout`), wired into
+  `Engine::process_cd_prompt()` for `main_state == 2`, and verified across all
+  6 languages at `320x200` and `640x480` plus 4 input/CD state transitions
+  (`idle`, `ret_nocd`, `ret_cd`, `escape`) directly against `IGN_WIN.EXE`
+  `0x4182d0`.
+
+While re-verifying startup, `SurfaceSystem::publish`
+([surface_system.cpp](../port/core/src/gfx/surface_system.cpp)) was also fixed
+to pass the computed frame pitch only to `hal::FrameView` without overwriting
+an unlocked `ctx_primary.pitch_bytes`, restoring the **20 / 20** tick match in
+[replay_startup.py](../port/tests/replay_startup.py) against
+`baseline_original.ndjson`.
+
+[Reachable missing replay](../build/live-session/reachable-missing/replay-reachable-missing.log) ·
+[Startup replay](../build/live-session/reachable-missing/replay-startup.log) ·
+[CD transport replay](../build/live-session/reachable-missing/replay-cd-transport.log) ·
+[Menu I/O replay](../build/live-session/reachable-missing/replay-menu-io.log) ·
+[Release CTest](../build/live-session/reachable-missing/rel-ctest.log) ·
+[ASan/UBSan CTest](../build/live-session/reachable-missing/san-ctest.log)
+
+### Remaining 51 `missing` functions (zero live-reachable runtime paths)
+
+| Category | Count | Functions |
+| --- | ---: | --- |
+| Zero-caller / dead stubs & helpers | 25 | `Mem_RegisterSecondaryHandle`, `Audio_NoopCD`, `Audio_EjectCD`, `Menu_Noop`, `File_Rename`, `Lisa_ReturnZeroStubA`, `Lisa_ReturnZeroStubB`, `Network_GetConstantTwo`, `Gfx_UninstalledSpriteCallback1`, `Gfx_UninstalledSpriteCallback2`, `Gfx_UninstalledSpriteCallback3`, `Gfx_UninstalledSpriteCallback4`, `Gfx_AllocTrackedBytes`, `Gfx_FreePrimitiveBytes`, `Gfx_FormatPrimitiveNameList`, `Gfx_PrimitiveNameListOpNative`, `Gfx_TickNamedPrimitivePrefix`, `Gfx_CopyNamedPrimitiveByStem`, `Gfx_LegacyNamedPrimitiveOpNative`, `Gfx_ResourceReturnZero`, `Gfx_ResourceReturnVoid`, `Gfx_ResourceNoopTwoArg`, `Gfx_FindOrAllocKeyedRecord`, `ChunkInput_FreeTextures`, `Gfx_FreeTrackedBytes` |
+| Offline / debug-only builders & dumps | 12 | `Menu_BuildSpatialGrid`, `Menu_PopulateSpatialGridCell`, `Menu_RegisterSpatialTreeNodes`, `Menu_EmitSpatialTreeNodeTriangles`, `Menu_DrawDebugInt`, `Menu_DrawDebugFloat`, `Menu_DrawDebugTrackRadar`, `Menu_DrawDebugRacerBars`, `Menu_DrawDebugCrosshair`, `Menu_DrawDebugPointStub`, `Menu_DumpAISplineLists`, `Gfx_BakeResourceLightmaps` |
+| Win32 DirectSound / DirectPlay dialogs & callbacks | 8 | `Audio_LockDirectSoundBuffer`, `Audio_UnlockDirectSoundBuffer`, `Network_DialogCloseSession`, `Network_DialogEnableControl`, `Network_DialogFreeListItems`, `Network_DialogProviderCallback`, `Network_DialogEnumerateSessions`, `Network_DialogSessionCallback` |
+| Unused / Win32-only primitive & chunk loaders | 6 | `Gfx_InstallSpriteDispatch`, `Gfx_InitPrimitiveState`, `Gfx_EnablePrimitiveControl`, `Gfx_FindKeyedRecord`, `ChunkInput_LoadResources`, `ChunkInput_ParseResourceEntries` |

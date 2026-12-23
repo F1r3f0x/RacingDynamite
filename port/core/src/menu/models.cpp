@@ -63,6 +63,8 @@ void Engine::release_menu_scene() {
     g.preview = 0;
     g.preview_image = -1;
     g.preview_scale = 1;
+    if (on_entry) on_entry("Menu_DestroyPool", 0x00410920);
+    ctx_.memory_pools.destroy_pool(0);
 }
 
 // Windows keeps projection centered and moves the framebuffer base. Moving
