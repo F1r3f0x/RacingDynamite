@@ -1,0 +1,63 @@
+#ifndef RD_LAUNCHER_EXTRACTOR_HPP
+#define RD_LAUNCHER_EXTRACTOR_HPP
+
+#include <filesystem>
+#include <functional>
+#include <string>
+#include <vector>
+
+namespace rd::launcher {
+
+enum class MediaSourceKind {
+    unknown,
+    optical_drive,
+    retail_cue,
+    retail_iso,
+    gog_dir,
+    gog_image,
+    gog_installer,
+    mounted_dir,
+};
+
+const char* media_source_kind_id(MediaSourceKind kind) noexcept;
+
+struct SourceProbe {
+    MediaSourceKind kind = MediaSourceKind::unknown;
+    std::string description;
+    std::string sha1;
+    std::string known_match;
+    bool has_audio = false;
+    std::string error;
+};
+
+struct ExtractProgress {
+    float fraction = 0.0f;
+    std::string stage;
+    std::string detail;
+};
+
+using ProgressCallback = std::function<void(const ExtractProgress&)>;
+
+struct ExtractResult {
+    bool ok = false;
+    MediaSourceKind kind = MediaSourceKind::unknown;
+    int extracted_files = 0;
+    int music_tracks = 0;
+    std::filesystem::path data_dir;
+    std::filesystem::path music_dir;
+    std::filesystem::path toc_path;
+    std::vector<std::string> warnings;
+    std::string error;
+};
+
+std::vector<std::filesystem::path> detect_optical_drives();
+
+SourceProbe probe_source(const std::filesystem::path& source);
+
+ExtractResult extract_media(const std::filesystem::path& source,
+                            const std::filesystem::path& out_dir,
+                            ProgressCallback progress = {});
+
+} // namespace rd::launcher
+
+#endif // RD_LAUNCHER_EXTRACTOR_HPP

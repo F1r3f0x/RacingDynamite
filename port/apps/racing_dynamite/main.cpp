@@ -1,7 +1,12 @@
 #include "tcp_transport.hpp"
+#include "main_menu.hpp"
 #include "profile.hpp"
 #include "headless_backend.hpp"
 #include "sdl_backend.hpp"
+#include <rd/enhanced/enhanced_save.hpp>
+#include <rd/launcher/launcher_config.hpp>
+#include <rd/launcher/launcher_ui.hpp>
+#include <rd/launcher/validator.hpp>
 #include <algorithm>
 #include <cerrno>
 #include <charconv>
@@ -9,6 +14,8 @@
 #include <cmath>
 #include <fstream>
 #include <iostream>
+#include <memory>
+#include <optional>
 
 namespace {
 std::filesystem::path default_profile() {
@@ -38,7 +45,12 @@ void capture(const std::filesystem::path& root, unsigned& sequence, std::span<co
 
 int run(int argc, char** argv) {
     std::filesystem::path assets = "build/port-assets", music_dir, ghost, socket, profile_path;
+    std::filesystem::path toc_override, music_override;
     bool intro = true;
+    bool assets_explicit = false;
+    bool force_launcher = false;
+    bool net_configured = false;
+    std::optional<rd::app::MainMenuChoice> requested_mode;
     unsigned limit = 0;
     rd::headless::TcpTransport net;
     using Setup = rd::hal::INetworkTransport::Setup;
@@ -49,17 +61,31 @@ int run(int argc, char** argv) {
                 std::cerr << "Expected one --host IPv4:PORT or --join IPv4:PORT\n";
                 return 2;
             }
+            net_configured = true;
             continue;
         }
         if (arg == "--no-intro")
             intro = false;
-        else if (arg == "--debug-socket" && i + 1 < argc)
+        else if (arg == "--launcher")
+            force_launcher = true;
+        else if (arg == "--mode" && i + 1 < argc) {
+            const std::string_view mode = argv[++i];
+            if (mode == "original")
+                requested_mode = rd::app::MainMenuChoice::play_original;
+            else if (mode == "enhanced")
+                requested_mode = rd::app::MainMenuChoice::play_enhanced;
+            else {
+                std::cerr << "Expected --mode original|enhanced\n";
+                return 2;
+            }
+        } else if (arg == "--debug-socket" && i + 1 < argc)
             socket = argv[++i];
         else if (arg == "--profile" && i + 1 < argc)
             profile_path = argv[++i];
-        else if (arg == "--assets" && i + 1 < argc)
+        else if (arg == "--assets" && i + 1 < argc) {
             assets = argv[++i];
-        else if (arg == "--music-dir" && i + 1 < argc)
+            assets_explicit = true;
+        } else if (arg == "--music-dir" && i + 1 < argc)
             music_dir = argv[++i];
         else if (arg == "--race-ghost" && i + 1 < argc)
             ghost = argv[++i];
@@ -69,17 +95,60 @@ int run(int argc, char** argv) {
             auto result = std::from_chars(value.data(), end, limit);
             if (result.ec != std::errc{} || result.ptr != end || !limit) return 2;
         } else {
-            std::cerr << "Usage: racing_dynamite [--host IPv4:PORT | --join IPv4:PORT] [--debug-socket PATH] [--assets DIR] [--music-dir DIR] [--profile DIR] [--no-intro] "
+            std::cerr << "Usage: racing_dynamite [--launcher] [--mode original|enhanced] [--host IPv4:PORT | --join IPv4:PORT] [--debug-socket PATH] [--assets DIR] [--music-dir DIR] [--profile DIR] [--no-intro] "
                          "[--race-ghost FILE] [--ticks N]\n";
             return 2;
         }
     }
+
+    const bool scripted = (limit > 0 || !ghost.empty() || !socket.empty() || net_configured);
+    if (!scripted || force_launcher) {
+        const auto pref_dir = default_profile();
+        rd::launcher::LauncherConfig saved_cfg{};
+        std::string cfg_err;
+        const bool have_cfg =
+            rd::launcher::load_launcher_config(pref_dir / "launcher.json", saved_cfg, &cfg_err);
+        if (!assets_explicit) {
+            assets = rd::launcher::resolve_default_assets_dir(
+                pref_dir, have_cfg ? &saved_cfg : nullptr, "build/port-assets");
+        }
+        const auto report = rd::launcher::validate_assets(assets);
+        if (force_launcher || !report.valid) {
+            const auto ui_res = rd::launcher::run_launcher_ui(
+                pref_dir, assets, have_cfg ? &saved_cfg : nullptr);
+            if (!ui_res.ready) return 0;
+            assets = ui_res.config.assets_dir;
+            toc_override = ui_res.config.toc_path;
+            music_override = ui_res.config.music_dir;
+        } else if (have_cfg && !assets_explicit) {
+            toc_override = saved_cfg.toc_path;
+            music_override = saved_cfg.music_dir;
+        }
+    }
+
+    rd::app::MainMenuChoice edition = rd::app::MainMenuChoice::play_original;
+    if (requested_mode.has_value()) {
+        edition = *requested_mode;
+    } else if (!scripted) {
+        edition = rd::app::run_main_menu();
+        if (edition == rd::app::MainMenuChoice::exit) return 0;
+    }
+    const bool enhanced_mode = (edition == rd::app::MainMenuChoice::play_enhanced);
+
+    std::error_code fs_ec;
+    rd::headless::TocCdAudio cd = [&] {
+        if (!music_dir.empty()) return rd::headless::TocCdAudio::from_music_dir(music_dir);
+        if (!toc_override.empty() && std::filesystem::is_regular_file(toc_override, fs_ec))
+            return rd::headless::TocCdAudio(toc_override);
+        fs_ec.clear();
+        if (!music_override.empty() && std::filesystem::is_directory(music_override, fs_ec))
+            return rd::headless::TocCdAudio::from_music_dir(music_override);
+        return rd::headless::TocCdAudio(assets / "toc.json");
+    }();
+
     rd::sdl::Backend backend;
     if (!backend.open()) throw std::runtime_error(SDL_GetError());
     rd::headless::PosixCaseInsensitiveVfs files(assets / "data");
-    rd::headless::TocCdAudio cd = music_dir.empty()
-                                      ? rd::headless::TocCdAudio(assets / "toc.json")
-                                      : rd::headless::TocCdAudio::from_music_dir(music_dir);
     rd::EngineContext ctx;
     ctx.services.clock = &backend;
     ctx.services.video = &backend;
@@ -110,6 +179,15 @@ int run(int argc, char** argv) {
         profile_path.empty() || !std::filesystem::exists(profile_path / "IGN_WIN.BTZ");
     rd::sdl::Profile profile(profile_path);
     profile.load(engine);
+    std::unique_ptr<rd::enhanced::EnhancedProfileExtension> enhanced_profile;
+    if (enhanced_mode) {
+        enhanced_profile = std::make_unique<rd::enhanced::EnhancedProfileExtension>(profile_path);
+        std::string enh_err;
+        if (!enhanced_profile->load(&enh_err)) {
+            throw std::runtime_error("Enhanced profile load failed: " + enh_err);
+        }
+        enhanced_profile->ensure_ghosts_dir();
+    }
     backend.poll();
     if (fresh_profile) {
         // Default connected modern gamepads to Ignition's analog Joystick mode (Mode 1)

@@ -1,0 +1,228 @@
+#include <rd/enhanced/enhanced_config.hpp>
+
+#include <rd/enhanced/atomic_io.hpp>
+
+#include <algorithm>
+#include <fstream>
+#include <nlohmann/json.hpp>
+#include <string_view>
+
+namespace rd::enhanced {
+namespace {
+
+std::string_view to_string(DisplayMode mode) noexcept {
+    switch (mode) {
+    case DisplayMode::windowed: return "windowed";
+    case DisplayMode::borderless: return "borderless";
+    case DisplayMode::fullscreen: return "fullscreen";
+    }
+    return "windowed";
+}
+
+DisplayMode parse_display_mode(std::string_view s) noexcept {
+    if (s == "borderless") return DisplayMode::borderless;
+    if (s == "fullscreen") return DisplayMode::fullscreen;
+    return DisplayMode::windowed;
+}
+
+std::string_view to_string(ResolutionMode mode) noexcept {
+    switch (mode) {
+    case ResolutionMode::match_window: return "match_window";
+    case ResolutionMode::custom: return "custom";
+    }
+    return "match_window";
+}
+
+ResolutionMode parse_resolution_mode(std::string_view s) noexcept {
+    if (s == "custom") return ResolutionMode::custom;
+    return ResolutionMode::match_window;
+}
+
+std::string_view to_string(AspectMode mode) noexcept {
+    switch (mode) {
+    case AspectMode::hor_plus: return "hor_plus";
+    case AspectMode::aspect_4_3: return "4:3";
+    }
+    return "hor_plus";
+}
+
+AspectMode parse_aspect_mode(std::string_view s) noexcept {
+    if (s == "4:3") return AspectMode::aspect_4_3;
+    return AspectMode::hor_plus;
+}
+
+std::string_view to_string(HudScale scale) noexcept {
+    switch (scale) {
+    case HudScale::auto_scale: return "auto";
+    case HudScale::x1: return "1x";
+    case HudScale::x2: return "2x";
+    case HudScale::x3: return "3x";
+    case HudScale::x4: return "4x";
+    }
+    return "auto";
+}
+
+HudScale parse_hud_scale(std::string_view s) noexcept {
+    if (s == "1x") return HudScale::x1;
+    if (s == "2x") return HudScale::x2;
+    if (s == "3x") return HudScale::x3;
+    if (s == "4x") return HudScale::x4;
+    return HudScale::auto_scale;
+}
+
+std::string_view to_string(FpsLimit limit) noexcept {
+    switch (limit) {
+    case FpsLimit::fps_36: return "36";
+    case FpsLimit::fps_60: return "60";
+    case FpsLimit::fps_90: return "90";
+    case FpsLimit::fps_120: return "120";
+    case FpsLimit::fps_144: return "144";
+    case FpsLimit::fps_165: return "165";
+    case FpsLimit::fps_240: return "240";
+    case FpsLimit::match_display: return "match_display";
+    case FpsLimit::unlimited: return "unlimited";
+    }
+    return "match_display";
+}
+
+FpsLimit parse_fps_limit(std::string_view s) noexcept {
+    if (s == "36") return FpsLimit::fps_36;
+    if (s == "60") return FpsLimit::fps_60;
+    if (s == "90") return FpsLimit::fps_90;
+    if (s == "120") return FpsLimit::fps_120;
+    if (s == "144") return FpsLimit::fps_144;
+    if (s == "165") return FpsLimit::fps_165;
+    if (s == "240") return FpsLimit::fps_240;
+    if (s == "unlimited") return FpsLimit::unlimited;
+    return FpsLimit::match_display;
+}
+
+std::string_view to_string(VsyncMode mode) noexcept {
+    switch (mode) {
+    case VsyncMode::off: return "off";
+    case VsyncMode::on: return "on";
+    case VsyncMode::adaptive: return "adaptive";
+    }
+    return "on";
+}
+
+VsyncMode parse_vsync_mode(std::string_view s) noexcept {
+    if (s == "off") return VsyncMode::off;
+    if (s == "adaptive") return VsyncMode::adaptive;
+    return VsyncMode::on;
+}
+
+std::string_view to_string(MenuFilter filter) noexcept {
+    switch (filter) {
+    case MenuFilter::nearest: return "nearest";
+    case MenuFilter::linear: return "linear";
+    }
+    return "nearest";
+}
+
+MenuFilter parse_menu_filter(std::string_view s) noexcept {
+    if (s == "linear") return MenuFilter::linear;
+    return MenuFilter::nearest;
+}
+
+} // namespace
+
+void sanitize(EnhancedConfig& cfg) noexcept {
+    cfg.schema_version = 1;
+    cfg.custom_width = std::clamp<u32>(cfg.custom_width, 320u, 16384u) & ~1u;
+    cfg.custom_height = std::clamp<u32>(cfg.custom_height, 200u, 16384u) & ~1u;
+}
+
+bool load_enhanced_config(const std::filesystem::path& path, EnhancedConfig& out,
+                          std::string* error) {
+    out = EnhancedConfig{};
+    std::error_code ec;
+    if (!std::filesystem::exists(path, ec)) {
+        return true;
+    }
+    std::ifstream input(path);
+    if (!input) {
+        if (error) *error = "Cannot open enhanced config: " + path.string();
+        return false;
+    }
+    try {
+        const auto doc = nlohmann::json::parse(input);
+        if (!doc.is_object()) {
+            if (error) *error = "Enhanced config must be a JSON object: " + path.string();
+            return false;
+        }
+        EnhancedConfig cfg{};
+        if (doc.contains("schema_version") && doc["schema_version"].is_number_integer()) {
+            cfg.schema_version = doc["schema_version"].get<int>();
+        }
+        if (doc.contains("display_mode") && doc["display_mode"].is_string()) {
+            cfg.display_mode = parse_display_mode(doc["display_mode"].get<std::string>());
+        }
+        if (doc.contains("resolution_mode") && doc["resolution_mode"].is_string()) {
+            cfg.resolution_mode = parse_resolution_mode(doc["resolution_mode"].get<std::string>());
+        }
+        if (doc.contains("custom_width") && doc["custom_width"].is_number_unsigned()) {
+            cfg.custom_width = doc["custom_width"].get<u32>();
+        } else if (doc.contains("custom_width") && doc["custom_width"].is_number_integer()) {
+            const auto v = doc["custom_width"].get<i64>();
+            cfg.custom_width = v <= 0 ? 0u : static_cast<u32>(std::min<i64>(v, 16384));
+        }
+        if (doc.contains("custom_height") && doc["custom_height"].is_number_unsigned()) {
+            cfg.custom_height = doc["custom_height"].get<u32>();
+        } else if (doc.contains("custom_height") && doc["custom_height"].is_number_integer()) {
+            const auto v = doc["custom_height"].get<i64>();
+            cfg.custom_height = v <= 0 ? 0u : static_cast<u32>(std::min<i64>(v, 16384));
+        }
+        if (doc.contains("aspect_mode") && doc["aspect_mode"].is_string()) {
+            cfg.aspect_mode = parse_aspect_mode(doc["aspect_mode"].get<std::string>());
+        }
+        if (doc.contains("hud_scale") && doc["hud_scale"].is_string()) {
+            cfg.hud_scale = parse_hud_scale(doc["hud_scale"].get<std::string>());
+        }
+        if (doc.contains("fps_limit") && doc["fps_limit"].is_string()) {
+            cfg.fps_limit = parse_fps_limit(doc["fps_limit"].get<std::string>());
+        }
+        if (doc.contains("vsync") && doc["vsync"].is_string()) {
+            cfg.vsync = parse_vsync_mode(doc["vsync"].get<std::string>());
+        }
+        if (doc.contains("interpolation") && doc["interpolation"].is_boolean()) {
+            cfg.interpolation = doc["interpolation"].get<bool>();
+        }
+        if (doc.contains("menu_filter") && doc["menu_filter"].is_string()) {
+            cfg.menu_filter = parse_menu_filter(doc["menu_filter"].get<std::string>());
+        }
+        sanitize(cfg);
+        out = cfg;
+        return true;
+    } catch (const nlohmann::json::exception& e) {
+        if (error) *error = std::string("Invalid enhanced config JSON: ") + e.what();
+        return false;
+    }
+}
+
+bool save_enhanced_config(const std::filesystem::path& path, const EnhancedConfig& cfg,
+                          std::string* error) {
+    EnhancedConfig clean = cfg;
+    sanitize(clean);
+    nlohmann::ordered_json doc;
+    doc["schema_version"] = clean.schema_version;
+    doc["display_mode"] = to_string(clean.display_mode);
+    doc["resolution_mode"] = to_string(clean.resolution_mode);
+    doc["custom_width"] = clean.custom_width;
+    doc["custom_height"] = clean.custom_height;
+    doc["aspect_mode"] = to_string(clean.aspect_mode);
+    doc["hud_scale"] = to_string(clean.hud_scale);
+    doc["fps_limit"] = to_string(clean.fps_limit);
+    doc["vsync"] = to_string(clean.vsync);
+    doc["interpolation"] = clean.interpolation;
+    doc["menu_filter"] = to_string(clean.menu_filter);
+    try {
+        atomic_write_text(path, doc.dump(2) + "\n");
+        return true;
+    } catch (const std::exception& e) {
+        if (error) *error = e.what();
+        return false;
+    }
+}
+
+} // namespace rd::enhanced

@@ -461,6 +461,23 @@ endif()
 
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(CD_DEPS REQUIRED IMPORTED_TARGET sndfile nlohmann_json)
+add_library(rd_launcher STATIC
+    launcher/src/launcher_config.cpp
+    launcher/src/validator.cpp
+    launcher/src/extractor.cpp
+)
+target_include_directories(rd_launcher PUBLIC launcher/include)
+target_link_libraries(rd_launcher PUBLIC rd_core PRIVATE PkgConfig::CD_DEPS)
+target_compile_options(rd_launcher PRIVATE ${RD_COMMON_FLAGS})
+
+add_library(rd_enhanced STATIC
+    enhanced/src/enhanced_config.cpp
+    enhanced/src/enhanced_save.cpp
+)
+target_include_directories(rd_enhanced PUBLIC enhanced/include)
+target_link_libraries(rd_enhanced PUBLIC rd_core PRIVATE PkgConfig::CD_DEPS)
+target_compile_options(rd_enhanced PRIVATE ${RD_COMMON_FLAGS})
+
 add_library(rd_backend_headless STATIC
     backends/headless/cd_audio.cpp
     backends/headless/headless_backend.cpp
@@ -483,8 +500,15 @@ if(RD_BUILD_SDL3)
     target_include_directories(rd_backend_sdl3 PUBLIC backends/sdl3)
     target_link_libraries(rd_backend_sdl3 PUBLIC rd_core PkgConfig::SDL3)
     target_compile_options(rd_backend_sdl3 PRIVATE ${RD_COMMON_FLAGS})
-    add_executable(racing_dynamite apps/racing_dynamite/main.cpp)
-    target_link_libraries(racing_dynamite PRIVATE rd_backend_headless rd_backend_sdl3)
+    add_library(rd_launcher_ui STATIC launcher/src/launcher_ui.cpp)
+    target_include_directories(rd_launcher_ui PUBLIC launcher/include)
+    target_link_libraries(rd_launcher_ui PUBLIC rd_launcher PkgConfig::SDL3)
+    target_compile_options(rd_launcher_ui PRIVATE ${RD_COMMON_FLAGS})
+    add_executable(racing_dynamite
+        apps/racing_dynamite/main.cpp
+        apps/racing_dynamite/main_menu.cpp
+    )
+    target_link_libraries(racing_dynamite PRIVATE rd_backend_headless rd_backend_sdl3 rd_launcher_ui rd_enhanced)
     target_compile_options(racing_dynamite PRIVATE ${RD_COMMON_FLAGS})
     target_link_options(racing_dynamite PRIVATE ${RD_LINK_FLAGS})
 endif()
@@ -583,12 +607,17 @@ add_test(NAME rd_camera_tests COMMAND rd_camera_tests)
 
 add_executable(rd_dynamics_tests tests/test_phase7_dynamics.cpp)
 add_executable(rd_ai_tests tests/test_phase7_ai.cpp)
+add_executable(rd_launcher_tests tests/test_launcher.cpp)
 target_link_libraries(rd_dynamics_tests PRIVATE rd_backend_headless)
 target_link_libraries(rd_ai_tests PRIVATE rd_backend_headless)
+target_link_libraries(rd_launcher_tests PRIVATE rd_launcher rd_enhanced rd_backend_headless PkgConfig::CD_DEPS)
+target_compile_options(rd_launcher_tests PRIVATE ${RD_COMMON_FLAGS})
 target_link_options(rd_dynamics_tests PRIVATE ${RD_LINK_FLAGS})
 target_link_options(rd_ai_tests PRIVATE ${RD_LINK_FLAGS})
+target_link_options(rd_launcher_tests PRIVATE ${RD_LINK_FLAGS})
 add_test(NAME rd_dynamics_tests COMMAND rd_dynamics_tests)
 add_test(NAME rd_ai_tests COMMAND rd_ai_tests)
+add_test(NAME rd_launcher_tests COMMAND rd_launcher_tests)
 
-set_tests_properties(rd_core_tests rd_phase4_tests rd_phase5_tests rd_phase5b_tests rd_audio_tests rd_input_tests rd_road_tests rd_vehicle_tests rd_scene_tests rd_ground_tests rd_timing_tests rd_camera_tests rd_dynamics_tests rd_ai_tests
+set_tests_properties(rd_core_tests rd_phase4_tests rd_phase5_tests rd_phase5b_tests rd_audio_tests rd_input_tests rd_road_tests rd_vehicle_tests rd_scene_tests rd_ground_tests rd_timing_tests rd_camera_tests rd_dynamics_tests rd_ai_tests rd_launcher_tests
     PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/..")

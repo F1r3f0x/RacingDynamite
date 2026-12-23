@@ -1,0 +1,84 @@
+#ifndef RD_ENHANCED_CONFIG_HPP
+#define RD_ENHANCED_CONFIG_HPP
+
+#include <rd/core/types.hpp>
+
+#include <filesystem>
+#include <string>
+
+namespace rd::enhanced {
+
+enum class DisplayMode {
+    windowed,
+    borderless,
+    fullscreen,
+};
+
+enum class ResolutionMode {
+    match_window,
+    custom,
+};
+
+enum class AspectMode {
+    hor_plus,
+    aspect_4_3,
+};
+
+enum class HudScale {
+    auto_scale,
+    x1,
+    x2,
+    x3,
+    x4,
+};
+
+enum class FpsLimit {
+    fps_36,
+    fps_60,
+    fps_90,
+    fps_120,
+    fps_144,
+    fps_165,
+    fps_240,
+    match_display,
+    unlimited,
+};
+
+enum class VsyncMode {
+    off,
+    on,
+    adaptive,
+};
+
+enum class MenuFilter {
+    nearest,
+    linear,
+};
+
+struct EnhancedConfig {
+    int schema_version = 1;
+    DisplayMode display_mode = DisplayMode::windowed;
+    ResolutionMode resolution_mode = ResolutionMode::match_window;
+    u32 custom_width = 1920;
+    u32 custom_height = 1080;
+    AspectMode aspect_mode = AspectMode::hor_plus;
+    HudScale hud_scale = HudScale::auto_scale;
+    FpsLimit fps_limit = FpsLimit::match_display;
+    VsyncMode vsync = VsyncMode::on;
+    bool interpolation = true;
+    MenuFilter menu_filter = MenuFilter::nearest;
+
+    bool operator==(const EnhancedConfig&) const = default;
+};
+
+void sanitize(EnhancedConfig& cfg) noexcept;
+
+bool load_enhanced_config(const std::filesystem::path& path, EnhancedConfig& out,
+                          std::string* error = nullptr);
+
+bool save_enhanced_config(const std::filesystem::path& path, const EnhancedConfig& cfg,
+                          std::string* error = nullptr);
+
+} // namespace rd::enhanced
+
+#endif // RD_ENHANCED_CONFIG_HPP
