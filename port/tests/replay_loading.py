@@ -88,7 +88,7 @@ def main():
     for (index, track), language in product(enumerate(TRACKS), range(6)):
         stream = subprocess.check_output([BINARY.with_name('rd_camera_tests'), '--loading'],
                                          input=f'{index} {language}\n'.encode())
-        # The next engine tick presents the first race frame after the 20 loading flips.
+        # The first advancing race tick presents the cleared surface after the loading flips.
         stride = 768 + 64000
         end = stride * (len(STEPS) + 1)
         frames = [stream[i+768:i+stride] for i in range(0, end, stride)]
@@ -96,6 +96,7 @@ def main():
         assert width == sum(advances[c-32] for c in labels[language]), (track, language, width)
         assert len(frames) == len(STEPS) + 1
         assert frames[0] == frames[1] and frames[0] != frames[-2]
+        assert frames[-1] == bytes(64000), (track, language, 'first race presentation')
         base = ROOT / 'build/port-assets/data/LEVELS' / track / track
         picture, shade = base.with_suffix('.PIC').read_bytes(), base.with_suffix('.PAN').read_bytes()
         events, strips = compose(index, language, picture, shade, base.with_suffix('.COL').read_bytes())

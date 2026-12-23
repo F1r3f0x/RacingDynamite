@@ -98,6 +98,23 @@ bool Engine::start_race(const formats::BtzSettings& s, bool viewer) {
     return true;
 }
 
+bool Engine::load_retry_stage1() {
+    // Dispatch stage one on the tick following Race_Teardown. The saved
+    // settings, cup scores and trial opponent outlive the old scene.
+    auto& w = ctx_.world;
+    const auto settings = w.settings;
+    const auto scores = w.results.scores;
+    const auto credits = ctx_.game.championship_credits;
+    auto opponent = std::move(w.replay.opponent);
+    if (!set_display_mode(0) || !start_race(settings)) return false;
+    ctx_.game.championship_credits = credits;
+    w.results.scores = scores;
+    auto& saved = w.replay.opponent;
+    if (saved.records.empty() || (!opponent.records.empty() && opponent.centiseconds < saved.centiseconds))
+        saved = std::move(opponent);
+    return true;
+}
+
 bool Engine::load_race_stage2() {
     auto& w = ctx_.world;
     auto* fs = ctx_.services.vfs;

@@ -46,7 +46,6 @@ bool Engine::leave_race(bool restart, bool advance) {
         if (on_menu_settings_applied) on_menu_settings_applied();
     }
     auto opponent = std::move(w.replay.opponent);
-    const int credits = ctx_.game.championship_credits;
     if (!rd_teardown(this, [](void* data, RdTeardownOp op, int slot) -> int {
         auto& engine = *static_cast<Engine*>(data);
         auto& ctx = engine.ctx_;
@@ -107,8 +106,6 @@ bool Engine::leave_race(bool restart, bool advance) {
     ctx_.platform.race_paused = 0;
     ctx_.game.in_race = 0;
     ctx_.game.num_racers = 0;
-    const auto next_settings = settings;
-    if (!set_display_mode(0)) return false;
     if (restart) {
         if (settings.multiplayer_mode == 3 || settings.multiplayer_mode == 4) {
             auto& session = ctx_.menu.session;
@@ -116,14 +113,11 @@ bool Engine::leave_race(bool restart, bool advance) {
             session.retry = 0;
             std::ranges::fill(session.active, 0);
         }
-        if (!start_race(next_settings)) return false;
-        ctx_.game.championship_credits = credits;
-        ctx_.world.results.scores = scores;
-        const auto& saved = ctx_.world.replay.opponent;
-        if (saved.records.empty() ||
-            (!opponent.records.empty() && opponent.centiseconds < saved.centiseconds))
-            ctx_.world.replay.opponent = std::move(opponent);
+        w.results.scores = scores;
+        w.replay.opponent = std::move(opponent);
+        ctx_.game.race_load_stage = 1;
     } else {
+        if (!set_display_mode(0)) return false;
         if (settings.multiplayer_mode == 3 || settings.multiplayer_mode == 4) {
             if (ctx_.services.network) ctx_.services.network->close_session();
             ctx_.menu.session = {};

@@ -89,6 +89,7 @@ void pursue_exit(const char* path, const std::filesystem::path& assets, bool ret
     };
     bool saw_board = false;
     bool saw_grid = false;
+    bool saw_retry_pending = false;
     for (rd::u32 tick = 0; tick < confirm_tick + 600; ++tick) {
         const auto now = clock.monotonic_ms();
         if (tick / 2 < taps.size()) push_key(taps[tick / 2], tick % 2 == 0);
@@ -99,8 +100,13 @@ void pursue_exit(const char* path, const std::filesystem::path& assets, bool ret
         check(backend.begin_frame() && engine.tick());
         if (ctx.game.race_load_stage == 2) {
             check(ctx.world.settings.game_mode == 3 && ctx.world.settings.game_splitscreen);
+            if (saw_board) check(retry && saw_retry_pending);
             ctx.world.players.at(0).controller_kind = 1;
             ctx.world.players.at(1).controller_kind = 1;
+        }
+        if (ctx.game.race_load_stage == 1) {
+            check(retry && saw_board && !saw_retry_pending && !ctx.game.in_race && ctx.world.loading.top.empty());
+            saw_retry_pending = true;
         }
         if (!saw_board && ctx.world.results.page) {
             check(now == 274112 && ctx.world.results.page == 1);

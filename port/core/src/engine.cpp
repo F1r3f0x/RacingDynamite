@@ -511,6 +511,8 @@ bool Engine::tick() {
         if (!load_race_stage2()) return false;
         // The standalone viewer samples its first wheels on this same tick.
         if (!ctx_.world.replay.ghost.records.empty() && !load_race_stage3(true)) return false;
+    } else if (ctx_.game.race_load_stage == 1) {
+        if (!load_retry_stage1()) return false;
     }
     if (!ctx_.world.replay.ghost.records.empty() && !advance_replay()) return false;
     const auto multiplayer = ctx_.world.settings.multiplayer_mode;
@@ -634,7 +636,8 @@ bool Engine::tick() {
             return false;
         }
     }
-    if ((!running || ctx_.platform.race_paused) && ctx_.world.loading.top.empty()) present_primary_surface();
+    if ((!running || ctx_.platform.race_paused) && ctx_.game.race_load_stage != 1 && ctx_.world.loading.top.empty())
+        present_primary_surface();
     return true;
 }
 

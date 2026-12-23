@@ -2252,7 +2252,12 @@ int main(int argc, char** argv) {
             clock.advance();
             check(game.tick());
         }
-        check(ctx.game.in_race && ctx.world.loading.top.empty() && ctx.world.timing.updates == 0);
+        check(ctx.game.in_race && ctx.world.loading.top.empty() && ctx.world.timing.updates == 0 && video.flip == 20);
+        for (int i = 0; i < 4 && video.flip == 20; ++i) {
+            clock.advance();
+            check(game.tick());
+        }
+        check(video.flip == 21 && ctx.world.timing.updates == 1);
         auto& layer = ctx.menu_graphics.panel_layer;
         std::cout.write(reinterpret_cast<const char*>(layer.data()), layer.size());
         std::cout << width;

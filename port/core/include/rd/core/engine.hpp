@@ -67,6 +67,7 @@ private:
     bool draw_pause();
     bool leave_race(bool restart, bool advance = false);
     bool draw_results();
+    bool load_retry_stage1();
     bool load_race_stage2();
     bool load_race_stage3(bool viewer);
     bool prepare_raster(bool refresh = false);
