@@ -12,7 +12,7 @@ All native unit and subsystem tests live in `port/tests/test_*.cpp` and are regi
 
 | CTest Target | Source File | Coverage |
 | :--- | :--- | :--- |
-| `rd_sdl_tests` | `port/tests/test_sdl.cpp` | SDL3 backend, window/surface lifecycle, profiles, settings, intro/race/results flow |
+| `rd_sdl_tests` | `port/tests/test_sdl.cpp` | SDL3 backend, window/surface lifecycle, profiles, settings, virtual joystick + SDL3 gamepad default mapping (triggers, D-Pad, axial filter, Start/Back, UI hints), intro/race/results flow |
 | `rd_sdl_no_device` | `port/tests/test_sdl.cpp` (`--no-device`) | Headless/no-audio-device startup and safe fallback |
 | `rd_core_tests` | `port/tests/test_core.cpp` | Portable types, 32-bit pool handles, misaligned `BinaryReader`/`BinaryWriter`, engine lifecycle, CD TOC, menu settings/navigation |
 | `rd_ext80_tests` | `port/tests/test_ext80.cpp` | `SoftExt80` IEEE-754 binary80 vs hardware x87 (`0` ULP conversions/arithmetic/sqrt/floor/ceil, `<=1` ULP trig, 66-bit `pi/2` signatures, `320×200 p=13` and `640×480 p=5` wave boundaries, drift angle) |

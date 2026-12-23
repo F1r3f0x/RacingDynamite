@@ -106,8 +106,19 @@ int run(int argc, char** argv) {
     };
     rd::headless::PosixCaseInsensitiveVfs texture_cache(profile_path);
     if (!profile_path.empty()) ctx.services.texture_cache = &texture_cache;
+    const bool fresh_profile =
+        profile_path.empty() || !std::filesystem::exists(profile_path / "IGN_WIN.BTZ");
     rd::sdl::Profile profile(profile_path);
     profile.load(engine);
+    backend.poll();
+    if (fresh_profile) {
+        // Default connected modern gamepads to Ignition's analog Joystick mode (Mode 1)
+        // so menus, triggers, D-Pad, and driving work out of the box without keyboard setup.
+        for (rd::u32 slot = 0; slot < 2; ++slot) {
+            if (backend.has_gamepad(slot) && ctx.menu.values[12 + slot][2] == 0)
+                ctx.menu.values[12 + slot][2] = 1;
+        }
+    }
     engine.on_menu_settings_applied = [&] { profile.store(engine); };
     engine.on_best_trial = [&](const auto& best) { profile.save_trial(best); };
     ctx.intro.requested = intro && ghost.empty();
@@ -129,6 +140,21 @@ int run(int argc, char** argv) {
     constexpr rd::u32 poll_interval_ms = 16;
     while (!limit || ticks < limit) {
         const auto start = SDL_GetTicksNS();
+        {
+            const auto& w = ctx.world;
+            const bool in_race = ctx.game.in_race != 0;
+            const bool paused = ctx.platform.race_paused != 0;
+            const auto page = w.results.page;
+            const bool play_again = in_race && page != 0 && !paused && w.settings.game_mode != 0 &&
+                                    w.settings.multiplayer_mode != 4;
+            constexpr rd::u8 yes_scans[6] = {21, 36, 31, 31, 36, 24};
+            rd::sdl::GamepadUiHints hints;
+            hints.confirm_prompt = in_race && (w.pause.prompt != 0 || play_again);
+            hints.results_advance =
+                in_race && !paused && !hints.confirm_prompt && page > 0 && page < 7 && w.settings.game_mode == 0;
+            hints.confirm_yes_scan = yes_scans[std::min<rd::u32>(5u, w.settings.language_id)];
+            backend.set_gamepad_ui_hints(hints);
+        }
         if (!backend.begin_frame()) {
             if (backend.quit_requested()) break;
             // Keep the debug socket responsive without sampling the game clock,

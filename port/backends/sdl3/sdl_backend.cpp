@@ -249,14 +249,39 @@ void Backend::poll() {
     input_ready_ = false;
 }
 
+void Backend::sync_key(u8 code) {
+    if (!code) return;
+    const bool next = keys_[code] || pad_keys_[code];
+    if (effective_keys_[code] == next) return;
+    effective_keys_[code] = next;
+    events_.push_back({code, next});
+}
+
+void Backend::recompute_pad_keys() {
+    std::array<bool, 256> next{};
+    for (const auto& d : devices_) {
+        if (!d.pad) continue;
+        for (u8 code : d.button_scans)
+            if (code) next[code] = true;
+    }
+    for (unsigned code = 1; code < next.size(); ++code) {
+        if (pad_keys_[code] == next[code]) continue;
+        pad_keys_[code] = next[code];
+        sync_key(u8(code));
+    }
+}
+
 void Backend::release_keyboard() {
     // Drop any unread portion of the old device buffer. The modal loop
     // consumes releases, so end every held scan before returning to play.
     input_ready_ = false;
     events_.clear();
-    for (unsigned i = 1; i < keys_.size(); ++i)
-        if (keys_[i]) events_.push_back({u8(i), false});
+    for (auto& d : devices_) d.button_scans = {};
+    for (unsigned i = 1; i < effective_keys_.size(); ++i)
+        if (effective_keys_[i]) events_.push_back({u8(i), false});
     keys_ = {};
+    pad_keys_ = {};
+    effective_keys_ = {};
     fullscreen_chord_ = {};
 }
 
@@ -273,8 +298,12 @@ void Backend::device_event(const SDL_Event& e) {
         }
         break;
     case SDL_EVENT_JOYSTICK_REMOVED:
-        for (auto& d : devices_)
-            if (d.id == e.jdevice.which) d.close();
+        for (auto& d : devices_) {
+            if (d.id == e.jdevice.which) {
+                d.close();
+                recompute_pad_keys();
+            }
+        }
         break;
     }
 }
@@ -283,7 +312,7 @@ void Backend::pump_events() {
     auto change = [&](u8 code, bool down) {
         if (!code || keys_[code] == down) return;
         keys_[code] = down;
-        events_.push_back({code, down});
+        sync_key(code);
     };
     SDL_Event e;
     while (SDL_PollEvent(&e)) {
@@ -310,12 +339,40 @@ void Backend::pump_events() {
             if (e.key.down && e.key.scancode == SDL_SCANCODE_F4 && (e.key.mod & SDL_KMOD_ALT)) quit_ = true;
             if (!e.key.repeat) change(scan(e.key.scancode), e.key.down);
             break;
+        case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+        case SDL_EVENT_GAMEPAD_BUTTON_UP: {
+            if (!active_) break;
+            const auto btn = e.gbutton.button;
+            if (btn >= SDL_GAMEPAD_BUTTON_COUNT) break;
+            for (auto& d : devices_) {
+                if (d.id != e.gbutton.which || !d.pad) continue;
+                if (e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
+                    u8 mapped = 0;
+                    if (btn == SDL_GAMEPAD_BUTTON_START) mapped = 1;       // Escape: pause / skip / cancel
+                    else if (btn == SDL_GAMEPAD_BUTTON_BACK) mapped = 15;  // Tab: cycle results camera
+                    else if (btn == SDL_GAMEPAD_BUTTON_SOUTH) {
+                        if (ui_hints_.confirm_prompt) mapped = ui_hints_.confirm_yes_scan;
+                        else if (ui_hints_.results_advance) mapped = 28;   // Enter: advance results
+                    } else if (btn == SDL_GAMEPAD_BUTTON_EAST) {
+                        if (ui_hints_.confirm_prompt) mapped = 49;         // N: decline prompt
+                    }
+                    d.button_scans[btn] = mapped;
+                } else {
+                    d.button_scans[btn] = 0;
+                }
+                recompute_pad_keys();
+                break;
+            }
+            break;
+        }
         case SDL_EVENT_WINDOW_ENTER_FULLSCREEN: require(SDL_HideCursor()); break;
         case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN: require(SDL_ShowCursor()); break;
         case SDL_EVENT_WINDOW_FOCUS_GAINED: active_ = true; break;
         case SDL_EVENT_WINDOW_FOCUS_LOST:
             active_ = false;
             fullscreen_chord_ = {};
+            for (auto& d : devices_) d.button_scans = {};
+            recompute_pad_keys();
             for (unsigned i = 1; i < keys_.size(); ++i)
                 change(u8(i), false);
             break;
@@ -331,19 +388,71 @@ bool Backend::pop_key_event(hal::KeyEvent& event) {
     return true;
 }
 
+bool Backend::has_gamepad(u32 index) const noexcept {
+    return index < devices_.size() && devices_[index].pad != nullptr;
+}
+
 hal::AnalogAxes Backend::axes(u32 index) const noexcept {
     if (index >= devices_.size() || !devices_[index].id) return {};
     const auto& d = devices_[index];
-    auto axis = [&](int i) {
-        int raw = d.pad ? SDL_GetGamepadAxis(d.pad, SDL_GamepadAxis(i)) : SDL_GetJoystickAxis(d.stick, i);
-        return std::abs(raw) < 4096 ? 0.f : raw / (raw < 0 ? 32768.f : 32767.f);
+    if (!d.pad) {
+        auto axis = [&](int i) {
+            const int raw = SDL_GetJoystickAxis(d.stick, i);
+            return std::abs(raw) < 4096 ? 0.f : raw / (raw < 0 ? 32768.f : 32767.f);
+        };
+        auto button = [&](int i) { return SDL_GetJoystickButton(d.stick, i); };
+        const float y = axis(1);
+        return {axis(0), std::max(0.f, -y), std::max(0.f, y),
+                u32(button(0)) | (u32(button(1)) << 1), true};
+    }
+
+    auto rescale_stick = [](int raw) noexcept -> f32 {
+        constexpr int dead = 4915; // ~15% deadzone
+        const int mag = std::abs(raw);
+        if (mag < dead) return 0.f;
+        const float max_mag = raw < 0 ? 32768.f : 32767.f;
+        const float norm = (float(mag) - float(dead)) / (max_mag - float(dead));
+        return std::clamp(raw < 0 ? -norm : norm, -1.f, 1.f);
     };
-    auto button = [&](int i) {
-        return d.pad ? SDL_GetGamepadButton(d.pad, SDL_GamepadButton(i))
-                     : SDL_GetJoystickButton(d.stick, i);
+    auto rescale_trigger = [](int raw) noexcept -> f32 {
+        constexpr int dead = 2621; // ~8% deadzone
+        if (raw < dead) return 0.f;
+        return std::clamp((float(raw) - float(dead)) / (32767.f - float(dead)), 0.f, 1.f);
     };
-    float y = axis(1);
-    return {axis(0), std::max(0.f, -y), std::max(0.f, y), u32(button(0)) | (u32(button(1)) << 1), true};
+    auto btn = [&](SDL_GamepadButton b) { return SDL_GetGamepadButton(d.pad, b); };
+
+    const f32 lx = rescale_stick(SDL_GetGamepadAxis(d.pad, SDL_GAMEPAD_AXIS_LEFTX));
+    const f32 ly = rescale_stick(SDL_GetGamepadAxis(d.pad, SDL_GAMEPAD_AXIS_LEFTY));
+    const bool dpad_l = btn(SDL_GAMEPAD_BUTTON_DPAD_LEFT);
+    const bool dpad_r = btn(SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
+    const bool dpad_u = btn(SDL_GAMEPAD_BUTTON_DPAD_UP);
+    const bool dpad_d = btn(SDL_GAMEPAD_BUTTON_DPAD_DOWN);
+
+    f32 steer = lx;
+    if (dpad_l != dpad_r) steer = dpad_l ? -1.f : 1.f;
+
+    // Axial dominance filter on Left Stick Y prevents accidental throttle/brake when steering.
+    f32 stick_up = 0.f, stick_down = 0.f;
+    if (std::abs(ly) > 0.35f && std::abs(ly) >= std::abs(lx) * 0.6f) {
+        const f32 mag = std::clamp((std::abs(ly) - 0.35f) / 0.65f, 0.f, 1.f);
+        if (ly < 0.f) stick_up = mag;
+        else stick_down = mag;
+    }
+
+    const f32 rt = rescale_trigger(SDL_GetGamepadAxis(d.pad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER));
+    const f32 lt = rescale_trigger(SDL_GetGamepadAxis(d.pad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER));
+    const f32 throttle = std::max({rt, dpad_u ? 1.f : 0.f, stick_up});
+    const f32 brake = std::max({lt, dpad_d ? 1.f : 0.f, stick_down});
+
+    u32 buttons = 0;
+    if (!ui_hints_.confirm_prompt) {
+        const bool b0 = btn(SDL_GAMEPAD_BUTTON_SOUTH) || btn(SDL_GAMEPAD_BUTTON_WEST) ||
+                        btn(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
+        const bool b1 = btn(SDL_GAMEPAD_BUTTON_EAST) || btn(SDL_GAMEPAD_BUTTON_NORTH) ||
+                        btn(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER);
+        buttons = u32(b0) | (u32(b1) << 1);
+    }
+    return {steer, throttle, brake, buttons, true};
 }
 
 void Backend::submit_pcm_s16(std::span<const i16> pcm) {

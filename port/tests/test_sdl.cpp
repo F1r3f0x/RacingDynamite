@@ -1043,6 +1043,137 @@ void test() {
     backend.poll();
     check(!backend.axes(0).present && !backend.axes(0).buttons && !backend.axes(0).steer);
 
+    // Modern SDL3 Gamepad default mapping: triggers, D-Pad, axial-filtered Left Stick Y,
+    // Start/Back shortcuts, and context-aware confirmation / results advance hints.
+    SDL_VirtualJoystickDesc gdesc;
+    SDL_INIT_INTERFACE(&gdesc);
+    gdesc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    gdesc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+    gdesc.nbuttons = 15;
+    gdesc.axis_mask = (1u << SDL_GAMEPAD_AXIS_COUNT) - 1u;
+    gdesc.button_mask = (1u << 15) - 1u;
+    auto gid = SDL_AttachVirtualJoystick(&gdesc);
+    check(gid != 0 && SDL_IsGamepad(gid));
+    auto* vpad = SDL_OpenJoystick(gid);
+    check(vpad);
+    // Virtual joystick trigger axes map [-32768..32767] -> SDL_Gamepad trigger [0..32767].
+    check(SDL_SetJoystickVirtualAxis(vpad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, -32768));
+    check(SDL_SetJoystickVirtualAxis(vpad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, -32768));
+    SDL_UpdateJoysticks();
+    backend.poll();
+    check(backend.has_gamepad(0) && backend.axes(0).present);
+
+    // Stick deadzone, full lock, and axial dominance on Left Stick Y.
+    check(SDL_SetJoystickVirtualAxis(vpad, SDL_GAMEPAD_AXIS_LEFTX, 3000));
+    check(SDL_SetJoystickVirtualAxis(vpad, SDL_GAMEPAD_AXIS_LEFTY, 0));
+    SDL_UpdateJoysticks();
+    backend.poll();
+    check(backend.axes(0).steer == 0.f);
+    check(SDL_SetJoystickVirtualAxis(vpad, SDL_GAMEPAD_AXIS_LEFTX, 30000));
+    check(SDL_SetJoystickVirtualAxis(vpad, SDL_GAMEPAD_AXIS_LEFTY, 10000));
+    SDL_UpdateJoysticks();
+    backend.poll();
+    check(backend.axes(0).steer > 0.8f && backend.axes(0).throttle == 0.f && backend.axes(0).brake == 0.f);
+    check(SDL_SetJoystickVirtualAxis(vpad, SDL_GAMEPAD_AXIS_LEFTX, 0));
+    check(SDL_SetJoystickVirtualAxis(vpad, SDL_GAMEPAD_AXIS_LEFTY, -32768));
+    SDL_UpdateJoysticks();
+    backend.poll();
+    check(backend.axes(0).throttle > 0.99f && backend.axes(0).brake == 0.f);
+    check(SDL_SetJoystickVirtualAxis(vpad, SDL_GAMEPAD_AXIS_LEFTY, 0));
+
+    // Analog triggers (with 8% deadzone) and D-Pad overrides.
+    check(SDL_SetJoystickVirtualAxis(vpad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, -31000));
+    check(SDL_SetJoystickVirtualAxis(vpad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, -31000));
+    SDL_UpdateJoysticks();
+    backend.poll();
+    check(backend.axes(0).throttle == 0.f && backend.axes(0).brake == 0.f);
+    check(SDL_SetJoystickVirtualAxis(vpad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, 32767));
+    check(SDL_SetJoystickVirtualAxis(vpad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, 32767));
+    SDL_UpdateJoysticks();
+    backend.poll();
+    check(backend.axes(0).throttle == 1.f && backend.axes(0).brake == 1.f);
+    check(SDL_SetJoystickVirtualAxis(vpad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, -32768));
+    check(SDL_SetJoystickVirtualAxis(vpad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER, -32768));
+
+    check(SDL_SetJoystickVirtualButton(vpad, SDL_GAMEPAD_BUTTON_DPAD_LEFT, true));
+    check(SDL_SetJoystickVirtualButton(vpad, SDL_GAMEPAD_BUTTON_DPAD_UP, true));
+    check(SDL_SetJoystickVirtualButton(vpad, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, true));
+    check(SDL_SetJoystickVirtualButton(vpad, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, true));
+    SDL_UpdateJoysticks();
+    backend.poll();
+    a = backend.axes(0);
+    check(a.steer == -1.f && a.throttle == 1.f && a.brake == 0.f && a.buttons == 3u);
+    check(SDL_SetJoystickVirtualButton(vpad, SDL_GAMEPAD_BUTTON_DPAD_LEFT, false));
+    check(SDL_SetJoystickVirtualButton(vpad, SDL_GAMEPAD_BUTTON_DPAD_UP, false));
+    check(SDL_SetJoystickVirtualButton(vpad, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, false));
+    check(SDL_SetJoystickVirtualButton(vpad, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, false));
+    SDL_UpdateJoysticks();
+    backend.poll();
+
+    // Drain any stray events before checking Start/Back and UI hints.
+    while (backend.pop_key_event(key)) {}
+
+    // Start -> Escape (1), Back -> Tab (15).
+    check(SDL_SetJoystickVirtualButton(vpad, SDL_GAMEPAD_BUTTON_START, true));
+    SDL_UpdateJoysticks();
+    backend.poll();
+    check(backend.pop_key_event(key) && key.pc_scancode == 1 && key.pressed && backend.is_key_held(1));
+    check(SDL_SetJoystickVirtualButton(vpad, SDL_GAMEPAD_BUTTON_START, false));
+    SDL_UpdateJoysticks();
+    backend.poll();
+    check(backend.pop_key_event(key) && key.pc_scancode == 1 && !key.pressed && !backend.is_key_held(1));
+
+    check(SDL_SetJoystickVirtualButton(vpad, SDL_GAMEPAD_BUTTON_BACK, true));
+    SDL_UpdateJoysticks();
+    backend.poll();
+    check(backend.pop_key_event(key) && key.pc_scancode == 15 && key.pressed);
+    check(SDL_SetJoystickVirtualButton(vpad, SDL_GAMEPAD_BUTTON_BACK, false));
+    SDL_UpdateJoysticks();
+    backend.poll();
+    check(backend.pop_key_event(key) && key.pc_scancode == 15 && !key.pressed);
+
+    // Results advance: A -> Enter (28).
+    backend.set_gamepad_ui_hints({true, false, 21});
+    check(SDL_SetJoystickVirtualButton(vpad, SDL_GAMEPAD_BUTTON_SOUTH, true));
+    SDL_UpdateJoysticks();
+    backend.poll();
+    check(backend.pop_key_event(key) && key.pc_scancode == 28 && key.pressed);
+    check(SDL_SetJoystickVirtualButton(vpad, SDL_GAMEPAD_BUTTON_SOUTH, false));
+    SDL_UpdateJoysticks();
+    backend.poll();
+    check(backend.pop_key_event(key) && key.pc_scancode == 28 && !key.pressed);
+
+    // Confirmation prompt: A -> localized Yes (31 = S), B -> N (49), axes().buttons suppressed,
+    // and releasing A after clearing confirm_prompt still releases scancode 31.
+    backend.set_gamepad_ui_hints({false, true, 31});
+    check(SDL_SetJoystickVirtualButton(vpad, SDL_GAMEPAD_BUTTON_SOUTH, true));
+    SDL_UpdateJoysticks();
+    backend.poll();
+    check(backend.axes(0).buttons == 0u);
+    check(backend.pop_key_event(key) && key.pc_scancode == 31 && key.pressed);
+    backend.set_gamepad_ui_hints({});
+    check(SDL_SetJoystickVirtualButton(vpad, SDL_GAMEPAD_BUTTON_SOUTH, false));
+    SDL_UpdateJoysticks();
+    backend.poll();
+    check(backend.pop_key_event(key) && key.pc_scancode == 31 && !key.pressed && !backend.is_key_held(31));
+
+    backend.set_gamepad_ui_hints({false, true, 21});
+    check(SDL_SetJoystickVirtualButton(vpad, SDL_GAMEPAD_BUTTON_EAST, true));
+    SDL_UpdateJoysticks();
+    backend.poll();
+    check(backend.pop_key_event(key) && key.pc_scancode == 49 && key.pressed);
+    check(SDL_SetJoystickVirtualButton(vpad, SDL_GAMEPAD_BUTTON_EAST, false));
+    SDL_UpdateJoysticks();
+    backend.poll();
+    check(backend.pop_key_event(key) && key.pc_scancode == 49 && !key.pressed);
+    backend.set_gamepad_ui_hints({});
+
+    SDL_CloseJoystick(vpad);
+    check(SDL_DetachVirtualJoystick(gid));
+    SDL_UpdateJoysticks();
+    backend.poll();
+    check(!backend.has_gamepad(0) && !backend.axes(0).present);
+
     rd::hal::Palette256 palette{};
     palette[1] = {235, 73, 64};
     for (auto [w, h] : {std::pair{320u, 200u}, std::pair{640u, 480u}, std::pair{800u, 600u}}) {

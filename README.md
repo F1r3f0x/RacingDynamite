@@ -53,6 +53,20 @@ to drive against a local recording.
   python3 tools/port_cd.py import-music --src /path/to/music --out build/port-assets
   ```
 
+### Default Gamepad Controls (Plug-and-Play)
+
+Any SDL3-recognized gamepad (Xbox, PlayStation, Switch Pro, Steam Deck, 8BitDo, etc.) is automatically enabled on a fresh profile (Player 1, and Player 2 if a second controller is connected) in Ignition's analog **Joystick** mode (Mode 1), while keeping `port/core/` and `.BTZ` profiles 1:1 compatible with `IGN_WIN.EXE`:
+
+| Gamepad Input | Racing (Default Mode 1) | Menus / Pause / Results |
+| :--- | :--- | :--- |
+| **Left Stick X / D-Pad Left–Right** | Analog steering (15% deadzone) / Digital full-lock | Change option / slider / CD track |
+| **RT (`R2`)** / **LT (`L2`)** | Analog accelerate / brake & reverse (8% deadzone) | — |
+| **D-Pad Up–Down / Left Stick Y** | Fallback accelerate / brake (axial-filtered against stick steer) | Navigate menu / pause / retry cursor |
+| **A (`Cross`) / X (`Square`) / RB (`R1`)** | Turbo boost & horn (or Gas in Mode 3 / Shift Up in Mode 2) | **A**: Confirm / advance results / localized `Yes` on prompts |
+| **B (`Circle`) / Y (`Triangle`) / LB (`L1`)** | Rear view (or Brake in Mode 3 / Shift Down in Mode 2) | **B**: Back / `No` on confirmation prompts |
+| **Start (`Menu` / `Options`)** | Pause / resume race | Skip intro / cancel / back (`Esc`) |
+| **Back (`View` / `Select`)** | — | Cycle results camera (`Tab`) |
+
 ## Project status
 
 | Area | Status | Notes |
