@@ -1,0 +1,137 @@
+# Testing & Verification Guide
+
+Racing Dynamite uses **four test layers** to verify both the native Linux/ARM64 C++20 port (`port/`) and the underlying 803-function Windows C89 oracle (`decomp/`).
+
+Always wrap build and test commands with the workspace storage-guarded launcher (`python ../run-build-scratch.py` from `RacingDynamite-port/`, or `python ./run-build-scratch.py` from the workspace root) so temporary build trees live in `$RACING_BUILD_SCRATCH` and are cleaned up automatically.
+
+---
+
+## 1. Native C++20 CTest Suite (`18` tests / `17` executables)
+
+All native unit and subsystem tests live in `port/tests/test_*.cpp` and are registered in [`port/CMakeLists.txt`](../port/CMakeLists.txt):
+
+| CTest Target | Source File | Coverage |
+| :--- | :--- | :--- |
+| `rd_sdl_tests` | `port/tests/test_sdl.cpp` | SDL3 backend, window/surface lifecycle, profiles, settings, intro/race/results flow |
+| `rd_sdl_no_device` | `port/tests/test_sdl.cpp` (`--no-device`) | Headless/no-audio-device startup and safe fallback |
+| `rd_core_tests` | `port/tests/test_core.cpp` | Portable types, 32-bit pool handles, misaligned `BinaryReader`/`BinaryWriter`, engine lifecycle, CD TOC, menu settings/navigation |
+| `rd_ext80_tests` | `port/tests/test_ext80.cpp` | `SoftExt80` IEEE-754 binary80 vs hardware x87 (`0` ULP conversions/arithmetic/sqrt/floor/ceil, `<=1` ULP trig, 66-bit `pi/2` signatures, `320×200 p=13` and `640×480 p=5` wave boundaries, drift angle) |
+| `rd_phase4_tests` | `port/tests/test_phase4_formats.cpp` | Foundation utilities, math, synthetic formats, and retail asset readers (`.TEX`, `.MSH`, `.3DS`, `.PLC`, `.SPL`, `.LFT`, `.FNT`, `.CDP`, `.BTZ`, `.GST`) |
+| `rd_phase5_tests` | `port/tests/test_phase5_gfx.cpp` | Color/palette state, surface system, sprite atlas, 2D renderer, font system |
+| `rd_phase5b_tests` | `port/tests/test_phase5b_lisa3d.cpp` | Lisa3D camera, spatial grid, object transforms, visibility |
+| `rd_raster_tests` | `port/tests/test_phase5b_raster.cpp` | Perspective, flat, textured, shadow, billboard, and composited polygon rasterizer |
+| `rd_audio_tests` | `port/tests/test_phase6_audio.cpp` | `.WAV`/`.PAT`/`.XI`/`.RW8` decoders, virtual voice pool, software stereo PCM mixer, CD-DA transport |
+| `rd_input_tests` | `port/tests/test_phase6_input.cpp` | PC scancode buffer, key repeat, hotkeys, joystick axis curves |
+| `rd_road_tests` | `port/tests/test_phase7_road.cpp` | Road spline geometry, rail insets, track sequences |
+| `rd_vehicle_tests` | `port/tests/test_phase7_vehicles.cpp` | Vehicle setup, poses, roster, stats |
+| `rd_scene_tests` | `port/tests/test_phase7_scene.cpp` | 3D race scene setup, particles, weather, skids, HUD projection |
+| `rd_ground_tests` | `port/tests/test_phase7_ground.cpp` | Ground surface queries, height/slope interpolation, track hazards |
+| `rd_timing_tests` | `port/tests/test_phase7_timing.cpp` | Checkpoints, laps, race clocks, standings, pursuit elimination, results |
+| `rd_camera_tests` | `port/tests/test_phase7_camera.cpp` | Chase camera smoothing, split-screen viewports, display rebuilds; also serves as the native trace/pixel runner for `replay_opening_clock.py` |
+| `rd_dynamics_tests` | `port/tests/test_phase7_dynamics.cpp` | Powertrain, transmission, suspension, wall/pair contacts, drift/skid dynamics, recovery easing |
+| `rd_ai_tests` | `port/tests/test_phase7_ai.cpp` | AI steering, lookahead, crush timer, recovery decisions |
+
+### Running the 4-Config CTest Matrix
+
+From the workspace root (`RacingDynamiteProject/`):
+
+```sh
+python ./run-build-scratch.py -- bash -lc '
+set -euo pipefail
+ROOT="$(pwd)/RacingDynamite-port"
+run_cfg() {
+  local name="$1"; shift
+  local dir="$RACING_BUILD_SCRATCH/$name"
+  uvx --offline cmake -S "$ROOT/port" -B "$dir" -G Ninja -DRD_BUILD_SDL3=ON "$@"
+  uvx --offline cmake --build "$dir" -j"$(nproc)"
+  uvx --offline --from cmake ctest --test-dir "$dir" --output-on-failure
+}
+run_cfg clang-rel-hw   -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DRD_ENABLE_SANITIZERS=OFF -DRD_SOFT_EXT80=OFF
+run_cfg clang-rel-soft -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DRD_ENABLE_SANITIZERS=OFF -DRD_SOFT_EXT80=ON
+run_cfg clang-san-soft -DCMAKE_BUILD_TYPE=Debug   -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DRD_ENABLE_SANITIZERS=ON  -DRD_SOFT_EXT80=ON
+run_cfg gcc-rel-soft   -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=gcc   -DCMAKE_CXX_COMPILER=g++     -DRD_ENABLE_SANITIZERS=OFF -DRD_SOFT_EXT80=ON
+'
+```
+
+---
+
+## 2. Differential & Live Replay Suites (`200` scripts in `port/tests/replay_*.py`)
+
+`port/tests/` contains **200** Python differential and end-to-end replay scripts that compare native Linux code directly against `IGN_WIN.EXE` (via Unicorn emulation, retained Wine captures under `build/live-session/`, or live Xwayland/SDL3 runs).
+
+### Prerequisites
+- Extracted retail assets under `build/port-assets/data` (see [portable_cpp_plan.md](portable_cpp_plan.md#running-the-sdl3-game)).
+- Built Ninja tree in `port/build-san` (`python3 port/configure_ninja.py --cxx clang++ && ninja -C port/build-san -j$(nproc)` — add `--soft-ext80` to test pure-software binary80).
+- Run scripts with `uv run --frozen python -B port/tests/replay_<name>.py` (provides `unicorn` and pinned dependencies).
+- SDL display/focus scripts (`replay_sdl*.py`, `replay_presentation.py`, `replay_focus.py`, `replay_network_sdl.py`) use Xwayland; Wine capture modes (`--capture`) require `--private-wine`.
+
+### Replay Families by Subsystem
+
+| Subsystem | Representative Scripts |
+| :--- | :--- |
+| **Physics, math, collisions & dynamics** | `replay_collision_math.py`, `replay_walls.py`, `replay_road.py`, `replay_dynamics.py`, `replay_powertrain.py`, `replay_transmission.py`, `replay_suspension.py`, `replay_recovery.py`, `replay_ai*.py`, `replay_ground.py`, `replay_splines.py`, `replay_math.py`, `replay_unit_random.py` |
+| **Weather, particles & wave transitions** | `replay_weather.py`, `replay_wave.py`, `replay_environment.py`, `replay_smoke.py`, `replay_skids.py`, `replay_lightning.py`, `replay_dirt.py`, `replay_exhaust.py`, `replay_water.py` |
+| **Graphics, Lisa3D, rasterizer & HUD** | `replay_lisa*.py`, `replay_raster_packets.py`, `replay_shade.py`, `replay_surface*.py`, `replay_fonts.py`, `replay_hud*.py`, `replay_bitmap_hud.py`, `replay_finish_hud.py`, `replay_pursue_hud.py`, `replay_palette_filters.py`, `replay_color.py`, `replay_sprites.py`, `replay_textures.py`, `replay_resources*.py` |
+| **Audio, mixer & CD-DA** | `replay_audio*.py`, `replay_mixer.py`, `replay_sample_banks.py`, `replay_cd_transport.py`, `replay_music.py`, `replay_skid_audio.py`, `replay_sound*.py` |
+| **Input, keyboard & virtual joysticks** | `replay_input.py`, `replay_keyboard.py`, `replay_joystick.py`, `replay_menu_joystick.py`, `replay_race_joystick.py`, `replay_bindings.py` |
+| **Menus, intro, profiles, saves & modes** | `replay_menu*.py`, `replay_cdp.py`, `replay_intro*.py`, `replay_profile*.py`, `replay_save_trial.py`, `replay_ghost.py`, `replay_single_race.py`, `replay_championship*.py`, `replay_awards.py`, `replay_split_awards.py`, `replay_results*.py`, `replay_standings.py`, `replay_retry.py` |
+| **SDL3 display, focus & multiplayer** | `replay_sdl*.py`, `replay_presentation.py`, `replay_focus.py`, `replay_video_modes.py`, `replay_display_keys.py`, `replay_network_sdl.py`, `replay_lobby.py`, `replay_roster.py`, `replay_packets.py` |
+| **Live synchronized trace & pixel compare** | `replay_opening_clock.py` (drives `rd_camera_tests` against retained Windows captures under `build/live-session/`) |
+
+### Common Replay Commands
+
+Run from `RacingDynamite-port/`:
+
+```sh
+# 1. Core math / physics / wave / weather / save / awards sweep (9 scripts; add --soft-ext80 to configure_ninja.py for SoftExt80)
+python ../run-build-scratch.py -- bash -lc '
+set -euo pipefail
+python3 port/configure_ninja.py --cxx clang++
+ninja -C port/build-san -j"$(nproc)"
+for s in replay_collision_math.py replay_walls.py replay_road.py replay_save_trial.py \
+         replay_wave.py replay_recovery.py replay_weather.py replay_awards.py; do
+  uv run --frozen python -B "port/tests/$s"
+done
+uv run --frozen python -B port/tests/replay_single_race.py build/live-session/full-single-race/windows
+'
+
+# 2. Live Windows-vs-Linux Canada Pursue comparisons against retained captures
+python ../run-build-scratch.py -- bash -lc '
+uv run --frozen python -B port/tests/replay_opening_clock.py \
+  build/live-session/mode-pursue-CANADA-45sec --out "$RACING_BUILD_SCRATCH/pursue-45s"
+uv run --frozen python -B port/tests/replay_opening_clock.py \
+  build/live-session/mode-pursue-CANADA-results-pixels --out "$RACING_BUILD_SCRATCH/pursue-results"
+'
+
+# 3. Phase 8 SDL3 presentation, multiplayer & virtual joystick suite
+python ../run-build-scratch.py -- bash -lc '
+set -euo pipefail
+for s in replay_network_sdl.py replay_lobby.py replay_presentation.py replay_focus.py \
+         replay_sdl_flags.py replay_sdl_pause.py replay_sdl_media.py replay_video_modes.py \
+         replay_joystick.py replay_menu_joystick.py replay_race_joystick.py; do
+  uv run --frozen python -B "port/tests/$s"
+done
+'
+```
+
+---
+
+## 3. Windows C89 Oracle & Tooling Tests (`tests/` + `.githooks/pre-commit`)
+
+- **Behavioral proof suites (`275` directories under `tests/*/`)**: Qualify the `803/803` pure C Windows functions compiled with pinned VC4.2 `/TC` under the incremental `behavior-v2` gate (see [workflow.md](workflow.md)). Pass `RACING_FORCE_FULL_GATE=1` to force a full replay.
+- **Tooling & contract tests (`121` modules in `tests/test_*.py`)**: Unit tests for tracking records, storage budgets, symbol tables, and build tooling; **89** core tests execute automatically on every commit via `.githooks/pre-commit`.
+- **Standalone staged verification** (from `RacingDynamite-port/`):
+  ```sh
+  python ../run-build-scratch.py --private-wine -- sh .githooks/pre-commit
+  ```
+- **Live inventory & status tools**:
+  ```sh
+  python -B tools/linux_inventory.py   # 803 functions: 498 verified, 254 partial, 51 missing
+  python tools/port_status.py          # Windows C89 oracle status
+  ```
+
+---
+
+## 4. `SoftExt80` Zero-Leak & Zero-x87 Static Audits
+
+When modifying extended-precision paths or Python code generators, verify that `RD_SOFT_EXT80=ON` emits **0** raw `long double` / `*L` / `*l` leaks in generated `.c` files and **0** x87 instructions in `librd_core.a`. See [soft_ext80.md](soft_ext80.md#4-build-test-and-audit-commands) for the exact `grep` and `objdump -d` audit commands.

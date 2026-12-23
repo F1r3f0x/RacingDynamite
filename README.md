@@ -9,7 +9,7 @@ The [native C compilation probe](docs/linux_inventory.md#what-the-native-build-u
 reports which Windows source files compile unchanged on Linux. Both Linux build
 paths compile selected C sources directly from `decomp/src/` alongside the C++20 core.
 
-For architecture-independent 80-bit extended precision (matching x87 `FPCW 0x037f` on future ARM64 builds without hardware x87), see [Portable Software 80-Bit Extended Precision (`SoftExt80`)](docs/soft_ext80.md). `SoftExt80` auto-enables on ARM/non-x86 and can be enabled on `x86_64` via `-DRD_SOFT_EXT80=ON` (CMake) or `--soft-ext80` (Ninja).
+For architecture-independent 80-bit extended precision (matching x87 `FPCW 0x037f` on future ARM64 builds without hardware x87), see [Portable Software 80-Bit Extended Precision (`SoftExt80`)](docs/soft_ext80.md). `SoftExt80` auto-enables on ARM/non-x86 and can be enabled on `x86_64` via `-DRD_SOFT_EXT80=ON` (CMake) or `--soft-ext80` (Ninja). For CTest, differential replay, and pre-commit verification commands, see [docs/testing.md](docs/testing.md).
 
 The native game [saves settings and ghosts](docs/portable_cpp_plan.md#native-profile)
 in SDL's per-user preference directory. Pass `--profile DIR` for an isolated profile.

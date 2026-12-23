@@ -8,6 +8,7 @@ This guide covers the engine and asset formats of *Ignition* (1997). The port ta
 - [Linux behavior inventory & 68-module breakdown](linux_inventory.md) — **803 functions (`498` verified, `254` partial, `51` missing, zero live-reachable missing)** and Phase 7/8 closure evidence.
 - [Portable C++20 core & multi-platform plan](portable_cpp_plan.md) — `port/` architecture, LP64/ARM portability rules, and Phase 9 ARM64 roadmap.
 - [Portable software 80-bit extended precision (`SoftExt80`)](soft_ext80.md) — zero-dependency IEEE-754 binary80 math for `x86_64` and `ARM64`.
+- [Testing & verification guide](testing.md) — 18-target CTest suite, 200 differential/live replay scripts, pre-commit hook tests, and static x87 audits.
 
 ---
 
