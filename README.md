@@ -4,11 +4,12 @@ Racing Dynamite is a pure C port of the Windows version of *Ignition* (1997). Th
 
 ## Native Linux game
 
-Phases 7 and 8 are open. See the [Linux behavior inventory](docs/linux_inventory.md)
-and run `python -B tools/linux_inventory.py` for all Windows review targets.
+Phases 7 and 8 are **complete on Linux `x86_64`** (ARM64 Phase 9 cross-build is deferred). See the [Linux behavior inventory](docs/linux_inventory.md) for the full 68-module breakdown (**803 functions: 498 verified, 254 partial, 51 missing**, with zero live-reachable missing functions) and run `python -B tools/linux_inventory.py` for all Windows review targets.
 The [native C compilation probe](docs/linux_inventory.md#what-the-native-build-uses)
 reports which Windows source files compile unchanged on Linux. Both Linux build
 paths compile selected C sources directly from `decomp/src/` alongside the C++20 core.
+
+For architecture-independent 80-bit extended precision (matching x87 `FPCW 0x037f` on future ARM64 builds without hardware x87), see [Portable Software 80-Bit Extended Precision (`SoftExt80`)](docs/soft_ext80.md). `SoftExt80` auto-enables on ARM/non-x86 and can be enabled on `x86_64` via `-DRD_SOFT_EXT80=ON` (CMake) or `--soft-ext80` (Ninja).
 
 The native game [saves settings and ghosts](docs/portable_cpp_plan.md#native-profile)
 in SDL's per-user preference directory. Pass `--profile DIR` for an isolated profile.
@@ -41,7 +42,9 @@ to drive against a local recording.
 
 | Area | Status | Notes |
 | --- | --- | --- |
-| Pure C port | **803 / 803 complete** | `355` inherited pure C, `448` behaviorally accepted, `0` remaining (`0` assembly, hybrid, C++, or unreviewed C). |
+| Pure C port (Windows oracle) | **803 / 803 complete** | `355` inherited pure C, `448` behaviorally accepted, `0` remaining (`0` assembly, hybrid, C++, or unreviewed C). |
+| Native Linux port (`x86_64`) | **Phases 7 & 8 complete** | **803 functions**: `498` verified, `254` partial, `51` missing (`0` live-reachable missing); **18/18** CTest across Clang Release, Clang ASan/UBSan, and GCC Release. See [docs/linux_inventory.md](docs/linux_inventory.md). |
+| Portable 80-bit math (`SoftExt80`) | **Verified on `x86_64` (ARM64-ready)** | Zero-dependency IEEE-754 binary80 (`-DRD_SOFT_EXT80=ON` / `--soft-ext80`, auto-enabled on ARM/non-x86); `0` ULP arithmetic, `<=1` ULP trig, `0` x87 instructions in `librd_core.a`, `9/9` math/race replays PASS, `1,378/1,378` exact AI on 45s Canada Pursue. See [docs/soft_ext80.md](docs/soft_ext80.md). |
 | Tracked binary inventory | **1,152 functions** | `803` reconstructed (`802` game, `0` unknown, `1` thunk) + `349` analyzed CRT functions. |
 | Symbol readability | **Complete** | `0` raw `sub_*`, hex-suffixed partial names, or `g_menuStateSlot*` globals in `decomp/` or tracked `symbol_name` entries; `456` symbols mapped in [`tracking/renames.json`](tracking/renames.json). See [symbol rename remediation](docs/symbol_renames.md). |
 | Documentation sync | **Complete** | `docs/ghidra/`, `docs/ports/`, and `docs/formats/` updated to canonical names; `docs/symbol_renames.md` summarizes the 4-commit series and VC4.2 `/O2` pins. |

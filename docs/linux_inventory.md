@@ -16,6 +16,104 @@ Test names resolve to `port/tests/replay_NAME.py`. Names ending in `.cpp`
 are native test files in `port/tests/`. A related test exercises the
 subsystem and may cover only a subset of each routine.
 
+## Inventory summary by status and module
+
+`python -B tools/linux_inventory.py` maps all **803** reconstructed Windows
+functions across **68** active C modules:
+
+| Status | Count | Meaning for 1:1 Linux parity |
+| :--- | ---: | :--- |
+| **`verified`** | **498** | Reused directly from `decomp/src/` or ported to `port/` and verified differentially against Windows `IGN_WIN.EXE` within documented scope. |
+| **`partial`** | **254** | Working native Linux implementation exists in `port/` and executes in live gameplay, with documented partial differential scope (for example: Win32/DirectX/DirectSound/DirectPlay/CRT boundary differences, unexercised error paths, or multi-step wrappers verified via integration rather than isolated unit harnesses). |
+| **`missing`** | **51** | No native equivalent needed in `port/`; **0 live-reachable gameplay functions**. Every one of the 51 functions has been audited as non-gameplay / dead / Win32-only (grouped below). |
+| **Total** | **803** | `802` game functions + `1` thunk (`349` separate CRT functions are tracked outside the 803). |
+
+### Audit of the 51 `missing` functions (zero live-reachable gameplay gaps)
+
+- **Win32 DirectPlay session-picker dialog & callbacks (`7` in `network`)**: `Network_GetConstantTwo`, `Network_DialogCloseSession`, `Network_DialogEnableControl`, `Network_DialogFreeListItems`, `Network_DialogProviderCallback`, `Network_DialogEnumerateSessions`, `Network_DialogSessionCallback`.
+- **Win32 DirectSound / CD-DA driver stubs (`4` in `audio`)**: `Audio_NoopCD`, `Audio_EjectCD`, `Audio_LockDirectSoundBuffer`, `Audio_UnlockDirectSoundBuffer`.
+- **Offline spatial-tree builders, debug overlays & AI spline dumper (`12` in `menu`)**: `Menu_Noop`, `Menu_BuildSpatialGrid`, `Menu_PopulateSpatialGridCell`, `Menu_RegisterSpatialTreeNodes`, `Menu_EmitSpatialTreeNodeTriangles`, `Menu_DrawDebugInt`, `Menu_DrawDebugFloat`, `Menu_DrawDebugTrackRadar`, `Menu_DrawDebugRacerBars`, `Menu_DrawDebugCrosshair`, `Menu_DrawDebugPointStub`, `Menu_DumpAISplineLists`.
+- **Uninstalled Win32 sprite callback stubs (`5` in `graphics_dispatch`)**: `Gfx_UninstalledSpriteCallback1`..`4`, `Gfx_InstallSpriteDispatch`.
+- **Unused legacy/named primitive & lightmap-bake helpers and zero/void stubs (`15` in `graphics_resources` + `1` in `graphics_table_walk`)**: `Gfx_InitPrimitiveState`, `Gfx_AllocTrackedBytes`, `Gfx_FreePrimitiveBytes`, `Gfx_EnablePrimitiveControl`, `Gfx_FormatPrimitiveNameList`, `Gfx_PrimitiveNameListOpNative`, `Gfx_TickNamedPrimitivePrefix`, `Gfx_CopyNamedPrimitiveByStem`, `Gfx_LegacyNamedPrimitiveOpNative`, `Gfx_ResourceReturnZero`, `Gfx_ResourceReturnVoid`, `Gfx_ResourceNoopTwoArg`, `Gfx_FindOrAllocKeyedRecord`, `Gfx_FindKeyedRecord`, `Gfx_BakeResourceLightmaps`, `Gfx_FreeTrackedBytes`.
+- **Unused chunk resource loaders (`3` in `chunk_input`)**: `ChunkInput_LoadResources`, `ChunkInput_FreeTextures`, `ChunkInput_ParseResourceEntries`.
+- **Dead stubs / unused OS wrappers (`4`)**: `Lisa_ReturnZeroStubA`, `Lisa_ReturnZeroStubB` (`lisa3d`), `File_Rename` (`file`), `Mem_RegisterSecondaryHandle` (`mem`).
+
+### Per-module breakdown (68 modules)
+
+| Module | Total | Verified | Partial | Missing |
+| :--- | ---: | ---: | ---: | ---: |
+| `audio` | 67 | 37 | 26 | 4 |
+| `audio_voice_mixer` | 4 | 3 | 1 | 0 |
+| `chunk_input` | 9 | 6 | 0 | 3 |
+| `color` | 14 | 12 | 2 | 0 |
+| `file` | 9 | 0 | 8 | 1 |
+| `font` | 7 | 5 | 2 | 0 |
+| `game_state` | 1 | 0 | 1 | 0 |
+| `graphics_dispatch` | 34 | 28 | 1 | 5 |
+| `graphics_id_list` | 1 | 1 | 0 | 0 |
+| `graphics_mesh_reader` | 6 | 4 | 2 | 0 |
+| `graphics_resources` | 102 | 66 | 21 | 15 |
+| `graphics_sine` | 3 | 3 | 0 | 0 |
+| `graphics_sprite` | 1 | 1 | 0 | 0 |
+| `graphics_table_walk` | 2 | 1 | 0 | 1 |
+| `graphics_text_mesh` | 2 | 1 | 1 | 0 |
+| `input` | 18 | 7 | 11 | 0 |
+| `joystick` | 3 | 0 | 3 | 0 |
+| `lisa3d` | 105 | 69 | 34 | 2 |
+| `lisa_object_visibility` | 1 | 1 | 0 | 0 |
+| `lisa_palette_filters` | 2 | 2 | 0 | 0 |
+| `log` | 4 | 0 | 4 | 0 |
+| `math3d` | 6 | 6 | 0 | 0 |
+| `mem` | 19 | 1 | 17 | 1 |
+| `menu` | 114 | 83 | 19 | 12 |
+| `network` | 16 | 0 | 9 | 7 |
+| `network_transport` | 4 | 0 | 4 | 0 |
+| `platform` | 19 | 9 | 10 | 0 |
+| `pos_animation` | 2 | 2 | 0 | 0 |
+| `race` | 102 | 80 | 22 | 0 |
+| `race_ai_control` | 1 | 0 | 1 | 0 |
+| `race_ai_setup` | 1 | 1 | 0 | 0 |
+| `race_chase_camera` | 1 | 1 | 0 | 0 |
+| `race_collision_coordinator` | 1 | 0 | 1 | 0 |
+| `race_collision_leaf` | 1 | 0 | 1 | 0 |
+| `race_countdown` | 1 | 0 | 1 | 0 |
+| `race_dynamics` | 2 | 1 | 1 | 0 |
+| `race_easing` | 1 | 1 | 0 | 0 |
+| `race_ghost_motion` | 2 | 0 | 2 | 0 |
+| `race_ghost_save` | 1 | 0 | 1 | 0 |
+| `race_ground_query` | 1 | 0 | 1 | 0 |
+| `race_hud_load` | 2 | 2 | 0 | 0 |
+| `race_midpoint` | 1 | 1 | 0 | 0 |
+| `race_physics_tick` | 1 | 0 | 1 | 0 |
+| `race_player_hud` | 1 | 0 | 1 | 0 |
+| `race_results_helpers` | 2 | 1 | 1 | 0 |
+| `race_results_ui` | 1 | 0 | 1 | 0 |
+| `race_road_sequence` | 1 | 1 | 0 | 0 |
+| `race_scene_init` | 1 | 0 | 1 | 0 |
+| `race_sound_init` | 1 | 0 | 1 | 0 |
+| `race_state_reset` | 1 | 0 | 1 | 0 |
+| `race_teardown` | 2 | 2 | 0 | 0 |
+| `race_torque_builder` | 1 | 1 | 0 | 0 |
+| `race_vehicle_contacts` | 1 | 0 | 1 | 0 |
+| `race_vehicle_effects` | 1 | 0 | 1 | 0 |
+| `race_vehicle_setup` | 1 | 0 | 1 | 0 |
+| `race_vehicle_wreck` | 1 | 1 | 0 | 0 |
+| `race_weather_bounds` | 1 | 1 | 0 | 0 |
+| `race_viewport` | 1 | 0 | 1 | 0 |
+| `random` | 1 | 1 | 0 | 0 |
+| `renderer` | 44 | 12 | 32 | 0 |
+| `resources` | 1 | 1 | 0 | 0 |
+| `scalar_math` | 5 | 4 | 1 | 0 |
+| `screenshot` | 1 | 0 | 1 | 0 |
+| `surface` | 23 | 22 | 1 | 0 |
+| `track_placements` | 3 | 3 | 0 | 0 |
+| `track_spline_load` | 1 | 1 | 0 | 0 |
+| `vector_math` | 12 | 12 | 0 | 0 |
+| `weather_init` | 1 | 0 | 1 | 0 |
+| **Total (68 modules)** | **803** | **498** | **254** | **51** |
+
+See [soft_ext80.md](soft_ext80.md) for the portable software 80-bit extended-precision math architecture and ARM64 readiness.
+
 ## Graphics and input startup
 
 The [platform adapter](../port/game_time.py) compiles Game_InitSubsystems
@@ -4916,6 +5014,9 @@ multi-compiler checks under `build/live-session/phase8-closure/`:
 [GCC Release CTest](../build/live-session/phase8-closure/ctest-gcc-rel.log)
 
 ## Portable software 80-bit extended precision (`SoftExt80`, Phase 7)
+
+See [soft_ext80.md](soft_ext80.md) for the full technical architecture, migrated
+file list, and build/audit commands. Summary of verified results:
 
 To prepare for ARM64 (`aarch64`) and eliminate hardware x87 dependencies on
 extended-precision math paths, `port/` now includes a self-contained,
