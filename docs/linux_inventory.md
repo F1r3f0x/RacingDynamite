@@ -2699,9 +2699,8 @@ projected viewports for Canada at 640×480 (261 frames) and Snake Island at
 800×600 (258 frames).
 
 This comparison covers the computed results and the split-to-merged viewport
-transition with computer controllers. Human-controlled split-screen results
-and results exits, active palette samples, final presentation and mixed
-audio remain open.
+transition with computer controllers. Human-controlled split-screen results,
+active palette samples, final presentation and mixed audio remain open.
 [Controlled Windows run](../build/live-session/pursue-split-results/windows-layout/drive.json) ·
 [Native comparison](../build/live-session/pursue-split-results/native-verified/comparison.json) ·
 [Windows viewport change](../build/live-session/pursue-split-results/windows-viewport-transitions.json) ·
@@ -2709,6 +2708,39 @@ audio remain open.
 [640×480 opening](../build/live-session/pursue-split-results/split-640/comparison.json) ·
 [800×600 opening](../build/live-session/pursue-split-results/split-800/comparison.json) ·
 [Native CTest](../build/live-session/pursue-split-results/final-ctest.log)
+
+### Split-screen Pursue retry and quit
+
+The Windows capture presses Y or N on the Canada results board after the
+same controlled split-screen race. Linux replays each key one 16 ms host
+tick before the corresponding 32 ms viewport update. Both routes match all
+50 fade updates. Aligning the first fade frame also aligns the saved grid
+shuffle. The quit run confirms both builds enter the fade with the same
+random state. Windows enters the menu after one dispatcher update and
+automatically opens the main page. Linux also returns to the main page.
+
+On Y, both builds reload the same six racers in the saved order with zero
+laps, three credits and grid coordinates within 0.0001 units. The first
+grid frame through green takes 5,536 ms in both runs. Grid loading uses the
+respective 32 ms dispatcher and 16 ms host cadences.
+
+Both SDL runs write all 1,431 profile bytes exactly as Windows did, including
+the shuffled grid. The headless quit export samples the live menu after its
+cursor resets, accounting for the extra byte difference at `0x507` in that
+export. The SDL fixture compares the file written during teardown using the
+application's save callback and dummy video and audio drivers.
+
+These checks cover the Pursue board in `Race_UpdateResultsUi`, the local
+confirmation in `Input_ProcessRaceHotkeys`, and the shuffle and profile
+writes in `Race_SaveGhostAndStandings`, `Race_SaveSettings` and
+`Race_Teardown`. Other mode branches and composed fade output remain open.
+[Windows retry capture](../build/live-session/pursue-split-exits/windows-y-full/drive.json) ·
+[Windows quit capture](../build/live-session/pursue-split-exits/windows-n-seed/drive.json) ·
+[SDL retry](../build/live-session/pursue-split-exits/retry-sdl-comparison.json) ·
+[SDL quit](../build/live-session/pursue-split-exits/quit-sdl-comparison.json) ·
+[Headless quit export](../build/live-session/pursue-split-exits/quit-headless-comparison.json) ·
+[Comparison driver](../build/live-session/pursue-split-exits/compare.py) ·
+[Native CTest](../build/live-session/pursue-split-exits/ctest.log)
 
 ## Surface, sprite and resource paths
 

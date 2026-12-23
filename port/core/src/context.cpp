@@ -167,6 +167,7 @@ std::string EngineContext::to_trace_json(u64 tick, std::string_view site, u64 el
         write_f64(os, t.finish);
         os << ",\"updates\":" << t.updates
            << ",\"physics_steps\":" << t.physics_steps
+           << ",\"random_seed\":" << world.ai_random
            << ",\"captured\":" << world.replay.captured.size()
            << ",\"start_signal\":" << world.racers.front().start_signal << '}';
     }

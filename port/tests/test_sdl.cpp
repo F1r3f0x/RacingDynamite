@@ -54,6 +54,73 @@ void trial(const char* path, double seconds, bool finished) {
     profile.store(engine);
 }
 
+// Replay the same split-screen Canada route and confirmation clock as the
+// Windows capture. Save through the application's profile callback.
+void pursue_exit(const char* path, const std::filesystem::path& assets, bool retry, rd::u32 confirmation_clock) {
+    rd::sdl::Backend backend;
+    check(backend.open());
+    rd::headless::FixedStepClock clock(16);
+    rd::headless::PosixCaseInsensitiveVfs files(assets / "data");
+    rd::headless::TocCdAudio cd(assets / "toc.json");
+    rd::sdl::Profile profile(path);
+    rd::EngineContext ctx;
+    ctx.services.clock = &clock;
+    ctx.services.input = &backend;
+    ctx.services.video = &backend;
+    ctx.services.vfs = &files;
+    ctx.services.cd_audio = &cd;
+    rd::Engine engine(ctx);
+    check(engine.init());
+    profile.load(engine);
+    ctx.intro.requested = false;
+    engine.on_menu_settings_applied = [&] { profile.store(engine); };
+
+    const auto confirmation = retry ? SDL_SCANCODE_Y : SDL_SCANCODE_N;
+    check(confirmation_clock > 274112 && confirmation_clock % 32 == 0);
+    const rd::u32 confirm_tick = confirmation_clock / 16 - 1;
+    constexpr std::array taps{SDL_SCANCODE_RETURN, SDL_SCANCODE_DOWN, SDL_SCANCODE_RETURN, SDL_SCANCODE_RETURN,
+                              SDL_SCANCODE_RETURN, SDL_SCANCODE_RETURN, SDL_SCANCODE_RETURN, SDL_SCANCODE_RETURN};
+    const auto push_key = [](SDL_Scancode scan, bool down) {
+        SDL_Event event{};
+        event.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+        event.key.scancode = scan;
+        event.key.down = down;
+        check(SDL_PushEvent(&event));
+    };
+    bool saw_board = false;
+    bool saw_grid = false;
+    for (rd::u32 tick = 0; tick < confirm_tick + 600; ++tick) {
+        const auto now = clock.monotonic_ms();
+        if (tick / 2 < taps.size()) push_key(taps[tick / 2], tick % 2 == 0);
+        for (const rd::u32 enter : {75u, 135u, 200u}) {
+            if (tick == enter || tick == enter + 1) push_key(SDL_SCANCODE_RETURN, tick == enter);
+        }
+        if (tick == confirm_tick || tick == confirm_tick + 5) push_key(confirmation, tick == confirm_tick);
+        check(backend.begin_frame() && engine.tick());
+        if (ctx.game.race_load_stage == 2) {
+            check(ctx.world.settings.game_mode == 3 && ctx.world.settings.game_splitscreen);
+            ctx.world.players.at(0).controller_kind = 1;
+            ctx.world.players.at(1).controller_kind = 1;
+        }
+        if (!saw_board && ctx.world.results.page) {
+            check(now == 274112 && ctx.world.results.page == 1);
+            saw_board = true;
+        }
+        if (now >= confirm_tick * 16 - 2048)
+            std::cout << ctx.to_trace_json(tick, "Engine_Tick", now) << '\n';
+        if (saw_board && retry) {
+            saw_grid |= ctx.world.timing.countdown > 0;
+            if (saw_grid && ctx.world.timing.countdown < 0) break;
+        } else if (saw_board && ctx.game.menu_state == 1 && ctx.menu.active_page == 23) {
+            break;
+        }
+        clock.advance();
+    }
+    check(saw_board && (retry ? saw_grid && ctx.world.timing.countdown < 0
+                             : ctx.game.menu_state == 1 && ctx.menu.active_page == 23));
+    engine.shutdown();
+}
+
 using BoardClocks = std::map<std::pair<int, int>, std::array<rd::u32, 2>>;
 
 // Each row gives the round, retry, and the two absolute result-board clocks.
@@ -638,6 +705,10 @@ int main(int argc, char** argv) {
     check(SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD));
     if (argc == 5 && std::string_view(argv[1]) == "--trial-profile") {
         trial(argv[2], std::stod(argv[3]), std::stoi(argv[4]) != 0);
+    } else if (argc == 6 && std::string_view(argv[1]) == "--pursue-exit") {
+        const std::string_view answer(argv[4]);
+        check(answer == "y" || answer == "n");
+        pursue_exit(argv[2], argv[3], answer == "y", std::stoul(argv[5]));
     } else if (argc >= 6 && argc <= 8 && std::string_view(argv[1]) == "--live-trial") {
         const std::string_view route(argv[5]);
         check(argc == 8 ? route == "retry-saved" : route == "drive" || route == "drive-saved" || route == "reload");
