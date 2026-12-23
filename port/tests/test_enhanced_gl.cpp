@@ -6,11 +6,14 @@
 #include <rd/enhanced/enhanced_proxies.hpp>
 #include <rd/enhanced/gl_api.hpp>
 #include <rd/enhanced/gl_race_renderer.hpp>
+#include <rd/enhanced/interpolation.hpp>
 
 #include <SDL3/SDL.h>
 
 #include <array>
+#include <chrono>
 #include <cmath>
+#include <iomanip>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
@@ -47,10 +50,14 @@ struct TrackCase {
     bool split;
 };
 
-constexpr std::array<TrackCase, 4> kTracks = {{
+constexpr std::array<TrackCase, 8> kTracks = {{
     {0, "CANADA", false},
+    {1, "USA", false},
     {2, "CARIB", false},
+    {3, "BRAZIL", false},
     {4, "AUSTRIA", false},
+    {5, "ICELAND", false},
+    {6, "JAPAN", false},
     {0, "CANADA-split", true},
 }};
 
@@ -119,6 +126,9 @@ void run_track_suite(rd::enhanced::GlRaceRenderer& renderer, const rd::enhanced:
         require(engine.tick(), "load tick failed for " + std::string(tc.name) + ": " + ctx.world.load_error);
     }
     require(ctx.game.in_race != 0, "did not enter race for " + std::string(tc.name));
+    require(ctx.world.track.index == tc.index,
+            "expected track index " + std::to_string(tc.index) + ", got " +
+                std::to_string(ctx.world.track.index) + " for " + std::string(tc.name));
 
     int fb_w = 0, fb_h = 0;
     SDL_GetWindowSizeInPixels(window, &fb_w, &fb_h);
@@ -127,17 +137,20 @@ void run_track_suite(rd::enhanced::GlRaceRenderer& renderer, const rd::enhanced:
         fb_h = 720;
     }
 
+    rd::enhanced::InterpolationState interp;
     // Smoke-check the GPU countdown wave transition shader while countdown is in [0, 100)
     for (int i = 0; i < 6; ++i) {
         clock.advance_one_race_step();
+        interp.capture_before_tick(ctx);
         require(engine.tick(), "race tick failed: " + ctx.world.load_error);
+        interp.capture_after_tick(ctx);
     }
     video.set_in_race(true);
     if (ctx.world.timing.countdown >= 0.0 && ctx.world.timing.countdown < 100.0) {
         while (gl.GetError() != GL_NO_ERROR) {}
         rd::enhanced::EnhancedConfig wave_cfg;
         wave_cfg.resolution_mode = rd::enhanced::ResolutionMode::match_window;
-        renderer.render_race(ctx, fb_w, fb_h, wave_cfg);
+        renderer.render_race(ctx, fb_w, fb_h, wave_cfg, &interp, 0.5);
         require(gl.GetError() == GL_NO_ERROR,
                 std::string(tc.name) + " countdown wave GL error");
     }
@@ -146,15 +159,21 @@ void run_track_suite(rd::enhanced::GlRaceRenderer& renderer, const rd::enhanced:
     for (int i = 0; i < 200 && ctx.world.timing.countdown >= 0.0 && ctx.world.timing.countdown < 100.0;
          ++i) {
         clock.advance_one_race_step();
+        interp.capture_before_tick(ctx);
         require(engine.tick(), "countdown tick failed: " + ctx.world.load_error);
+        interp.capture_after_tick(ctx);
     }
     require(ctx.world.timing.countdown < 0.0 || ctx.world.timing.countdown >= 100.0,
             std::string(tc.name) + " countdown wave did not finish opening");
 
-    // Check read-only invariant against ai_random and racer state
+    // Check read-only invariant against ai_random, racer state, physics, and spatial objects
     const rd::u32 seed_before = ctx.world.ai_random;
     const auto r_before = ctx.world.racers[0];
+    const auto p_before = ctx.world.physics[0];
     const auto fh_before = ctx.world.finish_hud;
+    const auto obj0_pos_before = ctx.lisa.spatial_objects.empty()
+                                     ? std::array<rd::i32, 3>{}
+                                     : ctx.lisa.spatial_objects[0].position;
 
     std::vector<std::uint8_t> pixels;
     for (const auto& res : kResolutions) {
@@ -168,10 +187,13 @@ void run_track_suite(rd::enhanced::GlRaceRenderer& renderer, const rd::enhanced:
         cfg.aspect_mode = rd::enhanced::AspectMode::hor_plus;
         cfg.hud_scale = rd::enhanced::HudScale::auto_scale;
 
-        renderer.render_race(ctx, fb_w, fb_h, cfg);
-        const GLenum err = gl.GetError();
-        require(err == GL_NO_ERROR,
-                std::string(tc.name) + " @ " + res.name + " GL error: " + std::to_string(err));
+        for (double alpha : {0.0, 0.25, 0.5, 0.75, 1.0}) {
+            renderer.render_race(ctx, fb_w, fb_h, cfg, &interp, alpha);
+            const GLenum err = gl.GetError();
+            require(err == GL_NO_ERROR, std::string(tc.name) + " @ " + res.name +
+                                            " alpha=" + std::to_string(alpha) +
+                                            " GL error: " + std::to_string(err));
+        }
 
         // Read back rendered framebuffer directly (matches hidden window size 1280x720)
         pixels.resize(static_cast<std::size_t>(fb_w) * fb_h * 4);
@@ -202,7 +224,7 @@ void run_track_suite(rd::enhanced::GlRaceRenderer& renderer, const rd::enhanced:
 
             // Confirm 4:3 aspect mode renders clean black pillarboxes
             cfg.aspect_mode = rd::enhanced::AspectMode::aspect_4_3;
-            renderer.render_race(ctx, fb_w, fb_h, cfg);
+            renderer.render_race(ctx, fb_w, fb_h, cfg, &interp, 0.5);
             require(gl.GetError() == GL_NO_ERROR, "4:3 aspect GL error");
             gl.ReadPixels(0, 0, fb_w, fb_h, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
             const int pill_w = dw / 8;
@@ -220,9 +242,14 @@ void run_track_suite(rd::enhanced::GlRaceRenderer& renderer, const rd::enhanced:
                 ctx.world.racers[0].pos_z == r_before.pos_z &&
                 ctx.world.racers[0].yaw == r_before.yaw &&
                 ctx.world.racers[0].needle_angle == r_before.needle_angle &&
+                ctx.world.physics[0].pos_x == p_before.pos_x &&
+                ctx.world.physics[0].pos_z == p_before.pos_z &&
+                ctx.world.physics[0].speed == p_before.speed &&
                 ctx.world.finish_hud.age[0] == fh_before.age[0] &&
-                ctx.world.finish_hud.frames[0] == fh_before.frames[0],
-            "GlRaceRenderer must not mutate racers[0] or finish_hud");
+                ctx.world.finish_hud.frames[0] == fh_before.frames[0] &&
+                (ctx.lisa.spatial_objects.empty() ||
+                 ctx.lisa.spatial_objects[0].position == obj0_pos_before),
+            "GlRaceRenderer must not mutate racers[0], physics[0], finish_hud, or spatial_objects");
 
     // Pause menu overlay smoke check
     ctx.platform.race_paused = 1;
@@ -230,16 +257,106 @@ void run_track_suite(rd::enhanced::GlRaceRenderer& renderer, const rd::enhanced:
     std::memset(ctx.world.pause.scratch.data() + 0x25800 + 20 * 320, 40, 320 * 40);
     rd::enhanced::EnhancedConfig cfg;
     cfg.resolution_mode = rd::enhanced::ResolutionMode::match_window;
-    renderer.render_race(ctx, 1280, 720, cfg);
+    renderer.render_race(ctx, 1280, 720, cfg, &interp, 1.0);
     require(gl.GetError() == GL_NO_ERROR, "pause overlay GL error");
 
     engine.shutdown();
-    std::cout << "  [OK] " << tc.name << " rendered across all 6 resolutions (Hor+, 4:3, Pause, read-only)\n";
+    std::cout << "  [OK] " << tc.name << " rendered across all 6 resolutions (interp, Hor+, 4:3, Pause, read-only)\n";
+}
+
+void run_benchmark(rd::enhanced::GlRaceRenderer& renderer, const rd::enhanced::GlApi& gl,
+                   SDL_Window* window) {
+    rd::enhanced::EnhancedClock clock;
+    rd::enhanced::EnhancedVideoProxy video;
+    video.set_suppress_race_present(true);
+    rd::headless::HeadlessInputSource raw_input;
+    rd::enhanced::EnhancedInputProxy input(raw_input);
+    rd::headless::PosixCaseInsensitiveVfs vfs("build/port-assets/data");
+
+    rd::EngineContext ctx;
+    ctx.services.clock = &clock;
+    ctx.services.video = &video;
+    ctx.services.input = &input;
+    ctx.services.vfs = &vfs;
+
+    rd::Engine engine(ctx);
+    require(engine.init(), "engine.init failed");
+    ctx.intro.requested = false;
+    for (int i = 0; i < 20 && ctx.game.menu_state != 1; ++i) {
+        clock.advance_realtime_ns(16'000'000ull);
+        require(engine.tick(), "menu init tick failed");
+    }
+    ctx.menu.selections[23] = 0;
+    ctx.menu.selections[18] = 1;
+    ctx.menu.selections[15] = 0; // CANADA
+    ctx.menu.values[10][0] = 0;
+    ctx.menu.values[10][1] = 3;
+    ctx.menu.pending_callback = 2;
+    ctx.menu.transition_timers[1] = 28.8;
+    for (int i = 0; i < 30 && !ctx.game.in_race; ++i) {
+        clock.advance_realtime_ns(16'000'000ull);
+        require(engine.tick(), "load tick failed");
+    }
+    rd::enhanced::InterpolationState interp;
+    for (int i = 0; i < 200 && (i < 6 || (ctx.world.timing.countdown >= 0.0 && ctx.world.timing.countdown < 100.0)); ++i) {
+        clock.advance_one_race_step();
+        interp.capture_before_tick(ctx);
+        require(engine.tick(), "countdown tick failed");
+        interp.capture_after_tick(ctx);
+    }
+    video.set_in_race(true);
+
+    int fb_w = 0, fb_h = 0;
+    SDL_GetWindowSizeInPixels(window, &fb_w, &fb_h);
+    if (fb_w <= 0 || fb_h <= 0) {
+        fb_w = 1280;
+        fb_h = 720;
+    }
+
+    constexpr std::array<ResolutionCase, 3> kBenchRes = {{
+        {1920, 1080, "1080p"},
+        {2560, 1440, "1440p"},
+        {3840, 2160, "4K"},
+    }};
+    std::uint8_t px[4]{};
+    constexpr int kFrames = 60;
+    std::cout << "Benchmark (CANADA, " << kFrames << " interpolated frames each):\n";
+    for (const auto& res : kBenchRes) {
+        rd::enhanced::EnhancedConfig cfg;
+        cfg.resolution_mode = rd::enhanced::ResolutionMode::custom;
+        cfg.custom_width = static_cast<rd::u32>(res.w);
+        cfg.custom_height = static_cast<rd::u32>(res.h);
+        cfg.aspect_mode = rd::enhanced::AspectMode::hor_plus;
+        cfg.hud_scale = rd::enhanced::HudScale::auto_scale;
+
+        // Warm-up frame (FBO allocation + shader cache)
+        renderer.render_race(ctx, fb_w, fb_h, cfg, &interp, 0.5);
+        gl.ReadPixels(0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, px);
+
+        const auto t0 = std::chrono::steady_clock::now();
+        for (int f = 0; f < kFrames; ++f) {
+            const double alpha = static_cast<double>(f % 4) * 0.25;
+            renderer.render_race(ctx, fb_w, fb_h, cfg, &interp, alpha);
+        }
+        gl.ReadPixels(0, 0, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, px);
+        const auto t1 = std::chrono::steady_clock::now();
+        const double total_ms = std::chrono::duration<double, std::milli>(t1 - t0).count();
+        const double avg_ms = total_ms / kFrames;
+        const double fps = avg_ms > 0.0 ? (1000.0 / avg_ms) : 0.0;
+        std::cout << "  " << res.name << " (" << res.w << "x" << res.h << "): "
+                  << std::fixed << std::setprecision(2) << avg_ms << " ms/frame ("
+                  << std::setprecision(1) << fps << " FPS)\n";
+    }
+    engine.shutdown();
 }
 
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    bool bench_mode = false;
+    for (int i = 1; i < argc; ++i) {
+        if (std::strcmp(argv[i], "--bench") == 0) bench_mode = true;
+    }
     std::error_code ec;
     if (!std::filesystem::is_directory("build/port-assets/data", ec)) {
         std::cout << "rd_enhanced_gl_tests: SKIP (build/port-assets/data not found)\n";
@@ -289,8 +406,12 @@ int main() {
         rd::enhanced::GlRaceRenderer renderer;
         require(renderer.init(gl, &err), err);
 
-        for (const auto& tc : kTracks) {
-            run_track_suite(renderer, gl, window, tc);
+        if (bench_mode) {
+            run_benchmark(renderer, gl, window);
+        } else {
+            for (const auto& tc : kTracks) {
+                run_track_suite(renderer, gl, window, tc);
+            }
         }
 
         renderer.shutdown();

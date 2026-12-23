@@ -804,7 +804,8 @@ void GlRaceRenderer::push_bucket_tri(i32 bucket, const SceneVertex& a, const Sce
 
 void GlRaceRenderer::render_scene_viewport(const EngineContext& ctx, std::size_t view_idx,
                                            const RectI& vp, f64 scale_x, f64 scale_y,
-                                           f64 depth_bias) {
+                                           f64 depth_bias, const InterpolationState* interp,
+                                           f64 alpha) {
     const auto& w = ctx.world;
     const auto& lisa = ctx.lisa;
     if (w.racers.empty() || w.cameras.empty()) return;
@@ -824,9 +825,14 @@ void GlRaceRenderer::render_scene_viewport(const EngineContext& ctx, std::size_t
         flush_scene_verts();
     }
 
-    // Read-only camera setup
+    // Read-only camera setup (interpolated when available)
+    const bool use_interp = (interp != nullptr) && interp->ready();
     gfx::LisaCamera cam = lisa.camera;
-    w.set_race_view(cam, view_idx);
+    if (use_interp) {
+        cam = interp->interpolated_camera(view_idx, alpha);
+    } else {
+        w.set_race_view(cam, view_idx);
+    }
     const i32 vis_region = view_idx
                                ? (view_idx < w.cameras.size() ? w.cameras[view_idx].region : 0)
                                : (w.timing.finish < 120 &&
@@ -854,7 +860,12 @@ void GlRaceRenderer::render_scene_viewport(const EngineContext& ctx, std::size_t
         const i16 reg = static_cast<i16>(obj.binding.option_c);
         if (vis_region && reg && reg != vis_region) continue;
         const f64 rad = obj.binding.radius ? static_cast<f64>(obj.binding.radius) : 500.0;
-        if (!is_object_in_frustum(basis, obj.position, rad)) continue;
+        if (use_interp) {
+            const auto pose = interp->interpolated_object(i, alpha);
+            if (!is_object_in_frustum_f64(basis, pose.position, rad)) continue;
+        } else {
+            if (!is_object_in_frustum(basis, obj.position, rad)) continue;
+        }
         candidates_.push_back(i);
     }
 
@@ -920,14 +931,24 @@ void GlRaceRenderer::render_scene_viewport(const EngineContext& ctx, std::size_t
             continue;
         }
 
-        const f64 rx = static_cast<f64>(obj.position[0]) - basis.cam_pos[0];
-        const f64 ry = static_cast<f64>(obj.position[1]) - basis.cam_pos[1];
-        const f64 rz = static_cast<f64>(obj.position[2]) - basis.cam_pos[2];
+        f64 rx, ry, rz;
+        std::array<f64, 9> om{};
+        if (use_interp) {
+            const auto pose = interp->interpolated_object(obj_idx, alpha);
+            rx = pose.position[0] - basis.cam_pos[0];
+            ry = pose.position[1] - basis.cam_pos[1];
+            rz = pose.position[2] - basis.cam_pos[2];
+            om = build_object_matrix_f64(basis, pose.angles_tenths, pose.has_rotation);
+        } else {
+            rx = static_cast<f64>(obj.position[0]) - basis.cam_pos[0];
+            ry = static_cast<f64>(obj.position[1]) - basis.cam_pos[1];
+            rz = static_cast<f64>(obj.position[2]) - basis.cam_pos[2];
+            om = build_object_matrix(basis, obj.parameter, lisa.sine);
+        }
         const auto& vm = basis.view_mat;
         const f64 bx = vm[0] * rx + vm[1] * ry + vm[2] * rz;
         const f64 by = vm[3] * rx + vm[4] * ry + vm[5] * rz;
         const f64 bz = vm[6] * rx + vm[7] * ry + vm[8] * rz;
-        const auto om = build_object_matrix(basis, obj.parameter, lisa.sine);
 
         proj_verts_.resize(vcount);
         for (u32 vi = 0; vi < vcount; ++vi) {
@@ -1219,7 +1240,8 @@ void GlRaceRenderer::draw_wave_overlay(i32 target_h, const RectI& canvas, f32 pr
 }
 
 void GlRaceRenderer::draw_hud_viewport(EngineContext& ctx, std::size_t view_idx, i32 target_h,
-                                       const RectI& vp, HudScale hud_scale_setting) {
+                                       const RectI& vp, HudScale hud_scale_setting,
+                                       const InterpolationState* interp, f64 alpha) {
     const auto& w = ctx.world;
     if (!w.replay.ghost.records.empty()) return;
     if (view_idx >= w.racers.size() || view_idx >= w.cameras.size() || view_idx >= w.physics.size()) {
@@ -1313,7 +1335,8 @@ void GlRaceRenderer::draw_hud_viewport(EngineContext& ctx, std::size_t view_idx,
         scene_verts_.push_back(vtx(x2, y2));
     };
 
-    f64 local_angle = r.needle_angle;
+    f64 local_angle = (interp && interp->ready()) ? interp->interpolated_needle(view_idx, alpha)
+                                                  : r.needle_angle;
     int pts[6]{};
     rd_hud_needle(&local_angle, r.rpm, bounds.dial_right + coords[9],
                   bounds.dial_bottom + coords[10], coords[11], coords[12], pts);
@@ -1564,7 +1587,8 @@ void GlRaceRenderer::draw_pause_overlay(const EngineContext& ctx, i32 target_h,
                         h, 3);
 }
 
-void GlRaceRenderer::render_race(EngineContext& ctx, int fb_w, int fb_h, const EnhancedConfig& cfg) {
+void GlRaceRenderer::render_race(EngineContext& ctx, int fb_w, int fb_h, const EnhancedConfig& cfg,
+                                 const InterpolationState* interp, f64 alpha) {
     if (!gl_ || fb_w <= 0 || fb_h <= 0) return;
 
     const auto& w = ctx.world;
@@ -1589,14 +1613,17 @@ void GlRaceRenderer::render_race(EngineContext& ctx, int fb_w, int fb_h, const E
         const RectI& vp = layout.views[v];
         set_viewport_top_down(target_h, vp, true);
         render_scene_viewport(ctx, static_cast<std::size_t>(v), vp, layout.scale_x, layout.scale_y,
-                              layout.depth_bias);
-        draw_hud_viewport(ctx, static_cast<std::size_t>(v), target_h, vp, cfg.hud_scale);
+                              layout.depth_bias, interp, alpha);
+        draw_hud_viewport(ctx, static_cast<std::size_t>(v), target_h, vp, cfg.hud_scale, interp,
+                          alpha);
     }
 
     gl_->Disable(GL_SCISSOR_TEST);
 
-    if (w.timing.countdown >= 0.0 && w.timing.countdown < 100.0) {
-        draw_wave_overlay(target_h, layout.canvas, static_cast<f32>(w.timing.countdown));
+    const bool use_interp = (interp != nullptr) && interp->ready();
+    const f64 cd = use_interp ? interp->interpolated_countdown(alpha) : w.timing.countdown;
+    if (cd >= 0.0 && cd < 100.0) {
+        draw_wave_overlay(target_h, layout.canvas, static_cast<f32>(cd));
     }
 
     const bool fading = w.results_fading();
@@ -1607,7 +1634,9 @@ void GlRaceRenderer::render_race(EngineContext& ctx, int fb_w, int fb_h, const E
     draw_corners_overlay(ctx, target_h, layout.canvas, cfg.hud_scale);
 
     if (fading) {
-        draw_wave_overlay(target_h, layout.canvas, static_cast<f32>(w.results.fade));
+        const f64 fade = use_interp ? interp->interpolated_results_fade(alpha)
+                                    : static_cast<f64>(w.results.fade);
+        draw_wave_overlay(target_h, layout.canvas, static_cast<f32>(fade));
     }
 
     if (layout.view_count == 2 && layout.divider_w > 0) {

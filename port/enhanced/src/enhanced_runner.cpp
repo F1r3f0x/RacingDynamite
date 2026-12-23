@@ -12,6 +12,7 @@
 #include <rd/enhanced/gl_api.hpp>
 #include <rd/enhanced/gl_race_renderer.hpp>
 #include <rd/enhanced/gl_ui_renderer.hpp>
+#include <rd/enhanced/interpolation.hpp>
 #include <rd/enhanced/settings_menu.hpp>
 
 #include <SDL3/SDL.h>
@@ -723,6 +724,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
     }
 
     EnhancedSettingsMenu settings_menu;
+    InterpolationState interp;
     bool settings_open = false;
     bool opened_from_page_10 = false;
     bool pending_exit_page_10 = false;
@@ -875,12 +877,20 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
 
             auto run_one_tick = [&]() -> bool {
                 clamp_core_race_display();
+                const bool racing_before = ctx.game.in_race != 0 && ctx.world.timing.active &&
+                                           ctx.platform.race_paused == 0;
+                if (racing_before) interp.capture_before_tick(ctx);
                 if (!engine.tick()) {
                     if (!sdl_input.quit && !ctx.menu.exit_requested) {
                         throw std::runtime_error("Frame failed " + ctx.world.load_error);
                     }
                     running = false;
                     return false;
+                }
+                if (ctx.game.in_race != 0 && ctx.world.timing.active) {
+                    interp.capture_after_tick(ctx);
+                } else {
+                    interp.reset();
                 }
                 if (ctx.menu.callback == 4 || ctx.menu.callback == 5) {
                     profile.store(engine, ctx.menu.callback == 5);
@@ -929,8 +939,13 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             const bool gpu_race_active = ctx.game.in_race != 0 && ctx.world.timing.active &&
                                          !ctx.world.racers.empty() && !ctx.world.cameras.empty();
             if (gpu_race_active) {
-                race_renderer.render_race(ctx, fb_w, fb_h, enh_profile.config());
+                const bool freeze_interp = settings_open || ctx.platform.race_paused != 0 ||
+                                           !enh_profile.config().interpolation ||
+                                           opts.tick_limit != 0;
+                const f64 alpha = freeze_interp ? 1.0 : clock.interpolation_alpha(true);
+                race_renderer.render_race(ctx, fb_w, fb_h, enh_profile.config(), &interp, alpha);
             } else {
+                interp.reset();
                 ui_renderer.draw_frame_4_3(fb_w, fb_h, video_proxy.last_frame(),
                                            enh_profile.config().menu_filter);
             }
@@ -948,14 +963,23 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
         }
 
         if (!opts.tick_limit && running) {
-            const u64 tgt_ns = target_frame_ns(window, enh_profile.config());
-            if (tgt_ns > 0 && (!gl_active || enh_profile.config().vsync == VsyncMode::off)) {
+            const auto& cfg = enh_profile.config();
+            const u64 tgt_ns = target_frame_ns(window, cfg);
+            const bool manual_pace =
+                tgt_ns > 0 && (!gl_active || cfg.vsync == VsyncMode::off ||
+                               (cfg.fps_limit != FpsLimit::match_display &&
+                                cfg.fps_limit != FpsLimit::unlimited));
+            if (manual_pace) {
                 const u64 spent = SDL_GetTicksNS() - frame_start_ns;
                 if (spent < tgt_ns) {
                     const u64 rem = tgt_ns - spent;
                     if (rem > 500'000ull) SDL_DelayPrecise(rem - 500'000ull);
-                    while (SDL_GetTicksNS() - frame_start_ns < tgt_ns) {
-                        SDL_DelayPrecise(50'000ull);
+                    while (true) {
+                        const u64 now_ns = SDL_GetTicksNS();
+                        if (now_ns - frame_start_ns >= tgt_ns) break;
+                        if (tgt_ns - (now_ns - frame_start_ns) > 120'000ull) {
+                            SDL_DelayPrecise(50'000ull);
+                        }
                     }
                 }
             }

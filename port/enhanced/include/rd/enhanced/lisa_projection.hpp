@@ -72,8 +72,15 @@ CameraBasis build_camera_basis(const gfx::LisaCamera& cam, i32 vp_w, i32 vp_h, f
 std::array<f64, 9> build_object_matrix(const CameraBasis& basis, const std::array<u16, 3>& param,
                                        std::span<const f32> sine_table) noexcept;
 
+std::array<f64, 9> build_object_matrix_f64(const CameraBasis& basis,
+                                           const std::array<f64, 3>& angles_tenths,
+                                           bool has_rotation) noexcept;
+
 bool is_object_in_frustum(const CameraBasis& basis, const std::array<i32, 3>& obj_pos,
                           f64 radius) noexcept;
+
+bool is_object_in_frustum_f64(const CameraBasis& basis, const std::array<f64, 3>& obj_pos,
+                              f64 radius) noexcept;
 
 ProjectedVertex project_vertex(const CameraBasis& basis, f64 xc, f64 yc, f64 zc) noexcept;
 

@@ -179,11 +179,58 @@ std::array<f64, 9> build_object_matrix(const CameraBasis& basis, const std::arra
     };
 }
 
-bool is_object_in_frustum(const CameraBasis& basis, const std::array<i32, 3>& obj_pos,
-                          f64 radius) noexcept {
-    const f64 rx = static_cast<f64>(obj_pos[0]) - basis.cam_pos[0];
-    const f64 ry = static_cast<f64>(obj_pos[1]) - basis.cam_pos[1];
-    const f64 rz = static_cast<f64>(obj_pos[2]) - basis.cam_pos[2];
+std::array<f64, 9> build_object_matrix_f64(const CameraBasis& basis,
+                                           const std::array<f64, 3>& angles_tenths,
+                                           bool has_rotation) noexcept {
+    const auto& cm = basis.view_mat;
+    if (!has_rotation) {
+        return {
+            cm[0], -cm[1], cm[2],
+            cm[3], -cm[4], cm[5],
+            cm[6], -cm[7], cm[8],
+        };
+    }
+
+    constexpr f64 kTenthsToRad = 0.1 * 0.017453292519943334;
+    const f64 ay = (3600.0 - angles_tenths[0]) * kTenthsToRad;
+    const f64 ar = (3600.0 - angles_tenths[1]) * kTenthsToRad;
+    const f64 ap = angles_tenths[2] * kTenthsToRad;
+    const f64 cy = std::cos(ay), sy = std::sin(ay);
+    const f64 cr = std::cos(ar), sr = std::sin(ar);
+    const f64 cp = std::cos(ap), sp = std::sin(ap);
+
+    const f64 t0 = sy * sr;
+    const f64 r00 = cr * cp + sp * t0;
+    const f64 r01 = t0 * cp - sp * cr;
+    const f64 r02 = cy * sr;
+    const f64 r10 = -(sp * cy);
+    const f64 r11 = -(cy * cp);
+    const f64 r12 = sy;
+    const f64 t1 = sy * cr;
+    const f64 r20 = t1 * sp - sr * cp;
+    const f64 r21 = sr * sp + t1 * cp;
+    const f64 r22 = cy * cr;
+
+    return {
+        r00 * cm[0] + r10 * cm[1] + r20 * cm[2],
+        r01 * cm[0] + r11 * cm[1] + r21 * cm[2],
+        r02 * cm[0] + r12 * cm[1] + r22 * cm[2],
+
+        r00 * cm[3] + r10 * cm[4] + r20 * cm[5],
+        r01 * cm[3] + r11 * cm[4] + r21 * cm[5],
+        r02 * cm[3] + r12 * cm[4] + r22 * cm[5],
+
+        r00 * cm[6] + r10 * cm[7] + r20 * cm[8],
+        r01 * cm[6] + r11 * cm[7] + r21 * cm[8],
+        r02 * cm[6] + r12 * cm[7] + r22 * cm[8],
+    };
+}
+
+bool is_object_in_frustum_f64(const CameraBasis& basis, const std::array<f64, 3>& obj_pos,
+                              f64 radius) noexcept {
+    const f64 rx = obj_pos[0] - basis.cam_pos[0];
+    const f64 ry = obj_pos[1] - basis.cam_pos[1];
+    const f64 rz = obj_pos[2] - basis.cam_pos[2];
     const auto& vm = basis.view_mat;
     const f64 xc = vm[0] * rx + vm[1] * ry + vm[2] * rz;
     const f64 yc = vm[3] * rx + vm[4] * ry + vm[5] * rz;
@@ -202,6 +249,14 @@ bool is_object_in_frustum(const CameraBasis& basis, const std::array<i32, 3>& ob
     if (std::abs(xc) > half_tan_x * w_pos + pad_x) return false;
     if (std::abs(yc) > half_tan_y * w_pos + pad_y) return false;
     return true;
+}
+
+bool is_object_in_frustum(const CameraBasis& basis, const std::array<i32, 3>& obj_pos,
+                          f64 radius) noexcept {
+    return is_object_in_frustum_f64(
+        basis,
+        {static_cast<f64>(obj_pos[0]), static_cast<f64>(obj_pos[1]), static_cast<f64>(obj_pos[2])},
+        radius);
 }
 
 ProjectedVertex project_vertex(const CameraBasis& basis, f64 xc, f64 yc, f64 zc) noexcept {

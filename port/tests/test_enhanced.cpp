@@ -7,6 +7,7 @@
 #include <rd/enhanced/enhanced_config.hpp>
 #include <rd/enhanced/enhanced_proxies.hpp>
 #include <rd/enhanced/enhanced_save.hpp>
+#include <rd/enhanced/interpolation.hpp>
 #include <rd/enhanced/lisa_projection.hpp>
 #include <rd/enhanced/lut_blend.hpp>
 #include <rd/enhanced/settings_menu.hpp>
@@ -572,6 +573,295 @@ void test_original_btz_preserved_during_enhanced_race() {
     std::cout << "  [OK] Original IGN_WIN.BTZ display settings preserved across Enhanced mode-0 lock\n";
 }
 
+void test_interpolation_math_and_snapping() {
+    using namespace rd::enhanced;
+
+    // Shortest-arc angle interpolation modulo 3600 tenths of a degree
+    require(std::abs(lerp_angle_tenths(3590.0, 10.0, 0.5) - 0.0) < 1e-9, "3590->10 mid");
+    require(std::abs(lerp_angle_tenths(10.0, 3590.0, 0.5) - 0.0) < 1e-9, "10->3590 mid");
+    require(std::abs(lerp_angle_tenths(3500.0, 100.0, 0.25) - 3550.0) < 1e-9, "3500->100 q1");
+    require(std::abs(lerp_angle_tenths(1800.0, 1800.0, 0.5) - 1800.0) < 1e-9, "same angle");
+
+    auto make_snap = [] {
+        RaceSnapshot s;
+        s.valid = true;
+        s.track_index = 0;
+        s.objects.resize(6);
+        // 0: vehicle
+        s.objects[0] = {{100, 200, 300}, {3590, 0, 0}, true, InterpEntityKind::vehicle, 16};
+        // 1: particle
+        s.objects[1] = {{10, 20, 30}, {0, 0, 0}, true, InterpEntityKind::particle, 5};
+        // 2: weather
+        s.objects[2] = {{100, 0, 100}, {0, 0, 0}, true, InterpEntityKind::weather, 0};
+        // 3: animated scenery (.POS)
+        s.objects[3] = {{50, 50, 50}, {0, 100, 0}, true, InterpEntityKind::animated_scenery, 10};
+        // 4: checkpoint
+        s.objects[4] = {{0, 0, 0}, {0, 0, 0}, true, InterpEntityKind::checkpoint, 0};
+        // 5: ghost
+        s.objects[5] = {{200, 0, 200}, {0, 0, 0}, true, InterpEntityKind::ghost, 20};
+        s.cameras[0].valid = true;
+        s.cameras[0].cam.position = {0.0, 100.0, 0.0};
+        s.cameras[0].cam.rotation = {0.0, 3590.0, 0.0};
+        s.cameras[0].cam.zoom = 1.0;
+        s.needle_angle[0] = 10.0;
+        s.countdown = 20.0;
+        s.results_fade = 80.0;
+        return s;
+    };
+
+    InterpolationState interp;
+    // Smooth case
+    {
+        auto prev = make_snap();
+        auto curr = make_snap();
+        curr.objects[0].position = {140, 200, 300};
+        curr.objects[0].parameter = {10, 0, 0};
+        curr.objects[1].position = {30, 20, 30};
+        curr.objects[1].aux_state = 6; // age == prev.age + 1
+        curr.objects[2].position = {200, 0, 100}; // delta 100 <= 400
+        curr.objects[3].position = {90, 50, 50};
+        curr.objects[3].aux_state = 11;
+        curr.objects[4].position = {40, 0, 0};
+        curr.objects[5].position = {240, 0, 200};
+        curr.objects[5].aux_state = 21;
+        curr.cameras[0].cam.position = {40.0, 100.0, 0.0};
+        curr.cameras[0].cam.rotation = {0.0, 10.0, 0.0};
+        curr.needle_angle[0] = 50.0;
+        curr.countdown = 28.0;
+        curr.results_fade = 72.0;
+
+        interp.set_snapshots_for_test(prev, curr);
+        const auto v0 = interp.interpolated_object(0, 0.5);
+        require(std::abs(v0.position[0] - 120.0) < 1e-9 && v0.has_rotation &&
+                    std::abs(v0.angles_tenths[0] - 0.0) < 1e-9,
+                "vehicle smooth lerp");
+        const auto pt = interp.interpolated_object(1, 0.5);
+        require(std::abs(pt.position[0] - 20.0) < 1e-9, "particle smooth lerp age+1");
+        const auto wx = interp.interpolated_object(2, 0.5);
+        require(std::abs(wx.position[0] - 150.0) < 1e-9, "weather smooth lerp <=400");
+        const auto sc = interp.interpolated_object(3, 0.5);
+        require(std::abs(sc.position[0] - 70.0) < 1e-9, "POS scenery smooth lerp");
+        const auto cp = interp.interpolated_object(4, 0.5);
+        require(std::abs(cp.position[0] - 20.0) < 1e-9, "checkpoint smooth lerp");
+        const auto gh = interp.interpolated_object(5, 0.5);
+        require(std::abs(gh.position[0] - 220.0) < 1e-9, "ghost smooth lerp");
+        const auto cam = interp.interpolated_camera(0, 0.5);
+        require(std::abs(cam.position[0] - 20.0) < 1e-9 &&
+                    std::abs(cam.rotation[1] - 0.0) < 1e-9,
+                "camera smooth lerp");
+        require(std::abs(interp.interpolated_needle(0, 0.5) - 30.0) < 1e-9);
+        require(std::abs(interp.interpolated_countdown(0.5) - 24.0) < 1e-9);
+        require(std::abs(interp.interpolated_results_fade(0.5) - 76.0) < 1e-9);
+        // Paused freeze (alpha = 1.0) snaps strictly to curr
+        require(std::abs(interp.interpolated_object(0, 1.0).position[0] - 140.0) < 1e-9);
+    }
+
+    // Discontinuity snap cases
+    {
+        auto prev = make_snap();
+        auto curr = make_snap();
+        curr.objects[0].position = {700, 200, 300}; // jump 600 > 500
+        curr.objects[1].position = {30, 20, 30};
+        curr.objects[1].aux_state = 0; // new spawn (not prev.age + 1)
+        curr.objects[2].position = {900, 0, 100}; // weather wrap 800 > 400
+        curr.objects[3].position = {90, 50, 50};
+        curr.objects[3].aux_state = 0; // loop wrap
+        curr.objects[4].position = {40, 0, 0};
+        curr.objects[4].aux_state = 1; // active changed
+        curr.objects[5].position = {240, 0, 200};
+        curr.objects[5].aux_state = 0; // ghost loop wrap
+        curr.cameras[0].cam.position = {100.0, 100.0, 0.0};
+        curr.cameras[0].rear_view = true; // camera cut
+
+        interp.set_snapshots_for_test(prev, curr);
+        require(std::abs(interp.interpolated_object(0, 0.5).position[0] - 700.0) < 1e-9,
+                "vehicle jump must snap");
+        require(std::abs(interp.interpolated_object(1, 0.5).position[0] - 30.0) < 1e-9,
+                "particle spawn must snap");
+        require(std::abs(interp.interpolated_object(2, 0.5).position[0] - 900.0) < 1e-9,
+                "weather wrap must snap");
+        require(std::abs(interp.interpolated_object(3, 0.5).position[0] - 90.0) < 1e-9,
+                "POS wrap must snap");
+        require(std::abs(interp.interpolated_object(4, 0.5).position[0] - 40.0) < 1e-9,
+                "checkpoint state change must snap");
+        require(std::abs(interp.interpolated_object(5, 0.5).position[0] - 240.0) < 1e-9,
+                "ghost wrap must snap");
+        require(std::abs(interp.interpolated_camera(0, 0.5).position[0] - 100.0) < 1e-9,
+                "camera rear_view toggle must snap");
+
+        // Vehicle aux_state change (wreck / recovery / runtime_state 0->1) must snap even for small delta
+        auto curr2 = prev;
+        curr2.objects[0].position = {110, 200, 300};
+        curr2.objects[0].aux_state = 17; // changed flag
+        curr2.cameras[0].cam.zoom = -1.0; // mirror flip
+        curr2.cameras[0].cam.position = {20.0, 100.0, 0.0};
+        interp.set_snapshots_for_test(prev, curr2);
+        require(std::abs(interp.interpolated_object(0, 0.5).position[0] - 110.0) < 1e-9,
+                "vehicle aux_state change must snap");
+        require(std::abs(interp.interpolated_camera(0, 0.5).position[0] - 20.0) < 1e-9,
+                "camera zoom sign flip must snap");
+    }
+
+    std::cout << "  [OK] InterpolationState shortest-arc wrap, smooth lerps, and discontinuity snaps\n";
+}
+
+void test_physics_determinism_original_vs_enhanced() {
+    std::error_code ec;
+    if (!std::filesystem::is_directory("build/port-assets/data", ec)) {
+        std::cout << "  [SKIP] build/port-assets/data not present for determinism test\n";
+        return;
+    }
+
+    struct SimInstance {
+        rd::enhanced::EnhancedClock clock;
+        rd::enhanced::EnhancedVideoProxy video;
+        rd::headless::HeadlessInputSource raw_input;
+        rd::enhanced::EnhancedInputProxy input{raw_input};
+        rd::headless::PosixCaseInsensitiveVfs vfs{"build/port-assets/data"};
+        rd::EngineContext ctx;
+        rd::Engine engine;
+        explicit SimInstance(bool suppress_race) : engine(ctx) {
+            video.set_suppress_race_present(suppress_race);
+            ctx.services.clock = &clock;
+            ctx.services.video = &video;
+            ctx.services.input = &input;
+            ctx.services.vfs = &vfs;
+            require(engine.init(), "init failed");
+            ctx.intro.requested = false;
+            for (int i = 0; i < 20 && ctx.game.menu_state != 1; ++i) {
+                clock.advance_realtime_ns(16'000'000ull);
+                require(engine.tick(), "menu init failed: " + ctx.world.load_error);
+            }
+            ctx.menu.selections[23] = 0; // single player
+            ctx.menu.selections[18] = 2; // time trial
+            ctx.menu.selections[15] = 0; // CANADA
+            ctx.menu.values[10][0] = 0;  // 320x200
+            ctx.menu.values[10][1] = 3;  // full viewport
+            ctx.menu.pending_callback = 2;
+            ctx.menu.transition_timers[1] = 28.8;
+            for (int i = 0; i < 30 && !ctx.game.in_race; ++i) {
+                clock.advance_realtime_ns(16'000'000ull);
+                require(engine.tick(), "race load failed: " + ctx.world.load_error);
+            }
+            require(ctx.game.in_race != 0, "did not enter time trial");
+            video.set_in_race(suppress_race);
+        }
+        ~SimInstance() { engine.shutdown(); }
+    };
+
+    SimInstance orig(false);
+    SimInstance enh(true);
+    rd::enhanced::InterpolationState interp;
+    rd::enhanced::EnhancedConfig enh_cfg;
+    enh_cfg.resolution_mode = rd::enhanced::ResolutionMode::custom;
+    enh_cfg.custom_width = 1920;
+    enh_cfg.custom_height = 1080;
+    enh_cfg.aspect_mode = rd::enhanced::AspectMode::hor_plus;
+    enh_cfg.interpolation = true;
+
+    // Advance past the countdown wave and starting lights so both cars are actually driving
+    for (int i = 0; i < 300 && orig.ctx.world.timing.countdown >= 0.0; ++i) {
+        orig.clock.advance_one_race_step();
+        enh.clock.advance_one_race_step();
+        interp.capture_before_tick(enh.ctx);
+        require(orig.engine.tick(), "orig countdown failed: " + orig.ctx.world.load_error);
+        require(enh.engine.tick(), "enh countdown failed: " + enh.ctx.world.load_error);
+        interp.capture_after_tick(enh.ctx);
+        require(orig.ctx.world.ai_random == enh.ctx.world.ai_random, "ai_random diverged in countdown");
+    }
+    require(orig.ctx.world.timing.countdown < 0.0 && enh.ctx.world.timing.countdown < 0.0,
+            "countdown did not finish before determinism driving loop");
+
+    double peak_speed = 0.0;
+    bool accel_held = false;
+    int held_steer = 0; // -1 left (203), +1 right (205)
+
+    // Run 150 active driving steps (~4.2s), checking bit-for-bit identical physics on every step
+    for (int step = 0; step < 150; ++step) {
+        const bool want_accel = true;
+        if (want_accel != accel_held) {
+            orig.raw_input.push_key({200, want_accel}); // Up arrow
+            enh.raw_input.push_key({200, want_accel});
+            accel_held = want_accel;
+        }
+        const int want_steer = (step >= 35 && step < 65) ? 1 : (step >= 80 && step < 110 ? -1 : 0);
+        if (want_steer != held_steer) {
+            if (held_steer != 0) {
+                const rd::u8 prev_sc = held_steer > 0 ? 205 : 203;
+                orig.raw_input.push_key({prev_sc, false});
+                enh.raw_input.push_key({prev_sc, false});
+            }
+            if (want_steer != 0) {
+                const rd::u8 next_sc = want_steer > 0 ? 205 : 203;
+                orig.raw_input.push_key({next_sc, true});
+                enh.raw_input.push_key({next_sc, true});
+            }
+            held_steer = want_steer;
+        }
+
+        orig.clock.advance_one_race_step();
+        enh.clock.advance_one_race_step();
+        interp.capture_before_tick(enh.ctx);
+        require(orig.engine.tick(), "orig tick failed: " + orig.ctx.world.load_error);
+        require(enh.engine.tick(), "enh tick failed: " + enh.ctx.world.load_error);
+        interp.capture_after_tick(enh.ctx);
+
+        // Simulate 144 Hz (4 render frames per 36 Hz sim step) read-only interpolation evaluation
+        const auto layout = rd::enhanced::compute_viewport_layout(1920, 1080, enh_cfg, false);
+        for (double alpha : {0.0, 0.25, 0.5, 0.75}) {
+            const auto cam = interp.interpolated_camera(0, alpha);
+            const auto basis = rd::enhanced::build_camera_basis(
+                cam, layout.views[0].w, layout.views[0].h, layout.scale_x, layout.scale_y,
+                layout.depth_bias);
+            for (rd::u32 h = 0; h < enh.ctx.lisa.spatial_objects.size(); ++h) {
+                const auto& obj = enh.ctx.lisa.spatial_objects[h];
+                if (!obj.linked || obj.released) continue;
+                const auto pose = interp.interpolated_object(h, alpha);
+                (void)rd::enhanced::is_object_in_frustum_f64(basis, pose.position, 500.0);
+                (void)rd::enhanced::build_object_matrix_f64(basis, pose.angles_tenths,
+                                                           pose.has_rotation);
+            }
+            (void)interp.interpolated_needle(0, alpha);
+            (void)interp.interpolated_countdown(alpha);
+        }
+
+        require(orig.ctx.world.ai_random == enh.ctx.world.ai_random,
+                "ai_random diverged at step " + std::to_string(step));
+        const auto& r0 = orig.ctx.world.racers[0];
+        const auto& r1 = enh.ctx.world.racers[0];
+        require(r0.pos_x == r1.pos_x && r0.pos_y == r1.pos_y && r0.pos_z == r1.pos_z &&
+                    r0.vel_x == r1.vel_x && r0.vel_y == r1.vel_y && r0.vel_z == r1.vel_z &&
+                    r0.yaw == r1.yaw && r0.pitch == r1.pitch && r0.roll == r1.roll &&
+                    r0.speed_metric == r1.speed_metric && r0.rpm == r1.rpm &&
+                    r0.gear == r1.gear && r0.turbo_charge == r1.turbo_charge &&
+                    r0.road_section_index == r1.road_section_index &&
+                    r0.lap_elapsed == r1.lap_elapsed &&
+                    r0.race_time_snapshot == r1.race_time_snapshot,
+                "RacerState diverged at step " + std::to_string(step));
+        const auto& p0 = orig.ctx.world.physics[0];
+        const auto& p1 = enh.ctx.world.physics[0];
+        require(p0.pos_x == p1.pos_x && p0.pos_z == p1.pos_z &&
+                    p0.velocity_x == p1.velocity_x && p0.velocity_z == p1.velocity_z &&
+                    p0.speed == p1.speed && p0.angle == p1.angle &&
+                    p0.yaw_rate == p1.yaw_rate && p0.lateral_velocity == p1.lateral_velocity &&
+                    p0.engine_force == p1.engine_force && p0.traction_force == p1.traction_force,
+                "RacerPhysics diverged at step " + std::to_string(step));
+        peak_speed = std::max(peak_speed, std::abs(p0.speed));
+    }
+
+    require(orig.ctx.world.replay.captured.size() == enh.ctx.world.replay.captured.size() &&
+                orig.ctx.world.replay.captured.size() > 50,
+            "captured ghost record count diverged or too small: " +
+                std::to_string(orig.ctx.world.replay.captured.size()));
+    require(orig.engine.export_trial() == enh.engine.export_trial(),
+            "exported .GST bytes diverged between Original 36Hz and Enhanced 144Hz");
+    require(peak_speed > 5.0, "car must actually accelerate during determinism test (peak_speed=" +
+                                  std::to_string(peak_speed) + ")");
+
+    std::cout << "  [OK] Physics determinism: Original 36Hz vs Enhanced 144Hz bit-for-bit identical (150 driving steps, peak_speed="
+              << peak_speed << ", gst_records=" << orig.ctx.world.replay.captured.size() << ")\n";
+}
+
 } // namespace
 
 int main() {
@@ -585,6 +875,8 @@ int main() {
         test_lut_blend_fitter();
         test_lisa_projection_64bit();
         test_original_btz_preserved_during_enhanced_race();
+        test_interpolation_math_and_snapping();
+        test_physics_determinism_original_vs_enhanced();
         std::cout << "rd_enhanced_tests: ALL PASSED\n";
         return 0;
     } catch (const std::exception& e) {

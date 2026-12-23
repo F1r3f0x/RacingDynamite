@@ -95,6 +95,7 @@ ENHANCED_SRCS = [
     'enhanced/src/settings_menu.cpp',
     'enhanced/src/lut_blend.cpp',
     'enhanced/src/lisa_projection.cpp',
+    'enhanced/src/interpolation.cpp',
 ]
 APP_SRCS = [
     'apps/rd_headless/main.cpp',

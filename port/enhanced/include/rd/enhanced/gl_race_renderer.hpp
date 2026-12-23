@@ -4,6 +4,7 @@
 #include <rd/core/context.hpp>
 #include <rd/enhanced/enhanced_config.hpp>
 #include <rd/enhanced/gl_api.hpp>
+#include <rd/enhanced/interpolation.hpp>
 #include <rd/enhanced/lisa_projection.hpp>
 #include <rd/enhanced/lut_blend.hpp>
 
@@ -25,7 +26,8 @@ class GlRaceRenderer {
     bool init(const GlApi& api, std::string* error = nullptr);
     void shutdown();
 
-    void render_race(EngineContext& ctx, int fb_w, int fb_h, const EnhancedConfig& cfg);
+    void render_race(EngineContext& ctx, int fb_w, int fb_h, const EnhancedConfig& cfg,
+                     const InterpolationState* interp = nullptr, f64 alpha = 1.0);
 
   private:
     struct SceneVertex {
@@ -146,12 +148,13 @@ class GlRaceRenderer {
                          const SceneVertex& c);
 
     void render_scene_viewport(const EngineContext& ctx, std::size_t view_idx, const RectI& vp,
-                               f64 scale_x, f64 scale_y, f64 depth_bias);
+                               f64 scale_x, f64 scale_y, f64 depth_bias,
+                               const InterpolationState* interp, f64 alpha);
     void draw_overlay_buffer(i32 target_h, const RectI& dst, std::span<const u8> pixels, i32 tex_w,
                              i32 tex_h, i32 lut_row = 3);
     void draw_wave_overlay(i32 target_h, const RectI& canvas, f32 progress);
     void draw_hud_viewport(EngineContext& ctx, std::size_t view_idx, i32 target_h, const RectI& vp,
-                           HudScale hud_scale_setting);
+                           HudScale hud_scale_setting, const InterpolationState* interp, f64 alpha);
     void draw_results_overlay(EngineContext& ctx, i32 target_h, const RectI& canvas);
     void draw_corners_overlay(EngineContext& ctx, i32 target_h, const RectI& canvas,
                               HudScale hud_scale_setting);
