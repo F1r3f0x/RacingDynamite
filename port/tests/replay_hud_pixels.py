@@ -1,5 +1,6 @@
 """Compare combined instrument pixels against the original Windows HUD and rasterizers."""
 from itertools import product
+import math
 import struct
 import subprocess
 import sys
@@ -171,6 +172,12 @@ def main(binary):
         # Check the 270-degree stop and a speed truncation boundary together.
         rows.extend((player, 2, 2, 6, 120, 254, 3/3.6, 100, 120, 8, 25, 0, 2, 1, 7.75, 0)
                     for player in range(1+split))
+        # A charge just above an exact bar height must paint the preceding
+        # row even when binary64 subtraction would round back to the boundary.
+        boundary = (8.4, 4.2, 2.)[layout]
+        rows.extend((player, 2, 2, 0, 85, 115, 47, charge, -1, 0, 0, 0, 2, 1, 8, 0)
+                    for player in range(1+split)
+                    for charge in (math.nextafter(boundary, 0.), boundary, math.nextafter(boundary, math.inf)))
         # Shake shifts the dial independently. Include both signs, locked
         # pause, network play, and gear changes through the clamp points.
         for player in range(1+split):

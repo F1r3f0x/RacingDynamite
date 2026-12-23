@@ -50,6 +50,9 @@ def bar_packets(hud):
     body = body.replace('        pkt = (volatile uint32_t *)g_lisaRasterPacketStorage;\n', '')
     body = body.replace('pkt[22]', 'packets[22]').replace(' << 8', ' * 256')
     body = body.replace('*(double *)(g_pGameRacerStates + racer_offset + 0x534)', 'power')
+    # The retail x87 keeps the quotient and subtraction through the integer
+    # conversion. Rounding either to binary64 can drop the top row of the bar.
+    body = body.replace('power_val / divisor', '(long double)power_val / divisor')
     return f'''
 void rd_hud_bar(uint32_t packets[24], const int32_t *g_raceHudCoordinateTable,
                 int g_ActiveFontColor, int right, int bottom, double power) {{

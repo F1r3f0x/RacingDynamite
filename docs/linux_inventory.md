@@ -705,13 +705,22 @@ whole seconds for the Windows time formatter. The [dial replay](../port/tests/re
 checks conversion separately. Layout verification covers normal settings.
 The HUD uses the reconstructed C for camera shake, needle geometry and
 speed digits, gear movement, turbo warnings, power bar packets and countdown
-panel selection. The instrument replay compares 720 complete overlays across
+panel selection. The instrument replay compares 828 complete overlays across
 24 layouts, including patterned backgrounds and rendered Canada race scenes.
 It checks camera shake for each player, pause and network flags, the 270°
 needle stop, and the final random seed, gear level and warning timer. Both
 renderers receive the same background and Windows sprite descriptors. The
 test checks composition, including the PAN table lookup and visible
 notifications. It silences countdown sound. [Instrument replay](../port/tests/replay_hud_pixels.py)
+
+The turbo bar keeps the charge division and top-edge subtraction at the
+original x87 precision until the integer conversion. A charge just above
+8.4 in the compact layout can put the top edge just below an integer row.
+Rounding the intermediate to binary64 drops that row. The instrument replay
+now checks values immediately below, at and above the row boundaries in
+each layout.
+[Failing boundary before the correction](../build/live-session/pursue-split-results/hud-pixels-before.log) ·
+[Verified HUD replays](../build/live-session/pursue-split-results/hud-pixels-after.log)
 
 The motion replay checks 336 instrument position and random seed cases
 using the extended precision observed in live races. The dial replay checks
