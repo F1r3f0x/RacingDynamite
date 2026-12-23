@@ -53,7 +53,8 @@ bool Engine::leave_race(bool restart, bool advance) {
         auto& world = ctx.world;
         switch (op) {
         case RD_Gfx_SetPaletteNative:
-            // The palette travels with each FrameView.
+            // Publish the black startup palette before both teardown presents.
+            ctx.primary_surface.palette = {};
             break;
         case RD_Race_PresentScreenThunk: {
             auto& surface = ctx.primary_surface;

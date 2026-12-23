@@ -258,6 +258,7 @@ struct ExitVideo : ModeOutput {
         ModeOutput::present(frame);
         if (!requests) {
             check(frame.palette && std::ranges::all_of(frame.pixels, [](u8 pixel) { return !pixel; }));
+            check(std::ranges::all_of(*frame.palette, [](auto color) { return !(color.r || color.g || color.b); }));
             ++clears;
         }
     }

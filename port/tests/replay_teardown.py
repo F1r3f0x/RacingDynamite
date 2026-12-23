@@ -42,7 +42,7 @@ def main():
     for mode in range(3):
         for split in range(2):
             subprocess.run([binary, '--exit-live'], input=f'{mode} 0 {split}\n', text=True, check=True)
-    print('Checked both clears, audio discard and profile writes on six live pause exits')
+    print('Checked both clears, the black palette, audio discard and profile writes on six live pause exits')
     print(f'Matched {len(calls)} Windows teardown calls including all nine font slots')
 
 
