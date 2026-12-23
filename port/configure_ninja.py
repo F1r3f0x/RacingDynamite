@@ -226,7 +226,7 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
         f'build pos_frames.c: race_c {PORT_ROOT}/pos_frames.py {PORT_ROOT.parent}/decomp/src/pos_animation.c',
         'build obj/c__pos_frames.o: cc pos_frames.c',
         f'  cflags = $cflags -I{PORT_ROOT}/core/include',
-        f'build lisa_mips.c: race_c {PORT_ROOT}/lisa_mips.py {PORT_ROOT.parent}/decomp/src/lisa3d.c',
+        f'build lisa_mips.c: race_c {PORT_ROOT}/lisa_mips.py {PORT_ROOT.parent}/decomp/src/lisa3d.c {PORT_ROOT.parent}/decomp/src/lisa_palette_filters.c',
         'build obj/c__lisa_mips.o: cc lisa_mips.c',
         f'build texture_pages.c: race_c {PORT_ROOT}/texture_pages.py {PORT_ROOT.parent}/decomp/src/race.c',
         'build obj/c__texture_pages.o: cc texture_pages.c',

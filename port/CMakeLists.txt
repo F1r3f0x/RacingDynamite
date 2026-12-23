@@ -179,8 +179,10 @@ add_custom_command(OUTPUT pos_frames.c
     DEPENDS pos_frames.py ../decomp/src/pos_animation.c VERBATIM)
 add_custom_command(OUTPUT lisa_mips.c
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/lisa_mips.py"
-        "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/lisa3d.c" "${CMAKE_CURRENT_BINARY_DIR}/lisa_mips.c"
-    DEPENDS lisa_mips.py ../decomp/src/lisa3d.c VERBATIM)
+        "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/lisa3d.c"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/lisa_palette_filters.c"
+        "${CMAKE_CURRENT_BINARY_DIR}/lisa_mips.c"
+    DEPENDS lisa_mips.py ../decomp/src/lisa3d.c ../decomp/src/lisa_palette_filters.c VERBATIM)
 add_custom_command(OUTPUT texture_pages.c
     COMMAND Python3::Interpreter "${CMAKE_CURRENT_SOURCE_DIR}/texture_pages.py"
         "${CMAKE_CURRENT_SOURCE_DIR}/../decomp/src/race.c" "${CMAKE_CURRENT_BINARY_DIR}/texture_pages.c"

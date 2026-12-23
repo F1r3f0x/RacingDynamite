@@ -3,16 +3,18 @@ from pathlib import Path
 import sys
 
 FUNCTIONS = ('Lisa_FilterTexture2x2', 'Lisa_FilterTextureBlock',
-             'Lisa_GenerateTextureSpanTable', 'Lisa_GenerateMipmaps', 'Lisa_LoadOrCreateShadingTable')
+             'Lisa_GenerateTextureSpanTable', 'Lisa_GenerateMipmaps', 'Lisa_LoadOrCreateShadingTable',
+             'Lisa_ConvertPaletteRGB24ToRGB32', 'Lisa_SelectTextureFilter')
 
 
-def generate(source):
+def generate(source, palette_filters_source):
     output = '''#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
-typedef struct { uint8_t channels[3]; } LisaTexturePaletteColor;
+typedef struct { uint8_t channels[3]; uint8_t opaque; } LisaTexturePaletteColor;
 typedef struct { uint32_t key; struct { uint8_t pixels[4][4]; } pattern; } LisaTexturePatternCacheEntry;
+enum { PC_COLORS = 256, PC_INPUT_STRIDE = 3 };
 '''
     for name in FUNCTIONS[:2]:
         start = source.index('void ' + name + '(')
@@ -22,6 +24,19 @@ typedef struct { uint32_t key; struct { uint8_t pixels[4][4]; } pattern; } LisaT
         body = body.replace('        destination += stride;', '        if (y + 1 < height) destination += stride;')
         body = body.replace('        source += stride;', '        if (y + 1 < height) source += stride;')
         output += '\nstatic ' + body + '\n'
+
+    # Reuse palette conversion and filter dispatch directly from lisa_palette_filters.c.
+    for name, sig_prefix in (('Lisa_ConvertPaletteRGB24ToRGB32', 'int32_t '), ('Lisa_SelectTextureFilter', 'void ')):
+        start = palette_filters_source.index(sig_prefix + name + '(')
+        body = palette_filters_source[start:palette_filters_source.index('\n}', start)+2]
+        if name == 'Lisa_SelectTextureFilter':
+            body = body.replace('uint32_t unused', 'const uint8_t *g_lisaRgbPaletteLookup')
+            body = body.replace('const volatile uint8_t *source,\n    volatile uint8_t *destination',
+                                'const uint8_t *source,\n    uint8_t *destination')
+            body = body.replace('const volatile LisaTexturePaletteColor *palette',
+                                'const LisaTexturePaletteColor *palette')
+            body = body.replace('unused', 'g_lisaRgbPaletteLookup')
+        output += '\n' + body + '\n'
 
     span = source.split('void Lisa_GenerateTextureSpanTable(', 1)[1].split('\n}', 1)[0]
     output += '''
@@ -58,15 +73,25 @@ int rd_lisa_mips(uint8_t **planes, uint8_t **strips, int32_t levels,
     const uint8_t *option, const uint8_t *rgb_palette)
 {
     LisaTexturePaletteColor palette[256];
-    int32_t i, x, y, columns, rows, level, limit;
+    int32_t x, y, columns, rows, level, limit;
     uint32_t offset;
     uint8_t *source = planes[0], *plane;
-''' + mip[mip.index('    for (i = 0; i < 256;'):mip.index('    binding = calloc')] + '''
+    Lisa_ConvertPaletteRGB24ToRGB32(rgb_palette, palette);
     limit = levels - 1;
     rows = sheet_height / tile_height;
     for (level = 0; level < limit; ++level) {
         plane = planes[level+1];
-''' + mip[mip.index('            if (rows > 0)'):mip.index('            next = estimate')].replace('\n    ', '\n')[4:] + '''
+        if (rows > 0) {
+            columns = 256 / tile_width;
+            for (y = 0; y < rows; ++y) {
+                offset = (uint32_t)y * (uint32_t)tile_height * 256u;
+                for (x = 0; x < columns; ++x) {
+                    Lisa_SelectTextureFilter(source+offset, plane+offset,
+                        tile_width, tile_height, 256, palette, option, level);
+                    offset += (uint32_t)tile_width;
+                }
+            }
+        }
         source = plane;
     }
     return !strips || Lisa_GenerateTextureSpanTable(planes[0], palette, option, sheet_height, strips);
@@ -85,4 +110,6 @@ uint32_t rd_lisa_cache_key(const uint8_t *rgb_palette)
 
 
 if __name__ == '__main__':
-    Path(sys.argv[2]).write_text(generate(Path(sys.argv[1]).read_text()))
+    palette_filters = Path(sys.argv[2]) if len(sys.argv) == 4 else Path(sys.argv[1]).with_name('lisa_palette_filters.c')
+    out_path = Path(sys.argv[3]) if len(sys.argv) == 4 else Path(sys.argv[2])
+    out_path.write_text(generate(Path(sys.argv[1]).read_text(), palette_filters.read_text()))

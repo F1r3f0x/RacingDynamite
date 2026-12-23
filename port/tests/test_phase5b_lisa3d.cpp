@@ -14,6 +14,13 @@
 #include <stdexcept>
 #include <string_view>
 
+extern "C" {
+int32_t Lisa_ConvertPaletteRGB24ToRGB32(const volatile uint8_t* source, volatile uint8_t* destination);
+void Lisa_SelectTextureFilter(const uint8_t* source, uint8_t* destination, int32_t width, int32_t height,
+                              int32_t stride, const uint8_t* palette, const uint8_t* lookup,
+                              int32_t distance);
+}
+
 namespace {
 using namespace rd;
 using namespace rd::gfx;
@@ -990,6 +997,42 @@ int main(int argc, char** argv) {
                 if (i % 4 && !plane.empty()) CHECK(plane.data() == sheet.expanded_plane(i - i % 4).data());
                 if (i % 4 == 0) emit(plane);
                 else if (!sheet.expanded()) CHECK(plane.empty());
+            }
+        }
+        CHECK(std::cin.eof() && !std::cin.gcount());
+        return 0;
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--palette-filters") {
+        std::array<u32, 2> header{};
+        while (std::cin.read(reinterpret_cast<char*>(header.data()), sizeof(header))) {
+            const auto [mode, distance] = header;
+            if (mode == 0) {
+                // Palette conversion: 1024-byte shared buffer, src_off, dst_off.
+                std::array<u8, 1024> buf{};
+                const u32 src_off = distance & 0xffffu;
+                const u32 dst_off = (distance >> 16) & 0xffffu;
+                CHECK(src_off + 768 <= buf.size() && dst_off + 1024 <= buf.size());
+                CHECK(std::cin.read(reinterpret_cast<char*>(buf.data()), buf.size()));
+                const i32 rc = Lisa_ConvertPaletteRGB24ToRGB32(buf.data() + src_off, buf.data() + dst_off);
+                CHECK(rc == 0);
+                std::cout.write(reinterpret_cast<const char*>(buf.data()), buf.size());
+            } else {
+                // Filter dispatch: 256*64 tile + 768 palette + 262144 lookup.
+                std::array<i32, 3> dims{};
+                CHECK(std::cin.read(reinterpret_cast<char*>(dims.data()), sizeof(dims)));
+                const auto [w, h, stride] = dims;
+                std::vector<u8> src(u32(stride) * u32(h));
+                std::vector<u8> dst(src.size(), 0x5a);
+                std::array<u8, 768> rgb{};
+                std::array<u8, 1024> rgba{};
+                std::vector<u8> lookup(262144);
+                CHECK(std::cin.read(reinterpret_cast<char*>(src.data()), src.size()));
+                CHECK(std::cin.read(reinterpret_cast<char*>(rgb.data()), rgb.size()));
+                CHECK(std::cin.read(reinterpret_cast<char*>(lookup.data()), lookup.size()));
+                Lisa_ConvertPaletteRGB24ToRGB32(rgb.data(), rgba.data());
+                Lisa_SelectTextureFilter(src.data(), dst.data(), w, h, stride, rgba.data(), lookup.data(),
+                                         i32(distance));
+                std::cout.write(reinterpret_cast<const char*>(dst.data()), dst.size());
             }
         }
         CHECK(std::cin.eof() && !std::cin.gcount());
