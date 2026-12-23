@@ -90,6 +90,9 @@ LAUNCHER_SRCS = [
 ENHANCED_SRCS = [
     'enhanced/src/enhanced_config.cpp',
     'enhanced/src/enhanced_save.cpp',
+    'enhanced/src/enhanced_clock.cpp',
+    'enhanced/src/enhanced_proxies.cpp',
+    'enhanced/src/settings_menu.cpp',
 ]
 APP_SRCS = [
     'apps/rd_headless/main.cpp',
@@ -112,6 +115,7 @@ TEST_SRCS = [
     'tests/test_phase7_ai.cpp',
     'tests/test_ext80.cpp',
     'tests/test_launcher.cpp',
+    'tests/test_enhanced.cpp',
 ]
 
 EXT80_UNITS = {
@@ -208,18 +212,22 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
 
     if not out_arch_flags and subprocess.call(['pkg-config', '--exists', 'sdl3 >= 3.2']) == 0:
         sdl = ['backends/sdl3/sdl_backend.cpp', 'launcher/src/launcher_ui.cpp',
+               'enhanced/src/gl_api.cpp', 'enhanced/src/gl_ui_renderer.cpp',
+               'enhanced/src/enhanced_runner.cpp',
                'apps/racing_dynamite/main.cpp', 'apps/racing_dynamite/main_menu.cpp']
         cflags = subprocess.check_output(['pkg-config', '--cflags', 'sdl3'], text=True).strip()
         libs = subprocess.check_output(['pkg-config', '--libs', 'sdl3'], text=True).strip()
         for src in sdl + ['tests/test_sdl.cpp']:
             lines.append(f'build {obj_name(src)}: cxx {PORT_ROOT}/{src}')
-            lines.append(f'  cxxflags = $cxxflags -I{PORT_ROOT}/backends/sdl3 {cflags}')
+            extra_inc = f' -I{PORT_ROOT}/apps/racing_dynamite' if src.startswith('enhanced/') else ''
+            lines.append(f'  cxxflags = $cxxflags -I{PORT_ROOT}/backends/sdl3{extra_inc} {cflags}')
         tests = obj_name('tests/test_sdl.cpp')
         lines.append(f'build rd_sdl_tests: link {tests} {obj_name(sdl[0])} librd_backend_headless.a librd_core.a')
         lines.append(f'  ldflags = $ldflags {libs}')
         lines.append(f'build librd_launcher_ui.a: ar {obj_name(sdl[1])}')
-        app_objs = f'{obj_name(sdl[0])} {obj_name(sdl[2])} {obj_name(sdl[3])}'
-        lines.append(f'build racing_dynamite: link {app_objs} librd_launcher_ui.a librd_launcher.a librd_enhanced.a librd_backend_headless.a librd_core.a')
+        lines.append(f'build librd_enhanced_sdl.a: ar {obj_name(sdl[2])} {obj_name(sdl[3])} {obj_name(sdl[4])}')
+        app_objs = f'{obj_name(sdl[0])} {obj_name(sdl[5])} {obj_name(sdl[6])}'
+        lines.append(f'build racing_dynamite: link {app_objs} librd_launcher_ui.a librd_enhanced_sdl.a librd_launcher.a librd_enhanced.a librd_backend_headless.a librd_core.a')
         lines.append(f'  ldflags = $ldflags {libs}')
 
     lines += ['rule race_c', '  command = python3 $in $out']
@@ -401,7 +409,8 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
     lines.append(f'build rd_audio_tests: link {obj_name(TEST_SRCS[5])} librd_backend_headless.a librd_core.a')
     lines.append(f'build rd_ext80_tests: link {obj_name(TEST_SRCS[15])} librd_core.a')
     lines.append(f'build rd_launcher_tests: link {obj_name(TEST_SRCS[16])} librd_launcher.a librd_enhanced.a librd_backend_headless.a librd_core.a')
-    lines.append('default rd_headless rd_core_tests rd_ext80_tests rd_phase4_tests rd_phase5_tests rd_phase5b_tests rd_raster_tests rd_audio_tests rd_input_tests rd_road_tests rd_vehicle_tests rd_scene_tests rd_ground_tests rd_timing_tests rd_camera_tests rd_dynamics_tests rd_ai_tests rd_launcher_tests')
+    lines.append(f'build rd_enhanced_tests: link {obj_name(TEST_SRCS[17])} librd_enhanced.a librd_backend_headless.a librd_core.a')
+    lines.append('default rd_headless rd_core_tests rd_ext80_tests rd_phase4_tests rd_phase5_tests rd_phase5b_tests rd_raster_tests rd_audio_tests rd_input_tests rd_road_tests rd_vehicle_tests rd_scene_tests rd_ground_tests rd_timing_tests rd_camera_tests rd_dynamics_tests rd_ai_tests rd_launcher_tests rd_enhanced_tests')
     lines.append('')
 
     if soft_ext80:

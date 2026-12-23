@@ -3,6 +3,7 @@
 #include "profile.hpp"
 #include "headless_backend.hpp"
 #include "sdl_backend.hpp"
+#include <rd/enhanced/enhanced_runner.hpp>
 #include <rd/enhanced/enhanced_save.hpp>
 #include <rd/launcher/launcher_config.hpp>
 #include <rd/launcher/launcher_ui.hpp>
@@ -134,6 +135,21 @@ int run(int argc, char** argv) {
         if (edition == rd::app::MainMenuChoice::exit) return 0;
     }
     const bool enhanced_mode = (edition == rd::app::MainMenuChoice::play_enhanced);
+    if (enhanced_mode) {
+        rd::enhanced::EnhancedRunOptions opts;
+        opts.assets_dir = assets;
+        opts.music_dir = music_dir;
+        opts.toc_override = toc_override;
+        opts.music_override = music_override;
+        opts.profile_path = profile_path;
+        opts.ghost_path = ghost;
+        opts.debug_socket = socket;
+        opts.intro = intro;
+        opts.tick_limit = limit;
+        opts.net = &net;
+        opts.default_profile_fn = default_profile;
+        return rd::enhanced::run_enhanced_edition(opts);
+    }
 
     std::error_code fs_ec;
     rd::headless::TocCdAudio cd = [&] {
@@ -179,15 +195,6 @@ int run(int argc, char** argv) {
         profile_path.empty() || !std::filesystem::exists(profile_path / "IGN_WIN.BTZ");
     rd::sdl::Profile profile(profile_path);
     profile.load(engine);
-    std::unique_ptr<rd::enhanced::EnhancedProfileExtension> enhanced_profile;
-    if (enhanced_mode) {
-        enhanced_profile = std::make_unique<rd::enhanced::EnhancedProfileExtension>(profile_path);
-        std::string enh_err;
-        if (!enhanced_profile->load(&enh_err)) {
-            throw std::runtime_error("Enhanced profile load failed: " + enh_err);
-        }
-        enhanced_profile->ensure_ghosts_dir();
-    }
     backend.poll();
     if (fresh_profile) {
         // Default connected modern gamepads to Ignition's analog Joystick mode (Mode 1)

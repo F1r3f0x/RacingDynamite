@@ -1,0 +1,31 @@
+#ifndef RD_ENHANCED_RUNNER_HPP
+#define RD_ENHANCED_RUNNER_HPP
+
+#include <filesystem>
+#include <functional>
+
+namespace rd::headless {
+class TcpTransport;
+}
+
+namespace rd::enhanced {
+
+struct EnhancedRunOptions {
+    std::filesystem::path assets_dir;
+    std::filesystem::path music_dir;
+    std::filesystem::path toc_override;
+    std::filesystem::path music_override;
+    std::filesystem::path profile_path;
+    std::filesystem::path ghost_path;
+    std::filesystem::path debug_socket;
+    bool intro = true;
+    unsigned tick_limit = 0;
+    rd::headless::TcpTransport* net = nullptr;
+    std::function<std::filesystem::path()> default_profile_fn;
+};
+
+int run_enhanced_edition(const EnhancedRunOptions& opts);
+
+} // namespace rd::enhanced
+
+#endif // RD_ENHANCED_RUNNER_HPP
