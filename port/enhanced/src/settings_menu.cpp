@@ -166,6 +166,7 @@ std::string EnhancedSettingsMenu::row_label(int index) const {
     case SettingsRow::vsync: return "VSync";
     case SettingsRow::interpolation: return "Frame Interpolation";
     case SettingsRow::menu_filter: return "Menu Scaling Filter";
+    case SettingsRow::perf_overlay: return "Performance Overlay";
     case SettingsRow::apply: return "Apply";
     case SettingsRow::reset_defaults: return "Reset Defaults";
     case SettingsRow::back: return "Back";
@@ -196,6 +197,7 @@ std::string EnhancedSettingsMenu::row_value(int index) const {
     case SettingsRow::vsync: return vsync_label(cfg_.vsync);
     case SettingsRow::interpolation: return cfg_.interpolation ? "On" : "Off";
     case SettingsRow::menu_filter: return menu_filter_label(cfg_.menu_filter);
+    case SettingsRow::perf_overlay: return cfg_.perf_overlay ? "On" : "Off";
     case SettingsRow::apply:
     case SettingsRow::reset_defaults:
     case SettingsRow::back:
@@ -309,6 +311,11 @@ MenuStepResult EnhancedSettingsMenu::adjust_row(int index, int delta) {
         break;
     case SettingsRow::menu_filter:
         cfg_.menu_filter = cycle_enum(cfg_.menu_filter, 2, delta);
+        res.live_apply = true;
+        dirty_ = true;
+        break;
+    case SettingsRow::perf_overlay:
+        cfg_.perf_overlay = !cfg_.perf_overlay;
         res.live_apply = true;
         dirty_ = true;
         break;

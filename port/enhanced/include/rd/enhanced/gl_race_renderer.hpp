@@ -6,6 +6,7 @@
 #include <rd/enhanced/gl_api.hpp>
 #include <rd/enhanced/interpolation.hpp>
 #include <rd/enhanced/lisa_projection.hpp>
+#include <rd/enhanced/perf_stats.hpp>
 
 #include <array>
 #include <cstddef>
@@ -27,6 +28,8 @@ class GlRaceRenderer {
 
     void render_race(EngineContext& ctx, int fb_w, int fb_h, const EnhancedConfig& cfg,
                      const InterpolationState* interp = nullptr, f64 alpha = 1.0);
+
+    const RaceRenderStats& last_stats() const noexcept { return last_stats_; }
 
   private:
     static constexpr i32 kNumBuckets = 16384;
@@ -151,6 +154,7 @@ class GlRaceRenderer {
     std::vector<u8> hud_bg_;
     std::vector<u8> hud_fg_;
     std::vector<u8> overlay_scratch_;
+    RaceRenderStats last_stats_{};
 
     void sync_sheets(const gfx::LisaTextures& textures);
     void sync_palette_and_luts(const EngineContext& ctx);

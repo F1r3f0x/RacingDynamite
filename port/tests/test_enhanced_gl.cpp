@@ -252,7 +252,7 @@ void run_track_suite(rd::enhanced::GlRaceRenderer& renderer, const rd::enhanced:
                  ctx.lisa.spatial_objects[0].position == obj0_pos_before),
             "GlRaceRenderer must not mutate racers[0], physics[0], finish_hud, or spatial_objects");
 
-    // Pause menu overlay smoke check
+    // Pause menu overlay & performance stats smoke check
     ctx.platform.race_paused = 1;
     ctx.world.pause.scratch.assign(0x25800 + 320 * 100, 0);
     std::memset(ctx.world.pause.scratch.data() + 0x25800 + 20 * 320, 40, 320 * 40);
@@ -260,6 +260,9 @@ void run_track_suite(rd::enhanced::GlRaceRenderer& renderer, const rd::enhanced:
     cfg.resolution_mode = rd::enhanced::ResolutionMode::match_window;
     renderer.render_race(ctx, 1280, 720, cfg, &interp, 1.0);
     require(gl.GetError() == GL_NO_ERROR, "pause overlay GL error");
+    const auto& st = renderer.last_stats();
+    require(st.candidate_objects > 0 && st.opaque_tris > 0 && st.draw_calls > 0 && st.total_ms >= 0.0,
+            std::string(tc.name) + " expected valid RaceRenderStats");
 
     engine.shutdown();
     std::cout << "  [OK] " << tc.name << " rendered across all 6 resolutions (interp, Hor+, 4:3, Pause, read-only)\n";
@@ -641,9 +644,17 @@ void run_benchmark(rd::enhanced::GlRaceRenderer& renderer, const rd::enhanced::G
         const double total_ms = std::chrono::duration<double, std::milli>(t1 - t0).count();
         const double avg_ms = total_ms / kFrames;
         const double fps = avg_ms > 0.0 ? (1000.0 / avg_ms) : 0.0;
+        const auto& st = renderer.last_stats();
         std::cout << "  " << res.name << " (" << res.w << "x" << res.h << "): "
                   << std::fixed << std::setprecision(2) << avg_ms << " ms/frame ("
-                  << std::setprecision(1) << fps << " FPS)\n";
+                  << std::setprecision(1) << fps << " FPS)"
+                  << " | Syn:" << std::setprecision(2) << st.sync_ms
+                  << " Cul:" << st.cull_xform_ms << " Drw:" << st.scene_draw_ms
+                  << " Sem:" << st.seam_ms << " HUD:" << st.hud_overlay_ms
+                  << " Res:" << st.resolve_ms
+                  << " | Tri:" << st.opaque_tris << "+" << st.blend_tris
+                  << " DC:" << st.draw_calls << " Blt:" << st.snapshot_blits
+                  << "(" << std::setprecision(1) << st.snapshot_mpix << "MP)\n";
     }
     engine.shutdown();
 }
@@ -703,6 +714,8 @@ int main(int argc, char** argv) {
 
         rd::enhanced::GlRaceRenderer renderer;
         require(renderer.init(gl, &err), err);
+        rd::enhanced::GlUiRenderer ui_renderer;
+        require(ui_renderer.init(gl, &err), err);
 
         if (bench_mode) {
             run_benchmark(renderer, gl, window);
@@ -712,8 +725,43 @@ int main(int argc, char** argv) {
             }
             run_visual_parity_checks(renderer, gl);
             run_instant_classic_toggle_check(renderer, gl);
+
+            // Smoke-check GlUiRenderer::draw_perf_overlay with populated telemetry
+            rd::enhanced::PerfOverlayData perf{};
+            perf.fps = 144.0;
+            perf.fps_1pct_low = 120.0;
+            perf.frame_ms = 6.94;
+            perf.frame_min_ms = 6.1;
+            perf.frame_max_ms = 8.4;
+            perf.sim_ms = 0.35;
+            perf.audio_ms = 0.05;
+            perf.render_ms = 3.6;
+            perf.ui_ms = 0.08;
+            perf.swap_ms = 2.7;
+            perf.pace_ms = 0.1;
+            perf.sim_hz = 36.0;
+            perf.sim_steps_last = 1;
+            perf.history_count = 60;
+            perf.history_head = 60;
+            for (std::size_t i = 0; i < 60; ++i) {
+                perf.frame_history_ms[i] = 6.5f + static_cast<float>(i % 5) * 0.4f;
+            }
+            perf.build_info = "Release(-O2) | Clang | x87";
+            perf.gl_renderer = "Test GPU";
+            perf.gl_version = "3.3 Core";
+            perf.video_driver = "wayland";
+            perf.display_info = "Win 1280x720 -> FBO 1280x720 @ 60Hz (Win)";
+            perf.settings_info = "Hor+ | Lim:Match | VSync:On(1) | Int:On(0.50) | HUD:1x";
+            perf.scene_info = "Race: CANADA [Enhanced RG8UI] Solo";
+            perf.has_race_stats = true;
+            perf.race = renderer.last_stats();
+            while (gl.GetError() != GL_NO_ERROR) {}
+            ui_renderer.draw_perf_overlay(1280, 720, perf);
+            require(gl.GetError() == GL_NO_ERROR, "draw_perf_overlay GL error");
+            std::cout << "  [OK] PerfOverlay rendered cleanly (zero GL errors)\n";
         }
 
+        ui_renderer.shutdown();
         renderer.shutdown();
         std::cout << "rd_enhanced_gl_tests: ALL PASSED (OpenGL " << gl.major_version << "."
                   << gl.minor_version << ")\n";

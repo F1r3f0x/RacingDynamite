@@ -115,7 +115,8 @@ All JSON writes use atomic temporary-file + `rename()` replacement matching [`pr
   "fps_limit": "match_display",
   "vsync": "on",
   "interpolation": true,
-  "menu_filter": "nearest"
+  "menu_filter": "nearest",
+  "perf_overlay": false
 }
 ```
 
@@ -180,6 +181,7 @@ No Enhanced Settings appear in the pre-game Main Menu.
 | :--- | :--- |
 | `--launcher` | Force-open the Launcher setup UI even if assets are already valid. |
 | `--mode original\|enhanced` | Bypass the Main Menu and launch the specified edition directly. |
+| `--perf-overlay` | Start Enhanced Edition with the Performance & Runtime Diagnostics Overlay enabled. |
 | `--assets DIR` | Override the asset root (defaults to `launcher.json` or `build/port-assets`). |
 | `--music-dir DIR` | Stream soundtrack tracks directly from a folder without `toc.json`. |
 | `--profile DIR` | Use an isolated unified profile directory. |
@@ -211,7 +213,16 @@ While open, the overlay freezes `EnhancedClock`, applies supported settings live
 | **VSync** | `Off`, `On`, `Adaptive` | Applied via `SDL_GL_SetSwapInterval`. |
 | **Frame Interpolation** | `On`, `Off` | Smooth high-FPS rendering between 36 Hz simulation steps. |
 | **Menu Scaling Filter** | `Nearest`, `Linear` | Controls filtering for 4:3 pillarboxed 320×200 original menus and `.CDP` intro clips. |
+| **Performance Overlay** | `Off`, `On` | Real-time FPS, sparkline, loop/renderer breakdown, and runtime info HUD (also toggled anytime with **`F3`**). |
 | **Actions** | `Apply`, `Reset Defaults`, `Back` | Persists to `<profile>/enhanced.json`; never touches `IGN_WIN.BTZ`. |
+
+### Performance & Runtime Diagnostics Overlay (`F3` / `--perf-overlay`)
+
+Toggleable anytime with **`F3`**, via **Enhanced Settings → Performance Overlay**, or at startup via `--perf-overlay` ([`perf_stats.hpp`](../port/enhanced/include/rd/enhanced/perf_stats.hpp), `GlRaceRenderer::last_stats()`, `GlUiRenderer::draw_perf_overlay()`):
+
+- **Frame Pacing & Sparkline**: Smoothed FPS, frame time (`ms`), `1% Low` FPS, rolling `Min/Max`, and a live 120-frame bar sparkline with `16.67 ms` (60 FPS) and `27.78 ms` (36 Hz) reference lines.
+- **Main-Loop & Race Breakdown**: Per-stage timings (`Sim` + steps/Hz, `Aud`, `Ren`, `UI`, `Swp`, `Pac`) and race sub-phases (`Syn`, `Cul`, `Drw`, `Sem`, `HUD`, `Res`), plus object/triangle/draw-call/blit/upload counters.
+- **Running Info**: Build flavor (`Release(-O2)` vs `Sanitizer(ASan/UBSan)`, compiler, `x87`/`SoftExt80`), `GL_RENDERER`, `GL_VERSION`, SDL video driver, Window → FBO resolution & refresh rate, active Enhanced config (including actual `SDL_GL_GetSwapInterval`), and current track/mode state.
 
 ---
 

@@ -677,6 +677,7 @@ void GlRaceRenderer::sync_sheets(const gfx::LisaTextures& textures) {
         }
         gl_->TexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, entry.base_layer, 256, 256, upload_layers,
                            GL_RED_INTEGER, GL_UNSIGNED_BYTE, sheet_staging_.data());
+        ++last_stats_.sheet_uploads;
         entry.ptr = span.data();
         entry.size = span.size();
         entry.hash = h;
@@ -727,6 +728,7 @@ void GlRaceRenderer::sync_palette_and_luts(const EngineContext& ctx) {
         }
         gl_->TexSubImage3D(GL_TEXTURE_2D_ARRAY, 0, 0, 0, static_cast<GLint>(layer), 256, 256, 1,
                            GL_RED_INTEGER, GL_UNSIGNED_BYTE, src_ptr);
+        ++last_stats_.lut_uploads;
         entry.ptr = src_ptr;
         entry.size = src_sz;
         entry.hash = h;
@@ -797,6 +799,9 @@ void GlRaceRenderer::snapshot_rect(i32 gl_x0, i32 gl_y0, i32 gl_x1, i32 gl_y1) {
     gl_->BindFramebuffer(GL_READ_FRAMEBUFFER, idx_fbo_);
     gl_->BindFramebuffer(GL_DRAW_FRAMEBUFFER, snap_fbo_);
     gl_->BlitFramebuffer(x0, y0, x1, y1, x0, y0, x1, y1, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    ++last_stats_.snapshot_blits;
+    last_stats_.snapshot_mpix +=
+        static_cast<f64>(x1 - x0) * static_cast<f64>(y1 - y0) * 1e-6;
     gl_->BindFramebuffer(GL_FRAMEBUFFER, idx_fbo_);
     if (scissor_enabled_) gl_->Enable(GL_SCISSOR_TEST);
 }
@@ -855,6 +860,7 @@ void GlRaceRenderer::resolve_to_screen(i32 fb_w, i32 fb_h, const EnhancedViewpor
     gl_->BindBuffer(GL_ARRAY_BUFFER, resolve_vbo_);
     gl_->BufferSubData(GL_ARRAY_BUFFER, 0, sizeof(quad), quad);
     gl_->DrawArrays(GL_TRIANGLES, 0, 6);
+    ++last_stats_.draw_calls;
     gl_->BindVertexArray(0);
     gl_->ActiveTexture(GL_TEXTURE0);
 }
@@ -897,6 +903,13 @@ void GlRaceRenderer::draw_scene_batch(const std::vector<SceneVertex>& verts, boo
                     static_cast<GLsizeiptr>(verts.size() * sizeof(SceneVertex)),
                     verts.data(), GL_STREAM_DRAW);
     gl_->DrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(verts.size()));
+    ++last_stats_.draw_calls;
+    if (bind_snapshot) {
+        ++last_stats_.blend_batches;
+        last_stats_.blend_tris += static_cast<u32>(verts.size() / 3);
+    } else {
+        last_stats_.opaque_tris += static_cast<u32>(verts.size() / 3);
+    }
     gl_->BindVertexArray(0);
     gl_->ActiveTexture(GL_TEXTURE0);
 }
@@ -965,6 +978,7 @@ void GlRaceRenderer::run_seam_seal_pass(i32 target_h, const RectI& vp) {
     gl_->BindBuffer(GL_ARRAY_BUFFER, seam_vbo_);
     gl_->BufferSubData(GL_ARRAY_BUFFER, 0, sizeof(kFullQuad), kFullQuad);
     gl_->DrawArrays(GL_TRIANGLES, 0, 6);
+    ++last_stats_.draw_calls;
     gl_->BindVertexArray(0);
 }
 
@@ -1012,11 +1026,13 @@ void GlRaceRenderer::render_scene_viewport(const EngineContext& ctx, std::size_t
             : (scale_y / 550.0);
 
     // Collect all frustum-visible objects without legacy vis_region far-side culling
+    const u64 t_cull_start = SDL_GetTicksNS();
     candidates_.clear();
     const auto& objs = lisa.spatial_objects;
     for (u32 i = 0; i < objs.size(); ++i) {
         const auto& obj = objs[i];
         if (!obj.linked || obj.released || obj.binding.mesh.empty()) continue;
+        ++last_stats_.total_objects;
         const f64 rad =
             std::max<f64>(obj.binding.radius ? static_cast<f64>(obj.binding.radius) : 500.0, 500.0) +
             256.0;
@@ -1364,6 +1380,9 @@ void GlRaceRenderer::render_scene_viewport(const EngineContext& ctx, std::size_t
     }
 
     // Exact painter's-order 32x32 tile-overlap batcher for RG8UI LUT compositing
+    last_stats_.candidate_objects += static_cast<u32>(candidates_.size());
+    const u64 t_draw_start = SDL_GetTicksNS();
+    last_stats_.cull_xform_ms += static_cast<f64>(t_draw_start - t_cull_start) * 1e-6;
     const i32 vp_gl_x0 = vp.x;
     const i32 vp_gl_y0 = target_h - (vp.y + vp.h);
     const i32 vp_gl_x1 = vp.x + vp.w;
@@ -1471,9 +1490,12 @@ void GlRaceRenderer::render_scene_viewport(const EngineContext& ctx, std::size_t
 
     flush_blend();
     flush_opaque();
+    const u64 t_seam_start = SDL_GetTicksNS();
+    last_stats_.scene_draw_ms += static_cast<f64>(t_seam_start - t_draw_start) * 1e-6;
 
     // Seal enclosed 1..R px T-junction cracks between solid terrain chunks
     run_seam_seal_pass(target_h, vp);
+    last_stats_.seam_ms += static_cast<f64>(SDL_GetTicksNS() - t_seam_start) * 1e-6;
 }
 
 void GlRaceRenderer::draw_overlay_buffer(i32 target_h, const RectI& dst, std::span<const u8> pixels,
@@ -1501,6 +1523,7 @@ void GlRaceRenderer::draw_overlay_buffer(i32 target_h, const RectI& dst, std::sp
         gl_->TexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, tex_w, tex_h, GL_RED_INTEGER, GL_UNSIGNED_BYTE,
                            pixels.data());
     }
+    ++last_stats_.overlay_uploads;
 
     static constexpr f32 kFullQuad[24] = {
         -1.0f,  1.0f, 0.0f, 0.0f,
@@ -1526,6 +1549,7 @@ void GlRaceRenderer::draw_overlay_buffer(i32 target_h, const RectI& dst, std::sp
     gl_->BindBuffer(GL_ARRAY_BUFFER, overlay_vbo_);
     gl_->BufferSubData(GL_ARRAY_BUFFER, 0, sizeof(kFullQuad), kFullQuad);
     gl_->DrawArrays(GL_TRIANGLES, 0, 6);
+    ++last_stats_.draw_calls;
     gl_->BindVertexArray(0);
     gl_->ActiveTexture(GL_TEXTURE0);
 }
@@ -1564,6 +1588,7 @@ void GlRaceRenderer::draw_wave_overlay(i32 target_h, const RectI& canvas, f32 pr
     gl_->BindBuffer(GL_ARRAY_BUFFER, wave_vbo_);
     gl_->BufferSubData(GL_ARRAY_BUFFER, 0, sizeof(kFullQuad), kFullQuad);
     gl_->DrawArrays(GL_TRIANGLES, 0, 6);
+    ++last_stats_.draw_calls;
     gl_->BindVertexArray(0);
     gl_->ActiveTexture(GL_TEXTURE0);
 }
@@ -1934,6 +1959,9 @@ void GlRaceRenderer::render_race(EngineContext& ctx, int fb_w, int fb_h, const E
                                  const InterpolationState* interp, f64 alpha) {
     if (!gl_ || fb_w <= 0 || fb_h <= 0) return;
 
+    const u64 t_render_start = SDL_GetTicksNS();
+    last_stats_ = RaceRenderStats{};
+
     const auto& w = ctx.world;
     const bool split = (w.settings.game_splitscreen != 0) && !w.timing.merged_view &&
                        w.racers.size() >= 2 && w.cameras.size() >= 2;
@@ -1942,6 +1970,11 @@ void GlRaceRenderer::render_race(EngineContext& ctx, int fb_w, int fb_h, const E
     if (!ensure_idx_fbos(layout.render_w, layout.render_h)) return;
     const i32 target_w = idx_w_;
     const i32 target_h = idx_h_;
+
+    last_stats_.render_w = target_w;
+    last_stats_.render_h = target_h;
+    last_stats_.view_count = layout.view_count;
+    last_stats_.hud_scale = compute_hud_scale(layout.canvas.h, cfg.hud_scale);
 
     gl_->BindFramebuffer(GL_FRAMEBUFFER, idx_fbo_);
     gl_->Disable(GL_DEPTH_TEST);
@@ -1952,21 +1985,26 @@ void GlRaceRenderer::render_race(EngineContext& ctx, int fb_w, int fb_h, const E
     const GLuint zero_px[4] = {0u, 0u, 0u, 0u};
     gl_->ClearBufferuiv(GL_COLOR, 0, zero_px);
 
+    const u64 t_sync_start = SDL_GetTicksNS();
     sync_sheets(ctx.lisa.textures);
     sync_palette_and_luts(ctx);
+    last_stats_.sync_ms = static_cast<f64>(SDL_GetTicksNS() - t_sync_start) * 1e-6;
 
     for (i32 v = 0; v < layout.view_count; ++v) {
         const RectI& vp = layout.views[v];
         set_viewport_top_down(target_h, vp, true);
         render_scene_viewport(ctx, static_cast<std::size_t>(v), target_h, vp, layout.scale_x,
                               layout.scale_y, layout.depth_bias, interp, alpha);
+        const u64 t_hud_vp = SDL_GetTicksNS();
         draw_hud_viewport(ctx, static_cast<std::size_t>(v), target_h, vp, cfg.hud_scale, interp,
                           alpha);
+        last_stats_.hud_overlay_ms += static_cast<f64>(SDL_GetTicksNS() - t_hud_vp) * 1e-6;
     }
 
     gl_->Disable(GL_SCISSOR_TEST);
     scissor_enabled_ = false;
 
+    const u64 t_ov_start = SDL_GetTicksNS();
     const bool use_interp = (interp != nullptr) && interp->ready();
     const f64 cd = use_interp ? interp->interpolated_countdown(alpha) : w.timing.countdown;
     if (cd >= 0.0 && cd < 100.0) {
@@ -1987,9 +2025,14 @@ void GlRaceRenderer::render_race(EngineContext& ctx, int fb_w, int fb_h, const E
     }
 
     draw_pause_overlay(ctx, target_h, layout.canvas);
+    last_stats_.hud_overlay_ms += static_cast<f64>(SDL_GetTicksNS() - t_ov_start) * 1e-6;
 
     // Resolve RG8UI palette indices -> RGBA8 default framebuffer 0 (with black pillarbox/divider)
+    const u64 t_res_start = SDL_GetTicksNS();
     resolve_to_screen(fb_w, fb_h, layout);
+    const u64 t_render_end = SDL_GetTicksNS();
+    last_stats_.resolve_ms = static_cast<f64>(t_render_end - t_res_start) * 1e-6;
+    last_stats_.total_ms = static_cast<f64>(t_render_end - t_render_start) * 1e-6;
 }
 
 } // namespace rd::enhanced

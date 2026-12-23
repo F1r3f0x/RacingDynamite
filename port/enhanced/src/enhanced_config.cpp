@@ -191,6 +191,9 @@ bool load_enhanced_config(const std::filesystem::path& path, EnhancedConfig& out
         if (doc.contains("menu_filter") && doc["menu_filter"].is_string()) {
             cfg.menu_filter = parse_menu_filter(doc["menu_filter"].get<std::string>());
         }
+        if (doc.contains("perf_overlay") && doc["perf_overlay"].is_boolean()) {
+            cfg.perf_overlay = doc["perf_overlay"].get<bool>();
+        }
         sanitize(cfg);
         out = cfg;
         return true;
@@ -216,6 +219,7 @@ bool save_enhanced_config(const std::filesystem::path& path, const EnhancedConfi
     doc["vsync"] = to_string(clean.vsync);
     doc["interpolation"] = clean.interpolation;
     doc["menu_filter"] = to_string(clean.menu_filter);
+    doc["perf_overlay"] = clean.perf_overlay;
     try {
         atomic_write_text(path, doc.dump(2) + "\n");
         return true;

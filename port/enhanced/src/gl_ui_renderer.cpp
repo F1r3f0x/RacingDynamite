@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdio>
 #include <cstring>
 
 namespace rd::enhanced {
@@ -213,9 +214,9 @@ constexpr float kPanelW = 504.0f;
 constexpr float kPanelH = 428.0f;
 constexpr float kRowX = 90.0f;
 constexpr float kRowW = 460.0f;
-constexpr float kRowY0 = 84.0f;
-constexpr float kRowH = 22.0f;
-constexpr float kRowStep = 24.0f;
+constexpr float kRowY0 = 78.0f;
+constexpr float kRowH = 20.0f;
+constexpr float kRowStep = 22.0f;
 
 } // namespace
 
@@ -557,8 +558,8 @@ void GlUiRenderer::draw_settings_overlay(int fb_w, int fb_h, const EnhancedSetti
     // Title
     push_text(lx(kRowX), ly(44.0f), 1.0f * s, "ENHANCED EDITION  //  SETTINGS", 1.0f, 0.816f,
               0.165f);
-    push_text(lx(kRowX), ly(60.0f), 1.0f * s,
-              "Live apply -> enhanced.json  |  Original GFX: F1 / R3", 0.70f, 0.74f, 0.82f);
+    push_text(lx(kRowX), ly(58.0f), 1.0f * s,
+              "Live apply -> enhanced.json  |  Original: F1  Perf: F3", 0.70f, 0.74f, 0.82f);
 
     const int count = menu.row_count();
     for (int i = 0; i < count; ++i) {
@@ -580,7 +581,7 @@ void GlUiRenderer::draw_settings_overlay(int fb_w, int fb_h, const EnhancedSetti
         const float lg = enabled ? 0.96f : 0.48f;
         const float lb = enabled ? 0.98f : 0.54f;
         const std::string label = menu.row_label(i);
-        push_text(lx(kRowX + 12.0f), ly(y + 7.0f), 1.0f * s, label, lr, lg, lb);
+        push_text(lx(kRowX + 12.0f), ly(y + 6.0f), 1.0f * s, label, lr, lg, lb);
 
         if (!is_action) {
             const std::string val = menu.row_value(i);
@@ -590,16 +591,176 @@ void GlUiRenderer::draw_settings_overlay(int fb_w, int fb_h, const EnhancedSetti
             const float vr = sel && menu.editing_number() ? 1.0f : (enabled ? 1.0f : 0.45f);
             const float vg = sel && menu.editing_number() ? 0.82f : (enabled ? 0.85f : 0.48f);
             const float vb = sel && menu.editing_number() ? 0.16f : (enabled ? 0.40f : 0.54f);
-            push_text(lx(vx), ly(y + 7.0f), 1.0f * s, display, vr, vg, vb);
+            push_text(lx(vx), ly(y + 6.0f), 1.0f * s, display, vr, vg, vb);
         }
     }
 
     if (!status_msg.empty()) {
-        push_text(lx(kRowX), ly(404.0f), 1.0f * s, status_msg, 0.45f, 0.90f, 0.55f);
+        push_text(lx(kRowX), ly(400.0f), 1.0f * s, status_msg, 0.45f, 0.90f, 0.55f);
     }
-    push_text(lx(kRowX), ly(426.0f), 1.0f * s,
+    push_text(lx(kRowX), ly(424.0f), 1.0f * s,
               "Up/Down: Select  Left/Right: Change  Enter: Edit/Apply  F2/Esc: Close",
               0.66f, 0.70f, 0.78f);
+
+    flush_ui(fb_w, fb_h);
+}
+
+void GlUiRenderer::draw_perf_overlay(int fb_w, int fb_h, const PerfOverlayData& data) {
+    if (!gl_ || fb_w <= 0 || fb_h <= 0) return;
+    const float s = std::clamp(static_cast<float>(fb_h) / 720.0f, 1.0f, 3.0f);
+    const float pad_x = 10.0f * s;
+    const float pad_y = 8.0f * s;
+    const float line_h = 11.5f * s;
+    const float char_w = 8.0f * s;
+    const float max_panel_w = std::max(200.0f, static_cast<float>(fb_w) - 20.0f * s);
+    const std::size_t max_chars =
+        std::max<std::size_t>(24, static_cast<std::size_t>((max_panel_w - 2.0f * pad_x - 4.0f * s) / char_w));
+
+    struct Line {
+        std::string text;
+        float r = 0.90f, g = 0.93f, b = 0.97f;
+    };
+    auto trunc = [&](std::string str) {
+        if (str.size() > max_chars && max_chars > 3) {
+            str.resize(max_chars - 3);
+            str += "...";
+        }
+        return str;
+    };
+
+    char buf[256];
+    std::vector<Line> lines;
+    lines.reserve(12);
+
+    // Header line (color-coded by FPS)
+    std::snprintf(buf, sizeof(buf),
+                  "PERF [F3]  %5.1f FPS (%.2fms)  1%%Low:%4.1f  Min/Max:%.1f/%.1fms",
+                  data.fps, data.frame_ms, data.fps_1pct_low, data.frame_min_ms, data.frame_max_ms);
+    float hr = 0.35f, hg = 0.95f, hb = 0.48f;
+    if (data.fps < 30.0) {
+        hr = 1.0f;
+        hg = 0.36f;
+        hb = 0.32f;
+    } else if (data.fps < 55.0) {
+        hr = 1.0f;
+        hg = 0.82f;
+        hb = 0.24f;
+    }
+    lines.push_back({trunc(buf), hr, hg, hb});
+
+    // Main-loop breakdown
+    std::snprintf(buf, sizeof(buf),
+                  "Loop  Sim:%.2f(%dx %.1fHz) Aud:%.2f Ren:%.2f UI:%.2f Swp:%.2f Pac:%.2f",
+                  data.sim_ms, data.sim_steps_last, data.sim_hz, data.audio_ms, data.render_ms,
+                  data.ui_ms, data.swap_ms, data.pace_ms);
+    lines.push_back({trunc(buf), 0.92f, 0.95f, 0.99f});
+
+    // Race renderer breakdown (when Enhanced GL race is active)
+    if (data.has_race_stats) {
+        const auto& r = data.race;
+        std::snprintf(buf, sizeof(buf),
+                      "Race  Syn:%.2f Cul:%.2f Drw:%.2f Sem:%.2f HUD:%.2f Res:%.2f ms",
+                      r.sync_ms, r.cull_xform_ms, r.scene_draw_ms, r.seam_ms, r.hud_overlay_ms,
+                      r.resolve_ms);
+        lines.push_back({trunc(buf), 0.72f, 0.92f, 1.0f});
+
+        std::snprintf(buf, sizeof(buf),
+                      "Geom  Obj:%u/%u Tri:%u+%u DC:%u Blt:%u(%.1fMP) Up:%u/%u/%u",
+                      r.candidate_objects, r.total_objects, r.opaque_tris, r.blend_tris,
+                      r.draw_calls, r.snapshot_blits, r.snapshot_mpix, r.sheet_uploads,
+                      r.lut_uploads, r.overlay_uploads);
+        lines.push_back({trunc(buf), 0.72f, 0.92f, 1.0f});
+    }
+
+    // Running environment & settings
+    if (!data.build_info.empty()) {
+        lines.push_back({trunc("Build " + data.build_info), 0.86f, 0.88f, 0.93f});
+    }
+    if (!data.gl_renderer.empty()) {
+        lines.push_back({trunc("GPU   " + data.gl_renderer), 0.86f, 0.88f, 0.93f});
+    }
+    if (!data.gl_version.empty() || !data.video_driver.empty()) {
+        lines.push_back({trunc("GL    " + data.gl_version + " | SDL:" + data.video_driver),
+                         0.78f, 0.82f, 0.88f});
+    }
+    if (!data.display_info.empty()) {
+        lines.push_back({trunc("Disp  " + data.display_info), 0.78f, 0.82f, 0.88f});
+    }
+    if (!data.settings_info.empty()) {
+        lines.push_back({trunc("Cfg   " + data.settings_info), 0.78f, 0.82f, 0.88f});
+    }
+    if (!data.scene_info.empty()) {
+        lines.push_back({trunc("State " + data.scene_info), 1.0f, 0.86f, 0.45f});
+    }
+
+    std::size_t widest = 32;
+    for (const auto& l : lines) {
+        widest = std::max(widest, l.text.size());
+    }
+    const float panel_w =
+        std::min(max_panel_w, static_cast<float>(widest) * char_w + 2.0f * pad_x + 4.0f * s);
+    const float graph_h = 26.0f * s;
+    const float graph_gap = 6.0f * s;
+    const float panel_h =
+        2.0f * pad_y + static_cast<float>(lines.size()) * line_h + graph_h + graph_gap;
+    const float px = 10.0f * s;
+    const float py = 10.0f * s;
+
+    begin_ui();
+    // Panel backdrop + FPS-colored left accent stripe
+    push_rect(px, py, panel_w, panel_h, 0.04f, 0.05f, 0.08f, 0.82f);
+    push_rect(px, py, 3.0f * s, panel_h, hr, hg, hb, 0.96f);
+
+    float cy = py + pad_y;
+    // Line 0: FPS header
+    push_text(px + pad_x + 2.0f * s, cy, s, lines[0].text, lines[0].r, lines[0].g, lines[0].b,
+              0.98f);
+    cy += line_h + 2.0f * s;
+
+    // Live 120-frame sparkline trough
+    const float gx = px + pad_x + 2.0f * s;
+    const float gw = panel_w - 2.0f * pad_x - 4.0f * s;
+    push_rect(gx, cy, gw, graph_h, 0.08f, 0.10f, 0.15f, 0.92f);
+
+    constexpr float kMaxGraphMs = 40.0f;
+    // Reference lines: 16.67ms (60 FPS, subtle green) and 27.78ms (36 Hz, subtle amber)
+    const float y60 = cy + graph_h * (1.0f - 16.67f / kMaxGraphMs);
+    const float y36 = cy + graph_h * (1.0f - 27.78f / kMaxGraphMs);
+    push_rect(gx, y60, gw, std::max(1.0f, 0.8f * s), 0.25f, 0.70f, 0.35f, 0.45f);
+    push_rect(gx, y36, gw, std::max(1.0f, 0.8f * s), 0.85f, 0.65f, 0.20f, 0.45f);
+
+    const std::size_t n = std::min(data.history_count, PerfOverlayData::kHistorySize);
+    if (n > 0) {
+        const float bar_w = gw / static_cast<float>(PerfOverlayData::kHistorySize);
+        const std::size_t start_slot = PerfOverlayData::kHistorySize - n;
+        const std::size_t oldest =
+            (data.history_head + PerfOverlayData::kHistorySize - n) % PerfOverlayData::kHistorySize;
+        for (std::size_t i = 0; i < n; ++i) {
+            const float ms = data.frame_history_ms[(oldest + i) % PerfOverlayData::kHistorySize];
+            const float frac = std::clamp(ms / kMaxGraphMs, 0.02f, 1.0f);
+            const float bh = frac * graph_h;
+            float br = 0.30f, bg = 0.88f, bb = 0.45f;
+            if (ms > 28.0f) {
+                br = 0.96f;
+                bg = 0.32f;
+                bb = 0.28f;
+            } else if (ms > 16.8f) {
+                br = 0.96f;
+                bg = 0.78f;
+                bb = 0.22f;
+            }
+            push_rect(gx + static_cast<float>(start_slot + i) * bar_w, cy + graph_h - bh,
+                      std::max(1.0f, bar_w - 0.5f), bh, br, bg, bb, 0.90f);
+        }
+    }
+    cy += graph_h + graph_gap - 2.0f * s;
+
+    // Remaining diagnostic text lines
+    for (std::size_t i = 1; i < lines.size(); ++i) {
+        push_text(px + pad_x + 2.0f * s, cy, s, lines[i].text, lines[i].r, lines[i].g, lines[i].b,
+                  0.96f);
+        cy += line_h;
+    }
 
     flush_ui(fb_w, fb_h);
 }

@@ -67,6 +67,7 @@ struct EnhancedConfig {
     VsyncMode vsync = VsyncMode::on;
     bool interpolation = true;
     MenuFilter menu_filter = MenuFilter::nearest;
+    bool perf_overlay = false;
 
     bool operator==(const EnhancedConfig&) const = default;
 };

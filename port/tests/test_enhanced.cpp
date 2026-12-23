@@ -163,13 +163,17 @@ void test_input_proxy() {
     require(proxy.consume_graphics_toggle(), "re-pressed F1 must trigger");
     require(!proxy.pop_key_event(ev), "F1 release/press must never be forwarded");
 
-    // F2 toggles settings and is never forwarded to rd_core
+    // F2 toggles settings and F3 toggles perf overlay; neither is forwarded to rd_core
     upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanF2, true});
     upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanF2, false});
+    upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanF3, true});
+    upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanF3, false});
     proxy.poll();
     require(proxy.consume_settings_toggle());
     require(!proxy.consume_settings_toggle());
-    require(!proxy.pop_key_event(ev), "F2 must never be forwarded");
+    require(proxy.consume_perf_toggle());
+    require(!proxy.consume_perf_toggle());
+    require(!proxy.pop_key_event(ev), "F2/F3 must never be forwarded");
 
     // Block legacy display keys in race (Enhanced mode), allow F12 (0x58) screenshot
     proxy.set_in_race(true);
@@ -237,7 +241,7 @@ void test_settings_menu_and_btz_safety(const std::filesystem::path& tmp) {
     rd::enhanced::EnhancedSettingsMenu menu;
     rd::enhanced::EnhancedConfig cfg{};
     menu.open(cfg);
-    require(menu.row_count() == 13);
+    require(menu.row_count() == 14);
     // Custom width/height disabled when match_window
     require(!menu.row_enabled(static_cast<int>(rd::enhanced::SettingsRow::custom_width)));
     require(!menu.row_enabled(static_cast<int>(rd::enhanced::SettingsRow::custom_height)));
@@ -278,7 +282,8 @@ void test_settings_menu_and_btz_safety(const std::filesystem::path& tmp) {
                      rd::enhanced::SettingsRow::fps_limit,
                      rd::enhanced::SettingsRow::vsync,
                      rd::enhanced::SettingsRow::interpolation,
-                     rd::enhanced::SettingsRow::menu_filter}) {
+                     rd::enhanced::SettingsRow::menu_filter,
+                     rd::enhanced::SettingsRow::perf_overlay}) {
         menu.select_row(static_cast<int>(row));
         r = menu.handle_input(rd::enhanced::MenuInput::right);
         require(r.live_apply, "row live_apply failed: " + menu.row_label(static_cast<int>(row)));
@@ -309,8 +314,12 @@ void test_settings_menu_and_btz_safety(const std::filesystem::path& tmp) {
     ext.config().custom_width = 2560;
     ext.config().custom_height = 1080;
     ext.config().resolution_mode = rd::enhanced::ResolutionMode::custom;
+    ext.config().perf_overlay = true;
     std::string err;
     require(ext.save_config(&err), err);
+    rd::enhanced::EnhancedConfig reloaded{};
+    require(rd::enhanced::load_enhanced_config(tmp / "enhanced.json", reloaded, &err), err);
+    require(reloaded.perf_overlay, "perf_overlay must persist in enhanced.json");
     require(read_all_bytes(tmp / "IGN_WIN.BTZ") == btz_before, "IGN_WIN.BTZ modified by Enhanced save");
 
     // Back closes menu

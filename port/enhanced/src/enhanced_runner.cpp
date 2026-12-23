@@ -79,6 +79,7 @@ class EnhancedSdlInput final : public hal::IInputSource {
     bool gamepad_graphics_toggle_requested = false;
     bool fullscreen_toggle_requested = false;
     bool f2_toggle_requested = false;
+    bool f3_toggle_requested = false;
     UiHints ui_hints{};
     std::vector<MenuInput> menu_inputs;
     std::vector<char> menu_digits;
@@ -340,6 +341,8 @@ class EnhancedSdlInput final : public hal::IInputSource {
             const auto sc = k.scancode;
             if (sc == SDL_SCANCODE_F2 && !k.repeat) {
                 f2_toggle_requested = true;
+            } else if (sc == SDL_SCANCODE_F3 && !k.repeat) {
+                f3_toggle_requested = true;
             } else if (sc == SDL_SCANCODE_UP || sc == SDL_SCANCODE_W) {
                 menu_inputs.push_back(MenuInput::up);
             } else if (sc == SDL_SCANCODE_DOWN || sc == SDL_SCANCODE_S) {
@@ -525,6 +528,71 @@ void apply_vsync(VsyncMode mode) {
     }
 }
 
+std::string build_flavor_string() {
+    std::string out;
+#if defined(__SANITIZE_ADDRESS__)
+    out = "Sanitizer(ASan/UBSan)";
+#elif defined(__has_feature)
+#if __has_feature(address_sanitizer)
+    out = "Sanitizer(ASan/UBSan)";
+#elif defined(__OPTIMIZE__)
+    out = "Release(-O2)";
+#else
+    out = "Debug(-O0)";
+#endif
+#elif defined(__OPTIMIZE__)
+    out = "Release(-O2)";
+#else
+    out = "Debug(-O0)";
+#endif
+
+#if defined(__clang__)
+    out += " | Clang " + std::to_string(__clang_major__) + "." + std::to_string(__clang_minor__);
+#elif defined(__GNUC__)
+    out += " | GCC " + std::to_string(__GNUC__) + "." + std::to_string(__GNUC_MINOR__);
+#endif
+
+#if defined(RD_USE_SOFT_EXT80)
+    out += " | SoftExt80";
+#else
+    out += " | x87";
+#endif
+    return out;
+}
+
+const char* fps_limit_short(FpsLimit f) noexcept {
+    switch (f) {
+    case FpsLimit::fps_36: return "36";
+    case FpsLimit::fps_60: return "60";
+    case FpsLimit::fps_90: return "90";
+    case FpsLimit::fps_120: return "120";
+    case FpsLimit::fps_144: return "144";
+    case FpsLimit::fps_165: return "165";
+    case FpsLimit::fps_240: return "240";
+    case FpsLimit::match_display: return "Match";
+    case FpsLimit::unlimited: return "Unlim";
+    }
+    return "Match";
+}
+
+const char* vsync_short(VsyncMode v) noexcept {
+    switch (v) {
+    case VsyncMode::off: return "Off";
+    case VsyncMode::on: return "On";
+    case VsyncMode::adaptive: return "Adap";
+    }
+    return "On";
+}
+
+const char* display_mode_short(DisplayMode m) noexcept {
+    switch (m) {
+    case DisplayMode::windowed: return "Win";
+    case DisplayMode::borderless: return "Bdlss";
+    case DisplayMode::fullscreen: return "Full";
+    }
+    return "Win";
+}
+
 } // namespace
 
 int run_enhanced_edition(const EnhancedRunOptions& opts) {
@@ -705,6 +773,10 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
 
     DisplayMode active_display = enh_profile.config().display_mode;
     VsyncMode active_vsync = enh_profile.config().vsync;
+    bool perf_overlay_open = opts.perf_overlay || enh_profile.config().perf_overlay;
+    if (opts.perf_overlay) {
+        enh_profile.config().perf_overlay = true;
+    }
     auto apply_config = [&](const EnhancedConfig& cfg, bool save) {
         if (window && cfg.display_mode != active_display) {
             apply_display_mode(window, cfg.display_mode);
@@ -714,6 +786,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             apply_vsync(cfg.vsync);
             active_vsync = cfg.vsync;
         }
+        perf_overlay_open = cfg.perf_overlay;
         enh_profile.config() = cfg;
         if (save && !profile_path.empty()) {
             std::string err;
@@ -792,6 +865,25 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
     constexpr u64 kMenuTickNs = 16'000'000ull;
     bool running = true;
 
+    // Runtime & performance overlay state
+    PerfOverlayData perf_data{};
+    perf_data.build_info = build_flavor_string();
+    perf_data.video_driver = video_driver ? std::string(video_driver) : "unknown";
+    if (gl_active && gl_api.GetString) {
+        if (const auto* s = reinterpret_cast<const char*>(gl_api.GetString(GL_RENDERER))) {
+            perf_data.gl_renderer = s;
+        }
+        if (const auto* s = reinterpret_cast<const char*>(gl_api.GetString(GL_VERSION))) {
+            perf_data.gl_version = s;
+        }
+    }
+    bool perf_ema_init = false;
+    u64 sim_hz_window_start_ns = last_ns;
+    u32 sim_hz_window_ticks = 0;
+    f64 prev_ui_ms = 0.0;
+    f64 prev_swap_ms = 0.0;
+    f64 prev_pace_ms = 0.0;
+
     while (running && (!opts.tick_limit || ticks < opts.tick_limit)) {
         const u64 frame_start_ns = SDL_GetTicksNS();
         const u64 dt_ns = frame_start_ns >= last_ns ? (frame_start_ns - last_ns) : 0;
@@ -847,9 +939,15 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
         if (settings_open) {
             bool close = sdl_input.f2_toggle_requested || sdl_input.gamepad_toggle_requested;
             sdl_input.f2_toggle_requested = false;
+            if (sdl_input.f3_toggle_requested) {
+                sdl_input.f3_toggle_requested = false;
+                perf_overlay_open = !perf_overlay_open;
+                enh_profile.config().perf_overlay = perf_overlay_open;
+            }
             sdl_input.gamepad_toggle_requested = false;
             sdl_input.gamepad_graphics_toggle_requested = false;
             (void)input_proxy.consume_graphics_toggle();
+            (void)input_proxy.consume_perf_toggle();
 
             if (gl_active && window) {
                 int fb_w = 0, fb_h = 0;
@@ -909,10 +1007,19 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             if (toggle) {
                 set_settings_open(true, false);
             }
+            const bool perf_toggle =
+                input_proxy.consume_perf_toggle() || sdl_input.f3_toggle_requested;
+            sdl_input.f3_toggle_requested = false;
+            if (perf_toggle) {
+                perf_overlay_open = !perf_overlay_open;
+                enh_profile.config().perf_overlay = perf_overlay_open;
+            }
         }
 
         clock.set_frozen(settings_open || !sdl_input.active);
 
+        const u64 t_sim_start = SDL_GetTicksNS();
+        i32 sim_steps_this_frame = 0;
         if (!settings_open) {
             if (pending_exit_page_10) {
                 if (ctx.menu.active_page != 10 || --exit_page_10_guard <= 0) {
@@ -959,6 +1066,8 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                     }
                 }
                 ++ticks;
+                ++sim_steps_this_frame;
+                ++sim_hz_window_ticks;
                 if (ctx.game.menu_state == 1 && !ctx.game.in_race &&
                     ctx.menu.active_page == 10 && !settings_open && !pending_exit_page_10) {
                     set_settings_open(true, true);
@@ -995,13 +1104,54 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             }
         }
 
+        const f64 sim_ms = static_cast<f64>(SDL_GetTicksNS() - t_sim_start) * 1e-6;
+
+        const u64 t_aud_start = SDL_GetTicksNS();
         sdl_audio.fill_audio(engine);
+        const f64 audio_ms = static_cast<f64>(SDL_GetTicksNS() - t_aud_start) * 1e-6;
         if (debug) debug->poll(ctx);
+
+        // Update rolling performance metrics (EMA + 120-frame ring buffer)
+        const f64 dt_ms = static_cast<f64>(dt_ns) * 1e-6;
+        if (dt_ns > 0 && dt_ms < 2000.0) {
+            perf_data.frame_history_ms[perf_data.history_head] = static_cast<f32>(dt_ms);
+            perf_data.history_head = (perf_data.history_head + 1) % PerfOverlayData::kHistorySize;
+            if (perf_data.history_count < PerfOverlayData::kHistorySize) {
+                ++perf_data.history_count;
+            }
+            if (!perf_ema_init) {
+                perf_data.frame_ms = dt_ms;
+                perf_data.sim_ms = sim_ms;
+                perf_data.audio_ms = audio_ms;
+                perf_data.ui_ms = prev_ui_ms;
+                perf_data.swap_ms = prev_swap_ms;
+                perf_data.pace_ms = prev_pace_ms;
+                perf_ema_init = true;
+            } else {
+                constexpr f64 kEma = 0.1;
+                perf_data.frame_ms += (dt_ms - perf_data.frame_ms) * kEma;
+                perf_data.sim_ms += (sim_ms - perf_data.sim_ms) * kEma;
+                perf_data.audio_ms += (audio_ms - perf_data.audio_ms) * kEma;
+                perf_data.ui_ms += (prev_ui_ms - perf_data.ui_ms) * kEma;
+                perf_data.swap_ms += (prev_swap_ms - perf_data.swap_ms) * kEma;
+                perf_data.pace_ms += (prev_pace_ms - perf_data.pace_ms) * kEma;
+            }
+            perf_data.fps = perf_data.frame_ms > 0.001 ? (1000.0 / perf_data.frame_ms) : 0.0;
+        }
+        perf_data.sim_steps_last = sim_steps_this_frame;
+        if (frame_start_ns > sim_hz_window_start_ns + 500'000'000ull) {
+            const f64 win_s = static_cast<f64>(frame_start_ns - sim_hz_window_start_ns) * 1e-9;
+            perf_data.sim_hz = win_s > 0.0 ? (static_cast<f64>(sim_hz_window_ticks) / win_s) : 0.0;
+            sim_hz_window_start_ns = frame_start_ns;
+            sim_hz_window_ticks = 0;
+        }
 
         if (gl_active && window) {
             int fb_w = 0, fb_h = 0;
             SDL_GetWindowSizeInPixels(window, &fb_w, &fb_h);
             const bool gpu_race_active = is_gpu_race_active();
+            f64 alpha_used = 1.0;
+            const u64 t_ren_start = SDL_GetTicksNS();
             if (gpu_race_active) {
                 if (classic_graphics) {
                     const u32 sw =
@@ -1017,14 +1167,23 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                     const bool freeze_interp = settings_open || ctx.platform.race_paused != 0 ||
                                                !enh_profile.config().interpolation ||
                                                opts.tick_limit != 0;
-                    const f64 alpha = freeze_interp ? 1.0 : clock.interpolation_alpha(true);
-                    race_renderer.render_race(ctx, fb_w, fb_h, enh_profile.config(), &interp, alpha);
+                    alpha_used = freeze_interp ? 1.0 : clock.interpolation_alpha(true);
+                    race_renderer.render_race(ctx, fb_w, fb_h, enh_profile.config(), &interp,
+                                              alpha_used);
                 }
             } else {
                 interp.reset();
                 ui_renderer.draw_frame_4_3(fb_w, fb_h, video_proxy.last_frame(),
                                            enh_profile.config().menu_filter);
             }
+            const f64 render_ms = static_cast<f64>(SDL_GetTicksNS() - t_ren_start) * 1e-6;
+            if (!perf_ema_init) {
+                perf_data.render_ms = render_ms;
+            } else {
+                perf_data.render_ms += (render_ms - perf_data.render_ms) * 0.1;
+            }
+
+            const u64 t_ui_start = SDL_GetTicksNS();
             if (!settings_open &&
                 ((!ctx.game.in_race && ctx.game.menu_state == 1 && ctx.intro.elapsed == 0.0) ||
                  (ctx.game.in_race && ctx.platform.race_paused != 0))) {
@@ -1047,9 +1206,89 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                     (frame_start_ns < status_until_ns) ? std::string_view(status_msg) : std::string_view{};
                 ui_renderer.draw_settings_overlay(fb_w, fb_h, settings_menu, msg);
             }
+            if (perf_overlay_open) {
+                // Compute rolling min/max/1%-low FPS from frame history
+                const std::size_t n = perf_data.history_count;
+                if (n > 0) {
+                    std::array<f32, PerfOverlayData::kHistorySize> sorted{};
+                    for (std::size_t i = 0; i < n; ++i) sorted[i] = perf_data.frame_history_ms[i];
+                    std::sort(sorted.begin(), sorted.begin() + static_cast<std::ptrdiff_t>(n));
+                    perf_data.frame_min_ms = sorted[0];
+                    perf_data.frame_max_ms = sorted[n - 1];
+                    const std::size_t p99_idx = std::min(n - 1, (n * 99) / 100);
+                    perf_data.fps_1pct_low =
+                        sorted[p99_idx] > 0.001f ? (1000.0 / static_cast<f64>(sorted[p99_idx])) : 0.0;
+                }
+                perf_data.interp_alpha = alpha_used;
+                perf_data.has_race_stats = gpu_race_active && !classic_graphics;
+                if (perf_data.has_race_stats) {
+                    perf_data.race = race_renderer.last_stats();
+                }
+
+                const auto& cfg = enh_profile.config();
+                const u64 tgt_ns = target_frame_ns(window, cfg);
+                perf_data.target_frame_ms =
+                    tgt_ns > 0 ? static_cast<f32>(static_cast<f64>(tgt_ns) * 1e-6) : 16.67f;
+                float refresh_hz = 60.0f;
+                if (const SDL_DisplayMode* dm =
+                        SDL_GetCurrentDisplayMode(SDL_GetDisplayForWindow(window))) {
+                    if (dm->refresh_rate > 1.0f) refresh_hz = dm->refresh_rate;
+                }
+                int actual_swap = 0;
+                SDL_GL_GetSwapInterval(&actual_swap);
+
+                char info_buf[192];
+                const i32 rw = perf_data.has_race_stats ? perf_data.race.render_w : fb_w;
+                const i32 rh = perf_data.has_race_stats ? perf_data.race.render_h : fb_h;
+                std::snprintf(info_buf, sizeof(info_buf), "Win %dx%d -> FBO %dx%d @ %.0fHz (%s)",
+                              fb_w, fb_h, rw, rh, refresh_hz, display_mode_short(cfg.display_mode));
+                perf_data.display_info = info_buf;
+
+                std::snprintf(info_buf, sizeof(info_buf),
+                              "%s | Lim:%s | VSync:%s(%d) | Int:%s(%.2f) | HUD:%dx",
+                              cfg.aspect_mode == AspectMode::hor_plus ? "Hor+" : "4:3",
+                              fps_limit_short(cfg.fps_limit), vsync_short(cfg.vsync), actual_swap,
+                              cfg.interpolation ? "On" : "Off", alpha_used,
+                              perf_data.has_race_stats ? perf_data.race.hud_scale : 1);
+                perf_data.settings_info = info_buf;
+
+                if (gpu_race_active) {
+                    const std::string_view tname =
+                        ctx.world.track.name.empty() ? std::string_view("RACE") : ctx.world.track.name;
+                    if (classic_graphics) {
+                        std::snprintf(info_buf, sizeof(info_buf),
+                                      "Race: %.*s [Classic %dx%d] %s%s",
+                                      static_cast<int>(tname.size()), tname.data(),
+                                      ctx.primary_surface.width, ctx.primary_surface.height,
+                                      ctx.world.settings.game_splitscreen ? "Split" : "Solo",
+                                      ctx.platform.race_paused ? " (PAUSED)" : "");
+                    } else {
+                        std::snprintf(info_buf, sizeof(info_buf),
+                                      "Race: %.*s [Enhanced RG8UI] %s%s",
+                                      static_cast<int>(tname.size()), tname.data(),
+                                      (perf_data.race.view_count == 2) ? "Split" : "Solo",
+                                      ctx.platform.race_paused ? " (PAUSED)" : "");
+                    }
+                    perf_data.scene_info = info_buf;
+                } else if (ctx.game.in_race) {
+                    perf_data.scene_info = "Race Loading";
+                } else if (ctx.intro.elapsed > 0.0 || ctx.intro.requested) {
+                    perf_data.scene_info = "Intro";
+                } else {
+                    std::snprintf(info_buf, sizeof(info_buf), "Menu (page %d)",
+                                  ctx.menu.active_page);
+                    perf_data.scene_info = info_buf;
+                }
+                ui_renderer.draw_perf_overlay(fb_w, fb_h, perf_data);
+            }
+            prev_ui_ms = static_cast<f64>(SDL_GetTicksNS() - t_ui_start) * 1e-6;
+
+            const u64 t_swap_start = SDL_GetTicksNS();
             SDL_GL_SwapWindow(window);
+            prev_swap_ms = static_cast<f64>(SDL_GetTicksNS() - t_swap_start) * 1e-6;
         }
 
+        const u64 t_pace_start = SDL_GetTicksNS();
         if (!opts.tick_limit && running) {
             const auto& cfg = enh_profile.config();
             const u64 tgt_ns = target_frame_ns(window, cfg);
@@ -1072,6 +1311,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                 }
             }
         }
+        prev_pace_ms = static_cast<f64>(SDL_GetTicksNS() - t_pace_start) * 1e-6;
     }
 
     if (opts.tick_limit) {

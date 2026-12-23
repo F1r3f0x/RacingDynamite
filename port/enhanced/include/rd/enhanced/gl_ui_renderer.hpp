@@ -4,6 +4,7 @@
 #include <rd/enhanced/enhanced_config.hpp>
 #include <rd/enhanced/enhanced_proxies.hpp>
 #include <rd/enhanced/gl_api.hpp>
+#include <rd/enhanced/perf_stats.hpp>
 #include <rd/enhanced/settings_menu.hpp>
 
 #include <span>
@@ -33,6 +34,7 @@ class GlUiRenderer {
                          float alpha);
     void draw_settings_overlay(int fb_w, int fb_h, const EnhancedSettingsMenu& menu,
                                std::string_view status_msg);
+    void draw_perf_overlay(int fb_w, int fb_h, const PerfOverlayData& data);
 
     int hit_test_settings_row(int fb_w, int fb_h, float mx, float my,
                               const EnhancedSettingsMenu& menu) const noexcept;

@@ -55,6 +55,7 @@ class EnhancedInputProxy final : public hal::IInputSource {
     static constexpr u8 kScanEquals = 13;
     static constexpr u8 kScanF1 = 59;
     static constexpr u8 kScanF2 = 60;
+    static constexpr u8 kScanF3 = 61;
     static constexpr u8 kScanKpMinus = 74;
     static constexpr u8 kScanKpPlus = 78;
 
@@ -67,6 +68,7 @@ class EnhancedInputProxy final : public hal::IInputSource {
     void inject_key_tap(u8 pc_scancode);
     bool consume_graphics_toggle() noexcept;
     bool consume_settings_toggle() noexcept;
+    bool consume_perf_toggle() noexcept;
 
     void poll() override;
     bool pop_key_event(hal::KeyEvent& out) override;
@@ -83,6 +85,8 @@ class EnhancedInputProxy final : public hal::IInputSource {
     bool graphics_toggle_requested_ = false;
     bool f2_held_ = false;
     bool settings_toggle_requested_ = false;
+    bool f3_held_ = false;
+    bool perf_toggle_requested_ = false;
     std::array<bool, 256> core_held_{};
     std::array<bool, 256> injected_pressed_batch_{};
     std::deque<hal::KeyEvent> injected_;

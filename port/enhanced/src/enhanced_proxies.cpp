@@ -67,6 +67,12 @@ bool EnhancedInputProxy::consume_settings_toggle() noexcept {
     return requested;
 }
 
+bool EnhancedInputProxy::consume_perf_toggle() noexcept {
+    const bool requested = perf_toggle_requested_;
+    perf_toggle_requested_ = false;
+    return requested;
+}
+
 void EnhancedInputProxy::poll() {
     upstream_.poll();
     hal::KeyEvent ev{};
@@ -83,6 +89,13 @@ void EnhancedInputProxy::poll() {
                 settings_toggle_requested_ = true;
             }
             f2_held_ = ev.pressed;
+            continue;
+        }
+        if (ev.pc_scancode == kScanF3) {
+            if (ev.pressed && !f3_held_) {
+                perf_toggle_requested_ = true;
+            }
+            f3_held_ = ev.pressed;
             continue;
         }
         if (in_race_ && block_legacy_display_keys_) {

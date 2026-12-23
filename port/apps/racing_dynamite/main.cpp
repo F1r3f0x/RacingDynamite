@@ -48,6 +48,7 @@ int run(int argc, char** argv) {
     std::filesystem::path assets = "build/port-assets", music_dir, ghost, socket, profile_path;
     std::filesystem::path toc_override, music_override;
     bool intro = true;
+    bool perf_overlay = false;
     bool assets_explicit = false;
     bool force_launcher = false;
     bool net_configured = false;
@@ -67,6 +68,8 @@ int run(int argc, char** argv) {
         }
         if (arg == "--no-intro")
             intro = false;
+        else if (arg == "--perf-overlay")
+            perf_overlay = true;
         else if (arg == "--launcher")
             force_launcher = true;
         else if (arg == "--mode" && i + 1 < argc) {
@@ -96,7 +99,7 @@ int run(int argc, char** argv) {
             auto result = std::from_chars(value.data(), end, limit);
             if (result.ec != std::errc{} || result.ptr != end || !limit) return 2;
         } else {
-            std::cerr << "Usage: racing_dynamite [--launcher] [--mode original|enhanced] [--host IPv4:PORT | --join IPv4:PORT] [--debug-socket PATH] [--assets DIR] [--music-dir DIR] [--profile DIR] [--no-intro] "
+            std::cerr << "Usage: racing_dynamite [--launcher] [--mode original|enhanced] [--perf-overlay] [--host IPv4:PORT | --join IPv4:PORT] [--debug-socket PATH] [--assets DIR] [--music-dir DIR] [--profile DIR] [--no-intro] "
                          "[--race-ghost FILE] [--ticks N]\n";
             return 2;
         }
@@ -145,6 +148,7 @@ int run(int argc, char** argv) {
         opts.ghost_path = ghost;
         opts.debug_socket = socket;
         opts.intro = intro;
+        opts.perf_overlay = perf_overlay;
         opts.tick_limit = limit;
         opts.net = &net;
         opts.default_profile_fn = default_profile;

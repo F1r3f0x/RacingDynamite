@@ -19,6 +19,7 @@ struct EnhancedRunOptions {
     std::filesystem::path ghost_path;
     std::filesystem::path debug_socket;
     bool intro = true;
+    bool perf_overlay = false;
     unsigned tick_limit = 0;
     rd::headless::TcpTransport* net = nullptr;
     std::function<std::filesystem::path()> default_profile_fn;
