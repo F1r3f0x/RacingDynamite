@@ -221,7 +221,7 @@ While open, the overlay freezes `EnhancedClock`, applies supported settings live
 Toggleable anytime with **`F3`**, via **Enhanced Settings → Performance Overlay**, or at startup via `--perf-overlay` ([`perf_stats.hpp`](../port/enhanced/include/rd/enhanced/perf_stats.hpp), `GlRaceRenderer::last_stats()`, `GlUiRenderer::draw_perf_overlay()`):
 
 - **Frame Pacing & Sparkline**: Smoothed FPS, frame time (`ms`), `1% Low` FPS, rolling `Min/Max`, and a live 120-frame bar sparkline with `16.67 ms` (60 FPS) and `27.78 ms` (36 Hz) reference lines.
-- **Main-Loop & Race Breakdown**: Per-stage timings (`Sim` + steps/Hz, `Aud`, `Ren`, `UI`, `Swp`, `Pac`) and race sub-phases (`Syn`, `Cul`, `Drw`, `Sem`, `HUD`, `Res`), plus object/triangle/draw-call/blit/upload counters.
+- **Main-Loop & Race Breakdown**: Per-stage timings (`Sim` + steps/Hz, `Aud`, `Ren`, `UI`, `Swp`, `Pac`) and race sub-phases (`Syn`, `Cul`, `Drw`, `Sem`, `HUD`, `Res`), plus object/triangle/draw-call/barrier (`Bar`)/blit/upload counters.
 - **Running Info**: Build flavor (`Release(-O2)` vs `Sanitizer(ASan/UBSan)`, compiler, `x87`/`SoftExt80`), `GL_RENDERER`, `GL_VERSION`, SDL video driver, Window → FBO resolution & refresh rate, active Enhanced config (including actual `SDL_GL_GetSwapInterval`), and current track/mode state.
 
 ---
@@ -254,15 +254,16 @@ Toggleable anytime with **`F3`**, via **Enhanced Settings → Performance Overla
     - Layer `1`: `.SHD` (`LisaLookup::active_shade` — op `2, 7, 13, 19, 20, 23`).
     - Layer `2`: `transparency` (`LisaLookup::transparency` — op `18, 22`).
     - Layer `3`: `.PAN` (`LisaLookup::shade` — op `8` and HUD / Wave / Results / Corners / Pause overlays).
-  - Uses a `32×32` screen-space tile-overlap batcher with dirty-rect `glBlitFramebuffer` snapshots (`idx_fbo_` → `snap_fbo_`) to preserve exact sequential painter's order for LUT-blended primitives while minimizing copies.
+  - Uses an exact pixel-AABB overlap batcher (`BlendRect` with O(1) union-bbox fast-reject, `v.w > 0.01f` front check, `±1 px` pad, and shared `group_id` per 2-triangle quad for 2D quads and consecutive 3D `op 19/20/23` triangles sharing ≥2 vertices) to preserve exact sequential painter's order for LUT-blended primitives without self-splitting quads.
+  - Uses `glTextureBarrier()` (`GlApi::has_texture_barrier`, loaded on GL 4.5+ / `GL_ARB_texture_barrier` / `GL_NV_texture_barrier`) to read `idx_tex_` directly with `0` snapshot blits, falling back automatically to dirty-rect `glBlitFramebuffer` snapshots (`idx_fbo_` → `snap_fbo_`) on strict GL 3.3 Core.
 - **Watertight Unrotated Transform & Enclosed-Crack Seam-Seal Pass**:
   - Unrotated track chunks add local offsets in world space `(obj_pos + v) - cam_pos` before the `view_mat` multiply so shared chunk edges produce bit-identical clip coordinates.
-  - A post-3D seam-seal pass (`kSeamFrag`) scans 4 axes (H, V, Diag1, Diag2) within `R = clamp(round(vp.h / 240), 2, 8)` pixels for `g == 0u` pixels bounded on opposite sides by solid 3D geometry (`g == 1u`), sealing 1997 `.MSH` T-junction cracks without touching open sky or `g == 2u` tree/fence cutouts.
+  - A post-3D seam-seal pass (`kSeamFrag`) scans 4 axes (H, V, Diag1, Diag2) within `R = clamp(round(vp.h / 240), 2, 8)` pixels for `g == 0u` pixels bounded on opposite sides by solid 3D geometry (`g == 1u`), sealing 1997 `.MSH` T-junction cracks without touching open sky or `g == 2u` tree/fence cutouts. `run_seam_seal_pass()` renders all viewports via zero-blit ping-pong (`idx_tex_` → `snap_fbo_`, then `std::swap(idx_fbo_, snap_fbo_)` / `std::swap(idx_tex_, snap_tex_)`).
 - **Final Palette Resolve + Aspect-Fit Blit (`kResolveFrag`)**:
   - Converts `idx_tex_.r` through the live `256×1` RGBA8 palette (reflecting live rain darkening and lightning flashes) directly into default framebuffer `0`: single-tap exact nearest for 1:1 / integer upscales, and 4-tap post-palette bilinear RGB for downscales / non-integer scaling.
   - Enforces pure RGB `(0, 0, 0)` 4:3 pillarboxes and split-screen divider even on `CARIB` (where `pal[0] != (0, 0, 0)`).
 - **Overlays & Non-Race Presentation**:
-  - **Race HUD**: integer-scaled (`Auto` or `1×–4×`) reading `ctx.world.raster` small/normal/wide sheets, `ctx.world.instruments`, `ctx.fonts`, and `ctx.sprites` — covering speedometer dial/needle (computed directly from current/interpolated `needle_angle` without double-stepping `rd_hud_needle`), turbo bar (with bezel rect `27` composited in `hud_fg_` *after* `rd_hud_bar`, matching `hud.cpp`), gear indicator, lap/split/position readouts, road signs, Pursue progress bar, notifications, start lights, and finish panels.
+  - **Race HUD**: integer-scaled (`Auto` or `1×–4×`) reading `ctx.world.raster` small/normal/wide sheets, `ctx.world.instruments`, `ctx.fonts`, and `ctx.sprites` — covering speedometer dial/needle (computed directly from current/interpolated `needle_angle` without double-stepping `rd_hud_needle`), turbo bar (with bezel rect `27` composited in `hud_fg_` *after* `rd_hud_bar`, matching `hud.cpp`), gear indicator, lap/split/position readouts, road signs, Pursue progress bar, notifications, start lights, and finish panels. Overlays use dedicated persistent `GL_R8UI` texture slots (`hud_bg_tex_[2]`, `hud_fg_tex_[2]`, once-cached `corner_tex_[4]`, `misc_overlay_tex_`) and per-viewport `HudBgCacheKey`/`HudFgCacheKey` subframe caching to avoid per-frame texture reallocations and redundant CPU/GPU uploads.
   - **Pause & Results**: scaled panel compositing through `.PAN` matching the active Enhanced resolution.
   - **Sky/Horizon, Corners & Split Divider**: supports all 7 tracks (including CARIB horizon height with `g = 0`), screen corners, and split-screen divider at arbitrary `W × H`.
   - **Wave Transitions**: GPU shader resampling the `405×800` gradient table through `.PAN` to arbitrary `W × H`.
@@ -323,6 +324,10 @@ Menu animations render smoothly at high FPS in Enhanced mode without altering Or
    - Added press-edge `kScanF1` (`59`) interception in `EnhancedInputProxy` and `SDL_GAMEPAD_BUTTON_RIGHT_STICK` (`R3`) handling in `EnhancedSdlInput`.
    - Added `GlUiRenderer::draw_indexed_4_3`, fading top-center `draw_mode_toast`, and stacked pause-menu `[F1 / R3]` hint in `draw_settings_badge`.
    - Wired zero-latency in-race switching directly from `ctx.primary_surface` (nearest-neighbor 4:3 pillarboxed) while keeping `InterpolationState` snapshots warm, unblocking legacy display keys (`Numpad +`/`-`, `-`/`=`) in Original mode for live `320×200`/`640×480`/`800×600` stepping, and resetting to Enhanced on return to main menu.
+7. **Renderer Performance Optimization Pass** *(Implemented)*:
+   - Fixed the screen-space `all_front` clip-`w` test (`v.w > 0.01f` instead of `kLisaNearW`), eliminating full-viewport fallback snapshots on 2D billboards, rain lines, and points.
+   - Replaced the `32×32` tile bitmask with an exact pixel-AABB overlap batcher (`BlendRect` + union-bbox fast-reject) and shared quad `group_id`s so 2-triangle quads never self-split.
+   - Added `GlApi::has_texture_barrier` (`glTextureBarrier` on GL 4.5+ / `GL_ARB_texture_barrier` / `GL_NV_texture_barrier`) with `Bar:<n>` telemetry, zero-blit ping-pong `run_seam_seal_pass()`, and persistent per-role overlay textures with per-viewport HUD subframe caching.
 
 ---
 
@@ -335,10 +340,11 @@ Menu animations render smoothly at high FPS in Enhanced mode without altering Or
   2. **Arbitrary resolution, visual-parity & instant toggle test** (`rd_enhanced_gl_tests`): Renders all 7 tracks + split-screen across 6 resolutions (`1280×720`, `1920×1080`, `2560×1080`, `2560×1440`, `3840×2160`, `1366×768`) with zero GL/ASan/UBSan errors, Software-vs-GL `800×600` pixel parity checks (`CANADA-t28 MAE=10.32, cyan_seams=0`, `CANADA-t85 MAE=12.43`, `CARIB-t28 MAE=13.26`, `AUSTRIA-t120 MAE=16.20`, `JAPAN-t28 MAE=4.70`), and `run_instant_classic_toggle_check` (`Enhanced → 320×200 → 800×600 → Enhanced`, cache-key isolation, black 4:3 pillarboxes, toast/badge, zero GL errors).
   3. **Interpolation unit tests** (`rd_enhanced_tests`): Shortest-arc wrap (`3590 → 10` through `0`), teleport / wreck recovery / particle respawn / weather-wrap snapping, and paused-frame freeze.
   4. **Launcher & unified profile tests** (`rd_launcher_tests`): ISO-9660/GOG extraction, soundtrack import/`toc.json`, `launcher.json` + `enhanced.json` + `enhanced_save.json` round-trip, and verification that `IGN_WIN.BTZ` remains byte-identical when Enhanced settings/saves change.
-- **Recorded Release Benchmark (`rd_enhanced_gl_tests --bench`, `CANADA`, 60 interpolated frames)**:
-  - **`1080p` (`1920×1080`)**: `3.64 ms/frame` (**`274.5 FPS`**)
-  - **`1440p` (`2560×1440`)**: `6.52 ms/frame` (**`153.4 FPS`**)
-  - **`4K` (`3840×2160`)**: `13.64 ms/frame` (**`73.3 FPS`**)
+- **Recorded Release Benchmark (`rd_enhanced_gl_tests --bench`, `CANADA`, 60 interpolated frames, `AMD Radeon Graphics`, GL 4.6)**:
+  - **`1080p` (`1920×1080`)**: `1.01 ms/frame` (**`990.3 FPS`**) | `Bar:10 Blt:0(0.0MP)`
+  - **`1440p` (`2560×1440`)**: `1.69 ms/frame` (**`590.3 FPS`**) | `Bar:10 Blt:0(0.0MP)`
+  - **`4K` (`3840×2160`)**: `3.48 ms/frame` (**`287.2 FPS`**) | `Bar:10 Blt:0(0.0MP)`
+  - **Active-driving `1080p` across all 7 retail tracks**: `1.04–1.63 ms` (**`613.8–961.2 FPS`**, `0.0 MP` blits; up from `7.51–43.82 ms` / `22.8–133.1 FPS` prior to the optimization pass).
 
 ---
 
@@ -357,3 +363,4 @@ Menu animations render smoothly at high FPS in Enhanced mode without altering Or
 11. **`.MSH` T-junction cracks**: The 1997 track meshes contain 1–2 px T-junction cracks hidden in software only because software does not clear between frames. Use world-relative `(obj_pos + v) - cam_pos` transforms for unrotated chunks plus the `g == 1u`-only seam-seal pass (`kSeamFrag`) so open sky and `g == 2u` tree/fence cutouts stay untouched.
 12. **Integer `GL_RG8UI` FBO rules**: Clear integer attachments with `glClearBufferuiv` (never `glClear`), disable `GL_SCISSOR_TEST` around `glBlitFramebuffer` (which is scissor-clipped), and keep distinct sampler texture units bound in OpenGL 3.3 Core so `sampler2D` and `usampler2D` uniforms never collide on unit `0`.
 13. **Classic toggle GL state & texture cache isolation**: `GlRaceRenderer::resolve_to_screen` leaves `GL_TEXTURE1` active, so `GlUiRenderer::draw_indexed_4_3` must explicitly bind FBO `0`, disable `GL_SCISSOR_TEST`, and activate `GL_TEXTURE0` before binding/uploading `frame_tex_`. Classic race frames read `ctx.primary_surface` directly (avoiding suppressed/1-tick-lagged `video_proxy.last_frame()`) and tag uploads with `(1ull << 62) | race_surface_generation` so they never collide with menu `CapturedFrame::generation`.
+14. **Blended batcher & overlay texture pitfalls**: (a) `make_screen_vert()` emits `w = 1.0f < kLisaNearW (4.0f)`, so `all_front` must test `w > 0.01f` rather than `kLisaNearW` to avoid full-viewport fallback copies on billboards/lines/points; (b) 2-triangle quads must share a `group_id` so adjacent shared-edge triangles do not self-split blended batches; and (c) reusing a single `GL_R8UI` texture across differently sized overlays (`hud_bg_`/`hud_fg_` vs `20×20` corners) triggers `glTexImage2D` reallocations and GPU pipeline stalls every frame — keep dedicated persistent slots and cache unchanging HUD subframes.

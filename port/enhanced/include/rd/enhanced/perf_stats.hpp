@@ -20,6 +20,7 @@ struct RaceRenderStats {
     u32 blend_tris = 0;
     u32 draw_calls = 0;
     u32 blend_batches = 0;
+    u32 texture_barriers = 0;
     u32 snapshot_blits = 0;
     f64 snapshot_mpix = 0.0;
     u32 sheet_uploads = 0;

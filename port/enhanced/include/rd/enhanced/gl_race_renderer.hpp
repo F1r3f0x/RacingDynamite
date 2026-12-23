@@ -46,6 +46,66 @@ class GlRaceRenderer {
     struct BucketItem {
         i32 next = -1;
         SceneVertex v0{}, v1{}, v2{};
+        u32 group_id = 0;
+    };
+
+    struct BlendRect {
+        i32 x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+        u32 group_id = 0;
+    };
+
+    struct OverlayTexSlot {
+        GLuint tex = 0;
+        i32 w = 0;
+        i32 h = 0;
+    };
+
+    struct HudBgCacheKey {
+        bool valid = false;
+        i32 track_idx = -1;
+        const u8* sheet_ptr = nullptr;
+        i32 vw = 0, vh = 0, tier = -1;
+        bool paused = false;
+        f64 cam_height_offset = 0.0;
+        u32 ai_random = 0;
+        i32 completed_laps = 0;
+        i32 current_standing_rank = 0;
+        bool has_quit_or_finished = false;
+        i32 finish_position = 0;
+        f64 race_time_snapshot = 0.0;
+        f64 lap_elapsed = 0.0;
+        std::array<f64, 3> splits{};
+        i32 game_mode = 0;
+        i32 racer_count = 0;
+        bool has_ghost_opponent = false;
+        i32 pursuit_remaining = 0;
+        f64 countdown = 0.0;
+        i32 gear = -1;
+
+        bool operator==(const HudBgCacheKey&) const = default;
+    };
+
+    struct HudFgCacheKey {
+        bool valid = false;
+        i32 track_idx = -1;
+        const u8* sheet_ptr = nullptr;
+        i32 vw = 0, vh = 0, tier = -1;
+        bool paused = false;
+        f64 cam_height_offset = 0.0;
+        u32 ai_random = 0;
+        f64 speed = 0.0;
+        i32 turbo_icon = -1;
+        i32 sign_tile = -1;
+        i32 start_panel = -1;
+        i32 game_mode = 0;
+        i32 racer_count = 0;
+        i32 finish_position = 0;
+        bool has_quit_or_finished = false;
+        f64 timing_finish = 0.0;
+        f64 timing_elapsed = 0.0;
+        u64 notices_hash = 0;
+
+        bool operator==(const HudFgCacheKey&) const = default;
     };
 
     struct SheetCacheEntry {
@@ -88,13 +148,17 @@ class GlRaceRenderer {
     GLuint overlay_prog_ = 0;
     GLuint overlay_vao_ = 0;
     GLuint overlay_vbo_ = 0;
-    GLuint overlay_tex_ = 0;
+    std::array<OverlayTexSlot, 2> hud_bg_tex_{};
+    std::array<OverlayTexSlot, 2> hud_fg_tex_{};
+    std::array<OverlayTexSlot, 4> corner_tex_{};
+    bool corners_cached_ = false;
+    OverlayTexSlot misc_overlay_tex_{};
+    std::array<HudBgCacheKey, 2> hud_bg_keys_{};
+    std::array<HudFgCacheKey, 2> hud_fg_keys_{};
     GLint overlay_u_tex_ = -1;
     GLint overlay_u_luts_ = -1;
     GLint overlay_u_dst_idx_ = -1;
     GLint overlay_u_lut_row_ = -1;
-    i32 overlay_tex_w_ = 0;
-    i32 overlay_tex_h_ = 0;
 
     // GPU wave transition program (-> idx_fbo_)
     GLuint wave_prog_ = 0;
@@ -151,6 +215,7 @@ class GlRaceRenderer {
     std::vector<BucketItem> bucket_items_;
     std::vector<SceneVertex> opaque_verts_;
     std::vector<SceneVertex> blend_verts_;
+    std::vector<BlendRect> blend_rects_;
     std::vector<u8> hud_bg_;
     std::vector<u8> hud_fg_;
     std::vector<u8> overlay_scratch_;
@@ -159,6 +224,8 @@ class GlRaceRenderer {
     void sync_sheets(const gfx::LisaTextures& textures);
     void sync_palette_and_luts(const EngineContext& ctx);
     bool ensure_idx_fbos(i32 w, i32 h);
+    GLuint dst_read_tex() const noexcept;
+    void sync_dst_for_blend(i32 gl_x0, i32 gl_y0, i32 gl_x1, i32 gl_y1);
     void snapshot_rect(i32 gl_x0, i32 gl_y0, i32 gl_x1, i32 gl_y1);
     void resolve_to_screen(i32 fb_w, i32 fb_h, const EnhancedViewportLayout& layout);
 
@@ -168,14 +235,20 @@ class GlRaceRenderer {
     void push_2d_quad(const RectI& vp, f32 x0, f32 y0, f32 x1, f32 y1, f32 u0, f32 v0, f32 u1,
                       f32 v1, i32 mode, i32 lut_id, i32 byte_offset, i32 flags);
     void push_bucket_tri(i32 bucket, const SceneVertex& a, const SceneVertex& b,
-                         const SceneVertex& c);
-    void run_seam_seal_pass(i32 target_h, const RectI& vp);
+                         const SceneVertex& c, u32 group_id = 0);
+    void run_seam_seal_pass(i32 target_h, const EnhancedViewportLayout& layout);
 
     void render_scene_viewport(const EngineContext& ctx, std::size_t view_idx, i32 target_h,
                                const RectI& vp, f64 scale_x, f64 scale_y, f64 depth_bias,
                                const InterpolationState* interp, f64 alpha);
-    void draw_overlay_buffer(i32 target_h, const RectI& dst, std::span<const u8> pixels, i32 tex_w,
-                             i32 tex_h, i32 lut_row = 3);
+    void init_overlay_slot(OverlayTexSlot& slot);
+    void delete_overlay_slot(OverlayTexSlot& slot);
+    void upload_overlay_slot(OverlayTexSlot& slot, std::span<const u8> pixels, i32 tex_w,
+                             i32 tex_h);
+    void draw_overlay_slot(i32 target_h, const RectI& dst, const OverlayTexSlot& slot,
+                           i32 lut_row = 3);
+    void draw_overlay_buffer(i32 target_h, const RectI& dst, OverlayTexSlot& slot,
+                             std::span<const u8> pixels, i32 tex_w, i32 tex_h, i32 lut_row = 3);
     void draw_wave_overlay(i32 target_h, const RectI& canvas, f32 progress);
     void draw_hud_viewport(EngineContext& ctx, std::size_t view_idx, i32 target_h, const RectI& vp,
                            HudScale hud_scale_setting, const InterpolationState* interp, f64 alpha);

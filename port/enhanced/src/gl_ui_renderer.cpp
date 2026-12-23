@@ -665,10 +665,10 @@ void GlUiRenderer::draw_perf_overlay(int fb_w, int fb_h, const PerfOverlayData& 
         lines.push_back({trunc(buf), 0.72f, 0.92f, 1.0f});
 
         std::snprintf(buf, sizeof(buf),
-                      "Geom  Obj:%u/%u Tri:%u+%u DC:%u Blt:%u(%.1fMP) Up:%u/%u/%u",
+                      "Geom  Obj:%u/%u Tri:%u+%u DC:%u Bar:%u Blt:%u(%.1fMP) Up:%u/%u/%u",
                       r.candidate_objects, r.total_objects, r.opaque_tris, r.blend_tris,
-                      r.draw_calls, r.snapshot_blits, r.snapshot_mpix, r.sheet_uploads,
-                      r.lut_uploads, r.overlay_uploads);
+                      r.draw_calls, r.texture_barriers, r.snapshot_blits, r.snapshot_mpix,
+                      r.sheet_uploads, r.lut_uploads, r.overlay_uploads);
         lines.push_back({trunc(buf), 0.72f, 0.92f, 1.0f});
     }
 

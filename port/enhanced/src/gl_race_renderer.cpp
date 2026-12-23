@@ -413,7 +413,10 @@ void GlRaceRenderer::shutdown() {
     if (sheets_tex_) gl_->DeleteTextures(1, &sheets_tex_);
     if (palette_tex_) gl_->DeleteTextures(1, &palette_tex_);
     if (luts_tex_) gl_->DeleteTextures(1, &luts_tex_);
-    if (overlay_tex_) gl_->DeleteTextures(1, &overlay_tex_);
+    for (auto& s : hud_bg_tex_) delete_overlay_slot(s);
+    for (auto& s : hud_fg_tex_) delete_overlay_slot(s);
+    for (auto& s : corner_tex_) delete_overlay_slot(s);
+    delete_overlay_slot(misc_overlay_tex_);
     if (wave_tex_) gl_->DeleteTextures(1, &wave_tex_);
 
     if (scene_vbo_) gl_->DeleteBuffers(1, &scene_vbo_);
@@ -439,8 +442,10 @@ void GlRaceRenderer::shutdown() {
     idx_fbo_ = idx_tex_ = snap_fbo_ = snap_tex_ = 0;
     idx_w_ = idx_h_ = 0;
     sheets_tex_ = palette_tex_ = luts_tex_ = 0;
-    overlay_tex_ = wave_tex_ = 0;
-    overlay_tex_w_ = overlay_tex_h_ = 0;
+    wave_tex_ = 0;
+    corners_cached_ = false;
+    hud_bg_keys_ = {};
+    hud_fg_keys_ = {};
     total_layers_ = 0;
     palette_valid_ = false;
     scissor_enabled_ = false;
@@ -588,12 +593,13 @@ bool GlRaceRenderer::init(const GlApi& api, std::string* error) {
                           GL_UNSIGNED_BYTE, lut_identity_.data());
     }
 
-    api.GenTextures(1, &overlay_tex_);
-    api.BindTexture(GL_TEXTURE_2D, overlay_tex_);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    for (auto& s : hud_bg_tex_) init_overlay_slot(s);
+    for (auto& s : hud_fg_tex_) init_overlay_slot(s);
+    for (auto& s : corner_tex_) init_overlay_slot(s);
+    init_overlay_slot(misc_overlay_tex_);
+    corners_cached_ = false;
+    hud_bg_keys_ = {};
+    hud_fg_keys_ = {};
 
     api.GenTextures(1, &wave_tex_);
     api.BindTexture(GL_TEXTURE_2D, wave_tex_);
@@ -787,6 +793,19 @@ bool GlRaceRenderer::ensure_idx_fbos(i32 w, i32 h) {
     return true;
 }
 
+GLuint GlRaceRenderer::dst_read_tex() const noexcept {
+    return (gl_ && gl_->has_texture_barrier) ? idx_tex_ : snap_tex_;
+}
+
+void GlRaceRenderer::sync_dst_for_blend(i32 gl_x0, i32 gl_y0, i32 gl_x1, i32 gl_y1) {
+    if (gl_->has_texture_barrier) {
+        gl_->TextureBarrier();
+        ++last_stats_.texture_barriers;
+    } else {
+        snapshot_rect(gl_x0, gl_y0, gl_x1, gl_y1);
+    }
+}
+
 void GlRaceRenderer::snapshot_rect(i32 gl_x0, i32 gl_y0, i32 gl_x1, i32 gl_y1) {
     const i32 x0 = std::clamp(gl_x0, 0, idx_w_);
     const i32 y0 = std::clamp(gl_y0, 0, idx_h_);
@@ -890,9 +909,8 @@ void GlRaceRenderer::draw_scene_batch(const std::vector<SceneVertex>& verts, boo
     gl_->BindTexture(GL_TEXTURE_2D_ARRAY, luts_tex_);
     gl_->Uniform1i(scene_u_luts_, 1);
 
-    (void)bind_snapshot;
     gl_->ActiveTexture(GL_TEXTURE2);
-    gl_->BindTexture(GL_TEXTURE_2D, snap_tex_);
+    gl_->BindTexture(GL_TEXTURE_2D, bind_snapshot ? dst_read_tex() : snap_tex_);
     gl_->Uniform1i(scene_u_dst_idx_, 2);
 
     gl_->Uniform1i(scene_u_total_layers_, total_layers_);
@@ -940,23 +958,32 @@ void GlRaceRenderer::push_2d_quad(const RectI& vp, f32 x0, f32 y0, f32 x1, f32 y
 }
 
 void GlRaceRenderer::push_bucket_tri(i32 bucket, const SceneVertex& a, const SceneVertex& b,
-                                     const SceneVertex& c) {
+                                     const SceneVertex& c, u32 group_id) {
     const i32 bi = std::clamp<i32>(bucket, 0, kNumBuckets - 1);
     const i32 idx = static_cast<i32>(bucket_items_.size());
-    bucket_items_.push_back({bucket_heads_[bi], a, b, c});
+    bucket_items_.push_back({bucket_heads_[bi], a, b, c, group_id});
     bucket_heads_[bi] = idx;
 }
 
-void GlRaceRenderer::run_seam_seal_pass(i32 target_h, const RectI& vp) {
-    if (vp.w <= 0 || vp.h <= 0) return;
-    const i32 gl_x0 = vp.x;
-    const i32 gl_y0 = target_h - (vp.y + vp.h);
-    const i32 gl_x1 = vp.x + vp.w;
-    const i32 gl_y1 = target_h - vp.y;
+void GlRaceRenderer::run_seam_seal_pass(i32 target_h, const EnhancedViewportLayout& layout) {
+    if (layout.view_count <= 0) return;
 
-    snapshot_rect(gl_x0, gl_y0, gl_x1, gl_y1);
+    // Zero-blit ping-pong: read directly from idx_tex_, render sealed result into snap_fbo_,
+    // then swap (idx_fbo_, idx_tex_) <-> (snap_fbo_, snap_tex_).
+    gl_->BindFramebuffer(GL_FRAMEBUFFER, snap_fbo_);
+    gl_->Disable(GL_BLEND);
 
-    const i32 radius = std::clamp<i32>(static_cast<i32>(std::lround(vp.h / 240.0)), 2, 8);
+    const bool full_cover = (layout.view_count == 1) && (layout.views[0].x == 0) &&
+                            (layout.views[0].y == 0) && (layout.views[0].w == idx_w_) &&
+                            (layout.views[0].h == idx_h_);
+    if (!full_cover) {
+        gl_->Disable(GL_SCISSOR_TEST);
+        scissor_enabled_ = false;
+        gl_->Viewport(0, 0, idx_w_, idx_h_);
+        const GLuint zero_px[4] = {0u, 0u, 0u, 0u};
+        gl_->ClearBufferuiv(GL_COLOR, 0, zero_px);
+    }
+
     static constexpr f32 kFullQuad[24] = {
         -1.0f,  1.0f, 0.0f, 1.0f,
          1.0f,  1.0f, 1.0f, 1.0f,
@@ -966,20 +993,33 @@ void GlRaceRenderer::run_seam_seal_pass(i32 target_h, const RectI& vp) {
         -1.0f, -1.0f, 0.0f, 0.0f,
     };
 
-    gl_->Disable(GL_BLEND);
     gl_->UseProgram(seam_prog_);
     gl_->ActiveTexture(GL_TEXTURE0);
-    gl_->BindTexture(GL_TEXTURE_2D, snap_tex_);
+    gl_->BindTexture(GL_TEXTURE_2D, idx_tex_);
     gl_->Uniform1i(seam_u_src_idx_, 0);
-    gl_->Uniform4i(seam_u_vp_bounds_, gl_x0, gl_y0, gl_x1 - 1, gl_y1 - 1);
-    gl_->Uniform1i(seam_u_radius_, radius);
-
     gl_->BindVertexArray(seam_vao_);
     gl_->BindBuffer(GL_ARRAY_BUFFER, seam_vbo_);
     gl_->BufferSubData(GL_ARRAY_BUFFER, 0, sizeof(kFullQuad), kFullQuad);
-    gl_->DrawArrays(GL_TRIANGLES, 0, 6);
-    ++last_stats_.draw_calls;
+
+    for (i32 v = 0; v < layout.view_count; ++v) {
+        const RectI& vp = layout.views[v];
+        if (vp.w <= 0 || vp.h <= 0) continue;
+        set_viewport_top_down(target_h, vp, true);
+        const i32 gl_x0 = vp.x;
+        const i32 gl_y0 = target_h - (vp.y + vp.h);
+        const i32 gl_x1 = vp.x + vp.w;
+        const i32 gl_y1 = target_h - vp.y;
+        const i32 radius = std::clamp<i32>(static_cast<i32>(std::lround(vp.h / 240.0)), 2, 8);
+        gl_->Uniform4i(seam_u_vp_bounds_, gl_x0, gl_y0, gl_x1 - 1, gl_y1 - 1);
+        gl_->Uniform1i(seam_u_radius_, radius);
+        gl_->DrawArrays(GL_TRIANGLES, 0, 6);
+        ++last_stats_.draw_calls;
+    }
+
     gl_->BindVertexArray(0);
+    std::swap(idx_fbo_, snap_fbo_);
+    std::swap(idx_tex_, snap_tex_);
+    gl_->BindFramebuffer(GL_FRAMEBUFFER, idx_fbo_);
 }
 
 void GlRaceRenderer::render_scene_viewport(const EngineContext& ctx, std::size_t view_idx,
@@ -1092,6 +1132,7 @@ void GlRaceRenderer::render_scene_viewport(const EngineContext& ctx, std::size_t
         return {cp.x, cp.y, cp.z, cp.w, u, v, mode, lut_id, byte_offset, flags};
     };
 
+    u32 next_group_id = 1;
     const auto& vm = basis.view_mat;
     for (u32 obj_idx : candidates_) {
         const auto& obj = objs[obj_idx];
@@ -1173,6 +1214,35 @@ void GlRaceRenderer::render_scene_viewport(const EngineContext& ctx, std::size_t
         }
 
         bool extended_run = false;
+        u8 prev_blend_op = 0;
+        i32 prev_blend_bucket = -1;
+        u32 prev_blend_vi[3]{};
+        u32 prev_blend_gid = 0;
+        auto alloc_3d_blend_gid = [&](u8 op, i32 bucket, const u32 v[3]) -> u32 {
+            if (prev_blend_gid != 0 && op == prev_blend_op && bucket == prev_blend_bucket) {
+                int shared = 0;
+                for (int a = 0; a < 3; ++a) {
+                    if (v[a] == prev_blend_vi[0] || v[a] == prev_blend_vi[1] ||
+                        v[a] == prev_blend_vi[2]) {
+                        ++shared;
+                    }
+                }
+                if (shared >= 2) {
+                    const u32 gid = prev_blend_gid;
+                    prev_blend_gid = 0; // Pair at most 2 triangles per planar quad
+                    return gid;
+                }
+            }
+            const u32 gid = next_group_id++;
+            prev_blend_op = op;
+            prev_blend_bucket = bucket;
+            prev_blend_vi[0] = v[0];
+            prev_blend_vi[1] = v[1];
+            prev_blend_vi[2] = v[2];
+            prev_blend_gid = gid;
+            return gid;
+        };
+
         for (u32 pi = 0; pi < pcount; ++pi) {
             u32 header = 0;
             if (!reader.read_u32_le(header)) break;
@@ -1212,8 +1282,10 @@ void GlRaceRenderer::render_scene_viewport(const EngineContext& ctx, std::size_t
                     make_screen_vert(pv.screen_x + pt_half, pv.screen_y + pt_half, u, v, mode, lut_id, 0, flags);
                 const SceneVertex e =
                     make_screen_vert(pv.screen_x - pt_half, pv.screen_y + pt_half, u, v, mode, lut_id, 0, flags);
-                push_bucket_tri(d, a, b, c);
-                push_bucket_tri(d, a, c, e);
+                const u32 gid = (mode >= 4) ? next_group_id++ : 0u;
+                prev_blend_gid = 0;
+                push_bucket_tri(d, a, b, c, gid);
+                push_bucket_tri(d, a, c, e, gid);
             } else if (op == 11 || op == 12 || op == 13) {
                 u32 payload[3]{};
                 const i32 pwords = (op == 13) ? 3 : 1;
@@ -1257,8 +1329,10 @@ void GlRaceRenderer::render_scene_viewport(const EngineContext& ctx, std::size_t
                     make_screen_vert(b.screen_x - nx, b.screen_y - ny, s1, col, mode, lut_id, 0, flags);
                 const SceneVertex v3 =
                     make_screen_vert(a.screen_x - nx, a.screen_y - ny, s0, col, mode, lut_id, 0, flags);
-                push_bucket_tri(d, v0, v1, v2);
-                push_bucket_tri(d, v0, v2, v3);
+                const u32 gid = (mode >= 4) ? next_group_id++ : 0u;
+                prev_blend_gid = 0;
+                push_bucket_tri(d, v0, v1, v2, gid);
+                push_bucket_tri(d, v0, v2, v3, gid);
             } else if (op == 7 || op == 8) {
                 u32 pl[7]{};
                 bool ok = true;
@@ -1306,8 +1380,10 @@ void GlRaceRenderer::render_scene_viewport(const EngineContext& ctx, std::size_t
                     make_screen_vert(pv.screen_x + half_w, pv.screen_y + half_h, fu1, fv1, 4, lut_id, byte_off, 2);
                 const SceneVertex e =
                     make_screen_vert(pv.screen_x - half_w, pv.screen_y + half_h, fu0, fv1, 4, lut_id, byte_off, 2);
-                push_bucket_tri(d, a, b, c);
-                push_bucket_tri(d, a, c, e);
+                const u32 gid = next_group_id++;
+                prev_blend_gid = 0;
+                push_bucket_tri(d, a, b, c, gid);
+                push_bucket_tri(d, a, c, e, gid);
             } else if (op == 15 || op == 16 || op == 20) {
                 u32 payload = 0;
                 if (!reader.read_u32_le(payload)) break;
@@ -1336,9 +1412,11 @@ void GlRaceRenderer::render_scene_viewport(const EngineContext& ctx, std::size_t
                     u = 0.0f;
                     v = static_cast<f32>(payload & 255u);
                 }
+                const u32 gid = (mode >= 4) ? alloc_3d_blend_gid(op, d, vi) : 0u;
+                if (mode < 4) prev_blend_gid = 0;
                 push_bucket_tri(d, make_clip_vert(p0, u, v, mode, lut_id, 0, flags),
                                 make_clip_vert(p1, u, v, mode, lut_id, 0, flags),
-                                make_clip_vert(p2, u, v, mode, lut_id, 0, flags));
+                                make_clip_vert(p2, u, v, mode, lut_id, 0, flags), gid);
             } else {
                 // Opcodes 17, 18, 19, 21, 22, 23: textured triangles
                 i32 uv[6]{};
@@ -1370,16 +1448,19 @@ void GlRaceRenderer::render_scene_viewport(const EngineContext& ctx, std::size_t
                 const i32 lut_id = opaque ? 0 : (cutout ? 2 : 1); // .SHD for op 19/23
                 const i32 flags = opaque ? 1 : 2;
                 const i32 byte_off = sheet_base + static_cast<i32>(page_offset);
+                const u32 gid = (mode >= 4) ? alloc_3d_blend_gid(op, d, vi) : 0u;
+                if (mode < 4) prev_blend_gid = 0;
                 push_bucket_tri(
                     d,
                     make_clip_vert(p0, uv[0] / 256.0f, uv[1] / 256.0f, mode, lut_id, byte_off, flags),
                     make_clip_vert(p1, uv[2] / 256.0f, uv[3] / 256.0f, mode, lut_id, byte_off, flags),
-                    make_clip_vert(p2, uv[4] / 256.0f, uv[5] / 256.0f, mode, lut_id, byte_off, flags));
+                    make_clip_vert(p2, uv[4] / 256.0f, uv[5] / 256.0f, mode, lut_id, byte_off, flags),
+                    gid);
             }
         }
     }
 
-    // Exact painter's-order 32x32 tile-overlap batcher for RG8UI LUT compositing
+    // Exact painter's-order pixel-AABB batcher for RG8UI LUT compositing
     last_stats_.candidate_objects += static_cast<u32>(candidates_.size());
     const u64 t_draw_start = SDL_GetTicksNS();
     last_stats_.cull_xform_ms += static_cast<f64>(t_draw_start - t_cull_start) * 1e-6;
@@ -1389,18 +1470,18 @@ void GlRaceRenderer::render_scene_viewport(const EngineContext& ctx, std::size_t
     const i32 vp_gl_y1 = target_h - vp.y;
     const f32 f_vp_w = static_cast<f32>(std::max(1, vp.w));
     const f32 f_vp_h = static_cast<f32>(std::max(1, vp.h));
-    const f32 near_w_f = static_cast<f32>(kLisaNearW);
+    constexpr f32 kMinClipW = 0.01f;
 
-    std::array<u32, 32> blend_tiles{};
+    blend_rects_.clear();
     i32 dirty_x0 = vp_gl_x1, dirty_y0 = vp_gl_y1, dirty_x1 = vp_gl_x0, dirty_y1 = vp_gl_y0;
 
     auto flush_blend = [&]() {
         if (blend_verts_.empty()) return;
         flush_opaque();
-        snapshot_rect(dirty_x0, dirty_y0, dirty_x1, dirty_y1);
+        sync_dst_for_blend(dirty_x0, dirty_y0, dirty_x1, dirty_y1);
         draw_scene_batch(blend_verts_, true);
         blend_verts_.clear();
-        blend_tiles.fill(0);
+        blend_rects_.clear();
         dirty_x0 = vp_gl_x1;
         dirty_y0 = vp_gl_y1;
         dirty_x1 = vp_gl_x0;
@@ -1414,8 +1495,8 @@ void GlRaceRenderer::render_scene_viewport(const EngineContext& ctx, std::size_t
             const bool is_blended = (item.v0.mode >= 4);
 
             i32 gx0, gy0, gx1, gy1;
-            const bool all_front = (item.v0.w > near_w_f) && (item.v1.w > near_w_f) &&
-                                   (item.v2.w > near_w_f);
+            const bool all_front = (item.v0.w > kMinClipW) && (item.v1.w > kMinClipW) &&
+                                   (item.v2.w > kMinClipW);
             if (all_front) {
                 const f32 nx0 = item.v0.x / item.v0.w, ny0 = item.v0.y / item.v0.w;
                 const f32 nx1 = item.v1.x / item.v1.w, ny1 = item.v1.y / item.v1.w;
@@ -1426,10 +1507,10 @@ void GlRaceRenderer::render_scene_viewport(const EngineContext& ctx, std::size_t
                 const f32 max_ny = std::max({ny0, ny1, ny2});
                 if (max_nx < -1.0f || min_nx > 1.0f || max_ny < -1.0f || min_ny > 1.0f) continue;
 
-                gx0 = vp_gl_x0 + static_cast<i32>(std::floor((min_nx * 0.5f + 0.5f) * f_vp_w)) - 2;
-                gx1 = vp_gl_x0 + static_cast<i32>(std::ceil((max_nx * 0.5f + 0.5f) * f_vp_w)) + 2;
-                gy0 = vp_gl_y0 + static_cast<i32>(std::floor((min_ny * 0.5f + 0.5f) * f_vp_h)) - 2;
-                gy1 = vp_gl_y0 + static_cast<i32>(std::ceil((max_ny * 0.5f + 0.5f) * f_vp_h)) + 2;
+                gx0 = vp_gl_x0 + static_cast<i32>(std::floor((min_nx * 0.5f + 0.5f) * f_vp_w)) - 1;
+                gx1 = vp_gl_x0 + static_cast<i32>(std::ceil((max_nx * 0.5f + 0.5f) * f_vp_w)) + 1;
+                gy0 = vp_gl_y0 + static_cast<i32>(std::floor((min_ny * 0.5f + 0.5f) * f_vp_h)) - 1;
+                gy1 = vp_gl_y0 + static_cast<i32>(std::ceil((max_ny * 0.5f + 0.5f) * f_vp_h)) + 1;
                 gx0 = std::clamp(gx0, vp_gl_x0, vp_gl_x1);
                 gx1 = std::clamp(gx1, vp_gl_x0, vp_gl_x1);
                 gy0 = std::clamp(gy0, vp_gl_y0, vp_gl_y1);
@@ -1443,43 +1524,31 @@ void GlRaceRenderer::render_scene_viewport(const EngineContext& ctx, std::size_t
                 gy1 = vp_gl_y1;
             }
 
-            if (!blend_verts_.empty() || is_blended) {
-                const i32 lx0 = gx0 - vp_gl_x0;
-                const i32 lx1 = gx1 - vp_gl_x0 - 1;
-                const i32 ly0 = gy0 - vp_gl_y0;
-                const i32 ly1 = gy1 - vp_gl_y0 - 1;
-                const i32 tx0 = std::clamp((lx0 * 32) / std::max(1, vp.w), 0, 31);
-                const i32 tx1 = std::clamp((lx1 * 32) / std::max(1, vp.w), 0, 31);
-                const i32 ty0 = std::clamp((ly0 * 32) / std::max(1, vp.h), 0, 31);
-                const i32 ty1 = std::clamp((ly1 * 32) / std::max(1, vp.h), 0, 31);
-                const u32 hi_mask = (tx1 >= 31) ? ~0u : ((1u << (tx1 + 1)) - 1u);
-                const u32 lo_mask = ~((1u << tx0) - 1u);
-                const u32 col_mask = hi_mask & lo_mask;
-
-                if (!blend_verts_.empty()) {
+            if (!blend_verts_.empty()) {
+                // O(1) union-bbox fast reject before exact per-rect check
+                if (gx0 < dirty_x1 && gx1 > dirty_x0 && gy0 < dirty_y1 && gy1 > dirty_y0) {
                     bool overlaps = false;
-                    for (i32 ty = ty0; ty <= ty1; ++ty) {
-                        if (blend_tiles[ty] & col_mask) {
+                    for (const auto& r : blend_rects_) {
+                        if (item.group_id != 0 && item.group_id == r.group_id) continue;
+                        if (gx0 < r.x1 && gx1 > r.x0 && gy0 < r.y1 && gy1 > r.y0) {
                             overlaps = true;
                             break;
                         }
                     }
                     if (overlaps) flush_blend();
                 }
+            }
 
-                if (is_blended) {
-                    blend_verts_.push_back(item.v0);
-                    blend_verts_.push_back(item.v1);
-                    blend_verts_.push_back(item.v2);
-                    for (i32 ty = ty0; ty <= ty1; ++ty) {
-                        blend_tiles[ty] |= col_mask;
-                    }
-                    dirty_x0 = std::min(dirty_x0, gx0);
-                    dirty_y0 = std::min(dirty_y0, gy0);
-                    dirty_x1 = std::max(dirty_x1, gx1);
-                    dirty_y1 = std::max(dirty_y1, gy1);
-                    continue;
-                }
+            if (is_blended) {
+                blend_verts_.push_back(item.v0);
+                blend_verts_.push_back(item.v1);
+                blend_verts_.push_back(item.v2);
+                blend_rects_.push_back({gx0, gy0, gx1, gy1, item.group_id});
+                dirty_x0 = std::min(dirty_x0, gx0);
+                dirty_y0 = std::min(dirty_y0, gy0);
+                dirty_x1 = std::max(dirty_x1, gx1);
+                dirty_y1 = std::max(dirty_y1, gy1);
+                continue;
             }
 
             opaque_verts_.push_back(item.v0);
@@ -1490,40 +1559,57 @@ void GlRaceRenderer::render_scene_viewport(const EngineContext& ctx, std::size_t
 
     flush_blend();
     flush_opaque();
-    const u64 t_seam_start = SDL_GetTicksNS();
-    last_stats_.scene_draw_ms += static_cast<f64>(t_seam_start - t_draw_start) * 1e-6;
-
-    // Seal enclosed 1..R px T-junction cracks between solid terrain chunks
-    run_seam_seal_pass(target_h, vp);
-    last_stats_.seam_ms += static_cast<f64>(SDL_GetTicksNS() - t_seam_start) * 1e-6;
+    last_stats_.scene_draw_ms += static_cast<f64>(SDL_GetTicksNS() - t_draw_start) * 1e-6;
 }
 
-void GlRaceRenderer::draw_overlay_buffer(i32 target_h, const RectI& dst, std::span<const u8> pixels,
-                                         i32 tex_w, i32 tex_h, i32 lut_row) {
-    if (tex_w <= 0 || tex_h <= 0 || dst.w <= 0 || dst.h <= 0 ||
-        pixels.size() < static_cast<std::size_t>(tex_w) * tex_h) {
+void GlRaceRenderer::init_overlay_slot(OverlayTexSlot& slot) {
+    gl_->GenTextures(1, &slot.tex);
+    gl_->BindTexture(GL_TEXTURE_2D, slot.tex);
+    gl_->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    gl_->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    gl_->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    gl_->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    slot.w = 0;
+    slot.h = 0;
+}
+
+void GlRaceRenderer::delete_overlay_slot(OverlayTexSlot& slot) {
+    if (slot.tex) gl_->DeleteTextures(1, &slot.tex);
+    slot.tex = 0;
+    slot.w = 0;
+    slot.h = 0;
+}
+
+void GlRaceRenderer::upload_overlay_slot(OverlayTexSlot& slot, std::span<const u8> pixels,
+                                         i32 tex_w, i32 tex_h) {
+    if (tex_w <= 0 || tex_h <= 0 || pixels.size() < static_cast<std::size_t>(tex_w) * tex_h) {
         return;
     }
-    const i32 gl_x0 = dst.x;
-    const i32 gl_y0 = target_h - (dst.y + dst.h);
-    const i32 gl_x1 = dst.x + dst.w;
-    const i32 gl_y1 = target_h - dst.y;
-    snapshot_rect(gl_x0, gl_y0, gl_x1, gl_y1);
-
-    set_viewport_top_down(target_h, dst, false);
     gl_->PixelStorei(GL_UNPACK_ALIGNMENT, 1);
     gl_->ActiveTexture(GL_TEXTURE4);
-    gl_->BindTexture(GL_TEXTURE_2D, overlay_tex_);
-    if (tex_w != overlay_tex_w_ || tex_h != overlay_tex_h_) {
-        gl_->TexImage2D(GL_TEXTURE_2D, 0, GL_R8UI, tex_w, tex_h, 0, GL_RED_INTEGER, GL_UNSIGNED_BYTE,
-                        pixels.data());
-        overlay_tex_w_ = tex_w;
-        overlay_tex_h_ = tex_h;
+    gl_->BindTexture(GL_TEXTURE_2D, slot.tex);
+    if (tex_w != slot.w || tex_h != slot.h) {
+        gl_->TexImage2D(GL_TEXTURE_2D, 0, GL_R8UI, tex_w, tex_h, 0, GL_RED_INTEGER,
+                        GL_UNSIGNED_BYTE, pixels.data());
+        slot.w = tex_w;
+        slot.h = tex_h;
     } else {
         gl_->TexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, tex_w, tex_h, GL_RED_INTEGER, GL_UNSIGNED_BYTE,
                            pixels.data());
     }
     ++last_stats_.overlay_uploads;
+}
+
+void GlRaceRenderer::draw_overlay_slot(i32 target_h, const RectI& dst, const OverlayTexSlot& slot,
+                                       i32 lut_row) {
+    if (!slot.tex || slot.w <= 0 || slot.h <= 0 || dst.w <= 0 || dst.h <= 0) return;
+    const i32 gl_x0 = dst.x;
+    const i32 gl_y0 = target_h - (dst.y + dst.h);
+    const i32 gl_x1 = dst.x + dst.w;
+    const i32 gl_y1 = target_h - dst.y;
+    sync_dst_for_blend(gl_x0, gl_y0, gl_x1, gl_y1);
+
+    set_viewport_top_down(target_h, dst, false);
 
     static constexpr f32 kFullQuad[24] = {
         -1.0f,  1.0f, 0.0f, 0.0f,
@@ -1536,12 +1622,14 @@ void GlRaceRenderer::draw_overlay_buffer(i32 target_h, const RectI& dst, std::sp
 
     gl_->Disable(GL_BLEND);
     gl_->UseProgram(overlay_prog_);
+    gl_->ActiveTexture(GL_TEXTURE4);
+    gl_->BindTexture(GL_TEXTURE_2D, slot.tex);
     gl_->Uniform1i(overlay_u_tex_, 4);
     gl_->ActiveTexture(GL_TEXTURE1);
     gl_->BindTexture(GL_TEXTURE_2D_ARRAY, luts_tex_);
     gl_->Uniform1i(overlay_u_luts_, 1);
     gl_->ActiveTexture(GL_TEXTURE2);
-    gl_->BindTexture(GL_TEXTURE_2D, snap_tex_);
+    gl_->BindTexture(GL_TEXTURE_2D, dst_read_tex());
     gl_->Uniform1i(overlay_u_dst_idx_, 2);
     gl_->Uniform1i(overlay_u_lut_row_, lut_row);
 
@@ -1554,12 +1642,23 @@ void GlRaceRenderer::draw_overlay_buffer(i32 target_h, const RectI& dst, std::sp
     gl_->ActiveTexture(GL_TEXTURE0);
 }
 
+void GlRaceRenderer::draw_overlay_buffer(i32 target_h, const RectI& dst, OverlayTexSlot& slot,
+                                         std::span<const u8> pixels, i32 tex_w, i32 tex_h,
+                                         i32 lut_row) {
+    if (tex_w <= 0 || tex_h <= 0 || dst.w <= 0 || dst.h <= 0 ||
+        pixels.size() < static_cast<std::size_t>(tex_w) * tex_h) {
+        return;
+    }
+    upload_overlay_slot(slot, pixels, tex_w, tex_h);
+    draw_overlay_slot(target_h, dst, slot, lut_row);
+}
+
 void GlRaceRenderer::draw_wave_overlay(i32 target_h, const RectI& canvas, f32 progress) {
     const i32 gl_x0 = canvas.x;
     const i32 gl_y0 = target_h - (canvas.y + canvas.h);
     const i32 gl_x1 = canvas.x + canvas.w;
     const i32 gl_y1 = target_h - canvas.y;
-    snapshot_rect(gl_x0, gl_y0, gl_x1, gl_y1);
+    sync_dst_for_blend(gl_x0, gl_y0, gl_x1, gl_y1);
 
     set_viewport_top_down(target_h, canvas, false);
     static constexpr f32 kFullQuad[24] = {
@@ -1579,7 +1678,7 @@ void GlRaceRenderer::draw_wave_overlay(i32 target_h, const RectI& canvas, f32 pr
     gl_->BindTexture(GL_TEXTURE_2D_ARRAY, luts_tex_);
     gl_->Uniform1i(wave_u_luts_, 1);
     gl_->ActiveTexture(GL_TEXTURE2);
-    gl_->BindTexture(GL_TEXTURE_2D, snap_tex_);
+    gl_->BindTexture(GL_TEXTURE_2D, dst_read_tex());
     gl_->Uniform1i(wave_u_dst_idx_, 2);
     gl_->Uniform2f(wave_u_canvas_, static_cast<f32>(canvas.w), static_cast<f32>(canvas.h));
     gl_->Uniform1f(wave_u_progress_, progress);
@@ -1613,9 +1712,9 @@ void GlRaceRenderer::draw_hud_viewport(EngineContext& ctx, std::size_t view_idx,
     const auto& h = rd_hud_layouts[tier];
     const auto* coords = h.coordinates;
 
+    const std::size_t slot_idx = std::min<std::size_t>(view_idx, 1);
     const std::size_t buf_size = static_cast<std::size_t>(vw) * vh;
-    hud_bg_.assign(buf_size, 0);
-    hud_fg_.assign(buf_size, 0);
+    const RectI hud_dst = {vp.x, vp.y, vw * S, vh * S};
 
     gfx::Renderer2D renderer;
     u32 local_seed = w.ai_random;
@@ -1628,40 +1727,69 @@ void GlRaceRenderer::draw_hud_viewport(EngineContext& ctx, std::size_t view_idx,
         inst[0], inst[1], inst[2], sys[0], sys[1], sys[4], sys[3], sys[6], sys[7],
     };
 
-    // Background HUD layer: readouts, speedometer dial, gear (rect 27 boost bezel goes in hud_fg_!)
-    if (!renderer.configure(hud_bg_.data(), vw, vw, vh, 8) || !renderer.set_clip(0, 0, vw, vh)) {
-        return;
-    }
-    renderer.set_render_lookup(id_lut_.data());
-
-    const RdHudTimes times{r.completed_laps, r.current_standing_rank, r.has_quit_or_finished,
-                           r.finish_position, r.race_time_snapshot, r.lap_elapsed,
-                           {r.splits[0], r.splits[1], r.splits[2]}};
-    RdHudReadout draws[8]{};
-    const i32 readout_count = rd_hud_readouts(
-        draws, &times, tier, bounds.left, bounds.top, bounds.bottom, w.settings.game_mode,
-        static_cast<i32>(w.racers.size()), w.replay.opponent_pose() != nullptr,
-        w.pursuit.remaining, w.timing.countdown);
-    for (i32 i = 0; i < readout_count; ++i) {
-        const auto& d = draws[i];
-        if (d.handle < 3) {
-            blit_hud_rect(vw, vh, hud_bg_, sheet, h, d.handle, d.x, d.y);
-        } else {
-            draw_text_readonly(ctx.fonts, ctx.sprites, renderer, d.label,
-                               hud_fonts[d.handle >= 23 ? 1 : 0], d.x, d.y, 0);
-        }
-    }
-
-    blit_hud_rect(vw, vh, hud_bg_, sheet, h, 3, bounds.dial_right + coords[5],
-                  bounds.dial_bottom + coords[6]);
     const i32 gear = static_cast<i32>(r.gear_frame);
-    if (gear >= 0 && gear <= 8) {
-        blit_hud_rect(vw, vh, hud_bg_, tier == 2 ? w.raster.wide_gears : sheet, h, 4 + gear,
-                      bounds.right + coords[3], bounds.bottom + coords[4]);
-    }
+    const HudBgCacheKey bg_key{
+        true,
+        w.track.index,
+        sheet.data(),
+        vw,
+        vh,
+        tier,
+        ctx.platform.race_paused != 0,
+        w.cameras[view_idx].height_offset,
+        w.ai_random,
+        r.completed_laps,
+        r.current_standing_rank,
+        r.has_quit_or_finished != 0,
+        r.finish_position,
+        r.race_time_snapshot,
+        r.lap_elapsed,
+        {r.splits[0], r.splits[1], r.splits[2]},
+        w.settings.game_mode,
+        static_cast<i32>(w.racers.size()),
+        w.replay.opponent_pose() != nullptr,
+        w.pursuit.remaining,
+        w.timing.countdown,
+        gear,
+    };
 
-    const RectI hud_dst = {vp.x, vp.y, vw * S, vh * S};
-    draw_overlay_buffer(target_h, hud_dst, hud_bg_, vw, vh, 3);
+    // Background HUD layer: readouts, speedometer dial, gear (rect 27 boost bezel goes in hud_fg_!)
+    if (!(bg_key == hud_bg_keys_[slot_idx]) || hud_bg_tex_[slot_idx].w != vw ||
+        hud_bg_tex_[slot_idx].h != vh) {
+        hud_bg_.assign(buf_size, 0);
+        if (!renderer.configure(hud_bg_.data(), vw, vw, vh, 8) || !renderer.set_clip(0, 0, vw, vh)) {
+            return;
+        }
+        renderer.set_render_lookup(id_lut_.data());
+
+        const RdHudTimes times{r.completed_laps, r.current_standing_rank, r.has_quit_or_finished,
+                               r.finish_position, r.race_time_snapshot, r.lap_elapsed,
+                               {r.splits[0], r.splits[1], r.splits[2]}};
+        RdHudReadout draws[8]{};
+        const i32 readout_count = rd_hud_readouts(
+            draws, &times, tier, bounds.left, bounds.top, bounds.bottom, w.settings.game_mode,
+            static_cast<i32>(w.racers.size()), w.replay.opponent_pose() != nullptr,
+            w.pursuit.remaining, w.timing.countdown);
+        for (i32 i = 0; i < readout_count; ++i) {
+            const auto& d = draws[i];
+            if (d.handle < 3) {
+                blit_hud_rect(vw, vh, hud_bg_, sheet, h, d.handle, d.x, d.y);
+            } else {
+                draw_text_readonly(ctx.fonts, ctx.sprites, renderer, d.label,
+                                   hud_fonts[d.handle >= 23 ? 1 : 0], d.x, d.y, 0);
+            }
+        }
+
+        blit_hud_rect(vw, vh, hud_bg_, sheet, h, 3, bounds.dial_right + coords[5],
+                      bounds.dial_bottom + coords[6]);
+        if (gear >= 0 && gear <= 8) {
+            blit_hud_rect(vw, vh, hud_bg_, tier == 2 ? w.raster.wide_gears : sheet, h, 4 + gear,
+                          bounds.right + coords[3], bounds.bottom + coords[4]);
+        }
+        upload_overlay_slot(hud_bg_tex_[slot_idx], hud_bg_, vw, vh);
+        hud_bg_keys_[slot_idx] = bg_key;
+    }
+    draw_overlay_slot(target_h, hud_dst, hud_bg_tex_[slot_idx], 3);
 
     // Vector speedometer needle & turbo bar rendered directly at native viewport resolution
     set_viewport_top_down(target_h, vp, true);
@@ -1722,83 +1850,125 @@ void GlRaceRenderer::draw_hud_viewport(EngineContext& ctx, std::size_t view_idx,
 
     // Foreground HUD layer: dial hub, speed digits, boost bezel (rect 27), turbo icon, road sign,
     // pursue bar, start lights, finish panel, notices (matches port/core/src/race/hud.cpp order)
-    if (!renderer.configure(hud_fg_.data(), vw, vw, vh, 8) || !renderer.set_clip(0, 0, vw, vh)) {
-        return;
-    }
-    renderer.set_render_lookup(id_lut_.data());
-
-    blit_hud_rect(vw, vh, hud_fg_, sheet, h, 26, bounds.dial_right + coords[7],
-                  bounds.dial_bottom + coords[8]);
-    draw_text_readonly(ctx.fonts, ctx.sprites, renderer,
-                       RacerState::speed_text(w.physics[view_idx].speed), hud_fonts[2],
-                       vw + h.text[6], vh + h.text[7], 0);
-    blit_hud_rect(vw, vh, hud_fg_, sheet, h, 27, bounds.right + coords[13],
-                  bounds.bottom + coords[14]);
-    if (r.turbo_icon == 0 || r.turbo_icon == 1) {
-        blit_hud_rect(vw, vh, hud_fg_, sheet, h, 28 + r.turbo_icon, bounds.right + coords[15],
-                      bounds.bottom + coords[16]);
-    }
-    if (r.sign_tile >= 0 && r.sign_tile < 16 && tier >= 0 && tier < 3 &&
-        !w.raster.signs[tier].empty()) {
-        const i32* srect = h.rectangles + 136;
-        blit_identity(vw, vh, hud_fg_, w.raster.signs[tier], h.sign_pitch,
-                      srect[0] + (r.sign_tile % 4) * srect[2],
-                      srect[1] + (r.sign_tile / 4) * srect[3], srect[2], srect[3],
-                      vw / 2 - srect[2] / 2, bounds.top + coords[27]);
-    }
-
-    if (w.settings.game_mode == 3 && w.raster.result_sprites && w.racers.size() <= 8) {
-        RdProgressCar cars[8]{};
-        for (std::size_t i = 0; i < w.racers.size(); ++i) {
-            const auto& car = w.racers[i];
-            cars[i] = {static_cast<i32>(w.players[i].car_model_id), car.road_section_index,
-                       car.current_standing_rank, car.has_quit_or_finished, car.finish_position,
-                       car.elimination_frame};
-        }
-        RdProgressDraw pdraws[18]{};
-        const i32 pcount = rd_progress_draw(&w.raster.progress, cars,
-                                            static_cast<i32>(w.racers.size()),
-                                            static_cast<i32>(view_idx), 0, 0, tier,
-                                            static_cast<i32>(w.track.splines.size()),
-                                            w.timing.elapsed, pdraws);
-        for (i32 i = 0; i < pcount; ++i) {
-            renderer.draw_sprite(*w.raster.result_sprites, pdraws[i].sprite,
-                                 {pdraws[i].x, pdraws[i].y});
-        }
-    }
-
-    if (r.start_panel >= 0 && r.start_panel < 4 && !w.raster.normal_panel.empty()) {
-        const i32* srect = h.rectangles + 132;
-        blit_identity(vw, vh, hud_fg_, w.raster.normal_panel, rd_hud_layouts[1].pitch, srect[0],
-                      srect[1] + r.start_panel * srect[3], srect[2], srect[3],
-                      vw / 2 - coords[24] / 2, bounds.top + coords[25]);
-    }
-
-    if (w.raster.result_sprites) {
-        RdFinishHud local_fh = w.finish_hud;
-        const auto finish = rd_finish_draw(&local_fh, static_cast<i32>(view_idx),
-                                           w.settings.game_mode, static_cast<i32>(w.racers.size()),
-                                           r.finish_position, r.has_quit_or_finished,
-                                           w.timing.finish, 0, vw, bounds.top, bounds.bottom,
-                                           &local_seed);
-        if (finish.place >= 1 && finish.place <= 3) {
-            const gfx::SpriteTransform tf{finish.scale, 0.0f};
-            renderer.draw_sprite(*w.raster.result_sprites, w.raster.finish_panels[finish.place - 1],
-                                 {finish.x, finish.y}, finish.scale ? &tf : nullptr);
-        }
-    }
-
     const i32 nlayout = tier ? 7 : 6;
     const RdNoticeView nviews[2] = {{0, vw, vh}, {0, vw, vh}};
     RdRaceTextPosition npos[5]{};
     rd_notice_draw(w.notifications.data(), nviews, vw, nlayout, npos);
+    u64 notices_hash = 14695981039346656037ull;
     for (std::size_t i = 0; i < w.notifications.size(); ++i) {
         if (!npos[i].visible) continue;
-        draw_text_readonly(ctx.fonts, ctx.sprites, renderer, w.notifications[i].text,
-                           hud_fonts[nlayout + 1], npos[i].x, npos[i].y, 1);
+        notices_hash = (notices_hash ^ static_cast<u64>(i + 1)) * 1099511628211ull;
+        notices_hash = (notices_hash ^ static_cast<u64>(npos[i].x)) * 1099511628211ull;
+        notices_hash = (notices_hash ^ static_cast<u64>(npos[i].y)) * 1099511628211ull;
+        for (char ch : w.notifications[i].text) {
+            if (!ch) break;
+            notices_hash = (notices_hash ^ static_cast<u8>(ch)) * 1099511628211ull;
+        }
     }
 
-    draw_overlay_buffer(target_h, hud_dst, hud_fg_, vw, vh, 3);
+    const HudFgCacheKey fg_key{
+        true,
+        w.track.index,
+        sheet.data(),
+        vw,
+        vh,
+        tier,
+        ctx.platform.race_paused != 0,
+        w.cameras[view_idx].height_offset,
+        w.ai_random,
+        w.physics[view_idx].speed,
+        r.turbo_icon,
+        r.sign_tile,
+        r.start_panel,
+        w.settings.game_mode,
+        static_cast<i32>(w.racers.size()),
+        r.finish_position,
+        r.has_quit_or_finished != 0,
+        w.timing.finish,
+        (w.settings.game_mode == 3) ? w.timing.elapsed : 0.0,
+        notices_hash,
+    };
+
+    if (!(fg_key == hud_fg_keys_[slot_idx]) || hud_fg_tex_[slot_idx].w != vw ||
+        hud_fg_tex_[slot_idx].h != vh) {
+        hud_fg_.assign(buf_size, 0);
+        if (!renderer.configure(hud_fg_.data(), vw, vw, vh, 8) || !renderer.set_clip(0, 0, vw, vh)) {
+            return;
+        }
+        renderer.set_render_lookup(id_lut_.data());
+
+        blit_hud_rect(vw, vh, hud_fg_, sheet, h, 26, bounds.dial_right + coords[7],
+                      bounds.dial_bottom + coords[8]);
+        draw_text_readonly(ctx.fonts, ctx.sprites, renderer,
+                           RacerState::speed_text(w.physics[view_idx].speed), hud_fonts[2],
+                           vw + h.text[6], vh + h.text[7], 0);
+        blit_hud_rect(vw, vh, hud_fg_, sheet, h, 27, bounds.right + coords[13],
+                      bounds.bottom + coords[14]);
+        if (r.turbo_icon == 0 || r.turbo_icon == 1) {
+            blit_hud_rect(vw, vh, hud_fg_, sheet, h, 28 + r.turbo_icon, bounds.right + coords[15],
+                          bounds.bottom + coords[16]);
+        }
+        if (r.sign_tile >= 0 && r.sign_tile < 16 && tier >= 0 && tier < 3 &&
+            !w.raster.signs[tier].empty()) {
+            const i32* srect = h.rectangles + 136;
+            blit_identity(vw, vh, hud_fg_, w.raster.signs[tier], h.sign_pitch,
+                          srect[0] + (r.sign_tile % 4) * srect[2],
+                          srect[1] + (r.sign_tile / 4) * srect[3], srect[2], srect[3],
+                          vw / 2 - srect[2] / 2, bounds.top + coords[27]);
+        }
+
+        if (w.settings.game_mode == 3 && w.raster.result_sprites && w.racers.size() <= 8) {
+            RdProgressCar cars[8]{};
+            for (std::size_t i = 0; i < w.racers.size(); ++i) {
+                const auto& car = w.racers[i];
+                cars[i] = {static_cast<i32>(w.players[i].car_model_id), car.road_section_index,
+                           car.current_standing_rank, car.has_quit_or_finished, car.finish_position,
+                           car.elimination_frame};
+            }
+            RdProgressDraw pdraws[18]{};
+            const i32 pcount = rd_progress_draw(&w.raster.progress, cars,
+                                                static_cast<i32>(w.racers.size()),
+                                                static_cast<i32>(view_idx), 0, 0, tier,
+                                                static_cast<i32>(w.track.splines.size()),
+                                                w.timing.elapsed, pdraws);
+            for (i32 i = 0; i < pcount; ++i) {
+                renderer.draw_sprite(*w.raster.result_sprites, pdraws[i].sprite,
+                                     {pdraws[i].x, pdraws[i].y});
+            }
+        }
+
+        if (r.start_panel >= 0 && r.start_panel < 4 && !w.raster.normal_panel.empty()) {
+            const i32* srect = h.rectangles + 132;
+            blit_identity(vw, vh, hud_fg_, w.raster.normal_panel, rd_hud_layouts[1].pitch, srect[0],
+                          srect[1] + r.start_panel * srect[3], srect[2], srect[3],
+                          vw / 2 - coords[24] / 2, bounds.top + coords[25]);
+        }
+
+        if (w.raster.result_sprites) {
+            RdFinishHud local_fh = w.finish_hud;
+            const auto finish = rd_finish_draw(&local_fh, static_cast<i32>(view_idx),
+                                               w.settings.game_mode,
+                                               static_cast<i32>(w.racers.size()), r.finish_position,
+                                               r.has_quit_or_finished, w.timing.finish, 0, vw,
+                                               bounds.top, bounds.bottom, &local_seed);
+            if (finish.place >= 1 && finish.place <= 3) {
+                const gfx::SpriteTransform tf{finish.scale, 0.0f};
+                renderer.draw_sprite(*w.raster.result_sprites,
+                                     w.raster.finish_panels[finish.place - 1],
+                                     {finish.x, finish.y}, finish.scale ? &tf : nullptr);
+            }
+        }
+
+        for (std::size_t i = 0; i < w.notifications.size(); ++i) {
+            if (!npos[i].visible) continue;
+            draw_text_readonly(ctx.fonts, ctx.sprites, renderer, w.notifications[i].text,
+                               hud_fonts[nlayout + 1], npos[i].x, npos[i].y, 1);
+        }
+
+        upload_overlay_slot(hud_fg_tex_[slot_idx], hud_fg_, vw, vh);
+        hud_fg_keys_[slot_idx] = fg_key;
+    }
+    draw_overlay_slot(target_h, hud_dst, hud_fg_tex_[slot_idx], 3);
 }
 
 void GlRaceRenderer::draw_results_overlay(EngineContext& ctx, i32 target_h, const RectI& canvas) {
@@ -1815,7 +1985,7 @@ void GlRaceRenderer::draw_results_overlay(EngineContext& ctx, i32 target_h, cons
         const i32 sh = ctx.primary_surface.height > 0 ? ctx.primary_surface.height : 200;
         if (w.raster.result_layer.size() >= static_cast<std::size_t>(320) * sh) {
             const RectI dst = fit_rect_centered(canvas, 320, sh);
-            draw_overlay_buffer(target_h, dst,
+            draw_overlay_buffer(target_h, dst, misc_overlay_tex_,
                                 std::span<const u8>(w.raster.result_layer).first(320 * sh), 320, sh,
                                 3);
         }
@@ -1838,8 +2008,8 @@ void GlRaceRenderer::draw_results_overlay(EngineContext& ctx, i32 target_h, cons
             if (!prompt.empty()) {
                 draw_text_readonly(ctx.fonts, ctx.sprites, renderer, prompt, font, 320, 460, 1);
             }
-            draw_overlay_buffer(target_h, fit_rect_centered(canvas, 640, 480), overlay_scratch_,
-                                640, 480, 3);
+            draw_overlay_buffer(target_h, fit_rect_centered(canvas, 640, 480), misc_overlay_tex_,
+                                overlay_scratch_, 640, 480, 3);
         }
         return;
     }
@@ -1857,13 +2027,14 @@ void GlRaceRenderer::draw_results_overlay(EngineContext& ctx, i32 target_h, cons
                     static_cast<i32>((std::sin(res.reject_phase) * 200.0 * 0.6 - 51.0) * 256.0);
                 renderer.draw_sprite(*w.raster.result_sprites, w.raster.game_over,
                                      {(160 - 76) * 256, y});
-                draw_overlay_buffer(target_h, fit_rect_centered(canvas, 320, 200), overlay_scratch_,
-                                    320, 200, 3);
+                draw_overlay_buffer(target_h, fit_rect_centered(canvas, 320, 200),
+                                    misc_overlay_tex_, overlay_scratch_, 320, 200, 3);
             }
         } else if (ctx.menu_graphics.panel_layer.size() >= 320 * 200) {
             const auto slice =
                 std::span<const u8>(ctx.menu_graphics.panel_layer).subspan(30 * 320, 140 * 320);
-            draw_overlay_buffer(target_h, fit_rect_centered(canvas, 320, 140), slice, 320, 140, 3);
+            draw_overlay_buffer(target_h, fit_rect_centered(canvas, 320, 140), misc_overlay_tex_,
+                                slice, 320, 140, 3);
         }
         return;
     }
@@ -1893,8 +2064,8 @@ void GlRaceRenderer::draw_results_overlay(EngineContext& ctx, i32 target_h, cons
     rd_results_blit(w.raster.result_layer.data(), overlay_scratch_.data(), id_lut_.data(), 640, 480,
                     res.page, w.settings.game_mode, row_mask,
                     pursue ? 5 - res.revealed : res.revealed, res.reveal_width);
-    draw_overlay_buffer(target_h, fit_rect_centered(canvas, 640, 480), overlay_scratch_, 640, 480,
-                        3);
+    draw_overlay_buffer(target_h, fit_rect_centered(canvas, 640, 480), misc_overlay_tex_,
+                        overlay_scratch_, 640, 480, 3);
 }
 
 void GlRaceRenderer::draw_corners_overlay(EngineContext& ctx, i32 target_h, const RectI& canvas,
@@ -1903,24 +2074,30 @@ void GlRaceRenderer::draw_corners_overlay(EngineContext& ctx, i32 target_h, cons
     const bool border = (!w.settings.screen_size || w.results.page) &&
                         (!w.settings.game_splitscreen || w.timing.merged_view);
     if (!border) return;
+    if (!corners_cached_) {
+        gfx::Renderer2D renderer;
+        for (int i = 0; i < 4; ++i) {
+            overlay_scratch_.assign(20 * 20, 0);
+            if (!renderer.configure(overlay_scratch_.data(), 20, 20, 20, 8) ||
+                !renderer.set_clip(0, 0, 20, 20)) {
+                continue;
+            }
+            renderer.set_render_lookup(id_lut_.data());
+            renderer.draw_sprite(ctx.sprites, ctx.menu_graphics.corners[i], {0, 0});
+            upload_overlay_slot(corner_tex_[i], overlay_scratch_, 20, 20);
+        }
+        corners_cached_ = true;
+    }
     const i32 S = compute_hud_scale(canvas.h, hud_scale_setting);
     const i32 sz = 20 * S;
-    gfx::Renderer2D renderer;
     for (int i = 0; i < 4; ++i) {
-        overlay_scratch_.assign(20 * 20, 0);
-        if (!renderer.configure(overlay_scratch_.data(), 20, 20, 20, 8) ||
-            !renderer.set_clip(0, 0, 20, 20)) {
-            continue;
-        }
-        renderer.set_render_lookup(id_lut_.data());
-        renderer.draw_sprite(ctx.sprites, ctx.menu_graphics.corners[i], {0, 0});
         const RectI dst = {
             (i & 1) ? (canvas.x + canvas.w - sz) : canvas.x,
             (i & 2) ? (canvas.y + canvas.h - sz) : canvas.y,
             sz,
             sz,
         };
-        draw_overlay_buffer(target_h, dst, overlay_scratch_, 20, 20, 3);
+        draw_overlay_slot(target_h, dst, corner_tex_[i], 3);
     }
 }
 
@@ -1951,8 +2128,8 @@ void GlRaceRenderer::draw_pause_overlay(const EngineContext& ctx, i32 target_h,
     const i32 dw = 320 * scale;
     const i32 dh = h * scale;
     const RectI dst = {canvas.x + (canvas.w - dw) / 2, canvas.y + (canvas.h - dh) / 2, dw, dh};
-    draw_overlay_buffer(target_h, dst, std::span<const u8>(layer + top_row * 320, h * 320), 320,
-                        h, 3);
+    draw_overlay_buffer(target_h, dst, misc_overlay_tex_,
+                        std::span<const u8>(layer + top_row * 320, h * 320), 320, h, 3);
 }
 
 void GlRaceRenderer::render_race(EngineContext& ctx, int fb_w, int fb_h, const EnhancedConfig& cfg,
@@ -1995,6 +2172,15 @@ void GlRaceRenderer::render_race(EngineContext& ctx, int fb_w, int fb_h, const E
         set_viewport_top_down(target_h, vp, true);
         render_scene_viewport(ctx, static_cast<std::size_t>(v), target_h, vp, layout.scale_x,
                               layout.scale_y, layout.depth_bias, interp, alpha);
+    }
+
+    // Seal enclosed 1..R px T-junction cracks across all viewports via zero-blit ping-pong
+    const u64 t_seam_start = SDL_GetTicksNS();
+    run_seam_seal_pass(target_h, layout);
+    last_stats_.seam_ms += static_cast<f64>(SDL_GetTicksNS() - t_seam_start) * 1e-6;
+
+    for (i32 v = 0; v < layout.view_count; ++v) {
+        const RectI& vp = layout.views[v];
         const u64 t_hud_vp = SDL_GetTicksNS();
         draw_hud_viewport(ctx, static_cast<std::size_t>(v), target_h, vp, cfg.hud_scale, interp,
                           alpha);

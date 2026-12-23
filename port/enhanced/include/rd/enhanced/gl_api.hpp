@@ -23,7 +23,9 @@ struct GlApi {
     void(APIENTRY* DrawElements)(GLenum mode, GLsizei count, GLenum type, const void* indices) = nullptr;
     GLenum(APIENTRY* GetError)(void) = nullptr;
     const GLubyte*(APIENTRY* GetString)(GLenum name) = nullptr;
+    const GLubyte*(APIENTRY* GetStringi)(GLenum name, GLuint index) = nullptr;
     void(APIENTRY* GetIntegerv)(GLenum pname, GLint* data) = nullptr;
+    void(APIENTRY* TextureBarrier)(void) = nullptr;
     void(APIENTRY* ReadPixels)(GLint x, GLint y, GLsizei width, GLsizei height, GLenum format,
                                GLenum type, void* pixels) = nullptr;
 
@@ -101,6 +103,7 @@ struct GlApi {
 
     int major_version = 0;
     int minor_version = 0;
+    bool has_texture_barrier = false;
 };
 
 bool load_gl_api(GlApi& api, std::string* error = nullptr);

@@ -653,7 +653,8 @@ void run_benchmark(rd::enhanced::GlRaceRenderer& renderer, const rd::enhanced::G
                   << " Sem:" << st.seam_ms << " HUD:" << st.hud_overlay_ms
                   << " Res:" << st.resolve_ms
                   << " | Tri:" << st.opaque_tris << "+" << st.blend_tris
-                  << " DC:" << st.draw_calls << " Blt:" << st.snapshot_blits
+                  << " DC:" << st.draw_calls << " Bar:" << st.texture_barriers
+                  << " Blt:" << st.snapshot_blits
                   << "(" << std::setprecision(1) << st.snapshot_mpix << "MP)\n";
     }
     engine.shutdown();

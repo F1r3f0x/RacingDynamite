@@ -17,6 +17,17 @@ bool load_sym(Fn& fn, const char* name, std::string* error) {
     return true;
 }
 
+bool has_gl_extension(const GlApi& api, const char* ext) {
+    GLint count = 0;
+    api.GetIntegerv(GL_NUM_EXTENSIONS, &count);
+    for (GLint i = 0; i < count; ++i) {
+        const char* name =
+            reinterpret_cast<const char*>(api.GetStringi(GL_EXTENSIONS, static_cast<GLuint>(i)));
+        if (name && std::strcmp(name, ext) == 0) return true;
+    }
+    return false;
+}
+
 } // namespace
 
 bool load_gl_api(GlApi& api, std::string* error) {
@@ -38,6 +49,7 @@ bool load_gl_api(GlApi& api, std::string* error) {
     RD_LOAD_GL(DrawElements);
     RD_LOAD_GL(GetError);
     RD_LOAD_GL(GetString);
+    RD_LOAD_GL(GetStringi);
     RD_LOAD_GL(GetIntegerv);
     RD_LOAD_GL(ReadPixels);
 
@@ -103,6 +115,16 @@ bool load_gl_api(GlApi& api, std::string* error) {
         }
         return false;
     }
+
+    if (api.major_version > 4 || (api.major_version == 4 && api.minor_version >= 5) ||
+        has_gl_extension(api, "GL_ARB_texture_barrier")) {
+        load_sym(api.TextureBarrier, "glTextureBarrier", nullptr);
+    }
+    if (!api.TextureBarrier && has_gl_extension(api, "GL_NV_texture_barrier")) {
+        load_sym(api.TextureBarrier, "glTextureBarrierNV", nullptr);
+    }
+    api.has_texture_barrier = (api.TextureBarrier != nullptr);
+
     return true;
 }
 
