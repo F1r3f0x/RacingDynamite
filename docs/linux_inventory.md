@@ -1372,7 +1372,7 @@ below separate from whole-function credit.
 | 7 | Pause and retry controls | Partial | race/pause.cpp | results compares 2,688 Windows keyboard cases. race_joystick compares 2,116 polls and checks the live credit debit, retry countdown and fade. The live retry can still be changed to Quit before the fade. results_retry drives both Pursue keyboard exits in independent sessions. Compare physical controllers and the remaining race modes. |
 | 7 | Localized pause, HUD and results | Partial | race/pause.cpp, hud.cpp, results.cpp | pause_pixels verifies pause and both prompts on the same redrawn scene background. Compare full HUD and results text, palettes and live timing. |
 | 7 | Human driving, AI, collision and recovery | Partial | race/driving.cpp, ai.cpp, collisions.cpp | driving, ai, walls, pairs, recovery. Compare complete race trajectories |
-| 7 | Championship, Single Race, Pursue and Time Trial | Partial | race/results.cpp, replay.cpp | opening_clock covers normal menu entry in all four modes. Solo Canada Single Race and novice Championship check completion and records. A synchronized Pro cup matches all nine attempts. The synchronized Canada Time Trial quit matches the original profile and ghost files. Winning later cups, other Time Trial courses and split-screen results still need live comparisons. |
+| 7 | Championship, Single Race, Pursue and Time Trial | Partial | race/results.cpp, replay.cpp | opening_clock covers normal menu entry in all four modes. Solo Canada Single Race and novice Championship check completion and records. A synchronized Pro cup matches all nine attempts. The synchronized Canada Time Trial quit matches the original profile and ghost files. A paired Canada Pursue race reaches split-screen results under computer control. Later cup wins, the remaining Time Trial courses and split-screen results exits still need live comparisons. |
 | 7 | Animated obstacles and reflected motion | Partial | race/checkpoints.cpp | checkpoints checks 1,188 marker emissions over two cycles and the disabled setting. obstacles compares 12,994 ticks at Windows startup precision with Linux terrain samples and controlled axle motion. It checks yaw rate, impact, flight, bounce and settling. It includes three headings, separation, the height cutoff, wrecked, submerged and rolling cars, retained impulse and random state. Compare live axle history, sound and terrain queries independently. |
 | 7 | Moving sound sources | Partial | race/sound.cpp | scenery_sound compares 2,240 volume results against Windows and checks 208 live loops across 14 course setups. The original updates volume only. Compare final mixed audio through an entire race. |
 | 7 | Crash damage and impact effects | Partial | race/collisions.cpp, race/recovery.cpp | pairs, fragments, recovery and water cover contact and recovery. pair_effects compares heavy impact debris and collision voice volumes, including the strict 15-unit threshold. contact_effects checks 960 landing and wall cases and 792 sound requests. strikes checks bolt contacts. Compare live contact timing. |
@@ -2669,8 +2669,7 @@ All 52 pairs of projected vertex lists and the scenes before player two's
 HUD agreed. Windows cleared powertrain RPM on road reset, and the retained
 needle angle moved from about 270 to 202.5 degrees on the next HUD draw.
 The native reset now clears RPM as well. The replay compares the two
-local tachometers independently. A split-screen results run, active palette
-samples, final display output and mixed audio remain open.
+local tachometers independently.
 [Y retry](../build/live-session/pursue-render-divergence/retry/comparison.json) ·
 [N quit](../build/live-session/pursue-render-divergence/quit/comparison.json) ·
 [Split-screen opening](../build/live-session/pursue-render-divergence/split-opening/comparison.json) ·
@@ -2679,6 +2678,37 @@ samples, final display output and mixed audio remain open.
 [Previous needle comparison](../build/live-session/pursue-split-reset/baseline-needles.json) ·
 [Before and after HUD snapshots](../build/live-session/pursue-split-reset/hud-boundary.json) ·
 [Native CTest](../build/live-session/pursue-split-reset/ctest.log)
+
+### Split-screen Pursue through the results board
+
+The 320×200 Canada comparison starts from the same saved profile, selects
+split-screen Pursue through the normal menu and gives both local slots
+computer control before the grid is built. Both builds use the same 32 ms
+race clock schedule. They match all 9,033 indexed frames and both tachometers,
+including 501 frames of the results board. All five eliminations occur on
+the same updates. The results open at 267.488 race seconds with finishing
+places `[1, 4, 6, 3, 5, 2]` in racer-slot order. Both builds merge the two
+viewports on the following update. The original Windows capture was repeated
+with the viewport mode printed, and its indexed frames matched the first
+capture byte for byte.
+
+Before the turbo bar correction the two builds differed in 365 pixels across
+73 frames. Each difference was a five-pixel row in the power gauge. The
+high-resolution opening replays also match every indexed frame and both
+projected viewports for Canada at 640×480 (261 frames) and Snake Island at
+800×600 (258 frames).
+
+This comparison covers the computed results and the split-to-merged viewport
+transition with computer controllers. Human-controlled split-screen results
+and results exits, active palette samples, final presentation and mixed
+audio remain open.
+[Controlled Windows run](../build/live-session/pursue-split-results/windows-layout/drive.json) ·
+[Native comparison](../build/live-session/pursue-split-results/native-verified/comparison.json) ·
+[Windows viewport change](../build/live-session/pursue-split-results/windows-viewport-transitions.json) ·
+[Prior gauge differences](../build/live-session/pursue-split-results/pixel-differences.json) ·
+[640×480 opening](../build/live-session/pursue-split-results/split-640/comparison.json) ·
+[800×600 opening](../build/live-session/pursue-split-results/split-800/comparison.json) ·
+[Native CTest](../build/live-session/pursue-split-results/final-ctest.log)
 
 ## Surface, sprite and resource paths
 

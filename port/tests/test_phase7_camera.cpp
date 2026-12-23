@@ -778,6 +778,11 @@ int main(int argc, char** argv) {
         }
         const bool computer_driver = argc > output && std::string_view(argv[output]) == "--computer-driver";
         if (computer_driver) ++output;
+        const bool split_computer_drivers = argc > output && std::string_view(argv[output]) == "--computer-drivers";
+        if (split_computer_drivers) {
+            check(split && !computer_driver);
+            ++output;
+        }
         check(argc <= output + 2);
         const unsigned menu_ticks = 8 + (choices[3] != 0 ? 2 : 0) + (split ? 6 : 0);
         u8 menu_key = 28;
@@ -789,6 +794,11 @@ int main(int argc, char** argv) {
             }
             clock.set_ms(tick * 16);
             check(game.tick());
+            if (split_computer_drivers && ctx.game.race_load_stage == 2) {
+                // Both drivers enter the normal race setup with computer control.
+                ctx.world.players.at(0).controller_kind = 1;
+                ctx.world.players.at(1).controller_kind = 1;
+            }
         }
         check(ctx.game.race_load_stage == 3);
         u32 origin;
