@@ -12,6 +12,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import wave
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_CUE = ROOT.parent / 'instaladores/IGNITION.CUE'
@@ -619,6 +620,245 @@ def extract_assets(out_dir, data_disc, cue_path, *, skip_data=False, skip_audio=
     return toc_payload
 
 
+AUDIO_EXTS = ('.flac', '.ogg', '.wav', '.mp3')
+_TRACK_NUM_PATTERNS = (
+    re.compile(r'^(?:track|ignition)[_-]?(\d{1,2})$', re.IGNORECASE),
+    re.compile(r'^(\d{1,2})$'),
+)
+
+
+def _probe_audio_duration(path):
+    """Return (sample_rate, sample_frames) for a local audio file via ffprobe or wave."""
+    path = Path(path)
+    if path.suffix.lower() == '.wav':
+        with wave.open(str(path), 'rb') as wf:
+            return wf.getframerate(), wf.getnframes()
+    ffprobe = shutil.which('ffprobe')
+    if not ffprobe:
+        raise RuntimeError(f'ffprobe is required to inspect non-WAV file {path.name}')
+    out = subprocess.check_output(
+        [ffprobe, '-v', 'error', '-select_streams', 'a:0',
+         '-show_entries', 'stream=sample_rate,duration_ts,duration',
+         '-of', 'json', str(path)],
+        text=True,
+    )
+    streams = json.loads(out).get('streams', [])
+    if not streams:
+        raise RuntimeError(f'No audio stream found in {path}')
+    st = streams[0]
+    rate = int(st['sample_rate'])
+    if st.get('duration_ts') is not None:
+        frames = int(st['duration_ts'])
+    else:
+        frames = max(1, int(round(float(st['duration']) * rate)))
+    return rate, frames
+
+
+def _find_optical_device():
+    for candidate in sorted(Path('/dev').glob('sr*')):
+        if candidate.exists():
+            return candidate
+    return Path('/dev/sr0')
+
+
+def rip_cd(out_dir, *, device=None, fmt='flac', tracks=None, dry_run=False):
+    """Rip Red Book audio tracks from a physical/virtual CD-ROM device and write toc.json."""
+    dev = Path(device) if device else _find_optical_device()
+    out_dir = Path(out_dir).resolve()
+    music_dir = out_dir / 'music'
+    if fmt not in ('flac', 'ogg', 'wav'):
+        raise ValueError(f'Unsupported format: {fmt}')
+    if dry_run and not dev.exists():
+        return {
+            'dry_run': True,
+            'device': str(dev),
+            'device_present': False,
+            'format': fmt,
+            'out': str(out_dir),
+            'note': 'Optical device not present; connect a CD drive or pass --device /dev/srX.',
+        }
+    kernel_toc = read_kernel_toc(dev)
+    audio_tracks = [t for t in kernel_toc['tracks'] if t['type'] == 'audio']
+    if tracks:
+        wanted = set(tracks)
+        audio_tracks = [t for t in audio_tracks if t['track'] in wanted]
+    if not audio_tracks:
+        raise RuntimeError(f'No audio tracks found on {dev}')
+
+    plan = []
+    for entry in audio_tracks:
+        tnum = entry['track']
+        dest = music_dir / f'track{tnum:02d}.{fmt}'
+        plan.append({'track': tnum, 'file': dest.relative_to(out_dir).as_posix()})
+    if dry_run:
+        return {
+            'dry_run': True,
+            'device': str(dev),
+            'format': fmt,
+            'out': str(out_dir),
+            'kernel_toc': kernel_toc,
+            'planned_tracks': plan,
+        }
+
+    cdparanoia = shutil.which('cdparanoia')
+    if not cdparanoia:
+        raise RuntimeError('cdparanoia not found in PATH; install cdparanoia to rip physical CDs')
+    if fmt == 'flac' and not shutil.which('flac'):
+        raise RuntimeError('flac encoder not found in PATH')
+    if fmt == 'ogg' and not shutil.which('ffmpeg'):
+        raise RuntimeError('ffmpeg not found in PATH (required for --format ogg)')
+
+    music_dir.mkdir(parents=True, exist_ok=True)
+    music_tracks = []
+    for entry in audio_tracks:
+        tnum = entry['track']
+        wav_path = music_dir / f'track{tnum:02d}.wav'
+        subprocess.run([cdparanoia, '-d', str(dev), '-w', str(tnum), str(wav_path)], check=True)
+        final_path = wav_path
+        if fmt == 'flac':
+            final_path = music_dir / f'track{tnum:02d}.flac'
+            subprocess.run(['flac', '-f', '--best', '-o', str(final_path), str(wav_path)], check=True)
+            wav_path.unlink()
+        elif fmt == 'ogg':
+            final_path = music_dir / f'track{tnum:02d}.ogg'
+            subprocess.run(
+                ['ffmpeg', '-y', '-v', 'error', '-i', str(wav_path),
+                 '-c:a', 'libvorbis', '-q:a', '6', str(final_path)],
+                check=True,
+            )
+            wav_path.unlink()
+        rate, sample_frames = _probe_audio_duration(final_path)
+        music_tracks.append({
+            'track': tnum,
+            'file': final_path.relative_to(out_dir).as_posix(),
+            'sample_rate': rate,
+            'sample_frames': sample_frames,
+            'duration_seconds': round(sample_frames / float(rate), 6),
+            'file_bytes': final_path.stat().st_size,
+            'file_sha256': sha256_file(final_path),
+        })
+
+    toc_payload = {
+        'schema_version': 1,
+        'source': f'cdrom:{dev}',
+        'kernel_toc': kernel_toc,
+        'music_tracks': music_tracks,
+    }
+    toc_path = out_dir / 'toc.json'
+    toc_path.write_text(json.dumps(toc_payload, indent=2) + '\n', encoding='utf-8')
+    return toc_payload
+
+
+def _match_track_number(stem):
+    for pat in _TRACK_NUM_PATTERNS:
+        m = pat.match(stem)
+        if m:
+            return int(m.group(1))
+    return None
+
+
+def import_music(src_dir, out_dir, *, convert='copy', auto_order=False):
+    """Import an existing folder of audio tracks (GOG OGG, FLAC, WAV, MP3) and synthesize toc.json."""
+    src_dir = Path(src_dir).resolve()
+    out_dir = Path(out_dir).resolve()
+    if not src_dir.is_dir():
+        raise FileNotFoundError(f'Source music directory not found: {src_dir}')
+    if convert not in ('copy', 'flac', 'ogg', 'wav'):
+        raise ValueError(f'Unsupported --convert mode: {convert}')
+    if convert != 'copy' and not shutil.which('ffmpeg'):
+        raise RuntimeError(f'ffmpeg is required for --convert {convert}')
+
+    candidates = sorted(
+        p for p in src_dir.iterdir()
+        if p.is_file() and p.suffix.lower() in AUDIO_EXTS
+    )
+    if not candidates:
+        raise RuntimeError(f'No supported audio files ({", ".join(AUDIO_EXTS)}) found in {src_dir}')
+
+    mapped = {}
+    unmatched = []
+    for p in candidates:
+        tnum = _match_track_number(p.stem)
+        if tnum is not None and 2 <= tnum <= 99:
+            # Prefer higher-priority extension if duplicate track numbers exist.
+            if tnum not in mapped or AUDIO_EXTS.index(p.suffix.lower()) < AUDIO_EXTS.index(mapped[tnum].suffix.lower()):
+                mapped[tnum] = p
+        else:
+            unmatched.append(p)
+
+    if not mapped:
+        if not auto_order:
+            raise RuntimeError(
+                f'Could not infer track numbers (02..99) from filenames in {src_dir}; '
+                'rename files to track02.<ext>..track08.<ext> or pass --auto-order.'
+            )
+        for idx, p in enumerate(candidates, start=2):
+            mapped[idx] = p
+
+    music_dir = out_dir / 'music'
+    music_dir.mkdir(parents=True, exist_ok=True)
+
+    # Synthesize Red Book CD TOC: Track 1 data placeholder + contiguous audio tracks 2..N.
+    cursor = 300
+    toc_tracks = [{'track': 1, 'type': 'data', 'msf': frames_to_msf(150), 'frame': 150}]
+    music_tracks = []
+    for tnum in sorted(mapped):
+        src_file = mapped[tnum]
+        if convert == 'copy':
+            dest_ext = src_file.suffix.lower()
+            dest = music_dir / f'track{tnum:02d}{dest_ext}'
+            if src_file.resolve() != dest.resolve():
+                shutil.copy2(src_file, dest)
+        else:
+            dest = music_dir / f'track{tnum:02d}.{convert}'
+            cmd = ['ffmpeg', '-y', '-v', 'error', '-i', str(src_file)]
+            if convert == 'flac':
+                cmd += ['-ar', '44100', '-ac', '2', '-sample_fmt', 's16', '-c:a', 'flac', str(dest)]
+            elif convert == 'ogg':
+                cmd += ['-c:a', 'libvorbis', '-q:a', '6', str(dest)]
+            else:
+                cmd += ['-ar', '44100', '-ac', '2', '-c:a', 'pcm_s16le', str(dest)]
+            subprocess.run(cmd, check=True)
+
+        rate, sample_frames = _probe_audio_duration(dest)
+        frames_44k = (sample_frames * 44100 + rate - 1) // rate
+        cd_frames = max(1, (frames_44k + 587) // 588)
+        toc_tracks.append({
+            'track': tnum,
+            'type': 'audio',
+            'msf': frames_to_msf(cursor),
+            'frame': cursor,
+        })
+        music_tracks.append({
+            'track': tnum,
+            'file': dest.relative_to(out_dir).as_posix(),
+            'source_file': str(src_file),
+            'sample_rate': rate,
+            'sample_frames': sample_frames,
+            'duration_seconds': round(sample_frames / float(rate), 6),
+            'file_bytes': dest.stat().st_size,
+            'file_sha256': sha256_file(dest),
+        })
+        cursor += cd_frames
+
+    toc_payload = {
+        'schema_version': 1,
+        'source': f'import:{src_dir}',
+        'kernel_toc': {
+            'device': 'imported-folder',
+            'first_track': 1,
+            'last_track': toc_tracks[-1]['track'],
+            'leadout_msf': frames_to_msf(cursor),
+            'leadout_frame': cursor,
+            'tracks': toc_tracks,
+        },
+        'music_tracks': music_tracks,
+    }
+    toc_path = out_dir / 'toc.json'
+    toc_path.write_text(json.dumps(toc_payload, indent=2) + '\n', encoding='utf-8')
+    return toc_payload
+
+
 def probe_mci(cue_path, prefix, *, dev_index=0, test_play=False):
     setup = setup_wine_cd(cue_path, prefix, dev_index=dev_index)
     exe = compile_win32_helper('mci_probe_position', MCI_PROBE_C, ['WINMM.LIB', 'KERNEL32.LIB'])
@@ -662,6 +902,19 @@ def main():
     p_ext.add_argument('--skip-data', action='store_true')
     p_ext.add_argument('--skip-audio', action='store_true')
 
+    p_rip = sub.add_parser('rip-cd', help='Rip Red Book audio tracks directly from a physical/virtual CD drive')
+    p_rip.add_argument('--device', type=Path, default=None, help='Optical drive path (default: auto-detect /dev/sr*)')
+    p_rip.add_argument('--out', type=Path, default=DEFAULT_OUT)
+    p_rip.add_argument('--format', choices=('flac', 'ogg', 'wav'), default='flac')
+    p_rip.add_argument('--tracks', type=str, default=None, help='Optional comma-separated track numbers (e.g. 2,3,4)')
+    p_rip.add_argument('--dry-run', action='store_true', help='Inspect TOC and print rip plan without reading audio')
+
+    p_imp = sub.add_parser('import-music', help='Import existing disk audio files (GOG OGG, FLAC, WAV, MP3) and write toc.json')
+    p_imp.add_argument('--src', type=Path, required=True, help='Source folder containing audio tracks')
+    p_imp.add_argument('--out', type=Path, default=DEFAULT_OUT)
+    p_imp.add_argument('--convert', choices=('copy', 'flac', 'ogg', 'wav'), default='copy')
+    p_imp.add_argument('--auto-order', action='store_true', help='Assign tracks 2..N alphabetically if filenames lack numbers')
+
     args = cli.parse_args()
     if args.cmd == 'mount':
         print(json.dumps(setup_wine_cd(args.cue, args.prefix, dev_index=args.dev_index), indent=2))
@@ -683,6 +936,19 @@ def main():
         print(json.dumps({
             'out': str(args.out.resolve()),
             'extracted_data_files': payload['extracted_data_files'],
+            'music_tracks': len(payload['music_tracks']),
+            'toc': str((args.out / 'toc.json').resolve()),
+        }, indent=2))
+        return 0
+    if args.cmd == 'rip-cd':
+        tracks = [int(tok.strip()) for tok in args.tracks.split(',') if tok.strip()] if args.tracks else None
+        payload = rip_cd(args.out, device=args.device, fmt=args.format, tracks=tracks, dry_run=args.dry_run)
+        print(json.dumps(payload, indent=2))
+        return 0
+    if args.cmd == 'import-music':
+        payload = import_music(args.src, args.out, convert=args.convert, auto_order=args.auto_order)
+        print(json.dumps({
+            'out': str(args.out.resolve()),
             'music_tracks': len(payload['music_tracks']),
             'toc': str((args.out / 'toc.json').resolve()),
         }, indent=2))

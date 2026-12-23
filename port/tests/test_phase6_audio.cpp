@@ -1,5 +1,6 @@
 #include "headless_backend.hpp"
 #include <algorithm>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -722,6 +723,89 @@ void bank_lifetime() {
     CHECK(std::ranges::any_of(pcm, [](auto v) { return v != 0; }));
     CHECK(previous.expired());
 }
+
+void music_dir_and_multiformat() {
+    namespace fs = std::filesystem;
+    const char* scratch = std::getenv("RACING_BUILD_SCRATCH");
+    const fs::path root =
+        (scratch && *scratch ? fs::path(scratch) : fs::temp_directory_path()) /
+        "rd_music_dir_multiformat_test";
+    std::error_code ec;
+    fs::remove_all(root, ec);
+    fs::create_directories(root);
+    struct Cleanup {
+        fs::path p;
+        ~Cleanup() {
+            std::error_code e;
+            fs::remove_all(p, e);
+        }
+    } cleanup{root};
+
+    auto write_tone = [](const fs::path& path, int format, int rate, int channels, int frames) {
+        SF_INFO info{};
+        info.samplerate = rate;
+        info.channels = channels;
+        info.format = format;
+        SNDFILE* sf = sf_open(path.c_str(), SFM_WRITE, &info);
+        CHECK(sf != nullptr);
+        std::vector<i16> samples(std::size_t(frames) * std::size_t(channels));
+        for (int i = 0; i < frames; ++i) {
+            const i16 val = i16(((i % 64) < 32) ? 6000 : -6000);
+            for (int c = 0; c < channels; ++c)
+                samples[std::size_t(i) * std::size_t(channels) + std::size_t(c)] = val;
+        }
+        CHECK(sf_writef_short(sf, samples.data(), frames) == frames);
+        CHECK(sf_close(sf) == 0);
+    };
+
+    // Track 2: 44.1 kHz stereo WAV, Track 3: 44.1 kHz stereo OGG Vorbis,
+    // Track 4: 44.1 kHz stereo FLAC, Track 5: 48 kHz mono WAV (resampling + mono upmix).
+    write_tone(root / "track02.wav", SF_FORMAT_WAV | SF_FORMAT_PCM_16, 44100, 2, 4410);
+    write_tone(root / "Track_03.ogg", SF_FORMAT_OGG | SF_FORMAT_VORBIS, 44100, 2, 4410);
+    write_tone(root / "04.flac", SF_FORMAT_FLAC | SF_FORMAT_PCM_16, 44100, 2, 4410);
+    write_tone(root / "ignition05.wav", SF_FORMAT_WAV | SF_FORMAT_PCM_16, 48000, 1, 4800);
+
+    headless::TocCdAudio cd = headless::TocCdAudio::from_music_dir(root);
+    CHECK(cd.probe_media());
+    CHECK(cd.track_count() == 5);
+    hal::CdTrackInfo t1{};
+    CHECK(cd.query_track(1, t1) && t1.is_data);
+
+    std::array<i16, 1024> buf{};
+    for (i32 track = 2; track <= 5; ++track) {
+        hal::CdTrackInfo info{};
+        CHECK(cd.query_track(track, info) && !info.is_data && info.length_frames > 0);
+        CHECK(cd.play_range(info.start_frame, info.start_frame + info.length_frames - 1));
+        CHECK(cd.probe_media() && cd.is_playing() && cd.current_track() == track);
+        std::ranges::fill(buf, 0);
+        cd.mix_into(buf, 44100);
+        CHECK(std::ranges::any_of(buf, [](i16 s) { return s != 0; }));
+        if (track == 5) {
+            for (std::size_t i = 0; i < buf.size(); i += 2) CHECK(buf[i] == buf[i + 1]);
+        }
+        CHECK(cd.close());
+    }
+
+    // Also verify toc.json mode resolves non-FLAC formats (.ogg / .wav) cleanly.
+    const fs::path toc_dir = root / "with_toc";
+    fs::create_directories(toc_dir / "music");
+    write_tone(toc_dir / "music" / "track02.ogg", SF_FORMAT_OGG | SF_FORMAT_VORBIS, 44100, 2, 4410);
+    {
+        std::ofstream out(toc_dir / "toc.json");
+        out << R"({"kernel_toc":{"leadout_frame":310,"tracks":[{"track":1,"frame":150,"type":"data"},{"track":2,"frame":300,"type":"audio"}]}})";
+    }
+    headless::TocCdAudio cd_toc(toc_dir / "toc.json");
+    CHECK(cd_toc.probe_media() && cd_toc.track_count() == 2);
+    CHECK(cd_toc.play_range(300, 309));
+    std::ranges::fill(buf, 0);
+    cd_toc.mix_into(buf, 44100);
+    CHECK(std::ranges::any_of(buf, [](i16 s) { return s != 0; }));
+    CHECK(cd_toc.close());
+
+    // Emptying the music directory clears media_present() on the next probe.
+    for (const auto& entry : fs::directory_iterator(root)) fs::remove_all(entry.path());
+    CHECK(!cd.probe_media() && !cd.media_present() && cd.track_count() == 0);
+}
 } // namespace
 
 int main(int argc, char** argv) {
@@ -1069,6 +1153,7 @@ int main(int argc, char** argv) {
     short_loop_overrun();
     fragmented_output();
     retail_samples();
+    music_dir_and_multiformat();
     {
         headless::TocCdAudio cd;
         cd.set_tracks({{1, true, hal::CdMsf::from_frames(150), 150, 100},

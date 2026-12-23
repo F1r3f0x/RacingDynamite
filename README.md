@@ -38,6 +38,21 @@ the default Championship, steer with the arrow keys, and use Escape to
 pause. Alt+Enter switches between windowed and desktop fullscreen display. Alt+F4 exits. Add `--race-ghost build/ghosts/original/MOOSEJAW.GST`
 to drive against a local recording.
 
+### Music from Disk (No CD Required)
+
+`racing_dynamite` streams Red Book music directly from disk via `libsndfile` (`.flac`, `.ogg`, `.wav`, and `.mp3`, including automatic resampling and mono upmix):
+
+- **Default (`--assets DIR`)**: reads `<assets>/toc.json` and streams `<assets>/music/track02..08.{flac,ogg,wav,mp3}`.
+- **Zero-`toc.json` folder mode (`--music-dir DIR`)**: pass `--music-dir /path/to/music` to scan a folder directly (supports `track02.*`, `02.*`, `ignition02.*`, etc.) and synthesize the CD TOC automatically without needing `toc.json`.
+- **Extract / rip / import helpers (`tools/port_cd.py`)**:
+  ```sh
+  # Rip directly from a physical/virtual CD drive (/dev/sr0) to lossless FLAC + toc.json
+  python3 tools/port_cd.py rip-cd --out build/port-assets --format flac
+
+  # Import existing audio tracks (e.g. GOG OGG files or local FLAC/WAV/MP3) + generate toc.json
+  python3 tools/port_cd.py import-music --src /path/to/music --out build/port-assets
+  ```
+
 ## Project status
 
 | Area | Status | Notes |

@@ -102,9 +102,13 @@ private:
 class TocCdAudio final : public hal::ICdAudio {
 public:
     explicit TocCdAudio(std::filesystem::path toc = {});
+    TocCdAudio(TocCdAudio&&) noexcept;
+    TocCdAudio& operator=(TocCdAudio&&) noexcept;
+    static TocCdAudio from_music_dir(std::filesystem::path music_dir);
     bool probe_media() override;
     ~TocCdAudio() override;
     bool load_toc_json(const std::filesystem::path& toc_json_path);
+    bool load_music_dir(const std::filesystem::path& music_dir);
     void set_tracks(std::vector<hal::CdTrackInfo> tracks, i32 leadout_frame);
 
     bool media_present() const noexcept override { return media_present_; }
@@ -129,9 +133,11 @@ private:
     struct Stream;
     std::unique_ptr<Stream> stream_;
     std::filesystem::path toc_, music_;
+    std::vector<std::filesystem::path> track_files_;
     i64 sample_ = 0, end_sample_ = 0;
     u32 phase_ = 0, rate_ = 0;
     bool select_track(i32 track);
+    bool music_dir_mode_ = false;
     bool audio_enabled_ = true;
     bool media_present_ = false;
     bool playing_ = false;

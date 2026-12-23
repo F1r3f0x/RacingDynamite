@@ -37,7 +37,7 @@ void capture(const std::filesystem::path& root, unsigned& sequence, std::span<co
 }
 
 int run(int argc, char** argv) {
-    std::filesystem::path assets = "build/port-assets", ghost, socket, profile_path;
+    std::filesystem::path assets = "build/port-assets", music_dir, ghost, socket, profile_path;
     bool intro = true;
     unsigned limit = 0;
     rd::headless::TcpTransport net;
@@ -59,6 +59,8 @@ int run(int argc, char** argv) {
             profile_path = argv[++i];
         else if (arg == "--assets" && i + 1 < argc)
             assets = argv[++i];
+        else if (arg == "--music-dir" && i + 1 < argc)
+            music_dir = argv[++i];
         else if (arg == "--race-ghost" && i + 1 < argc)
             ghost = argv[++i];
         else if (arg == "--ticks" && i + 1 < argc) {
@@ -67,7 +69,7 @@ int run(int argc, char** argv) {
             auto result = std::from_chars(value.data(), end, limit);
             if (result.ec != std::errc{} || result.ptr != end || !limit) return 2;
         } else {
-            std::cerr << "Usage: racing_dynamite [--host IPv4:PORT | --join IPv4:PORT] [--debug-socket PATH] [--assets DIR] [--profile DIR] [--no-intro] "
+            std::cerr << "Usage: racing_dynamite [--host IPv4:PORT | --join IPv4:PORT] [--debug-socket PATH] [--assets DIR] [--music-dir DIR] [--profile DIR] [--no-intro] "
                          "[--race-ghost FILE] [--ticks N]\n";
             return 2;
         }
@@ -75,7 +77,9 @@ int run(int argc, char** argv) {
     rd::sdl::Backend backend;
     if (!backend.open()) throw std::runtime_error(SDL_GetError());
     rd::headless::PosixCaseInsensitiveVfs files(assets / "data");
-    rd::headless::TocCdAudio cd(assets / "toc.json");
+    rd::headless::TocCdAudio cd = music_dir.empty()
+                                      ? rd::headless::TocCdAudio(assets / "toc.json")
+                                      : rd::headless::TocCdAudio::from_music_dir(music_dir);
     rd::EngineContext ctx;
     ctx.services.clock = &backend;
     ctx.services.video = &backend;

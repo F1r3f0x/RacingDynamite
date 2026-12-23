@@ -49,7 +49,7 @@ class AudioOutput final : public rd::hal::IAudioOutput {
 int main(int argc, char** argv) {
     if (argc == 3 && std::string_view(argv[1]) == "--startup-trace")
         return rd::headless::trace_startup(argv[2], std::cin, std::cout);
-    std::filesystem::path assets_dir = "build/port-assets";
+    std::filesystem::path assets_dir = "build/port-assets", music_dir;
     std::filesystem::path trace_out, frame_out, wav_out, settings_in, settings_out;
     std::filesystem::path ghost_in, ghost_out, race_ghost;
     bool render = false, intro = false;
@@ -135,6 +135,8 @@ int main(int argc, char** argv) {
             }
         } else if (arg == "--settings-in" && i + 1 < argc) {
             settings_in = argv[++i];
+        } else if (arg == "--music-dir" && i + 1 < argc) {
+            music_dir = argv[++i];
         } else if (arg == "--settings-out" && i + 1 < argc) {
             settings_out = argv[++i];
         } else if (arg == "--wav-out" && i + 1 < argc) {
@@ -146,7 +148,7 @@ int main(int argc, char** argv) {
         } else if (arg == "--serve-once") {
             serve_once = true;
         } else {
-            std::cerr << "Usage: rd_headless --startup-trace DIR < inputs.json\n       rd_headless [--assets DIR] [--ticks N] [--auto-drive|--auto-drive-both] [--until-results] [--tap SCAN]... [--hold SCAN BEGIN END]... [--trace-out FILE] [--frame-out TGA] "
+            std::cerr << "Usage: rd_headless --startup-trace DIR < inputs.json\n       rd_headless [--assets DIR] [--music-dir DIR] [--ticks N] [--auto-drive|--auto-drive-both] [--until-results] [--tap SCAN]... [--hold SCAN BEGIN END]... [--trace-out FILE] [--frame-out TGA] "
                          "[--ghost-in FILE | --race-ghost FILE] [--ghost-out FILE] [--render-ghost] [--intro] [--settings-in FILE] [--settings-out FILE] "
                          "[--cd-track N] [--no-music] [--wav-out FILE] [--host IPv4:PORT | --join IPv4:PORT] [--debug-socket SOCK] [--serve-once]\n";
             return 2;
@@ -175,7 +177,9 @@ int main(int argc, char** argv) {
     rd::headless::HeadlessVideoOutput video;
     rd::headless::HeadlessInputSource input;
     rd::headless::PosixCaseInsensitiveVfs vfs(assets_dir / "data");
-    rd::headless::TocCdAudio cd(assets_dir / "toc.json");
+    rd::headless::TocCdAudio cd = music_dir.empty()
+                                      ? rd::headless::TocCdAudio(assets_dir / "toc.json")
+                                      : rd::headless::TocCdAudio::from_music_dir(music_dir);
 
     AudioOutput audio;
     rd::EngineContext ctx{};

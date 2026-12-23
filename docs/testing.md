@@ -20,7 +20,7 @@ All native unit and subsystem tests live in `port/tests/test_*.cpp` and are regi
 | `rd_phase5_tests` | `port/tests/test_phase5_gfx.cpp` | Color/palette state, surface system, sprite atlas, 2D renderer, font system |
 | `rd_phase5b_tests` | `port/tests/test_phase5b_lisa3d.cpp` | Lisa3D camera, spatial grid, object transforms, visibility |
 | `rd_raster_tests` | `port/tests/test_phase5b_raster.cpp` | Perspective, flat, textured, shadow, billboard, and composited polygon rasterizer |
-| `rd_audio_tests` | `port/tests/test_phase6_audio.cpp` | `.WAV`/`.PAT`/`.XI`/`.RW8` decoders, virtual voice pool, software stereo PCM mixer, CD-DA transport |
+| `rd_audio_tests` | `port/tests/test_phase6_audio.cpp` | `.WAV`/`.PAT`/`.XI`/`.RW8` decoders, virtual voice pool, software stereo PCM mixer, CD-DA transport, and zero-`toc.json` multi-format (`flac`/`ogg`/`wav`/`mp3`) music directory playback |
 | `rd_input_tests` | `port/tests/test_phase6_input.cpp` | PC scancode buffer, key repeat, hotkeys, joystick axis curves |
 | `rd_road_tests` | `port/tests/test_phase7_road.cpp` | Road spline geometry, rail insets, track sequences |
 | `rd_vehicle_tests` | `port/tests/test_phase7_vehicles.cpp` | Vehicle setup, poses, roster, stats |
