@@ -41,6 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Updated `docs/roadmap.md` and `docs/README.md` to introduce Phase 4 milestone.
 
 ### Fixed
+- **Enhanced Edition**: Show championship award message text (previously only visible in Original graphics).
 - **Vehicle Roster, Audio & Scenery Animation Parity**:
   - Expanded vehicle roster from 8 to all 11 authentic Ignition archetypes (COOP, EVOR, BUGGY, ENFORCER, RED-DEVIL, SCHOOL BUS, SMOKE, BUG, MONSTER, VEGAS, IGNITION) mapped to exact `CARS.MSH` submesh offsets and vehicle physics specs (`0x00494a70`, `0x00495800`).
   - Added Gravis UltraSound GF1 `.PAT` patch loader (`SoundPool_LoadPat`, `FUN_004582b0`) with transparent `.PAT` fallback in `SoundPool_LoadWav`, enabling engine and horn audio for COP, JEEP, SCHOOL, TRUCK, and VAN.

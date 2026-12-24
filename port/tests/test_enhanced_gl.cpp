@@ -264,6 +264,57 @@ void run_track_suite(rd::enhanced::GlRaceRenderer& renderer, const rd::enhanced:
     require(st.candidate_objects > 0 && st.opaque_tris > 0 && st.draw_calls > 0 && st.total_ms >= 0.0,
             std::string(tc.name) + " expected valid RaceRenderStats");
 
+    // Regression check: championship award page text renders in GL at 1280x800 + auto HUD scale
+    if (tc.index == 0 && !tc.split) {
+        ctx.platform.race_paused = 0;
+        ctx.world.results.page = 7;
+        ctx.world.results.award_tier = 0;
+        ctx.world.results.exit = rd::RaceWorldState::Results::none;
+        ctx.world.results.scores[0] = 50;
+        ctx.world.racers[0].has_quit_or_finished = 1;
+        ctx.world.racers[0].finish_position = 1;
+
+        rd::enhanced::EnhancedConfig award_cfg;
+        award_cfg.resolution_mode = rd::enhanced::ResolutionMode::custom;
+        award_cfg.custom_width = 1280;
+        award_cfg.custom_height = 800;
+        award_cfg.aspect_mode = rd::enhanced::AspectMode::hor_plus;
+        award_cfg.hud_scale = rd::enhanced::HudScale::auto_scale;
+
+        std::vector<std::uint8_t> en_rgba(static_cast<std::size_t>(fb_w) * fb_h * 4);
+        std::vector<std::uint8_t> de_rgba(static_cast<std::size_t>(fb_w) * fb_h * 4);
+        gl.PixelStorei(GL_PACK_ALIGNMENT, 4);
+
+        ctx.world.settings.language_id = 0;
+        renderer.render_race(ctx, fb_w, fb_h, award_cfg, &interp, 1.0);
+        require(gl.GetError() == GL_NO_ERROR, "award overlay EN GL error");
+        gl.ReadPixels(0, 0, fb_w, fb_h, GL_RGBA, GL_UNSIGNED_BYTE, en_rgba.data());
+
+        ctx.world.settings.language_id = 1;
+        renderer.render_race(ctx, fb_w, fb_h, award_cfg, &interp, 1.0);
+        require(gl.GetError() == GL_NO_ERROR, "award overlay DE GL error");
+        gl.ReadPixels(0, 0, fb_w, fb_h, GL_RGBA, GL_UNSIGNED_BYTE, de_rgba.data());
+
+        // Compare inside the upper-middle award text band (far above the y=460 prompt).
+        std::size_t diff_pixels = 0;
+        const int x0 = fb_w * 42 / 100, x1 = fb_w * 78 / 100;
+        const int y0 = fb_h * 45 / 100, y1 = fb_h * 72 / 100; // bottom-up GL coords
+        for (int y = y0; y < y1; ++y) {
+            for (int x = x0; x < x1; ++x) {
+                const std::size_t off = (static_cast<std::size_t>(y) * fb_w + x) * 4;
+                if (en_rgba[off] != de_rgba[off] || en_rgba[off + 1] != de_rgba[off + 1] ||
+                    en_rgba[off + 2] != de_rgba[off + 2]) {
+                    ++diff_pixels;
+                }
+            }
+        }
+        require(diff_pixels > 100,
+                "championship award overlay text missing in GL at 1280x800 auto HUD scale (diff=" +
+                    std::to_string(diff_pixels) + ")");
+        std::cout << "  [OK] Championship award overlay text verified at 1280x800 auto HUD scale (diff="
+                  << diff_pixels << " px)\n";
+    }
+
     engine.shutdown();
     std::cout << "  [OK] " << tc.name << " rendered across all 6 resolutions (interp, Hor+, 4:3, Pause, read-only)\n";
 }

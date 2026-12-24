@@ -630,6 +630,9 @@ void results(int tier = -1, int language = 0, int place = 1, bool split = false,
         } else {
             check(cd.is_playing() && cd.current_track() == 8);
             check(w.results.page == 7 && w.results.award_tier == tier);
+            const auto lines = w.award_lines(640, 480);
+            check(lines.size() >= 5);
+            if (w.settings.language_id == 0) check(lines[0].text == "CONGRATULATIONS!");
         }
         output();
         press(28);

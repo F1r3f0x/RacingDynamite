@@ -188,6 +188,63 @@ void RaceWorldState::accept_results(i32& credits, int prompt) {
         results.exit = Results::retry;
 }
 
+std::vector<RaceWorldState::AwardLine> RaceWorldState::award_lines(int pitch, int screen_height) const {
+    const int tier = results.award_tier;
+    if (tier < 0 || tier > 3) return {};
+    static constexpr std::string_view leagues[6][4] = {
+        {"NOVICE", "AMATEUR", "PRO", "MIRROR MODE"},
+        {"ANFbNGER", "FORTGESCHRITTENER", "PROFI", "SPIEGELMODUS"},
+        {"PRINCIPIANTI", "DILETTANTI", "PRO", "SPECCHIO"},
+        {"NOVATO", "AMATEUR", "PRO", "MODO ESPEJO"},
+        {"NYBcRJAR", "AMATcR", "PRO", "SPEGEL"},
+        {"DEBUTANT", "AMATEUR", "PRO", "MODE MIRROIR"}};
+    static constexpr std::string_view message[6][7] = {
+        {"CONGRATULATIONS!", "YOU HAVE COMPLETED THE", "%s CHAMPIONSHIP", "AT FIRST PLACE WITH",
+         "AT SECOND PLACE WITH", "AT THIRD PLACE WITH", "A SCORE OF %d PTS."},
+        {"SUPER!", "SIE HABEN DIE", "%s MEISTERSCHAFT", "AUF DEM ERSTEN PLATZ", "AUF DEM ZWEITEN PLATZ",
+         "AUF DEM DRITTEN PLATZ", "MIT %d PUNKTEN GESCHAFFT!"},
+        {"CONGRATULAZIONI!", "HAI COMPLETATO IL", "CAMPIONATO %s", "PRIMO CLASSIFICATO CON",
+         "SECONDO CLASSIFICATO CON", "TERZO CLASSIFICATO CON", "UN PUNTEGGIO DI %d PUNTI"},
+        {"jFELICIDADES!", "HAS COMPLETADO EL", "CAMPEONATO %s", "EN PRIMERA POSICION CON",
+         "EN SEGUNDA POSICION CON", "EN TERCERA POSICION CON", "UNA PUNTUACION DE %d PTS."},
+        {"GRATTIS!", "DU HAR KLARAT", "%s-NIVaN", "Pa FcRSTA PLATS", "Pa ANDRA PLATS",
+         "Pa TREDJE PLATS", "MED %d PObNG."},
+        {"FELICITATIONS !", "VOUS AVEZ TERMINE LE", "CHAMPIONNAT %s", "A LA PREMIERE PLACE AVEC",
+         "A LA SECONDE PLACE AVEC", "A LA TROISIEME PLACE AVEC", "UN SCORE DE %d POINTS."}};
+    static constexpr std::string_view next[6] = {
+        "NOW TRY THE %s LEAGUE!",   "VERSUCHEN SIE JETZT DIE %s STUFE!", "ORA PROVA IL CAMPIONATO %s!",
+        "AHORA PRUEBA LA LIGA %s!", "NU KAN DU PROVA %s-NIVaN!",         "ESSAYEZ LE CHAMPIONNAT %s!"};
+    static constexpr std::string_view gold[6][2] = {
+        {"YOU MUST ACHIEVE THE", "GOLD STATUE TO ADVANCE."},
+        {"SIE MhSSEN DEN GOLD-POKAL GEWINNEN", "UM ZUR NbCHSTEN STUFE ZU GELANGEN."},
+        {"PER POTER AVANZARE DEVI", "OTTENERE LA STATUA D'ORO."},
+        {"DEBES OBTENER LA ESTATUA", "DE ORO PARA AVANZAR."},
+        {"DU MaSTE Fa GULDSTATYETTEN", "FcR ATT FORTSbTTA."},
+        {"VOUS DEVEZ ATTEINDRE LA", "STATUE D'OR POUR AVANCER."}};
+    auto format = [](std::string_view pattern, std::string_view value) {
+        return std::string(pattern).replace(pattern.find('%'), 2, value);
+    };
+    const auto lang = std::min(5u, settings.language_id);
+    const int place = championship_place(0);
+    const auto& line = message[lang];
+    const auto score = std::to_string(results.scores[0] + points(0));
+    const int x = pitch / 2 - 68, y = int(screen_height * .4);
+    std::vector<AwardLine> out;
+    out.reserve(7);
+    out.push_back({x, y - 45, 8, std::string(line[0])});
+    out.push_back({x, y - 22, 8, std::string(line[1])});
+    out.push_back({x, y - 5, 8, format(line[2], leagues[lang][tier])});
+    if (place >= 1 && place <= 3) out.push_back({x, y + 15, 8, std::string(line[2 + place])});
+    out.push_back({x, y + 35, 8, format(line[6], score)});
+    if (place == 1) {
+        if (tier < 3) out.push_back({-1, y + 75, 8, format(next[lang], leagues[lang][tier + 1])});
+    } else {
+        out.push_back({-1, y + 65, 8, std::string(gold[lang][0])});
+        out.push_back({-1, y + 80, 8, std::string(gold[lang][1])});
+    }
+    return out;
+}
+
 bool Engine::draw_results() {
     auto& w = ctx_.world;
     auto& result = w.results;
@@ -265,55 +322,12 @@ bool Engine::draw_results() {
         return draw(-1, screen_height - (high ? 16 : 10), high ? 8 : 7, labels.prompt);
     }
     if (result.page == 7 && result.award_tier >= 0) {
-        static constexpr std::string_view leagues[6][4] = {
-            {"NOVICE", "AMATEUR", "PRO", "MIRROR MODE"},
-            {"ANFbNGER", "FORTGESCHRITTENER", "PROFI", "SPIEGELMODUS"},
-            {"PRINCIPIANTI", "DILETTANTI", "PRO", "SPECCHIO"},
-            {"NOVATO", "AMATEUR", "PRO", "MODO ESPEJO"},
-            {"NYBcRJAR", "AMATcR", "PRO", "SPEGEL"},
-            {"DEBUTANT", "AMATEUR", "PRO", "MODE MIRROIR"}};
-        static constexpr std::string_view message[6][7] = {
-            {"CONGRATULATIONS!", "YOU HAVE COMPLETED THE", "%s CHAMPIONSHIP", "AT FIRST PLACE WITH",
-             "AT SECOND PLACE WITH", "AT THIRD PLACE WITH", "A SCORE OF %d PTS."},
-            {"SUPER!", "SIE HABEN DIE", "%s MEISTERSCHAFT", "AUF DEM ERSTEN PLATZ", "AUF DEM ZWEITEN PLATZ",
-             "AUF DEM DRITTEN PLATZ", "MIT %d PUNKTEN GESCHAFFT!"},
-            {"CONGRATULAZIONI!", "HAI COMPLETATO IL", "CAMPIONATO %s", "PRIMO CLASSIFICATO CON",
-             "SECONDO CLASSIFICATO CON", "TERZO CLASSIFICATO CON", "UN PUNTEGGIO DI %d PUNTI"},
-            {"jFELICIDADES!", "HAS COMPLETADO EL", "CAMPEONATO %s", "EN PRIMERA POSICION CON",
-             "EN SEGUNDA POSICION CON", "EN TERCERA POSICION CON", "UNA PUNTUACION DE %d PTS."},
-            {"GRATTIS!", "DU HAR KLARAT", "%s-NIVaN", "Pa FcRSTA PLATS", "Pa ANDRA PLATS",
-             "Pa TREDJE PLATS", "MED %d PObNG."},
-            {"FELICITATIONS !", "VOUS AVEZ TERMINE LE", "CHAMPIONNAT %s", "A LA PREMIERE PLACE AVEC",
-             "A LA SECONDE PLACE AVEC", "A LA TROISIEME PLACE AVEC", "UN SCORE DE %d POINTS."}};
-        static constexpr std::string_view next[6] = {
-            "NOW TRY THE %s LEAGUE!",   "VERSUCHEN SIE JETZT DIE %s STUFE!", "ORA PROVA IL CAMPIONATO %s!",
-            "AHORA PRUEBA LA LIGA %s!", "NU KAN DU PROVA %s-NIVaN!",         "ESSAYEZ LE CHAMPIONNAT %s!"};
-        static constexpr std::string_view gold[6][2] = {
-            {"YOU MUST ACHIEVE THE", "GOLD STATUE TO ADVANCE."},
-            {"SIE MhSSEN DEN GOLD-POKAL GEWINNEN", "UM ZUR NbCHSTEN STUFE ZU GELANGEN."},
-            {"PER POTER AVANZARE DEVI", "OTTENERE LA STATUA D'ORO."},
-            {"DEBES OBTENER LA ESTATUA", "DE ORO PARA AVANZAR."},
-            {"DU MaSTE Fa GULDSTATYETTEN", "FcR ATT FORTSbTTA."},
-            {"VOUS DEVEZ ATTEINDRE LA", "STATUE D'OR POUR AVANCER."}};
-        const int tier = result.award_tier;
         const int place = w.championship_place(0);
         if (place <= 3)
             renderer.draw_sprite(*w.raster.result_sprites, w.raster.trophies[place - 1],
                                  {(pitch / 2 - 108) * 256, int(screen_height * 102.4)});
-        auto format = [](std::string_view pattern, std::string_view value) {
-            return std::string(pattern).replace(pattern.find('%'), 2, value);
-        };
-        const auto& line = message[lang];
-        auto points = std::to_string(result.scores[0] + w.points(0));
-        const int x = pitch / 2 - 68, y = int(screen_height * .4);
-        if (!draw(x, y - 45, 8, line[0]) || !draw(x, y - 22, 8, line[1]) ||
-            !draw(x, y - 5, 8, format(line[2], leagues[lang][tier])) ||
-            (place <= 3 && !draw(x, y + 15, 8, line[2 + place])) || !draw(x, y + 35, 8, format(line[6], points)))
-            return false;
-        if (place == 1) {
-            if (tier < 3 && !draw(-1, y + 75, 8, format(next[lang], leagues[lang][tier + 1]))) return false;
-        } else if (!draw(-1, y + 65, 8, gold[lang][0]) || !draw(-1, y + 80, 8, gold[lang][1]))
-            return false;
+        for (const auto& l : w.award_lines(pitch, screen_height))
+            if (!draw(l.x, l.y, l.slot, l.text)) return false;
         return draw(-1, screen_height - (high ? 20 : 10), high ? 8 : 7, labels.prompt);
     }
     if (result.page == 7 && !w.qualified()) {

@@ -2003,6 +2003,10 @@ void GlRaceRenderer::draw_results_overlay(EngineContext& ctx, i32 target_h, cons
                 renderer.draw_sprite(*w.raster.result_sprites, w.raster.trophies[place - 1],
                                      {(320 - 108) * 256, static_cast<i32>(480 * 102.4)});
             }
+            for (const auto& l : w.award_lines(640, 480)) {
+                draw_text_readonly(ctx.fonts, ctx.sprites, renderer, l.text, w.hud_fonts[l.slot],
+                                   l.x < 0 ? 320 : l.x, l.y, l.x < 0 ? 1 : 0);
+            }
             const i32 font = w.hud_fonts[8];
             const std::string_view prompt = labels.prompt ? labels.prompt : "";
             if (!prompt.empty()) {

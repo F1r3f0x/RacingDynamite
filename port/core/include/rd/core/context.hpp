@@ -639,6 +639,11 @@ struct RaceWorldState {
     bool last_track() const;
     int points(std::size_t index) const;
     int championship_place(std::size_t driver) const;
+    struct AwardLine {
+        int x, y, slot;
+        std::string text; // x < 0 => centered on pitch / 2
+    };
+    std::vector<AwardLine> award_lines(int pitch, int screen_height) const;
     void finalize_championship();
     void accept_results(i32& credits, int prompt = 0);
     bool results_fading() const;
