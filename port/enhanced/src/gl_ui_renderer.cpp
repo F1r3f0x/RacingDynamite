@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
+#include <ctime>
 
 namespace rd::enhanced {
 namespace {
@@ -855,6 +856,330 @@ void GlUiRenderer::draw_perf_overlay(int fb_w, int fb_h, const PerfOverlayData& 
     }
 
     flush_ui(fb_w, fb_h);
+}
+
+void GlUiRenderer::draw_debug_overlay(int fb_w, int fb_h, const DebugOverlayData& data) {
+    if (!gl_ || fb_w <= 0 || fb_h <= 0) return;
+
+    struct Line {
+        std::string text;
+        float r = 0.90f, g = 0.93f, b = 0.97f;
+    };
+
+    auto format_clock = [](f64 sec) -> std::string {
+        const f64 clamped = std::max(0.0, sec);
+        const int total_cs = static_cast<int>(std::floor(clamped * 100.0 + 1e-6));
+        const int mins = total_cs / 6000;
+        const int secs = (total_cs / 100) % 60;
+        const int cs = total_cs % 100;
+        char tbuf[32];
+        std::snprintf(tbuf, sizeof(tbuf), "%02d:%02d.%02d", mins, secs, cs);
+        return tbuf;
+    };
+
+    char buf[256];
+    std::vector<Line> lines;
+    lines.reserve(24);
+
+    if (data.in_race) {
+        const std::string_view tname =
+            data.track_name.empty() ? std::string_view("RACE") : std::string_view(data.track_name);
+        if (data.classic_graphics) {
+            std::snprintf(buf, sizeof(buf), "DEBUG [F11]  %.*s (#%d)  Classic %dx%d  %s%s",
+                          static_cast<int>(tname.size()), tname.data(), data.track_index,
+                          data.classic_w, data.classic_h, data.split_screen ? "Split" : "Solo",
+                          data.paused ? " [PAUSED]" : "");
+        } else {
+            const std::string_view asp =
+                data.aspect_label.empty() ? std::string_view("Hor+") : std::string_view(data.aspect_label);
+            std::snprintf(buf, sizeof(buf), "DEBUG [F11]  %.*s (#%d)  Enhanced [%.*s]  %s%s%s",
+                          static_cast<int>(tname.size()), tname.data(), data.track_index,
+                          static_cast<int>(asp.size()), asp.data(),
+                          data.split_screen ? "Split" : "Solo", data.paused ? " [PAUSED]" : "",
+                          data.free_cam_active ? " [FREECAM]" : "");
+        }
+        lines.push_back({buf, 0.30f, 0.92f, 0.98f});
+
+        const std::string clk = format_clock(data.race_seconds);
+        std::snprintf(buf, sizeof(buf), "Time  %s (%.3fs)  Elap:%.2f  CD:%.1f",
+                      clk.c_str(), data.race_seconds, data.race_elapsed, data.countdown);
+        lines.push_back({buf, 0.96f, 0.95f, 0.80f});
+
+        std::snprintf(buf, sizeof(buf), "Tick  Race:%u  Phys:%u  App:%llu  Int:%s(%.2f)  RNG:%08X",
+                      data.race_ticks, data.physics_steps,
+                      static_cast<unsigned long long>(data.app_ticks),
+                      data.interp_enabled ? "On" : "Off", data.interp_alpha, data.ai_random);
+        lines.push_back({buf, 0.92f, 0.95f, 0.99f});
+
+        if (data.has_race_stats) {
+            const auto& r = data.race;
+            std::snprintf(buf, sizeof(buf),
+                          "Disp  Win:%dx%d  Ren:%dx%d  Sc:%.1fx%.1f  dB:%.1f  SeamR:%d",
+                          data.win_w, data.win_h, r.render_w, r.render_h, r.scale_x, r.scale_y,
+                          r.depth_bias, r.seam_radius);
+        } else {
+            std::snprintf(buf, sizeof(buf), "Disp  Win:%dx%d  Classic:%dx%d",
+                          data.win_w, data.win_h, data.classic_w, data.classic_h);
+        }
+        lines.push_back({buf, 0.78f, 0.85f, 0.92f});
+
+        const int vc = std::clamp(data.view_count, 0, 2);
+        for (int v = 0; v < vc; ++v) {
+            const auto& vt = data.views[static_cast<std::size_t>(v)];
+            const f64 dy = vt.car_y - vt.ground_y;
+            std::snprintf(buf, sizeof(buf),
+                          "Car%d  Pos:(%8.1f,%7.1f,%8.1f)  Gnd:%6.1f(dY:%+.1f)",
+                          v, vt.car_x, vt.car_y, vt.car_z, vt.ground_y, dy);
+            lines.push_back({buf, 0.98f, 0.88f, 0.48f});
+
+            std::snprintf(buf, sizeof(buf),
+                          "      Ang: Y:%6.1f P:%5.1f R:%5.1f deg  Spd:%5.1f G:%d Lap:%d",
+                          vt.car_yaw_deg, vt.car_pitch_deg, vt.car_roll_deg, vt.car_speed, vt.gear,
+                          vt.lap);
+            lines.push_back({buf, 0.94f, 0.90f, 0.68f});
+
+            std::string flags;
+            auto append_flag = [&](const char* f) {
+                if (!flags.empty()) flags += ',';
+                flags += f;
+            };
+            if (vt.airborne) append_flag("AIR");
+            if (vt.offroad) append_flag("OFF");
+            if (vt.wrecked) append_flag("WRK");
+            if (vt.rear_view) append_flag("REAR");
+            if (vt.drift) append_flag("DRF");
+            if (flags.empty()) flags = "-";
+
+            if (vt.has_ground_hit) {
+                std::snprintf(buf, sizeof(buf),
+                              "      Road:Sec:%d(W:%d) Gate:%d Mat:%d GndObj:%u(s%d k%d m%d) [%s]",
+                              vt.road_section, vt.wheel_section, vt.tracking_gate,
+                              vt.chassis_material, vt.ground_obj, vt.ground_section,
+                              vt.ground_kind, vt.ground_material, flags.c_str());
+            } else {
+                std::snprintf(buf, sizeof(buf),
+                              "      Road:Sec:%d(W:%d) Gate:%d Mat:%d GndObj:none [%s]",
+                              vt.road_section, vt.wheel_section, vt.tracking_gate,
+                              vt.chassis_material, flags.c_str());
+            }
+            lines.push_back({buf, 0.84f, 0.86f, 0.90f});
+
+            std::snprintf(buf, sizeof(buf),
+                          "Cam%d  Pos:(%8.1f,%7.1f,%8.1f)  Tgt:(%.0f,%.0f,%.0f)",
+                          v, vt.cam_x, vt.cam_y, vt.cam_z, vt.target_x, vt.target_y, vt.target_z);
+            lines.push_back({buf, 0.62f, 0.92f, 1.0f});
+
+            std::snprintf(buf, sizeof(buf),
+                          "      Rot: P:%5.1f(%.0f) Y:%5.1f(%.0f) R:%5.1f(%.0f) Zoom:%.2f",
+                          vt.cam_rot_x * 0.1, vt.cam_rot_x, vt.cam_rot_y * 0.1, vt.cam_rot_y,
+                          vt.cam_rot_z * 0.1, vt.cam_rot_z, vt.cam_zoom);
+            lines.push_back({buf, 0.72f, 0.94f, 1.0f});
+
+            std::string cmode;
+            auto append_cmode = [&](const char* m) {
+                if (!cmode.empty()) cmode += '+';
+                cmode += m;
+            };
+            if (v == 0 && data.free_cam_active) {
+                char fcbuf[48];
+                std::snprintf(fcbuf, sizeof(fcbuf), "FreeCam(spd=%.0f)", data.free_cam_speed);
+                cmode = fcbuf;
+            } else {
+                if (vt.debug_camera) append_cmode("Dbg");
+                if (vt.cinematic) append_cmode("Cine");
+                if (vt.orbit_view) append_cmode("Orbit");
+                if (vt.wave_view) append_cmode("Wave");
+                if (vt.rear_view) append_cmode("Rear");
+                if (cmode.empty()) cmode = "Chase";
+            }
+
+            std::snprintf(buf, sizeof(buf), "      Reg:%d(Vis:%d) Fov:%d Mode:[%s]",
+                          vt.cam_region, vt.lisa_vis_region, vt.fov_preset, cmode.c_str());
+            lines.push_back({buf, 0.72f, 0.88f, 0.96f});
+
+            if (vt.near_placement_count > 0) {
+                std::string pline = "Plc" + std::to_string(v) + " ";
+                const int np = std::clamp(vt.near_placement_count, 0, 3);
+                for (int i = 0; i < np; ++i) {
+                    const auto& p = vt.near_placements[static_cast<std::size_t>(i)];
+                    char pbuf[48];
+                    std::snprintf(pbuf, sizeof(pbuf), " #%d(h%u t%d d%d)",
+                                  p.plc_index, p.lisa_handle, p.model_type, p.dist);
+                    pline += pbuf;
+                }
+                lines.push_back({std::move(pline), 0.74f, 0.96f, 0.76f});
+            }
+        }
+
+        if (data.has_race_stats) {
+            const auto& r = data.race;
+            std::snprintf(buf, sizeof(buf),
+                          "Geom  Obj:%u/%u(Cull:%u Slot:%u)  Tri:%u+%u  DC:%u Bar:%u Blt:%u",
+                          r.candidate_objects, r.total_objects, r.frustum_culled_objects,
+                          data.spatial_slots, r.opaque_tris, r.blend_tris, r.draw_calls,
+                          r.texture_barriers, r.snapshot_blits);
+            lines.push_back({buf, 0.68f, 0.92f, 0.82f});
+
+            std::snprintf(buf, sizeof(buf), "Cull  Depth:%u  Near:%u  Backface:%u",
+                          r.culled_depth_tris, r.culled_near_tris, r.culled_backface_tris);
+            lines.push_back({buf, 0.68f, 0.92f, 0.82f});
+        } else {
+            std::snprintf(buf, sizeof(buf),
+                          "Geom  Linked:%u/%u  LisaVis:%d  LisaCand:%d  LisaCmd:%d",
+                          data.linked_spatial, data.spatial_slots, data.lisa_visible_objects,
+                          data.lisa_candidates, data.lisa_draw_commands);
+            lines.push_back({buf, 0.68f, 0.92f, 0.82f});
+        }
+
+        if (data.free_cam_active) {
+            lines.push_back({"FCam  WASD/Arr:Move E/Q:Up/Dn Mouse:Look Whl/Shf/Ctl:Spd R:Car F10:Exit",
+                             0.40f, 0.92f, 0.98f});
+        }
+    } else {
+        std::snprintf(buf, sizeof(buf), "DEBUG [F11]  Menu p%d sel:%d  %s",
+                      data.menu_page, data.menu_selection,
+                      data.classic_graphics ? "Classic" : "HD");
+        lines.push_back({buf, 0.30f, 0.92f, 0.98f});
+
+        std::snprintf(buf, sizeof(buf), "Tick  App:%llu  Win:%dx%d  RNG:%08X",
+                      static_cast<unsigned long long>(data.app_ticks), data.win_w, data.win_h,
+                      data.ai_random);
+        lines.push_back({buf, 0.90f, 0.93f, 0.97f});
+    }
+
+    float s = std::clamp(static_cast<float>(fb_h) / 720.0f, 1.0f, 2.5f);
+    const float raw_h = 16.0f * s + static_cast<float>(lines.size()) * (11.5f * s);
+    const float max_h = std::max(120.0f, static_cast<float>(fb_h) - 20.0f);
+    if (raw_h > max_h && raw_h > 1.0f) {
+        s = std::max(0.75f, s * (max_h / raw_h));
+    }
+
+    const float pad_x = 10.0f * s;
+    const float pad_y = 8.0f * s;
+    const float line_h = 11.5f * s;
+    const float char_w = 8.0f * s;
+    const float max_panel_w = std::max(200.0f, static_cast<float>(fb_w) - 20.0f * s);
+    const std::size_t max_chars = std::max<std::size_t>(
+        24, static_cast<std::size_t>((max_panel_w - 2.0f * pad_x - 4.0f * s) / char_w));
+
+    std::size_t widest = 32;
+    for (auto& l : lines) {
+        if (l.text.size() > max_chars && max_chars > 3) {
+            l.text.resize(max_chars - 3);
+            l.text += "...";
+        }
+        widest = std::max(widest, l.text.size());
+    }
+
+    const float panel_w =
+        std::min(max_panel_w, static_cast<float>(widest) * char_w + 2.0f * pad_x + 4.0f * s);
+    const float panel_h = 2.0f * pad_y + static_cast<float>(lines.size()) * line_h;
+    const float px = std::max(8.0f, static_cast<float>(fb_w) - panel_w - 10.0f * s);
+    const float py = 10.0f * s;
+
+    begin_ui();
+    push_rect(px, py, panel_w, panel_h, 0.04f, 0.05f, 0.08f, 0.84f);
+    push_rect(px, py, 3.0f * s, panel_h, 0.25f, 0.88f, 0.96f, 0.96f);
+
+    float cy = py + pad_y;
+    for (const auto& l : lines) {
+        push_text(px + pad_x + 2.0f * s, cy, s, l.text, l.r, l.g, l.b, 0.97f);
+        cy += line_h;
+    }
+
+    flush_ui(fb_w, fb_h);
+}
+
+bool capture_gl_screenshot(const GlApi& gl, int fb_w, int fb_h, const std::filesystem::path& dir,
+                           std::string_view tag, std::filesystem::path* out_path,
+                           std::string* error) {
+    if (fb_w <= 0 || fb_h <= 0 || !gl.ReadPixels || !gl.BindFramebuffer || !gl.PixelStorei) {
+        if (error) *error = "Invalid OpenGL state or framebuffer dimensions";
+        return false;
+    }
+
+    const std::size_t row_bytes = static_cast<std::size_t>(fb_w) * 4u;
+    const std::size_t total_bytes = row_bytes * static_cast<std::size_t>(fb_h);
+    std::vector<u8> raw(total_bytes);
+    std::vector<u8> flipped(total_bytes);
+
+    gl.BindFramebuffer(GL_FRAMEBUFFER, 0);
+    gl.PixelStorei(GL_PACK_ALIGNMENT, 1);
+    gl.ReadPixels(0, 0, fb_w, fb_h, GL_RGBA, GL_UNSIGNED_BYTE, raw.data());
+
+    for (int y = 0; y < fb_h; ++y) {
+        const u8* src = raw.data() + static_cast<std::size_t>(fb_h - 1 - y) * row_bytes;
+        u8* dst = flipped.data() + static_cast<std::size_t>(y) * row_bytes;
+        std::memcpy(dst, src, row_bytes);
+        for (int x = 0; x < fb_w; ++x) {
+            dst[static_cast<std::size_t>(x) * 4u + 3u] = 255u;
+        }
+    }
+
+    std::string clean_tag;
+    clean_tag.reserve(tag.size());
+    for (char ch : tag) {
+        if ((ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') ||
+            ch == '_' || ch == '-') {
+            clean_tag.push_back(ch);
+        }
+    }
+    if (clean_tag.empty()) clean_tag = "SHOT";
+
+    char ts_buf[32] = "00000000_000000";
+    const std::time_t now = std::time(nullptr);
+    std::tm tm_now{};
+#if defined(_WIN32)
+    if (localtime_s(&tm_now, &now) == 0) {
+        std::strftime(ts_buf, sizeof(ts_buf), "%Y%m%d_%H%M%S", &tm_now);
+    }
+#else
+    if (localtime_r(&now, &tm_now) != nullptr) {
+        std::strftime(ts_buf, sizeof(ts_buf), "%Y%m%d_%H%M%S", &tm_now);
+    }
+#endif
+
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    if (ec) {
+        if (error) *error = "Cannot create screenshot directory: " + ec.message();
+        return false;
+    }
+
+#if SDL_VERSION_ATLEAST(3, 4, 0)
+    constexpr const char* kExt = ".png";
+#else
+    constexpr const char* kExt = ".bmp";
+#endif
+    const std::string base = "rd_" + clean_tag + "_" + ts_buf;
+    std::filesystem::path target = dir / (base + kExt);
+    for (int seq = 1; seq <= 999 && std::filesystem::exists(target, ec); ++seq) {
+        char sbuf[16];
+        std::snprintf(sbuf, sizeof(sbuf), "_%02d", seq);
+        target = dir / (base + sbuf + kExt);
+    }
+
+    SDL_Surface* surf = SDL_CreateSurfaceFrom(fb_w, fb_h, SDL_PIXELFORMAT_RGBA32, flipped.data(),
+                                              static_cast<int>(row_bytes));
+    if (!surf) {
+        if (error) *error = std::string("SDL_CreateSurfaceFrom failed: ") + SDL_GetError();
+        return false;
+    }
+
+    const std::string target_str = target.string();
+#if SDL_VERSION_ATLEAST(3, 4, 0)
+    const bool ok = SDL_SavePNG(surf, target_str.c_str());
+#else
+    const bool ok = SDL_SaveBMP(surf, target_str.c_str());
+#endif
+    SDL_DestroySurface(surf);
+
+    if (!ok) {
+        if (error) *error = std::string("Screenshot save failed: ") + SDL_GetError();
+        return false;
+    }
+    if (out_path) *out_path = target;
+    return true;
 }
 
 } // namespace rd::enhanced

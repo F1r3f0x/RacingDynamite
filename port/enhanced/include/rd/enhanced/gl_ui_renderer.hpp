@@ -1,6 +1,7 @@
 #ifndef RD_ENHANCED_GL_UI_RENDERER_HPP
 #define RD_ENHANCED_GL_UI_RENDERER_HPP
 
+#include <rd/enhanced/debug_overlay.hpp>
 #include <rd/enhanced/enhanced_config.hpp>
 #include <rd/enhanced/enhanced_proxies.hpp>
 #include <rd/enhanced/gl_api.hpp>
@@ -14,6 +15,7 @@
 #include <rd/ui/ui_font_atlas.hpp>
 
 #include <array>
+#include <filesystem>
 #include <span>
 #include <string>
 #include <string_view>
@@ -48,6 +50,7 @@ class GlUiRenderer {
                                std::string_view status_msg);
     void draw_network_dialog(int fb_w, int fb_h, const NetworkDialogState& dlg);
     void draw_perf_overlay(int fb_w, int fb_h, const PerfOverlayData& data);
+    void draw_debug_overlay(int fb_w, int fb_h, const DebugOverlayData& data);
 
     int hit_test_settings_row(int fb_w, int fb_h, float mx, float my,
                               const EnhancedSettingsMenu& menu) const noexcept;
@@ -102,6 +105,10 @@ class GlUiRenderer {
                    float a = 1.0f);
     void flush_ui(int fb_w, int fb_h);
 };
+
+bool capture_gl_screenshot(const GlApi& gl, int fb_w, int fb_h, const std::filesystem::path& dir,
+                           std::string_view tag, std::filesystem::path* out_path = nullptr,
+                           std::string* error = nullptr);
 
 } // namespace rd::enhanced
 

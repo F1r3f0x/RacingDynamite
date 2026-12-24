@@ -17,8 +17,10 @@
 #include <cmath>
 #include <iomanip>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <set>
 #include <stdexcept>
@@ -1064,6 +1066,141 @@ int main(int argc, char** argv) {
             ui_renderer.draw_perf_overlay(1280, 720, perf);
             require(gl.GetError() == GL_NO_ERROR, "draw_perf_overlay GL error");
             std::cout << "  [OK] PerfOverlay rendered cleanly (zero GL errors)\n";
+
+            // Smoke-check GlUiRenderer::draw_debug_overlay (in-race solo, split-screen, and menu)
+            {
+                rd::enhanced::DebugOverlayData dbg{};
+                dbg.in_race = true;
+                dbg.classic_graphics = false;
+                dbg.paused = false;
+                dbg.split_screen = false;
+                dbg.interp_enabled = true;
+                dbg.interp_alpha = 0.42;
+                dbg.track_index = 0;
+                dbg.track_name = "CANADA";
+                dbg.win_w = 1280;
+                dbg.win_h = 720;
+                dbg.render_w = 1280;
+                dbg.render_h = 720;
+                dbg.aspect_label = "Hor+";
+                dbg.app_ticks = 982;
+                dbg.race_ticks = 534;
+                dbg.physics_steps = 1068;
+                dbg.race_seconds = 14.823;
+                dbg.race_elapsed = 14.823;
+                dbg.countdown = -1.0;
+                dbg.ai_random = 0x3A1F04C2u;
+                dbg.view_count = 1;
+                auto& v0 = dbg.views[0];
+                v0.car_x = 12450.3;
+                v0.car_y = 420.0;
+                v0.car_z = -8821.7;
+                v0.ground_y = 418.2;
+                v0.car_yaw_deg = 179.4;
+                v0.car_pitch_deg = 1.2;
+                v0.car_roll_deg = -0.5;
+                v0.car_speed = 142.6;
+                v0.gear = 4;
+                v0.lap = 1;
+                v0.road_section = 42;
+                v0.wheel_section = 42;
+                v0.tracking_gate = 7;
+                v0.chassis_material = 1;
+                v0.has_ground_hit = true;
+                v0.ground_obj = 105;
+                v0.ground_section = 42;
+                v0.ground_kind = 0;
+                v0.ground_material = 1;
+                v0.cam_x = 12452.1;
+                v0.cam_y = 1180.5;
+                v0.cam_z = -9640.0;
+                v0.cam_rot_x = 382.0;
+                v0.cam_rot_y = 1795.0;
+                v0.cam_rot_z = 0.0;
+                v0.cam_zoom = 1.0;
+                v0.target_x = 12450.0;
+                v0.target_y = 820.0;
+                v0.target_z = -8821.0;
+                v0.cam_region = 12;
+                v0.lisa_vis_region = 12;
+                v0.near_placement_count = 2;
+                v0.near_placements[0] = {42, 105, 1, 210};
+                v0.near_placements[1] = {43, 106, 1, 780};
+                dbg.has_race_stats = true;
+                dbg.spatial_slots = 412;
+                dbg.linked_spatial = 318;
+                dbg.race = renderer.last_stats();
+
+                while (gl.GetError() != GL_NO_ERROR) {}
+                gl.BindFramebuffer(GL_FRAMEBUFFER, 0);
+                gl.Disable(GL_SCISSOR_TEST);
+                gl.Viewport(0, 0, 1280, 720);
+                gl.ClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+                gl.Clear(GL_COLOR_BUFFER_BIT);
+                ui_renderer.draw_debug_overlay(1280, 720, dbg);
+                require(gl.GetError() == GL_NO_ERROR, "draw_debug_overlay (solo) GL error");
+
+                // Capture GL backbuffer screenshot WITH the F11 debug overlay rendered
+                {
+                    const char* scratch = std::getenv("RACING_BUILD_SCRATCH");
+                    const std::filesystem::path shot_dir =
+                        (scratch && *scratch ? std::filesystem::path(scratch)
+                                             : std::filesystem::temp_directory_path()) /
+                        "rd_enhanced_gl_shot_test";
+                    std::error_code rm_ec;
+                    std::filesystem::remove_all(shot_dir, rm_ec);
+                    std::filesystem::path shot_path;
+                    std::string shot_err;
+                    require(rd::enhanced::capture_gl_screenshot(gl, 1280, 720, shot_dir,
+                                                                "CANADA_DBG", &shot_path,
+                                                                &shot_err),
+                            "capture_gl_screenshot failed: " + shot_err);
+                    require(std::filesystem::exists(shot_path), "screenshot file must exist");
+                    std::ifstream sf(shot_path, std::ios::binary);
+                    std::array<unsigned char, 8> hdr{};
+                    sf.read(reinterpret_cast<char*>(hdr.data()), static_cast<std::streamsize>(hdr.size()));
+                    require(sf.gcount() == 8, "screenshot file must have header bytes");
+#if SDL_VERSION_ATLEAST(3, 4, 0)
+                    require(hdr[0] == 0x89 && hdr[1] == 'P' && hdr[2] == 'N' && hdr[3] == 'G',
+                            "screenshot must have valid PNG signature");
+#else
+                    require(hdr[0] == 'B' && hdr[1] == 'M',
+                            "screenshot must have valid BMP signature");
+#endif
+                    std::filesystem::remove_all(shot_dir, rm_ec);
+                    std::cout << "  [OK] capture_gl_screenshot [F12] wrote valid image with F11 overlay\n";
+                }
+
+                // Top-right corner region must contain non-black rendered overlay pixels
+                std::vector<std::uint8_t> top_right(320 * 120 * 4, 0);
+                gl.ReadPixels(1280 - 320, 720 - 120, 320, 120, GL_RGBA, GL_UNSIGNED_BYTE,
+                              top_right.data());
+                std::size_t non_black = 0;
+                for (std::size_t i = 0; i < top_right.size(); i += 4) {
+                    if (top_right[i] > 10 || top_right[i + 1] > 10 || top_right[i + 2] > 10) {
+                        ++non_black;
+                    }
+                }
+                require(non_black > 200, "draw_debug_overlay must draw visible pixels in top-right");
+
+                // Split-screen and menu modes must also render with zero GL errors
+                dbg.split_screen = true;
+                dbg.view_count = 2;
+                dbg.views[1] = dbg.views[0];
+                ui_renderer.draw_debug_overlay(1280, 720, dbg);
+                require(gl.GetError() == GL_NO_ERROR, "draw_debug_overlay (split) GL error");
+
+                rd::enhanced::DebugOverlayData menu_dbg{};
+                menu_dbg.in_race = false;
+                menu_dbg.menu_page = 17;
+                menu_dbg.menu_selection = 2;
+                menu_dbg.win_w = 1280;
+                menu_dbg.win_h = 720;
+                menu_dbg.app_ticks = 42;
+                ui_renderer.draw_debug_overlay(1280, 720, menu_dbg);
+                require(gl.GetError() == GL_NO_ERROR, "draw_debug_overlay (menu) GL error");
+                std::cout << "  [OK] DebugOverlay [F11] rendered cleanly (solo, split, menu; zero GL errors)\n";
+            }
 
             // Verify Clay-backed GlUiRenderer settings overlay, network dialog & hit-testing
             {

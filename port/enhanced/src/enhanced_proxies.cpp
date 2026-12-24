@@ -36,16 +36,30 @@ void EnhancedVideoProxy::present(const hal::FrameView& frame) {
     }
 }
 
+void EnhancedInputProxy::release_held_core_keys() noexcept {
+    forwarded_.clear();
+    for (unsigned code = 1; code < core_held_.size(); ++code) {
+        if (core_held_[code]) {
+            injected_.push_back({static_cast<u8>(code), false});
+        }
+    }
+}
+
 void EnhancedInputProxy::set_settings_open(bool open) noexcept {
     if (open == settings_open_) return;
+    const bool was_blocked = core_input_blocked();
     settings_open_ = open;
-    if (open) {
-        forwarded_.clear();
-        for (unsigned code = 1; code < core_held_.size(); ++code) {
-            if (core_held_[code]) {
-                injected_.push_back({static_cast<u8>(code), false});
-            }
-        }
+    if (!was_blocked && core_input_blocked()) {
+        release_held_core_keys();
+    }
+}
+
+void EnhancedInputProxy::set_free_cam_active(bool active) noexcept {
+    if (active == free_cam_active_) return;
+    const bool was_blocked = core_input_blocked();
+    free_cam_active_ = active;
+    if (!was_blocked && core_input_blocked()) {
+        release_held_core_keys();
     }
 }
 
@@ -70,6 +84,24 @@ bool EnhancedInputProxy::consume_settings_toggle() noexcept {
 bool EnhancedInputProxy::consume_perf_toggle() noexcept {
     const bool requested = perf_toggle_requested_;
     perf_toggle_requested_ = false;
+    return requested;
+}
+
+bool EnhancedInputProxy::consume_free_cam_toggle() noexcept {
+    const bool requested = free_cam_toggle_requested_;
+    free_cam_toggle_requested_ = false;
+    return requested;
+}
+
+bool EnhancedInputProxy::consume_debug_toggle() noexcept {
+    const bool requested = debug_toggle_requested_;
+    debug_toggle_requested_ = false;
+    return requested;
+}
+
+bool EnhancedInputProxy::consume_screenshot_request() noexcept {
+    const bool requested = screenshot_requested_;
+    screenshot_requested_ = false;
     return requested;
 }
 
@@ -98,13 +130,34 @@ void EnhancedInputProxy::poll() {
             f3_held_ = ev.pressed;
             continue;
         }
+        if (ev.pc_scancode == kScanF10) {
+            if (ev.pressed && !f10_held_) {
+                free_cam_toggle_requested_ = true;
+            }
+            f10_held_ = ev.pressed;
+            continue;
+        }
+        if (ev.pc_scancode == kScanF11) {
+            if (ev.pressed && !f11_held_) {
+                debug_toggle_requested_ = true;
+            }
+            f11_held_ = ev.pressed;
+            continue;
+        }
+        if (ev.pc_scancode == kScanF12) {
+            if (ev.pressed && !f12_held_) {
+                screenshot_requested_ = true;
+            }
+            f12_held_ = ev.pressed;
+            continue;
+        }
         if (in_race_ && block_legacy_display_keys_) {
             if (ev.pc_scancode == kScanKpPlus || ev.pc_scancode == kScanKpMinus ||
                 ev.pc_scancode == kScanMinus || ev.pc_scancode == kScanEquals) {
                 continue;
             }
         }
-        if (settings_open_) {
+        if (core_input_blocked()) {
             continue;
         }
         forwarded_.push_back(ev);
@@ -126,7 +179,7 @@ bool EnhancedInputProxy::pop_key_event(hal::KeyEvent& out) {
         if (out.pressed) injected_pressed_batch_[out.pc_scancode] = true;
         return true;
     }
-    if (!settings_open_ && !forwarded_.empty()) {
+    if (!core_input_blocked() && !forwarded_.empty()) {
         out = forwarded_.front();
         forwarded_.pop_front();
         core_held_[out.pc_scancode] = out.pressed;
@@ -137,12 +190,12 @@ bool EnhancedInputProxy::pop_key_event(hal::KeyEvent& out) {
 }
 
 bool EnhancedInputProxy::is_key_held(u8 pc_scancode) const noexcept {
-    if (settings_open_) return false;
+    if (core_input_blocked()) return false;
     return core_held_[pc_scancode];
 }
 
 hal::AnalogAxes EnhancedInputProxy::axes(u32 device_index) const noexcept {
-    if (settings_open_) return {};
+    if (core_input_blocked()) return {};
     return upstream_.axes(device_index);
 }
 

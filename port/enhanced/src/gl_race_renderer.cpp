@@ -242,9 +242,15 @@ void GlRaceRenderer::render_scene_viewport(const EngineContext& ctx, std::size_t
             256.0;
         if (use_interp) {
             const auto pose = interp->interpolated_object(i, alpha);
-            if (!is_object_in_frustum_f64(basis, pose.position, rad)) continue;
+            if (!is_object_in_frustum_f64(basis, pose.position, rad)) {
+                ++last_stats_.frustum_culled_objects;
+                continue;
+            }
         } else {
-            if (!is_object_in_frustum(basis, obj.position, rad)) continue;
+            if (!is_object_in_frustum(basis, obj.position, rad)) {
+                ++last_stats_.frustum_culled_objects;
+                continue;
+            }
         }
         candidates_.push_back(i);
     }
@@ -550,9 +556,18 @@ void GlRaceRenderer::render_scene_viewport(const EngineContext& ctx, std::size_t
                 const auto& p1 = proj_verts_[vi[1]];
                 const auto& p2 = proj_verts_[vi[2]];
                 const f64 depth_sum = p0.depth_lisa + p1.depth_lisa + p2.depth_lisa;
-                if (depth_sum <= 600.0) continue;
-                if (p0.w <= kLisaNearW && p1.w <= kLisaNearW && p2.w <= kLisaNearW) continue;
-                if (!is_front_facing(basis, p0, p1, p2)) continue;
+                if (depth_sum <= 600.0) {
+                    ++last_stats_.culled_depth_tris;
+                    continue;
+                }
+                if (p0.w <= kLisaNearW && p1.w <= kLisaNearW && p2.w <= kLisaNearW) {
+                    ++last_stats_.culled_near_tris;
+                    continue;
+                }
+                if (!is_front_facing(basis, p0, p1, p2)) {
+                    ++last_stats_.culled_backface_tris;
+                    continue;
+                }
                 i32 d = static_cast<i32>(depth_sum) >> 4;
                 i32 mode, lut_id, flags;
                 f32 u, v;
@@ -590,9 +605,18 @@ void GlRaceRenderer::render_scene_viewport(const EngineContext& ctx, std::size_t
                 const auto& p1 = proj_verts_[vi[1]];
                 const auto& p2 = proj_verts_[vi[2]];
                 const f64 depth_sum = p0.depth_lisa + p1.depth_lisa + p2.depth_lisa;
-                if (depth_sum <= 600.0) continue;
-                if (p0.w <= kLisaNearW && p1.w <= kLisaNearW && p2.w <= kLisaNearW) continue;
-                if (!is_front_facing(basis, p0, p1, p2)) continue;
+                if (depth_sum <= 600.0) {
+                    ++last_stats_.culled_depth_tris;
+                    continue;
+                }
+                if (p0.w <= kLisaNearW && p1.w <= kLisaNearW && p2.w <= kLisaNearW) {
+                    ++last_stats_.culled_near_tris;
+                    continue;
+                }
+                if (!is_front_facing(basis, p0, p1, p2)) {
+                    ++last_stats_.culled_backface_tris;
+                    continue;
+                }
                 i32 d = static_cast<i32>(depth_sum) >> 4;
                 const bool opaque = (op == 17 || op == 21);
                 const bool cutout = (op == 18 || op == 22);
@@ -1098,6 +1122,13 @@ void GlRaceRenderer::render_race(EngineContext& ctx, int fb_w, int fb_h, const E
     last_stats_.render_h = pipeline_.height();
     last_stats_.view_count = layout.view_count;
     last_stats_.hud_scale = compute_hud_scale(layout.canvas.h, cfg.hud_scale);
+    last_stats_.scale_x = layout.scale_x;
+    last_stats_.scale_y = layout.scale_y;
+    last_stats_.depth_bias = layout.depth_bias;
+    last_stats_.seam_radius =
+        (layout.view_count > 0 && layout.views[0].h > 0)
+            ? std::clamp<i32>(static_cast<i32>(std::lround(layout.views[0].h / 240.0)), 2, 8)
+            : 0;
 
     const u64 t_sync_start = SDL_GetTicksNS();
     pipeline_.sync_sheets(ctx.lisa.textures);

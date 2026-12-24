@@ -5,10 +5,12 @@
 #include "tcp_transport.hpp"
 
 #include <rd/core/engine.hpp>
+#include <rd/enhanced/debug_overlay.hpp>
 #include <rd/enhanced/enhanced_clock.hpp>
 #include <rd/enhanced/enhanced_config.hpp>
 #include <rd/enhanced/enhanced_proxies.hpp>
 #include <rd/enhanced/enhanced_save.hpp>
+#include <rd/enhanced/free_camera.hpp>
 #include <rd/enhanced/gl_api.hpp>
 #include <rd/enhanced/gl_race_renderer.hpp>
 #include <rd/enhanced/gl_ui_renderer.hpp>
@@ -79,12 +81,26 @@ class EnhancedSdlInput final : public hal::IInputSource {
     bool active = true;
     bool quit = false;
     bool settings_open = false;
+    bool free_cam_open = false;
     bool back_toggles_settings = true;
     bool gamepad_toggle_requested = false;
     bool gamepad_graphics_toggle_requested = false;
     bool fullscreen_toggle_requested = false;
     bool f2_toggle_requested = false;
     bool f3_toggle_requested = false;
+    bool f10_toggle_requested = false;
+    bool f11_toggle_requested = false;
+    bool f12_screenshot_requested = false;
+    bool free_cam_reset_requested = false;
+    float mouse_rel_x = 0.0f;
+    float mouse_rel_y = 0.0f;
+    float mouse_wheel_y = 0.0f;
+    struct FreeCamKeys {
+        bool w = false, s = false, a = false, d = false;
+        bool up = false, down = false, left = false, right = false;
+        bool e = false, space = false, q = false, c = false;
+        bool lshift = false, rshift = false, lctrl = false, rctrl = false;
+    } fc_keys{};
     UiHints ui_hints{};
     std::vector<MenuInput> menu_inputs;
     std::vector<char> menu_digits;
@@ -129,11 +145,21 @@ class EnhancedSdlInput final : public hal::IInputSource {
                 break;
             case SDL_EVENT_WINDOW_FOCUS_GAINED:
                 active = true;
+                if (free_cam_open && !settings_open && window) {
+                    SDL_SetWindowRelativeMouseMode(window, true);
+                }
                 break;
             case SDL_EVENT_WINDOW_FOCUS_LOST:
                 active = false;
                 fullscreen_chord_ = {};
                 stick_dir_ = {};
+                fc_keys = {};
+                mouse_rel_x = 0.0f;
+                mouse_rel_y = 0.0f;
+                mouse_wheel_y = 0.0f;
+                if (free_cam_open && window) {
+                    SDL_SetWindowRelativeMouseMode(window, false);
+                }
                 for (auto& d : devices_) d.button_scans = {};
                 recompute_pad_keys();
                 for (unsigned i = 1; i < keys_.size(); ++i) set_key(u8(i), false);
@@ -174,6 +200,14 @@ class EnhancedSdlInput final : public hal::IInputSource {
                     const float sx = ww > 0 ? float(pw) / float(ww) : 1.0f;
                     const float sy = wh > 0 ? float(ph) / float(wh) : 1.0f;
                     mouse_events.push_back({e.motion.x * sx, e.motion.y * sy, false});
+                } else if (free_cam_open && !settings_open && active) {
+                    mouse_rel_x += e.motion.xrel;
+                    mouse_rel_y += e.motion.yrel;
+                }
+                break;
+            case SDL_EVENT_MOUSE_WHEEL:
+                if (free_cam_open && !settings_open && active) {
+                    mouse_wheel_y += e.wheel.y;
                 }
                 break;
             case SDL_EVENT_MOUSE_BUTTON_DOWN:
@@ -206,6 +240,14 @@ class EnhancedSdlInput final : public hal::IInputSource {
         gamepad_graphics_toggle_requested = false;
         f2_toggle_requested = false;
         f3_toggle_requested = false;
+        f10_toggle_requested = false;
+        f11_toggle_requested = false;
+        f12_screenshot_requested = false;
+        free_cam_reset_requested = false;
+        fc_keys = {};
+        mouse_rel_x = 0.0f;
+        mouse_rel_y = 0.0f;
+        mouse_wheel_y = 0.0f;
     }
 
     void poll() override {}
@@ -364,6 +406,10 @@ class EnhancedSdlInput final : public hal::IInputSource {
                 f2_toggle_requested = true;
             } else if (sc == SDL_SCANCODE_F3 && !k.repeat) {
                 f3_toggle_requested = true;
+            } else if (sc == SDL_SCANCODE_F11 && !k.repeat) {
+                f11_toggle_requested = true;
+            } else if (sc == SDL_SCANCODE_F12 && !k.repeat) {
+                f12_screenshot_requested = true;
             } else if (sc == SDL_SCANCODE_UP || sc == SDL_SCANCODE_W) {
                 menu_inputs.push_back(MenuInput::up);
             } else if (sc == SDL_SCANCODE_DOWN || sc == SDL_SCANCODE_S) {
@@ -383,6 +429,34 @@ class EnhancedSdlInput final : public hal::IInputSource {
                 menu_digits.push_back(char('0' + (sc - SDL_SCANCODE_1 + 1) % 10));
             } else if (sc >= SDL_SCANCODE_KP_1 && sc <= SDL_SCANCODE_KP_0) {
                 menu_digits.push_back(char('0' + (sc - SDL_SCANCODE_KP_1 + 1) % 10));
+            }
+            return;
+        }
+        if (free_cam_open) {
+            const auto sc = k.scancode;
+            if (sc == SDL_SCANCODE_W) fc_keys.w = k.down;
+            else if (sc == SDL_SCANCODE_S) fc_keys.s = k.down;
+            else if (sc == SDL_SCANCODE_A) fc_keys.a = k.down;
+            else if (sc == SDL_SCANCODE_D) fc_keys.d = k.down;
+            else if (sc == SDL_SCANCODE_UP) fc_keys.up = k.down;
+            else if (sc == SDL_SCANCODE_DOWN) fc_keys.down = k.down;
+            else if (sc == SDL_SCANCODE_LEFT) fc_keys.left = k.down;
+            else if (sc == SDL_SCANCODE_RIGHT) fc_keys.right = k.down;
+            else if (sc == SDL_SCANCODE_E) fc_keys.e = k.down;
+            else if (sc == SDL_SCANCODE_SPACE) fc_keys.space = k.down;
+            else if (sc == SDL_SCANCODE_Q) fc_keys.q = k.down;
+            else if (sc == SDL_SCANCODE_C) fc_keys.c = k.down;
+            else if (sc == SDL_SCANCODE_LSHIFT) fc_keys.lshift = k.down;
+            else if (sc == SDL_SCANCODE_RSHIFT) fc_keys.rshift = k.down;
+            else if (sc == SDL_SCANCODE_LCTRL) fc_keys.lctrl = k.down;
+            else if (sc == SDL_SCANCODE_RCTRL) fc_keys.rctrl = k.down;
+            else if (sc == SDL_SCANCODE_R && k.down && !k.repeat) {
+                free_cam_reset_requested = true;
+            }
+            if ((sc == SDL_SCANCODE_F1 || sc == SDL_SCANCODE_F2 || sc == SDL_SCANCODE_F3 ||
+                 sc == SDL_SCANCODE_F10 || sc == SDL_SCANCODE_F11 || sc == SDL_SCANCODE_F12) &&
+                !k.repeat) {
+                set_key(sdl_to_pc_scan(sc), k.down);
             }
             return;
         }
@@ -843,6 +917,9 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             (void)input_proxy.consume_graphics_toggle();
             (void)input_proxy.consume_settings_toggle();
             (void)input_proxy.consume_perf_toggle();
+            (void)input_proxy.consume_free_cam_toggle();
+            (void)input_proxy.consume_debug_toggle();
+            (void)input_proxy.consume_screenshot_request();
 
             NetworkDialogState dlg;
             dlg.open(endpoint, retry, net_default_join);
@@ -985,6 +1062,9 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             (void)input_proxy.consume_graphics_toggle();
             (void)input_proxy.consume_settings_toggle();
             (void)input_proxy.consume_perf_toggle();
+            (void)input_proxy.consume_free_cam_toggle();
+            (void)input_proxy.consume_debug_toggle();
+            (void)input_proxy.consume_screenshot_request();
             clock.set_frozen(!sdl_input.active);
             return result;
         };
@@ -1047,6 +1127,8 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
     if (opts.perf_overlay) {
         enh_profile.config().perf_overlay = true;
     }
+    bool debug_overlay_open = false;
+    FreeCameraController free_cam{};
     EnhancedSettingsMenu settings_menu;
     InterpolationState interp;
     bool settings_open = false;
@@ -1180,7 +1262,55 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
         mode_toast_until_ns = now_ns + kModeToastDurationNs;
     };
 
+    auto show_toast = [&](u64 now_ns, std::string msg, bool classic_accent = false) {
+        mode_toast_msg = std::move(msg);
+        mode_toast_classic = classic_accent;
+        mode_toast_until_ns = now_ns + kModeToastDurationNs;
+    };
+
+    auto current_view0_camera = [&]() -> gfx::LisaCamera {
+        gfx::LisaCamera cam = ctx.lisa.camera;
+        if (!classic_graphics && interp.ready()) {
+            cam = interp.interpolated_camera(0, 1.0);
+        } else {
+            ctx.world.set_race_view(cam, 0);
+        }
+        return cam;
+    };
+
+    auto set_free_cam = [&](bool open, u64 now_ns, bool notify = true) {
+        free_cam.active = open;
+        sdl_input.free_cam_open = open;
+        input_proxy.set_free_cam_active(open);
+        sdl_input.fc_keys = {};
+        sdl_input.mouse_rel_x = 0.0f;
+        sdl_input.mouse_rel_y = 0.0f;
+        sdl_input.mouse_wheel_y = 0.0f;
+        sdl_input.free_cam_reset_requested = false;
+        if (open) {
+            free_cam.sync_from_camera(current_view0_camera());
+            if (window && sdl_input.active) {
+                SDL_SetWindowRelativeMouseMode(window, true);
+            }
+            if (notify) {
+                show_toast(now_ns,
+                           "FREE CAM ON  |  WASD/Arr Move  E/Q Up/Dn  Mouse Look  [F10] Exit",
+                           false);
+            }
+        } else {
+            if (window) {
+                SDL_SetWindowRelativeMouseMode(window, false);
+            }
+            if (notify) {
+                show_toast(now_ns, "FREE CAM OFF  (Camera -> Car)", false);
+            }
+        }
+    };
+
     auto set_settings_open = [&](bool open, bool from_page_10 = false) {
+        if (open && free_cam.active) {
+            set_free_cam(false, SDL_GetTicksNS(), false);
+        }
         settings_open = open;
         sdl_input.settings_open = open;
         input_proxy.set_settings_open(open);
@@ -1279,6 +1409,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             continue;
         }
 
+        bool screenshot_requested = false;
         if (settings_open) {
             bool close = sdl_input.f2_toggle_requested || sdl_input.gamepad_toggle_requested;
             sdl_input.f2_toggle_requested = false;
@@ -1287,10 +1418,22 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                 perf_overlay_open = !perf_overlay_open;
                 enh_profile.config().perf_overlay = perf_overlay_open;
             }
+            if (sdl_input.f11_toggle_requested) {
+                sdl_input.f11_toggle_requested = false;
+                debug_overlay_open = !debug_overlay_open;
+            }
+            if (sdl_input.f12_screenshot_requested) {
+                sdl_input.f12_screenshot_requested = false;
+                screenshot_requested = true;
+            }
+            sdl_input.f10_toggle_requested = false;
             sdl_input.gamepad_toggle_requested = false;
             sdl_input.gamepad_graphics_toggle_requested = false;
             (void)input_proxy.consume_graphics_toggle();
             (void)input_proxy.consume_perf_toggle();
+            (void)input_proxy.consume_free_cam_toggle();
+            (void)input_proxy.consume_debug_toggle();
+            (void)input_proxy.consume_screenshot_request();
 
             if (gl_active && window) {
                 int fb_w = 0, fb_h = 0;
@@ -1335,6 +1478,9 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             if (gfx_toggle) {
                 if (is_gpu_race_active()) {
                     classic_graphics = !classic_graphics;
+                    if (classic_graphics && free_cam.active) {
+                        set_free_cam(false, frame_start_ns, false);
+                    }
                     input_proxy.set_block_legacy_display_keys(!classic_graphics);
                     if (opts.tick_limit == 0) {
                         race_wipe_active = true;
@@ -1385,6 +1531,54 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                 perf_overlay_open = !perf_overlay_open;
                 enh_profile.config().perf_overlay = perf_overlay_open;
             }
+            const bool dbg_toggle =
+                input_proxy.consume_debug_toggle() || sdl_input.f11_toggle_requested;
+            sdl_input.f11_toggle_requested = false;
+            if (dbg_toggle) {
+                debug_overlay_open = !debug_overlay_open;
+            }
+            const bool fc_toggle =
+                input_proxy.consume_free_cam_toggle() || sdl_input.f10_toggle_requested;
+            sdl_input.f10_toggle_requested = false;
+            if (fc_toggle) {
+                if (free_cam.active) {
+                    set_free_cam(false, frame_start_ns, true);
+                } else if (is_gpu_race_active() && !classic_graphics) {
+                    set_free_cam(true, frame_start_ns, true);
+                } else if (is_gpu_race_active() && classic_graphics) {
+                    show_toast(frame_start_ns, "Free Cam requires Enhanced Graphics [F1]", true);
+                }
+            }
+            if (input_proxy.consume_screenshot_request() || sdl_input.f12_screenshot_requested) {
+                sdl_input.f12_screenshot_requested = false;
+                screenshot_requested = true;
+            }
+        }
+
+        if (free_cam.active && (!is_gpu_race_active() || classic_graphics)) {
+            set_free_cam(false, frame_start_ns, false);
+        }
+        if (free_cam.active && !settings_open && sdl_input.active) {
+            if (sdl_input.free_cam_reset_requested) {
+                sdl_input.free_cam_reset_requested = false;
+                free_cam.sync_from_camera(current_view0_camera());
+            }
+            if (sdl_input.mouse_wheel_y != 0.0f) {
+                free_cam.adjust_speed(sdl_input.mouse_wheel_y);
+                sdl_input.mouse_wheel_y = 0.0f;
+            }
+            if (sdl_input.mouse_rel_x != 0.0f || sdl_input.mouse_rel_y != 0.0f) {
+                free_cam.apply_mouse_look(sdl_input.mouse_rel_x, sdl_input.mouse_rel_y);
+                sdl_input.mouse_rel_x = 0.0f;
+                sdl_input.mouse_rel_y = 0.0f;
+            }
+            const auto& k = sdl_input.fc_keys;
+            const f64 fwd = ((k.w || k.up) ? 1.0 : 0.0) - ((k.s || k.down) ? 1.0 : 0.0);
+            const f64 rgt = ((k.d || k.right) ? 1.0 : 0.0) - ((k.a || k.left) ? 1.0 : 0.0);
+            const f64 vert = ((k.e || k.space) ? 1.0 : 0.0) - ((k.q || k.c) ? 1.0 : 0.0);
+            const bool boost = k.lshift || k.rshift;
+            const bool slow = k.lctrl || k.rctrl;
+            free_cam.step_movement(fwd, rgt, vert, static_cast<f64>(dt_ns) * 1e-9, boost, slow);
         }
 
         clock.set_frozen(settings_open || !sdl_input.active);
@@ -1572,8 +1766,15 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                                                      ctx.primary_surface.palette, classic_key,
                                                      MenuFilter::nearest);
                     } else {
+                        gfx::LisaCamera free_cam_lisa{};
+                        RaceRenderTarget race_target{};
+                        if (free_cam.active) {
+                            free_cam_lisa = free_cam.to_lisa_camera();
+                            race_target.draw_hud = false;
+                            race_target.camera_override = &free_cam_lisa;
+                        }
                         race_renderer.render_race(ctx, fb_w, fb_h, enh_profile.config(), &interp,
-                                                  alpha_used);
+                                                  alpha_used, race_target);
                     }
                 }
             } else {
@@ -1651,8 +1852,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                                                 show_race_hint || show_menu_hint,
                                                 classic_graphics);
             }
-            if (!settings_open && (gpu_race_active || can_toggle_menu) &&
-                frame_start_ns < mode_toast_until_ns && !mode_toast_msg.empty()) {
+            if (!settings_open && frame_start_ns < mode_toast_until_ns && !mode_toast_msg.empty()) {
                 const u64 rem_ns = mode_toast_until_ns - frame_start_ns;
                 const float toast_alpha =
                     (rem_ns < kModeToastFadeNs)
@@ -1743,6 +1943,206 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                 }
                 ui_renderer.draw_perf_overlay(fb_w, fb_h, perf_data);
             }
+            if (debug_overlay_open) {
+                constexpr f64 kRadToDeg = 180.0 / 3.14159265358979323846;
+                const auto& cfg = enh_profile.config();
+                const auto& w = ctx.world;
+
+                DebugOverlayData dbg{};
+                dbg.in_race = gpu_race_active;
+                dbg.classic_graphics = classic_graphics;
+                dbg.paused = ctx.platform.race_paused != 0;
+                dbg.split_screen = (w.settings.game_splitscreen != 0) && !w.timing.merged_view &&
+                                   w.racers.size() >= 2 && w.cameras.size() >= 2;
+                dbg.interp_enabled = cfg.interpolation;
+                dbg.interp_alpha = alpha_used;
+                dbg.free_cam_active = free_cam.active;
+                dbg.free_cam_speed = free_cam.move_speed;
+                dbg.track_index = w.track.index;
+                dbg.track_name = std::string(w.track.name);
+                dbg.menu_page = ctx.menu.active_page;
+                dbg.menu_selection = ctx.menu.selected_item;
+                dbg.win_w = fb_w;
+                dbg.win_h = fb_h;
+                dbg.classic_w = ctx.primary_surface.width;
+                dbg.classic_h = ctx.primary_surface.height;
+                dbg.aspect_label = (cfg.aspect_mode == AspectMode::hor_plus) ? "Hor+" : "4:3";
+                dbg.app_ticks = ticks;
+                dbg.race_ticks = w.timing.updates;
+                dbg.physics_steps = w.timing.physics_steps;
+                dbg.race_seconds = w.timing.seconds;
+                dbg.race_elapsed = w.timing.elapsed;
+                dbg.countdown = w.timing.countdown;
+                dbg.ai_random = w.ai_random;
+
+                dbg.has_race_stats = gpu_race_active && !classic_graphics;
+                if (dbg.has_race_stats) {
+                    dbg.race = race_renderer.last_stats();
+                    dbg.render_w = dbg.race.render_w;
+                    dbg.render_h = dbg.race.render_h;
+                } else {
+                    dbg.render_w = fb_w;
+                    dbg.render_h = fb_h;
+                }
+
+                if (gpu_race_active) {
+                    const auto& objs = ctx.lisa.spatial_objects;
+                    dbg.spatial_slots = static_cast<u32>(objs.size());
+                    u32 linked_cnt = 0;
+                    for (const auto& o : objs) {
+                        if (o.linked && !o.released && !o.binding.mesh.empty()) ++linked_cnt;
+                    }
+                    dbg.linked_spatial = linked_cnt;
+                    dbg.lisa_visible_objects = ctx.lisa.camera.visible_object_count;
+                    dbg.lisa_candidates = ctx.lisa.camera.candidate_count;
+                    dbg.lisa_draw_commands = static_cast<i32>(ctx.lisa.draw_commands.size());
+
+                    const int vc = dbg.split_screen ? 2 : 1;
+                    dbg.view_count = vc;
+                    for (int v = 0; v < vc; ++v) {
+                        const std::size_t vi = static_cast<std::size_t>(v);
+                        auto& vt = dbg.views[vi];
+                        if (vi < w.racers.size()) {
+                            const auto& r = w.racers[vi];
+                            vt.car_x = r.pos_x;
+                            vt.car_y = r.pos_y;
+                            vt.car_z = r.pos_z;
+                            vt.ground_y = r.ground_y;
+                            vt.car_yaw_deg = r.yaw * kRadToDeg;
+                            vt.car_pitch_deg = r.pitch * kRadToDeg;
+                            vt.car_roll_deg = r.roll * kRadToDeg;
+                            vt.gear = r.gear;
+                            vt.lap = r.completed_laps;
+                            vt.road_section = r.road_section_index;
+                            vt.wheel_section = r.last_wheel_section;
+                            vt.tracking_gate = r.tracking_gate;
+                            vt.chassis_material = r.chassis_material;
+                            vt.airborne = r.airborne != 0;
+                            vt.offroad = r.offroad_ticks > 0;
+                            vt.wrecked = r.in_wreck();
+                            vt.rear_view = r.rear_view;
+                        }
+                        if (vi < w.physics.size()) {
+                            vt.car_speed = w.physics[vi].speed;
+                            vt.drift = w.physics[vi].drift_mode;
+                        }
+                        if (vi < w.wheel_surfaces.size()) {
+                            for (const auto& ws : w.wheel_surfaces[vi]) {
+                                if (ws.hit.object.value != 0) {
+                                    vt.has_ground_hit = true;
+                                    vt.ground_obj = ws.hit.object.value;
+                                    vt.ground_section = ws.hit.section;
+                                    vt.ground_kind = ws.hit.kind;
+                                    vt.ground_material = ws.hit.material;
+                                    break;
+                                }
+                            }
+                        }
+                        if (!vt.has_ground_hit && v == 0 && w.ground.result.object.value != 0) {
+                            vt.has_ground_hit = true;
+                            vt.ground_obj = w.ground.result.object.value;
+                            vt.ground_section = w.ground.result.section;
+                            vt.ground_kind = w.ground.result.kind;
+                            vt.ground_material = w.ground.result.material;
+                        }
+
+                        gfx::LisaCamera cam = ctx.lisa.camera;
+                        if (v == 0 && free_cam.active) {
+                            cam = free_cam.to_lisa_camera();
+                        } else if (!classic_graphics && interp.ready()) {
+                            cam = interp.interpolated_camera(vi, alpha_used);
+                        } else {
+                            w.set_race_view(cam, vi);
+                        }
+                        vt.cam_x = cam.position[0];
+                        vt.cam_y = cam.position[1];
+                        vt.cam_z = cam.position[2];
+                        vt.cam_rot_x = cam.rotation[0];
+                        vt.cam_rot_y = cam.rotation[1];
+                        vt.cam_rot_z = cam.rotation[2];
+                        vt.cam_zoom = cam.zoom;
+                        vt.lisa_vis_region = ctx.lisa.visibility_region;
+                        vt.orbit_view = w.orbit_view;
+                        vt.wave_view = w.wave_view;
+                        vt.debug_camera = w.debug_camera != 0;
+                        vt.cinematic = w.results.cinematic;
+                        if (vi < w.cameras.size()) {
+                            const auto& cc = w.cameras[vi];
+                            vt.target_x = cc.target_pos[0];
+                            vt.target_y = cc.target_pos[1];
+                            vt.target_z = cc.target_pos[2];
+                            vt.cam_region = cc.region;
+                            vt.fov_preset = cc.camera_fov_preset;
+                        }
+
+                        // Find 3 closest linked track placements to car v
+                        struct Cand {
+                            f64 d2;
+                            DebugNearPlacement info;
+                        };
+                        std::array<Cand, 3> best{};
+                        int best_n = 0;
+                        const auto& plcs = w.scene.placements;
+                        const auto& plc_objs = w.track.placements.objects;
+                        const f64 ref_x = (v == 0 && free_cam.active) ? free_cam.position[0] : vt.car_x;
+                        const f64 ref_y = (v == 0 && free_cam.active) ? free_cam.position[1] : vt.car_y;
+                        const f64 ref_z = (v == 0 && free_cam.active) ? free_cam.position[2] : vt.car_z;
+                        for (std::size_t pi = 0; pi < plcs.size(); ++pi) {
+                            const u32 h = plcs[pi].object.value;
+                            if (h >= objs.size()) continue;
+                            const auto& so = objs[h];
+                            if (!so.linked || so.released || so.binding.mesh.empty()) continue;
+                            const f64 dx = static_cast<f64>(so.position[0]) - ref_x;
+                            const f64 dy = static_cast<f64>(so.position[1]) - ref_y;
+                            const f64 dz = static_cast<f64>(so.position[2]) - ref_z;
+                            const f64 d2 = dx * dx + dy * dy + dz * dz;
+                            if (best_n < 3 || d2 < best[2].d2) {
+                                DebugNearPlacement np{};
+                                np.plc_index = static_cast<i32>(pi);
+                                np.lisa_handle = h;
+                                np.model_type = (pi < plc_objs.size()) ? plc_objs[pi].model_type : -1;
+                                np.dist = static_cast<i32>(std::lround(std::sqrt(d2)));
+                                int pos = best_n < 3 ? best_n++ : 2;
+                                best[static_cast<std::size_t>(pos)] = {d2, np};
+                                while (pos > 0 && best[static_cast<std::size_t>(pos)].d2 <
+                                                      best[static_cast<std::size_t>(pos - 1)].d2) {
+                                    std::swap(best[static_cast<std::size_t>(pos)],
+                                              best[static_cast<std::size_t>(pos - 1)]);
+                                    --pos;
+                                }
+                            }
+                        }
+                        vt.near_placement_count = best_n;
+                        for (int i = 0; i < best_n; ++i) {
+                            vt.near_placements[static_cast<std::size_t>(i)] =
+                                best[static_cast<std::size_t>(i)].info;
+                        }
+                    }
+                }
+                ui_renderer.draw_debug_overlay(fb_w, fb_h, dbg);
+            }
+            if (screenshot_requested) {
+                const auto shots_root =
+                    (!profile_path.empty()
+                         ? profile_path
+                         : (opts.default_profile_fn ? opts.default_profile_fn()
+                                                    : std::filesystem::path("."))) /
+                    "screenshots";
+                const std::string_view tag =
+                    (gpu_race_active && !ctx.world.track.name.empty())
+                        ? ctx.world.track.name
+                        : std::string_view("MENU");
+                std::filesystem::path saved_path;
+                std::string shot_err;
+                if (capture_gl_screenshot(gl_api, fb_w, fb_h, shots_root, tag, &saved_path,
+                                          &shot_err)) {
+                    std::cout << "Screenshot saved: " << saved_path.string() << '\n';
+                    show_toast(frame_start_ns, "Saved: " + saved_path.filename().string(), false);
+                } else {
+                    std::cerr << "Screenshot failed: " << shot_err << '\n';
+                    show_toast(frame_start_ns, "Screenshot failed", true);
+                }
+            }
             prev_ui_ms = static_cast<f64>(SDL_GetTicksNS() - t_ui_start) * 1e-6;
 
             const u64 t_swap_start = SDL_GetTicksNS();
@@ -1781,6 +2181,9 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                   << " intro_frames=" << intro_frames << " peak_speed=" << peak_speed
                   << " renderer=" << (gl_active ? "opengl33" : "dummy")
                   << " race=" << ctx.game.in_race << " track=" << ctx.cd.current_track << '\n';
+    }
+    if (window) {
+        SDL_SetWindowRelativeMouseMode(window, false);
     }
     if (!ctx.menu.exit_requested) profile.store(engine);
     engine.shutdown();

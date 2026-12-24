@@ -56,6 +56,9 @@ class EnhancedInputProxy final : public hal::IInputSource {
     static constexpr u8 kScanF1 = 59;
     static constexpr u8 kScanF2 = 60;
     static constexpr u8 kScanF3 = 61;
+    static constexpr u8 kScanF10 = 68;
+    static constexpr u8 kScanF11 = 87;
+    static constexpr u8 kScanF12 = 88;
     static constexpr u8 kScanKpMinus = 74;
     static constexpr u8 kScanKpPlus = 78;
 
@@ -64,11 +67,15 @@ class EnhancedInputProxy final : public hal::IInputSource {
     void set_in_race(bool in_race) noexcept { in_race_ = in_race; }
     void set_block_legacy_display_keys(bool block) noexcept { block_legacy_display_keys_ = block; }
     void set_settings_open(bool open) noexcept;
+    void set_free_cam_active(bool active) noexcept;
 
     void inject_key_tap(u8 pc_scancode);
     bool consume_graphics_toggle() noexcept;
     bool consume_settings_toggle() noexcept;
     bool consume_perf_toggle() noexcept;
+    bool consume_free_cam_toggle() noexcept;
+    bool consume_debug_toggle() noexcept;
+    bool consume_screenshot_request() noexcept;
 
     void poll() override;
     bool pop_key_event(hal::KeyEvent& out) override;
@@ -81,12 +88,22 @@ class EnhancedInputProxy final : public hal::IInputSource {
     bool in_race_ = false;
     bool block_legacy_display_keys_ = true;
     bool settings_open_ = false;
+    bool free_cam_active_ = false;
     bool f1_held_ = false;
     bool graphics_toggle_requested_ = false;
     bool f2_held_ = false;
     bool settings_toggle_requested_ = false;
     bool f3_held_ = false;
     bool perf_toggle_requested_ = false;
+    bool f10_held_ = false;
+    bool free_cam_toggle_requested_ = false;
+    bool f11_held_ = false;
+    bool debug_toggle_requested_ = false;
+    bool f12_held_ = false;
+    bool screenshot_requested_ = false;
+
+    bool core_input_blocked() const noexcept { return settings_open_ || free_cam_active_; }
+    void release_held_core_keys() noexcept;
     std::array<bool, 256> core_held_{};
     std::array<bool, 256> injected_pressed_batch_{};
     std::deque<hal::KeyEvent> injected_;

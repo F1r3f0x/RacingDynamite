@@ -7,6 +7,7 @@
 #include <rd/enhanced/enhanced_config.hpp>
 #include <rd/enhanced/enhanced_proxies.hpp>
 #include <rd/enhanced/enhanced_save.hpp>
+#include <rd/enhanced/free_camera.hpp>
 #include <rd/enhanced/interpolation.hpp>
 #include <rd/enhanced/lisa_projection.hpp>
 #include <rd/enhanced/lut_blend.hpp>
@@ -164,28 +165,61 @@ void test_input_proxy() {
     require(proxy.consume_graphics_toggle(), "re-pressed F1 must trigger");
     require(!proxy.pop_key_event(ev), "F1 release/press must never be forwarded");
 
-    // F2 toggles settings and F3 toggles perf overlay; neither is forwarded to rd_core
+    // F2 settings, F3 perf, F10 free cam, F11 debug, F12 screenshot; none forwarded to rd_core
     upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanF2, true});
     upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanF2, false});
     upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanF3, true});
     upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanF3, false});
+    upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanF10, true});
+    upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanF10, true});
+    upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanF11, true});
+    upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanF11, true});
+    upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanF12, true});
+    upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanF12, true});
     proxy.poll();
     require(proxy.consume_settings_toggle());
     require(!proxy.consume_settings_toggle());
     require(proxy.consume_perf_toggle());
     require(!proxy.consume_perf_toggle());
-    require(!proxy.pop_key_event(ev), "F2/F3 must never be forwarded");
+    require(proxy.consume_free_cam_toggle(), "F10 press must trigger free cam toggle");
+    require(!proxy.consume_free_cam_toggle(), "F10 consume must clear flag");
+    require(proxy.consume_debug_toggle(), "F11 press must trigger debug toggle");
+    require(!proxy.consume_debug_toggle(), "F11 consume must clear flag");
+    require(proxy.consume_screenshot_request(), "F12 press must trigger screenshot request");
+    require(!proxy.consume_screenshot_request(), "F12 consume must clear flag");
+    require(!proxy.pop_key_event(ev), "F2/F3/F10/F11/F12 must never be forwarded");
+    upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanF10, true});
+    upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanF11, true});
+    upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanF12, true});
+    proxy.poll();
+    require(!proxy.consume_free_cam_toggle(), "held F10 must not re-trigger");
+    require(!proxy.consume_debug_toggle(), "held F11 must not re-trigger");
+    require(!proxy.consume_screenshot_request(), "held F12 must not re-trigger");
+    upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanF10, false});
+    upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanF10, true});
+    upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanF10, false});
+    upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanF11, false});
+    upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanF11, true});
+    upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanF11, false});
+    upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanF12, false});
+    upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanF12, true});
+    upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanF12, false});
+    proxy.poll();
+    require(proxy.consume_free_cam_toggle(), "re-pressed F10 must trigger");
+    require(proxy.consume_debug_toggle(), "re-pressed F11 must trigger");
+    require(proxy.consume_screenshot_request(), "re-pressed F12 must trigger");
+    require(!proxy.pop_key_event(ev), "F10/F11/F12 release/press must never be forwarded");
 
-    // Block legacy display keys in race (Enhanced mode), allow F12 (0x58) screenshot
+    // Block legacy display keys in race (Enhanced mode), allow normal key F9 (0x43) pass-through
     proxy.set_in_race(true);
     proxy.set_block_legacy_display_keys(true);
     upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanKpPlus, true});
     upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanKpMinus, true});
     upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanMinus, true});
     upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanEquals, true});
-    upstream.push_key({0x58, true}); // F12 screenshot
+    upstream.push_key({0x43, true}); // F9 pass-through
     proxy.poll();
-    require(proxy.pop_key_event(ev) && ev.pc_scancode == 0x58 && ev.pressed);
+    require(proxy.pop_key_event(ev) && ev.pc_scancode == 0x43 && ev.pressed);
     require(!proxy.pop_key_event(ev));
 
     // Unblock legacy display keys (Original Graphics mode) forwards them cleanly
@@ -222,13 +256,34 @@ void test_input_proxy() {
     require(!proxy.axes(0).present);
     upstream.push_key({28, true});
     proxy.poll();
-    require(proxy.pop_key_event(ev) && ev.pc_scancode == 0x58 && !ev.pressed,
-            "held F12 key must release on settings open");
+    require(proxy.pop_key_event(ev) && ev.pc_scancode == 0x43 && !ev.pressed,
+            "held F9 key must release on settings open");
     require(proxy.pop_key_event(ev) && ev.pc_scancode == 200 && !ev.pressed,
             "held Up key must release on settings open");
     require(!proxy.pop_key_event(ev), "upstream key must be suppressed while open");
 
     proxy.set_settings_open(false);
+    require(proxy.axes(0).present);
+
+    // Free Cam active also releases held driving keys and suppresses axes, while keeping Fn hotkeys alive
+    upstream.push_key({200, true});
+    proxy.poll();
+    require(proxy.pop_key_event(ev) && ev.pc_scancode == 200 && ev.pressed);
+    proxy.set_free_cam_active(true);
+    require(!proxy.is_key_held(200));
+    require(!proxy.axes(0).present);
+    upstream.push_key({28, true});
+    upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanF10, true});
+    upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanF10, false});
+    upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanF12, true});
+    upstream.push_key({rd::enhanced::EnhancedInputProxy::kScanF12, false});
+    proxy.poll();
+    require(proxy.consume_free_cam_toggle(), "F10 must trigger while free cam active");
+    require(proxy.consume_screenshot_request(), "F12 must trigger while free cam active");
+    require(proxy.pop_key_event(ev) && ev.pc_scancode == 200 && !ev.pressed,
+            "held Up key must release on free cam open");
+    require(!proxy.pop_key_event(ev), "driving keys must be suppressed during free cam");
+    proxy.set_free_cam_active(false);
     require(proxy.axes(0).present);
     proxy.inject_key_tap(rd::enhanced::EnhancedInputProxy::kScanEsc);
     require(proxy.pop_key_event(ev) && ev.pc_scancode == 1 && ev.pressed);
@@ -1007,6 +1062,94 @@ void test_network_dialog_state() {
     std::cout << "  [OK] NetworkDialogState parsing, HOST/JOIN toggle, IPv4/Port editing & cancel\n";
 }
 
+void test_free_camera_controller() {
+    auto project_world = [](const rd::gfx::LisaCamera& cam, std::array<rd::f64, 3> wp) {
+        const auto basis = rd::enhanced::build_camera_basis(cam, 800, 600, 550.0, 550.0, 10.0);
+        const rd::f64 rx = wp[0] - basis.cam_pos[0];
+        const rd::f64 ry = wp[1] - basis.cam_pos[1];
+        const rd::f64 rz = wp[2] - basis.cam_pos[2];
+        const auto& vm = basis.view_mat;
+        const rd::f64 xc = vm[0] * rx + vm[1] * ry + vm[2] * rz;
+        const rd::f64 yc = vm[3] * rx + vm[4] * ry + vm[5] * rz;
+        const rd::f64 zc = vm[6] * rx + vm[7] * ry + vm[8] * rz;
+        return rd::enhanced::project_vertex(basis, xc, yc, zc);
+    };
+
+    // Wrapped LISA pitch (3450 tenths == -15 deg) must not clamp to +89
+    rd::enhanced::FreeCameraController fc{};
+    rd::gfx::LisaCamera src{};
+    src.position = {100.0, 200.0, 300.0};
+    src.rotation = {3450.0, 3700.0, 0.0};
+    fc.sync_from_camera(src);
+    require(std::abs(fc.pitch_deg - (-15.0)) < 1e-6, "wrapped pitch must normalize to -15 deg");
+    require(std::abs(fc.yaw_deg - 10.0) < 1e-6, "wrapped yaw must normalize to 10 deg");
+
+    // Mouse look right (+dx) must bring a point to the right of screen center toward center
+    fc.position = {0.0, 0.0, 0.0};
+    fc.yaw_deg = 0.0;
+    fc.pitch_deg = 0.0;
+    const std::array<rd::f64, 3> right_pt = {-300.0, 0.0, 1000.0};
+    const auto p_before_r = project_world(fc.to_lisa_camera(), right_pt);
+    require(p_before_r.screen_x > 400.0, "test point must start to right of screen center");
+    fc.apply_mouse_look(100.0, 0.0); // 15 deg right
+    const auto p_after_r = project_world(fc.to_lisa_camera(), right_pt);
+    require(std::abs(p_after_r.screen_x - 400.0) < std::abs(p_before_r.screen_x - 400.0),
+            "mouse right (+dx) must turn camera toward right-of-center point");
+
+    // Mouse look down (+dy) must bring a point below screen center toward center
+    fc.yaw_deg = 0.0;
+    fc.pitch_deg = 0.0;
+    const std::array<rd::f64, 3> lower_pt = {0.0, -300.0, 1000.0};
+    const auto p_before_d = project_world(fc.to_lisa_camera(), lower_pt);
+    require(p_before_d.screen_y > 300.0, "test point must start below screen center");
+    fc.apply_mouse_look(0.0, 100.0); // 15 deg down
+    const auto p_after_d = project_world(fc.to_lisa_camera(), lower_pt);
+    require(std::abs(p_after_d.screen_y - 300.0) < std::abs(p_before_d.screen_y - 300.0),
+            "mouse down (+dy) must tilt camera downward toward lower point");
+
+    // Forward movement reduces zc to a centered forward point
+    fc.position = {0.0, 0.0, 0.0};
+    fc.yaw_deg = 25.0;
+    fc.pitch_deg = 10.0;
+    const auto base = rd::enhanced::build_camera_basis(fc.to_lisa_camera(), 800, 600, 550.0, 550.0, 10.0);
+    const std::array<rd::f64, 3> fwd_pt = {base.view_mat[6] * 1000.0, base.view_mat[7] * 1000.0,
+                                           base.view_mat[8] * 1000.0};
+    const auto f0 = project_world(fc.to_lisa_camera(), fwd_pt);
+    fc.step_movement(1.0, 0.0, 0.0, 0.1, false, false);
+    const auto f1 = project_world(fc.to_lisa_camera(), fwd_pt);
+    require(f1.zc < f0.zc - 100.0, "forward movement must move closer to centered target");
+
+    // Strafe right (+right) shifts a centered point to the left on screen
+    fc.position = {0.0, 0.0, 0.0};
+    const auto s0 = project_world(fc.to_lisa_camera(), fwd_pt);
+    fc.step_movement(0.0, 1.0, 0.0, 0.1, false, false);
+    const auto s1 = project_world(fc.to_lisa_camera(), fwd_pt);
+    require(s1.screen_x < s0.screen_x - 10.0, "strafe right must shift centered target left");
+
+    // Up movement (+up) increases position[1] and shifts centered point downward on screen
+    fc.position = {0.0, 0.0, 0.0};
+    const auto u0 = project_world(fc.to_lisa_camera(), fwd_pt);
+    fc.step_movement(0.0, 0.0, 1.0, 0.1, false, false);
+    const auto u1 = project_world(fc.to_lisa_camera(), fwd_pt);
+    require(fc.position[1] > 100.0 && u1.screen_y > u0.screen_y + 10.0,
+            "up movement must raise camera and shift centered target down");
+
+    // Boost / slow / wheel speed adjustment
+    fc.position = {0.0, 0.0, 0.0};
+    fc.move_speed = 1000.0;
+    fc.step_movement(0.0, 0.0, 1.0, 0.1, true, false);
+    require(std::abs(fc.position[1] - 300.0) < 1e-6, "boost must apply 3x speed");
+    fc.position = {0.0, 0.0, 0.0};
+    fc.step_movement(0.0, 0.0, 1.0, 0.1, false, true);
+    require(std::abs(fc.position[1] - 25.0) < 1e-6, "slow must apply 0.25x speed");
+    fc.adjust_speed(100.0);
+    require(fc.move_speed == 20000.0, "speed must clamp at upper bound");
+    fc.adjust_speed(-100.0);
+    require(fc.move_speed == 100.0, "speed must clamp at lower bound");
+
+    std::cout << "  [OK] FreeCameraController wrapped sync, mouse look, WASD/up basis & speed clamps\n";
+}
+
 } // namespace
 
 int main() {
@@ -1015,6 +1158,7 @@ int main() {
         test_enhanced_clock();
         test_video_proxy();
         test_input_proxy();
+        test_free_camera_controller();
         test_settings_menu_and_btz_safety(tmp.path);
         test_network_dialog_state();
         test_engine_page_10_intercept();

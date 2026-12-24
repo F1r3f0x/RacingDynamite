@@ -66,7 +66,7 @@ Launch with `port/build-rel/racing_dynamite` (recommended Release build for Enha
 
 ### Controls
 
-**Keyboard**: Press **Enter** to confirm the language and skip the intro clips. Steer with the **Arrow keys**, use **Right Shift** for turbo (Player 1), **`'`** (Player 1) or **`S`** (Player 2) for rear view, **Esc** or **P** to pause, **F1** to toggle Original ↔ Enhanced graphics in-race and in-game menus (in Enhanced Edition, disabled on Language Selection; **Numpad `+`/`-`** switches classic `320×200`/`640×480`/`800×600` in Original mode), **F2** to open Enhanced Settings, **F3** to toggle the performance overlay, **Tab** to cycle results cameras, **Alt+Enter** to toggle fullscreen, and **Alt+F4** to exit.
+**Keyboard**: Press **Enter** to confirm the language and skip the intro clips. Steer with the **Arrow keys**, use **Right Shift** for turbo (Player 1), **`'`** (Player 1) or **`S`** (Player 2) for rear view, **Esc** or **P** to pause, **F1** to toggle Original ↔ Enhanced graphics in-race and in-game menus (in Enhanced Edition, disabled on Language Selection; **Numpad `+`/`-`** switches classic `320×200`/`640×480`/`800×600` in Original mode), **F2** to open Enhanced Settings, **F3** to toggle the performance overlay, **F10** to toggle Free Cam in Enhanced races (Mouse look, `WASD`/Arrows to move, `E`/`Space` up, `Q`/`C` down, `Shift`/`Ctrl`/Mouse Wheel for speed, `R` to reset to car; returns to car on exit), **F11** to toggle the geometry & race debug overlay, **F12** to save a PNG screenshot (including active overlays) to `<profile>/screenshots/`, **Tab** to cycle results cameras, **Alt+Enter** to toggle fullscreen, and **Alt+F4** to exit.
 
 **Gamepad (default Mode 1)**:
 
