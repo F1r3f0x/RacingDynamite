@@ -90,6 +90,7 @@ struct EnhancedConfig {
     MenuFilter menu_filter = MenuFilter::nearest;
     MenuBackdropAspect menu_backdrop_aspect = MenuBackdropAspect::cover;
     ClassicResolution classic_resolution = ClassicResolution::res_320x200;
+    bool repair_track_seams = true;
     bool perf_overlay = false;
 
     bool operator==(const EnhancedConfig&) const = default;

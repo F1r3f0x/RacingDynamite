@@ -227,6 +227,9 @@ bool load_enhanced_config(const std::filesystem::path& path, EnhancedConfig& out
             cfg.classic_resolution =
                 parse_classic_resolution(doc["classic_resolution"].get<std::string>());
         }
+        if (doc.contains("repair_track_seams") && doc["repair_track_seams"].is_boolean()) {
+            cfg.repair_track_seams = doc["repair_track_seams"].get<bool>();
+        }
         if (doc.contains("perf_overlay") && doc["perf_overlay"].is_boolean()) {
             cfg.perf_overlay = doc["perf_overlay"].get<bool>();
         }
@@ -257,6 +260,7 @@ bool save_enhanced_config(const std::filesystem::path& path, const EnhancedConfi
     doc["menu_filter"] = to_string(clean.menu_filter);
     doc["menu_backdrop_aspect"] = to_string(clean.menu_backdrop_aspect);
     doc["classic_resolution"] = to_string(clean.classic_resolution);
+    doc["repair_track_seams"] = clean.repair_track_seams;
     doc["perf_overlay"] = clean.perf_overlay;
     try {
         atomic_write_text(path, doc.dump(2) + "\n");

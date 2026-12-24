@@ -480,6 +480,7 @@ add_library(rd_enhanced STATIC
     enhanced/src/lut_blend.cpp
     enhanced/src/lisa_projection.cpp
     enhanced/src/interpolation.cpp
+    enhanced/src/track_seam_stitcher.cpp
 )
 target_include_directories(rd_enhanced PUBLIC enhanced/include)
 target_link_libraries(rd_enhanced PUBLIC rd_core PRIVATE PkgConfig::CD_DEPS)

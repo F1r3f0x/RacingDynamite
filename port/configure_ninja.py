@@ -97,6 +97,7 @@ ENHANCED_SRCS = [
     'enhanced/src/lut_blend.cpp',
     'enhanced/src/lisa_projection.cpp',
     'enhanced/src/interpolation.cpp',
+    'enhanced/src/track_seam_stitcher.cpp',
 ]
 UI_CORE_SRCS = [
     'ui/src/clay_context.cpp',

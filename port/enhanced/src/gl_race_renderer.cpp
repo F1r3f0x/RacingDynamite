@@ -133,6 +133,7 @@ void GlRaceRenderer::shutdown() {
     corners_cached_ = false;
     hud_bg_keys_ = {};
     hud_fg_keys_ = {};
+    seam_stitcher_.clear();
 }
 
 bool GlRaceRenderer::init(const GlApi& api, std::string* error) {
@@ -188,7 +189,8 @@ void GlRaceRenderer::push_bucket_tri(i32 bucket, const SceneVertex& a, const Sce
 void GlRaceRenderer::render_scene_viewport(const EngineContext& ctx, std::size_t view_idx,
                                            const RectI& vp, f64 scale_x, f64 scale_y,
                                            f64 depth_bias, const InterpolationState* interp,
-                                           f64 alpha, const gfx::LisaCamera* camera_override) {
+                                           f64 alpha, bool repair_track_seams,
+                                           const gfx::LisaCamera* camera_override) {
     const auto& w = ctx.world;
     const auto& lisa = ctx.lisa;
     if (w.racers.empty() || w.cameras.empty()) return;
@@ -639,6 +641,72 @@ void GlRaceRenderer::render_scene_viewport(const EngineContext& ctx, std::size_t
                     make_clip_vert(p1, uv[2] / 256.0f, uv[3] / 256.0f, mode, lut_id, byte_off, flags),
                     make_clip_vert(p2, uv[4] / 256.0f, uv[5] / 256.0f, mode, lut_id, byte_off, flags),
                     gid);
+            }
+        }
+
+        if (repair_track_seams && has_sheet) {
+            const auto range = seam_stitcher_.range_for_object(obj_idx);
+            if (range.count > 0) {
+                const auto& st_tris = seam_stitcher_.triangles();
+                for (u32 si = 0; si < range.count; ++si) {
+                    const auto& st = st_tris[static_cast<std::size_t>(range.first + si)];
+                    if (static_cast<std::size_t>(st.src_uv_byte_offset) + 28u >
+                        obj.binding.mesh.size()) {
+                        continue;
+                    }
+                    BinaryReader uv_reader(
+                        obj.binding.mesh.subspan(st.src_uv_byte_offset, 28u));
+                    i32 uv[6]{};
+                    u32 page_offset = 0;
+                    bool uv_ok = true;
+                    for (int j = 0; j < 6; ++j) {
+                        if (!uv_reader.read_i32_le(uv[j])) uv_ok = false;
+                    }
+                    if (!uv_ok || !uv_reader.read_u32_le(page_offset)) continue;
+
+                    ProjectedVertex spv[3]{};
+                    for (int k = 0; k < 3; ++k) {
+                        const f64 wx = st.world_pos[k][0] - basis.cam_pos[0];
+                        const f64 wy = st.world_pos[k][1] - basis.cam_pos[1];
+                        const f64 wz = st.world_pos[k][2] - basis.cam_pos[2];
+                        const f64 xc = vm[0] * wx + vm[1] * wy + vm[2] * wz;
+                        const f64 yc = vm[3] * wx + vm[4] * wy + vm[5] * wz;
+                        const f64 zc = vm[6] * wx + vm[7] * wy + vm[8] * wz;
+                        spv[k] = project_vertex(basis, xc, yc, zc);
+                    }
+                    const f64 depth_sum =
+                        spv[0].depth_lisa + spv[1].depth_lisa + spv[2].depth_lisa;
+                    if (depth_sum <= 600.0) continue;
+                    if (spv[0].w <= kLisaNearW && spv[1].w <= kLisaNearW &&
+                        spv[2].w <= kLisaNearW) {
+                        continue;
+                    }
+                    if (!is_front_facing(basis, spv[0], spv[1], spv[2])) continue;
+
+                    const i32 d = (static_cast<i32>(depth_sum) >> 4) + st.bucket_bias + 2;
+                    const i32 byte_off = sheet_base + static_cast<i32>(page_offset);
+                    const u8 ea = st.edge_vi[0];
+                    const u8 eb = st.edge_vi[1];
+                    const u8 ec = st.edge_vi[2];
+                    const f32 ua = uv[2 * ea] / 256.0f;
+                    const f32 va = uv[2 * ea + 1] / 256.0f;
+                    const f32 ub = uv[2 * eb] / 256.0f;
+                    const f32 vb = uv[2 * eb + 1] / 256.0f;
+                    const f32 uc = uv[2 * ec] / 256.0f;
+                    const f32 vc = uv[2 * ec + 1] / 256.0f;
+
+                    SceneVertex sv[3]{};
+                    for (int k = 0; k < 3; ++k) {
+                        const f32 t = st.uv_t[k];
+                        const f32 eu = ua + (ub - ua) * t;
+                        const f32 ev = va + (vb - va) * t;
+                        const f32 fu = eu + (uc - eu) * 0.02f;
+                        const f32 fv = ev + (vc - ev) * 0.02f;
+                        sv[k] = make_clip_vert(spv[k], fu, fv, 2, 0, byte_off, 1);
+                    }
+                    push_bucket_tri(d, sv[0], sv[1], sv[2], 0u);
+                    ++last_stats_.stitch_tris_drawn;
+                }
             }
         }
     }
@@ -1129,6 +1197,11 @@ void GlRaceRenderer::render_race(EngineContext& ctx, int fb_w, int fb_h, const E
         (layout.view_count > 0 && layout.views[0].h > 0)
             ? std::clamp<i32>(static_cast<i32>(std::lround(layout.views[0].h / 240.0)), 2, 8)
             : 0;
+    last_stats_.stitch_enabled = cfg.repair_track_seams;
+    if (cfg.repair_track_seams) {
+        seam_stitcher_.ensure_built(ctx);
+        last_stats_.stitch_tris_cached = static_cast<u32>(seam_stitcher_.triangles().size());
+    }
 
     const u64 t_sync_start = SDL_GetTicksNS();
     pipeline_.sync_sheets(ctx.lisa.textures);
@@ -1141,7 +1214,7 @@ void GlRaceRenderer::render_race(EngineContext& ctx, int fb_w, int fb_h, const E
         const RectI& vp = layout.views[v];
         pipeline_.set_viewport_top_down(to_pixel_rect(vp), true);
         render_scene_viewport(ctx, static_cast<std::size_t>(v), vp, layout.scale_x, layout.scale_y,
-                              layout.depth_bias, interp, alpha,
+                              layout.depth_bias, interp, alpha, cfg.repair_track_seams,
                               v == 0 ? target.camera_override : nullptr);
     }
 

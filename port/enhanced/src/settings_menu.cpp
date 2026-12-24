@@ -185,6 +185,7 @@ std::string EnhancedSettingsMenu::row_label(int index) const {
     case SettingsRow::menu_filter: return "Menu Scaling Filter";
     case SettingsRow::menu_backdrop_aspect: return "Backdrop Framing";
     case SettingsRow::classic_resolution: return "Classic Resolution";
+    case SettingsRow::repair_track_seams: return "3D Seam Repair";
     case SettingsRow::perf_overlay: return "Performance Overlay";
     case SettingsRow::apply: return "Apply";
     case SettingsRow::reset_defaults: return "Reset Defaults";
@@ -220,6 +221,7 @@ std::string EnhancedSettingsMenu::row_value(int index) const {
         return menu_backdrop_aspect_label(cfg_.menu_backdrop_aspect);
     case SettingsRow::classic_resolution:
         return classic_resolution_label(cfg_.classic_resolution);
+    case SettingsRow::repair_track_seams: return cfg_.repair_track_seams ? "On" : "Off";
     case SettingsRow::perf_overlay: return cfg_.perf_overlay ? "On" : "Off";
     case SettingsRow::apply:
     case SettingsRow::reset_defaults:
@@ -344,6 +346,11 @@ MenuStepResult EnhancedSettingsMenu::adjust_row(int index, int delta) {
         break;
     case SettingsRow::classic_resolution:
         cfg_.classic_resolution = cycle_enum(cfg_.classic_resolution, 3, delta);
+        res.live_apply = true;
+        dirty_ = true;
+        break;
+    case SettingsRow::repair_track_seams:
+        cfg_.repair_track_seams = !cfg_.repair_track_seams;
         res.live_apply = true;
         dirty_ = true;
         break;

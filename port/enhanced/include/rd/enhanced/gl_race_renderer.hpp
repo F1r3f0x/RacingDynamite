@@ -7,6 +7,7 @@
 #include <rd/enhanced/interpolation.hpp>
 #include <rd/enhanced/lisa_projection.hpp>
 #include <rd/enhanced/perf_stats.hpp>
+#include <rd/enhanced/track_seam_stitcher.hpp>
 #include <rd/ui/gl_indexed_pipeline.hpp>
 
 #include <array>
@@ -119,6 +120,7 @@ class GlRaceRenderer {
     std::vector<u8> hud_bg_;
     std::vector<u8> hud_fg_;
     std::vector<u8> overlay_scratch_;
+    TrackSeamStitcher seam_stitcher_;
     RaceRenderStats last_stats_{};
 
     void push_2d_quad(const RectI& vp, f32 x0, f32 y0, f32 x1, f32 y1, f32 u0, f32 v0, f32 u1,
@@ -129,6 +131,7 @@ class GlRaceRenderer {
     void render_scene_viewport(const EngineContext& ctx, std::size_t view_idx, const RectI& vp,
                                f64 scale_x, f64 scale_y, f64 depth_bias,
                                const InterpolationState* interp, f64 alpha,
+                               bool repair_track_seams,
                                const gfx::LisaCamera* camera_override = nullptr);
     void draw_hud_viewport(EngineContext& ctx, std::size_t view_idx, const RectI& vp,
                            HudScale hud_scale_setting, const InterpolationState* interp, f64 alpha);

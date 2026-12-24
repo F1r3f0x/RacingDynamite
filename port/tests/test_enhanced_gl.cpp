@@ -657,7 +657,7 @@ void run_instant_classic_toggle_check(rd::enhanced::GlRaceRenderer& renderer,
 
     rd::enhanced::EnhancedSettingsMenu menu;
     menu.open(cfg);
-    require(menu.row_count() == 16, "expected 16 settings rows");
+    require(menu.row_count() == 17, "expected 17 settings rows");
     while (gl.GetError() != GL_NO_ERROR) {}
     ui.draw_settings_overlay(kW, kH, menu, "Settings saved to enhanced.json");
     require(gl.GetError() == GL_NO_ERROR, "draw_settings_overlay 16-row GL error");
@@ -965,6 +965,162 @@ void run_benchmark(rd::enhanced::GlRaceRenderer& renderer, const rd::enhanced::G
     engine.shutdown();
 }
 
+void run_seam_stitcher_gl_check(rd::enhanced::GlRaceRenderer& renderer,
+                                const rd::enhanced::GlApi& gl) {
+    struct SeamPose {
+        int track_index;
+        const char* track_name;
+        const char* label;
+        std::array<double, 3> cam_pos;
+        std::array<double, 3> cam_rot; // LISA tenths of degree
+        // Normalized [0..1] screen rect (top-down) around the seam in the 2560x1440 screenshots
+        double rx0, ry0, rx1, ry1;
+    };
+    static constexpr SeamPose kPoses[] = {
+        // Shot 1: CARIB bridge front edge (cyan ocean shows through 2u gap)
+        {2, "CARIB", "Shot1 bridge front edge",
+         {20881.6, -1613.3, 27207.7}, {192.0, 2514.0, 0.0},
+         0.40, 0.49, 0.60, 0.51},
+        // Shot 2: CARIB wooden retaining wall over cliff (cyan sky slit)
+        {2, "CARIB", "Shot2 wall over cliff",
+         {30729.8, -1063.8, 25433.6}, {362.0, 2173.0, 0.0},
+         0.18, 0.55, 0.36, 0.59},
+        // Shot 3: CANADA ramp/dirt road wedge (blue sky shows through 14.5u T-junction)
+        {0, "CANADA", "Shot3 ramp/dirt wedge",
+         {23011.9, 550.7, 26031.0}, {223.0, 333.0, 0.0},
+         0.58, 0.62, 0.70, 0.74},
+        // Shot 4: CANADA fork retaining wall corner wedge
+        {0, "CANADA", "Shot4 wall corner wedge",
+         {21712.0, 336.7, 23375.0}, {379.0, 3278.0, 0.0},
+         0.31, 0.34, 0.37, 0.37},
+        // Shot 5: CANADA moose billboard / railway slit
+        {0, "CANADA", "Shot5 moose/railway slit",
+         {21826.4, 232.1, 22074.8}, {344.0, 3032.0, 0.0},
+         0.45, 0.49, 0.55, 0.63},
+        // Shot 6: CANADA cliff slope / railway slit
+        {0, "CANADA", "Shot6 cliff/railway slit",
+         {25183.3, 131.6, 22210.7}, {289.0, 1170.0, 0.0},
+         0.61, 0.45, 0.69, 0.61},
+    };
+
+    const int fb_w = 1280;
+    const int fb_h = 720;
+    std::vector<std::uint8_t> off_px(static_cast<std::size_t>(fb_w) * fb_h * 4);
+    std::vector<std::uint8_t> on_px(static_cast<std::size_t>(fb_w) * fb_h * 4);
+
+    for (const auto& pose : kPoses) {
+        rd::enhanced::EnhancedClock clock;
+        rd::enhanced::EnhancedVideoProxy video;
+        video.set_suppress_race_present(true);
+        rd::headless::HeadlessInputSource raw_input;
+        rd::enhanced::EnhancedInputProxy input(raw_input);
+        rd::headless::PosixCaseInsensitiveVfs vfs("build/port-assets/data");
+
+        rd::EngineContext ctx;
+        ctx.services.clock = &clock;
+        ctx.services.video = &video;
+        ctx.services.input = &input;
+        ctx.services.vfs = &vfs;
+
+        rd::Engine engine(ctx);
+        require(engine.init(), "seam test engine.init failed");
+        ctx.intro.requested = false;
+        for (int i = 0; i < 20 && ctx.game.menu_state != 1; ++i) {
+            clock.advance_realtime_ns(16'000'000ull);
+            require(engine.tick(), "seam test menu tick failed");
+        }
+        ctx.menu.selections[23] = 0;
+        ctx.menu.selections[18] = 1;
+        ctx.menu.selections[15] = pose.track_index;
+        ctx.menu.values[10][0] = 0;
+        ctx.menu.values[10][1] = 3;
+        ctx.menu.pending_callback = 2;
+        ctx.menu.transition_timers[1] = 28.8;
+        for (int i = 0; i < 30 && !ctx.game.in_race; ++i) {
+            clock.advance_realtime_ns(16'000'000ull);
+            require(engine.tick(), "seam test load tick failed");
+        }
+        require(ctx.game.in_race != 0, "seam test did not enter race");
+        for (int i = 0; i < 10; ++i) {
+            clock.advance_one_race_step();
+            require(engine.tick(), "seam test race tick failed");
+        }
+
+        rd::gfx::LisaCamera cam = ctx.lisa.camera;
+        cam.position = pose.cam_pos;
+        cam.rotation = pose.cam_rot;
+        cam.zoom = 1.0;
+
+        rd::enhanced::RaceRenderTarget target{};
+        target.target_fbo = 0;
+        target.draw_hud = false;
+        target.camera_override = &cam;
+
+        rd::enhanced::EnhancedConfig cfg{};
+        cfg.resolution_mode = rd::enhanced::ResolutionMode::match_window;
+        cfg.aspect_mode = rd::enhanced::AspectMode::hor_plus;
+
+        while (gl.GetError() != GL_NO_ERROR) {}
+        cfg.repair_track_seams = false;
+        renderer.render_race(ctx, fb_w, fb_h, cfg, nullptr, 1.0, target);
+        require(gl.GetError() == GL_NO_ERROR, "seam test (off) GL error");
+        require(!renderer.last_stats().stitch_enabled && renderer.last_stats().stitch_tris_drawn == 0,
+                "stitch must be inactive when repair_track_seams=false");
+        gl.PixelStorei(GL_PACK_ALIGNMENT, 4);
+        gl.ReadPixels(0, 0, fb_w, fb_h, GL_RGBA, GL_UNSIGNED_BYTE, off_px.data());
+
+        cfg.repair_track_seams = true;
+        renderer.render_race(ctx, fb_w, fb_h, cfg, nullptr, 1.0, target);
+        require(gl.GetError() == GL_NO_ERROR, "seam test (on) GL error");
+        require(renderer.last_stats().stitch_enabled &&
+                    renderer.last_stats().stitch_tris_cached > 50 &&
+                    renderer.last_stats().stitch_tris_drawn > 0,
+                std::string(pose.label) + " expected stitch tris cached and drawn");
+        gl.ReadPixels(0, 0, fb_w, fb_h, GL_RGBA, GL_UNSIGNED_BYTE, on_px.data());
+
+        // Count sky-blue (CANADA) or bright cyan (CARIB) seam pixels in the top-down target rect
+        const int x0 = static_cast<int>(pose.rx0 * fb_w);
+        const int x1 = static_cast<int>(pose.rx1 * fb_w);
+        const int y0 = static_cast<int>(pose.ry0 * fb_h);
+        const int y1 = static_cast<int>(pose.ry1 * fb_h);
+        auto is_seam_col = [&](int r, int g, int b) {
+            if (pose.track_index == 2) {
+                return r < 80 && g > 130 && b > 160 && (b - r) > 100;
+            }
+            return r < 80 && g > 110 && b > 190 && (b - r) > 130;
+        };
+        std::size_t seam_off = 0;
+        std::size_t seam_on = 0;
+        std::size_t changed_px = 0;
+        for (int ty = y0; ty < y1; ++ty) {
+            const int gy = fb_h - 1 - ty;
+            for (int tx = x0; tx < x1; ++tx) {
+                const std::size_t off = (static_cast<std::size_t>(gy) * fb_w + tx) * 4;
+                if (is_seam_col(off_px[off], off_px[off + 1], off_px[off + 2])) ++seam_off;
+                if (is_seam_col(on_px[off], on_px[off + 1], on_px[off + 2])) ++seam_on;
+                if (off_px[off] != on_px[off] || off_px[off + 1] != on_px[off + 1] ||
+                    off_px[off + 2] != on_px[off + 2]) {
+                    ++changed_px;
+                }
+            }
+        }
+        std::cout << "  [SEAM] " << pose.label << ": off=" << seam_off
+                  << " on=" << seam_on << " changed=" << changed_px
+                  << " (stitch drawn=" << renderer.last_stats().stitch_tris_drawn << "/"
+                  << renderer.last_stats().stitch_tris_cached << ")\n";
+        if (pose.track_index == 0) {
+            require(seam_off > 5, std::string(pose.label) + " expected visible sky seam with repair off");
+            require(seam_on * 5 <= seam_off,
+                    std::string(pose.label) + " expected stitcher to eliminate >=80% of sky seam pixels");
+        } else {
+            require(changed_px > 10,
+                    std::string(pose.label) + " expected bridge front edge stitch to modify gap pixels");
+        }
+        engine.shutdown();
+    }
+    std::cout << "  [OK] 3D Track Seam Stitcher retail GL regression checks passed\n";
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -1030,6 +1186,7 @@ int main(int argc, char** argv) {
                 run_track_suite(renderer, gl, window, tc);
             }
             run_visual_parity_checks(renderer, gl);
+            run_seam_stitcher_gl_check(renderer, gl);
             run_instant_classic_toggle_check(renderer, gl);
             run_hd_in_game_menu_checks(gl, ui_renderer);
 

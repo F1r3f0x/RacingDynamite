@@ -26,6 +26,9 @@ struct RaceRenderStats {
     u32 culled_depth_tris = 0;
     u32 culled_near_tris = 0;
     u32 culled_backface_tris = 0;
+    bool stitch_enabled = false;
+    u32 stitch_tris_cached = 0;
+    u32 stitch_tris_drawn = 0;
     u32 draw_calls = 0;
     u32 blend_batches = 0;
     u32 texture_barriers = 0;

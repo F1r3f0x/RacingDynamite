@@ -20,6 +20,7 @@ enum class SettingsRow {
     menu_filter,
     menu_backdrop_aspect,
     classic_resolution,
+    repair_track_seams,
     perf_overlay,
     apply,
     reset_defaults,

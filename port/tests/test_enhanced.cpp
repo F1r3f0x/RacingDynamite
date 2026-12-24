@@ -13,6 +13,7 @@
 #include <rd/enhanced/lut_blend.hpp>
 #include <rd/enhanced/network_dialog.hpp>
 #include <rd/enhanced/settings_menu.hpp>
+#include <rd/enhanced/track_seam_stitcher.hpp>
 
 #include <cmath>
 #include <cstdlib>
@@ -297,7 +298,7 @@ void test_settings_menu_and_btz_safety(const std::filesystem::path& tmp) {
     rd::enhanced::EnhancedSettingsMenu menu;
     rd::enhanced::EnhancedConfig cfg{};
     menu.open(cfg);
-    require(menu.row_count() == 16);
+    require(menu.row_count() == 17);
     // Custom width/height disabled when match_window
     require(!menu.row_enabled(static_cast<int>(rd::enhanced::SettingsRow::custom_width)));
     require(!menu.row_enabled(static_cast<int>(rd::enhanced::SettingsRow::custom_height)));
@@ -343,6 +344,7 @@ void test_settings_menu_and_btz_safety(const std::filesystem::path& tmp) {
                      rd::enhanced::SettingsRow::menu_backdrop_aspect,
                      rd::enhanced::SettingsRow::menu_filter,
                      rd::enhanced::SettingsRow::classic_resolution,
+                     rd::enhanced::SettingsRow::repair_track_seams,
                      rd::enhanced::SettingsRow::perf_overlay}) {
         menu.select_row(static_cast<int>(row));
         r = menu.handle_input(rd::enhanced::MenuInput::right);
@@ -378,6 +380,21 @@ void test_settings_menu_and_btz_safety(const std::filesystem::path& tmp) {
     menu.select_row(static_cast<int>(rd::enhanced::SettingsRow::reset_defaults));
     r = menu.handle_input(rd::enhanced::MenuInput::confirm);
     require(r.live_apply && r.save_requested && menu.working_config() == rd::enhanced::EnhancedConfig{});
+    require(menu.working_config().repair_track_seams, "repair_track_seams must default to true");
+
+    // Verify enhanced.json round-trip persists repair_track_seams=false
+    {
+        rd::enhanced::EnhancedConfig seam_cfg{};
+        seam_cfg.repair_track_seams = false;
+        const auto cfg_path = tmp / "seam_roundtrip.json";
+        std::string err;
+        require(rd::enhanced::save_enhanced_config(cfg_path, seam_cfg, &err),
+                "save_enhanced_config failed: " + err);
+        rd::enhanced::EnhancedConfig loaded{};
+        require(rd::enhanced::load_enhanced_config(cfg_path, loaded, &err),
+                "load_enhanced_config failed: " + err);
+        require(!loaded.repair_track_seams, "repair_track_seams=false must round-trip via JSON");
+    }
 
     // Save to unified profile and ensure IGN_WIN.BTZ stays untouched
     {
@@ -1150,6 +1167,270 @@ void test_free_camera_controller() {
     std::cout << "  [OK] FreeCameraController wrapped sync, mouse look, WASD/up basis & speed clamps\n";
 }
 
+void test_track_seam_stitcher() {
+    auto append_u32 = [](std::vector<rd::u8>& out, rd::u32 v) {
+        out.push_back(static_cast<rd::u8>(v & 0xffu));
+        out.push_back(static_cast<rd::u8>((v >> 8) & 0xffu));
+        out.push_back(static_cast<rd::u8>((v >> 16) & 0xffu));
+        out.push_back(static_cast<rd::u8>((v >> 24) & 0xffu));
+    };
+    auto append_i32 = [&](std::vector<rd::u8>& out, rd::i32 v) {
+        append_u32(out, static_cast<rd::u32>(v));
+    };
+    struct SynTri {
+        rd::u32 op;
+        rd::u32 v0, v1, v2;
+        std::array<rd::i32, 6> uv;
+        rd::u32 page;
+    };
+    auto build_mesh = [&](const std::vector<std::array<rd::i32, 3>>& local_verts,
+                          const std::vector<SynTri>& tris) -> std::vector<rd::u8> {
+        std::vector<rd::u8> buf;
+        append_u32(buf, static_cast<rd::u32>(local_verts.size()));
+        append_u32(buf, static_cast<rd::u32>(tris.size()));
+        for (const auto& v : local_verts) {
+            append_i32(buf, v[0]);
+            append_i32(buf, v[1]);
+            append_i32(buf, v[2]);
+        }
+        for (const auto& t : tris) {
+            append_u32(buf, t.op);
+            append_u32(buf, t.v0);
+            append_u32(buf, t.v1);
+            append_u32(buf, t.v2);
+            for (rd::i32 u : t.uv) append_i32(buf, u);
+            append_u32(buf, t.page);
+        }
+        return buf;
+    };
+    const std::array<rd::i32, 6> kDefaultUv = {0, 0, 256 * 16, 0, 256 * 16, 256 * 16};
+
+    // Note: TrackSeamStitcher maps local (vx, vy, vz) -> world (pos.x + vx, pos.y - vy, pos.z + vz).
+    // For flat horizontal quads in XZ with world normal +Y, use CCW in (x, -z) i.e. (0,0,0)->(0,0,L)->(W,0,0).
+    // 1. Closed 3-edge non-collinear T-junction sliver (h = 10, L = 100 -> aspect = 10 >= 4)
+    //    Ring triangles close the outer corners so (0, 4, 1) is an isolated interior hole.
+    {
+        auto m = build_mesh(
+            {
+                {0, 0, 0}, {100, 0, 0}, {100, 0, 100}, {0, 0, 100},  // 0..3 lower quad
+                {50, 0, -10},                                         // 4 T-junc vertex 10u out
+                {0, 0, -60}, {100, 0, -60},                           // 5..6 upper corners
+                {-60, 0, 0}, {160, 0, 0},                             // 7..8 left/right flanks
+            },
+            {
+                {17, 0, 2, 1, kDefaultUv, 0},
+                {17, 0, 3, 2, kDefaultUv, 0},
+                {17, 0, 4, 5, kDefaultUv, 0},
+                {17, 4, 1, 6, kDefaultUv, 0},
+                {17, 4, 6, 5, kDefaultUv, 0},
+                {17, 0, 5, 7, kDefaultUv, 0},
+                {17, 0, 7, 3, kDefaultUv, 0},
+                {17, 1, 8, 6, kDefaultUv, 0},
+                {17, 1, 2, 8, kDefaultUv, 0},
+            });
+        rd::enhanced::TrackSeamStitcher st;
+        const rd::enhanced::StitchInputMesh inputs[] = {{7, {0, 0, 0}, m, false}};
+        st.build_from_meshes(inputs, 10);
+        require(st.stats().loop3_tris == 1 && st.stats().loop4_tris == 0,
+                "expected 1 loop3 stitch for non-collinear T-junction, got loop3=" +
+                    std::to_string(st.stats().loop3_tris) +
+                    " loop4=" + std::to_string(st.stats().loop4_tris) +
+                    " rib=" + std::to_string(st.stats().ribbon_tris));
+        require(st.range_for_object(7).count == 1, "expected stitch attached to object 7");
+    }
+
+    // 2. Closed 4-edge narrow quad sliver (width = 10, len = 100 -> 2 tris)
+    {
+        // Ring triangles isolate (1, 0, 4, 5) as an interior 4-edge slit surrounded by +Y faces
+        auto m2 = build_mesh(
+            {
+                {0, 0, 0}, {100, 0, 0}, {100, 0, 100}, {0, 0, 100},
+                {0, 0, -10}, {100, 0, -10}, {100, 0, -100}, {0, 0, -100},
+                {-60, 0, -5}, {160, 0, -5},
+            },
+            {
+                {17, 0, 2, 1, kDefaultUv, 0},
+                {17, 0, 3, 2, kDefaultUv, 0},
+                {17, 4, 5, 6, kDefaultUv, 0},
+                {17, 4, 6, 7, kDefaultUv, 0},
+                {17, 0, 4, 8, kDefaultUv, 0},
+                {17, 0, 8, 3, kDefaultUv, 0},
+                {17, 4, 7, 8, kDefaultUv, 0},
+                {17, 5, 1, 9, kDefaultUv, 0},
+                {17, 1, 2, 9, kDefaultUv, 0},
+                {17, 5, 9, 6, kDefaultUv, 0},
+            });
+        rd::enhanced::TrackSeamStitcher st;
+        const rd::enhanced::StitchInputMesh inputs[] = {{3, {0, 0, 0}, m2, false}};
+        st.build_from_meshes(inputs, 5);
+        require(st.stats().loop4_tris == 2,
+                "expected 2 loop4 stitch tris for narrow 4-edge slit, got " +
+                    std::to_string(st.stats().loop4_tris));
+    }
+
+    // 3. Hollow rectangular pillar end-cap (width=10, len=100, vertical walls around Y with opposing normals) -> rejected!
+    {
+        auto m = build_mesh(
+            {
+                {0, 0, 0}, {100, 0, 0}, {100, 0, 10}, {0, 0, 10},
+                {0, 80, 0}, {100, 80, 0}, {100, 80, 10}, {0, 80, 10},
+            },
+            {
+                {17, 0, 4, 5, kDefaultUv, 0}, {17, 0, 5, 1, kDefaultUv, 0},
+                {17, 1, 5, 6, kDefaultUv, 0}, {17, 1, 6, 2, kDefaultUv, 0},
+                {17, 2, 6, 7, kDefaultUv, 0}, {17, 2, 7, 3, kDefaultUv, 0},
+                {17, 3, 7, 4, kDefaultUv, 0}, {17, 3, 4, 0, kDefaultUv, 0},
+            });
+        rd::enhanced::TrackSeamStitcher st;
+        const rd::enhanced::StitchInputMesh inputs[] = {{0, {0, 0, 0}, m, false}};
+        st.build_from_meshes(inputs, 1);
+        require(st.stats().total_tris() == 0,
+                "hollow pillar end-cap must be rejected, got " +
+                    std::to_string(st.stats().total_tris()));
+    }
+
+    // 4. Parallel 4-unit bridge deck/fascia gap (above 3u topology weld) -> Pass B ribbon stitches with 2 tris
+    {
+        auto m = build_mesh(
+            {
+                {0, 0, 0}, {200, 0, 0}, {200, 0, 100}, {0, 0, 100}, // top deck
+                {0, 4, 0}, {200, 4, 0}, {200, 24, 0}, {0, 24, 0},   // front fascia 4u lower (local +Y = world -Y)
+            },
+            {
+                // Top deck normal: +Y (world)
+                {17, 0, 3, 2, kDefaultUv, 0}, {17, 0, 2, 1, kDefaultUv, 0},
+                // Front fascia normal: -Z (world)
+                {17, 4, 5, 6, kDefaultUv, 0}, {17, 4, 6, 7, kDefaultUv, 0},
+            });
+        rd::enhanced::TrackSeamStitcher st;
+        const rd::enhanced::StitchInputMesh inputs[] = {{2, {0, 0, 0}, m, false}};
+        st.build_from_meshes(inputs, 4);
+        require(st.stats().ribbon_tris == 2,
+                "expected 2 ribbon stitch tris for 4u bridge deck/fascia gap, got " +
+                    std::to_string(st.stats().ribbon_tris));
+    }
+
+    // 5. Back-to-back opposite walls 4u apart -> rejected (dot(n_uv, n_pq) == -1 < -0.25)
+    {
+        auto m = build_mesh(
+            {
+                {0, 0, 0}, {200, 0, 0}, {200, 50, 0}, {0, 50, 0},   // wall facing -Z
+                {0, 0, 4}, {200, 0, 4}, {200, 50, 4}, {0, 50, 4},   // wall facing +Z
+            },
+            {
+                {17, 0, 1, 2, kDefaultUv, 0}, {17, 0, 2, 3, kDefaultUv, 0},
+                {17, 5, 4, 7, kDefaultUv, 0}, {17, 5, 7, 6, kDefaultUv, 0},
+            });
+        rd::enhanced::TrackSeamStitcher st;
+        const rd::enhanced::StitchInputMesh inputs[] = {{0, {0, 0, 0}, m, false}};
+        st.build_from_meshes(inputs, 1);
+        require(st.stats().total_tris() == 0,
+                "back-to-back opposite walls must be rejected, got " +
+                    std::to_string(st.stats().total_tris()));
+    }
+
+    // 6. Closest-first interval claiming deduplication: edge A has closer edge B (4u) AND farther edge C (10u)
+    {
+        auto m = build_mesh(
+            {
+                // Edge A: (0,0,0) -> (200,0,0) from +Y face
+                {0, 0, 0}, {200, 0, 0}, {200, 0, 100}, {0, 0, 100},
+                // Edge B: 4u away (should win!)
+                {0, 0, -4}, {200, 0, -4}, {200, 0, -50}, {0, 0, -50},
+                // Edge C: 10u away (overlapping same interval -> must be skipped by interval claiming!)
+                {0, 0, -10}, {200, 0, -10}, {200, 0, -60}, {0, 0, -60},
+            },
+            {
+                {17, 0, 3, 2, kDefaultUv, 0}, {17, 0, 2, 1, kDefaultUv, 0},
+                {17, 4, 5, 6, kDefaultUv, 0}, {17, 4, 6, 7, kDefaultUv, 0},
+                {17, 8, 9, 10, kDefaultUv, 0}, {17, 8, 10, 11, kDefaultUv, 0},
+            });
+        rd::enhanced::TrackSeamStitcher st;
+        const rd::enhanced::StitchInputMesh inputs[] = {{0, {0, 0, 0}, m, false}};
+        st.build_from_meshes(inputs, 1);
+        require(st.stats().ribbon_tris == 2,
+                "expected only closer A-B ribbon (2 tris), got " +
+                    std::to_string(st.stats().ribbon_tris));
+        bool any_spans_0_to_10 = false;
+        for (const auto& tri : st.triangles()) {
+            double min_z = std::min({tri.world_pos[0][2], tri.world_pos[1][2], tri.world_pos[2][2]});
+            double max_z = std::max({tri.world_pos[0][2], tri.world_pos[1][2], tri.world_pos[2][2]});
+            if (min_z <= -9.5 && max_z >= -0.5) any_spans_0_to_10 = true;
+        }
+        require(!any_spans_0_to_10, "farther overlapping ribbon A-C must be suppressed by closer A-B");
+    }
+
+    // 7. op == 21 / extended_run inherits -80 bucket bias when adaptive_batches=true
+    {
+        auto m = build_mesh(
+            {
+                {0, 0, 0}, {200, 0, 0}, {200, 0, 100}, {0, 0, 100},
+                {0, 4, 0}, {200, 4, 0}, {200, 24, 0}, {0, 24, 0},
+            },
+            {
+                {21, 0, 3, 2, kDefaultUv, 0}, // op=21 starts extended_run!
+                {17, 0, 2, 1, kDefaultUv, 0}, // consecutive op=17 inherits extended_run!
+                {17, 4, 5, 6, kDefaultUv, 0},
+                {17, 4, 6, 7, kDefaultUv, 0},
+            });
+        rd::enhanced::TrackSeamStitcher st;
+        const rd::enhanced::StitchInputMesh inputs[] = {{1, {0, 0, 0}, m, true}};
+        st.build_from_meshes(inputs, 2);
+        require(st.stats().ribbon_tris == 2, "expected 2 ribbon tris for op=21 extended_run test");
+        bool saw_bias = false;
+        for (const auto& tri : st.triangles()) {
+            if (tri.bucket_bias == -80) saw_bias = true;
+        }
+        require(saw_bias, "extended_run op=17/21 source edge must propagate bucket_bias=-80");
+    }
+
+    // 8. Retail CANADA & CARIB sanity check (if assets present)
+    std::error_code ec;
+    if (std::filesystem::is_directory("build/port-assets/data", ec)) {
+        for (int track_idx : {0, 2}) {
+            rd::enhanced::EnhancedClock clock;
+            rd::enhanced::EnhancedVideoProxy video;
+            rd::headless::HeadlessInputSource raw_input;
+            rd::enhanced::EnhancedInputProxy input(raw_input);
+            rd::headless::PosixCaseInsensitiveVfs vfs("build/port-assets/data");
+            rd::EngineContext ctx;
+            ctx.services.clock = &clock;
+            ctx.services.video = &video;
+            ctx.services.input = &input;
+            ctx.services.vfs = &vfs;
+            rd::Engine engine(ctx);
+            require(engine.init(), "engine.init failed");
+            ctx.intro.requested = false;
+            for (int i = 0; i < 20 && ctx.game.menu_state != 1; ++i) {
+                clock.advance_realtime_ns(16'000'000ull);
+                require(engine.tick(), "menu tick failed");
+            }
+            ctx.menu.selections[23] = 0;
+            ctx.menu.selections[18] = 1;
+            ctx.menu.selections[15] = track_idx;
+            ctx.menu.values[10][0] = 0;
+            ctx.menu.values[10][1] = 3;
+            ctx.menu.pending_callback = 2;
+            ctx.menu.transition_timers[1] = 28.8;
+            for (int i = 0; i < 30 && !ctx.game.in_race; ++i) {
+                clock.advance_realtime_ns(16'000'000ull);
+                require(engine.tick(), "load tick failed");
+            }
+            require(ctx.game.in_race != 0, "failed to load track " + std::to_string(track_idx));
+            rd::enhanced::TrackSeamStitcher st;
+            require(st.ensure_built(ctx), "initial ensure_built must return true");
+            require(!st.ensure_built(ctx), "repeated ensure_built must hit cache");
+            const auto n = st.stats().total_tris();
+            require(n > 50 && n < 400,
+                    "unexpected retail stitch count for track " + std::to_string(track_idx) +
+                        ": " + std::to_string(n));
+            engine.shutdown();
+        }
+    }
+
+    std::cout << "  [OK] TrackSeamStitcher (loop3/loop4, hollow cap & back-wall reject, interval dedup, op21 bias, retail)\n";
+}
+
 } // namespace
 
 int main() {
@@ -1164,6 +1445,7 @@ int main() {
         test_engine_page_10_intercept();
         test_lut_blend_fitter();
         test_lisa_projection_64bit();
+        test_track_seam_stitcher();
         test_original_btz_preserved_during_enhanced_race();
         test_interpolation_math_and_snapping();
         test_physics_determinism_original_vs_enhanced();

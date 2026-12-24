@@ -1020,8 +1020,16 @@ void GlUiRenderer::draw_debug_overlay(int fb_w, int fb_h, const DebugOverlayData
                           r.texture_barriers, r.snapshot_blits);
             lines.push_back({buf, 0.68f, 0.92f, 0.82f});
 
-            std::snprintf(buf, sizeof(buf), "Cull  Depth:%u  Near:%u  Backface:%u",
-                          r.culled_depth_tris, r.culled_near_tris, r.culled_backface_tris);
+            if (r.stitch_enabled) {
+                std::snprintf(buf, sizeof(buf),
+                              "Cull  Depth:%u  Near:%u  Backface:%u  Stitch:%u/%u",
+                              r.culled_depth_tris, r.culled_near_tris, r.culled_backface_tris,
+                              r.stitch_tris_drawn, r.stitch_tris_cached);
+            } else {
+                std::snprintf(buf, sizeof(buf),
+                              "Cull  Depth:%u  Near:%u  Backface:%u  Stitch:Off",
+                              r.culled_depth_tris, r.culled_near_tris, r.culled_backface_tris);
+            }
             lines.push_back({buf, 0.68f, 0.92f, 0.82f});
         } else {
             std::snprintf(buf, sizeof(buf),
