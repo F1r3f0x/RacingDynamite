@@ -11,7 +11,6 @@
 #include <rd/ui/hd_menu_backdrop.hpp>
 #include <rd/ui/menu_assets.hpp>
 #include <rd/ui/menu_band_compositor.hpp>
-#include <rd/ui/ui_font_atlas.hpp>
 
 #include <array>
 #include <string>
@@ -40,13 +39,6 @@ class HdInGameMenuRenderer {
                 f64 dt_seconds, GLuint target_fbo = 0);
 
   private:
-    struct TextVert {
-        f32 x, y;
-        f32 u, v;
-        f32 r, g, b, a;
-        f32 is_rgba;
-    };
-
     struct BucketTri {
         i32 next = -1;
         rd::ui::IndexedVertex v0, v1, v2;
@@ -61,27 +53,18 @@ class HdInGameMenuRenderer {
                                      f32 origin_x, f32 origin_y, const RdMenuSprite& sp,
                                      const rd::ui::PixelRect& ui_canvas, i32 lut_row = 3);
     void render_menu_cars_3d(const EngineContext& ctx, const rd::ui::PixelRect& ui_canvas);
-    void render_text_pass(i32 fb_w, i32 fb_h, GLuint target_fbo);
 
     const rd::ui::GlApi* gl_ = nullptr;
     rd::ui::GlIndexedPipeline pipeline_;
     rd::ui::HdMenuBackdrop backdrop_;
     rd::ui::MenuBandCompositor band_compositor_;
     rd::ui::MenuAssetBundle menu_assets_;
-    rd::ui::UiFontAtlas font_atlas_;
     bool assets_loaded_ = false;
 
     rd::ui::IndexedOverlaySlot sprite_slot_{};
+    rd::ui::IndexedOverlaySlot text_slot_{};
     std::vector<u8> sprite_scratch_;
-
-    // Crisp nearest-filtered .LFT / fallback text pass
-    GLuint text_prog_ = 0;
-    GLuint text_vao_ = 0;
-    GLuint text_vbo_ = 0;
-    GLint text_u_screen_ = -1;
-    GLint text_u_tex_ = -1;
-    std::vector<TextVert> text_verts_;
-    std::vector<rd::ui::GlyphQuad> glyph_scratch_;
+    std::vector<u8> text_layer_;
 
     // 3D car preview projection scratch
     std::vector<ProjectedVertex> proj_verts_;

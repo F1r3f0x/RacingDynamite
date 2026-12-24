@@ -1,6 +1,7 @@
 #include "headless_backend.hpp"
 
 #include <rd/core/engine.hpp>
+#include <rd/core/gfx/menu_widgets.h>
 #include <rd/enhanced/enhanced_clock.hpp>
 #include <rd/enhanced/enhanced_config.hpp>
 #include <rd/enhanced/enhanced_proxies.hpp>
@@ -800,6 +801,99 @@ void run_hd_in_game_menu_checks(const rd::enhanced::GlApi& gl, rd::enhanced::GlU
                     "Page 16 central pedestal lacks 3D car colors (expected >10, got " +
                         std::to_string(car_colors.size()) + ")");
         }
+    }
+
+    // 2b. Regression check on Track Select (page 15): .LFT menu text and its baked red/blue
+    //     cell background must be masked cleanly by the circular iris wave transition during
+    //     both closing (menu -> race) and opening (race -> menu) transitions.
+    {
+        ctx.menu.active_page = 15;
+        ctx.menu.opening_timer = 0.0;
+        ctx.menu.pending_callback = 0;
+        ctx.menu.transition_timers = {};
+        clock.advance_realtime_ns(16'000'000ull);
+        require(engine.tick(), "page 15 iris regression tick failed");
+
+        auto check_region = [&](int x0, int x1, int y0, int y1, int& non_black, int& bright) {
+            non_black = 0;
+            bright = 0;
+            for (int y = y0; y <= y1; ++y) {
+                for (int x = x0; x <= x1; ++x) {
+                    const std::size_t off = (static_cast<std::size_t>(y) * 1280 + x) * 4u;
+                    const std::uint8_t r = rgba[off + 0];
+                    const std::uint8_t g = rgba[off + 1];
+                    const std::uint8_t b = rgba[off + 2];
+                    if (r != 0 || g != 0 || b != 0) ++non_black;
+                    if (std::max({r, g, b}) >= 180) ++bright;
+                }
+            }
+        };
+
+        // Baseline: without iris transition, track-name text column [260..430] x [60..480] has bright text.
+        while (gl.GetError() != GL_NO_ERROR) {}
+        require(hd_menu.render(ctx, 1280, 720, cfg, 0.016, 0),
+                "page 15 baseline render failed");
+        check_gl_hygiene("page 15 baseline");
+        gl.PixelStorei(GL_PACK_ALIGNMENT, 4);
+        gl.ReadPixels(0, 0, 1280, 720, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+        int base_non_black = 0, base_bright = 0;
+        check_region(260, 430, 60, 480, base_non_black, base_bright);
+        require(base_bright > 100,
+                "Page 15 baseline text region lacks bright .LFT text (got " +
+                    std::to_string(base_bright) + ")");
+
+        // Closing iris (menu -> race): pending_callback = 2, transition_timers[1] = 20.0 -> prog ~= 5.28.
+        ctx.menu.pending_callback = 2;
+        ctx.menu.transition_timers[1] = 20.0;
+        while (gl.GetError() != GL_NO_ERROR) {}
+        require(hd_menu.render(ctx, 1280, 720, cfg, 0.016, 0),
+                "page 15 closing iris render failed");
+        check_gl_hygiene("page 15 closing iris");
+        gl.PixelStorei(GL_PACK_ALIGNMENT, 4);
+        gl.ReadPixels(0, 0, 1280, 720, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+        int close_text_nb = 0, close_text_br = 0, close_center_nb = 0, close_center_br = 0;
+        check_region(260, 430, 60, 480, close_text_nb, close_text_br);
+        check_region(600, 680, 320, 400, close_center_nb, close_center_br);
+        require(close_text_nb == 0,
+                "Page 15 closing iris leaked " + std::to_string(close_text_nb) +
+                    " non-black pixels in masked text region");
+        require(close_center_nb > 20,
+                "Page 15 closing iris center lacks visible menu pixels (got " +
+                    std::to_string(close_center_nb) + ")");
+
+        // Opening iris (race -> menu): step opening_timer until progress is in (4.0, 7.0).
+        ctx.menu.pending_callback = 0;
+        ctx.menu.transition_timers = {};
+        double open_t = 0.01;
+        for (int s = 0; s < 200; ++s) {
+            const double p = rd_menu_opening_progress(open_t);
+            if (p >= 4.0 && p <= 7.0) break;
+            open_t = rd_menu_opening_step(open_t, 0.5);
+        }
+        const double open_prog = rd_menu_opening_progress(open_t);
+        require(open_prog >= 4.0 && open_prog <= 7.0,
+                "Failed to find opening_timer with progress in [4,7] (got " +
+                    std::to_string(open_prog) + ")");
+        ctx.menu.opening_timer = open_t;
+        while (gl.GetError() != GL_NO_ERROR) {}
+        require(hd_menu.render(ctx, 1280, 720, cfg, 0.016, 0),
+                "page 15 opening iris render failed");
+        check_gl_hygiene("page 15 opening iris");
+        gl.PixelStorei(GL_PACK_ALIGNMENT, 4);
+        gl.ReadPixels(0, 0, 1280, 720, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+        int open_text_nb = 0, open_text_br = 0, open_center_nb = 0, open_center_br = 0;
+        check_region(260, 430, 60, 480, open_text_nb, open_text_br);
+        check_region(600, 680, 320, 400, open_center_nb, open_center_br);
+        require(open_text_nb == 0,
+                "Page 15 opening iris leaked " + std::to_string(open_text_nb) +
+                    " non-black pixels in masked text region");
+        require(open_center_nb > 20,
+                "Page 15 opening iris center lacks visible menu pixels (got " +
+                    std::to_string(open_center_nb) + ")");
+
+        ctx.menu.opening_timer = 0.0;
+        ctx.menu.pending_callback = 0;
+        ctx.menu.transition_timers = {};
     }
 
     // 3. All 6 retail languages (0..5) on main menu

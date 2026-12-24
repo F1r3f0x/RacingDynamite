@@ -14,40 +14,55 @@
 namespace rd::enhanced {
 namespace {
 
-const char* kTextVert = R"GLSL(#version 330 core
-layout (location = 0) in vec2 aPos;
-layout (location = 1) in vec2 aUv;
-layout (location = 2) in vec4 aColor;
-layout (location = 3) in float aIsRgba;
-uniform vec2 uScreen;
-out vec2 vUv;
-out vec4 vColor;
-out float vIsRgba;
-void main() {
-    vec2 ndc = vec2((aPos.x / uScreen.x) * 2.0 - 1.0, 1.0 - (aPos.y / uScreen.y) * 2.0);
-    gl_Position = vec4(ndc, 0.0, 1.0);
-    vUv = aUv;
-    vColor = aColor;
-    vIsRgba = aIsRgba;
+i32 measure_lft_320(const formats::LftFont* lft, std::string_view text) noexcept {
+    if (!lft) return 0;
+    i32 width = 0;
+    for (char c : text) {
+        const unsigned char ch = static_cast<unsigned char>(c);
+        if (ch == ' ') {
+            width += static_cast<i32>(static_cast<f64>(lft->height) * 0.35);
+        } else if (ch >= 33) {
+            const auto& g = lft->glyphs[static_cast<std::size_t>(ch - 32)];
+            if (g.present) {
+                width += g.width + 1;
+            }
+        }
+    }
+    return width;
 }
-)GLSL";
 
-const char* kTextFrag = R"GLSL(#version 330 core
-in vec2 vUv;
-in vec4 vColor;
-in float vIsRgba;
-uniform sampler2D uTex;
-out vec4 FragColor;
-void main() {
-    vec4 t = texture(uTex, vUv);
-    if (vIsRgba > 0.5) {
-        if (t.a <= 0.01) discard;
-        FragColor = t * vColor;
-    } else {
-        FragColor = vec4(vColor.rgb, vColor.a * t.r);
+void blit_lft_string(std::span<u8> dst, i32 dst_w, i32 dst_h, i32 x, i32 y,
+                     const formats::LftFont* lft, std::string_view text, bool centered) noexcept {
+    if (!lft || text.empty() || dst_w <= 0 || dst_h <= 0) return;
+    if (dst.size() < static_cast<std::size_t>(dst_w) * static_cast<std::size_t>(dst_h)) return;
+    i32 cursor_x = centered ? (x - measure_lft_320(lft, text) / 2) : x;
+    for (char c : text) {
+        const unsigned char ch = static_cast<unsigned char>(c);
+        if (ch == ' ') {
+            cursor_x += static_cast<i32>(static_cast<f64>(lft->height) * 0.35);
+            continue;
+        }
+        if (ch < 33) continue;
+        const auto& g = lft->glyphs[static_cast<std::size_t>(ch - 32)];
+        if (!g.present) continue;
+        if (g.width > 0 && g.height > 0 &&
+            g.pixels.size() >= static_cast<std::size_t>(g.width) * static_cast<std::size_t>(g.height)) {
+            for (i32 gy = 0; gy < g.height; ++gy) {
+                const i32 dy = y + gy;
+                if (dy < 0 || dy >= dst_h) continue;
+                const u8* src_row = g.pixels.data() + static_cast<std::size_t>(gy) * g.width;
+                u8* dst_row = dst.data() + static_cast<std::size_t>(dy) * dst_w;
+                for (i32 gx = 0; gx < g.width; ++gx) {
+                    const i32 dx = cursor_x + gx;
+                    if (dx < 0 || dx >= dst_w) continue;
+                    const u8 px = src_row[gx];
+                    if (px != 0) dst_row[dx] = px;
+                }
+            }
+        }
+        cursor_x += g.width + 1;
     }
 }
-)GLSL";
 
 rd::ui::UiFontId system_slot_to_ui_font(int slot) noexcept {
     static constexpr std::array<rd::ui::UiFontId, 8> kMap = {{
@@ -150,41 +165,7 @@ bool HdInGameMenuRenderer::init(const rd::ui::GlApi& api, std::string* error) {
         return false;
     }
     pipeline_.init_overlay_slot(sprite_slot_);
-
-    font_atlas_.init_cpu(nullptr);
-    if (!font_atlas_.init_gl(api, error)) {
-        shutdown();
-        return false;
-    }
-
-    text_prog_ = rd::ui::link_gl_program(api, kTextVert, kTextFrag, error);
-    if (!text_prog_) {
-        shutdown();
-        return false;
-    }
-    text_u_screen_ = api.GetUniformLocation(text_prog_, "uScreen");
-    text_u_tex_ = api.GetUniformLocation(text_prog_, "uTex");
-
-    api.GenVertexArrays(1, &text_vao_);
-    api.GenBuffers(1, &text_vbo_);
-    api.BindVertexArray(text_vao_);
-    api.BindBuffer(GL_ARRAY_BUFFER, text_vbo_);
-    api.BufferData(GL_ARRAY_BUFFER, 0, nullptr, GL_STREAM_DRAW);
-    const GLsizei stride = static_cast<GLsizei>(sizeof(TextVert));
-    api.EnableVertexAttribArray(0);
-    api.VertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, stride,
-                            reinterpret_cast<const void*>(offsetof(TextVert, x)));
-    api.EnableVertexAttribArray(1);
-    api.VertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, stride,
-                            reinterpret_cast<const void*>(offsetof(TextVert, u)));
-    api.EnableVertexAttribArray(2);
-    api.VertexAttribPointer(2, 4, GL_FLOAT, GL_FALSE, stride,
-                            reinterpret_cast<const void*>(offsetof(TextVert, r)));
-    api.EnableVertexAttribArray(3);
-    api.VertexAttribPointer(3, 1, GL_FLOAT, GL_FALSE, stride,
-                            reinterpret_cast<const void*>(offsetof(TextVert, is_rgba)));
-    api.BindVertexArray(0);
-    api.BindBuffer(GL_ARRAY_BUFFER, 0);
+    pipeline_.init_overlay_slot(text_slot_);
 
     return true;
 }
@@ -194,8 +175,6 @@ bool HdInGameMenuRenderer::load_assets(hal::IFileSystem& files, std::string* err
     if (!menu_assets_.load(files, error)) return false;
     std::string bg_err;
     backdrop_.load_assets(files, &bg_err);
-    font_atlas_.set_menu_assets(&menu_assets_);
-    font_atlas_.sync_gpu();
     band_compositor_.invalidate_asset_cache();
     assets_loaded_ = true;
     return true;
@@ -203,14 +182,10 @@ bool HdInGameMenuRenderer::load_assets(hal::IFileSystem& files, std::string* err
 
 void HdInGameMenuRenderer::shutdown() {
     if (gl_) {
-        if (text_prog_) gl_->DeleteProgram(text_prog_);
-        if (text_vbo_) gl_->DeleteBuffers(1, &text_vbo_);
-        if (text_vao_) gl_->DeleteVertexArrays(1, &text_vao_);
-        text_prog_ = text_vbo_ = text_vao_ = 0;
+        pipeline_.delete_overlay_slot(text_slot_);
         pipeline_.delete_overlay_slot(sprite_slot_);
         band_compositor_.shutdown(pipeline_);
         backdrop_.shutdown_gl();
-        font_atlas_.shutdown();
         pipeline_.shutdown();
         gl_ = nullptr;
     }
@@ -218,8 +193,7 @@ void HdInGameMenuRenderer::shutdown() {
     menu_assets_.clear();
     assets_loaded_ = false;
     sprite_scratch_.clear();
-    text_verts_.clear();
-    glyph_scratch_.clear();
+    text_layer_.clear();
 }
 
 bool HdInGameMenuRenderer::can_render_hd(const EngineContext& ctx) noexcept {
@@ -511,50 +485,6 @@ void HdInGameMenuRenderer::render_menu_cars_3d(const EngineContext& ctx,
     pipeline_.disable_scissor();
 }
 
-void HdInGameMenuRenderer::render_text_pass(i32 fb_w, i32 fb_h, GLuint target_fbo) {
-    if (!gl_ || !text_prog_ || text_verts_.empty() || fb_w <= 0 || fb_h <= 0) {
-        if (gl_) {
-            gl_->Disable(GL_SCISSOR_TEST);
-            gl_->Disable(GL_BLEND);
-            gl_->BindVertexArray(0);
-            gl_->BindTexture(GL_TEXTURE_2D, 0);
-            gl_->ActiveTexture(GL_TEXTURE0);
-            gl_->BindFramebuffer(GL_FRAMEBUFFER, 0);
-        }
-        return;
-    }
-
-    font_atlas_.sync_gpu();
-
-    gl_->BindFramebuffer(GL_FRAMEBUFFER, target_fbo);
-    gl_->Viewport(0, 0, fb_w, fb_h);
-    gl_->Disable(GL_SCISSOR_TEST);
-    gl_->Disable(GL_DEPTH_TEST);
-    gl_->Enable(GL_BLEND);
-    gl_->BlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-    gl_->UseProgram(text_prog_);
-    gl_->Uniform2f(text_u_screen_, static_cast<f32>(fb_w), static_cast<f32>(fb_h));
-    gl_->Uniform1i(text_u_tex_, 0);
-    gl_->ActiveTexture(GL_TEXTURE0);
-    gl_->BindVertexArray(text_vao_);
-    gl_->BindBuffer(GL_ARRAY_BUFFER, text_vbo_);
-
-    // Submit contiguous runs sharing the same texture (typically 1 draw call for all .LFT text).
-    // We store only LFT atlas text here (all 9 .LFT fonts share font_atlas_.lft_texture()).
-    gl_->BindTexture(GL_TEXTURE_2D, font_atlas_.lft_texture());
-    gl_->BufferData(GL_ARRAY_BUFFER,
-                    static_cast<GLsizeiptr>(text_verts_.size() * sizeof(TextVert)),
-                    text_verts_.data(), GL_STREAM_DRAW);
-    gl_->DrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(text_verts_.size()));
-
-    gl_->Disable(GL_SCISSOR_TEST);
-    gl_->Disable(GL_BLEND);
-    gl_->BindVertexArray(0);
-    gl_->BindTexture(GL_TEXTURE_2D, 0);
-    gl_->ActiveTexture(GL_TEXTURE0);
-    gl_->BindFramebuffer(GL_FRAMEBUFFER, 0);
-}
-
 bool HdInGameMenuRenderer::render(const EngineContext& ctx, i32 fb_w, i32 fb_h,
                                   const EnhancedConfig& cfg, f64 dt_seconds, GLuint target_fbo) {
     if (!gl_ || !assets_loaded_ || !can_render_hd(ctx) || fb_w <= 0 || fb_h <= 0) {
@@ -603,12 +533,9 @@ bool HdInGameMenuRenderer::render(const EngineContext& ctx, i32 fb_w, i32 fb_h,
         draw_menu_sprite(ctx, rd_menu_sprite(g.logo, 75, 2), ui_canvas, 3);
     }
 
-    // Helper: measure text width in 320x200 pixels read-only via UiFontAtlas (.LFT parity).
+    // Helper: measure text width in 320x200 pixels read-only via .LFT font metrics.
     auto measure_320 = [&](rd::ui::UiFontId fid, std::string_view text) -> i32 {
-        const auto* lft = menu_assets_.lft_font(fid);
-        const u16 px = lft && lft->spacing > 0 ? lft->spacing : 15;
-        const Clay_Dimensions d = font_atlas_.measure_text(fid, px, 0, 0, text, true);
-        return static_cast<i32>(std::lround(d.width));
+        return measure_lft_320(menu_assets_.lft_font(fid), text);
     };
 
     struct CaptionItem {
@@ -811,7 +738,18 @@ bool HdInGameMenuRenderer::render(const EngineContext& ctx, i32 fb_w, i32 fb_h,
         }
     }
 
-    // 5. Page 15 Track Select banner AFTER panels
+    // 4c. Composite .LFT menu captions into the indexed pipeline BEFORE TRK_SPR.PIC,
+    //     corners, and the circular iris wave transition (matching port/core/src/menu/draw.cpp).
+    if (!captions.empty()) {
+        text_layer_.assign(320u * 200u, 0u);
+        for (const auto& cap : captions) {
+            blit_lft_string(text_layer_, 320, 200, cap.x, cap.y, menu_assets_.lft_font(cap.font),
+                            cap.text, cap.centered);
+        }
+        pipeline_.draw_overlay_buffer(ui_canvas, text_slot_, text_layer_, 320, 200, 3);
+    }
+
+    // 5. Page 15 Track Select banner AFTER panels & captions
     if (!idle && page == 15) {
         const i32 slot = m.motion.track ? m.preview_slot : m.selected_item;
         const auto art = rd_menu_image(1, slot);
@@ -835,18 +773,38 @@ bool HdInGameMenuRenderer::render(const EngineContext& ctx, i32 fb_w, i32 fb_h,
     }
 
     // 7. Original Ignition circle/iris wave transition (opening / pending page transition)
-    bool iris_closed = false;
     if (m.opening_timer > 0.0) {
         const f32 prog = static_cast<f32>(rd_menu_opening_progress(m.opening_timer));
         pipeline_.draw_wave_overlay(backdrop_canvas, prog);
-        if (prog <= 0.0f) iris_closed = true;
-    } else if (m.pending_callback > 0 && m.pending_callback <= 2) {
+    }
+    if (m.pending_callback > 0 && m.pending_callback <= 2) {
         const f32 prog = static_cast<f32>(std::max(
             0.0, (28.8 - m.transition_timers[static_cast<std::size_t>(m.pending_callback - 1)]) *
                          1.7361111111111112 -
                      10.0));
         pipeline_.draw_wave_overlay(backdrop_canvas, prog);
-        if (prog <= 0.0f) iris_closed = true;
+    }
+
+    // 7b. Active menu notices over the completed transition wave (matching draw.cpp)
+    bool has_notices = false;
+    for (int i = 0; i < 10; ++i) {
+        if (m.notices.timeout[i] > 0.0 && m.notices.text[i][0] != '\0') {
+            has_notices = true;
+            break;
+        }
+    }
+    if (has_notices) {
+        text_layer_.assign(320u * 200u, 0u);
+        const auto* notice_lft = menu_assets_.lft_font(rd::ui::UiFontId::lft_red_dark);
+        i32 notice_y = 6;
+        for (int i = 0; i < 10; ++i) {
+            if (m.notices.timeout[i] > 0.0 && m.notices.text[i][0] != '\0') {
+                blit_lft_string(text_layer_, 320, 200, 160, notice_y, notice_lft,
+                                std::string_view(m.notices.text[i]), true);
+                notice_y += 16;
+            }
+        }
+        pipeline_.draw_overlay_buffer(ui_canvas, text_slot_, text_layer_, 320, 200, 3);
     }
 
     // 8. Resolve indexed buffer to target_fbo
@@ -857,61 +815,6 @@ bool HdInGameMenuRenderer::render(const EngineContext& ctx, i32 fb_w, i32 fb_h,
     rparams.target_fbo = target_fbo;
     rparams.clear_target = true;
     pipeline_.resolve(rparams);
-
-    // 9. Crisp native-res .LFT text overlay pass (captions + read-only active menu notices)
-    text_verts_.clear();
-    const f32 sx = static_cast<f32>(ui_canvas.w) / 320.0f;
-    const f32 sy = static_cast<f32>(ui_canvas.h) / 200.0f;
-
-    auto emit_lft_string = [&](i32 x_320, i32 y_320, rd::ui::UiFontId fid, std::string_view sv,
-                               bool centered) {
-        if (sv.empty()) return;
-        const auto* lft = menu_assets_.lft_font(fid);
-        const u16 px = (lft && lft->spacing > 0) ? lft->spacing : 15;
-        f32 draw_x = static_cast<f32>(x_320);
-        if (centered) {
-            const Clay_Dimensions dim = font_atlas_.measure_text(fid, px, 0, 0, sv, true);
-            draw_x -= dim.width * 0.5f;
-        }
-        glyph_scratch_.clear();
-        font_atlas_.layout_glyphs(fid, px, 0, draw_x, static_cast<f32>(y_320), sv, glyph_scratch_,
-                                  true);
-        for (const auto& q : glyph_scratch_) {
-            if (!q.is_rgba || q.texture != font_atlas_.lft_texture()) continue;
-            const f32 x0 = static_cast<f32>(ui_canvas.x) + q.x0 * sx;
-            const f32 y0 = static_cast<f32>(ui_canvas.y) + q.y0 * sy;
-            const f32 x1 = static_cast<f32>(ui_canvas.x) + q.x1 * sx;
-            const f32 y1 = static_cast<f32>(ui_canvas.y) + q.y1 * sy;
-            const TextVert v0{x0, y0, q.u0, q.v0, 1, 1, 1, 1, 1};
-            const TextVert v1{x1, y0, q.u1, q.v0, 1, 1, 1, 1, 1};
-            const TextVert v2{x1, y1, q.u1, q.v1, 1, 1, 1, 1, 1};
-            const TextVert v3{x0, y1, q.u0, q.v1, 1, 1, 1, 1, 1};
-            text_verts_.push_back(v0);
-            text_verts_.push_back(v1);
-            text_verts_.push_back(v2);
-            text_verts_.push_back(v0);
-            text_verts_.push_back(v2);
-            text_verts_.push_back(v3);
-        }
-    };
-
-    for (const auto& cap : captions) {
-        emit_lft_string(cap.x, cap.y, cap.font, cap.text, cap.centered);
-    }
-
-    // Read-only active menu notices
-    i32 notice_y = 6;
-    for (int i = 0; i < 10; ++i) {
-        if (m.notices.timeout[i] > 0.0 && m.notices.text[i][0] != '\0') {
-            const std::string_view nsv(m.notices.text[i]);
-            emit_lft_string(160, notice_y, rd::ui::UiFontId::lft_red_dark, nsv, true);
-            notice_y += 16;
-        }
-    }
-
-    if (!iris_closed) {
-        render_text_pass(fb_w, fb_h, target_fbo);
-    }
     return true;
 }
 
