@@ -13,6 +13,40 @@ Clay_Color scale_alpha(Clay_Color c, f32 alpha) noexcept {
     return c;
 }
 
+std::string to_mini_lft_text(std::string_view sv) {
+    std::string out;
+    out.reserve(sv.size());
+    for (char c : sv) {
+        if (c >= 'a' && c <= 'z') {
+            out.push_back(static_cast<char>(c - ('a' - 'A')));
+        } else if (c == '[') {
+            out.push_back('(');
+        } else if (c == ']') {
+            out.push_back(')');
+        } else if (c == '|') {
+            out.push_back('/');
+        } else if (c == '<' || c == '>') {
+            out.push_back('-');
+        } else {
+            out.push_back(c);
+        }
+    }
+    return out;
+}
+
+std::string_view trim_brackets(std::string_view sv) noexcept {
+    while (!sv.empty() && sv.front() == ' ') sv.remove_prefix(1);
+    while (!sv.empty() && sv.back() == ' ') sv.remove_suffix(1);
+    if (sv.size() >= 2 &&
+        ((sv.front() == '[' && sv.back() == ']') || (sv.front() == '(' && sv.back() == ')'))) {
+        sv.remove_prefix(1);
+        sv.remove_suffix(1);
+    }
+    while (!sv.empty() && sv.front() == ' ') sv.remove_prefix(1);
+    while (!sv.empty() && sv.back() == ' ') sv.remove_suffix(1);
+    return sv;
+}
+
 Clay_TextElementConfig make_text_cfg(UiFontId font_id, u16 font_size, Clay_Color color,
                                      Clay_TextAlignment align = CLAY_TEXT_ALIGN_LEFT,
                                      Clay_TextElementConfigWrapMode wrap = CLAY_TEXT_WRAP_NONE) {
@@ -430,20 +464,19 @@ void ignition_scroll_list(ClayContext& ctx, const IgnitionScrollListDesc& desc,
 void ignition_toast(ClayContext& ctx, const IgnitionToastDesc& desc) {
     if (desc.text.empty() || desc.alpha <= 0.01f) return;
 
-    const Clay_Color accent =
-        scale_alpha(desc.classic_accent ? theme::kCrimson : theme::kGold, desc.alpha);
+    const i32 s = std::clamp<i32>(
+        static_cast<i32>(std::lround(static_cast<f32>(desc.font_size) / 8.0f)), 1, 4);
+    const u16 font_px = static_cast<u16>(8 * s);
 
     auto* cmd = ctx.alloc_frame<CustomCommand>();
-    cmd->kind = CustomKind::ignition_card;
-    cmd->highlighted = false;
-    cmd->accent_left_bar = true;
-    cmd->accent_color = accent;
-    cmd->tint = scale_alpha(Clay_Color{255.0f, 255.0f, 255.0f, 230.0f}, desc.alpha);
-    cmd->bevel_px = 1.5f;
+    cmd->kind = CustomKind::ignition_pill;
+    cmd->pill_blue = !desc.classic_accent;
+    cmd->pill_scale = s;
+    cmd->tint = scale_alpha(Clay_Color{255.0f, 255.0f, 255.0f, 255.0f}, desc.alpha);
 
     Clay_ElementDeclaration decl{};
     decl.layout.sizing = {sizing_fit(), sizing_fit()};
-    decl.layout.padding = Clay_Padding{16, 16, 8, 8};
+    decl.layout.padding = padding_xy(static_cast<u16>(13 * s), static_cast<u16>(5 * s));
     decl.layout.childAlignment = {CLAY_ALIGN_X_CENTER, CLAY_ALIGN_Y_CENTER};
     decl.floating.attachTo = CLAY_ATTACH_TO_ROOT;
     decl.floating.attachPoints = {CLAY_ATTACH_POINT_CENTER_TOP, CLAY_ATTACH_POINT_CENTER_TOP};
@@ -453,19 +486,25 @@ void ignition_toast(ClayContext& ctx, const IgnitionToastDesc& desc) {
     decl.custom.customData = cmd;
 
     ClayElementScope scope(decl);
-    emit_text(ctx.intern_string(desc.text),
-              make_text_cfg(UiFontId::ui_sans, desc.font_size,
-                            scale_alpha(theme::kTextBright, desc.alpha), CLAY_TEXT_ALIGN_CENTER));
+    const std::string text_u = to_mini_lft_text(desc.text);
+    emit_text(ctx.intern_string(text_u),
+              make_text_cfg(UiFontId::lft_mini, font_px,
+                            scale_alpha(Clay_Color{255.0f, 255.0f, 255.0f, 255.0f}, desc.alpha),
+                            CLAY_TEXT_ALIGN_CENTER));
 }
 
 void ignition_hint_stack(ClayContext& ctx, const IgnitionHintStackDesc& desc) {
     if (desc.items.empty()) return;
 
+    const i32 s = std::clamp<i32>(
+        static_cast<i32>(std::lround(static_cast<f32>(desc.font_size) / 8.0f)), 1, 4);
+    const u16 font_px = static_cast<u16>(8 * s);
+
     Clay_ElementDeclaration stack{};
     stack.layout.sizing = {sizing_fit(), sizing_fit()};
     stack.layout.layoutDirection = CLAY_TOP_TO_BOTTOM;
     stack.layout.childAlignment = {CLAY_ALIGN_X_RIGHT, CLAY_ALIGN_Y_TOP};
-    stack.layout.childGap = 6;
+    stack.layout.childGap = static_cast<u16>(std::max<i32>(4, 3 * s));
     stack.floating.attachTo = CLAY_ATTACH_TO_ROOT;
     if (desc.align_bottom) {
         stack.floating.attachPoints = {CLAY_ATTACH_POINT_RIGHT_BOTTOM,
@@ -481,31 +520,34 @@ void ignition_hint_stack(ClayContext& ctx, const IgnitionHintStackDesc& desc) {
     ClayElementScope stack_scope(stack);
 
     for (const auto& item : desc.items) {
+        std::string combined;
+        const std::string_view key_clean = trim_brackets(item.key_badge);
+        if (!key_clean.empty() && !item.label.empty()) {
+            combined = to_mini_lft_text(key_clean) + ": " + to_mini_lft_text(item.label);
+        } else if (!key_clean.empty()) {
+            combined = to_mini_lft_text(key_clean);
+        } else if (!item.label.empty()) {
+            combined = to_mini_lft_text(item.label);
+        }
+        if (combined.empty()) continue;
+
         auto* cmd = ctx.alloc_frame<CustomCommand>();
-        cmd->kind = CustomKind::ignition_card;
-        cmd->accent_left_bar = true;
-        cmd->accent_color = item.crimson_accent ? theme::kCrimson : theme::kGold;
-        cmd->tint = Clay_Color{255.0f, 255.0f, 255.0f, 212.0f};
-        cmd->bevel_px = 1.0f;
+        cmd->kind = CustomKind::ignition_pill;
+        cmd->pill_blue = !item.crimson_accent;
+        cmd->pill_scale = s;
+        cmd->tint = Clay_Color{255.0f, 255.0f, 255.0f, 255.0f};
 
         Clay_ElementDeclaration pill{};
         pill.layout.sizing = {sizing_fit(), sizing_fit()};
         pill.layout.layoutDirection = CLAY_LEFT_TO_RIGHT;
-        pill.layout.childAlignment = {CLAY_ALIGN_X_LEFT, CLAY_ALIGN_Y_CENTER};
-        pill.layout.padding = Clay_Padding{12, 10, 5, 5};
-        pill.layout.childGap = 6;
+        pill.layout.childAlignment = {CLAY_ALIGN_X_CENTER, CLAY_ALIGN_Y_CENTER};
+        pill.layout.padding = padding_xy(static_cast<u16>(12 * s), static_cast<u16>(5 * s));
         pill.custom.customData = cmd;
 
         ClayElementScope pill_scope(pill);
-        if (!item.key_badge.empty()) {
-            emit_text(ctx.intern_string(item.key_badge),
-                      make_text_cfg(UiFontId::ui_mono, desc.font_size,
-                                    item.crimson_accent ? theme::kCrimson : theme::kGold));
-        }
-        if (!item.label.empty()) {
-            emit_text(ctx.intern_string(item.label),
-                      make_text_cfg(UiFontId::ui_sans, desc.font_size, theme::kTextBright));
-        }
+        emit_text(ctx.intern_string(combined),
+                  make_text_cfg(UiFontId::lft_mini, font_px,
+                                Clay_Color{255.0f, 255.0f, 255.0f, 255.0f}));
     }
 }
 

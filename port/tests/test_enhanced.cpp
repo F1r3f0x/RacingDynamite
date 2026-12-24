@@ -297,89 +297,129 @@ void test_input_proxy() {
 void test_settings_menu_and_btz_safety(const std::filesystem::path& tmp) {
     rd::enhanced::EnhancedSettingsMenu menu;
     rd::enhanced::EnhancedConfig cfg{};
-    menu.open(cfg);
-    require(menu.row_count() == 17);
-    // Custom width/height disabled when match_window
-    require(!menu.row_enabled(static_cast<int>(rd::enhanced::SettingsRow::custom_width)));
-    require(!menu.row_enabled(static_cast<int>(rd::enhanced::SettingsRow::custom_height)));
-    // Menu Backdrop Aspect is enabled by default
-    require(menu.row_enabled(static_cast<int>(rd::enhanced::SettingsRow::menu_backdrop_aspect)));
+    menu.open(cfg, false, false);
+    require(menu.current_page_id() == "hub", "settings menu must open on hub page");
+    require(menu.row_count() == 6, "hub page must have 6 rows");
+
+    // Enter DISPLAY subpage
+    auto r = menu.handle_input(rd::enhanced::MenuInput::confirm);
+    require(r.page_changed && menu.current_page_id() == "display", "row 0 must enter display page");
+    require(menu.row_count() == 6, "display page must have 6 rows");
+    // Custom width/height (rows 2, 3) disabled when match_window
+    require(!menu.row_enabled(2), "custom_width must be disabled in match_window");
+    require(!menu.row_enabled(3), "custom_height must be disabled in match_window");
 
     // Cycle display mode -> Borderless
-    auto r = menu.handle_input(rd::enhanced::MenuInput::right);
+    r = menu.handle_input(rd::enhanced::MenuInput::right);
     require(r.live_apply && menu.working_config().display_mode == rd::enhanced::DisplayMode::borderless);
 
-    // Move to resolution preset and step left to Custom
+    // Move to resolution preset (row 1) and step left to Custom
     menu.handle_input(rd::enhanced::MenuInput::down);
-    require(menu.selected_row() == static_cast<int>(rd::enhanced::SettingsRow::resolution_preset));
+    require(menu.selected_row() == 1, "expected resolution_preset at row 1");
     r = menu.handle_input(rd::enhanced::MenuInput::left);
     require(r.live_apply && menu.working_config().resolution_mode == rd::enhanced::ResolutionMode::custom);
-    require(menu.row_enabled(static_cast<int>(rd::enhanced::SettingsRow::custom_width)));
-    require(menu.row_enabled(static_cast<int>(rd::enhanced::SettingsRow::custom_height)));
+    require(menu.row_enabled(2) && menu.row_enabled(3), "custom W/H must enable in custom mode");
 
     // Enter Custom Width numeric edit, type odd value 1365 -> sanitizes to 1364
     menu.handle_input(rd::enhanced::MenuInput::down);
     menu.handle_input(rd::enhanced::MenuInput::confirm);
-    require(menu.editing_number());
+    require(menu.editing_number(), "expected editing_number on custom_width");
     for (int i = 0; i < 6; ++i) menu.handle_input(rd::enhanced::MenuInput::backspace);
     for (char d : {'1', '3', '6', '5'}) menu.handle_digit(d);
     r = menu.handle_input(rd::enhanced::MenuInput::confirm);
-    require(!menu.editing_number() && r.live_apply && menu.working_config().custom_width == 1364);
+    require(!menu.editing_number() && r.live_apply && menu.working_config().custom_width == 1364,
+            "custom_width must sanitize odd 1365 to 1364");
 
-    // Enter Custom Height numeric edit, type 2560, cancel -> unchanged
+    // Enter Custom Height numeric edit, type 720, cancel -> unchanged
     menu.handle_input(rd::enhanced::MenuInput::down);
     const rd::u32 old_h = menu.working_config().custom_height;
     menu.handle_input(rd::enhanced::MenuInput::confirm);
     for (int i = 0; i < 6; ++i) menu.handle_input(rd::enhanced::MenuInput::backspace);
     for (char d : {'7', '2', '0'}) menu.handle_digit(d);
     r = menu.handle_input(rd::enhanced::MenuInput::cancel);
-    require(!menu.editing_number() && !r.close_requested && menu.working_config().custom_height == old_h);
+    require(!menu.editing_number() && !r.close_requested && menu.working_config().custom_height == old_h,
+            "cancelling custom_height edit must keep old value");
 
-    // Cycle remaining toggles
-    for (auto row : {rd::enhanced::SettingsRow::aspect_mode,
-                     rd::enhanced::SettingsRow::hud_scale,
-                     rd::enhanced::SettingsRow::fps_limit,
-                     rd::enhanced::SettingsRow::vsync,
-                     rd::enhanced::SettingsRow::interpolation,
-                     rd::enhanced::SettingsRow::menu_backdrop_aspect,
-                     rd::enhanced::SettingsRow::menu_filter,
-                     rd::enhanced::SettingsRow::classic_resolution,
-                     rd::enhanced::SettingsRow::repair_track_seams,
-                     rd::enhanced::SettingsRow::perf_overlay}) {
-        menu.select_row(static_cast<int>(row));
+    // Aspect mode (row 4)
+    menu.select_row(4);
+    r = menu.handle_input(rd::enhanced::MenuInput::right);
+    require(r.live_apply, "aspect_mode live_apply failed");
+
+    // Back pops to hub
+    r = menu.handle_input(rd::enhanced::MenuInput::cancel);
+    require(r.page_changed && !r.close_requested && menu.current_page_id() == "hub",
+            "cancel on display subpage must pop to hub");
+
+    // Enter GRAPHICS subpage and cycle all 4 toggles/cyclers
+    require(menu.enter_page("graphics") && menu.row_count() == 5, "graphics page must have 5 rows");
+    for (int row = 0; row < 4; ++row) {
+        menu.select_row(row);
         r = menu.handle_input(rd::enhanced::MenuInput::right);
-        require(r.live_apply, "row live_apply failed: " + menu.row_label(static_cast<int>(row)));
+        require(r.live_apply, "graphics row live_apply failed: " + menu.row_label(row));
     }
-    require(menu.working_config().menu_backdrop_aspect == rd::enhanced::MenuBackdropAspect::aspect_4_3);
+    require(menu.working_config().menu_backdrop_aspect == rd::enhanced::MenuBackdropAspect::aspect_4_3,
+            "backdrop aspect cycle mismatch");
+    menu.handle_input(rd::enhanced::MenuInput::cancel);
 
-    // Verify all 3 classic resolution presets cycle cleanly and map to rd_core modes
-    menu.select_row(static_cast<int>(rd::enhanced::SettingsRow::classic_resolution));
-    require(menu.working_config().classic_resolution == rd::enhanced::ClassicResolution::res_640x480);
-    require(menu.row_value(static_cast<int>(rd::enhanced::SettingsRow::classic_resolution)) == "640x480");
+    // Enter PERFORMANCE subpage and cycle all 4 rows
+    require(menu.enter_page("performance") && menu.row_count() == 5, "performance page must have 5 rows");
+    for (int row = 0; row < 4; ++row) {
+        menu.select_row(row);
+        r = menu.handle_input(rd::enhanced::MenuInput::right);
+        require(r.live_apply, "performance row live_apply failed: " + menu.row_label(row));
+    }
+    menu.handle_input(rd::enhanced::MenuInput::cancel);
+
+    // Enter CLASSIC & DEBUG subpage: verify all 3 classic resolutions + session flag sync
+    require(menu.enter_page("classic_debug") && menu.row_count() == 4,
+            "classic_debug page must have 4 rows");
+    menu.select_row(0);
+    require(menu.working_config().classic_resolution == rd::enhanced::ClassicResolution::res_320x200);
+    r = menu.handle_input(rd::enhanced::MenuInput::right);
+    require(r.live_apply &&
+            menu.working_config().classic_resolution == rd::enhanced::ClassicResolution::res_640x480);
+    require(menu.row_value(0) == "640X480");
     require(rd::enhanced::to_core_resolution_mode(menu.working_config().classic_resolution) == 1);
     require(rd::enhanced::classic_resolution_from_core_mode(1) == rd::enhanced::ClassicResolution::res_640x480);
     r = menu.handle_input(rd::enhanced::MenuInput::right);
     require(r.live_apply &&
             menu.working_config().classic_resolution == rd::enhanced::ClassicResolution::res_800x600);
-    require(menu.row_value(static_cast<int>(rd::enhanced::SettingsRow::classic_resolution)) == "800x600");
+    require(menu.row_value(0) == "800X600");
     require(rd::enhanced::to_core_resolution_mode(menu.working_config().classic_resolution) == 2);
     require(rd::enhanced::classic_resolution_from_core_mode(2) == rd::enhanced::ClassicResolution::res_800x600);
     r = menu.handle_input(rd::enhanced::MenuInput::right);
     require(r.live_apply &&
             menu.working_config().classic_resolution == rd::enhanced::ClassicResolution::res_320x200);
-    require(menu.row_value(static_cast<int>(rd::enhanced::SettingsRow::classic_resolution)) == "320x200");
+    require(menu.row_value(0) == "320X200");
     require(rd::enhanced::to_core_resolution_mode(menu.working_config().classic_resolution) == 0);
     require(rd::enhanced::classic_resolution_from_core_mode(0) == rd::enhanced::ClassicResolution::res_320x200);
 
-    // Apply requests save
-    menu.select_row(static_cast<int>(rd::enhanced::SettingsRow::apply));
+    // graphics_mode (row 1) and debug_overlay (row 2)
+    menu.select_row(1);
+    r = menu.handle_input(rd::enhanced::MenuInput::right);
+    require(r.classic_graphics_changed && menu.classic_graphics(), "classic_graphics toggle failed");
+    menu.select_row(2);
     r = menu.handle_input(rd::enhanced::MenuInput::confirm);
-    require(r.live_apply && r.save_requested && !r.close_requested);
+    require(r.debug_overlay_changed && menu.debug_overlay(), "debug_overlay toggle failed");
+    menu.sync_session_flags(false, false);
+    require(!menu.classic_graphics() && !menu.debug_overlay(), "sync_session_flags failed");
+    menu.handle_input(rd::enhanced::MenuInput::cancel);
 
-    // Reset Defaults
-    menu.select_row(static_cast<int>(rd::enhanced::SettingsRow::reset_defaults));
+    // Reset Defaults confirm_action on hub row 4: NO cancels, YES resets & saves
+    require(menu.current_page_id() == "hub");
+    menu.select_row(4);
     r = menu.handle_input(rd::enhanced::MenuInput::confirm);
-    require(r.live_apply && r.save_requested && menu.working_config() == rd::enhanced::EnhancedConfig{});
+    require(menu.controller().in_confirm_prompt() && menu.controller().confirm_selected_index() == 1,
+            "reset_defaults must prompt with NO default");
+    r = menu.handle_input(rd::enhanced::MenuInput::confirm);
+    require(!menu.controller().in_confirm_prompt() && !r.save_requested &&
+                menu.working_config().menu_backdrop_aspect == rd::enhanced::MenuBackdropAspect::aspect_4_3,
+            "reset_defaults NO must not reset config");
+    menu.handle_input(rd::enhanced::MenuInput::confirm);
+    menu.handle_input(rd::enhanced::MenuInput::left); // select YES
+    r = menu.handle_input(rd::enhanced::MenuInput::confirm);
+    require(r.live_apply && r.save_requested && menu.working_config() == rd::enhanced::EnhancedConfig{},
+            "reset_defaults YES must reset and request save");
     require(menu.working_config().repair_track_seams, "repair_track_seams must default to true");
 
     // Verify enhanced.json round-trip persists repair_track_seams=false
@@ -438,12 +478,12 @@ void test_settings_menu_and_btz_safety(const std::filesystem::path& tmp) {
                 "missing menu_backdrop_aspect must default to cover");
     }
 
-    // Back closes menu
-    menu.select_row(static_cast<int>(rd::enhanced::SettingsRow::back));
+    // Back (hub row 5) closes menu and saves if dirty
+    menu.select_row(5);
     r = menu.handle_input(rd::enhanced::MenuInput::confirm);
-    require(r.close_requested);
+    require(r.close_requested, "hub BACK row must close menu");
 
-    std::cout << "  [OK] EnhancedSettingsMenu navigation, live-apply, custom edit, reset & BTZ safety\n";
+    std::cout << "  [OK] EnhancedSettingsMenu multi-page hierarchy, confirm reset, session flags & BTZ safety\n";
 }
 
 void test_engine_page_10_intercept() {
@@ -522,17 +562,30 @@ void test_engine_page_10_intercept() {
     clock.advance_realtime_ns(100'000'000ull);
     require(clock.monotonic_ms() == frozen_ms, "clock did not freeze on page 10");
 
-    // Close settings and inject Esc to pop page 10 back to page 22
+    // Close settings and inject Esc to pop page 10 back to page 22 (simulate high-FPS guard:
+    // never queue a second Esc tap while one is already pending in EnhancedInputProxy).
     input.set_settings_open(false);
     clock.set_frozen(false);
     for (int i = 0; i < 60 && ctx.menu.control_delay; ++i) step();
+    require(!input.has_injected_events(), "expected empty injected queue before exit tap");
     input.inject_key_tap(rd::enhanced::EnhancedInputProxy::kScanEsc);
-    for (int i = 0; i < 10 && ctx.menu.active_page == 10; ++i) step();
+    require(input.has_injected_events(), "expected pending injected Esc tap");
+    for (int i = 0; i < 10 && ctx.menu.active_page == 10; ++i) {
+        if (ctx.menu.control_delay == 0 && !input.has_injected_events()) {
+            input.inject_key_tap(rd::enhanced::EnhancedInputProxy::kScanEsc);
+        }
+        step();
+    }
     require(ctx.menu.active_page == 22 && ctx.menu.depth == depth_on_10 - 1,
             "injected Esc must return from page 10 to Options page 22 (got page=" +
                 std::to_string(ctx.menu.active_page) + " depth=" + std::to_string(ctx.menu.depth) +
                 " expected_depth=" + std::to_string(depth_on_10 - 1) +
                 " delay=" + std::to_string(ctx.menu.control_delay) + ")");
+    // Advance 40 more ticks to verify no extra queued Esc bounces back to Main Menu (page 23).
+    for (int i = 0; i < 40; ++i) step();
+    require(ctx.menu.active_page == 22,
+            "extra Esc must not bounce from Options page 22 to page " +
+                std::to_string(ctx.menu.active_page));
 
     engine.shutdown();
     std::cout << "  [OK] End-to-end Options -> Graphics (page 10) intercept and clean Esc return\n";
@@ -1074,9 +1127,17 @@ void test_network_dialog_state() {
     // Cancel and retry flag
     dlg.open("127.0.0.1:24700", true, false);
     require(dlg.retry_warning(), "Retry flag must be set");
+    rd::ui::IgnitionMenuController synced;
+    dlg.sync_ignition_menu(synced);
+    require(synced.current_page() != nullptr && synced.current_page()->id == "network" &&
+                synced.current_page()->items.size() == 5u &&
+                synced.current_page()->items[1].text_value == "127.0.0.1" &&
+                synced.current_page()->items[2].text_value == "24700" &&
+                synced.selected_index() == static_cast<int>(NetworkDialogRow::ip_address),
+            "sync_ignition_menu failed to mirror NetworkDialogState");
     require(dlg.handle_input(NetworkDialogInput::cancel) == NetworkDialogOutcome::cancelled,
             "Cancel must return cancelled");
-    std::cout << "  [OK] NetworkDialogState parsing, HOST/JOIN toggle, IPv4/Port editing & cancel\n";
+    std::cout << "  [OK] NetworkDialogState parsing, HOST/JOIN toggle, IPv4/Port editing, sync & cancel\n";
 }
 
 void test_free_camera_controller() {

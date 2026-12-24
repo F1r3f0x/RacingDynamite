@@ -32,6 +32,7 @@ enum class CustomKind : u8 {
     ignition_logo = 2,
     ignition_corners = 3,
     ignition_progress = 4,
+    ignition_pill = 5,
 };
 
 struct CustomCommand {
@@ -59,6 +60,10 @@ struct CustomCommand {
     f32 fraction = 0.0f;
     bool indeterminate = false;
     f32 phase = 0.0f;
+
+    // ignition_pill
+    bool pill_blue = false;
+    i32 pill_scale = 2;
 };
 
 static_assert(std::is_trivially_destructible_v<MenuBandRow>);

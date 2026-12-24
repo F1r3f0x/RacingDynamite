@@ -3,6 +3,7 @@
 #include <rd/ui/clay_context.hpp>
 #include <rd/ui/custom_commands.hpp>
 #include <rd/ui/focus_manager.hpp>
+#include <rd/ui/ignition_menu.hpp>
 #include <rd/ui/menu_assets.hpp>
 #include <rd/ui/widgets.hpp>
 
@@ -469,6 +470,278 @@ void test_menu_asset_bundle() {
     require(!bundle.loaded(), "MenuAssetBundle::clear must reset loaded flag");
 }
 
+void test_ignition_menu_controller() {
+    using namespace rd::ui;
+
+    require(menu_sound_slot(MenuSoundEvent::none) == -1, "none slot");
+    require(menu_sound_slot(MenuSoundEvent::confirm) == 0, "confirm slot");
+    require(menu_sound_slot(MenuSoundEvent::move) == 1, "move slot");
+    require(menu_sound_slot(MenuSoundEvent::error) == 2, "error slot");
+
+    // Hub page with subpage, action, confirm_action, and disabled item
+    MenuPage hub{};
+    hub.id = "hub";
+    hub.title = "TEST HUB";
+    hub.two_column = false;
+    {
+        MenuItem a{};
+        a.id = "go_widgets";
+        a.label = "WIDGETS";
+        a.kind = MenuItemKind::subpage;
+        a.target_page_id = "widgets";
+        hub.items.push_back(a);
+
+        MenuItem dis{};
+        dis.id = "locked";
+        dis.label = "LOCKED";
+        dis.kind = MenuItemKind::action;
+        dis.enabled = false;
+        hub.items.push_back(dis);
+
+        MenuItem cfm{};
+        cfm.id = "reset";
+        cfm.label = "RESET";
+        cfm.kind = MenuItemKind::confirm_action;
+        cfm.confirm_prompt = "CONFIRM RESET?";
+        hub.items.push_back(cfm);
+
+        MenuItem act{};
+        act.id = "quit";
+        act.label = "QUIT";
+        act.kind = MenuItemKind::action;
+        hub.items.push_back(act);
+    }
+
+    // Widgets page with 10 items (tests pagination with kMaxVisibleRows == 6 and all remaining kinds)
+    MenuPage widgets{};
+    widgets.id = "widgets";
+    widgets.title = "WIDGETS";
+    widgets.two_column = true;
+    {
+        MenuItem cyc{};
+        cyc.id = "mode";
+        cyc.label = "MODE";
+        cyc.kind = MenuItemKind::cycler;
+        cyc.options = {"LOW", "MED", "HIGH"};
+        cyc.selected_option = 0;
+        widgets.items.push_back(cyc);
+
+        MenuItem tog{};
+        tog.id = "vsync";
+        tog.label = "VSYNC";
+        tog.kind = MenuItemKind::toggle;
+        tog.bool_value = false;
+        tog.on_label = "ON";
+        tog.off_label = "OFF";
+        widgets.items.push_back(tog);
+
+        MenuItem num{};
+        num.id = "width";
+        num.label = "WIDTH";
+        num.kind = MenuItemKind::number_field;
+        num.int_value = 1280;
+        num.int_min = 320;
+        num.int_max = 3840;
+        num.int_step = 16;
+        num.max_length = 5;
+        num.digits_only = true;
+        widgets.items.push_back(num);
+
+        MenuItem txt{};
+        txt.id = "ip";
+        txt.label = "HOST IP";
+        txt.kind = MenuItemKind::text_field;
+        txt.text_value = "127.0.0.1";
+        txt.max_length = 15;
+        txt.ipv4_filter = true;
+        widgets.items.push_back(txt);
+
+        MenuItem sld{};
+        sld.id = "vol";
+        sld.label = "VOLUME";
+        sld.kind = MenuItemKind::slider;
+        sld.int_value = 50;
+        sld.int_min = 0;
+        sld.int_max = 100;
+        sld.int_step = 10;
+        sld.slider_suffix = "%";
+        widgets.items.push_back(sld);
+
+        MenuItem rt0{};
+        rt0.id = "pack_a";
+        rt0.label = "PACK A";
+        rt0.kind = MenuItemKind::reorderable_toggle;
+        rt0.bool_value = true;
+        widgets.items.push_back(rt0);
+
+        MenuItem rt1{};
+        rt1.id = "pack_b";
+        rt1.label = "PACK B";
+        rt1.kind = MenuItemKind::reorderable_toggle;
+        rt1.bool_value = false;
+        widgets.items.push_back(rt1);
+
+        MenuItem kb{};
+        kb.id = "accel";
+        kb.label = "ACCEL";
+        kb.kind = MenuItemKind::key_binder;
+        kb.text_value = "UP";
+        widgets.items.push_back(kb);
+
+        MenuItem extra1{};
+        extra1.id = "extra1";
+        extra1.label = "EXTRA 1";
+        extra1.kind = MenuItemKind::action;
+        widgets.items.push_back(extra1);
+
+        MenuItem extra2{};
+        extra2.id = "extra2";
+        extra2.label = "EXTRA 2";
+        extra2.kind = MenuItemKind::action;
+        widgets.items.push_back(extra2);
+    }
+
+    IgnitionMenuController ctrl;
+    ctrl.set_pages({hub, widgets}, "hub");
+    require(ctrl.stack_depth() == 1 && ctrl.selected_index() == 0, "Initial hub state");
+    require(ctrl.current_page()->id == "hub", "Initial page id must be hub");
+
+    // Disabled item skip: down from 0 skips disabled index 1 -> lands on 2
+    auto ev = ctrl.handle_command(MenuCommand::down);
+    require(ctrl.selected_index() == 2 && ev.sound == MenuSoundEvent::move,
+            "Down must skip disabled row");
+
+    // Confirm prompt on row 2 defaults safely to NO (1)
+    ev = ctrl.handle_command(MenuCommand::confirm);
+    require(ctrl.in_confirm_prompt() && ctrl.confirm_selected_index() == 1,
+            "Confirm prompt must default to NO (index 1)");
+    ev = ctrl.handle_command(MenuCommand::confirm);
+    require(!ctrl.in_confirm_prompt() && !ev.action_triggered,
+            "Confirming NO must cancel confirm action");
+
+    // Re-open confirm prompt, select YES (0), verify action triggers
+    ctrl.handle_command(MenuCommand::confirm);
+    ev = ctrl.handle_command(MenuCommand::left);
+    require(ctrl.confirm_selected_index() == 0, "Left selects YES");
+    ev = ctrl.handle_command(MenuCommand::confirm);
+    require(!ctrl.in_confirm_prompt() && ev.action_triggered && ev.action_id == "reset" &&
+                ev.sound == MenuSoundEvent::confirm,
+            "Confirming YES must fire action_id");
+
+    // Root back closes menu
+    ev = ctrl.handle_command(MenuCommand::back);
+    require(ev.closed, "Back on root page must close controller");
+
+    // Push subpage -> widgets (10 items -> 2 subpages at kMaxVisibleRows=6)
+    ctrl.select_index(0);
+    ev = ctrl.handle_command(MenuCommand::confirm);
+    require(ev.page_changed && ctrl.stack_depth() == 2 && ctrl.current_page()->id == "widgets",
+            "Confirm on subpage item must push widgets");
+    require(ctrl.subpage_count() == 2 && ctrl.current_subpage() == 0,
+            "10 items must paginate into 2 subpages");
+
+    // Page next/prev
+    ev = ctrl.handle_command(MenuCommand::page_next);
+    require(ctrl.current_subpage() == 1 && ctrl.selected_index() == IgnitionMenuController::kMaxVisibleRows,
+            "page_next must advance to subpage 1");
+    ev = ctrl.handle_command(MenuCommand::page_prev);
+    require(ctrl.current_subpage() == 0 && ctrl.selected_index() == 0,
+            "page_prev must return to subpage 0");
+
+    // cycler
+    ev = ctrl.handle_command(MenuCommand::right);
+    require(ev.value_changed && ctrl.current_page()->items[0].selected_option == 1 &&
+                ctrl.current_page()->items[0].display_value() == "MED",
+            "cycler right step failed");
+
+    // toggle
+    ctrl.select_index(1);
+    ev = ctrl.handle_command(MenuCommand::confirm);
+    require(ev.value_changed && ctrl.current_page()->items[1].bool_value &&
+                ctrl.current_page()->items[1].display_value() == "ON",
+            "toggle confirm failed");
+
+    // number_field: step + digit edit + cancel + commit
+    ctrl.select_index(2);
+    ev = ctrl.handle_command(MenuCommand::right);
+    require(ev.value_changed && ctrl.current_page()->items[2].int_value == 1296,
+            "number_field step failed");
+    ctrl.handle_command(MenuCommand::confirm);
+    require(ctrl.is_editing(), "number_field confirm must begin editing");
+    for (int i = 0; i < 6; ++i) ctrl.handle_command(MenuCommand::backspace);
+    for (char ch : {'1', '9', '2', '0'}) ctrl.handle_text_char(ch);
+    ctrl.handle_command(MenuCommand::back);
+    require(!ctrl.is_editing() && ctrl.current_page()->items[2].int_value == 1296,
+            "number_field back must cancel edit");
+    ctrl.handle_command(MenuCommand::confirm);
+    for (int i = 0; i < 6; ++i) ctrl.handle_command(MenuCommand::backspace);
+    for (char ch : {'8', '0', '0'}) ctrl.handle_text_char(ch);
+    ev = ctrl.handle_command(MenuCommand::confirm);
+    require(!ctrl.is_editing() && ev.value_changed && ctrl.current_page()->items[2].int_value == 800,
+            "number_field commit failed");
+
+    // text_field: ipv4 filter + backspace + commit + cancel
+    ctrl.select_index(3);
+    ctrl.handle_command(MenuCommand::confirm);
+    require(ctrl.is_editing(), "text_field confirm must begin editing");
+    for (int i = 0; i < 16; ++i) ctrl.handle_command(MenuCommand::backspace);
+    ev = ctrl.handle_text_char('x');
+    require(ctrl.edit_buffer().empty(), "ipv4_filter must reject letters");
+    for (char ch : std::string_view("10.0.0.1")) ctrl.handle_text_char(ch);
+    ev = ctrl.handle_command(MenuCommand::confirm);
+    require(!ctrl.is_editing() && ev.value_changed &&
+                ctrl.current_page()->items[3].text_value == "10.0.0.1",
+            "text_field commit failed");
+    ctrl.handle_command(MenuCommand::confirm);
+    ctrl.handle_command(MenuCommand::backspace);
+    ctrl.handle_command(MenuCommand::back);
+    require(ctrl.current_page()->items[3].text_value == "10.0.0.1",
+            "text_field cancel must preserve value");
+
+    // slider: step + set_slider_normalized + clamp
+    ctrl.select_index(4);
+    ev = ctrl.handle_command(MenuCommand::right);
+    require(ev.value_changed && ctrl.current_page()->items[4].int_value == 60,
+            "slider right step failed");
+    ev = ctrl.set_slider_normalized(4, 1.5f);
+    require(ctrl.current_page()->items[4].int_value == 100, "slider must clamp high");
+    ev = ctrl.set_slider_normalized(4, -0.5f);
+    require(ctrl.current_page()->items[4].int_value == 0, "slider must clamp low");
+    ev = ctrl.set_slider_normalized(4, 0.3f);
+    require(std::abs(ctrl.current_page()->items[4].slider_normalized() - 0.3f) < 0.01f,
+            "slider normalized round-trip failed");
+
+    // reorderable_toggle: toggle + priority swap
+    ctrl.select_index(5);
+    ev = ctrl.handle_command(MenuCommand::confirm);
+    require(ev.value_changed && !ctrl.current_page()->items[5].bool_value,
+            "reorderable_toggle confirm must flip bool");
+    ev = ctrl.reorder_item(5, +1);
+    require(ev.value_changed && ctrl.current_page()->items[5].id == "pack_b" &&
+                ctrl.current_page()->items[6].id == "pack_a",
+            "reorder_item must swap adjacent reorderable_toggle rows");
+
+    // key_binder: capture + conflict notice + error sound
+    ctrl.select_index(7);
+    ctrl.handle_command(MenuCommand::confirm);
+    require(ctrl.is_binding_key(), "key_binder confirm must enter binding mode");
+    ev = ctrl.handle_key_bind_capture("LEFT", true);
+    require(ctrl.is_binding_key() && ev.sound == MenuSoundEvent::error && !ev.notice_text.empty(),
+            "key_binder conflict must stay binding and emit error sound/notice");
+    ev = ctrl.handle_key_bind_capture("W", false);
+    require(!ctrl.is_binding_key() && ev.value_changed &&
+                ctrl.current_page()->items[7].text_value == "W" && ev.sound == MenuSoundEvent::confirm,
+            "key_binder capture must commit non-conflicting key");
+
+    // Back pops subpage back to hub
+    ev = ctrl.handle_command(MenuCommand::back);
+    require(ev.page_changed && !ev.closed && ctrl.stack_depth() == 1 &&
+                ctrl.current_page()->id == "hub",
+            "Back on subpage must pop to hub");
+
+    std::cout << "  [OK] IgnitionMenuController (stack, pagination, disabled skip, all 10 kinds)\n";
+}
+
 } // namespace
 
 int main() {
@@ -476,6 +749,7 @@ int main() {
     test_focus_manager_and_stick_repeater();
     test_ignition_widget_kit_and_hittest();
     test_menu_asset_bundle();
+    test_ignition_menu_controller();
     std::cout << "rd_ui_tests: ALL PASSED\n";
     return 0;
 }

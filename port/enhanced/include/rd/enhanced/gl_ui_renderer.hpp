@@ -11,7 +11,12 @@
 #include <rd/ui/clay_context.hpp>
 #include <rd/ui/clay_gl_renderer.hpp>
 #include <rd/ui/gl_frame_blitter.hpp>
+#include <rd/ui/gl_indexed_pipeline.hpp>
+#include <rd/ui/hd_menu_backdrop.hpp>
+#include <rd/ui/ignition_menu.hpp>
+#include <rd/ui/ignition_menu_renderer.hpp>
 #include <rd/ui/menu_assets.hpp>
+#include <rd/ui/menu_band_compositor.hpp>
 #include <rd/ui/ui_font_atlas.hpp>
 
 #include <array>
@@ -47,13 +52,33 @@ class GlUiRenderer {
     void draw_mode_toast(int fb_w, int fb_h, std::string_view text, bool classic_graphics,
                          float alpha);
     void draw_settings_overlay(int fb_w, int fb_h, const EnhancedSettingsMenu& menu,
-                               std::string_view status_msg);
-    void draw_network_dialog(int fb_w, int fb_h, const NetworkDialogState& dlg);
+                               std::string_view status_msg, bool paused_race_overlay = false,
+                               f64 time_seconds = 0.0);
+    bool draw_settings_screen(rd::ui::GlIndexedPipeline& pipeline,
+                              rd::ui::HdMenuBackdrop& backdrop,
+                              rd::ui::MenuBandCompositor& bands, int fb_w, int fb_h,
+                              const EnhancedSettingsMenu& menu,
+                              rd::ui::BackdropAspect backdrop_aspect, f32 wave_progress,
+                              std::string_view status_msg, f64 time_seconds = 0.0);
+    void draw_network_dialog(int fb_w, int fb_h, const NetworkDialogState& dlg,
+                             f64 time_seconds = 0.0);
+    bool draw_network_screen(rd::ui::GlIndexedPipeline& pipeline,
+                             rd::ui::HdMenuBackdrop& backdrop,
+                             rd::ui::MenuBandCompositor& bands, int fb_w, int fb_h,
+                             const NetworkDialogState& dlg,
+                             rd::ui::BackdropAspect backdrop_aspect, f32 wave_progress,
+                             f64 time_seconds = 0.0);
     void draw_perf_overlay(int fb_w, int fb_h, const PerfOverlayData& data);
     void draw_debug_overlay(int fb_w, int fb_h, const DebugOverlayData& data);
 
+    rd::ui::MenuHitResult hit_test_settings(int fb_w, int fb_h, float mx, float my,
+                                            const EnhancedSettingsMenu& menu,
+                                            bool paused_race_overlay = false) const noexcept;
+    rd::ui::MenuHitResult hit_test_network(int fb_w, int fb_h, float mx, float my,
+                                           const NetworkDialogState& dlg) const noexcept;
     int hit_test_settings_row(int fb_w, int fb_h, float mx, float my,
-                              const EnhancedSettingsMenu& menu) const noexcept;
+                              const EnhancedSettingsMenu& menu,
+                              bool paused_race_overlay = false) const noexcept;
     int hit_test_network_row(int fb_w, int fb_h, float mx, float my,
                              const NetworkDialogState& dlg) const noexcept;
 
@@ -68,21 +93,19 @@ class GlUiRenderer {
     const GlApi* gl_ = nullptr;
     rd::ui::GlFrameBlitter blitter_;
 
-    // Clay + Ignition UI renderer (for settings overlay, network dialog, toast, hint stack)
+    // Clay + Ignition UI renderer (for toast, hint stack) + native IgnitionMenuRenderer
     mutable rd::ui::ClayContext clay_;
     mutable rd::ui::UiFontAtlas font_atlas_;
     rd::ui::ClayGlRenderer clay_renderer_;
+    mutable rd::ui::IgnitionMenuRenderer ignition_menu_renderer_;
+    mutable rd::ui::IgnitionMenuController net_menu_ctrl_;
     const rd::ui::MenuAssetBundle* menu_assets_ = nullptr;
 
     mutable int cached_settings_w_ = 0;
     mutable int cached_settings_h_ = 0;
-    mutable std::array<Clay_BoundingBox, static_cast<std::size_t>(SettingsRow::count)>
-        settings_row_boxes_{};
-
+    mutable bool cached_settings_paused_ = false;
     mutable int cached_net_w_ = 0;
     mutable int cached_net_h_ = 0;
-    mutable std::array<Clay_BoundingBox, static_cast<std::size_t>(NetworkDialogRow::count)>
-        network_row_boxes_{};
 
     // Lightweight 8x8 quad batcher for F3 PerfOverlay sparkline
     GLuint ui_prog_ = 0;
@@ -92,12 +115,6 @@ class GlUiRenderer {
     GLint ui_u_screen_ = -1;
     GLint ui_u_tex_ = -1;
     std::vector<Vertex> vertices_;
-
-    Clay_RenderCommandArray build_settings_layout(int fb_w, int fb_h,
-                                                  const EnhancedSettingsMenu& menu,
-                                                  std::string_view status_msg) const;
-    Clay_RenderCommandArray build_network_layout(int fb_w, int fb_h,
-                                                 const NetworkDialogState& dlg) const;
 
     void begin_ui();
     void push_rect(float x, float y, float w, float h, float r, float g, float b, float a);

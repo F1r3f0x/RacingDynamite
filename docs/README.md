@@ -15,6 +15,8 @@ This guide covers the engine and asset formats of *Ignition* (1997). The port ta
 - [Enhanced Edition architecture & implementation](enhanced_edition_plan.md) — integrated CD/GOG launcher, 3-option main menu, zero-core-touch bit-exact `GL_RG8UI` OpenGL 3.3 Core renderer, Hor+ arbitrary resolutions, physics-preserving frame interpolation, and unified profile extension.
 - [Track architecture, world bounds & real-time editor feasibility](track_architecture_and_editor.md) — 6-layer track pipeline, 7-track dimensions, bounds-extension analysis, numeric ceilings, and real-time editor tiers.
 - [UI framework migration, HD moving backdrop & mod tools](ui_framework_plan.md) — Clay + Ignition-styled OpenGL 3.3 Core UI, native-resolution `TEST.PFM` moving backdrop, HD in-game menus, unified `F1`/`R3` toggle with GPU horizontal cross-wipe, original in-race UI preservation, and Dear ImGui mod tools (`racing_dynamite_tools`).
+- [Asset pack, HD override & mod content architecture](asset_pack_architecture.md) — layered `pack.json` packs (`LayeredVfs` + semantic `AssetRegistry`), procedural SDF chrome, `RGBA8` UI/HUD/3D `.TEX` override pipeline, audio/intro overrides, additive custom tracks/cars, and exporter/inspector tooling (planned).
+- [Enhanced Ignition-native menu system & extended widgets](enhanced_menu_system_plan.md) — unified `IgnitionMenu` engine (`rd_ui_core` + `rd_ui_gl`), authentic red/blue stepped `MENUBKG.DAT` bands, 10 extended widgets (sliders, inline text/number edits, key binder, reorderable pack toggles), multi-page Enhanced Settings hierarchy, Network Dialog & Main Menu unification, menu SFX, and wave transitions (planned).
 
 ---
 

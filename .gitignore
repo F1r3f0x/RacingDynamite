@@ -97,3 +97,6 @@ scratch/
 /docs/tracking/windows_inventory.json
 /migration-private/
 /.venv/
+
+# Ephemeral src/md plans and TODOs (see port/md/README.md)
+/tmp/

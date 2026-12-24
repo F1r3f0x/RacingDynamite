@@ -38,6 +38,12 @@ class HdInGameMenuRenderer {
     bool render(const EngineContext& ctx, i32 fb_w, i32 fb_h, const EnhancedConfig& cfg,
                 f64 dt_seconds, GLuint target_fbo = 0);
 
+    bool assets_loaded() const noexcept { return assets_loaded_; }
+    rd::ui::GlIndexedPipeline& pipeline() noexcept { return pipeline_; }
+    rd::ui::HdMenuBackdrop& backdrop() noexcept { return backdrop_; }
+    rd::ui::MenuBandCompositor& band_compositor() noexcept { return band_compositor_; }
+    const rd::ui::MenuAssetBundle& menu_assets() const noexcept { return menu_assets_; }
+
   private:
     struct BucketTri {
         i32 next = -1;

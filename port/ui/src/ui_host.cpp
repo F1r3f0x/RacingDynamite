@@ -95,7 +95,7 @@ bool UiHost::open(const UiHostConfig& cfg, std::string* error) {
 
     if (!pipeline_.init(gl_, error) || !blitter_.init(gl_, error) ||
         !backdrop_.init_gl(gl_, error) || !band_compositor_.init(pipeline_) ||
-        !clay_renderer_.init(gl_, error)) {
+        !clay_renderer_.init(gl_, error) || !menu_renderer_.init(gl_, error)) {
         close();
         return false;
     }
@@ -130,6 +130,8 @@ void UiHost::close() {
         SDL_GL_MakeCurrent(window_, gl_ctx_);
     }
 
+    menu_sfx_.shutdown();
+    menu_renderer_.shutdown();
     clay_renderer_.shutdown();
     band_compositor_.shutdown(pipeline_);
     backdrop_.shutdown_gl();
@@ -163,16 +165,20 @@ bool UiHost::load_menu_assets(hal::IFileSystem& files, std::string* error) {
         font_atlas_.sync_gpu();
         band_compositor_.invalidate_asset_cache();
         clay_renderer_.invalidate_asset_cache();
+        menu_renderer_.invalidate_asset_cache();
+        menu_sfx_.load(files);
     }
     return assets_ok;
 }
 
 void UiHost::unload_menu_assets() {
+    menu_sfx_.shutdown();
     backdrop_.unload_assets();
     assets_.clear();
     font_atlas_.set_menu_assets(nullptr);
     band_compositor_.invalidate_asset_cache();
     clay_renderer_.invalidate_asset_cache();
+    menu_renderer_.invalidate_asset_cache();
 }
 
 void UiHost::set_title(const char* title) {

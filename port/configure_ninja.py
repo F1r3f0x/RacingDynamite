@@ -102,6 +102,7 @@ ENHANCED_SRCS = [
 UI_CORE_SRCS = [
     'ui/src/clay_context.cpp',
     'ui/src/focus_manager.cpp',
+    'ui/src/ignition_menu.cpp',
     'ui/src/menu_assets.cpp',
     'ui/src/widgets.cpp',
 ]
@@ -236,6 +237,8 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
             'ui/src/menu_band_compositor.cpp',
             'ui/src/ui_font_atlas.cpp',
             'ui/src/clay_gl_renderer.cpp',
+            'ui/src/ignition_menu_renderer.cpp',
+            'ui/src/menu_sfx_player.cpp',
             'ui/src/ui_host.cpp',
         ]
         imgui_srcs = [
@@ -486,8 +489,8 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
     lines.append(f'build rd_ai_tests: link {obj_name(TEST_SRCS[14])} librd_backend_headless.a librd_core.a')
     lines.append(f'build rd_audio_tests: link {obj_name(TEST_SRCS[5])} librd_backend_headless.a librd_core.a')
     lines.append(f'build rd_ext80_tests: link {obj_name(TEST_SRCS[15])} librd_core.a')
-    lines.append(f'build rd_launcher_tests: link {obj_name(TEST_SRCS[16])} librd_launcher.a librd_enhanced.a librd_backend_headless.a librd_core.a')
-    lines.append(f'build rd_enhanced_tests: link {obj_name(TEST_SRCS[17])} librd_enhanced.a librd_backend_headless.a librd_core.a')
+    lines.append(f'build rd_launcher_tests: link {obj_name(TEST_SRCS[16])} librd_launcher.a librd_enhanced.a librd_ui_core.a librd_backend_headless.a librd_core.a')
+    lines.append(f'build rd_enhanced_tests: link {obj_name(TEST_SRCS[17])} librd_enhanced.a librd_ui_core.a librd_backend_headless.a librd_core.a')
     lines.append(f'build rd_ui_tests: link {obj_name(TEST_SRCS[18])} librd_ui_core.a librd_backend_headless.a librd_core.a')
     lines.append(f'build rd_mod_tools_tests: link {obj_name(TEST_SRCS[19])} librd_mod_tools_core.a librd_backend_headless.a librd_core.a')
     lines.append('default rd_headless rd_core_tests rd_ext80_tests rd_phase4_tests rd_phase5_tests rd_phase5b_tests rd_raster_tests rd_audio_tests rd_input_tests rd_road_tests rd_vehicle_tests rd_scene_tests rd_ground_tests rd_timing_tests rd_camera_tests rd_dynamics_tests rd_ai_tests rd_launcher_tests rd_enhanced_tests rd_ui_tests rd_mod_tools_tests')

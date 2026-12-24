@@ -69,6 +69,8 @@ class ClayGlRenderer {
                    const Clay_BorderWidth& border = {});
     void draw_ignition_card(const Clay_BoundingBox& bb, const CustomCommand& cc,
                             const MenuAssetBundle* assets, f32 layout_w, f32 layout_h);
+    void draw_ignition_pill(const Clay_BoundingBox& bb, const CustomCommand& cc,
+                            const MenuAssetBundle* assets, f32 layout_w, f32 layout_h);
     void draw_ignition_progress(const Clay_BoundingBox& bb, const CustomCommand& cc,
                                 f32 layout_w, f32 layout_h);
     void draw_band_group_rgba(const Clay_BoundingBox& bb, const CustomCommand& cc,

@@ -499,12 +499,13 @@ add_library(rd_enhanced STATIC
     enhanced/src/track_seam_stitcher.cpp
 )
 target_include_directories(rd_enhanced PUBLIC enhanced/include)
-target_link_libraries(rd_enhanced PUBLIC rd_core PRIVATE PkgConfig::CD_DEPS)
+target_link_libraries(rd_enhanced PUBLIC rd_core rd_ui_core PRIVATE PkgConfig::CD_DEPS)
 target_compile_options(rd_enhanced PRIVATE ${RD_COMMON_FLAGS})
 
 add_library(rd_ui_core STATIC
     ui/src/clay_context.cpp
     ui/src/focus_manager.cpp
+    ui/src/ignition_menu.cpp
     ui/src/menu_assets.cpp
     ui/src/widgets.cpp
 )
@@ -549,7 +550,9 @@ if(RD_BUILD_SDL3)
         ui/src/gl_horizontal_wipe.cpp
         ui/src/gl_indexed_pipeline.cpp
         ui/src/hd_menu_backdrop.cpp
+        ui/src/ignition_menu_renderer.cpp
         ui/src/menu_band_compositor.cpp
+        ui/src/menu_sfx_player.cpp
         ui/src/ui_font_atlas.cpp
         ui/src/clay_gl_renderer.cpp
         ui/src/ui_host.cpp

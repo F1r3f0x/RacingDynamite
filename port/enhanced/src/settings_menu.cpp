@@ -1,8 +1,9 @@
 #include <rd/enhanced/settings_menu.hpp>
 
+#include <algorithm>
 #include <array>
-#include <cctype>
-#include <charconv>
+#include <string>
+#include <vector>
 
 namespace rd::enhanced {
 namespace {
@@ -15,101 +16,90 @@ struct ResPreset {
 };
 
 constexpr std::array<ResPreset, 10> kPresets = {{
-    {"Match Window", true, 0, 0},
-    {"640x480", false, 640, 480},
-    {"800x600", false, 800, 600},
-    {"1280x720", false, 1280, 720},
-    {"1600x900", false, 1600, 900},
-    {"1920x1080", false, 1920, 1080},
-    {"2560x1080", false, 2560, 1080},
-    {"2560x1440", false, 2560, 1440},
-    {"3840x2160", false, 3840, 2160},
-    {"Custom", false, 0, 0},
+    {"MATCH WINDOW", true, 0, 0},
+    {"640X480", false, 640, 480},
+    {"800X600", false, 800, 600},
+    {"1280X720", false, 1280, 720},
+    {"1600X900", false, 1600, 900},
+    {"1920X1080", false, 1920, 1080},
+    {"2560X1080", false, 2560, 1080},
+    {"2560X1440", false, 2560, 1440},
+    {"3840X2160", false, 3840, 2160},
+    {"CUSTOM", false, 0, 0},
 }};
 
 constexpr int kCustomPresetIndex = static_cast<int>(kPresets.size()) - 1;
 
-template <typename Enum>
-Enum cycle_enum(Enum value, int count, int delta) noexcept {
-    const int cur = static_cast<int>(value);
-    return static_cast<Enum>((cur + delta + count) % count);
+rd::ui::MenuItem make_subpage(std::string id, std::string label, std::string target) {
+    rd::ui::MenuItem it{};
+    it.id = std::move(id);
+    it.label = std::move(label);
+    it.kind = rd::ui::MenuItemKind::subpage;
+    it.target_page_id = std::move(target);
+    return it;
 }
 
-const char* display_mode_label(DisplayMode m) noexcept {
-    switch (m) {
-    case DisplayMode::windowed: return "Windowed";
-    case DisplayMode::borderless: return "Borderless";
-    case DisplayMode::fullscreen: return "Fullscreen";
-    }
-    return "Windowed";
+rd::ui::MenuItem make_action(std::string id, std::string label) {
+    rd::ui::MenuItem it{};
+    it.id = std::move(id);
+    it.label = std::move(label);
+    it.kind = rd::ui::MenuItemKind::action;
+    return it;
 }
 
-const char* aspect_mode_label(AspectMode m) noexcept {
-    switch (m) {
-    case AspectMode::hor_plus: return "Auto (Hor+)";
-    case AspectMode::aspect_4_3: return "4:3";
-    }
-    return "Auto (Hor+)";
+rd::ui::MenuItem make_confirm(std::string id, std::string label, std::string prompt) {
+    rd::ui::MenuItem it{};
+    it.id = std::move(id);
+    it.label = std::move(label);
+    it.kind = rd::ui::MenuItemKind::confirm_action;
+    it.confirm_prompt = std::move(prompt);
+    return it;
 }
 
-const char* hud_scale_label(HudScale s) noexcept {
-    switch (s) {
-    case HudScale::auto_scale: return "Auto";
-    case HudScale::x1: return "1x";
-    case HudScale::x2: return "2x";
-    case HudScale::x3: return "3x";
-    case HudScale::x4: return "4x";
-    }
-    return "Auto";
+rd::ui::MenuItem make_cycler(std::string id, std::string label,
+                             std::vector<std::string> options, i32 selected = 0) {
+    rd::ui::MenuItem it{};
+    it.id = std::move(id);
+    it.label = std::move(label);
+    it.kind = rd::ui::MenuItemKind::cycler;
+    it.options = std::move(options);
+    it.selected_option = selected;
+    return it;
 }
 
-const char* fps_limit_label(FpsLimit f) noexcept {
-    switch (f) {
-    case FpsLimit::fps_36: return "36 (Original)";
-    case FpsLimit::fps_60: return "60";
-    case FpsLimit::fps_90: return "90";
-    case FpsLimit::fps_120: return "120";
-    case FpsLimit::fps_144: return "144";
-    case FpsLimit::fps_165: return "165";
-    case FpsLimit::fps_240: return "240";
-    case FpsLimit::match_display: return "Match Display";
-    case FpsLimit::unlimited: return "Unlimited";
-    }
-    return "Match Display";
+rd::ui::MenuItem make_toggle(std::string id, std::string label, bool value) {
+    rd::ui::MenuItem it{};
+    it.id = std::move(id);
+    it.label = std::move(label);
+    it.kind = rd::ui::MenuItemKind::toggle;
+    it.bool_value = value;
+    it.on_label = "ON";
+    it.off_label = "OFF";
+    return it;
 }
 
-const char* vsync_label(VsyncMode v) noexcept {
-    switch (v) {
-    case VsyncMode::off: return "Off";
-    case VsyncMode::on: return "On";
-    case VsyncMode::adaptive: return "Adaptive";
-    }
-    return "On";
+rd::ui::MenuItem make_number(std::string id, std::string label, i32 val, i32 lo, i32 hi, i32 step) {
+    rd::ui::MenuItem it{};
+    it.id = std::move(id);
+    it.label = std::move(label);
+    it.kind = rd::ui::MenuItemKind::number_field;
+    it.int_value = val;
+    it.int_min = lo;
+    it.int_max = hi;
+    it.int_step = step;
+    it.max_length = 5;
+    it.digits_only = true;
+    return it;
 }
 
-const char* menu_filter_label(MenuFilter f) noexcept {
-    switch (f) {
-    case MenuFilter::nearest: return "Nearest";
-    case MenuFilter::linear: return "Linear";
+rd::ui::MenuItem* find_item(rd::ui::IgnitionMenuController& ctrl, std::string_view page_id,
+                            std::string_view item_id) noexcept {
+    auto* page = ctrl.find_page(page_id);
+    if (!page) return nullptr;
+    for (auto& it : page->items) {
+        if (it.id == item_id) return &it;
     }
-    return "Nearest";
-}
-
-const char* menu_backdrop_aspect_label(MenuBackdropAspect a) noexcept {
-    switch (a) {
-    case MenuBackdropAspect::cover: return "Cover";
-    case MenuBackdropAspect::aspect_4_3: return "4:3";
-    }
-    return "Cover";
-}
-
-const char* classic_resolution_label(ClassicResolution res) noexcept {
-    switch (res) {
-    case ClassicResolution::res_320x200: return "320x200";
-    case ClassicResolution::res_640x480: return "640x480";
-    case ClassicResolution::res_800x600: return "800x600";
-    }
-    return "320x200";
+    return nullptr;
 }
 
 } // namespace
@@ -139,297 +129,376 @@ void EnhancedSettingsMenu::apply_preset(int idx) noexcept {
     }
 }
 
-void EnhancedSettingsMenu::open(const EnhancedConfig& current) {
+void EnhancedSettingsMenu::build_pages() {
+    rd::ui::MenuPage hub{};
+    hub.id = "hub";
+    hub.title = "ENHANCED OPTIONS";
+    hub.two_column = false;
+    hub.show_logo = true;
+    hub.items = {
+        make_subpage("nav_display", "DISPLAY", "display"),
+        make_subpage("nav_graphics", "GRAPHICS", "graphics"),
+        make_subpage("nav_performance", "PERFORMANCE", "performance"),
+        make_subpage("nav_classic", "CLASSIC / DEBUG", "classic_debug"),
+        make_confirm("reset_defaults", "RESET DEFAULTS", "RESET ALL ENHANCED SETTINGS?"),
+        make_action("close", "BACK"),
+    };
+
+    std::vector<std::string> res_opts;
+    res_opts.reserve(kPresets.size());
+    for (const auto& p : kPresets) res_opts.emplace_back(p.label);
+
+    rd::ui::MenuPage display{};
+    display.id = "display";
+    display.title = "DISPLAY";
+    display.two_column = true;
+    display.items = {
+        make_cycler("display_mode", "DISPLAY MODE", {"WINDOWED", "BORDERLESS", "FULLSCREEN"}),
+        make_cycler("resolution_preset", "RESOLUTION", std::move(res_opts)),
+        make_number("custom_width", "CUSTOM WIDTH", static_cast<i32>(cfg_.custom_width), 320, 16384, 16),
+        make_number("custom_height", "CUSTOM HEIGHT", static_cast<i32>(cfg_.custom_height), 200, 16384, 16),
+        make_cycler("aspect_mode", "ASPECT / FOV", {"AUTO HOR+", "4:3"}),
+        make_action("back", "BACK"),
+    };
+
+    rd::ui::MenuPage graphics{};
+    graphics.id = "graphics";
+    graphics.title = "GRAPHICS";
+    graphics.two_column = true;
+    graphics.items = {
+        make_cycler("hud_scale", "HUD SCALE", {"AUTO", "1X", "2X", "3X", "4X"}),
+        make_cycler("menu_backdrop_aspect", "BACKDROP", {"COVER", "4:3"}),
+        make_cycler("menu_filter", "MENU FILTER", {"NEAREST", "LINEAR"}),
+        make_toggle("repair_track_seams", "3D SEAM REPAIR", cfg_.repair_track_seams),
+        make_action("back", "BACK"),
+    };
+
+    rd::ui::MenuPage perf{};
+    perf.id = "performance";
+    perf.title = "PERFORMANCE";
+    perf.two_column = true;
+    perf.items = {
+        make_cycler("fps_limit", "FPS LIMIT",
+                    {"36", "60", "90", "120", "144", "165", "240", "MATCH DISPLAY", "UNLIMITED"}),
+        make_cycler("vsync", "VSYNC", {"OFF", "ON", "ADAPTIVE"}),
+        make_toggle("interpolation", "INTERPOLATION", cfg_.interpolation),
+        make_toggle("perf_overlay", "PERF OVERLAY", cfg_.perf_overlay),
+        make_action("back", "BACK"),
+    };
+
+    rd::ui::MenuPage classic{};
+    classic.id = "classic_debug";
+    classic.title = "CLASSIC / DEBUG";
+    classic.two_column = true;
+    classic.items = {
+        make_cycler("classic_resolution", "CLASSIC RES", {"320X200", "640X480", "800X600"}),
+        make_cycler("graphics_mode", "GRAPHICS MODE", {"ENHANCED", "ORIGINAL"}),
+        make_toggle("debug_overlay", "DEBUG OVERLAY", debug_overlay_),
+        make_action("back", "BACK"),
+    };
+
+    ctrl_.set_pages({std::move(hub), std::move(display), std::move(graphics), std::move(perf),
+                     std::move(classic)},
+                    "hub");
+    sync_items_from_config();
+}
+
+void EnhancedSettingsMenu::sync_items_from_config() {
+    preset_index_ = compute_preset_index(cfg_);
+    const bool custom_res = (cfg_.resolution_mode == ResolutionMode::custom);
+
+    if (auto* it = find_item(ctrl_, "display", "display_mode")) {
+        it->selected_option = static_cast<i32>(cfg_.display_mode);
+    }
+    if (auto* it = find_item(ctrl_, "display", "resolution_preset")) {
+        it->selected_option = preset_index_;
+    }
+    if (auto* it = find_item(ctrl_, "display", "custom_width")) {
+        it->int_value = static_cast<i32>(cfg_.custom_width);
+        it->enabled = custom_res;
+    }
+    if (auto* it = find_item(ctrl_, "display", "custom_height")) {
+        it->int_value = static_cast<i32>(cfg_.custom_height);
+        it->enabled = custom_res;
+    }
+    if (auto* it = find_item(ctrl_, "display", "aspect_mode")) {
+        it->selected_option = static_cast<i32>(cfg_.aspect_mode);
+    }
+
+    if (auto* it = find_item(ctrl_, "graphics", "hud_scale")) {
+        it->selected_option = static_cast<i32>(cfg_.hud_scale);
+    }
+    if (auto* it = find_item(ctrl_, "graphics", "menu_backdrop_aspect")) {
+        it->selected_option = static_cast<i32>(cfg_.menu_backdrop_aspect);
+    }
+    if (auto* it = find_item(ctrl_, "graphics", "menu_filter")) {
+        it->selected_option = static_cast<i32>(cfg_.menu_filter);
+    }
+    if (auto* it = find_item(ctrl_, "graphics", "repair_track_seams")) {
+        it->bool_value = cfg_.repair_track_seams;
+    }
+
+    if (auto* it = find_item(ctrl_, "performance", "fps_limit")) {
+        it->selected_option = static_cast<i32>(cfg_.fps_limit);
+    }
+    if (auto* it = find_item(ctrl_, "performance", "vsync")) {
+        it->selected_option = static_cast<i32>(cfg_.vsync);
+    }
+    if (auto* it = find_item(ctrl_, "performance", "interpolation")) {
+        it->bool_value = cfg_.interpolation;
+    }
+    if (auto* it = find_item(ctrl_, "performance", "perf_overlay")) {
+        it->bool_value = cfg_.perf_overlay;
+    }
+
+    if (auto* it = find_item(ctrl_, "classic_debug", "classic_resolution")) {
+        it->selected_option = static_cast<i32>(cfg_.classic_resolution);
+    }
+    if (auto* it = find_item(ctrl_, "classic_debug", "graphics_mode")) {
+        it->selected_option = classic_graphics_ ? 1 : 0;
+    }
+    if (auto* it = find_item(ctrl_, "classic_debug", "debug_overlay")) {
+        it->bool_value = debug_overlay_;
+    }
+}
+
+void EnhancedSettingsMenu::open(const EnhancedConfig& current, bool classic_graphics,
+                                bool debug_overlay) {
     cfg_ = current;
     sanitize(cfg_);
-    selected_ = 0;
+    classic_graphics_ = classic_graphics;
+    debug_overlay_ = debug_overlay;
     dirty_ = false;
-    editing_number_ = false;
-    edit_buf_.clear();
-    preset_index_ = compute_preset_index(cfg_);
+    build_pages();
+}
+
+void EnhancedSettingsMenu::sync_session_flags(bool classic_graphics, bool debug_overlay) noexcept {
+    classic_graphics_ = classic_graphics;
+    debug_overlay_ = debug_overlay;
+    sync_items_from_config();
+}
+
+std::string_view EnhancedSettingsMenu::current_page_id() const noexcept {
+    const auto* page = ctrl_.current_page();
+    return page ? std::string_view(page->id) : std::string_view{};
+}
+
+int EnhancedSettingsMenu::row_count() const noexcept {
+    if (ctrl_.in_confirm_prompt()) return 2;
+    const auto* page = ctrl_.current_page();
+    return page ? static_cast<int>(page->items.size()) : 0;
 }
 
 bool EnhancedSettingsMenu::row_enabled(int index) const noexcept {
-    if (index < 0 || index >= row_count()) return false;
-    const auto row = static_cast<SettingsRow>(index);
-    if (row == SettingsRow::custom_width || row == SettingsRow::custom_height) {
-        return cfg_.resolution_mode == ResolutionMode::custom;
-    }
-    return true;
-}
-
-bool EnhancedSettingsMenu::row_has_arrows(int index) const noexcept {
-    if (index < 0 || index >= row_count()) return false;
-    switch (static_cast<SettingsRow>(index)) {
-    case SettingsRow::apply:
-    case SettingsRow::reset_defaults:
-    case SettingsRow::back:
-        return false;
-    default:
-        return row_enabled(index);
-    }
+    if (ctrl_.in_confirm_prompt()) return index == 0 || index == 1;
+    const auto* page = ctrl_.current_page();
+    if (!page || index < 0 || index >= static_cast<int>(page->items.size())) return false;
+    return page->items[static_cast<std::size_t>(index)].enabled;
 }
 
 std::string EnhancedSettingsMenu::row_label(int index) const {
-    if (index < 0 || index >= row_count()) return {};
-    switch (static_cast<SettingsRow>(index)) {
-    case SettingsRow::display_mode: return "Display Mode";
-    case SettingsRow::resolution_preset: return "Race Resolution";
-    case SettingsRow::custom_width: return "Custom Width";
-    case SettingsRow::custom_height: return "Custom Height";
-    case SettingsRow::aspect_mode: return "Aspect / FOV";
-    case SettingsRow::hud_scale: return "HUD Scale";
-    case SettingsRow::fps_limit: return "Frame Rate Limit";
-    case SettingsRow::vsync: return "VSync";
-    case SettingsRow::interpolation: return "Frame Interpolation";
-    case SettingsRow::menu_filter: return "Menu Scaling Filter";
-    case SettingsRow::menu_backdrop_aspect: return "Backdrop Framing";
-    case SettingsRow::classic_resolution: return "Classic Resolution";
-    case SettingsRow::repair_track_seams: return "3D Seam Repair";
-    case SettingsRow::perf_overlay: return "Performance Overlay";
-    case SettingsRow::apply: return "Apply";
-    case SettingsRow::reset_defaults: return "Reset Defaults";
-    case SettingsRow::back: return "Back";
-    case SettingsRow::count: break;
-    }
-    return {};
+    if (ctrl_.in_confirm_prompt()) return index == 0 ? "YES" : (index == 1 ? "NO" : "");
+    const auto* page = ctrl_.current_page();
+    if (!page || index < 0 || index >= static_cast<int>(page->items.size())) return {};
+    return page->items[static_cast<std::size_t>(index)].label;
 }
 
 std::string EnhancedSettingsMenu::row_value(int index) const {
-    if (index < 0 || index >= row_count()) return {};
-    const auto row = static_cast<SettingsRow>(index);
-    if (editing_number_ && index == selected_) {
-        return edit_buf_ + "_";
+    if (ctrl_.in_confirm_prompt()) return {};
+    const auto* page = ctrl_.current_page();
+    if (!page || index < 0 || index >= static_cast<int>(page->items.size())) return {};
+    const auto& it = page->items[static_cast<std::size_t>(index)];
+    if (ctrl_.is_editing() && index == ctrl_.selected_index()) {
+        return ctrl_.edit_buffer() + "_";
     }
-    switch (row) {
-    case SettingsRow::display_mode: return display_mode_label(cfg_.display_mode);
-    case SettingsRow::resolution_preset:
-        if (preset_index_ == kCustomPresetIndex) {
-            return "Custom (" + std::to_string(cfg_.custom_width) + "x" +
-                   std::to_string(cfg_.custom_height) + ")";
-        }
-        return kPresets[preset_index_].label;
-    case SettingsRow::custom_width: return std::to_string(cfg_.custom_width);
-    case SettingsRow::custom_height: return std::to_string(cfg_.custom_height);
-    case SettingsRow::aspect_mode: return aspect_mode_label(cfg_.aspect_mode);
-    case SettingsRow::hud_scale: return hud_scale_label(cfg_.hud_scale);
-    case SettingsRow::fps_limit: return fps_limit_label(cfg_.fps_limit);
-    case SettingsRow::vsync: return vsync_label(cfg_.vsync);
-    case SettingsRow::interpolation: return cfg_.interpolation ? "On" : "Off";
-    case SettingsRow::menu_filter: return menu_filter_label(cfg_.menu_filter);
-    case SettingsRow::menu_backdrop_aspect:
-        return menu_backdrop_aspect_label(cfg_.menu_backdrop_aspect);
-    case SettingsRow::classic_resolution:
-        return classic_resolution_label(cfg_.classic_resolution);
-    case SettingsRow::repair_track_seams: return cfg_.repair_track_seams ? "On" : "Off";
-    case SettingsRow::perf_overlay: return cfg_.perf_overlay ? "On" : "Off";
-    case SettingsRow::apply:
-    case SettingsRow::reset_defaults:
-    case SettingsRow::back:
-    case SettingsRow::count:
-        break;
-    }
-    return {};
+    return it.display_value();
+}
+
+bool EnhancedSettingsMenu::row_has_arrows(int index) const noexcept {
+    if (ctrl_.in_confirm_prompt()) return false;
+    const auto* page = ctrl_.current_page();
+    if (!page || index < 0 || index >= static_cast<int>(page->items.size())) return false;
+    const auto& it = page->items[static_cast<std::size_t>(index)];
+    return it.enabled && it.has_value_band();
 }
 
 void EnhancedSettingsMenu::select_row(int index) {
-    if (index >= 0 && index < row_count() && row_enabled(index)) {
-        if (editing_number_ && index != selected_) {
-            editing_number_ = false;
-            edit_buf_.clear();
-        }
-        selected_ = index;
-    }
+    ctrl_.select_index(index);
 }
 
-void EnhancedSettingsMenu::move_selection(int delta) {
-    const int n = row_count();
-    for (int i = 0; i < n; ++i) {
-        selected_ = (selected_ + delta + n) % n;
-        if (row_enabled(selected_)) return;
+bool EnhancedSettingsMenu::enter_page(std::string_view page_id) {
+    if (ctrl_.push_page(page_id)) {
+        sync_items_from_config();
+        return true;
     }
+    return false;
 }
 
-void EnhancedSettingsMenu::begin_number_edit() {
-    editing_number_ = true;
-    const auto row = static_cast<SettingsRow>(selected_);
-    edit_buf_ = std::to_string(row == SettingsRow::custom_width ? cfg_.custom_width
-                                                                : cfg_.custom_height);
-}
-
-MenuStepResult EnhancedSettingsMenu::commit_number_edit() {
-    editing_number_ = false;
-    u32 parsed = 0;
-    const char* end = edit_buf_.data() + edit_buf_.size();
-    const auto rc = std::from_chars(edit_buf_.data(), end, parsed);
-    edit_buf_.clear();
-    if (rc.ec != std::errc{} || rc.ptr != end) {
-        return {};
-    }
-    if (static_cast<SettingsRow>(selected_) == SettingsRow::custom_width) {
-        cfg_.custom_width = parsed;
-    } else {
-        cfg_.custom_height = parsed;
-    }
-    sanitize(cfg_);
-    preset_index_ = compute_preset_index(cfg_);
-    dirty_ = true;
-    return {true, false, false};
-}
-
-MenuStepResult EnhancedSettingsMenu::adjust_row(int index, int delta) {
-    if (!row_enabled(index)) return {};
+MenuStepResult EnhancedSettingsMenu::apply_event(const rd::ui::MenuStepEvent& ev) {
     MenuStepResult res{};
-    switch (static_cast<SettingsRow>(index)) {
-    case SettingsRow::display_mode:
-        cfg_.display_mode = cycle_enum(cfg_.display_mode, 3, delta);
-        res.live_apply = true;
-        dirty_ = true;
-        break;
-    case SettingsRow::resolution_preset:
-        apply_preset(preset_index_ + delta);
-        res.live_apply = true;
-        dirty_ = true;
-        break;
-    case SettingsRow::custom_width: {
-        const i64 next = static_cast<i64>(cfg_.custom_width) + i64(delta) * 16;
-        cfg_.custom_width = next < 320 ? 320u : (next > 16384 ? 16384u : static_cast<u32>(next));
-        sanitize(cfg_);
-        preset_index_ = compute_preset_index(cfg_);
-        res.live_apply = true;
-        dirty_ = true;
-        break;
+    res.sound = ev.sound;
+    res.page_changed = ev.page_changed;
+    res.notice_text = ev.notice_text;
+
+    if (ev.closed) {
+        res.save_requested = dirty_;
+        res.close_requested = true;
+        return res;
     }
-    case SettingsRow::custom_height: {
-        const i64 next = static_cast<i64>(cfg_.custom_height) + i64(delta) * 16;
-        cfg_.custom_height = next < 200 ? 200u : (next > 16384 ? 16384u : static_cast<u32>(next));
-        sanitize(cfg_);
-        preset_index_ = compute_preset_index(cfg_);
-        res.live_apply = true;
-        dirty_ = true;
-        break;
+
+    if (ev.action_triggered) {
+        if (ev.action_id == "reset_defaults") {
+            cfg_ = EnhancedConfig{};
+            dirty_ = false;
+            sync_items_from_config();
+            res.live_apply = true;
+            res.save_requested = true;
+            res.notice_text = "DEFAULTS RESTORED";
+            return res;
+        }
+        if (ev.action_id == "back") {
+            if (ctrl_.pop_page()) {
+                res.page_changed = true;
+            } else {
+                res.save_requested = dirty_;
+                res.close_requested = true;
+            }
+            return res;
+        }
+        if (ev.action_id == "close") {
+            res.save_requested = dirty_;
+            res.close_requested = true;
+            return res;
+        }
     }
-    case SettingsRow::aspect_mode:
-        cfg_.aspect_mode = cycle_enum(cfg_.aspect_mode, 2, delta);
-        res.live_apply = true;
-        dirty_ = true;
-        break;
-    case SettingsRow::hud_scale:
-        cfg_.hud_scale = cycle_enum(cfg_.hud_scale, 5, delta);
-        res.live_apply = true;
-        dirty_ = true;
-        break;
-    case SettingsRow::fps_limit:
-        cfg_.fps_limit = cycle_enum(cfg_.fps_limit, 9, delta);
-        res.live_apply = true;
-        dirty_ = true;
-        break;
-    case SettingsRow::vsync:
-        cfg_.vsync = cycle_enum(cfg_.vsync, 3, delta);
-        res.live_apply = true;
-        dirty_ = true;
-        break;
-    case SettingsRow::interpolation:
-        cfg_.interpolation = !cfg_.interpolation;
-        res.live_apply = true;
-        dirty_ = true;
-        break;
-    case SettingsRow::menu_filter:
-        cfg_.menu_filter = cycle_enum(cfg_.menu_filter, 2, delta);
-        res.live_apply = true;
-        dirty_ = true;
-        break;
-    case SettingsRow::menu_backdrop_aspect:
-        cfg_.menu_backdrop_aspect = cycle_enum(cfg_.menu_backdrop_aspect, 2, delta);
-        res.live_apply = true;
-        dirty_ = true;
-        break;
-    case SettingsRow::classic_resolution:
-        cfg_.classic_resolution = cycle_enum(cfg_.classic_resolution, 3, delta);
-        res.live_apply = true;
-        dirty_ = true;
-        break;
-    case SettingsRow::repair_track_seams:
-        cfg_.repair_track_seams = !cfg_.repair_track_seams;
-        res.live_apply = true;
-        dirty_ = true;
-        break;
-    case SettingsRow::perf_overlay:
-        cfg_.perf_overlay = !cfg_.perf_overlay;
-        res.live_apply = true;
-        dirty_ = true;
-        break;
-    case SettingsRow::apply:
-    case SettingsRow::reset_defaults:
-    case SettingsRow::back:
-    case SettingsRow::count:
-        break;
+
+    if (ev.value_changed) {
+        const std::string_view page_id = current_page_id();
+        auto* it = find_item(ctrl_, page_id, ev.item_id);
+        if (it) {
+            if (ev.item_id == "display_mode") {
+                cfg_.display_mode = static_cast<DisplayMode>(it->selected_option);
+                dirty_ = true;
+                res.live_apply = true;
+            } else if (ev.item_id == "resolution_preset") {
+                apply_preset(it->selected_option);
+                dirty_ = true;
+                res.live_apply = true;
+            } else if (ev.item_id == "custom_width") {
+                cfg_.custom_width = static_cast<u32>(std::max<i32>(320, it->int_value));
+                sanitize(cfg_);
+                dirty_ = true;
+                res.live_apply = true;
+            } else if (ev.item_id == "custom_height") {
+                cfg_.custom_height = static_cast<u32>(std::max<i32>(200, it->int_value));
+                sanitize(cfg_);
+                dirty_ = true;
+                res.live_apply = true;
+            } else if (ev.item_id == "aspect_mode") {
+                cfg_.aspect_mode = static_cast<AspectMode>(it->selected_option);
+                dirty_ = true;
+                res.live_apply = true;
+            } else if (ev.item_id == "hud_scale") {
+                cfg_.hud_scale = static_cast<HudScale>(it->selected_option);
+                dirty_ = true;
+                res.live_apply = true;
+            } else if (ev.item_id == "menu_backdrop_aspect") {
+                cfg_.menu_backdrop_aspect = static_cast<MenuBackdropAspect>(it->selected_option);
+                dirty_ = true;
+                res.live_apply = true;
+            } else if (ev.item_id == "menu_filter") {
+                cfg_.menu_filter = static_cast<MenuFilter>(it->selected_option);
+                dirty_ = true;
+                res.live_apply = true;
+            } else if (ev.item_id == "repair_track_seams") {
+                cfg_.repair_track_seams = it->bool_value;
+                dirty_ = true;
+                res.live_apply = true;
+            } else if (ev.item_id == "fps_limit") {
+                cfg_.fps_limit = static_cast<FpsLimit>(it->selected_option);
+                dirty_ = true;
+                res.live_apply = true;
+            } else if (ev.item_id == "vsync") {
+                cfg_.vsync = static_cast<VsyncMode>(it->selected_option);
+                dirty_ = true;
+                res.live_apply = true;
+            } else if (ev.item_id == "interpolation") {
+                cfg_.interpolation = it->bool_value;
+                dirty_ = true;
+                res.live_apply = true;
+            } else if (ev.item_id == "perf_overlay") {
+                cfg_.perf_overlay = it->bool_value;
+                dirty_ = true;
+                res.live_apply = true;
+            } else if (ev.item_id == "classic_resolution") {
+                cfg_.classic_resolution = static_cast<ClassicResolution>(it->selected_option);
+                dirty_ = true;
+                res.live_apply = true;
+            } else if (ev.item_id == "graphics_mode") {
+                classic_graphics_ = (it->selected_option == 1);
+                res.classic_graphics_changed = true;
+            } else if (ev.item_id == "debug_overlay") {
+                debug_overlay_ = it->bool_value;
+                res.debug_overlay_changed = true;
+            }
+            sync_items_from_config();
+        }
     }
     return res;
 }
 
-MenuStepResult EnhancedSettingsMenu::handle_digit(char digit) {
-    if (!editing_number_) return {};
-    if (std::isdigit(static_cast<unsigned char>(digit)) && edit_buf_.size() < 5) {
-        edit_buf_.push_back(digit);
+MenuStepResult EnhancedSettingsMenu::handle_input(MenuInput input) {
+    rd::ui::MenuCommand cmd = rd::ui::MenuCommand::confirm;
+    switch (input) {
+    case MenuInput::up: cmd = rd::ui::MenuCommand::up; break;
+    case MenuInput::down: cmd = rd::ui::MenuCommand::down; break;
+    case MenuInput::left: cmd = rd::ui::MenuCommand::left; break;
+    case MenuInput::right: cmd = rd::ui::MenuCommand::right; break;
+    case MenuInput::confirm: cmd = rd::ui::MenuCommand::confirm; break;
+    case MenuInput::cancel: cmd = rd::ui::MenuCommand::back; break;
+    case MenuInput::backspace: cmd = rd::ui::MenuCommand::backspace; break;
+    case MenuInput::page_prev: cmd = rd::ui::MenuCommand::page_prev; break;
+    case MenuInput::page_next: cmd = rd::ui::MenuCommand::page_next; break;
     }
-    return {};
+    return apply_event(ctrl_.handle_command(cmd));
 }
 
-MenuStepResult EnhancedSettingsMenu::handle_input(MenuInput input) {
-    if (editing_number_) {
-        switch (input) {
-        case MenuInput::backspace:
-            if (!edit_buf_.empty()) edit_buf_.pop_back();
-            return {};
-        case MenuInput::confirm:
-            return commit_number_edit();
-        case MenuInput::cancel:
-            editing_number_ = false;
-            edit_buf_.clear();
-            return {};
-        default:
-            return {};
-        }
-    }
+MenuStepResult EnhancedSettingsMenu::handle_digit(char digit) {
+    return apply_event(ctrl_.handle_text_char(digit));
+}
 
-    switch (input) {
-    case MenuInput::up:
-        move_selection(-1);
-        return {};
-    case MenuInput::down:
-        move_selection(1);
-        return {};
-    case MenuInput::left:
-        return adjust_row(selected_, -1);
-    case MenuInput::right:
-        return adjust_row(selected_, 1);
-    case MenuInput::confirm: {
-        const auto row = static_cast<SettingsRow>(selected_);
-        if (row == SettingsRow::custom_width || row == SettingsRow::custom_height) {
-            if (row_enabled(selected_)) begin_number_edit();
-            return {};
+MenuStepResult EnhancedSettingsMenu::handle_char(char ch) {
+    return apply_event(ctrl_.handle_text_char(ch));
+}
+
+MenuStepResult EnhancedSettingsMenu::handle_mouse_click(const rd::ui::MenuHitResult& hit) {
+    if (hit.item_index < 0) return {};
+    ctrl_.select_index(hit.item_index);
+    if (!ctrl_.in_confirm_prompt()) {
+        if (const auto* page = ctrl_.current_page();
+            page && hit.item_index < static_cast<i32>(page->items.size())) {
+            const auto& it = page->items[static_cast<std::size_t>(hit.item_index)];
+            if (it.kind == rd::ui::MenuItemKind::slider) {
+                return apply_event(ctrl_.set_slider_normalized(hit.item_index, hit.slider_t));
+            }
+            if (it.kind == rd::ui::MenuItemKind::cycler ||
+                it.kind == rd::ui::MenuItemKind::toggle) {
+                if (hit.zone == rd::ui::MenuHitZone::value_left) {
+                    return handle_input(MenuInput::left);
+                }
+                return handle_input(MenuInput::right);
+            }
+            if (it.kind == rd::ui::MenuItemKind::number_field ||
+                it.kind == rd::ui::MenuItemKind::text_field) {
+                if (hit.zone == rd::ui::MenuHitZone::value_left ||
+                    hit.zone == rd::ui::MenuHitZone::value_right) {
+                    return handle_input(MenuInput::confirm);
+                }
+                return handle_input(MenuInput::right);
+            }
         }
-        if (row == SettingsRow::apply) {
-            return {true, true, false};
-        }
-        if (row == SettingsRow::reset_defaults) {
-            cfg_ = EnhancedConfig{};
-            preset_index_ = compute_preset_index(cfg_);
-            dirty_ = false;
-            return {true, true, false};
-        }
-        if (row == SettingsRow::back) {
-            return {false, dirty_, true};
-        }
-        return adjust_row(selected_, 1);
     }
-    case MenuInput::cancel:
-        return {false, dirty_, true};
-    case MenuInput::backspace:
-        return {};
-    }
-    return {};
+    return handle_input(MenuInput::confirm);
 }
 
 } // namespace rd::enhanced

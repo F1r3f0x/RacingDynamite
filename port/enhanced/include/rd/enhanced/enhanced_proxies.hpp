@@ -70,6 +70,7 @@ class EnhancedInputProxy final : public hal::IInputSource {
     void set_free_cam_active(bool active) noexcept;
 
     void inject_key_tap(u8 pc_scancode);
+    bool has_injected_events() const noexcept { return !injected_.empty(); }
     bool consume_graphics_toggle() noexcept;
     bool consume_settings_toggle() noexcept;
     bool consume_perf_toggle() noexcept;

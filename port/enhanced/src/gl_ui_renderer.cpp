@@ -142,11 +142,6 @@ void main() {
 }
 )GLSL";
 
-bool point_in_box(const Clay_BoundingBox& bb, float mx, float my) noexcept {
-    return bb.width > 0.0f && bb.height > 0.0f && mx >= bb.x && mx <= bb.x + bb.width &&
-           my >= bb.y && my <= bb.y + bb.height;
-}
-
 } // namespace
 
 GlUiRenderer::~GlUiRenderer() {
@@ -154,12 +149,14 @@ GlUiRenderer::~GlUiRenderer() {
 }
 
 void GlUiRenderer::shutdown() {
+    ignition_menu_renderer_.shutdown();
     clay_renderer_.shutdown();
     font_atlas_.shutdown();
     clay_.shutdown();
     blitter_.shutdown();
     menu_assets_ = nullptr;
     cached_settings_w_ = cached_settings_h_ = 0;
+    cached_settings_paused_ = false;
     cached_net_w_ = cached_net_h_ = 0;
     if (!gl_) return;
     if (font_tex_) gl_->DeleteTextures(1, &font_tex_);
@@ -176,6 +173,7 @@ bool GlUiRenderer::init(const GlApi& api, std::string* error) {
 
     if (!blitter_.init(api, error)) return false;
     if (!clay_renderer_.init(api, error)) return false;
+    if (!ignition_menu_renderer_.init(api, error)) return false;
 
     font_atlas_.init_cpu(menu_assets_);
     if (!font_atlas_.init_gl(api, error)) return false;
@@ -242,6 +240,7 @@ void GlUiRenderer::set_menu_assets(const rd::ui::MenuAssetBundle* assets) {
     menu_assets_ = assets;
     font_atlas_.set_menu_assets(assets);
     clay_renderer_.invalidate_asset_cache();
+    ignition_menu_renderer_.invalidate_asset_cache();
 }
 
 void GlUiRenderer::draw_indexed_4_3(int fb_w, int fb_h, u32 width, u32 height,
@@ -264,26 +263,26 @@ void GlUiRenderer::draw_settings_badge(int fb_w, int fb_h, bool gamepad_connecte
                                        std::string_view graphics_hint_label) {
     if (!gl_ || fb_w <= 0 || fb_h <= 0 || !clay_.initialized()) return;
 
-    const float s = std::clamp(std::min(fb_w / 1280.0f, fb_h / 720.0f), 0.85f, 2.2f);
-    const u16 font_px = static_cast<u16>(std::clamp<int>(static_cast<int>(std::lround(14.0f * s)), 12, 28));
+    const i32 s = (fb_h < 600) ? 1 : ((fb_h < 1300) ? 2 : ((fb_h < 2000) ? 3 : 4));
+    const u16 font_px = static_cast<u16>(8 * s);
 
     std::array<rd::ui::IgnitionHintItem, 2> items{};
     std::size_t count = 0;
     if (show_graphics_hint) {
         const std::string_view label =
             graphics_hint_label.empty()
-                ? (classic_graphics ? std::string_view("Enhanced Graphics")
-                                    : std::string_view("Original Graphics"))
+                ? (classic_graphics ? std::string_view("ENHANCED GRAPHICS")
+                                    : std::string_view("ORIGINAL GRAPHICS"))
                 : graphics_hint_label;
         items[count++] = rd::ui::IgnitionHintItem{
-            gamepad_connected ? "[F1 / R3]" : "[F1]",
+            gamepad_connected ? "F1/R3" : "F1",
             label,
             !classic_graphics,
         };
     }
     items[count++] = rd::ui::IgnitionHintItem{
-        gamepad_connected ? "[F2 / Back]" : "[F2]",
-        "Enhanced Settings",
+        gamepad_connected ? "F2/BACK" : "F2",
+        "ENHANCED SETTINGS",
         false,
     };
 
@@ -293,8 +292,8 @@ void GlUiRenderer::draw_settings_badge(int fb_w, int fb_h, bool gamepad_connecte
     {
         rd::ui::IgnitionHintStackDesc desc{};
         desc.items = std::span<const rd::ui::IgnitionHintItem>(items.data(), count);
-        desc.right_offset = 12.0f * s;
-        desc.top_offset = 10.0f * s;
+        desc.right_offset = 6.0f * static_cast<float>(s);
+        desc.top_offset = 5.0f * static_cast<float>(s);
         desc.font_size = font_px;
         desc.align_bottom = true;
         rd::ui::ignition_hint_stack(clay_, desc);
@@ -309,8 +308,8 @@ void GlUiRenderer::draw_mode_toast(int fb_w, int fb_h, std::string_view text, bo
     if (!gl_ || fb_w <= 0 || fb_h <= 0 || text.empty() || alpha <= 0.0f || !clay_.initialized()) {
         return;
     }
-    const float s = std::clamp(std::min(fb_w / 1280.0f, fb_h / 720.0f), 0.85f, 2.2f);
-    const u16 font_px = static_cast<u16>(std::clamp<int>(static_cast<int>(std::lround(16.0f * s)), 13, 30));
+    const i32 s = (fb_h < 600) ? 1 : ((fb_h < 1300) ? 2 : ((fb_h < 2000) ? 3 : 4));
+    const u16 font_px = static_cast<u16>(8 * s);
 
     clay_.make_current();
     clay_.set_dimensions(static_cast<float>(fb_w), static_cast<float>(fb_h));
@@ -320,7 +319,7 @@ void GlUiRenderer::draw_mode_toast(int fb_w, int fb_h, std::string_view text, bo
         desc.text = text;
         desc.classic_accent = classic_graphics;
         desc.alpha = std::clamp(alpha, 0.0f, 1.0f);
-        desc.top_offset = 14.0f * s;
+        desc.top_offset = 6.0f * static_cast<float>(s);
         desc.font_size = font_px;
         rd::ui::ignition_toast(clay_, desc);
     }
@@ -329,313 +328,135 @@ void GlUiRenderer::draw_mode_toast(int fb_w, int fb_h, std::string_view text, bo
                                     static_cast<float>(fb_h), fb_w, fb_h, false, 0);
 }
 
-Clay_RenderCommandArray GlUiRenderer::build_settings_layout(int fb_w, int fb_h,
-                                                            const EnhancedSettingsMenu& menu,
-                                                            std::string_view status_msg) const {
-    const float lw = static_cast<float>(fb_w);
-    const float lh = static_cast<float>(fb_h);
-    const float s = std::clamp(std::min(lw / 760.0f, lh / 680.0f), 0.66f, 2.4f);
-    const float panel_w = std::min(lw - 24.0f, 640.0f * s);
-    const float row_h = std::floor(23.5f * s);
-    const u16 row_px = static_cast<u16>(std::clamp<int>(static_cast<int>(std::lround(13.5f * s)), 11, 26));
-    const u16 title_px = static_cast<u16>(std::clamp<int>(static_cast<int>(std::lround(20.0f * s)), 15, 40));
-    const u16 sub_px = static_cast<u16>(std::clamp<int>(static_cast<int>(std::lround(13.0f * s)), 11, 24));
-    const u16 foot_px = static_cast<u16>(std::clamp<int>(static_cast<int>(std::lround(12.0f * s)), 10, 22));
-
-    clay_.make_current();
-    clay_.set_dimensions(lw, lh);
-    clay_.begin_layout();
-    {
-        Clay_ElementDeclaration backdrop{};
-        backdrop.id = clay_.hash_id("SettingsBackdrop");
-        backdrop.layout.sizing = {rd::ui::sizing_grow(), rd::ui::sizing_grow()};
-        backdrop.layout.layoutDirection = CLAY_TOP_TO_BOTTOM;
-        backdrop.layout.childAlignment = {CLAY_ALIGN_X_CENTER, CLAY_ALIGN_Y_CENTER};
-        backdrop.backgroundColor = Clay_Color{6.0f, 8.0f, 14.0f, 184.0f};
-        rd::ui::ClayElementScope bd_scope(backdrop);
-
-        rd::ui::IgnitionCardDesc card{};
-        card.id = clay_.hash_id("SettingsCard");
-        card.sizing = {rd::ui::sizing_fixed(panel_w), rd::ui::sizing_fit()};
-        card.padding = rd::ui::padding_xy(static_cast<u16>(std::lround(16.0f * s)),
-                                          static_cast<u16>(std::lround(12.0f * s)));
-        card.child_gap = static_cast<u16>(std::max<int>(3, static_cast<int>(std::lround(4.0f * s))));
-        card.accent_left_bar = true;
-        card.accent_color = rd::ui::theme::kCrimson;
-        card.tint = Clay_Color{255.0f, 255.0f, 255.0f, 244.0f};
-        rd::ui::ignition_card(clay_, card, [&] {
-            // Header
-            Clay_TextElementConfig t_cfg{};
-            t_cfg.textColor = rd::ui::theme::kGold;
-            t_cfg.fontId = static_cast<u16>(rd::ui::UiFontId::ui_sans);
-            t_cfg.fontSize = title_px;
-            rd::ui::emit_text(clay_.intern_string("ENHANCED EDITION  //  SETTINGS"), t_cfg);
-
-            Clay_TextElementConfig sub_cfg{};
-            sub_cfg.textColor = rd::ui::theme::kTextMuted;
-            sub_cfg.fontId = static_cast<u16>(rd::ui::UiFontId::ui_sans);
-            sub_cfg.fontSize = sub_px;
-            rd::ui::emit_text(
-                clay_.intern_string("Live apply -> enhanced.json  |  Original: F1  Perf: F3"),
-                sub_cfg);
-
-            const int count = menu.row_count();
-            const int action_start = static_cast<int>(SettingsRow::apply);
-            for (int i = 0; i < count && i < action_start; ++i) {
-                const Clay_ElementId rid = clay_.hash_id("enh_set_row", static_cast<u32>(i));
-                const bool sel = (i == menu.selected_row());
-                const bool enabled = menu.row_enabled(i);
-                const std::string lbl = menu.row_label(i);
-                const std::string val = menu.row_value(i);
-
-                if (i == static_cast<int>(SettingsRow::custom_width) ||
-                    i == static_cast<int>(SettingsRow::custom_height)) {
-                    rd::ui::ignition_number_field(
-                        clay_, {rid, lbl, val, sel, sel && menu.editing_number(), enabled, row_h,
-                                row_px});
-                } else if (menu.row_has_arrows(i)) {
-                    rd::ui::ignition_cycler(
-                        clay_, {rid, lbl, val, sel, enabled, false, false, row_h, row_px});
-                } else {
-                    rd::ui::ignition_band_button(
-                        clay_, {rid, lbl, val, sel, enabled, false, false, row_h, row_px});
-                }
-            }
-
-            // Bottom action buttons (Apply & Save, Reset Defaults, Back) in a horizontal bar
-            {
-                Clay_ElementDeclaration act_row{};
-                act_row.layout.sizing = {rd::ui::sizing_grow(), rd::ui::sizing_fit()};
-                act_row.layout.layoutDirection = CLAY_LEFT_TO_RIGHT;
-                act_row.layout.childGap = static_cast<u16>(std::lround(8.0f * s));
-                act_row.layout.padding = Clay_Padding{0, 0, static_cast<u16>(std::lround(4.0f * s)), 0};
-                rd::ui::ClayElementScope ar_scope(act_row);
-
-                for (int i = action_start; i < count; ++i) {
-                    const bool sel = (i == menu.selected_row());
-                    const std::string lbl = menu.row_label(i);
-                    Clay_ElementDeclaration btn{};
-                    btn.id = clay_.hash_id("enh_set_row", static_cast<u32>(i));
-                    btn.layout.sizing = {rd::ui::sizing_grow(), rd::ui::sizing_fixed(row_h + 4.0f)};
-                    btn.layout.childAlignment = {CLAY_ALIGN_X_CENTER, CLAY_ALIGN_Y_CENTER};
-                    btn.cornerRadius = rd::ui::corner_radius_all(3.0f);
-                    btn.backgroundColor = sel ? Clay_Color{184.0f, 36.0f, 36.0f, 240.0f}
-                                              : Clay_Color{44.0f, 52.0f, 68.0f, 224.0f};
-                    btn.border.color = sel ? rd::ui::theme::kGold : rd::ui::theme::kBorderIdle;
-                    btn.border.width = sel ? Clay_BorderWidth{2, 2, 2, 2, 0}
-                                           : Clay_BorderWidth{1, 1, 1, 1, 0};
-                    rd::ui::ClayElementScope bs(btn);
-
-                    Clay_TextElementConfig tc{};
-                    tc.textColor = sel ? rd::ui::theme::kGold : rd::ui::theme::kTextBright;
-                    tc.fontId = static_cast<u16>(rd::ui::UiFontId::ui_sans);
-                    tc.fontSize = row_px;
-                    tc.textAlignment = CLAY_TEXT_ALIGN_CENTER;
-                    rd::ui::emit_text(clay_.intern_string(lbl), tc);
-                }
-            }
-
-            if (!status_msg.empty()) {
-                Clay_TextElementConfig st_cfg{};
-                st_cfg.textColor = rd::ui::theme::kSuccess;
-                st_cfg.fontId = static_cast<u16>(rd::ui::UiFontId::ui_sans);
-                st_cfg.fontSize = sub_px;
-                rd::ui::emit_text(clay_.intern_string(status_msg), st_cfg);
-            }
-
-            const std::array<rd::ui::IgnitionFooterHint, 4> footer = {{
-                {"[UP/DN]", "Select"},
-                {"[LT/RT]", "Change"},
-                {"[ENTER]", "Edit/Apply"},
-                {"[F2/ESC]", "Close"},
-            }};
-            rd::ui::ignition_footer_hints(clay_, footer, foot_px);
-        });
-    }
-    Clay_RenderCommandArray cmds = clay_.end_layout();
-
+void GlUiRenderer::draw_settings_overlay(int fb_w, int fb_h, const EnhancedSettingsMenu& menu,
+                                         std::string_view status_msg, bool paused_race_overlay,
+                                         f64 time_seconds) {
+    if (!gl_ || fb_w <= 0 || fb_h <= 0) return;
+    rd::ui::IgnitionMenuRenderOptions opts{};
+    opts.show_logo = !paused_race_overlay;
+    opts.show_corners = !paused_race_overlay && menu_assets_ && menu_assets_->loaded();
+    opts.paused_race_overlay = paused_race_overlay;
+    opts.time_seconds = time_seconds;
+    opts.notice_text = status_msg;
+    ignition_menu_renderer_.render_overlay(font_atlas_, menu_assets_, menu.controller(), fb_w, fb_h,
+                                           opts);
     cached_settings_w_ = fb_w;
     cached_settings_h_ = fb_h;
-    const int count = std::min<int>(menu.row_count(), static_cast<int>(settings_row_boxes_.size()));
-    for (int i = 0; i < count; ++i) {
-        const Clay_ElementId rid = clay_.hash_id("enh_set_row", static_cast<u32>(i));
-        const Clay_ElementData ed = clay_.element_data(rid.id);
-        settings_row_boxes_[static_cast<std::size_t>(i)] = ed.found ? ed.boundingBox : Clay_BoundingBox{};
-    }
-    return cmds;
+    cached_settings_paused_ = paused_race_overlay;
+    cached_net_w_ = cached_net_h_ = 0;
 }
 
-void GlUiRenderer::draw_settings_overlay(int fb_w, int fb_h, const EnhancedSettingsMenu& menu,
-                                         std::string_view status_msg) {
-    if (!gl_ || fb_w <= 0 || fb_h <= 0 || !clay_.initialized()) return;
-    Clay_RenderCommandArray cmds = build_settings_layout(fb_w, fb_h, menu, status_msg);
-    clay_renderer_.render_rgba_pass(cmds, font_atlas_, menu_assets_, static_cast<float>(fb_w),
-                                    static_cast<float>(fb_h), fb_w, fb_h, false, 0);
+bool GlUiRenderer::draw_settings_screen(rd::ui::GlIndexedPipeline& pipeline,
+                                        rd::ui::HdMenuBackdrop& backdrop,
+                                        rd::ui::MenuBandCompositor& bands, int fb_w, int fb_h,
+                                        const EnhancedSettingsMenu& menu,
+                                        rd::ui::BackdropAspect backdrop_aspect, f32 wave_progress,
+                                        std::string_view status_msg, f64 time_seconds) {
+    if (!gl_ || fb_w <= 0 || fb_h <= 0) return false;
+    rd::ui::IgnitionMenuRenderOptions opts{};
+    opts.show_logo = true;
+    opts.show_corners = menu_assets_ && menu_assets_->loaded();
+    opts.paused_race_overlay = false;
+    opts.backdrop_aspect = backdrop_aspect;
+    opts.wave_progress = wave_progress;
+    opts.time_seconds = time_seconds;
+    opts.notice_text = status_msg;
+    const bool ok = ignition_menu_renderer_.render_screen(
+        pipeline, backdrop, bands, font_atlas_, menu_assets_, menu.controller(), fb_w, fb_h, opts);
+    cached_settings_w_ = fb_w;
+    cached_settings_h_ = fb_h;
+    cached_settings_paused_ = false;
+    cached_net_w_ = cached_net_h_ = 0;
+    return ok;
+}
+
+rd::ui::MenuHitResult GlUiRenderer::hit_test_settings(int fb_w, int fb_h, float mx, float my,
+                                                      const EnhancedSettingsMenu& menu,
+                                                      bool paused_race_overlay) const noexcept {
+    if (fb_w <= 0 || fb_h <= 0) return {};
+    if (cached_settings_w_ != fb_w || cached_settings_h_ != fb_h ||
+        cached_settings_paused_ != paused_race_overlay) {
+        rd::ui::IgnitionMenuRenderOptions opts{};
+        opts.show_logo = !paused_race_overlay;
+        opts.show_corners = !paused_race_overlay && menu_assets_ && menu_assets_->loaded();
+        opts.paused_race_overlay = paused_race_overlay;
+        ignition_menu_renderer_.ensure_layout(font_atlas_, menu_assets_, menu.controller(), fb_w,
+                                              fb_h, opts);
+        cached_settings_w_ = fb_w;
+        cached_settings_h_ = fb_h;
+        cached_settings_paused_ = paused_race_overlay;
+        cached_net_w_ = cached_net_h_ = 0;
+    }
+    return ignition_menu_renderer_.hit_test(mx, my);
 }
 
 int GlUiRenderer::hit_test_settings_row(int fb_w, int fb_h, float mx, float my,
-                                        const EnhancedSettingsMenu& menu) const noexcept {
-    if (fb_w <= 0 || fb_h <= 0 || !clay_.initialized()) return -1;
-    if (cached_settings_w_ != fb_w || cached_settings_h_ != fb_h) {
-        (void)build_settings_layout(fb_w, fb_h, menu, {});
-    }
-    const int count = std::min<int>(menu.row_count(), static_cast<int>(settings_row_boxes_.size()));
-    for (int i = 0; i < count; ++i) {
-        if (point_in_box(settings_row_boxes_[static_cast<std::size_t>(i)], mx, my)) {
-            return i;
-        }
-    }
-    return -1;
+                                        const EnhancedSettingsMenu& menu,
+                                        bool paused_race_overlay) const noexcept {
+    return hit_test_settings(fb_w, fb_h, mx, my, menu, paused_race_overlay).item_index;
 }
 
-Clay_RenderCommandArray GlUiRenderer::build_network_layout(int fb_w, int fb_h,
-                                                           const NetworkDialogState& dlg) const {
-    const float lw = static_cast<float>(fb_w);
-    const float lh = static_cast<float>(fb_h);
-    const float s = std::clamp(std::min(lw / 760.0f, lh / 580.0f), 0.85f, 2.2f);
-    const float panel_w = std::min(lw - 32.0f, 520.0f * s);
-    const float row_h = std::floor(34.0f * s);
-    const u16 title_px = static_cast<u16>(std::clamp<int>(static_cast<int>(std::lround(22.0f * s)), 16, 40));
-    const u16 body_px = static_cast<u16>(std::clamp<int>(static_cast<int>(std::lround(15.0f * s)), 12, 26));
-    const u16 foot_px = static_cast<u16>(std::clamp<int>(static_cast<int>(std::lround(12.0f * s)), 11, 22));
-
-    clay_.make_current();
-    clay_.set_dimensions(lw, lh);
-    clay_.begin_layout();
-    {
-        Clay_ElementDeclaration backdrop{};
-        backdrop.id = clay_.hash_id("NetBackdrop");
-        backdrop.layout.sizing = {rd::ui::sizing_grow(), rd::ui::sizing_grow()};
-        backdrop.layout.layoutDirection = CLAY_TOP_TO_BOTTOM;
-        backdrop.layout.childAlignment = {CLAY_ALIGN_X_CENTER, CLAY_ALIGN_Y_CENTER};
-        backdrop.backgroundColor = Clay_Color{6.0f, 8.0f, 14.0f, 192.0f};
-        rd::ui::ClayElementScope bd_scope(backdrop);
-
-        rd::ui::IgnitionCardDesc card{};
-        card.id = clay_.hash_id("NetDialogCard");
-        card.sizing = {rd::ui::sizing_fixed(panel_w), rd::ui::sizing_fit()};
-        card.padding = rd::ui::padding_xy(static_cast<u16>(std::lround(18.0f * s)),
-                                          static_cast<u16>(std::lround(16.0f * s)));
-        card.child_gap = static_cast<u16>(std::lround(10.0f * s));
-        card.accent_left_bar = true;
-        card.accent_color = rd::ui::theme::kCrimson;
-        card.tint = Clay_Color{255.0f, 255.0f, 255.0f, 246.0f};
-        rd::ui::ignition_card(clay_, card, [&] {
-            Clay_TextElementConfig t_cfg{};
-            t_cfg.textColor = rd::ui::theme::kGold;
-            t_cfg.fontId = static_cast<u16>(rd::ui::UiFontId::ui_sans);
-            t_cfg.fontSize = title_px;
-            rd::ui::emit_text(clay_.intern_string("NETWORK GAME  //  TCP"), t_cfg);
-
-            // Row 0: Role (HOST / JOIN)
-            rd::ui::ignition_toggle(
-                clay_,
-                {clay_.hash_id("enh_net_row", 0), "Session Mode", dlg.is_join(), "JOIN", "HOST",
-                 dlg.selected_row() == static_cast<int>(NetworkDialogRow::role), true, false,
-                 row_h, body_px});
-
-            // Row 1: IPv4 address
-            rd::ui::ignition_text_input(
-                clay_,
-                {clay_.hash_id("enh_net_row", 1),
-                 dlg.is_join() ? "Host IPv4 Address" : "Local Bind IPv4 Address", dlg.ip_address(),
-                 "127.0.0.1",
-                 dlg.selected_row() == static_cast<int>(NetworkDialogRow::ip_address),
-                 dlg.selected_row() == static_cast<int>(NetworkDialogRow::ip_address), true,
-                 row_h + 2.0f, body_px});
-
-            // Row 2: Port
-            rd::ui::ignition_number_field(
-                clay_,
-                {clay_.hash_id("enh_net_row", 2), "TCP Port", dlg.port(),
-                 dlg.selected_row() == static_cast<int>(NetworkDialogRow::port),
-                 dlg.selected_row() == static_cast<int>(NetworkDialogRow::port), true, row_h,
-                 body_px});
-
-            if (dlg.retry_warning()) {
-                Clay_TextElementConfig warn_cfg{};
-                warn_cfg.textColor = rd::ui::theme::kError;
-                warn_cfg.fontId = static_cast<u16>(rd::ui::UiFontId::ui_sans);
-                warn_cfg.fontSize = body_px;
-                rd::ui::emit_text(clay_.intern_string("Connection failed. Check address, port, and host."),
-                                  warn_cfg);
-            }
-
-            // Row 3 & 4: Connect / Cancel buttons
-            {
-                Clay_ElementDeclaration act{};
-                act.layout.sizing = {rd::ui::sizing_grow(), rd::ui::sizing_fit()};
-                act.layout.layoutDirection = CLAY_LEFT_TO_RIGHT;
-                act.layout.childGap = static_cast<u16>(std::lround(10.0f * s));
-                rd::ui::ClayElementScope act_scope(act);
-
-                auto emit_btn = [&](int idx, std::string_view label, bool primary) {
-                    const bool sel = (dlg.selected_row() == idx);
-                    Clay_ElementDeclaration b{};
-                    b.id = clay_.hash_id("enh_net_row", static_cast<u32>(idx));
-                    b.layout.sizing = {rd::ui::sizing_grow(), rd::ui::sizing_fixed(row_h + 4.0f)};
-                    b.layout.childAlignment = {CLAY_ALIGN_X_CENTER, CLAY_ALIGN_Y_CENTER};
-                    b.cornerRadius = rd::ui::corner_radius_all(3.0f);
-                    b.backgroundColor =
-                        sel ? Clay_Color{184.0f, 36.0f, 36.0f, 240.0f}
-                            : (primary ? Clay_Color{42.0f, 96.0f, 58.0f, 224.0f}
-                                       : Clay_Color{44.0f, 52.0f, 68.0f, 224.0f});
-                    b.border.color = sel ? rd::ui::theme::kGold : rd::ui::theme::kBorderIdle;
-                    b.border.width = sel ? Clay_BorderWidth{2, 2, 2, 2, 0}
-                                         : Clay_BorderWidth{1, 1, 1, 1, 0};
-                    rd::ui::ClayElementScope bs(b);
-                    Clay_TextElementConfig tc{};
-                    tc.textColor = sel ? rd::ui::theme::kGold : rd::ui::theme::kTextBright;
-                    tc.fontId = static_cast<u16>(rd::ui::UiFontId::ui_sans);
-                    tc.fontSize = body_px;
-                    tc.textAlignment = CLAY_TEXT_ALIGN_CENTER;
-                    rd::ui::emit_text(clay_.intern_string(label), tc);
-                };
-                emit_btn(static_cast<int>(NetworkDialogRow::connect),
-                         dlg.is_join() ? "JOIN GAME" : "HOST GAME", true);
-                emit_btn(static_cast<int>(NetworkDialogRow::cancel), "CANCEL", false);
-            }
-
-            const std::array<rd::ui::IgnitionFooterHint, 4> footer = {{
-                {"[TAB/UP/DN]", "Field"},
-                {"[LT/RT]", "Host/Join"},
-                {"[ENTER]", "Connect"},
-                {"[ESC]", "Cancel"},
-            }};
-            rd::ui::ignition_footer_hints(clay_, footer, foot_px);
-        });
-    }
-    Clay_RenderCommandArray cmds = clay_.end_layout();
-
+void GlUiRenderer::draw_network_dialog(int fb_w, int fb_h, const NetworkDialogState& dlg,
+                                       f64 time_seconds) {
+    if (!gl_ || fb_w <= 0 || fb_h <= 0) return;
+    dlg.sync_ignition_menu(net_menu_ctrl_);
+    rd::ui::IgnitionMenuRenderOptions opts{};
+    opts.show_logo = true;
+    opts.show_corners = menu_assets_ && menu_assets_->loaded();
+    opts.paused_race_overlay = false;
+    opts.time_seconds = time_seconds;
+    if (dlg.retry_warning()) opts.notice_text = "CONNECTION FAILED";
+    ignition_menu_renderer_.render_overlay(font_atlas_, menu_assets_, net_menu_ctrl_, fb_w, fb_h,
+                                           opts);
     cached_net_w_ = fb_w;
     cached_net_h_ = fb_h;
-    for (int i = 0; i < static_cast<int>(NetworkDialogRow::count); ++i) {
-        const Clay_ElementId rid = clay_.hash_id("enh_net_row", static_cast<u32>(i));
-        const Clay_ElementData ed = clay_.element_data(rid.id);
-        network_row_boxes_[static_cast<std::size_t>(i)] = ed.found ? ed.boundingBox : Clay_BoundingBox{};
-    }
-    return cmds;
+    cached_settings_w_ = cached_settings_h_ = 0;
 }
 
-void GlUiRenderer::draw_network_dialog(int fb_w, int fb_h, const NetworkDialogState& dlg) {
-    if (!gl_ || fb_w <= 0 || fb_h <= 0 || !clay_.initialized()) return;
-    Clay_RenderCommandArray cmds = build_network_layout(fb_w, fb_h, dlg);
-    clay_renderer_.render_rgba_pass(cmds, font_atlas_, menu_assets_, static_cast<float>(fb_w),
-                                    static_cast<float>(fb_h), fb_w, fb_h, false, 0);
+bool GlUiRenderer::draw_network_screen(rd::ui::GlIndexedPipeline& pipeline,
+                                       rd::ui::HdMenuBackdrop& backdrop,
+                                       rd::ui::MenuBandCompositor& bands, int fb_w, int fb_h,
+                                       const NetworkDialogState& dlg,
+                                       rd::ui::BackdropAspect backdrop_aspect, f32 wave_progress,
+                                       f64 time_seconds) {
+    if (!gl_ || fb_w <= 0 || fb_h <= 0) return false;
+    dlg.sync_ignition_menu(net_menu_ctrl_);
+    rd::ui::IgnitionMenuRenderOptions opts{};
+    opts.show_logo = true;
+    opts.show_corners = menu_assets_ && menu_assets_->loaded();
+    opts.paused_race_overlay = false;
+    opts.backdrop_aspect = backdrop_aspect;
+    opts.wave_progress = wave_progress;
+    opts.time_seconds = time_seconds;
+    if (dlg.retry_warning()) opts.notice_text = "CONNECTION FAILED";
+    const bool ok = ignition_menu_renderer_.render_screen(
+        pipeline, backdrop, bands, font_atlas_, menu_assets_, net_menu_ctrl_, fb_w, fb_h, opts);
+    cached_net_w_ = fb_w;
+    cached_net_h_ = fb_h;
+    cached_settings_w_ = cached_settings_h_ = 0;
+    return ok;
+}
+
+rd::ui::MenuHitResult GlUiRenderer::hit_test_network(int fb_w, int fb_h, float mx, float my,
+                                                     const NetworkDialogState& dlg) const noexcept {
+    if (fb_w <= 0 || fb_h <= 0) return {};
+    if (cached_net_w_ != fb_w || cached_net_h_ != fb_h) {
+        dlg.sync_ignition_menu(net_menu_ctrl_);
+        rd::ui::IgnitionMenuRenderOptions opts{};
+        opts.show_logo = true;
+        opts.show_corners = menu_assets_ && menu_assets_->loaded();
+        ignition_menu_renderer_.ensure_layout(font_atlas_, menu_assets_, net_menu_ctrl_, fb_w, fb_h,
+                                              opts);
+        cached_net_w_ = fb_w;
+        cached_net_h_ = fb_h;
+        cached_settings_w_ = cached_settings_h_ = 0;
+    }
+    return ignition_menu_renderer_.hit_test(mx, my);
 }
 
 int GlUiRenderer::hit_test_network_row(int fb_w, int fb_h, float mx, float my,
                                        const NetworkDialogState& dlg) const noexcept {
-    if (fb_w <= 0 || fb_h <= 0 || !clay_.initialized()) return -1;
-    if (cached_net_w_ != fb_w || cached_net_h_ != fb_h) {
-        (void)build_network_layout(fb_w, fb_h, dlg);
-    }
-    for (int i = 0; i < static_cast<int>(NetworkDialogRow::count); ++i) {
-        if (point_in_box(network_row_boxes_[static_cast<std::size_t>(i)], mx, my)) {
-            return i;
-        }
-    }
-    return -1;
+    return hit_test_network(fb_w, fb_h, mx, my, dlg).item_index;
 }
 
 void GlUiRenderer::begin_ui() {

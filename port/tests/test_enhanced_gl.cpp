@@ -658,23 +658,22 @@ void run_instant_classic_toggle_check(rd::enhanced::GlRaceRenderer& renderer,
 
     rd::enhanced::EnhancedSettingsMenu menu;
     menu.open(cfg);
-    require(menu.row_count() == 17, "expected 17 settings rows");
+    require(menu.row_count() == 6, "expected 6 settings hub rows");
     while (gl.GetError() != GL_NO_ERROR) {}
-    ui.draw_settings_overlay(kW, kH, menu, "Settings saved to enhanced.json");
-    require(gl.GetError() == GL_NO_ERROR, "draw_settings_overlay 16-row GL error");
-    // Verify Clay-laid rows 0..15 are hit-testable and outside panel returns -1.
-    require(ui.hit_test_settings_row(kW, kH, 8.0f, 8.0f, menu) == -1,
-            "hit_test_settings_row must return -1 outside panel");
+    ui.draw_settings_overlay(kW, kH, menu, "Settings saved to enhanced.json", true);
+    require(gl.GetError() == GL_NO_ERROR, "draw_settings_overlay paused hub GL error");
+    // Verify IgnitionMenuRenderer-laid hub rows 0..5 are hit-testable and outside returns -1.
+    require(ui.hit_test_settings_row(kW, kH, 8.0f, 8.0f, menu, true) == -1,
+            "hit_test_settings_row must return -1 outside bands");
     bool hit_row0 = false;
-    bool hit_row15 = false;
-    for (float py = 40.0f; py < static_cast<float>(kH) - 10.0f; py += 6.0f) {
-        if (ui.hit_test_settings_row(kW, kH, 640.0f, py, menu) == 0) hit_row0 = true;
-        for (float px = 340.0f; px <= 940.0f; px += 40.0f) {
-            if (ui.hit_test_settings_row(kW, kH, px, py, menu) == 15) hit_row15 = true;
-        }
+    bool hit_row5 = false;
+    for (float py = 80.0f; py < static_cast<float>(kH) - 10.0f; py += 6.0f) {
+        const int hr = ui.hit_test_settings_row(kW, kH, 640.0f, py, menu, true);
+        if (hr == 0) hit_row0 = true;
+        if (hr == 5) hit_row5 = true;
     }
-    require(hit_row0, "hit_test_settings_row failed for row 0");
-    require(hit_row15, "hit_test_settings_row failed for row 15");
+    require(hit_row0, "hit_test_settings_row failed for hub row 0");
+    require(hit_row5, "hit_test_settings_row failed for hub row 5");
 
     ui.shutdown();
     engine.shutdown();
@@ -1453,7 +1452,7 @@ int main(int argc, char** argv) {
                 std::cout << "  [OK] DebugOverlay [F11] rendered cleanly (solo, split, menu; zero GL errors)\n";
             }
 
-            // Verify Clay-backed GlUiRenderer settings overlay, network dialog & hit-testing
+            // Verify IgnitionMenuRenderer-backed GlUiRenderer settings overlay, network dialog & hit-testing
             {
                 rd::headless::PosixCaseInsensitiveVfs vfs("build/port-assets/data");
                 rd::ui::MenuAssetBundle menu_assets;
@@ -1463,7 +1462,7 @@ int main(int argc, char** argv) {
                 rd::enhanced::EnhancedSettingsMenu smenu;
                 smenu.open(rd::enhanced::EnhancedConfig{});
                 while (gl.GetError() != GL_NO_ERROR) {}
-                ui_renderer.draw_settings_overlay(1280, 720, smenu, "Settings saved");
+                ui_renderer.draw_settings_overlay(1280, 720, smenu, "Settings saved", false);
                 GLint active_tex = 0, bound_fbo = 0, scissor = 0;
                 gl.GetIntegerv(GL_ACTIVE_TEXTURE, &active_tex);
                 gl.GetIntegerv(GL_FRAMEBUFFER_BINDING, &bound_fbo);
@@ -1472,15 +1471,71 @@ int main(int argc, char** argv) {
                             bound_fbo == 0 && scissor == 0,
                         "draw_settings_overlay GL hygiene failed");
 
-                // Center of screen must hit one of the settings rows
+                // Paused-race translucent overlay variant
+                while (gl.GetError() != GL_NO_ERROR) {}
+                ui_renderer.draw_settings_overlay(1280, 720, smenu, "Paused", true);
+                gl.GetIntegerv(GL_ACTIVE_TEXTURE, &active_tex);
+                gl.GetIntegerv(GL_FRAMEBUFFER_BINDING, &bound_fbo);
+                gl.GetIntegerv(GL_SCISSOR_TEST, &scissor);
+                require(gl.GetError() == GL_NO_ERROR && active_tex == GL_TEXTURE0 &&
+                            bound_fbo == 0 && scissor == 0,
+                        "draw_settings_overlay (paused) GL hygiene failed");
+
+                // Center of screen must hit one of the settings hub rows
                 bool hit_any = false;
-                for (float py = 120.0f; py <= 640.0f; py += 16.0f) {
-                    if (ui_renderer.hit_test_settings_row(1280, 720, 640.0f, py, smenu) >= 0) {
+                for (float py = 120.0f; py <= 680.0f; py += 12.0f) {
+                    if (ui_renderer.hit_test_settings_row(1280, 720, 640.0f, py, smenu, true) >= 0) {
                         hit_any = true;
                         break;
                     }
                 }
-                require(hit_any, "hit_test_settings_row must hit Clay-laid settings rows");
+                require(hit_any, "hit_test_settings_row must hit IgnitionMenuRenderer hub rows");
+
+                // Verify all EnhancedSettingsMenu titles, labels, and options are natively in .LFT
+                // fonts (no missing glyphs like '&' falling back to white FreeType inside red pills).
+                {
+                    const auto* red_lft = menu_assets.lft_font(rd::ui::UiFontId::lft_red_lite);
+                    const auto* mini_lft = menu_assets.lft_font(rd::ui::UiFontId::lft_mini);
+                    require(red_lft && mini_lft, "LFT fonts must be loaded");
+                    auto assert_all_in_lft = [&](const rd::formats::LftFont* lft,
+                                                 std::string_view text, const char* what) {
+                        for (char c : text) {
+                            const unsigned char ch = static_cast<unsigned char>(c);
+                            if (ch == ' ') continue;
+                            require(ch >= 33 && lft->glyphs[static_cast<std::size_t>(ch - 32)].present,
+                                    std::string("Missing LFT glyph '") + c + "' in " + what +
+                                        " (\"" + std::string(text) + "\")");
+                        }
+                    };
+                    constexpr std::array<const char*, 5> kSettingPages = {
+                        "hub", "display", "graphics", "performance", "classic_debug"};
+                    for (const char* pid : kSettingPages) {
+                        const auto* pg = smenu.controller().find_page(pid);
+                        require(pg != nullptr, std::string("Missing settings page: ") + pid);
+                        assert_all_in_lft(mini_lft, pg->title, "page title");
+                        for (const auto& it : pg->items) {
+                            assert_all_in_lft(red_lft, it.label, "item label");
+                            for (const auto& opt : it.options) {
+                                assert_all_in_lft(red_lft, opt, "cycler option");
+                            }
+                        }
+                    }
+                }
+
+                // Two-column subpage hit_test_settings left/right zones
+                require(smenu.enter_page("display"), "enter display subpage failed");
+                ui_renderer.draw_settings_overlay(1280, 720, smenu, {}, false);
+                bool saw_zone = false;
+                for (float py = 120.0f; py <= 680.0f; py += 12.0f) {
+                    const auto h = ui_renderer.hit_test_settings(1280, 720, 780.0f, py, smenu, false);
+                    if (h.item_index >= 0 &&
+                        (h.zone == rd::ui::MenuHitZone::value_left ||
+                         h.zone == rd::ui::MenuHitZone::value_right)) {
+                        saw_zone = true;
+                        break;
+                    }
+                }
+                require(saw_zone, "hit_test_settings must detect value zone on two-column display page");
 
                 rd::enhanced::NetworkDialogState ndlg;
                 ndlg.open("127.0.0.1:24700", true, true);
@@ -1494,15 +1549,31 @@ int main(int argc, char** argv) {
                         "draw_network_dialog GL hygiene failed");
 
                 bool hit_net = false;
-                for (float py = 200.0f; py <= 560.0f; py += 16.0f) {
+                for (float py = 180.0f; py <= 640.0f; py += 12.0f) {
                     if (ui_renderer.hit_test_network_row(1280, 720, 640.0f, py, ndlg) >= 0) {
                         hit_net = true;
                         break;
                     }
                 }
-                require(hit_net, "hit_test_network_row must hit Clay-laid network dialog rows");
+                require(hit_net, "hit_test_network_row must hit IgnitionMenuRenderer network rows");
+
+                // Also verify full-screen GlIndexedPipeline paths via HdInGameMenuRenderer
+                rd::enhanced::HdInGameMenuRenderer hd_menu;
+                require(hd_menu.init(gl, &err), "HdInGameMenuRenderer init failed: " + err);
+                require(hd_menu.load_assets(vfs, &err), "HdInGameMenuRenderer load_assets failed: " + err);
+                require(ui_renderer.draw_settings_screen(hd_menu.pipeline(), hd_menu.backdrop(),
+                                                         hd_menu.band_compositor(), 1280, 720, smenu,
+                                                         rd::ui::BackdropAspect::cover, 0.0f,
+                                                         "Settings"),
+                        "draw_settings_screen failed");
+                require(ui_renderer.draw_network_screen(hd_menu.pipeline(), hd_menu.backdrop(),
+                                                        hd_menu.band_compositor(), 1280, 720, ndlg,
+                                                        rd::ui::BackdropAspect::cover, 0.0f),
+                        "draw_network_screen failed");
+                hd_menu.shutdown();
+
                 ui_renderer.set_menu_assets(nullptr);
-                std::cout << "  [OK] Clay GlUiRenderer Settings Overlay & Network Dialog verified (zero GL errors)\n";
+                std::cout << "  [OK] IgnitionMenuRenderer GlUiRenderer Settings & Network Dialog verified (zero GL errors)\n";
             }
         }
 

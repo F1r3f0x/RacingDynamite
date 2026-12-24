@@ -12,8 +12,10 @@
 #include <rd/ui/gl_frame_blitter.hpp>
 #include <rd/ui/gl_indexed_pipeline.hpp>
 #include <rd/ui/hd_menu_backdrop.hpp>
+#include <rd/ui/ignition_menu_renderer.hpp>
 #include <rd/ui/menu_assets.hpp>
 #include <rd/ui/menu_band_compositor.hpp>
+#include <rd/ui/menu_sfx_player.hpp>
 #include <rd/ui/ui_font_atlas.hpp>
 
 #include <functional>
@@ -91,6 +93,8 @@ class UiHost {
     UiFontAtlas& font_atlas() noexcept { return font_atlas_; }
     ClayContext& clay() noexcept { return clay_; }
     ClayGlRenderer& clay_renderer() noexcept { return clay_renderer_; }
+    IgnitionMenuRenderer& menu_renderer() noexcept { return menu_renderer_; }
+    MenuSfxPlayer& menu_sfx() noexcept { return menu_sfx_; }
 
   private:
     void refresh_sizes();
@@ -119,6 +123,8 @@ class UiHost {
     UiFontAtlas font_atlas_;
     ClayContext clay_;
     ClayGlRenderer clay_renderer_;
+    IgnitionMenuRenderer menu_renderer_;
+    MenuSfxPlayer menu_sfx_;
     StickRepeater stick_;
 };
 

@@ -104,4 +104,54 @@ void NetworkDialogState::handle_char(char ch) {
     }
 }
 
+void NetworkDialogState::sync_ignition_menu(rd::ui::IgnitionMenuController& out) const {
+    rd::ui::MenuPage page{};
+    page.id = "network";
+    page.title = "NETWORK GAME";
+    page.footer_hint = "UP/DN: FIELD   LT/RT: HOST/JOIN   ENTER: OK   ESC: CANCEL";
+    page.two_column = true;
+    page.show_logo = true;
+
+    rd::ui::MenuItem role{};
+    role.id = "role";
+    role.label = "SESSION MODE";
+    role.kind = rd::ui::MenuItemKind::toggle;
+    role.bool_value = join_;
+    role.on_label = "JOIN";
+    role.off_label = "HOST";
+
+    rd::ui::MenuItem ip{};
+    ip.id = "ip_address";
+    ip.label = join_ ? "HOST IP" : "BIND IP";
+    ip.kind = rd::ui::MenuItemKind::text_field;
+    ip.text_value = ip_;
+    ip.placeholder = "127.0.0.1";
+    ip.max_length = 15;
+    ip.ipv4_filter = true;
+
+    rd::ui::MenuItem port{};
+    port.id = "port";
+    port.label = "TCP PORT";
+    port.kind = rd::ui::MenuItemKind::text_field;
+    port.text_value = port_;
+    port.placeholder = "24700";
+    port.max_length = 5;
+    port.digits_only = true;
+
+    rd::ui::MenuItem connect{};
+    connect.id = "connect";
+    connect.label = join_ ? "JOIN GAME" : "HOST GAME";
+    connect.kind = rd::ui::MenuItemKind::action;
+
+    rd::ui::MenuItem cancel{};
+    cancel.id = "cancel";
+    cancel.label = "CANCEL";
+    cancel.kind = rd::ui::MenuItemKind::action;
+
+    page.items = {std::move(role), std::move(ip), std::move(port), std::move(connect),
+                  std::move(cancel)};
+    out.set_pages({std::move(page)}, "network");
+    out.select_index(selected_);
+}
+
 } // namespace rd::enhanced

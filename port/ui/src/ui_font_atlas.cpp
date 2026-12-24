@@ -275,13 +275,24 @@ void UiFontAtlas::pack_lft_assets(const MenuAssetBundle* assets) {
             }
             if (pen_y + g.height + 1 > kLftAtlasSize) break;
 
+            const bool has_shadow_ramp =
+                (fi == static_cast<std::size_t>(LftFontSlot::mini) ||
+                 fi == static_cast<std::size_t>(LftFontSlot::small));
             for (i32 y = 0; y < g.height; ++y) {
                 for (i32 x = 0; x < g.width; ++x) {
                     const u8 idx = g.pixels[static_cast<std::size_t>(y) * g.width + x];
                     if (idx == 0) continue;
-                    const auto& c = pal[idx];
                     const std::size_t off =
                         (static_cast<std::size_t>(pen_y + y) * kLftAtlasSize + (pen_x + x)) * 4u;
+                    if (has_shadow_ramp && idx <= 5u) {
+                        static constexpr std::array<u8, 6> kShadowAlpha = {0, 185, 150, 120, 90, 60};
+                        lft_rgba_[off + 0] = 0u;
+                        lft_rgba_[off + 1] = 0u;
+                        lft_rgba_[off + 2] = 0u;
+                        lft_rgba_[off + 3] = kShadowAlpha[idx];
+                        continue;
+                    }
+                    const auto& c = pal[idx];
                     lft_rgba_[off + 0] = c.r;
                     lft_rgba_[off + 1] = c.g;
                     lft_rgba_[off + 2] = c.b;

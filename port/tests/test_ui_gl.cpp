@@ -8,6 +8,8 @@
 #include <rd/ui/gl_horizontal_wipe.hpp>
 #include <rd/ui/gl_indexed_pipeline.hpp>
 #include <rd/ui/hd_menu_backdrop.hpp>
+#include <rd/ui/ignition_menu.hpp>
+#include <rd/ui/ignition_menu_renderer.hpp>
 #include <rd/ui/menu_assets.hpp>
 #include <rd/ui/menu_band_compositor.hpp>
 #include <rd/ui/ui_font_atlas.hpp>
@@ -698,6 +700,162 @@ void run_ui_host_smoke_test() {
     std::cout << "  [OK] UiHost hidden-window lifecycle verified (open -> assets -> 2 frames -> close)\n";
 }
 
+void run_ignition_menu_renderer_tests(const rd::ui::GlApi& gl, rd::ui::GlIndexedPipeline& pipeline,
+                                      rd::headless::PosixCaseInsensitiveVfs* vfs,
+                                      const rd::ui::MenuAssetBundle* assets) {
+    using namespace rd::ui;
+
+    HdMenuBackdrop backdrop;
+    MenuBandCompositor bands;
+    UiFontAtlas fonts;
+    IgnitionMenuRenderer renderer;
+    std::string err;
+
+    require(backdrop.init_gl(gl, &err), "HdMenuBackdrop init_gl failed: " + err);
+    require(bands.init(pipeline), "MenuBandCompositor init failed");
+    require(fonts.init_cpu(assets), "UiFontAtlas init_cpu failed");
+    require(fonts.init_gl(gl, &err), "UiFontAtlas init_gl failed: " + err);
+    require(renderer.init(gl, &err), "IgnitionMenuRenderer init failed: " + err);
+    if (vfs && assets) {
+        require(backdrop.load_assets(*vfs, &err), "HdMenuBackdrop load_assets failed: " + err);
+    }
+
+    // Build single-column page and two-column page with slider & edit cursor
+    MenuPage single{};
+    single.id = "main";
+    single.title = "MAIN MENU";
+    single.footer_hint = "UP/DN: MOVE  ENTER: SELECT";
+    single.two_column = false;
+    {
+        MenuItem i0{}; i0.id = "orig"; i0.label = "PLAY ORIGINAL"; i0.kind = MenuItemKind::action;
+        MenuItem i1{}; i1.id = "enh";  i1.label = "PLAY ENHANCED"; i1.kind = MenuItemKind::action;
+        MenuItem i2{}; i2.id = "exit"; i2.label = "EXIT";          i2.kind = MenuItemKind::action;
+        single.items = {i0, i1, i2};
+    }
+
+    MenuPage twocol{};
+    twocol.id = "opts";
+    twocol.title = "OPTIONS";
+    twocol.two_column = true;
+    {
+        MenuItem i0{}; i0.id = "mode"; i0.label = "DISPLAY"; i0.kind = MenuItemKind::cycler;
+        i0.options = {"WINDOWED", "FULLSCREEN"};
+        MenuItem i1{}; i1.id = "vol";  i1.label = "VOLUME";  i1.kind = MenuItemKind::slider;
+        i1.int_min = 0; i1.int_max = 100; i1.int_value = 60; i1.int_step = 10; i1.slider_suffix = "%";
+        MenuItem i2{}; i2.id = "ip";   i2.label = "HOST IP"; i2.kind = MenuItemKind::text_field;
+        i2.text_value = "127.0.0.1"; i2.ipv4_filter = true;
+        MenuItem i3{}; i3.id = "rst";  i3.label = "RESET";   i3.kind = MenuItemKind::confirm_action;
+        i3.confirm_prompt = "RESET ALL?";
+        twocol.items = {i0, i1, i2, i3};
+    }
+
+    MenuPage widecol{};
+    widecol.id = "perf";
+    widecol.title = "PERFORMANCE";
+    widecol.two_column = true;
+    {
+        MenuItem i0{}; i0.id = "fps"; i0.label = "FPS LIMIT"; i0.kind = MenuItemKind::cycler;
+        i0.options = {"36", "60", "MATCH DISPLAY", "UNLIMITED"}; i0.selected_option = 2;
+        MenuItem i1{}; i1.id = "vs"; i1.label = "VSYNC"; i1.kind = MenuItemKind::cycler;
+        i1.options = {"OFF", "ON", "ADAPTIVE"}; i1.selected_option = 2;
+        MenuItem i2{}; i2.id = "interp"; i2.label = "INTERPOLATION"; i2.kind = MenuItemKind::toggle;
+        i2.bool_value = true;
+        MenuItem i3{}; i3.id = "perf"; i3.label = "PERF OVERLAY"; i3.kind = MenuItemKind::toggle;
+        i3.bool_value = true;
+        MenuItem i4{}; i4.id = "back"; i4.label = "BACK"; i4.kind = MenuItemKind::action;
+        widecol.items = {i0, i1, i2, i3, i4};
+    }
+
+    IgnitionMenuController menu;
+    menu.set_pages({single, twocol, widecol}, "main");
+
+    const std::array<std::pair<int, int>, 4> sizes = {{
+        {1280, 720},
+        {1920, 1080},
+        {3840, 2160},
+        {800, 600},
+    }};
+
+    for (const auto& [w, h] : sizes) {
+        OffscreenTarget target;
+        require(target.create(gl, w, h), "Failed to create offscreen target");
+
+        IgnitionMenuRenderOptions opts{};
+        opts.show_logo = true;
+        opts.show_corners = true;
+        opts.notice_text = "NOTICE BANNER";
+        opts.footer_override = "MINI.LFT FOOTER";
+        opts.target_fbo = target.fbo;
+
+        // 1) Single-column render_screen
+        menu.set_pages({single, twocol, widecol}, "main");
+        require(renderer.render_screen(pipeline, backdrop, bands, fonts, assets, menu, w, h, opts),
+                "render_screen (single) failed");
+        assert_gl_hygiene(gl, "IgnitionMenuRenderer::render_screen(single)");
+
+        std::vector<std::uint8_t> rgba;
+        target.read_rgba(rgba);
+        require(has_non_black(rgba, w, 0, h, 0, w), "render_screen(single) produced blank frame");
+
+        // 2) Two-column render_screen with edit cursor on HOST IP
+        menu.push_page("opts");
+        menu.select_index(2);
+        menu.handle_command(MenuCommand::confirm); // start editing cursor
+        require(menu.is_editing(), "expected editing state");
+        require(renderer.render_screen(pipeline, backdrop, bands, fonts, assets, menu, w, h, opts),
+                "render_screen (twocol editing) failed");
+        assert_gl_hygiene(gl, "IgnitionMenuRenderer::render_screen(twocol)");
+
+        // Hit-test left (label) and right (value) halves of row 0
+        require(!renderer.hit_rects().empty(), "hit_rects must be populated");
+        const auto& r0 = renderer.hit_rects()[0];
+        const auto hl = renderer.hit_test(r0.label_rect.x + r0.label_rect.w * 0.5f,
+                                          r0.label_rect.y + r0.label_rect.h * 0.5f);
+        require(hl.item_index == 0 && hl.zone == MenuHitZone::label, "label hit_test mismatch");
+        const auto hvl = renderer.hit_test(r0.value_left_half.x + r0.value_left_half.w * 0.5f,
+                                           r0.value_left_half.y + r0.value_left_half.h * 0.5f);
+        const auto hvr = renderer.hit_test(r0.value_right_half.x + r0.value_right_half.w * 0.5f,
+                                           r0.value_right_half.y + r0.value_right_half.h * 0.5f);
+        require(hvl.item_index == 0 && hvl.zone == MenuHitZone::value_left,
+                "value_left hit_test mismatch");
+        require(hvr.item_index == 0 && hvr.zone == MenuHitZone::value_right,
+                "value_right hit_test mismatch");
+
+        // 2b) Wide two-column page (PERFORMANCE): verify strict non-overlap & 4:3 bounds
+        menu.handle_command(MenuCommand::back); // cancel edit
+        menu.push_page("perf");
+        require(renderer.render_screen(pipeline, backdrop, bands, fonts, assets, menu, w, h, opts),
+                "render_screen (widecol perf) failed");
+        assert_gl_hygiene(gl, "IgnitionMenuRenderer::render_screen(widecol)");
+        const auto canvas = renderer.ui_canvas();
+        for (const auto& hr : renderer.hit_rects()) {
+            if (hr.value_rect.w <= 0) continue;
+            require(hr.label_rect.x + hr.label_rect.w < hr.value_rect.x,
+                    "Two-column label and value bands overlapped on widecol page");
+            require(hr.label_rect.x >= canvas.x &&
+                        hr.value_rect.x + hr.value_rect.w <= canvas.x + canvas.w,
+                    "Two-column bands exceeded 4:3 safe area");
+        }
+        menu.pop_page();
+
+        // 3) Confirm prompt overlay (paused_race_overlay = true)
+        menu.select_index(3);
+        menu.handle_command(MenuCommand::confirm); // enter confirm prompt
+        require(menu.in_confirm_prompt(), "expected confirm prompt state");
+        opts.paused_race_overlay = true;
+        require(renderer.render_overlay(fonts, assets, menu, w, h, opts),
+                "render_overlay (paused confirm) failed");
+        assert_gl_hygiene(gl, "IgnitionMenuRenderer::render_overlay(paused)");
+    }
+
+    renderer.shutdown();
+    fonts.shutdown();
+    bands.shutdown(pipeline);
+    backdrop.shutdown_gl();
+    std::cout << "  [OK] IgnitionMenuRenderer (" << (assets ? "retail" : "fallback")
+              << ", 4 resolutions, hit-test, overlay & GL hygiene)\n";
+}
+
 } // namespace
 
 int main() {
@@ -760,8 +918,10 @@ int main() {
             run_hd_backdrop_and_bands_tests(gl, pipeline, vfs, assets);
             run_font_atlas_tests(gl, vfs, assets);
             run_clay_gl_renderer_tests(gl, pipeline, &vfs, &assets);
+            run_ignition_menu_renderer_tests(gl, pipeline, &vfs, &assets);
         } else {
             run_clay_gl_renderer_tests(gl, pipeline, nullptr, nullptr);
+            run_ignition_menu_renderer_tests(gl, pipeline, nullptr, nullptr);
             std::cout << "  [SKIP] Retail asset GL checks (build/port-assets/data not found)\n";
         }
 

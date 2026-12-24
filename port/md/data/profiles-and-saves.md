@@ -1,0 +1,26 @@
+# Profiles and Saves (`profile.hpp`, `enhanced_save.hpp`, `launcher_config.hpp`)
+
+## Intent
+
+Share progress, unlocks, best times, and ghosts between Original and Enhanced Edition in one `<profile>/` directory while keeping binary saves 100% compatible with `IGN_WIN.EXE`.
+
+## Layout
+
+- `<profile>/IGN_WIN.BTZ`: untouched 1,431-byte version-30 retail binary settings, unlocks, key bindings, and records (Original + Enhanced).
+- `<profile>/GHOSTS/*.GST`: untouched 302,412-byte Time Trial ghosts for the 7 retail tracks (Original + Enhanced).
+- `<profile>/enhanced.json`: versioned (`schema_version = 1`) display, frame-rate, interpolation, and rendering settings (Enhanced only).
+- `<profile>/enhanced_save.json`: versioned (`schema_version = 1`) future Enhanced progression (`unlocks`, `track_records`, `championships`, `custom_content`) (Enhanced only).
+- `<profile>/enhanced_ghosts/`: ghost directory for future Enhanced-only tracks and cars (Enhanced only).
+- `<pref>/launcher.json`: versioned (`schema_version = 1`) asset root, music/TOC paths, source kind, and validation timestamp (Launcher).
+
+## Tricky Aspects
+
+- **Atomic writes**: Write `.BTZ`, `.GST`, and all JSON sidecars to a temporary file, then replace the target with `rename()`. This prevents corrupt saves on crash.
+- **Safe ghost reset**: `Profile::store(..., reset=true)` pins `<profile>/GHOSTS` with `open(..., O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC | O_PATH)`. It removes the 7 retail ghost filenames with `unlinkat()` in `ghost_reset_order` so symlink redirection cannot delete outside files.
+- **Never extend `IGN_WIN.BTZ`**: Put every new setting or progression field in `enhanced.json` or `enhanced_save.json`. Do not use binary `.BTZ` padding or unread slots.
+
+## References
+
+- [BTZ format](../../../docs/formats/btz.md)
+- [GST format](../../../docs/formats/gst.md)
+- [Enhanced Edition plan](../../../docs/enhanced_edition_plan.md)

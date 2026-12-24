@@ -2,6 +2,7 @@
 #define RD_ENHANCED_NETWORK_DIALOG_HPP
 
 #include <rd/core/types.hpp>
+#include <rd/ui/ignition_menu.hpp>
 
 #include <string>
 #include <string_view>
@@ -39,6 +40,7 @@ enum class NetworkDialogInput : u8 {
 class NetworkDialogState {
   public:
     void open(std::string_view initial_endpoint, bool retry, bool default_join = false);
+    void sync_ignition_menu(rd::ui::IgnitionMenuController& out) const;
 
     NetworkDialogOutcome handle_input(NetworkDialogInput input);
     void handle_char(char ch);

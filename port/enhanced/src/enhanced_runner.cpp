@@ -20,6 +20,7 @@
 #include <rd/enhanced/settings_menu.hpp>
 #include <rd/ui/gl_horizontal_wipe.hpp>
 #include <rd/ui/menu_assets.hpp>
+#include <rd/ui/menu_sfx_player.hpp>
 #include <rd/ui/ui_host.hpp>
 
 #include <SDL3/SDL.h>
@@ -418,13 +419,17 @@ class EnhancedSdlInput final : public hal::IInputSource {
                 menu_inputs.push_back(MenuInput::left);
             } else if (sc == SDL_SCANCODE_RIGHT || sc == SDL_SCANCODE_D) {
                 menu_inputs.push_back(MenuInput::right);
-            } else if (sc == SDL_SCANCODE_RETURN || sc == SDL_SCANCODE_KP_ENTER ||
-                       sc == SDL_SCANCODE_SPACE) {
+            } else if ((sc == SDL_SCANCODE_RETURN || sc == SDL_SCANCODE_KP_ENTER ||
+                        sc == SDL_SCANCODE_SPACE) && !k.repeat) {
                 menu_inputs.push_back(MenuInput::confirm);
-            } else if (sc == SDL_SCANCODE_ESCAPE) {
+            } else if (sc == SDL_SCANCODE_ESCAPE && !k.repeat) {
                 menu_inputs.push_back(MenuInput::cancel);
             } else if (sc == SDL_SCANCODE_BACKSPACE) {
                 menu_inputs.push_back(MenuInput::backspace);
+            } else if (sc == SDL_SCANCODE_PAGEUP) {
+                menu_inputs.push_back(MenuInput::page_prev);
+            } else if (sc == SDL_SCANCODE_PAGEDOWN) {
+                menu_inputs.push_back(MenuInput::page_next);
             } else if (sc >= SDL_SCANCODE_1 && sc <= SDL_SCANCODE_0) {
                 menu_digits.push_back(char('0' + (sc - SDL_SCANCODE_1 + 1) % 10));
             } else if (sc >= SDL_SCANCODE_KP_1 && sc <= SDL_SCANCODE_KP_0) {
@@ -475,6 +480,10 @@ class EnhancedSdlInput final : public hal::IInputSource {
             else if (btn == SDL_GAMEPAD_BUTTON_SOUTH || btn == SDL_GAMEPAD_BUTTON_START)
                 menu_inputs.push_back(MenuInput::confirm);
             else if (btn == SDL_GAMEPAD_BUTTON_EAST) menu_inputs.push_back(MenuInput::cancel);
+            else if (btn == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER)
+                menu_inputs.push_back(MenuInput::page_prev);
+            else if (btn == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)
+                menu_inputs.push_back(MenuInput::page_next);
             else if (btn == SDL_GAMEPAD_BUTTON_BACK) gamepad_toggle_requested = true;
             return;
         }
@@ -894,6 +903,9 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
     ctx.services.automatic_music = audio_ok;
     ctx.services.network = opts.net;
 
+    rd::ui::MenuSfxPlayer menu_sfx;
+    if (audio_ok) (void)menu_sfx.load(files);
+
     // Wire Enhanced Clay Network Game Dialog when running interactively with OpenGL.
     const EnhancedConfig* active_cfg_ptr = nullptr;
     bool classic_graphics = false;
@@ -923,11 +935,19 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
 
             NetworkDialogState dlg;
             dlg.open(endpoint, retry, net_default_join);
+            if (retry && ctx.game.in_race == 0) {
+                menu_sfx.play(rd::ui::MenuSoundEvent::error);
+            }
             SDL_StartTextInput(window);
 
+            f64 net_time_s = 0.0;
+            auto net_sfx = [&](rd::ui::MenuSoundEvent ev) {
+                if (ctx.game.in_race == 0) menu_sfx.play(ev);
+            };
             Setup result = Setup::cancelled;
             bool modal_open = true;
             while (modal_open) {
+                net_time_s += 0.016;
                 int fb_w = 0, fb_h = 0, ww = 1, wh = 1;
                 SDL_GetWindowSize(window, &ww, &wh);
                 SDL_GetWindowSizeInPixels(window, &fb_w, &fb_h);
@@ -953,19 +973,32 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                             break;
                         }
                         NetworkDialogOutcome out = NetworkDialogOutcome::pending;
-                        if (sc == SDL_SCANCODE_ESCAPE) out = dlg.handle_input(NetworkDialogInput::cancel);
-                        else if (sc == SDL_SCANCODE_RETURN || sc == SDL_SCANCODE_KP_ENTER)
+                        if (sc == SDL_SCANCODE_ESCAPE) {
+                            net_sfx(rd::ui::MenuSoundEvent::confirm);
+                            out = dlg.handle_input(NetworkDialogInput::cancel);
+                        } else if (sc == SDL_SCANCODE_RETURN || sc == SDL_SCANCODE_KP_ENTER) {
+                            net_sfx(rd::ui::MenuSoundEvent::confirm);
                             out = dlg.handle_input(NetworkDialogInput::confirm);
-                        else if (sc == SDL_SCANCODE_UP) out = dlg.handle_input(NetworkDialogInput::up);
-                        else if (sc == SDL_SCANCODE_DOWN) out = dlg.handle_input(NetworkDialogInput::down);
-                        else if (sc == SDL_SCANCODE_LEFT) out = dlg.handle_input(NetworkDialogInput::left);
-                        else if (sc == SDL_SCANCODE_RIGHT) out = dlg.handle_input(NetworkDialogInput::right);
-                        else if (sc == SDL_SCANCODE_TAB)
+                        } else if (sc == SDL_SCANCODE_UP) {
+                            net_sfx(rd::ui::MenuSoundEvent::move);
+                            out = dlg.handle_input(NetworkDialogInput::up);
+                        } else if (sc == SDL_SCANCODE_DOWN) {
+                            net_sfx(rd::ui::MenuSoundEvent::move);
+                            out = dlg.handle_input(NetworkDialogInput::down);
+                        } else if (sc == SDL_SCANCODE_LEFT) {
+                            net_sfx(rd::ui::MenuSoundEvent::move);
+                            out = dlg.handle_input(NetworkDialogInput::left);
+                        } else if (sc == SDL_SCANCODE_RIGHT) {
+                            net_sfx(rd::ui::MenuSoundEvent::move);
+                            out = dlg.handle_input(NetworkDialogInput::right);
+                        } else if (sc == SDL_SCANCODE_TAB) {
+                            net_sfx(rd::ui::MenuSoundEvent::move);
                             out = dlg.handle_input((e.key.mod & SDL_KMOD_SHIFT)
                                                        ? NetworkDialogInput::tab_prev
                                                        : NetworkDialogInput::tab_next);
-                        else if (sc == SDL_SCANCODE_BACKSPACE)
+                        } else if (sc == SDL_SCANCODE_BACKSPACE) {
                             out = dlg.handle_input(NetworkDialogInput::backspace);
+                        }
                         if (out != NetworkDialogOutcome::pending) {
                             if (out == NetworkDialogOutcome::host) {
                                 endpoint = dlg.endpoint();
@@ -1013,13 +1046,23 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                         if (hit >= 0) dlg.select_row(hit);
                     } else if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
                                e.button.button == SDL_BUTTON_LEFT) {
-                        const int hit = ui_renderer.hit_test_network_row(
+                        const auto hit = ui_renderer.hit_test_network(
                             fb_w, fb_h, e.button.x * sx, e.button.y * sy, dlg);
-                        if (hit >= 0) {
-                            dlg.select_row(hit);
-                            if (hit == static_cast<int>(NetworkDialogRow::role) ||
-                                hit == static_cast<int>(NetworkDialogRow::connect) ||
-                                hit == static_cast<int>(NetworkDialogRow::cancel)) {
+                        if (hit.item_index >= 0) {
+                            dlg.select_row(hit.item_index);
+                            if (hit.item_index == static_cast<int>(NetworkDialogRow::role)) {
+                                net_sfx(rd::ui::MenuSoundEvent::move);
+                                (void)dlg.handle_input(
+                                    hit.zone == rd::ui::MenuHitZone::value_left
+                                        ? NetworkDialogInput::left
+                                        : (hit.zone == rd::ui::MenuHitZone::value_right
+                                               ? NetworkDialogInput::right
+                                               : NetworkDialogInput::confirm));
+                            } else if (hit.item_index ==
+                                           static_cast<int>(NetworkDialogRow::connect) ||
+                                       hit.item_index ==
+                                           static_cast<int>(NetworkDialogRow::cancel)) {
+                                net_sfx(rd::ui::MenuSoundEvent::confirm);
                                 const auto out = dlg.handle_input(NetworkDialogInput::confirm);
                                 if (out != NetworkDialogOutcome::pending) {
                                     if (out == NetworkDialogOutcome::host) {
@@ -1042,17 +1085,24 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                 }
 
                 if (!modal_open) break;
-                bool drew_hd_menu = false;
-                if (active_cfg_ptr && !classic_graphics &&
-                    HdInGameMenuRenderer::can_render_hd(ctx)) {
-                    drew_hd_menu = hd_menu_renderer.render(ctx, fb_w, fb_h, *active_cfg_ptr, 0.016, 0);
+                bool drew_net_screen = false;
+                if (active_cfg_ptr && !classic_graphics && hd_menu_renderer.assets_loaded()) {
+                    hd_menu_renderer.backdrop().advance(0.016);
+                    const auto b_aspect =
+                        (active_cfg_ptr->menu_backdrop_aspect == MenuBackdropAspect::aspect_4_3)
+                            ? rd::ui::BackdropAspect::aspect_4_3
+                            : rd::ui::BackdropAspect::cover;
+                    drew_net_screen = ui_renderer.draw_network_screen(
+                        hd_menu_renderer.pipeline(), hd_menu_renderer.backdrop(),
+                        hd_menu_renderer.band_compositor(), fb_w, fb_h, dlg, b_aspect, 0.0f,
+                        net_time_s);
                 }
-                if (!drew_hd_menu) {
+                if (!drew_net_screen) {
                     ui_renderer.draw_frame_4_3(
                         fb_w, fb_h, video_proxy.last_frame(),
                         active_cfg_ptr ? active_cfg_ptr->menu_filter : MenuFilter::nearest);
+                    ui_renderer.draw_network_dialog(fb_w, fb_h, dlg, net_time_s);
                 }
-                ui_renderer.draw_network_dialog(fb_w, fb_h, dlg);
                 SDL_GL_SwapWindow(window);
                 SDL_Delay(16);
             }
@@ -1137,6 +1187,8 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
     int exit_page_10_guard = 0;
     std::string status_msg;
     u64 status_until_ns = 0;
+    f32 settings_wave_t = 0.0f;
+    f64 settings_time_s = 0.0;
     u64 race_surface_generation = 1;
     i32 last_classic_w = 0;
     i32 last_classic_h = 0;
@@ -1239,7 +1291,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
         apply_vsync(active_vsync);
     }
     auto show_mode_toast = [&](u64 now_ns, bool include_res = true) {
-        const std::string_view hint = sdl_input.any_gamepad() ? "[F1 / R3]" : "[F1]";
+        const std::string_view hint = sdl_input.any_gamepad() ? "(F1/R3)" : "(F1)";
         mode_toast_classic = classic_graphics;
         if (classic_graphics) {
             if (include_res) {
@@ -1251,13 +1303,13 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                     sw = tw;
                     sh = th;
                 }
-                mode_toast_msg = "ORIGINAL GRAPHICS (" + std::to_string(sw) + "x" +
-                                 std::to_string(sh) + ")  " + std::string(hint);
+                mode_toast_msg = "ORIGINAL GRAPHICS (" + std::to_string(sw) + "X" +
+                                 std::to_string(sh) + ") " + std::string(hint);
             } else {
-                mode_toast_msg = "ORIGINAL GRAPHICS  " + std::string(hint);
+                mode_toast_msg = "ORIGINAL GRAPHICS " + std::string(hint);
             }
         } else {
-            mode_toast_msg = "ENHANCED GRAPHICS  " + std::string(hint);
+            mode_toast_msg = "ENHANCED GRAPHICS " + std::string(hint);
         }
         mode_toast_until_ns = now_ns + kModeToastDurationNs;
     };
@@ -1294,7 +1346,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             }
             if (notify) {
                 show_toast(now_ns,
-                           "FREE CAM ON  |  WASD/Arr Move  E/Q Up/Dn  Mouse Look  [F10] Exit",
+                           "FREE CAM ON - WASD MOVE / EQ UP-DN / MOUSE / F10 EXIT",
                            false);
             }
         } else {
@@ -1302,12 +1354,12 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                 SDL_SetWindowRelativeMouseMode(window, false);
             }
             if (notify) {
-                show_toast(now_ns, "FREE CAM OFF  (Camera -> Car)", false);
+                show_toast(now_ns, "FREE CAM OFF - CAMERA TO CAR", false);
             }
         }
     };
 
-    auto set_settings_open = [&](bool open, bool from_page_10 = false) {
+    auto set_settings_open = [&](bool open, bool from_page_10 = false, bool play_sfx = true) {
         if (open && free_cam.active) {
             set_free_cam(false, SDL_GetTicksNS(), false);
         }
@@ -1315,14 +1367,28 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
         sdl_input.settings_open = open;
         input_proxy.set_settings_open(open);
         clock.set_frozen(open || !sdl_input.active);
+        sdl_input.menu_inputs.clear();
+        sdl_input.menu_digits.clear();
+        sdl_input.mouse_events.clear();
+        sdl_input.f2_toggle_requested = false;
+        sdl_input.gamepad_toggle_requested = false;
         if (open) {
+            menu_wipe_active = false;
             opened_from_page_10 = from_page_10;
-            settings_menu.open(enh_profile.config());
+            settings_menu.open(enh_profile.config(), classic_graphics, debug_overlay_open);
             status_msg.clear();
-            sdl_input.menu_inputs.clear();
-            sdl_input.menu_digits.clear();
-            sdl_input.mouse_events.clear();
+            settings_wave_t =
+                (!ctx.game.in_race && hd_menu_renderer.assets_loaded() && opts.tick_limit == 0)
+                    ? 0.01f
+                    : 0.0f;
+            if (play_sfx && !from_page_10 && !ctx.game.in_race) {
+                menu_sfx.play(rd::ui::MenuSoundEvent::confirm);
+            }
         } else {
+            if (play_sfx && !opened_from_page_10 && !ctx.game.in_race) {
+                menu_sfx.play(rd::ui::MenuSoundEvent::confirm);
+            }
+            settings_wave_t = 0.0f;
             if (opened_from_page_10) {
                 pending_exit_page_10 = true;
                 exit_page_10_guard = 30;
@@ -1435,40 +1501,79 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             (void)input_proxy.consume_debug_toggle();
             (void)input_proxy.consume_screenshot_request();
 
-            if (gl_active && window) {
+            settings_time_s += static_cast<f64>(dt_ns) * 1e-9;
+            if (settings_wave_t > 0.0f) {
+                settings_wave_t += static_cast<f32>(dt_ns) * 1e-9f / 0.28f;
+                if (settings_wave_t >= 1.0f) settings_wave_t = 0.0f;
+            }
+
+            bool played_close_sfx = false;
+            auto process_settings_result = [&](const MenuStepResult& res) {
+                if (res.sound != rd::ui::MenuSoundEvent::none && !ctx.game.in_race &&
+                    !(res.close_requested && opened_from_page_10)) {
+                    menu_sfx.play(res.sound);
+                    if (res.close_requested) played_close_sfx = true;
+                }
+                if (res.page_changed && !ctx.game.in_race && hd_menu_renderer.assets_loaded() &&
+                    opts.tick_limit == 0) {
+                    settings_wave_t = 0.01f;
+                }
+                if (res.live_apply || res.save_requested) {
+                    apply_config(settings_menu.working_config(), res.save_requested);
+                }
+                if (res.classic_graphics_changed) {
+                    classic_graphics = settings_menu.classic_graphics();
+                    input_proxy.set_block_legacy_display_keys(!classic_graphics);
+                    show_mode_toast(frame_start_ns);
+                }
+                if (res.debug_overlay_changed) {
+                    debug_overlay_open = settings_menu.debug_overlay();
+                }
+                if (!res.notice_text.empty()) {
+                    status_msg = res.notice_text;
+                    status_until_ns = frame_start_ns + 2'000'000'000ull;
+                } else if (res.save_requested) {
+                    status_msg = "SETTINGS SAVED";
+                    status_until_ns = frame_start_ns + 2'000'000'000ull;
+                }
+                if (res.save_requested) {
+                    settings_menu.mark_saved();
+                }
+                if (res.close_requested) {
+                    close = true;
+                }
+            };
+
+            if (!close && gl_active && window) {
                 int fb_w = 0, fb_h = 0;
                 SDL_GetWindowSizeInPixels(window, &fb_w, &fb_h);
+                const bool paused_race_settings = is_gpu_race_active();
                 for (const auto& me : sdl_input.mouse_events) {
-                    const int hit = ui_renderer.hit_test_settings_row(fb_w, fb_h, me.x, me.y, settings_menu);
-                    if (hit >= 0) {
-                        settings_menu.select_row(hit);
-                        if (me.clicked) sdl_input.menu_inputs.push_back(MenuInput::confirm);
+                    const auto hit = ui_renderer.hit_test_settings(
+                        fb_w, fb_h, me.x, me.y, settings_menu, paused_race_settings);
+                    if (hit.item_index >= 0) {
+                        settings_menu.select_row(hit.item_index);
+                        if (me.clicked) {
+                            process_settings_result(settings_menu.handle_mouse_click(hit));
+                            if (close) break;
+                        }
                     }
                 }
             }
             sdl_input.mouse_events.clear();
 
             for (char digit : sdl_input.menu_digits) {
-                settings_menu.handle_digit(digit);
+                if (close) break;
+                process_settings_result(settings_menu.handle_digit(digit));
             }
             sdl_input.menu_digits.clear();
 
             for (MenuInput mi : sdl_input.menu_inputs) {
-                const auto res = settings_menu.handle_input(mi);
-                if (res.live_apply || res.save_requested) {
-                    apply_config(settings_menu.working_config(), res.save_requested);
-                }
-                if (res.save_requested) {
-                    settings_menu.mark_saved();
-                    status_msg = "Settings saved to enhanced.json";
-                    status_until_ns = frame_start_ns + 2'000'000'000ull;
-                }
-                if (res.close_requested) {
-                    close = true;
-                }
+                if (close) break;
+                process_settings_result(settings_menu.handle_input(mi));
             }
             sdl_input.menu_inputs.clear();
-            if (close) set_settings_open(false);
+            if (close) set_settings_open(false, false, !played_close_sfx);
         } else {
             // Check F1 / R3 instant graphics toggle and F2 / Gamepad Back settings toggle
             input_proxy.poll();
@@ -1546,7 +1651,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                 } else if (is_gpu_race_active() && !classic_graphics) {
                     set_free_cam(true, frame_start_ns, true);
                 } else if (is_gpu_race_active() && classic_graphics) {
-                    show_toast(frame_start_ns, "Free Cam requires Enhanced Graphics [F1]", true);
+                    show_toast(frame_start_ns, "FREE CAM REQUIRES ENHANCED GRAPHICS (F1)", true);
                 }
             }
             if (input_proxy.consume_screenshot_request() || sdl_input.f12_screenshot_requested) {
@@ -1586,14 +1691,6 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
         const u64 t_sim_start = SDL_GetTicksNS();
         i32 sim_steps_this_frame = 0;
         if (!settings_open) {
-            if (pending_exit_page_10) {
-                if (ctx.menu.active_page != 10 || --exit_page_10_guard <= 0) {
-                    pending_exit_page_10 = false;
-                } else if (ctx.menu.control_delay == 0) {
-                    input_proxy.inject_key_tap(EnhancedInputProxy::kScanEsc);
-                }
-            }
-
             const bool race_timed =
                 ctx.game.in_race != 0 && ctx.world.timing.active && ctx.platform.race_paused == 0;
             if (race_timed && !was_racing_timed) {
@@ -1602,6 +1699,13 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             was_racing_timed = race_timed;
 
             auto run_one_tick = [&]() -> bool {
+                if (pending_exit_page_10) {
+                    if (ctx.menu.active_page != 10 || --exit_page_10_guard <= 0) {
+                        pending_exit_page_10 = false;
+                    } else if (ctx.menu.control_delay == 0 && !input_proxy.has_injected_events()) {
+                        input_proxy.inject_key_tap(EnhancedInputProxy::kScanEsc);
+                    }
+                }
                 if (ctx.game.race_load_stage == 2) {
                     sync_core_classic_resolution(enh_profile.config().classic_resolution, false);
                 }
@@ -1720,6 +1824,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             int fb_w = 0, fb_h = 0;
             SDL_GetWindowSizeInPixels(window, &fb_w, &fb_h);
             const bool gpu_race_active = is_gpu_race_active();
+            bool drew_menu_settings_screen = false;
             f64 alpha_used = 1.0;
             const u64 t_ren_start = SDL_GetTicksNS();
             if (gpu_race_active) {
@@ -1824,7 +1929,25 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
 
                 if (!drew_cross_wipe) {
                     bool drew_hd_menu = false;
-                    if (want_hd) {
+                    if (settings_open && HdInGameMenuRenderer::can_render_hd(ctx) &&
+                        hd_menu_renderer.assets_loaded()) {
+                        const auto b_aspect =
+                            (cfg.menu_backdrop_aspect == MenuBackdropAspect::aspect_4_3)
+                                ? rd::ui::BackdropAspect::aspect_4_3
+                                : rd::ui::BackdropAspect::cover;
+                        const std::string_view msg =
+                            (frame_start_ns < status_until_ns) ? std::string_view(status_msg)
+                                                               : std::string_view{};
+                        const f32 wprog = settings_wave_t > 0.0f
+                                              ? std::max(0.01f, settings_wave_t * 45.0f)
+                                              : 0.0f;
+                        hd_menu_renderer.backdrop().advance(dt_s);
+                        drew_hd_menu = ui_renderer.draw_settings_screen(
+                            hd_menu_renderer.pipeline(), hd_menu_renderer.backdrop(),
+                            hd_menu_renderer.band_compositor(), fb_w, fb_h, settings_menu, b_aspect,
+                            wprog, msg, settings_time_s);
+                        drew_menu_settings_screen = drew_hd_menu;
+                    } else if (want_hd) {
                         drew_hd_menu = hd_menu_renderer.render(ctx, fb_w, fb_h, cfg, dt_s, 0);
                     }
                     if (!drew_hd_menu) {
@@ -1861,10 +1984,12 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                 ui_renderer.draw_mode_toast(fb_w, fb_h, mode_toast_msg, mode_toast_classic,
                                             toast_alpha);
             }
-            if (settings_open) {
+            if (settings_open && !drew_menu_settings_screen) {
                 const std::string_view msg =
-                    (frame_start_ns < status_until_ns) ? std::string_view(status_msg) : std::string_view{};
-                ui_renderer.draw_settings_overlay(fb_w, fb_h, settings_menu, msg);
+                    (frame_start_ns < status_until_ns) ? std::string_view(status_msg)
+                                                       : std::string_view{};
+                ui_renderer.draw_settings_overlay(fb_w, fb_h, settings_menu, msg,
+                                                  gpu_race_active, settings_time_s);
             }
             if (perf_overlay_open) {
                 // Compute rolling min/max/1%-low FPS from frame history
@@ -2137,10 +2262,10 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                 if (capture_gl_screenshot(gl_api, fb_w, fb_h, shots_root, tag, &saved_path,
                                           &shot_err)) {
                     std::cout << "Screenshot saved: " << saved_path.string() << '\n';
-                    show_toast(frame_start_ns, "Saved: " + saved_path.filename().string(), false);
+                    show_toast(frame_start_ns, "SAVED: " + saved_path.filename().string(), false);
                 } else {
                     std::cerr << "Screenshot failed: " << shot_err << '\n';
-                    show_toast(frame_start_ns, "Screenshot failed", true);
+                    show_toast(frame_start_ns, "SCREENSHOT FAILED", true);
                 }
             }
             prev_ui_ms = static_cast<f64>(SDL_GetTicksNS() - t_ui_start) * 1e-6;
@@ -2186,6 +2311,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
         SDL_SetWindowRelativeMouseMode(window, false);
     }
     if (!ctx.menu.exit_requested) profile.store(engine);
+    menu_sfx.shutdown();
     engine.shutdown();
     return 0;
 }

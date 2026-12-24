@@ -460,6 +460,97 @@ void ClayGlRenderer::draw_ignition_card(const Clay_BoundingBox& bb, const Custom
     }
 }
 
+void ClayGlRenderer::draw_ignition_pill(const Clay_BoundingBox& bb, const CustomCommand& cc,
+                                        const MenuAssetBundle* assets, f32 layout_w, f32 layout_h) {
+    if (bb.width <= 0.0f || bb.height <= 0.0f) return;
+
+    if (assets && assets->loaded() && band_rgba_tex_) {
+        flush_batch(layout_w, layout_h);
+        const i32 s = std::max<i32>(1, cc.pill_scale);
+        const i32 w = std::clamp<i32>(
+            static_cast<i32>(std::lround(bb.width / static_cast<f32>(s))) - 30, 12, 640);
+        const i32 pad_w = w + 96;
+        constexpr i32 kPadH = 44;
+        band_idx_scratch_.assign(static_cast<std::size_t>(pad_w) * kPadH, 0u);
+        const gfx::MenuPanel panel{32, 0, w, 0, cc.pill_blue ? 1 : 0};
+        if (gfx::draw_menu_panels(band_idx_scratch_, pad_w, assets->panel_tiles(),
+                                  std::span<const gfx::MenuPanel>(&panel, 1))) {
+            i32 min_x = pad_w, max_x = -1, min_y = kPadH, max_y = -1;
+            for (i32 y = 0; y < kPadH; ++y) {
+                const u8* row = band_idx_scratch_.data() + static_cast<std::size_t>(y) * pad_w;
+                for (i32 x = 0; x < pad_w; ++x) {
+                    if (row[x] != 0u) {
+                        if (x < min_x) min_x = x;
+                        if (x > max_x) max_x = x;
+                        if (y < min_y) min_y = y;
+                        if (y > max_y) max_y = y;
+                    }
+                }
+            }
+            if (max_x >= min_x && max_y >= min_y) {
+                const i32 crop_w = max_x - min_x + 1;
+                const i32 crop_h = max_y - min_y + 1;
+                band_rgba_scratch_.assign(
+                    static_cast<std::size_t>(crop_w) * static_cast<std::size_t>(crop_h) * 4u, 0u);
+                const auto& pal = assets->menu_palette();
+                for (i32 y = 0; y < crop_h; ++y) {
+                    const u8* src =
+                        band_idx_scratch_.data() +
+                        static_cast<std::size_t>(min_y + y) * pad_w + min_x;
+                    u8* dst = band_rgba_scratch_.data() +
+                              static_cast<std::size_t>(y) * static_cast<std::size_t>(crop_w) * 4u;
+                    for (i32 x = 0; x < crop_w; ++x) {
+                        const u8 idx = src[x];
+                        if (idx == 0u) continue;
+                        u8 a = 228u;
+                        if (idx >= 240u || idx == 229u) a = 250u;
+                        else if (idx <= 5u) a = 150u;
+                        dst[x * 4 + 0] = pal[idx].r;
+                        dst[x * 4 + 1] = pal[idx].g;
+                        dst[x * 4 + 2] = pal[idx].b;
+                        dst[x * 4 + 3] = a;
+                    }
+                }
+                gl_->ActiveTexture(GL_TEXTURE0);
+                gl_->BindTexture(GL_TEXTURE_2D, band_rgba_tex_);
+                gl_->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+                gl_->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+                gl_->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+                gl_->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+                gl_->PixelStorei(GL_UNPACK_ALIGNMENT, 1);
+                gl_->TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, crop_w, crop_h, 0, GL_RGBA,
+                                GL_UNSIGNED_BYTE, band_rgba_scratch_.data());
+                band_tex_w_ = crop_w;
+                band_tex_h_ = crop_h;
+                bound_tex_ = band_rgba_tex_;
+                push_quad(bb.x, bb.y, bb.x + bb.width, bb.y + bb.height, 0.0f, 0.0f, 1.0f, 1.0f,
+                          cc.tint, 2.0f);
+                return;
+            }
+        }
+    }
+
+    // Pre-asset rounded Ignition chrome pill fallback
+    const f32 alpha_scale = std::clamp(cc.tint.a / 255.0f, 0.0f, 1.0f);
+    const f32 r_outer = bb.height * 0.5f;
+    const f32 r_mid = std::max(1.0f, r_outer - 2.0f);
+    const f32 r_in = std::max(1.0f, r_outer - 3.5f);
+    const Clay_CornerRadius rad_outer{r_outer, r_outer, r_outer, r_outer};
+    const Clay_CornerRadius rad_mid{r_mid, r_mid, r_mid, r_mid};
+    const Clay_CornerRadius rad_in{r_in, r_in, r_in, r_in};
+    push_quad(bb.x + 2.0f, bb.y + 2.0f, bb.x + bb.width + 2.0f, bb.y + bb.height + 2.0f, 0, 0, 1, 1,
+              Clay_Color{0.0f, 0.0f, 0.0f, 140.0f * alpha_scale}, 0.0f, rad_outer);
+    push_quad(bb.x, bb.y, bb.x + bb.width, bb.y + bb.height, 0, 0, 1, 1,
+              Clay_Color{245.0f, 245.0f, 245.0f, 245.0f * alpha_scale}, 0.0f, rad_outer);
+    push_quad(bb.x + 2.0f, bb.y + 2.0f, bb.x + bb.width - 2.0f, bb.y + bb.height - 2.0f, 0, 0, 1, 1,
+              Clay_Color{8.0f, 8.0f, 10.0f, 245.0f * alpha_scale}, 0.0f, rad_mid);
+    const Clay_Color body = cc.pill_blue
+                                ? Clay_Color{24.0f, 88.0f, 200.0f, 228.0f * alpha_scale}
+                                : Clay_Color{181.0f, 16.0f, 16.0f, 228.0f * alpha_scale};
+    push_quad(bb.x + 3.5f, bb.y + 3.5f, bb.x + bb.width - 3.5f, bb.y + bb.height - 3.5f, 0, 0, 1, 1,
+              body, 0.0f, rad_in);
+}
+
 void ClayGlRenderer::draw_ignition_progress(const Clay_BoundingBox& bb, const CustomCommand& cc,
                                             f32 layout_w, f32 layout_h) {
     (void)layout_w;
@@ -673,6 +764,9 @@ void ClayGlRenderer::render_rgba_pass(Clay_RenderCommandArray cmds, UiFontAtlas&
             switch (cc->kind) {
             case CustomKind::ignition_card:
                 draw_ignition_card(bb, *cc, assets, layout_w, layout_h);
+                break;
+            case CustomKind::ignition_pill:
+                draw_ignition_pill(bb, *cc, assets, layout_w, layout_h);
                 break;
             case CustomKind::ignition_progress:
                 draw_ignition_progress(bb, *cc, layout_w, layout_h);

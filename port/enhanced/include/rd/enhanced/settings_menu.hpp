@@ -2,11 +2,15 @@
 #define RD_ENHANCED_SETTINGS_MENU_HPP
 
 #include <rd/enhanced/enhanced_config.hpp>
+#include <rd/ui/ignition_menu.hpp>
+#include <rd/ui/ignition_menu_renderer.hpp>
 
 #include <string>
+#include <string_view>
 
 namespace rd::enhanced {
 
+// Legacy row identifiers retained for callers/tests referencing logical settings items.
 enum class SettingsRow {
     display_mode = 0,
     resolution_preset,
@@ -36,25 +40,39 @@ enum class MenuInput {
     confirm,
     cancel,
     backspace,
+    page_prev,
+    page_next,
 };
 
 struct MenuStepResult {
     bool live_apply = false;
     bool save_requested = false;
     bool close_requested = false;
+    bool page_changed = false;
+    bool classic_graphics_changed = false;
+    bool debug_overlay_changed = false;
+    rd::ui::MenuSoundEvent sound = rd::ui::MenuSoundEvent::none;
+    std::string notice_text;
 };
 
 class EnhancedSettingsMenu {
   public:
-    void open(const EnhancedConfig& current);
+    void open(const EnhancedConfig& current, bool classic_graphics = false,
+              bool debug_overlay = false);
 
     MenuStepResult handle_input(MenuInput input);
     MenuStepResult handle_digit(char digit);
+    MenuStepResult handle_char(char ch);
+    MenuStepResult handle_mouse_click(const rd::ui::MenuHitResult& hit);
     void select_row(int index);
+    bool enter_page(std::string_view page_id);
 
-    bool editing_number() const noexcept { return editing_number_; }
-    int selected_row() const noexcept { return selected_; }
-    int row_count() const noexcept { return static_cast<int>(SettingsRow::count); }
+    const rd::ui::IgnitionMenuController& controller() const noexcept { return ctrl_; }
+    std::string_view current_page_id() const noexcept;
+
+    bool editing_number() const noexcept { return ctrl_.is_editing(); }
+    int selected_row() const noexcept { return ctrl_.selected_index(); }
+    int row_count() const noexcept;
     bool row_enabled(int index) const noexcept;
     std::string row_label(int index) const;
     std::string row_value(int index) const;
@@ -63,21 +81,23 @@ class EnhancedSettingsMenu {
     void mark_saved() noexcept { dirty_ = false; }
 
     const EnhancedConfig& working_config() const noexcept { return cfg_; }
+    bool classic_graphics() const noexcept { return classic_graphics_; }
+    bool debug_overlay() const noexcept { return debug_overlay_; }
+    void sync_session_flags(bool classic_graphics, bool debug_overlay) noexcept;
 
   private:
     EnhancedConfig cfg_{};
-    int selected_ = 0;
+    bool classic_graphics_ = false;
+    bool debug_overlay_ = false;
     bool dirty_ = false;
-    bool editing_number_ = false;
-    std::string edit_buf_;
     int preset_index_ = 0;
+    rd::ui::IgnitionMenuController ctrl_;
 
     int compute_preset_index(const EnhancedConfig& cfg) const noexcept;
     void apply_preset(int idx) noexcept;
-    MenuStepResult adjust_row(int index, int delta);
-    void begin_number_edit();
-    MenuStepResult commit_number_edit();
-    void move_selection(int delta);
+    void build_pages();
+    void sync_items_from_config();
+    MenuStepResult apply_event(const rd::ui::MenuStepEvent& ev);
 };
 
 } // namespace rd::enhanced

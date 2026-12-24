@@ -83,6 +83,7 @@ Launch with `port/build-rel/racing_dynamite` (recommended Release build for Enha
 
 ## Documentation
 
+- [Code intent & architecture notes (`src/md`)](port/md/README.md)
 - [Project status, roadmap & behavioral coverage](docs/project_status.md)
 - [Native port internals, C adapters & `rd_headless` replays](docs/native_port.md)
 - [Checking & maintaining a qualified checkout](docs/qualified_checkout.md)
