@@ -67,8 +67,8 @@ Controls InputState::controls(std::array<i32, 2> modes, u32 player, bool auto_ac
         out.throttle = (stick.buttons & 1) ? 100 : 0;
         out.brake = (stick.buttons & 2) ? 100 : 0;
     } else {
-        out.throttle = std::max(0, -stick.y);
-        out.brake = std::max(0, stick.y);
+        out.throttle = std::max<i32>(0, -stick.y);
+        out.brake = std::max<i32>(0, stick.y);
     }
     if (auto_accelerate && !out.brake) out.throttle = 100;
     return out;

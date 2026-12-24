@@ -141,7 +141,7 @@ bool Engine::process_pause() {
     auto& result = w.results;
     using Results = RaceWorldState::Results;
     if (w.results_fading()) return true;
-    const auto language = std::min(5u, w.settings.language_id);
+    const auto language = std::min<u32>(5u, w.settings.language_id);
     auto held = [&](int key) { return ctx_.input.key(key).held; };
     // Race_UpdateResultsUi leaves the client's confirmation pending flag clear.
     const auto network = w.settings.multiplayer_mode;
@@ -227,7 +227,7 @@ bool Engine::process_pause() {
             if (edge(direction < 0 ? 203 : 205) && p.selection == 3 && check_cd_media_present() &&
                 init_cd_tracks()) {
                 auto& mode = w.settings.cd_track_mode;
-                mode = std::clamp(mode + direction, -1, ctx_.cd.track_count);
+                mode = std::clamp<i32>(mode + direction, -1, ctx_.cd.track_count);
                 select_race_music();
                 start_race_music();
             }
@@ -354,11 +354,11 @@ bool Engine::draw_pause() {
     auto& pixels = surface.pixels;
     std::ranges::copy(p.backdrop, pixels.begin());
     const int width = surface.width, height = surface.height;
-    PauseInput input{width, height, int(std::min(5u, w.settings.language_id)), w.settings.game_mode,
+    PauseInput input{width, height, int(std::min<u32>(5u, w.settings.language_id)), w.settings.game_mode,
                      w.settings.multiplayer_mode, w.timing.trial_ticks, ctx_.game.is_attract_demo_mode,
                      w.results.page, ctx_.game.championship_credits, p.selection, p.prompt,
                      w.settings.cd_track_mode, ctx_.cd.race_track, &ctx_,
-                     [](void* opaque, const char* text, int slot) {
+                     [](void* opaque, const char* text, int slot) -> int {
                          auto& ctx = *static_cast<EngineContext*>(opaque);
                          return ctx.fonts.get_text_width(text, ctx.fonts.system_fonts[slot]);
                      }};

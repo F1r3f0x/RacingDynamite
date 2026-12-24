@@ -58,7 +58,10 @@ i32 FontSystem::get_text_width(std::string_view text, i32 font_id) noexcept {
         file_error_line = 1040;
         return 0;
     }
-    return rd_font_width(fonts.data(), font_id, text.data(), text.size(), &file_error_line);
+    int err = file_error_line;
+    const i32 width = rd_font_width(fonts.data(), font_id, text.data(), text.size(), &err);
+    file_error_line = err;
+    return width;
 }
 
 i32 FontSystem::draw_text(const SpriteAtlas& atlas, Renderer2D& renderer,

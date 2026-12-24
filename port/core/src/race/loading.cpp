@@ -51,7 +51,7 @@ bool Engine::prepare_loading(RaceWorldState& world, const std::string& base) {
     if (!renderer.configure(layer.data(), 320, 320, 200, 8) || !renderer.set_clip(0, 0, 320, 200))
         return false;
     renderer.set_render_lookup(g.lookup.data());
-    const auto language = std::min(5u, world.settings.language_id);
+    const auto language = std::min<u32>(5u, world.settings.language_id);
     auto measure = [](void* context, const char* text, i32 slot) -> i32 {
         auto& fonts = static_cast<EngineContext*>(context)->fonts;
         return fonts.get_text_width(text, fonts.system_fonts[slot]);

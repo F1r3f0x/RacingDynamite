@@ -97,7 +97,7 @@ i32 MenuState::course_count() const {
 }
 
 void MenuState::configure_cars() {
-    i32 selected[] = {std::max(0, values[17][0]), std::max(0, values[16][0])};
+    i32 selected[] = {std::max<i32>(0, values[17][0]), std::max<i32>(0, values[16][0])};
     available_cars = rd_menu_cars(settings_.menu_setting_player_count, settings_.menu_setting_player_mode,
                                   car_map.data(), selected);
     values[17][0] = selected[0];
@@ -123,7 +123,7 @@ formats::BtzSettings MenuState::apply_settings() {
 namespace {
     using Transport = hal::INetworkTransport;
     const RdLobbyOps ops{
-        [](void* ctx, u32* connected) {
+        [](void* ctx, u32* connected) -> i32 {
             auto& transport = *static_cast<Transport*>(ctx);
             transport.poll_players();
             auto count = transport.peer_count();
@@ -154,7 +154,7 @@ void MenuState::tick_lobby(hal::INetworkTransport& network, bool closing) {
     if (!lobby_initialized_) {
         apply_settings();
         if (session.mode == 3 && settings_.game_mode != 2)
-            network.limit_peers(std::clamp(settings_.num_racers - 1, 1, 7));
+            network.limit_peers(std::clamp<i32>(settings_.num_racers - 1, 1, 7));
         lobby_initialized_ = true;
     }
     if (settings_.game_mode == 2 && network.peer_count() <= 7)

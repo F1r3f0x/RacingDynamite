@@ -377,7 +377,7 @@ bool Engine::draw_menu(double delta) {
         }
         renderer.set_render_lookup(g.lookup.data());
         if (!idle && page == 14) {
-            const auto drivers = std::span(settings.driver_types).first(std::clamp(settings.num_racers, 0, 8));
+            const auto drivers = std::span(settings.driver_types).first(std::clamp<i32>(settings.num_racers, 0, 8));
             auto human = [](int type) { return type == 0 || type == 2; };
             const int count = int(std::ranges::count_if(drivers, human));
             int slot = 0;

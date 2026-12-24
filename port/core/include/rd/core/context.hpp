@@ -617,14 +617,14 @@ struct RaceWorldState {
     struct Results {
         std::array<bool, 2> published{};
         int page = 0, selection = 0, fade = 100;
-        int angle = 0, leader = 0, debounce = 0;
+        i32 angle = 0, leader = 0, debounce = 0;
         bool cinematic = false;
         int award_tier = -1;
         double reject_phase = 0;
         int revealed = 0, reveal_width = 0;
         bool visible = true;
         void cycle_camera() { angle = (angle + 1) % 4; }
-        std::array<int, 8> scores{};
+        std::array<i32, 8> scores{};
         enum Exit { none, quit, retry, advance } exit = none;
     } results;
     void begin_finish();

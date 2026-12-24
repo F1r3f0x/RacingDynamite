@@ -21,7 +21,7 @@ RdSubsystems subsystems(EngineContext& ctx) {
             surfaces.backbuffer_count = 1;
             return surfaces.install();
         },
-        [](void* p) {
+        [](void* p) -> i32 {
             auto& c = *static_cast<EngineContext*>(p);
             c.renderer_2d = {};
             c.sprites.init();
@@ -41,18 +41,18 @@ RdSubsystems subsystems(EngineContext& ctx) {
             return c.surfaces.shutdown();
         },
         rd_sprite_open, rd_sprite_shutdown,
-        [](void* p) {
+        [](void* p) -> i32 {
             auto& c = *static_cast<EngineContext*>(p);
             if (c.services.clock)
                 c.platform.last_frame_time_ms = static_cast<u32>(c.services.clock->monotonic_ms());
             c.input = input::InputState{c.platform.last_frame_time_ms};
             return 1;
         },
-        [](void* p) {
+        [](void* p) -> i32 {
             static_cast<EngineContext*>(p)->input = input::InputState{};
             return 1;
         },
-        [](void* p, const unsigned char* rgb) {
+        [](void* p, const unsigned char* rgb) -> int {
             auto& c = *static_cast<EngineContext*>(p);
             return (c.surfaces.*c.surfaces.dispatch.set_palette)(c.primary_surface, rgb);
         }
@@ -198,7 +198,7 @@ void Engine::select_race_music() {
     int track = w.settings.cd_track_mode;
     if (track == 0) {
         constexpr int tracks[] = {2, 3, 4, 5, 6, 6, 7};
-        track = std::min(count, tracks[w.track.index]);
+        track = std::min<i32>(count, tracks[w.track.index]);
     } else if (track == -1) {
         track = 1 + int(w.random_unit() * count);
     }

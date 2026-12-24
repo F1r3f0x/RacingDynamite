@@ -38,7 +38,7 @@ void RaceWorldState::check_records(std::size_t index) {
     constexpr const char* track_time[] = {"TRACK RECORD", "STRECHENREKORD", "RECORD DELLA PISTA",
         "RECORD DE PISTA", "BAN REKORD", "RECORD DU CIRCUIT"};
     const auto& r = racers[index];
-    const auto lang = std::min(5u, settings.language_id);
+    const auto lang = std::min<u32>(5u, settings.language_id);
     const bool local = index == 0 || (index == 1 && settings.game_splitscreen);
     const int target = settings.game_splitscreen ? int(index) : -1;
     if (r.lap_best < timing.track_best) {
@@ -98,10 +98,10 @@ void blit(gfx::LisaViewport clip, std::span<u8> dst, const RaceRasterTables& tab
     if (tables.panel_lookup.size() != 65536 || stride <= 0 || sx < 0 || sy < 0 || sx + width > pitch ||
         std::size_t((sy + height) * pitch) > sheet.size()) return;
     const int rows = int(dst.size() / stride);
-    const int first = std::max(clip.left, 0) - x;
-    const int last = std::min({width, stride - x, clip.right + 1 - x});
-    const int end = std::min({height, rows - y, clip.bottom + 1 - y});
-    for (int j = std::max(0, std::max(clip.top, 0) - y); j < end; ++j) {
+    const int first = std::max<i32>(clip.left, 0) - x;
+    const int last = std::min<i32>({width, stride - x, clip.right + 1 - x});
+    const int end = std::min<i32>({height, rows - y, clip.bottom + 1 - y});
+    for (int j = std::max<i32>(0, std::max<i32>(clip.top, 0) - y); j < end; ++j) {
         auto src = (sy + j) * pitch + sx;
         auto dest = (y + j) * stride + x;
         for (int k = std::max(0, first); k < last; ++k) {
@@ -232,7 +232,7 @@ bool Engine::draw_hud(std::size_t index, const gfx::LisaRasterContext& frame) {
         constexpr const char* warning[] = {"WARNING, YOU'RE LAST!", "SIE SIND LETZTER!",
             "ATTENZIONE, SEI ULTIMO", "AVISO, ERES EL ULTIMO", "VARNING, DU LIGGER SIST!",
             "ATTENTION, VOUS ETES DERNIER!"};
-        w.notify(warning[std::min(5u, w.settings.language_id)], 0, 1,
+        w.notify(warning[std::min<u32>(5u, w.settings.language_id)], 0, 1,
                  w.settings.game_splitscreen ? int(index) : -1);
     }
     panel(clip, pixels, w.raster, sheet, h, 3, dial_right + coords[5], dial_bottom + coords[6]);

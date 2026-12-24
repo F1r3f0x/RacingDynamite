@@ -5,7 +5,12 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-option(RD_ENABLE_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" ON)
+if(CMAKE_CROSSCOMPILING)
+    set(RD_ENABLE_SANITIZERS_DEFAULT OFF)
+else()
+    set(RD_ENABLE_SANITIZERS_DEFAULT ON)
+endif()
+option(RD_ENABLE_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" ${RD_ENABLE_SANITIZERS_DEFAULT})
 
 set(RD_COMMON_FLAGS
     -Wall
@@ -432,9 +437,11 @@ add_library(rd_core STATIC
     core/src/gfx/image_resources.cpp
     core/src/gfx/surface_system.cpp
 )
-# Keep the VC4.2 compatibility headers out of the C++ standard library.
-target_include_directories(rd_core PUBLIC core/include PRIVATE
-    "$<$<COMPILE_LANGUAGE:C>:${CMAKE_CURRENT_SOURCE_DIR}/../decomp/include>")
+# Keep the VC4.2 compatibility headers out of the C++ standard library and after
+# toolchain system headers (so newlib <stdint.h> is not shadowed by decomp/include/stdint.h).
+target_include_directories(rd_core PUBLIC core/include)
+target_compile_options(rd_core PRIVATE
+    "$<$<COMPILE_LANGUAGE:C>:-idirafter;${CMAKE_CURRENT_SOURCE_DIR}/../decomp/include>")
 set_source_files_properties(../decomp/src/random.c PROPERTIES COMPILE_DEFINITIONS "Log_Printf=rd_random_range_warning")
 set_target_properties(rd_core PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
 target_compile_options(rd_core PUBLIC ${RD_COMMON_FLAGS})
@@ -445,6 +452,10 @@ else()
     set(RD_SOFT_EXT80_DEFAULT ON)
 endif()
 option(RD_SOFT_EXT80 "Use portable software IEEE-754 binary80 extended precision" ${RD_SOFT_EXT80_DEFAULT})
+option(RD_FORCE_PORTABLE_U128 "Force portable 64-bit U128 math in SoftExt80 even on 64-bit hosts" OFF)
+if(RD_FORCE_PORTABLE_U128)
+    target_compile_definitions(rd_core PRIVATE RD_FORCE_PORTABLE_U128=1)
+endif()
 if(RD_SOFT_EXT80)
     target_compile_definitions(rd_core PUBLIC RD_USE_SOFT_EXT80=1)
     set(RD_EXT80_UNITS
@@ -457,6 +468,11 @@ if(RD_SOFT_EXT80)
         LANGUAGE CXX
         COMPILE_OPTIONS "-Wno-write-strings;-Wno-deprecated;-Wno-missing-field-initializers;$<$<CXX_COMPILER_ID:Clang>:-Wno-c++11-narrowing>;$<$<CXX_COMPILER_ID:Clang>:-Wno-c99-extensions>;$<$<CXX_COMPILER_ID:GNU>:-Wno-narrowing>;$<$<CXX_COMPILER_ID:GNU>:-D_Static_assert=static_assert>;$<$<CXX_COMPILER_ID:GNU>:-D_Alignas=alignas>;$<$<CXX_COMPILER_ID:GNU>:-D_Thread_local=thread_local>;-idirafter;${CMAKE_CURRENT_SOURCE_DIR}/../decomp/include"
     )
+endif()
+
+option(RD_BUILD_CORE_ONLY "Build only the OS-free rd_core static library" ${CMAKE_CROSSCOMPILING})
+if(RD_BUILD_CORE_ONLY)
+    return()
 endif()
 
 find_package(PkgConfig REQUIRED)

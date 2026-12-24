@@ -152,6 +152,7 @@ def sprites(renderer, dispatch, sprite):
     submit = submit.replace('GfxPoint2D', 'RdSpritePoint').replace('GfxSpriteRequest', 'SpriteRequest')
     submit = submit.replace('uint32_t word4, value, origin_y;', 'uintptr_t word4; uint32_t value, origin_y;\n    SpritePacket packet;')
     submit = submit.replace('g_spriteRasterPacket.', 'packet.').replace('g_spritePreparedStorage', 'packet.prepared')
+    submit = submit.replace('(const int *)request->coefficients', '(const int32_t *)request->coefficients')
     submit = submit.replace('Gfx_CopySpriteDescriptor(&descriptor, handle->image_id);', """rd_sprite_copy(draw->store, &descriptor, handle->image_id);
     if ((int32_t)descriptor.words[1] <= 0 || (int32_t)descriptor.words[2] <= 0) return;
     if (descriptor.words[1] > 256 || descriptor.words[2] > 256) { draw->standalone = 1; return; }""")

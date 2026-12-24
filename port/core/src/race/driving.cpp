@@ -270,7 +270,7 @@ void RaceWorldState::apply_controls(std::size_t i, DriverControls controls, inpu
         for (int k : {4, 5}) {
             if (held(k) && r.shift_latch != player.key_bindings[k]) {
                 r.shift_latch = player.key_bindings[k];
-                r.gear = std::clamp(r.gear + (k == 4 ? 1 : -1), 0, 2);
+                r.gear = std::clamp<i32>(r.gear + (k == 4 ? 1 : -1), 0, 2);
             }
         }
         if (!held(4) && !held(5)) r.shift_latch = 0;

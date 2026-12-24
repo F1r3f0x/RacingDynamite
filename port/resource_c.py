@@ -743,7 +743,7 @@ static int sprite_pack(RdSpriteStore *store, RdSpriteWords *record) {{
     record->words[5] = view.stride;
     return 1;
 }}
-int rd_sprite_image_native(void *context, const RdSpriteWords *descriptor, int32_t image_id) {{
+int32_t rd_sprite_image_native(void *context, const RdSpriteWords *descriptor, int32_t image_id) {{
     RdSpriteStore *store = context;
     RdResourceTable *table = &store->table;
     image_id = rd_image_slot(table, descriptor != NULL, image_id);

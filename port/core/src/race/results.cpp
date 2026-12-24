@@ -14,7 +14,7 @@ bool RaceWorldState::qualified() const {
     return top(0) || (settings.game_splitscreen && racers.size() > 1 && top(1));
 }
 bool RaceWorldState::last_track() const {
-    return settings.track_index >= std::min(6, 4 + settings.difficulty_tier);
+    return settings.track_index >= std::min<i32>(6, 4 + settings.difficulty_tier);
 }
 int RaceWorldState::points(std::size_t index) const {
     return rd_finish_points(racers[index].finish_position);
@@ -224,7 +224,7 @@ std::vector<RaceWorldState::AwardLine> RaceWorldState::award_lines(int pitch, in
     auto format = [](std::string_view pattern, std::string_view value) {
         return std::string(pattern).replace(pattern.find('%'), 2, value);
     };
-    const auto lang = std::min(5u, settings.language_id);
+    const auto lang = std::min<u32>(5u, settings.language_id);
     const int place = championship_place(0);
     const auto& line = message[lang];
     const auto score = std::to_string(results.scores[0] + points(0));
@@ -270,7 +270,7 @@ bool Engine::draw_results() {
         alignment = 0;
         return ok;
     };
-    const auto lang = std::min(5u, w.settings.language_id);
+    const auto lang = std::min<u32>(5u, w.settings.language_id);
     const auto labels = rd_board_text(lang, result.page, w.settings.game_mode, w.settings.multiplayer_mode,
                                       result.page == 5 && w.qualified(), w.last_track());
     if (result.page == 8) {

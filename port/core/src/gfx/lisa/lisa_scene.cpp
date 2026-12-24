@@ -99,7 +99,7 @@ bool LisaSystem::emit_primitive(LisaRasterCommand t, u32 header, i16 material, B
     }
     default: return false;
     }
-    t.bucket = std::max(0, depth);
+    t.bucket = std::max<i32>(0, depth);
     raster_packet_storage.push_back(t);
     return true;
 }

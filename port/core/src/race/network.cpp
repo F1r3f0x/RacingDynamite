@@ -75,7 +75,7 @@ void RaceWorldState::exchange_race(const RdMenuSession& session, hal::INetworkTr
     }
     rd_race_packets(&packets, &session, &network_callbacks(), &transport,
                     network_racers.data(), network_physics.data(), timing.elapsed,
-                    [](void* world, const char* text, int duration, int interval, int target) {
+                    [](void* world, const char* text, i32 duration, i32 interval, i32 target) {
                         static_cast<RaceWorldState*>(world)->notify(text, duration, interval, target);
                     }, this);
     for (std::size_t i = 0; i < n; ++i) {

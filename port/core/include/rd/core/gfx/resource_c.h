@@ -143,7 +143,7 @@ void rd_instances_init(RdInstanceRegistry *registry);
 void rd_instances_destroy(RdInstanceRegistry *registry);
 int32_t rd_instance_op(RdInstanceRegistry *registry, const RdInstance *input, int32_t id);
 void rd_instance_copy(const RdInstanceRegistry *registry, RdInstance *output, int32_t id);
-int rd_instance_clear(RdInstanceRegistry *registry, int scan);
+int rd_instance_clear(RdInstanceRegistry *registry, int32_t scan);
 // With existing IDs, update in place. Otherwise append new instance IDs
 // for the supplied meshes. The logical count excludes the zero terminator.
 int rd_instances_transform(RdInstanceRegistry *registry, const uint32_t *source, size_t source_count,
@@ -175,7 +175,7 @@ typedef struct {
 
 void rd_sprites_init(RdSpriteStore *store);
 void rd_sprites_destroy(RdSpriteStore *store);
-int rd_sprite_image_native(void *context, const RdSpriteWords *descriptor, int32_t image_id);
+int32_t rd_sprite_image_native(void *context, const RdSpriteWords *descriptor, int32_t image_id);
 // Create owns words 6 and 7, even if the caller replaces words 0 and 4.
 // Copy borrows from the store until the source image is replaced or freed.
 int rd_sprite_create(const RdSpriteStore *store, RdSpriteWords *descriptor, int image_id);

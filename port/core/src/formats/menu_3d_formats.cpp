@@ -87,10 +87,10 @@ bool parse_text_mesh(std::string_view text, f32 coord_scale, ImportedMesh& out) 
     while (pos != std::string_view::npos) {
         const std::size_t nl = text.find_first_of("\r\n", pos);
         const std::string line_str(text.substr(pos, nl == std::string_view::npos ? std::string_view::npos : nl - pos));
-        i32 ignored = 0;
-        u32 i0 = 0, i1 = 0, i2 = 0;
+        int ignored = 0;
+        unsigned int i0 = 0, i1 = 0, i2 = 0;
         if (std::sscanf(line_str.c_str(), "%d %u %u %u", &ignored, &i0, &i1, &i2) == 4) {
-            out.faces.push_back(ImportedFace{i0, i1, i2, 0, 0, 0, 0, 0, 0, {}});
+            out.faces.push_back(ImportedFace{static_cast<u32>(i0), static_cast<u32>(i1), static_cast<u32>(i2), 0, 0, 0, 0, 0, 0, {}});
         }
         pos = text_mesh_next_line(text, pos);
     }

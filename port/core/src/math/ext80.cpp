@@ -7,12 +7,119 @@
 namespace rd {
 namespace {
 
+#if defined(__SIZEOF_INT128__) && !defined(RD_FORCE_PORTABLE_U128)
 __extension__ using u128 = unsigned __int128;
-__extension__ using i128 = __int128;
 
 constexpr u128 make_u128(uint64_t hi, uint64_t lo) noexcept {
     return (static_cast<u128>(hi) << 64) | static_cast<u128>(lo);
 }
+#else
+struct u128 {
+    uint64_t lo = 0;
+    uint64_t hi = 0;
+
+    constexpr u128() noexcept = default;
+    constexpr u128(uint64_t v) noexcept : lo(v), hi(0) {}
+    constexpr u128(uint64_t h, uint64_t l) noexcept : lo(l), hi(h) {}
+
+    constexpr explicit operator uint64_t() const noexcept { return lo; }
+    constexpr explicit operator bool() const noexcept { return (hi | lo) != 0; }
+
+    friend constexpr bool operator==(u128 a, u128 b) noexcept { return a.hi == b.hi && a.lo == b.lo; }
+    friend constexpr bool operator!=(u128 a, u128 b) noexcept { return !(a == b); }
+    friend constexpr bool operator<(u128 a, u128 b) noexcept { return a.hi < b.hi || (a.hi == b.hi && a.lo < b.lo); }
+    friend constexpr bool operator<=(u128 a, u128 b) noexcept { return !(b < a); }
+    friend constexpr bool operator>(u128 a, u128 b) noexcept { return b < a; }
+    friend constexpr bool operator>=(u128 a, u128 b) noexcept { return !(a < b); }
+
+    friend constexpr u128 operator+(u128 a, u128 b) noexcept {
+        const uint64_t l = a.lo + b.lo;
+        const uint64_t c = (l < a.lo) ? 1u : 0u;
+        return u128{a.hi + b.hi + c, l};
+    }
+    friend constexpr u128 operator-(u128 a, u128 b) noexcept {
+        const uint64_t l = a.lo - b.lo;
+        const uint64_t br = (a.lo < b.lo) ? 1u : 0u;
+        return u128{a.hi - b.hi - br, l};
+    }
+    friend constexpr u128 operator|(u128 a, u128 b) noexcept { return u128{a.hi | b.hi, a.lo | b.lo}; }
+    friend constexpr u128 operator&(u128 a, u128 b) noexcept { return u128{a.hi & b.hi, a.lo & b.lo}; }
+
+    friend constexpr u128 operator<<(u128 a, int s) noexcept {
+        if (s <= 0) return a;
+        if (s >= 128) return u128{0, 0};
+        if (s >= 64) return u128{a.lo << (s - 64), 0};
+        return u128{(a.hi << s) | (a.lo >> (64 - s)), a.lo << s};
+    }
+    friend constexpr u128 operator>>(u128 a, int s) noexcept {
+        if (s <= 0) return a;
+        if (s >= 128) return u128{0, 0};
+        if (s >= 64) return u128{0, a.hi >> (s - 64)};
+        return u128{a.hi >> s, (a.hi << (64 - s)) | (a.lo >> s)};
+    }
+
+    static constexpr u128 mul64(uint64_t a, uint64_t b) noexcept {
+        const uint64_t a0 = a & 0xffffffffULL;
+        const uint64_t a1 = a >> 32;
+        const uint64_t b0 = b & 0xffffffffULL;
+        const uint64_t b1 = b >> 32;
+        const uint64_t p00 = a0 * b0;
+        const uint64_t p01 = a0 * b1;
+        const uint64_t p10 = a1 * b0;
+        const uint64_t p11 = a1 * b1;
+        const uint64_t mid = (p00 >> 32) + (p01 & 0xffffffffULL) + (p10 & 0xffffffffULL);
+        const uint64_t hi = p11 + (p01 >> 32) + (p10 >> 32) + (mid >> 32);
+        const uint64_t lo = (mid << 32) | (p00 & 0xffffffffULL);
+        return u128{hi, lo};
+    }
+
+    friend constexpr u128 operator*(u128 a, u128 b) noexcept {
+        u128 p = mul64(a.lo, b.lo);
+        p.hi += a.hi * b.lo + a.lo * b.hi;
+        return p;
+    }
+
+    static constexpr void divmod_u64(u128 num, uint64_t den, u128& q_out, uint64_t& r_out) noexcept {
+        u128 q{0, 0};
+        uint64_t r = 0;
+        for (int i = 127; i >= 0; --i) {
+            const uint64_t bit = (i >= 64) ? ((num.hi >> (i - 64)) & 1u) : ((num.lo >> i) & 1u);
+            const bool overflow = (r >> 63) != 0;
+            r = (r << 1) | bit;
+            if (overflow || r >= den) {
+                r -= den;
+                if (i >= 64) q.hi |= (uint64_t{1} << (i - 64));
+                else q.lo |= (uint64_t{1} << i);
+            }
+        }
+        q_out = q;
+        r_out = r;
+    }
+
+    friend constexpr u128 operator/(u128 a, uint64_t den) noexcept {
+        u128 q;
+        uint64_t r = 0;
+        divmod_u64(a, den, q, r);
+        return q;
+    }
+    friend constexpr u128 operator%(u128 a, uint64_t den) noexcept {
+        u128 q;
+        uint64_t r = 0;
+        divmod_u64(a, den, q, r);
+        return u128{0, r};
+    }
+
+    constexpr u128& operator+=(u128 b) noexcept { *this = *this + b; return *this; }
+    constexpr u128& operator-=(u128 b) noexcept { *this = *this - b; return *this; }
+    constexpr u128& operator|=(u128 b) noexcept { *this = *this | b; return *this; }
+    constexpr u128& operator<<=(int s) noexcept { *this = *this << s; return *this; }
+    constexpr u128& operator>>=(int s) noexcept { *this = *this >> s; return *this; }
+};
+
+constexpr u128 make_u128(uint64_t hi, uint64_t lo) noexcept {
+    return u128{hi, lo};
+}
+#endif
 
 // Signed Q3.124 fixed-point constants (124 fractional bits -> ~60 guard bits past binary80).
 constexpr u128 kQ124_One = make_u128(0x1000000000000000ULL, 0x0000000000000000ULL);

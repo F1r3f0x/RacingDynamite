@@ -16,7 +16,7 @@ bool RaceWorldState::load_sounds(hal::IFileSystem& files, audio::AudioEngine& mi
     sounds = {};
     load_error = "race audio";
     if (!mixer.configure(mixer.sample_rate(), 6, true, 10) ||
-        !mixer.set_master_volume(std::clamp(settings.sfx_volume, 0, 10) * 6550))
+        !mixer.set_master_volume(std::clamp<i32>(settings.sfx_volume, 0, 10) * 6550))
         return false;
     if (settings.sfx_volume <= 0) {
         load_error.clear();
@@ -176,7 +176,7 @@ void RaceWorldState::update_car_audio(std::size_t i, audio::AudioEngine& mixer) 
     }
     rd_car_audio(&l, &state);
     auto set = [&](u32 handle, RdVoice v) {
-        mixer.adjust(handle, std::clamp(v.frequency, 1, 160000), std::clamp(v.volume, 0, 65536));
+        mixer.adjust(handle, std::clamp<i32>(v.frequency, 1, 160000), std::clamp<i32>(v.volume, 0, 65536));
     };
     for (int k = 0; k < 2; ++k) {
         set(car.engine[k], state.engine[k]);

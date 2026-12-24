@@ -144,17 +144,17 @@ int RaceWorldState::update_elimination(audio::AudioEngine* mixer) {
             car.eliminated = true;
             car.elimination_frame = 1;
         },
-        [](void* data, int bank, int group, int sample, int loops, int volume, int frequency,
-           int priority, float x, float z) {
+        [](void* data, i32 bank, i32 group, i32 sample, i32 loops, i32 volume, i32 frequency,
+           i32 priority, float x, float z) {
             auto& ctx = *static_cast<Context*>(data);
             if (ctx.mixer) ctx.world.play_spatial(*ctx.mixer, bank, group, sample, loops, volume,
                                                   frequency, priority, x, z);
         },
-        [](void* data, const char* text, int duration, int interval, int target) {
+        [](void* data, const char* text, i32 duration, i32 interval, i32 target) {
             static_cast<Context*>(data)->world.notify(text, duration, interval, target);
         }};
     const int victim = rd_eliminate(&state, cars, int(racers.size()), settings.game_splitscreen,
-                                    settings.multiplayer_mode, std::min(5u, settings.language_id), &effects);
+                                    settings.multiplayer_mode, std::min<u32>(5u, settings.language_id), &effects);
     if (victim < 0) return -1;
     for (std::size_t i = 0; i < racers.size(); ++i) {
         racers[i].has_quit_or_finished = cars[i].done;
