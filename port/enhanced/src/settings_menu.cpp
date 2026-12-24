@@ -95,6 +95,14 @@ const char* menu_filter_label(MenuFilter f) noexcept {
     return "Nearest";
 }
 
+const char* menu_backdrop_aspect_label(MenuBackdropAspect a) noexcept {
+    switch (a) {
+    case MenuBackdropAspect::cover: return "Cover";
+    case MenuBackdropAspect::aspect_4_3: return "4:3";
+    }
+    return "Cover";
+}
+
 const char* classic_resolution_label(ClassicResolution res) noexcept {
     switch (res) {
     case ClassicResolution::res_320x200: return "320x200";
@@ -175,6 +183,7 @@ std::string EnhancedSettingsMenu::row_label(int index) const {
     case SettingsRow::vsync: return "VSync";
     case SettingsRow::interpolation: return "Frame Interpolation";
     case SettingsRow::menu_filter: return "Menu Scaling Filter";
+    case SettingsRow::menu_backdrop_aspect: return "Backdrop Framing";
     case SettingsRow::classic_resolution: return "Classic Resolution";
     case SettingsRow::perf_overlay: return "Performance Overlay";
     case SettingsRow::apply: return "Apply";
@@ -207,6 +216,8 @@ std::string EnhancedSettingsMenu::row_value(int index) const {
     case SettingsRow::vsync: return vsync_label(cfg_.vsync);
     case SettingsRow::interpolation: return cfg_.interpolation ? "On" : "Off";
     case SettingsRow::menu_filter: return menu_filter_label(cfg_.menu_filter);
+    case SettingsRow::menu_backdrop_aspect:
+        return menu_backdrop_aspect_label(cfg_.menu_backdrop_aspect);
     case SettingsRow::classic_resolution:
         return classic_resolution_label(cfg_.classic_resolution);
     case SettingsRow::perf_overlay: return cfg_.perf_overlay ? "On" : "Off";
@@ -323,6 +334,11 @@ MenuStepResult EnhancedSettingsMenu::adjust_row(int index, int delta) {
         break;
     case SettingsRow::menu_filter:
         cfg_.menu_filter = cycle_enum(cfg_.menu_filter, 2, delta);
+        res.live_apply = true;
+        dirty_ = true;
+        break;
+    case SettingsRow::menu_backdrop_aspect:
+        cfg_.menu_backdrop_aspect = cycle_enum(cfg_.menu_backdrop_aspect, 2, delta);
         res.live_apply = true;
         dirty_ = true;
         break;

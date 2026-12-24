@@ -55,6 +55,11 @@ enum class MenuFilter {
     linear,
 };
 
+enum class MenuBackdropAspect {
+    cover = 0,
+    aspect_4_3 = 1,
+};
+
 enum class ClassicResolution {
     res_320x200 = 0,
     res_640x480 = 1,
@@ -83,6 +88,7 @@ struct EnhancedConfig {
     VsyncMode vsync = VsyncMode::on;
     bool interpolation = true;
     MenuFilter menu_filter = MenuFilter::nearest;
+    MenuBackdropAspect menu_backdrop_aspect = MenuBackdropAspect::cover;
     ClassicResolution classic_resolution = ClassicResolution::res_320x200;
     bool perf_overlay = false;
 

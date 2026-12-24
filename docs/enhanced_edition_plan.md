@@ -2,7 +2,7 @@
 
 This document specifies the design, module boundaries, data formats, rendering pipeline, frame interpolation strategy, and implementation status for the **Enhanced Edition** of Racing Dynamite, alongside the integrated **Launcher** and pre-game **Main Menu**.
 
-> **Status**: Phases 1–4 and the bit-exact `GL_RG8UI` visual-parity renderer upgrade are **implemented and verified** with zero modifications to `port/core/` or `decomp/`.
+> **Status**: Phases 1–4, the bit-exact `GL_RG8UI` visual-parity renderer upgrade, and the Clay UI + HD `TEST.PFM` moving backdrop + HD in-game menus + Dear ImGui mod tools migration ([`ui_framework_plan.md`](ui_framework_plan.md)) are **implemented and verified** with zero modifications to `port/core/` or `decomp/`.
 
 ---
 
@@ -58,7 +58,7 @@ flowchart TD
 
 `EnhancedRunner` wraps `rd::Engine` via three HAL proxies without modifying `rd_core`:
 
-- **`EnhancedClock` (`hal::IClock`)**: Advances `rd::Engine::tick()` strictly on the exact `1/36 s` (`27,777,778 ns`) simulation boundary (leaving `rd_core` running in resolution mode `0`, `320×200`, where its throwaway race draw costs ~0.3 ms/tick).
+- **`EnhancedClock` (`hal::IClock`)**: Advances `rd::Engine::tick()` strictly on the exact `1/36 s` (`27,777,778 ns`) simulation boundary while keeping `ctx.world.settings.resolution_mode` synchronized to the active `classic_resolution` (`320×200`, `640×480`, or `800×600`) so instant `F1`/`R3` Original ↔ Enhanced swaps never drop to `320×200`.
 - **`EnhancedVideoProxy` (`hal::IVideoOutput`)**: During menus, intros, CD prompt, and loading screens, forwards `present()` to the GPU presenter; during active races (`ctx.game.in_race == 1`), suppresses `rd_core`'s `320×200` presentation so the OpenGL 3.3 Core renderer owns race rendering exclusively.
 - **`EnhancedInputProxy` (`hal::IInputSource`)**: Forwards keyboard and gamepad state during gameplay, intercepts the instant Original/Enhanced graphics toggle (`F1` / Gamepad `R3`) and Enhanced Settings trigger (`F2` / Gamepad `Back`), unblocks legacy display keys (`Numpad +`/`-`, `-`/`=`) while Original graphics are active, and freezes `EnhancedClock` while the Enhanced Settings overlay is open.
 
@@ -116,6 +116,7 @@ All JSON writes use atomic temporary-file + `rename()` replacement matching [`pr
   "vsync": "on",
   "interpolation": true,
   "menu_filter": "nearest",
+  "menu_backdrop_aspect": "cover",
   "classic_resolution": "320x200",
   "perf_overlay": false
 }
@@ -269,8 +270,8 @@ Toggleable anytime with **`F3`**, via **Enhanced Settings → Performance Overla
   - **Pause & Results**: scaled panel compositing through `.PAN` matching the active Enhanced resolution.
   - **Sky/Horizon, Corners & Split Divider**: supports all 7 tracks (including CARIB horizon height with `g = 0`), screen corners, and split-screen divider at arbitrary `W × H`.
   - **Wave Transitions**: GPU shader resampling the `405×800` gradient table through `.PAN` to arbitrary `W × H`.
-  - **Original Menus & `.CDP` Intros**: presented pillarboxed at 4:3 with selectable `Nearest` / `Linear` filtering.
-- **Instant Original Graphics Toggle (`F1` / Gamepad `R3`)**: Switches instantaneously (0-tick latency, even while paused) between the Enhanced `GL_RG8UI` widescreen renderer and `rd_core`'s faithful 4:3 pillarboxed software frame (`ctx.primary_surface`, nearest-neighbor scaled) with a fading top-center mode toast and pause-menu hint pill. While in Original Graphics mode, legacy display keys (`Numpad +`/`-`, `-`/`=`) are unblocked so players can step authentic `320×200`, `640×480`, and `800×600` modes live. The toggle is ephemeral (never written to `enhanced.json`) and resets to Enhanced when returning to the main menu.
+  - **HD In-Game Menus & `.CDP` Intros**: All 25 in-game menu pages (including 3D spinning `MENUCAR.MSH` previews and native-resolution `TEST.PFM` moving backdrop in `Cover` or `4:3` framing) render at native resolution via `HdInGameMenuRenderer` ([`ui_framework_plan.md`](ui_framework_plan.md)), while `.CDP` intros and Original-mode menus present pillarboxed at 4:3 with selectable `Nearest` / `Linear` filtering.
+- **Instant Original ↔ Enhanced Graphics Toggle (`F1` / Gamepad `R3`)**: Unified session-wide toggle across both active races and in-game menus (disabled on Language Selection page `24` and intros; ephemeral, never written to `enhanced.json`). Uses a GPU horizontal cross-wipe (`GlHorizontalWipe`: smooth HD crimson-gold frontier into Enhanced, chunky `160×100` pixelated wipe into Classic), reads `ctx.primary_surface` directly with 0-tick latency (even while paused), preserves the active Original resolution (`320×200`, `640×480`, `800×600`) across in-race swaps without dropping to `320×200`, and unblocks legacy display keys (`Numpad +`/`-`, `-`/`=`) while Original mode is active.
 
 ---
 
@@ -336,7 +337,7 @@ Menu animations render smoothly at high FPS in Enhanced mode without altering Or
 ## 10. Verification & Test Plan
 
 - **Zero-core-touch gate**: `git diff port/core/ decomp/` must be empty.
-- **Native CTest suite (`21` targets / `20` executables)**: Includes all `18` original core/SDL tests plus `rd_launcher_tests`, `rd_enhanced_tests`, and `rd_enhanced_gl_tests` (see [testing.md](testing.md)).
+- **Native CTest suite (`25` targets / `24` executables)**: Includes all `18` original core/SDL tests plus `rd_launcher_tests`, `rd_enhanced_tests`, `rd_enhanced_gl_tests`, `rd_ui_tests`, `rd_ui_gl_tests`, `rd_mod_tools_tests`, and `rd_mod_tools_gl_tests` (see [testing.md](testing.md)).
 - **Enhanced automated checks**:
   1. **Physics determinism & input proxy test** (`rd_enhanced_tests`): Runs identical race inputs in Original (`36 Hz`) vs. Enhanced (`144 Hz` interpolated, `1920×1080`) and asserts bit-for-bit identical `RacerState`, `RacerPhysics`, and `.GST` output at every simulation step; also verifies `F1` press-edge graphics toggle interception and dynamic legacy display key blocking/unblocking.
   2. **Arbitrary resolution, visual-parity & instant toggle test** (`rd_enhanced_gl_tests`): Renders all 7 tracks + split-screen across 6 resolutions (`1280×720`, `1920×1080`, `2560×1080`, `2560×1440`, `3840×2160`, `1366×768`) with zero GL/ASan/UBSan errors, Software-vs-GL `800×600` pixel parity checks (`CANADA-t28 MAE=10.32, cyan_seams=0`, `CANADA-t85 MAE=12.43`, `CARIB-t28 MAE=13.26`, `AUSTRIA-t120 MAE=16.20`, `JAPAN-t28 MAE=4.70`), and `run_instant_classic_toggle_check` (`Enhanced → 320×200 → 800×600 → Enhanced`, cache-key isolation, black 4:3 pillarboxes, toast/badge, zero GL errors).

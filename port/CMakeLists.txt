@@ -476,6 +476,7 @@ add_library(rd_enhanced STATIC
     enhanced/src/enhanced_clock.cpp
     enhanced/src/enhanced_proxies.cpp
     enhanced/src/settings_menu.cpp
+    enhanced/src/network_dialog.cpp
     enhanced/src/lut_blend.cpp
     enhanced/src/lisa_projection.cpp
     enhanced/src/interpolation.cpp
@@ -483,6 +484,24 @@ add_library(rd_enhanced STATIC
 target_include_directories(rd_enhanced PUBLIC enhanced/include)
 target_link_libraries(rd_enhanced PUBLIC rd_core PRIVATE PkgConfig::CD_DEPS)
 target_compile_options(rd_enhanced PRIVATE ${RD_COMMON_FLAGS})
+
+add_library(rd_ui_core STATIC
+    ui/src/clay_context.cpp
+    ui/src/focus_manager.cpp
+    ui/src/menu_assets.cpp
+    ui/src/widgets.cpp
+)
+target_include_directories(rd_ui_core PUBLIC ui/include)
+target_include_directories(rd_ui_core SYSTEM PUBLIC third_party/clay)
+target_link_libraries(rd_ui_core PUBLIC rd_core)
+target_compile_options(rd_ui_core PRIVATE ${RD_COMMON_FLAGS})
+
+add_library(rd_mod_tools_core STATIC
+    mod_tools/src/track_diagnostics.cpp
+)
+target_include_directories(rd_mod_tools_core PUBLIC mod_tools/include)
+target_link_libraries(rd_mod_tools_core PUBLIC rd_core)
+target_compile_options(rd_mod_tools_core PRIVATE ${RD_COMMON_FLAGS})
 
 add_library(rd_backend_headless STATIC
     backends/headless/cd_audio.cpp
@@ -502,22 +521,55 @@ target_link_options(rd_headless PRIVATE ${RD_LINK_FLAGS})
 option(RD_BUILD_SDL3 "Build the native Linux game" OFF)
 if(RD_BUILD_SDL3)
     pkg_check_modules(SDL3 REQUIRED IMPORTED_TARGET sdl3>=3.2)
+    pkg_check_modules(FREETYPE2 REQUIRED IMPORTED_TARGET freetype2)
     add_library(rd_backend_sdl3 STATIC backends/sdl3/sdl_backend.cpp)
     target_include_directories(rd_backend_sdl3 PUBLIC backends/sdl3)
     target_link_libraries(rd_backend_sdl3 PUBLIC rd_core PkgConfig::SDL3)
     target_compile_options(rd_backend_sdl3 PRIVATE ${RD_COMMON_FLAGS})
+    add_library(rd_ui_gl STATIC
+        ui/src/gl_api.cpp
+        ui/src/gl_frame_blitter.cpp
+        ui/src/gl_horizontal_wipe.cpp
+        ui/src/gl_indexed_pipeline.cpp
+        ui/src/hd_menu_backdrop.cpp
+        ui/src/menu_band_compositor.cpp
+        ui/src/ui_font_atlas.cpp
+        ui/src/clay_gl_renderer.cpp
+        ui/src/ui_host.cpp
+    )
+    target_include_directories(rd_ui_gl PUBLIC ui/include)
+    target_link_libraries(rd_ui_gl PUBLIC rd_ui_core rd_core PkgConfig::SDL3 PRIVATE PkgConfig::FREETYPE2)
+    target_compile_options(rd_ui_gl PRIVATE ${RD_COMMON_FLAGS})
+    add_library(rd_imgui STATIC
+        third_party/imgui/imgui.cpp
+        third_party/imgui/imgui_draw.cpp
+        third_party/imgui/imgui_tables.cpp
+        third_party/imgui/imgui_widgets.cpp
+        third_party/imgui/backends/imgui_impl_sdl3.cpp
+        third_party/imgui/backends/imgui_impl_opengl3.cpp
+    )
+    target_include_directories(rd_imgui SYSTEM PUBLIC
+        third_party/imgui
+        third_party/imgui/backends
+    )
+    target_link_libraries(rd_imgui PUBLIC PkgConfig::SDL3)
+    if(RD_ENABLE_SANITIZERS)
+        target_compile_options(rd_imgui PRIVATE -w -fsanitize=address,undefined -fno-omit-frame-pointer -g -O1)
+    else()
+        target_compile_options(rd_imgui PRIVATE -w -O2 -g)
+    endif()
     add_library(rd_launcher_ui STATIC launcher/src/launcher_ui.cpp)
     target_include_directories(rd_launcher_ui PUBLIC launcher/include)
-    target_link_libraries(rd_launcher_ui PUBLIC rd_launcher PkgConfig::SDL3)
+    target_link_libraries(rd_launcher_ui PUBLIC rd_launcher rd_ui_gl rd_backend_headless PkgConfig::SDL3)
     target_compile_options(rd_launcher_ui PRIVATE ${RD_COMMON_FLAGS})
     add_library(rd_enhanced_sdl STATIC
-        enhanced/src/gl_api.cpp
         enhanced/src/gl_ui_renderer.cpp
         enhanced/src/gl_race_renderer.cpp
+        enhanced/src/hd_in_game_menu_renderer.cpp
         enhanced/src/enhanced_runner.cpp
     )
     target_include_directories(rd_enhanced_sdl PUBLIC enhanced/include PRIVATE apps/racing_dynamite)
-    target_link_libraries(rd_enhanced_sdl PUBLIC rd_enhanced rd_backend_headless PkgConfig::SDL3)
+    target_link_libraries(rd_enhanced_sdl PUBLIC rd_enhanced rd_ui_gl rd_backend_headless PkgConfig::SDL3)
     target_compile_options(rd_enhanced_sdl PRIVATE ${RD_COMMON_FLAGS})
     add_executable(racing_dynamite
         apps/racing_dynamite/main.cpp
@@ -526,6 +578,23 @@ if(RD_BUILD_SDL3)
     target_link_libraries(racing_dynamite PRIVATE rd_backend_headless rd_backend_sdl3 rd_launcher_ui rd_enhanced_sdl rd_enhanced)
     target_compile_options(racing_dynamite PRIVATE ${RD_COMMON_FLAGS})
     target_link_options(racing_dynamite PRIVATE ${RD_LINK_FLAGS})
+
+    add_library(rd_mod_tools STATIC
+        mod_tools/src/imgui_host.cpp
+        mod_tools/src/offscreen_viewport.cpp
+        mod_tools/src/mod_tool.cpp
+        mod_tools/src/track_inspector_tool.cpp
+    )
+    target_include_directories(rd_mod_tools PUBLIC mod_tools/include)
+    target_link_libraries(rd_mod_tools PUBLIC rd_mod_tools_core rd_imgui rd_enhanced_sdl rd_ui_gl rd_backend_headless PkgConfig::SDL3)
+    target_compile_options(rd_mod_tools PRIVATE ${RD_COMMON_FLAGS})
+
+    add_executable(racing_dynamite_tools
+        apps/racing_dynamite_tools/main.cpp
+    )
+    target_link_libraries(racing_dynamite_tools PRIVATE rd_mod_tools rd_enhanced_sdl rd_enhanced rd_ui_gl rd_ui_core rd_backend_headless PkgConfig::SDL3 PkgConfig::CD_DEPS)
+    target_compile_options(racing_dynamite_tools PRIVATE ${RD_COMMON_FLAGS})
+    target_link_options(racing_dynamite_tools PRIVATE ${RD_LINK_FLAGS})
 endif()
 
 enable_testing()
@@ -546,6 +615,22 @@ if(RD_BUILD_SDL3)
     target_link_options(rd_enhanced_gl_tests PRIVATE ${RD_LINK_FLAGS})
     add_test(NAME rd_enhanced_gl_tests COMMAND rd_enhanced_gl_tests)
     set_tests_properties(rd_enhanced_gl_tests PROPERTIES
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/.."
+        ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy")
+    add_executable(rd_ui_gl_tests tests/test_ui_gl.cpp)
+    target_link_libraries(rd_ui_gl_tests PRIVATE rd_ui_gl rd_ui_core rd_backend_headless PkgConfig::SDL3 PkgConfig::CD_DEPS)
+    target_compile_options(rd_ui_gl_tests PRIVATE ${RD_COMMON_FLAGS})
+    target_link_options(rd_ui_gl_tests PRIVATE ${RD_LINK_FLAGS})
+    add_test(NAME rd_ui_gl_tests COMMAND rd_ui_gl_tests)
+    set_tests_properties(rd_ui_gl_tests PROPERTIES
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/.."
+        ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy")
+    add_executable(rd_mod_tools_gl_tests tests/test_mod_tools_gl.cpp)
+    target_link_libraries(rd_mod_tools_gl_tests PRIVATE rd_mod_tools rd_enhanced_sdl rd_enhanced rd_ui_gl rd_ui_core rd_backend_headless PkgConfig::SDL3 PkgConfig::CD_DEPS)
+    target_compile_options(rd_mod_tools_gl_tests PRIVATE ${RD_COMMON_FLAGS})
+    target_link_options(rd_mod_tools_gl_tests PRIVATE ${RD_LINK_FLAGS})
+    add_test(NAME rd_mod_tools_gl_tests COMMAND rd_mod_tools_gl_tests)
+    set_tests_properties(rd_mod_tools_gl_tests PROPERTIES
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/.."
         ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy")
 endif()
@@ -632,20 +717,30 @@ add_executable(rd_dynamics_tests tests/test_phase7_dynamics.cpp)
 add_executable(rd_ai_tests tests/test_phase7_ai.cpp)
 add_executable(rd_launcher_tests tests/test_launcher.cpp)
 add_executable(rd_enhanced_tests tests/test_enhanced.cpp)
+add_executable(rd_ui_tests tests/test_ui.cpp)
+add_executable(rd_mod_tools_tests tests/test_mod_tools.cpp)
 target_link_libraries(rd_dynamics_tests PRIVATE rd_backend_headless)
 target_link_libraries(rd_ai_tests PRIVATE rd_backend_headless)
 target_link_libraries(rd_launcher_tests PRIVATE rd_launcher rd_enhanced rd_backend_headless PkgConfig::CD_DEPS)
 target_link_libraries(rd_enhanced_tests PRIVATE rd_enhanced rd_backend_headless PkgConfig::CD_DEPS)
+target_link_libraries(rd_ui_tests PRIVATE rd_ui_core rd_backend_headless)
+target_link_libraries(rd_mod_tools_tests PRIVATE rd_mod_tools_core rd_backend_headless PkgConfig::CD_DEPS)
 target_compile_options(rd_launcher_tests PRIVATE ${RD_COMMON_FLAGS})
 target_compile_options(rd_enhanced_tests PRIVATE ${RD_COMMON_FLAGS})
+target_compile_options(rd_ui_tests PRIVATE ${RD_COMMON_FLAGS})
+target_compile_options(rd_mod_tools_tests PRIVATE ${RD_COMMON_FLAGS})
 target_link_options(rd_dynamics_tests PRIVATE ${RD_LINK_FLAGS})
 target_link_options(rd_ai_tests PRIVATE ${RD_LINK_FLAGS})
 target_link_options(rd_launcher_tests PRIVATE ${RD_LINK_FLAGS})
 target_link_options(rd_enhanced_tests PRIVATE ${RD_LINK_FLAGS})
+target_link_options(rd_ui_tests PRIVATE ${RD_LINK_FLAGS})
+target_link_options(rd_mod_tools_tests PRIVATE ${RD_LINK_FLAGS})
 add_test(NAME rd_dynamics_tests COMMAND rd_dynamics_tests)
 add_test(NAME rd_ai_tests COMMAND rd_ai_tests)
 add_test(NAME rd_launcher_tests COMMAND rd_launcher_tests)
 add_test(NAME rd_enhanced_tests COMMAND rd_enhanced_tests)
+add_test(NAME rd_ui_tests COMMAND rd_ui_tests)
+add_test(NAME rd_mod_tools_tests COMMAND rd_mod_tools_tests)
 
-set_tests_properties(rd_core_tests rd_phase4_tests rd_phase5_tests rd_phase5b_tests rd_audio_tests rd_input_tests rd_road_tests rd_vehicle_tests rd_scene_tests rd_ground_tests rd_timing_tests rd_camera_tests rd_dynamics_tests rd_ai_tests rd_launcher_tests rd_enhanced_tests
+set_tests_properties(rd_core_tests rd_phase4_tests rd_phase5_tests rd_phase5b_tests rd_audio_tests rd_input_tests rd_road_tests rd_vehicle_tests rd_scene_tests rd_ground_tests rd_timing_tests rd_camera_tests rd_dynamics_tests rd_ai_tests rd_launcher_tests rd_enhanced_tests rd_ui_tests rd_mod_tools_tests
     PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/..")

@@ -6,7 +6,7 @@ Always wrap build and test commands with the workspace storage-guarded launcher 
 
 ---
 
-## 1. Native C++20 CTest Suite (`21` tests / `20` executables)
+## 1. Native C++20 CTest Suite (`25` tests / `24` executables)
 
 All native unit and subsystem tests live in `port/tests/test_*.cpp` and are registered in [`port/CMakeLists.txt`](../port/CMakeLists.txt):
 
@@ -32,7 +32,11 @@ All native unit and subsystem tests live in `port/tests/test_*.cpp` and are regi
 | `rd_ai_tests` | `port/tests/test_phase7_ai.cpp` | AI steering, lookahead, crush timer, recovery decisions |
 | `rd_launcher_tests` | `port/tests/test_launcher.cpp` | SHA-1 vectors, ISO-9660 / CUE+BIN / GOG extraction, `TocCdAudio` round-trip, `launcher.json` + unified profile extension (`enhanced.json`, `enhanced_save.json`, untouched `IGN_WIN.BTZ`) |
 | `rd_enhanced_tests` | `port/tests/test_enhanced.cpp` | `EnhancedClock` 28 ms / 36 Hz stepping, video/input proxies (including `F1` instant graphics toggle, `F3` perf overlay toggle, & legacy display key gating), `EnhancedSettingsMenu` (including `perf_overlay` persistence), Options → Graphics (`page == 10`) intercept, `lut_blend` helper, 64-bit Hor+ projection (`depth_bias == 10.0`), `InterpolationState`, and bit-for-bit 36 Hz vs 144 Hz physics determinism |
-| `rd_enhanced_gl_tests` | `port/tests/test_enhanced_gl.cpp` | OpenGL 3.3 Core `GL_RG8UI` race renderer across 8 track suites (7 tracks + split-screen) × 6 resolutions (`720p`–`4K`, `21:9` Hor+, `4:3`, pause, countdown wave), Software-vs-GL `800×600` visual-parity regression checks (boost bezel, `.SHD` compositing, zero cyan terrain seams), instant Original Graphics toggle (`Enhanced → 320×200 → 800×600 → Enhanced`), `RaceRenderStats` + `draw_perf_overlay` smoke test, and `--bench` frame-time & telemetry measurement |
+| `rd_enhanced_gl_tests` | `port/tests/test_enhanced_gl.cpp` | OpenGL 3.3 Core `GL_RG8UI` race renderer across 8 track suites (7 tracks + split-screen) × 6 resolutions (`720p`–`4K`, `21:9` Hor+, `4:3`, pause, countdown wave), Software-vs-GL `800×600` visual-parity regression checks (boost bezel, `.SHD` compositing, zero cyan terrain seams), instant Original Graphics toggle (`Enhanced → 320×200 → 640×480 → 800×600 → Enhanced`, preserving `800×600` post-tick), HD In-Game Menu Renderer (9 pages incl. 3D `MENUCAR.MSH`, 6 languages, Language Selection toggle guard), `RaceRenderStats` + `draw_perf_overlay` smoke test, Clay settings/network overlays, and `--bench` frame-time & telemetry measurement |
+| `rd_ui_tests` | `port/tests/test_ui.cpp` | Headless Clay arena alignment/bounds, `FocusManager` keyboard/gamepad/mouse navigation, disabled-row skipping, and hit-testing without a display |
+| `rd_ui_gl_tests` | `port/tests/test_ui_gl.cpp` | OpenGL 3.3 Core `GlIndexedPipeline`, `HdMenuBackdrop` (`TEST.PFM` at `720p`–`4K` Cover & `4:3`), `UiFontAtlas` (`.LFT` + FreeType2), `MenuBandCompositor`, `ClayGlRenderer`, and `GlHorizontalWipe` (smooth HD & pixelated retro passes) |
+| `rd_mod_tools_tests` | `port/tests/test_mod_tools.cpp` | Headless `track_diagnostics` (`.PLC` placement summaries, `.MSH`/`.SRF`/`.TRI` statistics, road-sequence validation warnings) and `ModToolRegistry` |
+| `rd_mod_tools_gl_tests` | `port/tests/test_mod_tools_gl.cpp` | Dear ImGui `ImGuiHost` docking lifecycle, offscreen `GlRaceRenderer` RGBA8 FBO viewport (`OffscreenViewport`), and `TrackSceneInspectorTool` smoke test |
 
 ### Running the 4-Config CTest Matrix
 

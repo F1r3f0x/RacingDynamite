@@ -5,6 +5,10 @@
 
 #include <filesystem>
 
+namespace rd::ui {
+class UiHost;
+}
+
 namespace rd::launcher {
 
 struct LauncherUiResult {
@@ -12,7 +16,8 @@ struct LauncherUiResult {
     LauncherConfig config;
 };
 
-LauncherUiResult run_launcher_ui(const std::filesystem::path& pref_dir,
+LauncherUiResult run_launcher_ui(rd::ui::UiHost& host,
+                                 const std::filesystem::path& pref_dir,
                                  const std::filesystem::path& initial_assets_dir,
                                  const LauncherConfig* existing_config = nullptr);
 

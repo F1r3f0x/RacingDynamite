@@ -1,0 +1,481 @@
+#include "headless_backend.hpp"
+
+#include <rd/ui/clay_context.hpp>
+#include <rd/ui/custom_commands.hpp>
+#include <rd/ui/focus_manager.hpp>
+#include <rd/ui/menu_assets.hpp>
+#include <rd/ui/widgets.hpp>
+
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <filesystem>
+#include <iostream>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+namespace {
+
+void require(bool cond, const std::string& msg) {
+    if (!cond) throw std::runtime_error(msg);
+}
+
+Clay_RenderCommandArray run_sample_layout(rd::ui::ClayContext& ctx) {
+    ctx.begin_layout();
+    {
+        Clay_ElementDeclaration root{};
+        root.id = ctx.hash_id("Root");
+        root.layout.sizing = {rd::ui::sizing_grow(), rd::ui::sizing_grow()};
+        root.layout.padding = rd::ui::padding_all(20);
+        root.layout.childGap = 12;
+        root.layout.layoutDirection = CLAY_TOP_TO_BOTTOM;
+        root.backgroundColor = Clay_Color{16.0f, 20.0f, 28.0f, 255.0f};
+        rd::ui::ClayElementScope root_scope(root);
+
+        {
+            Clay_ElementDeclaration hdr{};
+            hdr.id = ctx.hash_id("Header");
+            hdr.layout.sizing = {rd::ui::sizing_grow(), rd::ui::sizing_fixed(60.0f)};
+            hdr.layout.padding = rd::ui::padding_all(10);
+            hdr.backgroundColor = Clay_Color{180.0f, 36.0f, 36.0f, 255.0f};
+            rd::ui::ClayElementScope hdr_scope(hdr);
+
+            Clay_TextElementConfig tcfg{};
+            tcfg.textColor = Clay_Color{255.0f, 210.0f, 48.0f, 255.0f};
+            tcfg.fontSize = 24;
+            rd::ui::emit_text(ctx.intern_string("RACING DYNAMITE"), tcfg);
+        }
+
+        {
+            Clay_ElementDeclaration btn{};
+            btn.id = ctx.hash_id("ButtonRow");
+            btn.layout.sizing = {rd::ui::sizing_fixed(300.0f), rd::ui::sizing_fixed(48.0f)};
+            btn.backgroundColor = Clay_Color{40.0f, 52.0f, 70.0f, 255.0f};
+            rd::ui::ClayElementScope btn_scope(btn);
+        }
+    }
+    return ctx.end_layout();
+}
+
+void test_clay_context_and_slabs() {
+    rd::ui::ClayContext ctx;
+    require(ctx.init(1280.0f, 720.0f), "ClayContext::init failed");
+    require(ctx.initialized(), "ClayContext must report initialized");
+    require(ctx.arena_ptr() != nullptr, "ClayContext arena pointer must be non-null");
+    require(reinterpret_cast<std::uintptr_t>(ctx.arena_ptr()) % alignof(std::max_align_t) == 0,
+            "ClayContext arena must be aligned to alignof(std::max_align_t)");
+
+    Clay_RenderCommandArray cmds = run_sample_layout(ctx);
+    require(ctx.error_count() == 0, "Unexpected Clay error: " + ctx.last_error());
+    require(cmds.length >= 4, "Expected at least 4 render commands (3 rects + 1 text)");
+
+    bool saw_text = false;
+    int rect_count = 0;
+    for (int32_t i = 0; i < cmds.length; ++i) {
+        const Clay_RenderCommand* cmd = Clay_RenderCommandArray_Get(&cmds, i);
+        require(cmd != nullptr, "Null render command");
+        require(cmd->boundingBox.width > 0.0f && cmd->boundingBox.height > 0.0f,
+                "Render command bounding box must have positive dimensions");
+        if (cmd->commandType == CLAY_RENDER_COMMAND_TYPE_RECTANGLE) ++rect_count;
+        if (cmd->commandType == CLAY_RENDER_COMMAND_TYPE_TEXT) saw_text = true;
+    }
+    require(rect_count == 3, "Expected 3 rectangle commands, got " + std::to_string(rect_count));
+    require(saw_text, "Expected text render command");
+
+    const rd::u32 root_id = ctx.hash_id("Root").id;
+    const rd::u32 btn_id = ctx.hash_id("ButtonRow").id;
+    const rd::u32 hdr_id = ctx.hash_id("Header").id;
+
+    const Clay_ElementData root_data = ctx.element_data(root_id);
+    require(root_data.found, "Root element data not found");
+    require(std::abs(root_data.boundingBox.width - 1280.0f) < 0.5f &&
+                std::abs(root_data.boundingBox.height - 720.0f) < 0.5f,
+            "Root bounding box must match 1280x720");
+
+    const Clay_ElementData btn_data = ctx.element_data(btn_id);
+    require(btn_data.found, "ButtonRow element data not found");
+    require(std::abs(btn_data.boundingBox.width - 300.0f) < 0.5f &&
+                std::abs(btn_data.boundingBox.height - 48.0f) < 0.5f,
+            "ButtonRow bounding box must match 300x48");
+
+    const float inside_x = btn_data.boundingBox.x + btn_data.boundingBox.width * 0.5f;
+    const float inside_y = btn_data.boundingBox.y + btn_data.boundingBox.height * 0.5f;
+    ctx.set_pointer_state(inside_x, inside_y, false);
+    (void)run_sample_layout(ctx);
+    require(ctx.error_count() == 0, "Unexpected Clay error on frame 2: " + ctx.last_error());
+    require(ctx.pointer_over(btn_id), "Expected pointer over ButtonRow");
+    require(!ctx.pointer_over(hdr_id), "Expected pointer NOT over Header");
+
+    ctx.set_pointer_state(1200.0f, 680.0f, false);
+    (void)run_sample_layout(ctx);
+    require(!ctx.pointer_over(btn_id), "Expected pointer NOT over ButtonRow");
+
+    ctx.set_dimensions(1920.0f, 1080.0f);
+    (void)run_sample_layout(ctx);
+    require(ctx.error_count() == 0, "Unexpected Clay error after resize: " + ctx.last_error());
+    const Clay_ElementData resized_root = ctx.element_data(root_id);
+    require(resized_root.found &&
+                std::abs(resized_root.boundingBox.width - 1920.0f) < 0.5f &&
+                std::abs(resized_root.boundingBox.height - 1080.0f) < 0.5f,
+            "Resized root bounding box must match 1920x1080");
+
+    // Multi-slab pointer stability check (>64 KB allocated within a single frame)
+    ctx.begin_layout();
+    std::vector<Clay_String> strings;
+    strings.reserve(256);
+    for (int i = 0; i < 256; ++i) {
+        std::string payload(320, static_cast<char>('A' + (i % 26)));
+        strings.push_back(ctx.intern_string(payload));
+    }
+    require(ctx.frame_slab_count() >= 4, "Expected multi-slab growth for >64 KB frame allocations");
+    for (int i = 0; i < 256; ++i) {
+        require(strings[static_cast<std::size_t>(i)].length == 320, "Corrupted interned length");
+        const char expected = static_cast<char>('A' + (i % 26));
+        require(strings[static_cast<std::size_t>(i)].chars[0] == expected &&
+                    strings[static_cast<std::size_t>(i)].chars[319] == expected,
+                "Earlier slab pointer invalidated or corrupted after slab growth");
+    }
+    (void)ctx.end_layout();
+
+    // Next frame must reuse slabs without growing
+    const std::size_t slabs_before = ctx.frame_slab_count();
+    ctx.begin_layout();
+    (void)ctx.intern_string("reuse");
+    (void)ctx.end_layout();
+    require(ctx.frame_slab_count() == slabs_before, "Slabs must be reused across frames");
+
+    ctx.shutdown();
+    require(!ctx.initialized(), "ClayContext must report uninitialized after shutdown");
+    require(ctx.init(800.0f, 600.0f), "ClayContext re-init failed");
+    (void)run_sample_layout(ctx);
+    require(ctx.error_count() == 0, "Unexpected Clay error after re-init: " + ctx.last_error());
+    ctx.shutdown();
+}
+
+void test_focus_manager_and_stick_repeater() {
+    using namespace rd::ui;
+
+    // 1. StickRepeater deadzone, edge, initial delay, steady repeat, neutral reset
+    StickRepeater stick;
+    std::vector<UiNavAction> acts;
+    stick.update(0.2f, -0.49f, 0.016f, acts);
+    require(acts.empty(), "Inside deadzone must emit no actions");
+
+    stick.update(0.0f, 0.8f, 0.016f, acts);
+    require(acts.size() == 1 && acts[0] == UiNavAction::down, "Initial stick edge must emit down");
+
+    acts.clear();
+    stick.update(0.0f, 0.8f, 0.20f, acts);
+    require(acts.empty(), "Before initial_delay must not repeat");
+
+    stick.update(0.0f, 0.8f, 0.20f, acts);
+    require(acts.size() == 1 && acts[0] == UiNavAction::down, "After initial_delay must repeat");
+
+    acts.clear();
+    stick.update(0.0f, 0.8f, 0.23f, acts);
+    require(acts.size() == 2 && acts[0] == UiNavAction::down && acts[1] == UiNavAction::down,
+            "Steady repeat must emit at repeat_interval cadence");
+
+    acts.clear();
+    stick.update(0.0f, 0.0f, 0.016f, acts);
+    stick.update(0.0f, 0.8f, 0.016f, acts);
+    require(acts.size() == 1 && acts[0] == UiNavAction::down,
+            "Returning to neutral must reset edge detection");
+
+    // 2. FocusManager traversal & disabled-row skipping
+    FocusManager fm;
+    const std::array<FocusItem, 5> items = {{
+        {10, false, false, false}, // disabled first
+        {20, true, false, false},  // enabled
+        {30, false, false, false}, // disabled middle
+        {40, true, true, false},   // enabled + accepts_horizontal
+        {50, false, false, false}, // disabled last
+    }};
+    fm.set_items(items);
+    require(fm.focused_id() == 20 && fm.focused_index() == 1,
+            "Initial focus must skip disabled first item");
+
+    UiInputFrame in{};
+    in.actions = {UiNavAction::down};
+    auto res = fm.process(in);
+    require(res.focus_changed && fm.focused_id() == 40,
+            "Down must skip disabled middle item (30) to 40");
+
+    in.actions = {UiNavAction::down};
+    res = fm.process(in);
+    require(res.focus_changed && fm.focused_id() == 20,
+            "Down must wrap and skip disabled last/first items back to 20");
+
+    in.actions = {UiNavAction::up};
+    res = fm.process(in);
+    require(res.focus_changed && fm.focused_id() == 40,
+            "Up must wrap backwards to 40");
+
+    // Horizontal delta only on accepts_horizontal item (40)
+    in.actions = {UiNavAction::right, UiNavAction::right};
+    res = fm.process(in);
+    require(res.horizontal_delta == 2, "Expected horizontal_delta == +2 on item 40");
+
+    in.actions = {UiNavAction::tab_next};
+    res = fm.process(in);
+    require(fm.focused_id() == 20, "Tab must advance to 20");
+
+    in.actions = {UiNavAction::left};
+    res = fm.process(in);
+    require(res.horizontal_delta == 0, "Item 20 does not accept horizontal delta");
+
+    // Confirm and Back
+    in.actions = {UiNavAction::confirm, UiNavAction::back};
+    res = fm.process(in);
+    require(res.activated_id == 20 && res.back_pressed, "Confirm and Back must be reported");
+
+    // Mouse hover sync, disabled ignore, click activation, clicked_outside
+    in.clear_frame_edges();
+    in.mouse_moved = true;
+    res = fm.process(in, [](rd::u32 id) { return id == 30; }); // disabled item 30
+    require(fm.focused_id() == 20 && fm.hovered_id() == 0,
+            "Hovering disabled item must not change focus or hovered_id");
+
+    in.clear_frame_edges();
+    in.mouse_pressed = true;
+    res = fm.process(in, [](rd::u32 id) { return id == 40; });
+    require(fm.focused_id() == 40 && res.activated_id == 40 && !res.clicked_outside,
+            "Clicking enabled item 40 must focus and activate it");
+
+    in.clear_frame_edges();
+    in.mouse_pressed = true;
+    res = fm.process(in, [](rd::u32) { return false; });
+    require(res.clicked_outside && res.activated_id == 0,
+            "Clicking empty space must set clicked_outside");
+
+    // All-disabled edge case
+    const std::array<FocusItem, 2> all_off = {{
+        {100, false, false, false},
+        {200, false, false, false},
+    }};
+    fm.set_items(all_off);
+    require(fm.focused_id() == 0 && fm.focused_index() == -1,
+            "All-disabled list must yield no focused item");
+    in.clear_frame_edges();
+    in.actions = {UiNavAction::down, UiNavAction::up, UiNavAction::confirm};
+    res = fm.process(in);
+    require(res.activated_id == 0 && fm.focused_id() == 0,
+            "Navigating all-disabled list must remain safe");
+}
+
+void test_ignition_widget_kit_and_hittest() {
+    using namespace rd::ui;
+
+    ClayContext ctx;
+    require(ctx.init(1280.0f, 720.0f), "ClayContext::init failed");
+
+    FocusManager fm;
+    const rd::u32 id_play_orig = ctx.hash_id("btn_play_orig").id;
+    const rd::u32 id_play_enh = ctx.hash_id("btn_play_enh").id;
+    const rd::u32 id_disabled = ctx.hash_id("btn_disabled").id;
+    const rd::u32 id_cycler = ctx.hash_id("row_cycler").id;
+    const rd::u32 id_toggle = ctx.hash_id("row_toggle").id;
+    const rd::u32 id_number = ctx.hash_id("row_number").id;
+    const rd::u32 id_text = ctx.hash_id("input_path").id;
+    const rd::u32 id_scroll = ctx.hash_id("scroll_missing").id;
+
+    const std::array<FocusItem, 7> focus_items = {{
+        {id_play_orig, true, false, false},
+        {id_play_enh, true, false, false},
+        {id_disabled, false, false, false},
+        {id_cycler, true, true, false},
+        {id_toggle, true, true, false},
+        {id_number, true, true, true},
+        {id_text, true, false, true},
+    }};
+    fm.set_items(focus_items);
+
+    auto build_screen = [&]() -> Clay_RenderCommandArray {
+        ctx.begin_layout();
+        {
+            Clay_ElementDeclaration root{};
+            root.id = ctx.hash_id("WidgetKitRoot");
+            root.layout.sizing = {sizing_grow(), sizing_grow()};
+            root.layout.layoutDirection = CLAY_TOP_TO_BOTTOM;
+            root.layout.childAlignment = {CLAY_ALIGN_X_CENTER, CLAY_ALIGN_Y_TOP};
+            root.layout.padding = padding_all(18);
+            root.layout.childGap = 10;
+            ClayElementScope root_scope(root);
+
+            IgnitionHeaderDesc hdr{};
+            hdr.title = "RACING DYNAMITE";
+            hdr.subtitle = "Ignition Widget Kit Smoke";
+            hdr.show_logo = true;
+            hdr.assets_loaded = true;
+            hdr.scale = 1.0f;
+            ignition_header(ctx, hdr);
+
+            const std::array<rd::i32, 3> widths = {140, 150, 110};
+            IgnitionBandGroupDesc bg{};
+            bg.id = ctx.hash_id("MainBands");
+            bg.row_widths_logical = widths;
+            bg.focused_row = fm.is_focused(id_play_orig) ? 0 : (fm.is_focused(id_play_enh) ? 1 : -1);
+            bg.band_scale = 2.0f;
+            ignition_band_group(ctx, bg, [&] {
+                ignition_band_button(ctx, {ctx.hash_id("btn_play_orig"), "PLAY ORIGINAL", {},
+                                           fm.is_focused(id_play_orig), true, false, true, 38.0f, 18});
+                ignition_band_button(ctx, {ctx.hash_id("btn_play_enh"), "PLAY ENHANCED", "GL 3.3",
+                                           fm.is_focused(id_play_enh), true, false, true, 38.0f, 18});
+                ignition_band_button(ctx, {ctx.hash_id("btn_disabled"), "LOCKED", {},
+                                           false, false, false, true, 38.0f, 18});
+            });
+
+            IgnitionCardDesc card{};
+            card.id = ctx.hash_id("SettingsCard");
+            card.sizing = {sizing_fixed(560.0f), sizing_fit()};
+            card.accent_left_bar = true;
+            ignition_card(ctx, card, [&] {
+                ignition_cycler(ctx, {ctx.hash_id("row_cycler"), "HUD Scale", "2x",
+                                      fm.is_focused(id_cycler), true, false, false, 30.0f, 15});
+                ignition_toggle(ctx, {ctx.hash_id("row_toggle"), "Perf Overlay", true, "ON", "OFF",
+                                      fm.is_focused(id_toggle), true, false, 30.0f, 15});
+                ignition_number_field(ctx, {ctx.hash_id("row_number"), "FPS Cap", "144",
+                                            fm.is_focused(id_number), true, true, 30.0f, 15});
+                ignition_text_input(ctx, {ctx.hash_id("input_path"), "Source Path",
+                                          "/media/ignition/game.cue", "Select media...",
+                                          fm.is_focused(id_text), false, true, 32.0f, 14});
+                ignition_progress_bar(ctx, {ctx.hash_id("prog_extract"), 0.65f, false, 0.0f,
+                                            "Extracting tracks...", true, 20.0f, 13});
+                ignition_scroll_list(ctx, {ctx.hash_id("scroll_missing"), 72.0f, 6, 4}, [&] {
+                    for (int i = 0; i < 8; ++i) {
+                        Clay_TextElementConfig tc{};
+                        tc.textColor = theme::kTextMuted;
+                        tc.fontId = static_cast<rd::u16>(UiFontId::ui_mono);
+                        tc.fontSize = 12;
+                        emit_text(ctx.intern_string("LEVELS/TRACK_" + std::to_string(i) + ".PLC"),
+                                  tc);
+                    }
+                });
+            });
+
+            const std::array<IgnitionFooterHint, 3> footer = {{
+                {"[UP/DN]", "Navigate"},
+                {"[ENTER]", "Select"},
+                {"[ESC]", "Back"},
+            }};
+            ignition_footer_hints(ctx, footer, 13);
+
+            ignition_toast(ctx, {"Original Graphics (320x200)", true, 0.9f, 16.0f, 15});
+
+            const std::array<IgnitionHintItem, 2> hints = {{
+                {"[F1 / R3]", "Original GFX", true},
+                {"[F2 / Back]", "Settings", false},
+            }};
+            ignition_hint_stack(ctx, {hints, 16.0f, 14.0f, 13});
+            ignition_corners(ctx, {0, 3});
+        }
+        return ctx.end_layout();
+    };
+
+    // Frame 1: verify all render command types and custom payloads
+    Clay_RenderCommandArray cmds = build_screen();
+    require(ctx.error_count() == 0, "Widget kit Clay error: " + ctx.last_error());
+    bool saw_band = false, saw_card = false, saw_logo = false, saw_corners = false,
+         saw_progress = false, saw_scissor = false, saw_border = false, saw_text = false;
+    for (int32_t i = 0; i < cmds.length; ++i) {
+        const auto& cmd = cmds.internalArray[i];
+        if (cmd.commandType == CLAY_RENDER_COMMAND_TYPE_TEXT) saw_text = true;
+        if (cmd.commandType == CLAY_RENDER_COMMAND_TYPE_BORDER) saw_border = true;
+        if (cmd.commandType == CLAY_RENDER_COMMAND_TYPE_SCISSOR_START) saw_scissor = true;
+        if (cmd.commandType == CLAY_RENDER_COMMAND_TYPE_CUSTOM && cmd.renderData.custom.customData) {
+            const auto* cc = static_cast<const CustomCommand*>(cmd.renderData.custom.customData);
+            if (cc->kind == CustomKind::ignition_band_group) {
+                require(cc->rows != nullptr && cc->row_count == 3, "Invalid band group payload");
+                saw_band = true;
+            }
+            if (cc->kind == CustomKind::ignition_card) saw_card = true;
+            if (cc->kind == CustomKind::ignition_logo) saw_logo = true;
+            if (cc->kind == CustomKind::ignition_corners) saw_corners = true;
+            if (cc->kind == CustomKind::ignition_progress) saw_progress = true;
+        }
+    }
+    require(saw_band && saw_card && saw_logo && saw_corners && saw_progress && saw_scissor &&
+                saw_border && saw_text,
+            "Widget kit frame missing expected Clay command types");
+
+    // Frame 2: verify floating passthrough does NOT block clicking Play Enhanced underneath!
+    const Clay_ElementData enh_box = ctx.element_data(id_play_enh);
+    require(enh_box.found && enh_box.boundingBox.width > 50.0f &&
+                enh_box.boundingBox.height > 20.0f,
+            "btn_play_enh must have valid bounding box");
+    const Clay_ElementData scroll_box = ctx.element_data(id_scroll);
+    require(scroll_box.found && scroll_box.boundingBox.height > 40.0f,
+            "scroll_missing must have valid bounding box");
+
+    UiInputFrame in{};
+    in.mouse_x = enh_box.boundingBox.x + enh_box.boundingBox.width * 0.5f;
+    in.mouse_y = enh_box.boundingBox.y + enh_box.boundingBox.height * 0.5f;
+    in.mouse_moved = true;
+    in.mouse_pressed = true;
+    in.mouse_down = true;
+    ctx.set_pointer_state(in.mouse_x, in.mouse_y, in.mouse_down);
+    const FocusUpdateResult res =
+        fm.process(in, [&](rd::u32 id) { return ctx.pointer_over(id); });
+    require(res.activated_id == id_play_enh && fm.focused_id() == id_play_enh,
+            "Clicking btn_play_enh must hit-test through passthrough floating corners/toast");
+
+    (void)build_screen();
+    require(ctx.error_count() == 0, "Widget kit frame 2 Clay error: " + ctx.last_error());
+    ctx.shutdown();
+}
+
+void test_menu_asset_bundle() {
+    rd::ui::MenuAssetBundle bundle;
+    require(!bundle.loaded(), "Default MenuAssetBundle must not report loaded");
+    require(bundle.panel_fill_rgb()[3].r > 150 && bundle.panel_fill_rgb()[3].g < 20,
+            "Baked pre-asset panel gradient must have Ignition crimson body");
+    require(bundle.lft_font(rd::ui::UiFontId::lft_red_lite) == nullptr,
+            "Unloaded MenuAssetBundle must return null LFT font");
+
+    std::error_code ec;
+    if (!std::filesystem::is_directory("build/port-assets/data", ec)) {
+        std::cout << "  [SKIP] MenuAssetBundle retail check (build/port-assets/data not found)\n";
+        return;
+    }
+
+    rd::headless::PosixCaseInsensitiveVfs vfs("build/port-assets/data");
+    std::string err;
+    require(bundle.load(vfs, &err), "MenuAssetBundle::load failed: " + err);
+    require(bundle.loaded(), "MenuAssetBundle must report loaded");
+    require(bundle.menu_tab().size() == 65536u, "MENU.TAB must be 65536 bytes");
+    require(bundle.canada_shd().size() == 65536u, "CANADA.SHD must be 65536 bytes");
+    require(bundle.panel_tiles().size() == 37720u, "MENUBKG.DAT must be 37720 bytes");
+    require(bundle.logo().width == 173 && bundle.logo().height == 57,
+            "IGN_LOGO.PIC must be 173x57");
+    for (std::size_t i = 0; i < 4; ++i) {
+        require(!bundle.corners()[i].empty() && bundle.corners()[i].width == 20 &&
+                    bundle.corners()[i].height == 20,
+                "Corner sprite must be 20x20");
+    }
+    require(bundle.panel_fill_rgb()[3].r > 150, "Loaded MENUBKG.DAT fill must resolve crimson");
+
+    for (rd::u16 i = 0; i <= static_cast<rd::u16>(rd::ui::UiFontId::lft_result); ++i) {
+        const auto* font = bundle.lft_font(static_cast<rd::ui::UiFontId>(i));
+        require(font != nullptr, "Missing LFT font slot " + std::to_string(i));
+        require(font->spacing > 0, "LFT font spacing must be > 0");
+        require(font->glyphs['A' - 32].present && font->glyphs['0' - 32].present,
+                "LFT font must contain 'A' and '0'");
+    }
+    require(bundle.lft_font(rd::ui::UiFontId::ui_sans) == nullptr,
+            "ui_sans must not map to an LFT font");
+    bundle.clear();
+    require(!bundle.loaded(), "MenuAssetBundle::clear must reset loaded flag");
+}
+
+} // namespace
+
+int main() {
+    test_clay_context_and_slabs();
+    test_focus_manager_and_stick_repeater();
+    test_ignition_widget_kit_and_hittest();
+    test_menu_asset_bundle();
+    std::cout << "rd_ui_tests: ALL PASSED\n";
+    return 0;
+}

@@ -1,8 +1,8 @@
-#include <rd/enhanced/gl_api.hpp>
+#include <rd/ui/gl_api.hpp>
 
 #include <cstring>
 
-namespace rd::enhanced {
+namespace rd::ui {
 namespace {
 
 template <typename Fn>
@@ -128,4 +128,51 @@ bool load_gl_api(GlApi& api, std::string* error) {
     return true;
 }
 
-} // namespace rd::enhanced
+GLuint compile_gl_shader(const GlApi& gl, GLenum type, const char* src, std::string* error) {
+    const GLuint sh = gl.CreateShader(type);
+    gl.ShaderSource(sh, 1, &src, nullptr);
+    gl.CompileShader(sh);
+    GLint ok = 0;
+    gl.GetShaderiv(sh, GL_COMPILE_STATUS, &ok);
+    if (!ok) {
+        if (error) {
+            char log[1024]{};
+            gl.GetShaderInfoLog(sh, sizeof(log), nullptr, log);
+            *error = std::string("GLSL compile error: ") + log;
+        }
+        gl.DeleteShader(sh);
+        return 0;
+    }
+    return sh;
+}
+
+GLuint link_gl_program(const GlApi& gl, const char* vs_src, const char* fs_src,
+                       std::string* error) {
+    const GLuint vs = compile_gl_shader(gl, GL_VERTEX_SHADER, vs_src, error);
+    if (!vs) return 0;
+    const GLuint fs = compile_gl_shader(gl, GL_FRAGMENT_SHADER, fs_src, error);
+    if (!fs) {
+        gl.DeleteShader(vs);
+        return 0;
+    }
+    const GLuint prog = gl.CreateProgram();
+    gl.AttachShader(prog, vs);
+    gl.AttachShader(prog, fs);
+    gl.LinkProgram(prog);
+    gl.DeleteShader(vs);
+    gl.DeleteShader(fs);
+    GLint ok = 0;
+    gl.GetProgramiv(prog, GL_LINK_STATUS, &ok);
+    if (!ok) {
+        if (error) {
+            char log[1024]{};
+            gl.GetProgramInfoLog(prog, sizeof(log), nullptr, log);
+            *error = std::string("GLSL link error: ") + log;
+        }
+        gl.DeleteProgram(prog);
+        return 0;
+    }
+    return prog;
+}
+
+} // namespace rd::ui

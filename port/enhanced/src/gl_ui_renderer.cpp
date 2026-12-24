@@ -1,7 +1,10 @@
 #include <rd/enhanced/gl_ui_renderer.hpp>
 
+#include <rd/ui/widgets.hpp>
+
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
@@ -9,11 +12,7 @@
 namespace rd::enhanced {
 namespace {
 
-constexpr float kLogicalW = 640.0f;
-constexpr float kLogicalH = 480.0f;
-
-// Standard compact 8x8 ASCII bitmap glyphs for 32..126 (row-major, bit 0 = leftmost pixel).
-// Clean legible geometric subset derived from public-domain classic 8x8 monospace bitmap font.
+// Standard compact 8x8 ASCII bitmap glyphs for 32..126 (used by F3 PerfOverlay sparkline).
 constexpr std::array<std::array<u8, 8>, 95> kFont8x8 = {{
     {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}, // ' '
     {0x18, 0x3C, 0x3C, 0x18, 0x18, 0x00, 0x18, 0x00}, // '!'
@@ -112,25 +111,6 @@ constexpr std::array<std::array<u8, 8>, 95> kFont8x8 = {{
     {0x6E, 0x3B, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}, // '~'
 }};
 
-const char* kFrameVert = R"GLSL(#version 330 core
-layout (location = 0) in vec2 aPos;
-layout (location = 1) in vec2 aUv;
-out vec2 vUv;
-void main() {
-    vUv = aUv;
-    gl_Position = vec4(aPos, 0.0, 1.0);
-}
-)GLSL";
-
-const char* kFrameFrag = R"GLSL(#version 330 core
-in vec2 vUv;
-uniform sampler2D uTex;
-out vec4 FragColor;
-void main() {
-    FragColor = texture(uTex, vUv);
-}
-)GLSL";
-
 const char* kUiVert = R"GLSL(#version 330 core
 layout (location = 0) in vec2 aPos;
 layout (location = 1) in vec2 aUv;
@@ -161,62 +141,10 @@ void main() {
 }
 )GLSL";
 
-GLuint compile_shader(const GlApi& gl, GLenum type, const char* src, std::string* error) {
-    const GLuint sh = gl.CreateShader(type);
-    gl.ShaderSource(sh, 1, &src, nullptr);
-    gl.CompileShader(sh);
-    GLint ok = 0;
-    gl.GetShaderiv(sh, GL_COMPILE_STATUS, &ok);
-    if (!ok) {
-        if (error) {
-            char log[1024]{};
-            gl.GetShaderInfoLog(sh, sizeof(log), nullptr, log);
-            *error = std::string("GLSL compile error: ") + log;
-        }
-        gl.DeleteShader(sh);
-        return 0;
-    }
-    return sh;
+bool point_in_box(const Clay_BoundingBox& bb, float mx, float my) noexcept {
+    return bb.width > 0.0f && bb.height > 0.0f && mx >= bb.x && mx <= bb.x + bb.width &&
+           my >= bb.y && my <= bb.y + bb.height;
 }
-
-GLuint link_program(const GlApi& gl, const char* vs_src, const char* fs_src, std::string* error) {
-    const GLuint vs = compile_shader(gl, GL_VERTEX_SHADER, vs_src, error);
-    if (!vs) return 0;
-    const GLuint fs = compile_shader(gl, GL_FRAGMENT_SHADER, fs_src, error);
-    if (!fs) {
-        gl.DeleteShader(vs);
-        return 0;
-    }
-    const GLuint prog = gl.CreateProgram();
-    gl.AttachShader(prog, vs);
-    gl.AttachShader(prog, fs);
-    gl.LinkProgram(prog);
-    gl.DeleteShader(vs);
-    gl.DeleteShader(fs);
-    GLint ok = 0;
-    gl.GetProgramiv(prog, GL_LINK_STATUS, &ok);
-    if (!ok) {
-        if (error) {
-            char log[1024]{};
-            gl.GetProgramInfoLog(prog, sizeof(log), nullptr, log);
-            *error = std::string("GLSL link error: ") + log;
-        }
-        gl.DeleteProgram(prog);
-        return 0;
-    }
-    return prog;
-}
-
-// Overlay layout constants in 640x480 logical space
-constexpr float kPanelX = 68.0f;
-constexpr float kPanelY = 20.0f;
-constexpr float kPanelW = 504.0f;
-constexpr float kPanelH = 440.0f;
-constexpr float kRowX = 90.0f;
-constexpr float kRowW = 460.0f;
-constexpr float kRowY0 = 68.0f;
-constexpr float kRowH = 20.0f;
-constexpr float kRowStep = 22.0f;
 
 } // namespace
 
@@ -225,19 +153,19 @@ GlUiRenderer::~GlUiRenderer() {
 }
 
 void GlUiRenderer::shutdown() {
+    clay_renderer_.shutdown();
+    font_atlas_.shutdown();
+    clay_.shutdown();
+    blitter_.shutdown();
+    menu_assets_ = nullptr;
+    cached_settings_w_ = cached_settings_h_ = 0;
+    cached_net_w_ = cached_net_h_ = 0;
     if (!gl_) return;
-    if (frame_tex_) gl_->DeleteTextures(1, &frame_tex_);
-    if (frame_vbo_) gl_->DeleteBuffers(1, &frame_vbo_);
-    if (frame_vao_) gl_->DeleteVertexArrays(1, &frame_vao_);
-    if (frame_prog_) gl_->DeleteProgram(frame_prog_);
     if (font_tex_) gl_->DeleteTextures(1, &font_tex_);
     if (ui_vbo_) gl_->DeleteBuffers(1, &ui_vbo_);
     if (ui_vao_) gl_->DeleteVertexArrays(1, &ui_vao_);
     if (ui_prog_) gl_->DeleteProgram(ui_prog_);
-    frame_tex_ = frame_vbo_ = frame_vao_ = frame_prog_ = 0;
     font_tex_ = ui_vbo_ = ui_vao_ = ui_prog_ = 0;
-    tex_w_ = tex_h_ = 0;
-    uploaded_gen_ = 0;
     gl_ = nullptr;
 }
 
@@ -245,29 +173,19 @@ bool GlUiRenderer::init(const GlApi& api, std::string* error) {
     shutdown();
     gl_ = &api;
 
-    frame_prog_ = link_program(api, kFrameVert, kFrameFrag, error);
-    if (!frame_prog_) return false;
-    frame_u_tex_ = api.GetUniformLocation(frame_prog_, "uTex");
+    if (!blitter_.init(api, error)) return false;
+    if (!clay_renderer_.init(api, error)) return false;
 
-    api.GenVertexArrays(1, &frame_vao_);
-    api.GenBuffers(1, &frame_vbo_);
-    api.BindVertexArray(frame_vao_);
-    api.BindBuffer(GL_ARRAY_BUFFER, frame_vbo_);
-    api.BufferData(GL_ARRAY_BUFFER, 6 * 4 * sizeof(float), nullptr, GL_DYNAMIC_DRAW);
-    api.EnableVertexAttribArray(0);
-    api.VertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), nullptr);
-    api.EnableVertexAttribArray(1);
-    api.VertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float),
-                            reinterpret_cast<const void*>(2 * sizeof(float)));
+    font_atlas_.init_cpu(menu_assets_);
+    if (!font_atlas_.init_gl(api, error)) return false;
 
-    api.GenTextures(1, &frame_tex_);
-    api.BindTexture(GL_TEXTURE_2D, frame_tex_);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    if (!clay_.init(1280.0f, 720.0f)) {
+        if (error) *error = "GlUiRenderer ClayContext::init failed";
+        return false;
+    }
+    clay_.set_measure_text_fn(&rd::ui::UiFontAtlas::clay_measure_text, &font_atlas_);
 
-    ui_prog_ = link_program(api, kUiVert, kUiFrag, error);
+    ui_prog_ = rd::ui::link_gl_program(api, kUiVert, kUiFrag, error);
     if (!ui_prog_) return false;
     ui_u_screen_ = api.GetUniformLocation(ui_prog_, "uScreen");
     ui_u_tex_ = api.GetUniformLocation(ui_prog_, "uTex");
@@ -289,7 +207,6 @@ bool GlUiRenderer::init(const GlApi& api, std::string* error) {
     api.VertexAttribPointer(3, 1, GL_FLOAT, GL_FALSE, sizeof(Vertex),
                             reinterpret_cast<const void*>(offsetof(Vertex, use_tex)));
 
-    // Build 16x6 glyph atlas (128x48 R8) — bit 7 of each byte is leftmost pixel.
     constexpr int kAtlasW = 128;
     constexpr int kAtlasH = 48;
     std::vector<u8> atlas(kAtlasW * kAtlasH, 0);
@@ -299,13 +216,14 @@ bool GlUiRenderer::init(const GlApi& api, std::string* error) {
         for (int y = 0; y < 8; ++y) {
             const u8 bits = kFont8x8[g][y];
             for (int x = 0; x < 8; ++x) {
-                const bool on = ((bits >> x) & 1u) != 0; // classic font8x8 LSB = leftmost
+                const bool on = ((bits >> x) & 1u) != 0;
                 atlas[(row * 8 + y) * kAtlasW + (col * 8 + x)] = on ? 255u : 0u;
             }
         }
     }
     api.PixelStorei(GL_UNPACK_ALIGNMENT, 1);
     api.GenTextures(1, &font_tex_);
+    api.ActiveTexture(GL_TEXTURE0);
     api.BindTexture(GL_TEXTURE_2D, font_tex_);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
@@ -315,101 +233,408 @@ bool GlUiRenderer::init(const GlApi& api, std::string* error) {
                    atlas.data());
 
     api.BindVertexArray(0);
+    api.BindTexture(GL_TEXTURE_2D, 0);
     return true;
 }
 
-void GlUiRenderer::compute_logical_transform(int fb_w, int fb_h, float& scale, float& ox,
-                                             float& oy) const noexcept {
-    if (fb_w <= 0 || fb_h <= 0) {
-        scale = 1.0f;
-        ox = oy = 0.0f;
-        return;
-    }
-    scale = std::min(static_cast<float>(fb_w) / kLogicalW, static_cast<float>(fb_h) / kLogicalH);
-    ox = (static_cast<float>(fb_w) - kLogicalW * scale) * 0.5f;
-    oy = (static_cast<float>(fb_h) - kLogicalH * scale) * 0.5f;
+void GlUiRenderer::set_menu_assets(const rd::ui::MenuAssetBundle* assets) {
+    menu_assets_ = assets;
+    font_atlas_.set_menu_assets(assets);
+    clay_renderer_.invalidate_asset_cache();
 }
 
 void GlUiRenderer::draw_indexed_4_3(int fb_w, int fb_h, u32 width, u32 height,
                                     std::span<const u8> pixels, const hal::Palette256& palette,
-                                    u64 cache_key, MenuFilter filter) {
-    if (!gl_ || fb_w <= 0 || fb_h <= 0) return;
-    gl_->BindFramebuffer(GL_FRAMEBUFFER, 0);
-    gl_->Disable(GL_SCISSOR_TEST);
-    gl_->Viewport(0, 0, fb_w, fb_h);
-    gl_->Disable(GL_DEPTH_TEST);
-    gl_->Disable(GL_BLEND);
-    gl_->ClearColor(0.0f, 0.0f, 0.0f, 1.0f);
-    gl_->Clear(GL_COLOR_BUFFER_BIT);
-    if (width == 0 || height == 0 || pixels.size() < static_cast<std::size_t>(width) * height) {
-        return;
-    }
-
-    gl_->ActiveTexture(GL_TEXTURE0);
-    gl_->BindTexture(GL_TEXTURE_2D, frame_tex_);
-    const GLint gl_filter = (filter == MenuFilter::linear) ? GL_LINEAR : GL_NEAREST;
-    gl_->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, gl_filter);
-    gl_->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, gl_filter);
-
-    if (cache_key == 0 || cache_key != uploaded_gen_ || width != tex_w_ || height != tex_h_) {
-        const std::size_t count = static_cast<std::size_t>(width) * height;
-        rgba_staging_.resize(count * 4);
-        for (std::size_t i = 0; i < count; ++i) {
-            const auto& c = palette[pixels[i]];
-            rgba_staging_[i * 4 + 0] = c.r;
-            rgba_staging_[i * 4 + 1] = c.g;
-            rgba_staging_[i * 4 + 2] = c.b;
-            rgba_staging_[i * 4 + 3] = 255u;
-        }
-        gl_->PixelStorei(GL_UNPACK_ALIGNMENT, 4);
-        if (width != tex_w_ || height != tex_h_) {
-            gl_->TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, static_cast<GLsizei>(width),
-                            static_cast<GLsizei>(height), 0, GL_RGBA, GL_UNSIGNED_BYTE,
-                            rgba_staging_.data());
-            tex_w_ = width;
-            tex_h_ = height;
-        } else {
-            gl_->TexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, static_cast<GLsizei>(width),
-                               static_cast<GLsizei>(height), GL_RGBA, GL_UNSIGNED_BYTE,
-                               rgba_staging_.data());
-        }
-        uploaded_gen_ = cache_key;
-    }
-
-    const int unit = std::min(fb_w / 4, fb_h / 3);
-    if (unit <= 0) return;
-    const float dw = static_cast<float>(unit * 4);
-    const float dh = static_cast<float>(unit * 3);
-    const float left = static_cast<float>((fb_w - unit * 4) / 2);
-    const float top = static_cast<float>((fb_h - unit * 3) / 2);
-    const float x0 = (left / static_cast<float>(fb_w)) * 2.0f - 1.0f;
-    const float x1 = ((left + dw) / static_cast<float>(fb_w)) * 2.0f - 1.0f;
-    const float y0 = 1.0f - (top / static_cast<float>(fb_h)) * 2.0f;
-    const float y1 = 1.0f - ((top + dh) / static_cast<float>(fb_h)) * 2.0f;
-
-    const float quad[24] = {
-        x0, y0, 0.0f, 0.0f,
-        x1, y0, 1.0f, 0.0f,
-        x1, y1, 1.0f, 1.0f,
-        x0, y0, 0.0f, 0.0f,
-        x1, y1, 1.0f, 1.0f,
-        x0, y1, 0.0f, 1.0f,
-    };
-    gl_->UseProgram(frame_prog_);
-    gl_->ActiveTexture(GL_TEXTURE0);
-    gl_->BindTexture(GL_TEXTURE_2D, frame_tex_);
-    gl_->Uniform1i(frame_u_tex_, 0);
-    gl_->BindVertexArray(frame_vao_);
-    gl_->BindBuffer(GL_ARRAY_BUFFER, frame_vbo_);
-    gl_->BufferSubData(GL_ARRAY_BUFFER, 0, sizeof(quad), quad);
-    gl_->DrawArrays(GL_TRIANGLES, 0, 6);
-    gl_->BindVertexArray(0);
+                                    u64 cache_key, MenuFilter filter, GLuint target_fbo) {
+    const auto blit_filter =
+        (filter == MenuFilter::linear) ? rd::ui::BlitFilter::linear : rd::ui::BlitFilter::nearest;
+    blitter_.draw_indexed_4_3(fb_w, fb_h, width, height, pixels, palette, cache_key, blit_filter,
+                              target_fbo);
 }
 
 void GlUiRenderer::draw_frame_4_3(int fb_w, int fb_h, const CapturedFrame& frame,
-                                  MenuFilter filter) {
+                                  MenuFilter filter, GLuint target_fbo) {
     draw_indexed_4_3(fb_w, fb_h, frame.width, frame.height, frame.pixels, frame.palette,
-                     frame.generation, filter);
+                     frame.generation, filter, target_fbo);
+}
+
+void GlUiRenderer::draw_settings_badge(int fb_w, int fb_h, bool gamepad_connected,
+                                       bool show_graphics_hint, bool classic_graphics,
+                                       std::string_view graphics_hint_label) {
+    if (!gl_ || fb_w <= 0 || fb_h <= 0 || !clay_.initialized()) return;
+
+    const float s = std::clamp(std::min(fb_w / 1280.0f, fb_h / 720.0f), 0.85f, 2.2f);
+    const u16 font_px = static_cast<u16>(std::clamp<int>(static_cast<int>(std::lround(14.0f * s)), 12, 28));
+
+    std::array<rd::ui::IgnitionHintItem, 2> items{};
+    std::size_t count = 0;
+    if (show_graphics_hint) {
+        const std::string_view label =
+            graphics_hint_label.empty()
+                ? (classic_graphics ? std::string_view("Enhanced Graphics")
+                                    : std::string_view("Original Graphics"))
+                : graphics_hint_label;
+        items[count++] = rd::ui::IgnitionHintItem{
+            gamepad_connected ? "[F1 / R3]" : "[F1]",
+            label,
+            !classic_graphics,
+        };
+    }
+    items[count++] = rd::ui::IgnitionHintItem{
+        gamepad_connected ? "[F2 / Back]" : "[F2]",
+        "Enhanced Settings",
+        false,
+    };
+
+    clay_.make_current();
+    clay_.set_dimensions(static_cast<float>(fb_w), static_cast<float>(fb_h));
+    clay_.begin_layout();
+    {
+        rd::ui::IgnitionHintStackDesc desc{};
+        desc.items = std::span<const rd::ui::IgnitionHintItem>(items.data(), count);
+        desc.right_offset = 12.0f * s;
+        desc.top_offset = 10.0f * s;
+        desc.font_size = font_px;
+        desc.align_bottom = true;
+        rd::ui::ignition_hint_stack(clay_, desc);
+    }
+    Clay_RenderCommandArray cmds = clay_.end_layout();
+    clay_renderer_.render_rgba_pass(cmds, font_atlas_, menu_assets_, static_cast<float>(fb_w),
+                                    static_cast<float>(fb_h), fb_w, fb_h, false, 0);
+}
+
+void GlUiRenderer::draw_mode_toast(int fb_w, int fb_h, std::string_view text, bool classic_graphics,
+                                   float alpha) {
+    if (!gl_ || fb_w <= 0 || fb_h <= 0 || text.empty() || alpha <= 0.0f || !clay_.initialized()) {
+        return;
+    }
+    const float s = std::clamp(std::min(fb_w / 1280.0f, fb_h / 720.0f), 0.85f, 2.2f);
+    const u16 font_px = static_cast<u16>(std::clamp<int>(static_cast<int>(std::lround(16.0f * s)), 13, 30));
+
+    clay_.make_current();
+    clay_.set_dimensions(static_cast<float>(fb_w), static_cast<float>(fb_h));
+    clay_.begin_layout();
+    {
+        rd::ui::IgnitionToastDesc desc{};
+        desc.text = text;
+        desc.classic_accent = classic_graphics;
+        desc.alpha = std::clamp(alpha, 0.0f, 1.0f);
+        desc.top_offset = 14.0f * s;
+        desc.font_size = font_px;
+        rd::ui::ignition_toast(clay_, desc);
+    }
+    Clay_RenderCommandArray cmds = clay_.end_layout();
+    clay_renderer_.render_rgba_pass(cmds, font_atlas_, menu_assets_, static_cast<float>(fb_w),
+                                    static_cast<float>(fb_h), fb_w, fb_h, false, 0);
+}
+
+Clay_RenderCommandArray GlUiRenderer::build_settings_layout(int fb_w, int fb_h,
+                                                            const EnhancedSettingsMenu& menu,
+                                                            std::string_view status_msg) const {
+    const float lw = static_cast<float>(fb_w);
+    const float lh = static_cast<float>(fb_h);
+    const float s = std::clamp(std::min(lw / 760.0f, lh / 680.0f), 0.66f, 2.4f);
+    const float panel_w = std::min(lw - 24.0f, 640.0f * s);
+    const float row_h = std::floor(23.5f * s);
+    const u16 row_px = static_cast<u16>(std::clamp<int>(static_cast<int>(std::lround(13.5f * s)), 11, 26));
+    const u16 title_px = static_cast<u16>(std::clamp<int>(static_cast<int>(std::lround(20.0f * s)), 15, 40));
+    const u16 sub_px = static_cast<u16>(std::clamp<int>(static_cast<int>(std::lround(13.0f * s)), 11, 24));
+    const u16 foot_px = static_cast<u16>(std::clamp<int>(static_cast<int>(std::lround(12.0f * s)), 10, 22));
+
+    clay_.make_current();
+    clay_.set_dimensions(lw, lh);
+    clay_.begin_layout();
+    {
+        Clay_ElementDeclaration backdrop{};
+        backdrop.id = clay_.hash_id("SettingsBackdrop");
+        backdrop.layout.sizing = {rd::ui::sizing_grow(), rd::ui::sizing_grow()};
+        backdrop.layout.layoutDirection = CLAY_TOP_TO_BOTTOM;
+        backdrop.layout.childAlignment = {CLAY_ALIGN_X_CENTER, CLAY_ALIGN_Y_CENTER};
+        backdrop.backgroundColor = Clay_Color{6.0f, 8.0f, 14.0f, 184.0f};
+        rd::ui::ClayElementScope bd_scope(backdrop);
+
+        rd::ui::IgnitionCardDesc card{};
+        card.id = clay_.hash_id("SettingsCard");
+        card.sizing = {rd::ui::sizing_fixed(panel_w), rd::ui::sizing_fit()};
+        card.padding = rd::ui::padding_xy(static_cast<u16>(std::lround(16.0f * s)),
+                                          static_cast<u16>(std::lround(12.0f * s)));
+        card.child_gap = static_cast<u16>(std::max<int>(3, static_cast<int>(std::lround(4.0f * s))));
+        card.accent_left_bar = true;
+        card.accent_color = rd::ui::theme::kCrimson;
+        card.tint = Clay_Color{255.0f, 255.0f, 255.0f, 244.0f};
+        rd::ui::ignition_card(clay_, card, [&] {
+            // Header
+            Clay_TextElementConfig t_cfg{};
+            t_cfg.textColor = rd::ui::theme::kGold;
+            t_cfg.fontId = static_cast<u16>(rd::ui::UiFontId::ui_sans);
+            t_cfg.fontSize = title_px;
+            rd::ui::emit_text(clay_.intern_string("ENHANCED EDITION  //  SETTINGS"), t_cfg);
+
+            Clay_TextElementConfig sub_cfg{};
+            sub_cfg.textColor = rd::ui::theme::kTextMuted;
+            sub_cfg.fontId = static_cast<u16>(rd::ui::UiFontId::ui_sans);
+            sub_cfg.fontSize = sub_px;
+            rd::ui::emit_text(
+                clay_.intern_string("Live apply -> enhanced.json  |  Original: F1  Perf: F3"),
+                sub_cfg);
+
+            const int count = menu.row_count();
+            const int action_start = static_cast<int>(SettingsRow::apply);
+            for (int i = 0; i < count && i < action_start; ++i) {
+                const Clay_ElementId rid = clay_.hash_id("enh_set_row", static_cast<u32>(i));
+                const bool sel = (i == menu.selected_row());
+                const bool enabled = menu.row_enabled(i);
+                const std::string lbl = menu.row_label(i);
+                const std::string val = menu.row_value(i);
+
+                if (i == static_cast<int>(SettingsRow::custom_width) ||
+                    i == static_cast<int>(SettingsRow::custom_height)) {
+                    rd::ui::ignition_number_field(
+                        clay_, {rid, lbl, val, sel, sel && menu.editing_number(), enabled, row_h,
+                                row_px});
+                } else if (menu.row_has_arrows(i)) {
+                    rd::ui::ignition_cycler(
+                        clay_, {rid, lbl, val, sel, enabled, false, false, row_h, row_px});
+                } else {
+                    rd::ui::ignition_band_button(
+                        clay_, {rid, lbl, val, sel, enabled, false, false, row_h, row_px});
+                }
+            }
+
+            // Bottom action buttons (Apply & Save, Reset Defaults, Back) in a horizontal bar
+            {
+                Clay_ElementDeclaration act_row{};
+                act_row.layout.sizing = {rd::ui::sizing_grow(), rd::ui::sizing_fit()};
+                act_row.layout.layoutDirection = CLAY_LEFT_TO_RIGHT;
+                act_row.layout.childGap = static_cast<u16>(std::lround(8.0f * s));
+                act_row.layout.padding = Clay_Padding{0, 0, static_cast<u16>(std::lround(4.0f * s)), 0};
+                rd::ui::ClayElementScope ar_scope(act_row);
+
+                for (int i = action_start; i < count; ++i) {
+                    const bool sel = (i == menu.selected_row());
+                    const std::string lbl = menu.row_label(i);
+                    Clay_ElementDeclaration btn{};
+                    btn.id = clay_.hash_id("enh_set_row", static_cast<u32>(i));
+                    btn.layout.sizing = {rd::ui::sizing_grow(), rd::ui::sizing_fixed(row_h + 4.0f)};
+                    btn.layout.childAlignment = {CLAY_ALIGN_X_CENTER, CLAY_ALIGN_Y_CENTER};
+                    btn.cornerRadius = rd::ui::corner_radius_all(3.0f);
+                    btn.backgroundColor = sel ? Clay_Color{184.0f, 36.0f, 36.0f, 240.0f}
+                                              : Clay_Color{44.0f, 52.0f, 68.0f, 224.0f};
+                    btn.border.color = sel ? rd::ui::theme::kGold : rd::ui::theme::kBorderIdle;
+                    btn.border.width = sel ? Clay_BorderWidth{2, 2, 2, 2, 0}
+                                           : Clay_BorderWidth{1, 1, 1, 1, 0};
+                    rd::ui::ClayElementScope bs(btn);
+
+                    Clay_TextElementConfig tc{};
+                    tc.textColor = sel ? rd::ui::theme::kGold : rd::ui::theme::kTextBright;
+                    tc.fontId = static_cast<u16>(rd::ui::UiFontId::ui_sans);
+                    tc.fontSize = row_px;
+                    tc.textAlignment = CLAY_TEXT_ALIGN_CENTER;
+                    rd::ui::emit_text(clay_.intern_string(lbl), tc);
+                }
+            }
+
+            if (!status_msg.empty()) {
+                Clay_TextElementConfig st_cfg{};
+                st_cfg.textColor = rd::ui::theme::kSuccess;
+                st_cfg.fontId = static_cast<u16>(rd::ui::UiFontId::ui_sans);
+                st_cfg.fontSize = sub_px;
+                rd::ui::emit_text(clay_.intern_string(status_msg), st_cfg);
+            }
+
+            const std::array<rd::ui::IgnitionFooterHint, 4> footer = {{
+                {"[UP/DN]", "Select"},
+                {"[LT/RT]", "Change"},
+                {"[ENTER]", "Edit/Apply"},
+                {"[F2/ESC]", "Close"},
+            }};
+            rd::ui::ignition_footer_hints(clay_, footer, foot_px);
+        });
+    }
+    Clay_RenderCommandArray cmds = clay_.end_layout();
+
+    cached_settings_w_ = fb_w;
+    cached_settings_h_ = fb_h;
+    const int count = std::min<int>(menu.row_count(), static_cast<int>(settings_row_boxes_.size()));
+    for (int i = 0; i < count; ++i) {
+        const Clay_ElementId rid = clay_.hash_id("enh_set_row", static_cast<u32>(i));
+        const Clay_ElementData ed = clay_.element_data(rid.id);
+        settings_row_boxes_[static_cast<std::size_t>(i)] = ed.found ? ed.boundingBox : Clay_BoundingBox{};
+    }
+    return cmds;
+}
+
+void GlUiRenderer::draw_settings_overlay(int fb_w, int fb_h, const EnhancedSettingsMenu& menu,
+                                         std::string_view status_msg) {
+    if (!gl_ || fb_w <= 0 || fb_h <= 0 || !clay_.initialized()) return;
+    Clay_RenderCommandArray cmds = build_settings_layout(fb_w, fb_h, menu, status_msg);
+    clay_renderer_.render_rgba_pass(cmds, font_atlas_, menu_assets_, static_cast<float>(fb_w),
+                                    static_cast<float>(fb_h), fb_w, fb_h, false, 0);
+}
+
+int GlUiRenderer::hit_test_settings_row(int fb_w, int fb_h, float mx, float my,
+                                        const EnhancedSettingsMenu& menu) const noexcept {
+    if (fb_w <= 0 || fb_h <= 0 || !clay_.initialized()) return -1;
+    if (cached_settings_w_ != fb_w || cached_settings_h_ != fb_h) {
+        (void)build_settings_layout(fb_w, fb_h, menu, {});
+    }
+    const int count = std::min<int>(menu.row_count(), static_cast<int>(settings_row_boxes_.size()));
+    for (int i = 0; i < count; ++i) {
+        if (point_in_box(settings_row_boxes_[static_cast<std::size_t>(i)], mx, my)) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+Clay_RenderCommandArray GlUiRenderer::build_network_layout(int fb_w, int fb_h,
+                                                           const NetworkDialogState& dlg) const {
+    const float lw = static_cast<float>(fb_w);
+    const float lh = static_cast<float>(fb_h);
+    const float s = std::clamp(std::min(lw / 760.0f, lh / 580.0f), 0.85f, 2.2f);
+    const float panel_w = std::min(lw - 32.0f, 520.0f * s);
+    const float row_h = std::floor(34.0f * s);
+    const u16 title_px = static_cast<u16>(std::clamp<int>(static_cast<int>(std::lround(22.0f * s)), 16, 40));
+    const u16 body_px = static_cast<u16>(std::clamp<int>(static_cast<int>(std::lround(15.0f * s)), 12, 26));
+    const u16 foot_px = static_cast<u16>(std::clamp<int>(static_cast<int>(std::lround(12.0f * s)), 11, 22));
+
+    clay_.make_current();
+    clay_.set_dimensions(lw, lh);
+    clay_.begin_layout();
+    {
+        Clay_ElementDeclaration backdrop{};
+        backdrop.id = clay_.hash_id("NetBackdrop");
+        backdrop.layout.sizing = {rd::ui::sizing_grow(), rd::ui::sizing_grow()};
+        backdrop.layout.layoutDirection = CLAY_TOP_TO_BOTTOM;
+        backdrop.layout.childAlignment = {CLAY_ALIGN_X_CENTER, CLAY_ALIGN_Y_CENTER};
+        backdrop.backgroundColor = Clay_Color{6.0f, 8.0f, 14.0f, 192.0f};
+        rd::ui::ClayElementScope bd_scope(backdrop);
+
+        rd::ui::IgnitionCardDesc card{};
+        card.id = clay_.hash_id("NetDialogCard");
+        card.sizing = {rd::ui::sizing_fixed(panel_w), rd::ui::sizing_fit()};
+        card.padding = rd::ui::padding_xy(static_cast<u16>(std::lround(18.0f * s)),
+                                          static_cast<u16>(std::lround(16.0f * s)));
+        card.child_gap = static_cast<u16>(std::lround(10.0f * s));
+        card.accent_left_bar = true;
+        card.accent_color = rd::ui::theme::kCrimson;
+        card.tint = Clay_Color{255.0f, 255.0f, 255.0f, 246.0f};
+        rd::ui::ignition_card(clay_, card, [&] {
+            Clay_TextElementConfig t_cfg{};
+            t_cfg.textColor = rd::ui::theme::kGold;
+            t_cfg.fontId = static_cast<u16>(rd::ui::UiFontId::ui_sans);
+            t_cfg.fontSize = title_px;
+            rd::ui::emit_text(clay_.intern_string("NETWORK GAME  //  TCP"), t_cfg);
+
+            // Row 0: Role (HOST / JOIN)
+            rd::ui::ignition_toggle(
+                clay_,
+                {clay_.hash_id("enh_net_row", 0), "Session Mode", dlg.is_join(), "JOIN", "HOST",
+                 dlg.selected_row() == static_cast<int>(NetworkDialogRow::role), true, false,
+                 row_h, body_px});
+
+            // Row 1: IPv4 address
+            rd::ui::ignition_text_input(
+                clay_,
+                {clay_.hash_id("enh_net_row", 1),
+                 dlg.is_join() ? "Host IPv4 Address" : "Local Bind IPv4 Address", dlg.ip_address(),
+                 "127.0.0.1",
+                 dlg.selected_row() == static_cast<int>(NetworkDialogRow::ip_address),
+                 dlg.selected_row() == static_cast<int>(NetworkDialogRow::ip_address), true,
+                 row_h + 2.0f, body_px});
+
+            // Row 2: Port
+            rd::ui::ignition_number_field(
+                clay_,
+                {clay_.hash_id("enh_net_row", 2), "TCP Port", dlg.port(),
+                 dlg.selected_row() == static_cast<int>(NetworkDialogRow::port),
+                 dlg.selected_row() == static_cast<int>(NetworkDialogRow::port), true, row_h,
+                 body_px});
+
+            if (dlg.retry_warning()) {
+                Clay_TextElementConfig warn_cfg{};
+                warn_cfg.textColor = rd::ui::theme::kError;
+                warn_cfg.fontId = static_cast<u16>(rd::ui::UiFontId::ui_sans);
+                warn_cfg.fontSize = body_px;
+                rd::ui::emit_text(clay_.intern_string("Connection failed. Check address, port, and host."),
+                                  warn_cfg);
+            }
+
+            // Row 3 & 4: Connect / Cancel buttons
+            {
+                Clay_ElementDeclaration act{};
+                act.layout.sizing = {rd::ui::sizing_grow(), rd::ui::sizing_fit()};
+                act.layout.layoutDirection = CLAY_LEFT_TO_RIGHT;
+                act.layout.childGap = static_cast<u16>(std::lround(10.0f * s));
+                rd::ui::ClayElementScope act_scope(act);
+
+                auto emit_btn = [&](int idx, std::string_view label, bool primary) {
+                    const bool sel = (dlg.selected_row() == idx);
+                    Clay_ElementDeclaration b{};
+                    b.id = clay_.hash_id("enh_net_row", static_cast<u32>(idx));
+                    b.layout.sizing = {rd::ui::sizing_grow(), rd::ui::sizing_fixed(row_h + 4.0f)};
+                    b.layout.childAlignment = {CLAY_ALIGN_X_CENTER, CLAY_ALIGN_Y_CENTER};
+                    b.cornerRadius = rd::ui::corner_radius_all(3.0f);
+                    b.backgroundColor =
+                        sel ? Clay_Color{184.0f, 36.0f, 36.0f, 240.0f}
+                            : (primary ? Clay_Color{42.0f, 96.0f, 58.0f, 224.0f}
+                                       : Clay_Color{44.0f, 52.0f, 68.0f, 224.0f});
+                    b.border.color = sel ? rd::ui::theme::kGold : rd::ui::theme::kBorderIdle;
+                    b.border.width = sel ? Clay_BorderWidth{2, 2, 2, 2, 0}
+                                         : Clay_BorderWidth{1, 1, 1, 1, 0};
+                    rd::ui::ClayElementScope bs(b);
+                    Clay_TextElementConfig tc{};
+                    tc.textColor = sel ? rd::ui::theme::kGold : rd::ui::theme::kTextBright;
+                    tc.fontId = static_cast<u16>(rd::ui::UiFontId::ui_sans);
+                    tc.fontSize = body_px;
+                    tc.textAlignment = CLAY_TEXT_ALIGN_CENTER;
+                    rd::ui::emit_text(clay_.intern_string(label), tc);
+                };
+                emit_btn(static_cast<int>(NetworkDialogRow::connect),
+                         dlg.is_join() ? "JOIN GAME" : "HOST GAME", true);
+                emit_btn(static_cast<int>(NetworkDialogRow::cancel), "CANCEL", false);
+            }
+
+            const std::array<rd::ui::IgnitionFooterHint, 4> footer = {{
+                {"[TAB/UP/DN]", "Field"},
+                {"[LT/RT]", "Host/Join"},
+                {"[ENTER]", "Connect"},
+                {"[ESC]", "Cancel"},
+            }};
+            rd::ui::ignition_footer_hints(clay_, footer, foot_px);
+        });
+    }
+    Clay_RenderCommandArray cmds = clay_.end_layout();
+
+    cached_net_w_ = fb_w;
+    cached_net_h_ = fb_h;
+    for (int i = 0; i < static_cast<int>(NetworkDialogRow::count); ++i) {
+        const Clay_ElementId rid = clay_.hash_id("enh_net_row", static_cast<u32>(i));
+        const Clay_ElementData ed = clay_.element_data(rid.id);
+        network_row_boxes_[static_cast<std::size_t>(i)] = ed.found ? ed.boundingBox : Clay_BoundingBox{};
+    }
+    return cmds;
+}
+
+void GlUiRenderer::draw_network_dialog(int fb_w, int fb_h, const NetworkDialogState& dlg) {
+    if (!gl_ || fb_w <= 0 || fb_h <= 0 || !clay_.initialized()) return;
+    Clay_RenderCommandArray cmds = build_network_layout(fb_w, fb_h, dlg);
+    clay_renderer_.render_rgba_pass(cmds, font_atlas_, menu_assets_, static_cast<float>(fb_w),
+                                    static_cast<float>(fb_h), fb_w, fb_h, false, 0);
+}
+
+int GlUiRenderer::hit_test_network_row(int fb_w, int fb_h, float mx, float my,
+                                       const NetworkDialogState& dlg) const noexcept {
+    if (fb_w <= 0 || fb_h <= 0 || !clay_.initialized()) return -1;
+    if (cached_net_w_ != fb_w || cached_net_h_ != fb_h) {
+        (void)build_network_layout(fb_w, fb_h, dlg);
+    }
+    for (int i = 0; i < static_cast<int>(NetworkDialogRow::count); ++i) {
+        if (point_in_box(network_row_boxes_[static_cast<std::size_t>(i)], mx, my)) {
+            return i;
+        }
+    }
+    return -1;
 }
 
 void GlUiRenderer::begin_ui() {
@@ -477,132 +702,8 @@ void GlUiRenderer::flush_ui(int fb_w, int fb_h) {
                     vertices_.data(), GL_DYNAMIC_DRAW);
     gl_->DrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(vertices_.size()));
     gl_->BindVertexArray(0);
+    gl_->BindTexture(GL_TEXTURE_2D, 0);
     gl_->Disable(GL_BLEND);
-}
-
-void GlUiRenderer::draw_settings_badge(int fb_w, int fb_h, bool gamepad_connected,
-                                       bool show_graphics_hint, bool classic_graphics) {
-    if (!gl_ || fb_w <= 0 || fb_h <= 0) return;
-    float s = 1.0f, ox = 0.0f, oy = 0.0f;
-    compute_logical_transform(fb_w, fb_h, s, ox, oy);
-    const std::string_view label =
-        gamepad_connected ? "[F2 / Back] Enhanced Settings" : "[F2] Enhanced Settings";
-    const float w = static_cast<float>(label.size()) * 8.0f + 16.0f;
-    const float h = 20.0f;
-    const float x = (static_cast<float>(fb_w) - (w + 12.0f) * s);
-    const float y = (static_cast<float>(fb_h) - (h + 10.0f) * s);
-
-    begin_ui();
-    push_rect(x, y, w * s, h * s, 0.06f, 0.07f, 0.11f, 0.78f);
-    push_rect(x, y, 3.0f * s, h * s, 1.0f, 0.816f, 0.165f, 0.95f);
-    push_text(x + 9.0f * s, y + 6.0f * s, s, label, 0.95f, 0.96f, 0.98f, 0.95f);
-    if (show_graphics_hint) {
-        const std::string_view gfx_label =
-            classic_graphics
-                ? (gamepad_connected ? "[F1 / R3] Enhanced Graphics" : "[F1] Enhanced Graphics")
-                : (gamepad_connected ? "[F1 / R3] Original Graphics" : "[F1] Original Graphics");
-        const float gw = static_cast<float>(gfx_label.size()) * 8.0f + 16.0f;
-        const float gx = (static_cast<float>(fb_w) - (gw + 12.0f) * s);
-        const float gy = y - (h + 6.0f) * s;
-        push_rect(gx, gy, gw * s, h * s, 0.06f, 0.07f, 0.11f, 0.78f);
-        if (classic_graphics) {
-            push_rect(gx, gy, 3.0f * s, h * s, 1.0f, 0.816f, 0.165f, 0.95f);
-        } else {
-            push_rect(gx, gy, 3.0f * s, h * s, 0.85f, 0.22f, 0.18f, 0.95f);
-        }
-        push_text(gx + 9.0f * s, gy + 6.0f * s, s, gfx_label, 0.95f, 0.96f, 0.98f, 0.95f);
-    }
-    flush_ui(fb_w, fb_h);
-}
-
-void GlUiRenderer::draw_mode_toast(int fb_w, int fb_h, std::string_view text, bool classic_graphics,
-                                   float alpha) {
-    if (!gl_ || fb_w <= 0 || fb_h <= 0 || text.empty() || alpha <= 0.0f) return;
-    const float a = std::clamp(alpha, 0.0f, 1.0f);
-    float s = 1.0f, ox = 0.0f, oy = 0.0f;
-    compute_logical_transform(fb_w, fb_h, s, ox, oy);
-    const float w = static_cast<float>(text.size()) * 8.0f + 20.0f;
-    const float h = 22.0f;
-    const float x = (static_cast<float>(fb_w) - w * s) * 0.5f;
-    const float y = 14.0f * s;
-
-    begin_ui();
-    push_rect(x, y, w * s, h * s, 0.06f, 0.07f, 0.11f, 0.84f * a);
-    if (classic_graphics) {
-        push_rect(x, y, 3.0f * s, h * s, 0.85f, 0.22f, 0.18f, 0.98f * a);
-    } else {
-        push_rect(x, y, 3.0f * s, h * s, 1.0f, 0.816f, 0.165f, 0.98f * a);
-    }
-    push_text(x + 11.0f * s, y + 7.0f * s, s, text, 0.96f, 0.97f, 0.99f, 0.98f * a);
-    flush_ui(fb_w, fb_h);
-}
-
-void GlUiRenderer::draw_settings_overlay(int fb_w, int fb_h, const EnhancedSettingsMenu& menu,
-                                         std::string_view status_msg) {
-    if (!gl_ || fb_w <= 0 || fb_h <= 0) return;
-    float s = 1.0f, ox = 0.0f, oy = 0.0f;
-    compute_logical_transform(fb_w, fb_h, s, ox, oy);
-
-    auto lx = [&](float v) { return ox + v * s; };
-    auto ly = [&](float v) { return oy + v * s; };
-
-    begin_ui();
-    // Full-screen translucent dim backdrop
-    push_rect(0.0f, 0.0f, static_cast<float>(fb_w), static_cast<float>(fb_h),
-              0.02f, 0.03f, 0.05f, 0.72f);
-
-    // Panel body & crimson top accent bar
-    push_rect(lx(kPanelX), ly(kPanelY), kPanelW * s, kPanelH * s, 0.11f, 0.13f, 0.17f, 0.96f);
-    push_rect(lx(kPanelX), ly(kPanelY), kPanelW * s, 5.0f * s, 0.75f, 0.15f, 0.15f, 1.0f);
-
-    // Title
-    push_text(lx(kRowX), ly(34.0f), 1.0f * s, "ENHANCED EDITION  //  SETTINGS", 1.0f, 0.816f,
-              0.165f);
-    push_text(lx(kRowX), ly(48.0f), 1.0f * s,
-              "Live apply -> enhanced.json  |  Original: F1  Perf: F3", 0.70f, 0.74f, 0.82f);
-
-    const int count = menu.row_count();
-    for (int i = 0; i < count; ++i) {
-        const float y = kRowY0 + static_cast<float>(i) * kRowStep;
-        const bool sel = (i == menu.selected_row());
-        const bool enabled = menu.row_enabled(i);
-        const bool is_action = (i >= static_cast<int>(SettingsRow::apply));
-
-        if (sel) {
-            push_rect(lx(kRowX), ly(y), kRowW * s, kRowH * s, 0.66f, 0.13f, 0.13f, 1.0f);
-            push_rect(lx(kRowX), ly(y), 4.0f * s, kRowH * s, 1.0f, 0.816f, 0.165f, 1.0f);
-        } else if (is_action) {
-            push_rect(lx(kRowX), ly(y), kRowW * s, kRowH * s, 0.19f, 0.23f, 0.30f, 1.0f);
-        } else {
-            push_rect(lx(kRowX), ly(y), kRowW * s, kRowH * s, 0.15f, 0.18f, 0.24f, 0.90f);
-        }
-
-        const float lr = enabled ? 0.95f : 0.45f;
-        const float lg = enabled ? 0.96f : 0.48f;
-        const float lb = enabled ? 0.98f : 0.54f;
-        const std::string label = menu.row_label(i);
-        push_text(lx(kRowX + 12.0f), ly(y + 6.0f), 1.0f * s, label, lr, lg, lb);
-
-        if (!is_action) {
-            const std::string val = menu.row_value(i);
-            const std::string display = menu.row_has_arrows(i) ? ("< " + val + " >") : val;
-            const float vw = static_cast<float>(display.size()) * 8.0f;
-            const float vx = kRowX + kRowW - 12.0f - vw;
-            const float vr = sel && menu.editing_number() ? 1.0f : (enabled ? 1.0f : 0.45f);
-            const float vg = sel && menu.editing_number() ? 0.82f : (enabled ? 0.85f : 0.48f);
-            const float vb = sel && menu.editing_number() ? 0.16f : (enabled ? 0.40f : 0.54f);
-            push_text(lx(vx), ly(y + 6.0f), 1.0f * s, display, vr, vg, vb);
-        }
-    }
-
-    if (!status_msg.empty()) {
-        push_text(lx(kRowX), ly(410.0f), 1.0f * s, status_msg, 0.45f, 0.90f, 0.55f);
-    }
-    push_text(lx(kRowX), ly(432.0f), 1.0f * s,
-              "Up/Down: Select  Left/Right: Change  Enter: Edit/Apply  F2/Esc: Close",
-              0.66f, 0.70f, 0.78f);
-
-    flush_ui(fb_w, fb_h);
 }
 
 void GlUiRenderer::draw_perf_overlay(int fb_w, int fb_h, const PerfOverlayData& data) {
@@ -632,7 +733,6 @@ void GlUiRenderer::draw_perf_overlay(int fb_w, int fb_h, const PerfOverlayData& 
     std::vector<Line> lines;
     lines.reserve(12);
 
-    // Header line (color-coded by FPS)
     std::snprintf(buf, sizeof(buf),
                   "PERF [F3]  %5.1f FPS (%.2fms)  1%%Low:%4.1f  Min/Max:%.1f/%.1fms",
                   data.fps, data.frame_ms, data.fps_1pct_low, data.frame_min_ms, data.frame_max_ms);
@@ -648,14 +748,12 @@ void GlUiRenderer::draw_perf_overlay(int fb_w, int fb_h, const PerfOverlayData& 
     }
     lines.push_back({trunc(buf), hr, hg, hb});
 
-    // Main-loop breakdown
     std::snprintf(buf, sizeof(buf),
                   "Loop  Sim:%.2f(%dx %.1fHz) Aud:%.2f Ren:%.2f UI:%.2f Swp:%.2f Pac:%.2f",
                   data.sim_ms, data.sim_steps_last, data.sim_hz, data.audio_ms, data.render_ms,
                   data.ui_ms, data.swap_ms, data.pace_ms);
     lines.push_back({trunc(buf), 0.92f, 0.95f, 0.99f});
 
-    // Race renderer breakdown (when Enhanced GL race is active)
     if (data.has_race_stats) {
         const auto& r = data.race;
         std::snprintf(buf, sizeof(buf),
@@ -672,7 +770,6 @@ void GlUiRenderer::draw_perf_overlay(int fb_w, int fb_h, const PerfOverlayData& 
         lines.push_back({trunc(buf), 0.72f, 0.92f, 1.0f});
     }
 
-    // Running environment & settings
     if (!data.build_info.empty()) {
         lines.push_back({trunc("Build " + data.build_info), 0.86f, 0.88f, 0.93f});
     }
@@ -707,23 +804,19 @@ void GlUiRenderer::draw_perf_overlay(int fb_w, int fb_h, const PerfOverlayData& 
     const float py = 10.0f * s;
 
     begin_ui();
-    // Panel backdrop + FPS-colored left accent stripe
     push_rect(px, py, panel_w, panel_h, 0.04f, 0.05f, 0.08f, 0.82f);
     push_rect(px, py, 3.0f * s, panel_h, hr, hg, hb, 0.96f);
 
     float cy = py + pad_y;
-    // Line 0: FPS header
     push_text(px + pad_x + 2.0f * s, cy, s, lines[0].text, lines[0].r, lines[0].g, lines[0].b,
               0.98f);
     cy += line_h + 2.0f * s;
 
-    // Live 120-frame sparkline trough
     const float gx = px + pad_x + 2.0f * s;
     const float gw = panel_w - 2.0f * pad_x - 4.0f * s;
     push_rect(gx, cy, gw, graph_h, 0.08f, 0.10f, 0.15f, 0.92f);
 
     constexpr float kMaxGraphMs = 40.0f;
-    // Reference lines: 16.67ms (60 FPS, subtle green) and 27.78ms (36 Hz, subtle amber)
     const float y60 = cy + graph_h * (1.0f - 16.67f / kMaxGraphMs);
     const float y36 = cy + graph_h * (1.0f - 27.78f / kMaxGraphMs);
     push_rect(gx, y60, gw, std::max(1.0f, 0.8f * s), 0.25f, 0.70f, 0.35f, 0.45f);
@@ -755,7 +848,6 @@ void GlUiRenderer::draw_perf_overlay(int fb_w, int fb_h, const PerfOverlayData& 
     }
     cy += graph_h + graph_gap - 2.0f * s;
 
-    // Remaining diagnostic text lines
     for (std::size_t i = 1; i < lines.size(); ++i) {
         push_text(px + pad_x + 2.0f * s, cy, s, lines[i].text, lines[i].r, lines[i].g, lines[i].b,
                   0.96f);
@@ -763,22 +855,6 @@ void GlUiRenderer::draw_perf_overlay(int fb_w, int fb_h, const PerfOverlayData& 
     }
 
     flush_ui(fb_w, fb_h);
-}
-
-int GlUiRenderer::hit_test_settings_row(int fb_w, int fb_h, float mx, float my,
-                                        const EnhancedSettingsMenu& menu) const noexcept {
-    if (fb_w <= 0 || fb_h <= 0) return -1;
-    float s = 1.0f, ox = 0.0f, oy = 0.0f;
-    compute_logical_transform(fb_w, fb_h, s, ox, oy);
-    const float lx = (mx - ox) / s;
-    const float ly = (my - oy) / s;
-    if (lx < kRowX || lx > kRowX + kRowW) return -1;
-    const int count = menu.row_count();
-    for (int i = 0; i < count; ++i) {
-        const float y = kRowY0 + static_cast<float>(i) * kRowStep;
-        if (ly >= y && ly <= y + kRowH) return i;
-    }
-    return -1;
 }
 
 } // namespace rd::enhanced

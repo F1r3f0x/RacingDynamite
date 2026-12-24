@@ -1,0 +1,237 @@
+#ifndef RD_UI_GL_INDEXED_PIPELINE_HPP
+#define RD_UI_GL_INDEXED_PIPELINE_HPP
+
+#include <rd/core/gfx/lisa/lisa_textures.hpp>
+#include <rd/core/hal/video.hpp>
+#include <rd/core/types.hpp>
+#include <rd/ui/gl_api.hpp>
+
+#include <array>
+#include <cstddef>
+#include <span>
+#include <string>
+#include <vector>
+
+namespace rd::ui {
+
+struct PixelRect {
+    i32 x = 0;
+    i32 y = 0;
+    i32 w = 0;
+    i32 h = 0;
+};
+
+struct IndexedVertex {
+    f32 x, y, z, w;
+    f32 u, v;
+    i32 mode;
+    i32 lut_id;
+    i32 byte_offset;
+    i32 flags;
+};
+
+struct IndexedOverlaySlot {
+    GLuint tex = 0;
+    i32 w = 0;
+    i32 h = 0;
+};
+
+struct IndexedPipelineCounters {
+    u32 opaque_tris = 0;
+    u32 blend_tris = 0;
+    u32 draw_calls = 0;
+    u32 blend_batches = 0;
+    u32 texture_barriers = 0;
+    u32 snapshot_blits = 0;
+    f64 snapshot_mpix = 0.0;
+    u32 sheet_uploads = 0;
+    u32 lut_uploads = 0;
+    u32 overlay_uploads = 0;
+};
+
+class GlIndexedPipeline {
+  public:
+    struct ResolveParams {
+        i32 dst_w = 0;
+        i32 dst_h = 0;
+        PixelRect canvas{};
+        i32 divider_x0 = 0;
+        i32 divider_x1 = 0;
+        bool cover_crop = false;
+        GLuint target_fbo = 0;
+        bool clear_target = true;
+    };
+
+    GlIndexedPipeline() = default;
+    ~GlIndexedPipeline();
+
+    GlIndexedPipeline(const GlIndexedPipeline&) = delete;
+    GlIndexedPipeline& operator=(const GlIndexedPipeline&) = delete;
+
+    bool init(const GlApi& api, std::string* error = nullptr);
+    void shutdown();
+
+    bool begin_frame(i32 render_w, i32 render_h);
+    void clear_viewport(u8 color_idx, u8 cov_flag = 0);
+    void set_viewport_top_down(const PixelRect& r, bool scissor);
+    void disable_scissor();
+
+    void sync_sheets(const gfx::LisaTextures& textures);
+    void sync_palette(const hal::Palette256& palette);
+    void sync_luts(const std::array<std::span<const u8>, 4>& luts);
+
+    void sync_dst_for_blend(i32 gl_x0, i32 gl_y0, i32 gl_x1, i32 gl_y1);
+    void draw_scene_batch(std::span<const IndexedVertex> verts, bool bind_snapshot);
+
+    void begin_painter_batch(const PixelRect& vp, std::size_t reserve_tris = 0);
+    void submit_painter_tri(const IndexedVertex& v0, const IndexedVertex& v1,
+                            const IndexedVertex& v2, u32 group_id = 0);
+    void end_painter_batch();
+
+    void run_seam_seal_pass(std::span<const PixelRect> viewports);
+
+    void init_overlay_slot(IndexedOverlaySlot& slot);
+    void delete_overlay_slot(IndexedOverlaySlot& slot);
+    void upload_overlay_slot(IndexedOverlaySlot& slot, std::span<const u8> pixels, i32 tex_w,
+                             i32 tex_h);
+    void draw_overlay_slot(const PixelRect& dst, const IndexedOverlaySlot& slot, i32 lut_row = 3);
+    void draw_overlay_quad_transformed(const PixelRect& clip_rect, const IndexedOverlaySlot& slot,
+                                       const std::array<f32, 8>& screen_xy, i32 lut_row = 3);
+    void draw_overlay_buffer(const PixelRect& dst, IndexedOverlaySlot& slot,
+                             std::span<const u8> pixels, i32 tex_w, i32 tex_h, i32 lut_row = 3);
+
+    void draw_wave_overlay(const PixelRect& canvas, f32 progress);
+    void resolve(const ResolveParams& params);
+
+    void reset_counters() noexcept { counters_ = IndexedPipelineCounters{}; }
+    const IndexedPipelineCounters& counters() const noexcept { return counters_; }
+    i32 width() const noexcept { return idx_w_; }
+    i32 height() const noexcept { return idx_h_; }
+    i32 sheet_base_byte(i32 sheet_idx) const noexcept;
+    bool has_sheet(i32 sheet_idx) const noexcept;
+    const GlApi* gl() const noexcept { return gl_; }
+
+  private:
+    struct BlendRect {
+        i32 x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+        u32 group_id = 0;
+    };
+
+    struct SheetCacheEntry {
+        const u8* ptr = nullptr;
+        std::size_t size = 0;
+        u64 hash = 0;
+        i32 base_layer = 0;
+        i32 layer_count = 0;
+    };
+
+    struct RawLutCacheEntry {
+        const u8* ptr = nullptr;
+        std::size_t size = 0;
+        u64 hash = 0;
+        bool valid = false;
+    };
+
+    const GlApi* gl_ = nullptr;
+    i32 max_array_layers_ = 256;
+    bool scissor_enabled_ = false;
+
+    // Scene program (RG8UI idx_fbo_)
+    GLuint scene_prog_ = 0;
+    GLuint scene_vao_ = 0;
+    GLuint scene_vbo_ = 0;
+    GLint scene_u_sheets_ = -1;
+    GLint scene_u_luts_ = -1;
+    GLint scene_u_dst_idx_ = -1;
+    GLint scene_u_total_layers_ = -1;
+
+    // Enclosed-crack seam-seal program
+    GLuint seam_prog_ = 0;
+    GLuint seam_vao_ = 0;
+    GLuint seam_vbo_ = 0;
+    GLint seam_u_src_idx_ = -1;
+    GLint seam_u_vp_bounds_ = -1;
+    GLint seam_u_radius_ = -1;
+
+    // Indexed 2D overlay program
+    GLuint overlay_prog_ = 0;
+    GLuint overlay_vao_ = 0;
+    GLuint overlay_vbo_ = 0;
+    GLint overlay_u_tex_ = -1;
+    GLint overlay_u_luts_ = -1;
+    GLint overlay_u_dst_idx_ = -1;
+    GLint overlay_u_lut_row_ = -1;
+
+    // GPU wave transition program
+    GLuint wave_prog_ = 0;
+    GLuint wave_vao_ = 0;
+    GLuint wave_vbo_ = 0;
+    GLuint wave_tex_ = 0;
+    GLint wave_u_grad_ = -1;
+    GLint wave_u_luts_ = -1;
+    GLint wave_u_dst_idx_ = -1;
+    GLint wave_u_canvas_ = -1;
+    GLint wave_u_progress_ = -1;
+
+    // Final palette resolve program
+    GLuint resolve_prog_ = 0;
+    GLuint resolve_vao_ = 0;
+    GLuint resolve_vbo_ = 0;
+    GLint resolve_u_idx_tex_ = -1;
+    GLint resolve_u_palette_ = -1;
+    GLint resolve_u_src_size_ = -1;
+    GLint resolve_u_canvas_gl_ = -1;
+    GLint resolve_u_divider_x_ = -1;
+    GLint resolve_u_filter_linear_ = -1;
+
+    // Paired RG8UI framebuffers
+    GLuint idx_fbo_ = 0;
+    GLuint idx_tex_ = 0;
+    GLuint snap_fbo_ = 0;
+    GLuint snap_tex_ = 0;
+    i32 idx_w_ = 0;
+    i32 idx_h_ = 0;
+
+    // Texture / LUT / palette caches
+    GLuint sheets_tex_ = 0;
+    i32 total_layers_ = 0;
+    std::vector<SheetCacheEntry> sheet_cache_;
+    std::vector<i32> sheet_base_bytes_;
+    std::vector<u8> sheet_staging_;
+
+    GLuint palette_tex_ = 0;
+    bool palette_valid_ = false;
+    hal::Palette256 cached_palette_{};
+    std::array<u8, 256 * 4> palette_rgba_{};
+
+    GLuint luts_tex_ = 0;
+    std::array<RawLutCacheEntry, 4> lut_cache_{};
+    std::vector<u8> lut_identity_;
+
+    // Painter's-order AABB blend batcher state
+    std::vector<IndexedVertex> opaque_verts_;
+    std::vector<IndexedVertex> blend_verts_;
+    std::vector<BlendRect> blend_rects_;
+    i32 batch_vp_gl_x0_ = 0;
+    i32 batch_vp_gl_y0_ = 0;
+    i32 batch_vp_gl_x1_ = 0;
+    i32 batch_vp_gl_y1_ = 0;
+    f32 batch_f_vp_w_ = 1.0f;
+    f32 batch_f_vp_h_ = 1.0f;
+    i32 dirty_x0_ = 0;
+    i32 dirty_y0_ = 0;
+    i32 dirty_x1_ = 0;
+    i32 dirty_y1_ = 0;
+
+    IndexedPipelineCounters counters_{};
+
+    bool ensure_fbos(i32 w, i32 h);
+    GLuint dst_read_tex() const noexcept;
+    void snapshot_rect(i32 gl_x0, i32 gl_y0, i32 gl_x1, i32 gl_y1);
+    void flush_opaque();
+    void flush_blend();
+};
+
+} // namespace rd::ui
+
+#endif // RD_UI_GL_INDEXED_PIPELINE_HPP

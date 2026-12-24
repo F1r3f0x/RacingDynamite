@@ -8,6 +8,10 @@ namespace rd::headless {
 class TcpTransport;
 }
 
+namespace rd::ui {
+class UiHost;
+}
+
 namespace rd::enhanced {
 
 struct EnhancedRunOptions {
@@ -22,6 +26,7 @@ struct EnhancedRunOptions {
     bool perf_overlay = false;
     unsigned tick_limit = 0;
     rd::headless::TcpTransport* net = nullptr;
+    rd::ui::UiHost* ui_host = nullptr;
     std::function<std::filesystem::path()> default_profile_fn;
 };
 

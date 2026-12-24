@@ -1,187 +1,181 @@
 #include "main_menu.hpp"
 
+#include <rd/ui/focus_manager.hpp>
+#include <rd/ui/ui_host.hpp>
+#include <rd/ui/widgets.hpp>
+
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <array>
-#include <cstring>
-#include <vector>
+#include <cmath>
 
 namespace rd::app {
-namespace {
 
-constexpr int kLogicalW = 640;
-constexpr int kLogicalH = 480;
-
-struct ButtonRect {
-    float x, y, w, h;
-    bool contains(float px, float py) const noexcept {
-        return px >= x && px <= x + w && py >= y && py <= y + h;
-    }
-};
-
-} // namespace
-
-MainMenuChoice run_main_menu() {
-    SDL_Window* window = nullptr;
-    SDL_Renderer* renderer = nullptr;
-    if (!SDL_CreateWindowAndRenderer("Racing Dynamite", 960, 720, SDL_WINDOW_RESIZABLE,
-                                     &window, &renderer)) {
-        return MainMenuChoice::exit;
-    }
-    SDL_SetRenderLogicalPresentation(renderer, kLogicalW, kLogicalH,
-                                     SDL_LOGICAL_PRESENTATION_LETTERBOX);
-
-    std::vector<SDL_Gamepad*> pads;
-    {
-        int count = 0;
-        SDL_JoystickID* ids = SDL_GetGamepads(&count);
-        if (ids) {
-            for (int i = 0; i < count; ++i) {
-                if (auto* gp = SDL_OpenGamepad(ids[i])) pads.push_back(gp);
-            }
-            SDL_free(ids);
-        }
-    }
+MainMenuChoice run_main_menu(rd::ui::UiHost& host) {
+    if (!host.is_open()) return MainMenuChoice::exit;
+    host.set_title("Racing Dynamite");
+    host.set_text_input_active(false);
 
     static constexpr std::array<const char*, 3> kLabels = {
-        "Play Original",
-        "Play Enhanced",
-        "Exit",
+        "PLAY ORIGINAL",
+        "PLAY ENHANCED",
+        "EXIT",
     };
-    static constexpr std::array<ButtonRect, 3> kButtons = {{
-        {170.f, 200.f, 300.f, 46.f},
-        {170.f, 260.f, 300.f, 46.f},
-        {170.f, 320.f, 300.f, 46.f},
-    }};
+    static constexpr std::array<rd::i32, 3> kBandWidths = {144, 152, 92};
 
-    int selected = 0;
-    int stick_dir = 0;
+    auto& clay = host.clay();
+    const std::array<rd::u32, 3> item_ids = {
+        clay.hash_id("mm_play_original").id,
+        clay.hash_id("mm_play_enhanced").id,
+        clay.hash_id("mm_exit").id,
+    };
+
+    rd::ui::FocusManager focus;
+    const std::array<rd::ui::FocusItem, 3> focus_items = {{
+        {item_ids[0], true, false, false},
+        {item_ids[1], true, false, false},
+        {item_ids[2], true, false, false},
+    }};
+    focus.set_items(focus_items);
+    focus.set_focused_index(1); // Default highlight on Play Enhanced? No, preserve Original (0) as initial default.
+    focus.set_focused_index(0);
+
     MainMenuChoice choice = MainMenuChoice::exit;
     bool running = true;
+    bool transitioning_enhanced = false;
+    rd::f32 wave_progress = 0.0f;
+    constexpr rd::f32 kWaveDuration = 0.36f;
 
-    auto move_sel = [&](int delta) {
-        selected = (selected + delta + 3) % 3;
-    };
-    auto confirm = [&] {
-        if (selected == 0) choice = MainMenuChoice::play_original;
-        else if (selected == 1) choice = MainMenuChoice::play_enhanced;
-        else choice = MainMenuChoice::exit;
-        running = false;
-    };
+    rd::ui::UiInputFrame input{};
+    rd::u64 last_ns = SDL_GetTicksNS();
 
     while (running) {
-        SDL_Event e;
-        while (SDL_PollEvent(&e)) {
-            if (e.type == SDL_EVENT_QUIT || e.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
-                choice = MainMenuChoice::exit;
-                running = false;
+        const rd::u64 now_ns = SDL_GetTicksNS();
+        const rd::f32 dt = std::clamp(
+            static_cast<rd::f32>(now_ns >= last_ns ? (now_ns - last_ns) : 0ull) * 1e-9f,
+            0.001f, 0.1f);
+        last_ns = now_ns;
+
+        host.poll_input(input, dt);
+        if (input.quit_requested || input.alt_f4) {
+            choice = MainMenuChoice::exit;
+            break;
+        }
+
+        host.backdrop().advance(static_cast<rd::f64>(dt));
+        host.begin_ui_frame(input);
+
+        if (transitioning_enhanced) {
+            wave_progress += dt / kWaveDuration;
+            if (wave_progress >= 1.0f) {
+                choice = MainMenuChoice::play_enhanced;
                 break;
             }
-            if (e.type == SDL_EVENT_GAMEPAD_ADDED) {
-                if (auto* gp = SDL_OpenGamepad(e.gdevice.which)) pads.push_back(gp);
-            } else if (e.type == SDL_EVENT_GAMEPAD_REMOVED) {
-                for (auto it = pads.begin(); it != pads.end(); ++it) {
-                    if (SDL_GetGamepadID(*it) == e.gdevice.which) {
-                        SDL_CloseGamepad(*it);
-                        pads.erase(it);
-                        break;
-                    }
+        } else {
+            const auto res = focus.process(
+                input, [&](rd::u32 id) { return clay.pointer_over(id); });
+            if (res.back_pressed) {
+                choice = MainMenuChoice::exit;
+                break;
+            }
+            if (res.activated_id == item_ids[0]) {
+                choice = MainMenuChoice::play_original;
+                break;
+            }
+            if (res.activated_id == item_ids[1]) {
+                if (host.backdrop().assets_loaded()) {
+                    transitioning_enhanced = true;
+                    wave_progress = 0.01f;
+                } else {
+                    choice = MainMenuChoice::play_enhanced;
+                    break;
                 }
-            } else if (e.type == SDL_EVENT_KEY_DOWN) {
-                const auto sc = e.key.scancode;
-                if (sc == SDL_SCANCODE_F4 && (e.key.mod & SDL_KMOD_ALT)) {
-                    choice = MainMenuChoice::exit;
-                    running = false;
-                } else if (sc == SDL_SCANCODE_ESCAPE) {
-                    choice = MainMenuChoice::exit;
-                    running = false;
-                } else if (sc == SDL_SCANCODE_UP || sc == SDL_SCANCODE_W) {
-                    move_sel(-1);
-                } else if (sc == SDL_SCANCODE_DOWN || sc == SDL_SCANCODE_S) {
-                    move_sel(1);
-                } else if (sc == SDL_SCANCODE_RETURN || sc == SDL_SCANCODE_KP_ENTER ||
-                           sc == SDL_SCANCODE_SPACE) {
-                    confirm();
-                }
-            } else if (e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
-                const auto btn = e.gbutton.button;
-                if (btn == SDL_GAMEPAD_BUTTON_DPAD_UP) move_sel(-1);
-                else if (btn == SDL_GAMEPAD_BUTTON_DPAD_DOWN) move_sel(1);
-                else if (btn == SDL_GAMEPAD_BUTTON_SOUTH || btn == SDL_GAMEPAD_BUTTON_START) confirm();
-                else if (btn == SDL_GAMEPAD_BUTTON_EAST) {
-                    choice = MainMenuChoice::exit;
-                    running = false;
-                }
-            } else if (e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION &&
-                       e.gaxis.axis == SDL_GAMEPAD_AXIS_LEFTY) {
-                const int dir = e.gaxis.value < -16000 ? -1 : (e.gaxis.value > 16000 ? 1 : 0);
-                if (dir != 0 && dir != stick_dir) move_sel(dir);
-                stick_dir = dir;
-            } else if (e.type == SDL_EVENT_MOUSE_MOTION) {
-                SDL_ConvertEventToRenderCoordinates(renderer, &e);
-                for (std::size_t i = 0; i < kButtons.size(); ++i) {
-                    if (kButtons[i].contains(e.motion.x, e.motion.y)) {
-                        selected = static_cast<int>(i);
-                        break;
-                    }
-                }
-            } else if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
-                       e.button.button == SDL_BUTTON_LEFT) {
-                SDL_ConvertEventToRenderCoordinates(renderer, &e);
-                for (std::size_t i = 0; i < kButtons.size(); ++i) {
-                    if (kButtons[i].contains(e.button.x, e.button.y)) {
-                        selected = static_cast<int>(i);
-                        confirm();
-                        break;
-                    }
-                }
+            }
+            if (res.activated_id == item_ids[2]) {
+                choice = MainMenuChoice::exit;
+                break;
             }
         }
 
-        auto set_color = [&](Uint8 r, Uint8 g, Uint8 b) {
-            SDL_SetRenderDrawColor(renderer, r, g, b, 255);
-        };
-        auto fill = [&](float x, float y, float w, float h) {
-            SDL_FRect r{x, y, w, h};
-            SDL_RenderFillRect(renderer, &r);
-        };
+        const rd::f32 lw = static_cast<rd::f32>(host.window_width());
+        const rd::f32 lh = static_cast<rd::f32>(host.window_height());
+        const rd::f32 ui_scale = rd::ui::compute_ui_scale(lw, lh);
+        const rd::f32 band_scale = std::clamp(std::floor(ui_scale * 1.45f), 1.5f, 4.0f);
+        const rd::f32 row_h = 19.0f * band_scale;
+        const rd::u16 btn_font_px = static_cast<rd::u16>(
+            std::clamp<rd::i32>(static_cast<rd::i32>(std::lround(14.0f * band_scale * 0.72f)), 14, 42));
 
-        set_color(12, 14, 21);
-        SDL_RenderClear(renderer);
+        clay.begin_layout();
+        {
+            Clay_ElementDeclaration root{};
+            root.id = clay.hash_id("MainMenuRoot");
+            root.layout.sizing = {rd::ui::sizing_grow(), rd::ui::sizing_grow()};
+            root.layout.layoutDirection = CLAY_TOP_TO_BOTTOM;
+            root.layout.childAlignment = {CLAY_ALIGN_X_CENTER, CLAY_ALIGN_Y_CENTER};
+            root.layout.padding = rd::ui::padding_all(
+                static_cast<rd::u16>(std::lround(24.0f * ui_scale)));
+            root.layout.childGap = static_cast<rd::u16>(std::lround(22.0f * ui_scale));
+            rd::ui::ClayElementScope root_scope(root);
 
-        set_color(28, 32, 42);
-        fill(110, 80, 420, 326);
-        set_color(190, 38, 38);
-        fill(110, 80, 420, 6);
+            rd::ui::IgnitionHeaderDesc hdr{};
+            hdr.title = "RACING DYNAMITE";
+            hdr.subtitle = "SELECT EDITION";
+            hdr.show_logo = true;
+            hdr.assets_loaded = host.assets().loaded();
+            hdr.scale = ui_scale;
+            rd::ui::ignition_header(clay, hdr);
 
-        set_color(255, 208, 42);
-        SDL_RenderDebugText(renderer, 224, 126, "RACING DYNAMITE");
-        set_color(170, 178, 194);
-        SDL_RenderDebugText(renderer, 236, 152, "Select Edition");
+            rd::ui::IgnitionBandGroupDesc bg{};
+            bg.id = clay.hash_id("MainMenuBands");
+            bg.row_widths_logical = kBandWidths;
+            bg.focused_row = focus.focused_index();
+            bg.band_scale = band_scale;
+            bg.lut_row = 3;
+            rd::ui::ignition_band_group(clay, bg, [&] {
+                for (std::size_t i = 0; i < kLabels.size(); ++i) {
+                    rd::ui::IgnitionBandButtonDesc btn{};
+                    btn.id = clay.hash_id(i == 0 ? "mm_play_original"
+                                                 : (i == 1 ? "mm_play_enhanced" : "mm_exit"));
+                    btn.label = kLabels[i];
+                    btn.focused = focus.is_focused(item_ids[i]);
+                    btn.enabled = true;
+                    btn.blue_theme = false;
+                    btn.use_lft = host.assets().loaded();
+                    btn.row_height = row_h;
+                    btn.font_size = btn_font_px;
+                    rd::ui::ignition_band_button(clay, btn);
+                }
+            });
 
-        for (std::size_t i = 0; i < kButtons.size(); ++i) {
-            const auto& b = kButtons[i];
-            const bool is_sel = (static_cast<int>(i) == selected);
-            if (is_sel) set_color(168, 34, 34);
-            else set_color(48, 54, 68);
-            fill(b.x, b.y, b.w, b.h);
-            if (is_sel) {
-                set_color(255, 208, 42);
-                fill(b.x, b.y, 5, b.h);
+            const std::array<rd::ui::IgnitionFooterHint, 4> footer = {{
+                {"[UP/DN]", "Navigate"},
+                {"[ENTER/A]", "Select"},
+                {"[ESC/B]", "Exit"},
+                {"[MOUSE]", "Click"},
+            }};
+            rd::ui::ignition_footer_hints(
+                clay, footer,
+                static_cast<rd::u16>(std::clamp<rd::i32>(
+                    static_cast<rd::i32>(std::lround(13.0f * ui_scale)), 12, 24)));
+
+            if (host.assets().loaded()) {
+                rd::ui::ignition_corners(clay, {0, 3});
             }
-            set_color(246, 248, 250);
-            const std::size_t len = std::strlen(kLabels[i]);
-            const float tx = b.x + (b.w - static_cast<float>(len) * 8.f) * 0.5f;
-            SDL_RenderDebugText(renderer, tx, b.y + (b.h - 8.f) * 0.5f, kLabels[i]);
         }
+        Clay_RenderCommandArray cmds = clay.end_layout();
 
-        SDL_RenderPresent(renderer);
-        SDL_Delay(16);
+        host.render_menu_frame(cmds, rd::ui::BackdropAspect::cover,
+                               transitioning_enhanced ? wave_progress : 0.0f, false);
+        host.swap_buffers();
+
+        const rd::u64 elapsed_ns = SDL_GetTicksNS() - now_ns;
+        constexpr rd::u64 kMinFrameNs = 8'000'000ull;
+        if (elapsed_ns < kMinFrameNs) {
+            SDL_DelayNS(kMinFrameNs - elapsed_ns);
+        }
     }
 
-    for (auto* gp : pads) SDL_CloseGamepad(gp);
-    SDL_DestroyRenderer(renderer);
-    SDL_DestroyWindow(window);
     return choice;
 }
 

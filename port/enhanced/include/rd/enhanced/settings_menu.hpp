@@ -18,6 +18,7 @@ enum class SettingsRow {
     vsync,
     interpolation,
     menu_filter,
+    menu_backdrop_aspect,
     classic_resolution,
     perf_overlay,
     apply,

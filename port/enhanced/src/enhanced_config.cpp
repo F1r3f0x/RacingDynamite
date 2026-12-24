@@ -125,6 +125,19 @@ MenuFilter parse_menu_filter(std::string_view s) noexcept {
     return MenuFilter::nearest;
 }
 
+std::string_view to_string(MenuBackdropAspect aspect) noexcept {
+    switch (aspect) {
+    case MenuBackdropAspect::cover: return "cover";
+    case MenuBackdropAspect::aspect_4_3: return "4_3";
+    }
+    return "cover";
+}
+
+MenuBackdropAspect parse_menu_backdrop_aspect(std::string_view s) noexcept {
+    if (s == "4_3" || s == "4:3") return MenuBackdropAspect::aspect_4_3;
+    return MenuBackdropAspect::cover;
+}
+
 std::string_view to_string(ClassicResolution res) noexcept {
     switch (res) {
     case ClassicResolution::res_320x200: return "320x200";
@@ -206,6 +219,10 @@ bool load_enhanced_config(const std::filesystem::path& path, EnhancedConfig& out
         if (doc.contains("menu_filter") && doc["menu_filter"].is_string()) {
             cfg.menu_filter = parse_menu_filter(doc["menu_filter"].get<std::string>());
         }
+        if (doc.contains("menu_backdrop_aspect") && doc["menu_backdrop_aspect"].is_string()) {
+            cfg.menu_backdrop_aspect =
+                parse_menu_backdrop_aspect(doc["menu_backdrop_aspect"].get<std::string>());
+        }
         if (doc.contains("classic_resolution") && doc["classic_resolution"].is_string()) {
             cfg.classic_resolution =
                 parse_classic_resolution(doc["classic_resolution"].get<std::string>());
@@ -238,6 +255,7 @@ bool save_enhanced_config(const std::filesystem::path& path, const EnhancedConfi
     doc["vsync"] = to_string(clean.vsync);
     doc["interpolation"] = clean.interpolation;
     doc["menu_filter"] = to_string(clean.menu_filter);
+    doc["menu_backdrop_aspect"] = to_string(clean.menu_backdrop_aspect);
     doc["classic_resolution"] = to_string(clean.classic_resolution);
     doc["perf_overlay"] = clean.perf_overlay;
     try {

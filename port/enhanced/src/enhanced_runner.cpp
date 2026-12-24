@@ -12,8 +12,13 @@
 #include <rd/enhanced/gl_api.hpp>
 #include <rd/enhanced/gl_race_renderer.hpp>
 #include <rd/enhanced/gl_ui_renderer.hpp>
+#include <rd/enhanced/hd_in_game_menu_renderer.hpp>
 #include <rd/enhanced/interpolation.hpp>
+#include <rd/enhanced/network_dialog.hpp>
 #include <rd/enhanced/settings_menu.hpp>
+#include <rd/ui/gl_horizontal_wipe.hpp>
+#include <rd/ui/menu_assets.hpp>
+#include <rd/ui/ui_host.hpp>
 
 #include <SDL3/SDL.h>
 
@@ -185,6 +190,22 @@ class EnhancedSdlInput final : public hal::IInputSource {
                 break;
             }
         }
+    }
+
+    void release_all_keys() {
+        fullscreen_chord_ = {};
+        stick_dir_ = {};
+        for (auto& d : devices_) d.button_scans = {};
+        recompute_pad_keys();
+        for (unsigned i = 1; i < keys_.size(); ++i) set_key(u8(i), false);
+        events_.clear();
+        menu_inputs.clear();
+        menu_digits.clear();
+        mouse_events.clear();
+        gamepad_toggle_requested = false;
+        gamepad_graphics_toggle_requested = false;
+        f2_toggle_requested = false;
+        f3_toggle_requested = false;
     }
 
     void poll() override {}
@@ -604,9 +625,78 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
     GlApi gl_api{};
     GlUiRenderer ui_renderer;
     GlRaceRenderer race_renderer;
+    HdInGameMenuRenderer hd_menu_renderer;
+    rd::ui::GlHorizontalWipe menu_wipe;
+    struct WipeTargets {
+        const GlApi* gl = nullptr;
+        GLuint fbo[2]{0, 0};
+        GLuint tex[2]{0, 0};
+        int w = 0;
+        int h = 0;
+        bool ensure(const GlApi& api, int req_w, int req_h) {
+            if (req_w <= 0 || req_h <= 0) return false;
+            gl = &api;
+            if (fbo[0] && fbo[1] && w == req_w && h == req_h) return true;
+            if (!fbo[0]) api.GenFramebuffers(2, fbo);
+            if (!tex[0]) api.GenTextures(2, tex);
+            api.ActiveTexture(GL_TEXTURE0);
+            for (int i = 0; i < 2; ++i) {
+                api.BindTexture(GL_TEXTURE_2D, tex[i]);
+                api.TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, req_w, req_h, 0, GL_RGBA,
+                               GL_UNSIGNED_BYTE, nullptr);
+                api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+                api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+                api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+                api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+                api.BindFramebuffer(GL_FRAMEBUFFER, fbo[i]);
+                api.FramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
+                                         tex[i], 0);
+                if (api.CheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+                    api.BindFramebuffer(GL_FRAMEBUFFER, 0);
+                    api.BindTexture(GL_TEXTURE_2D, 0);
+                    return false;
+                }
+            }
+            api.BindFramebuffer(GL_FRAMEBUFFER, 0);
+            api.BindTexture(GL_TEXTURE_2D, 0);
+            w = req_w;
+            h = req_h;
+            return true;
+        }
+        void shutdown() {
+            if (gl) {
+                if (fbo[0] || fbo[1]) gl->DeleteFramebuffers(2, fbo);
+                if (tex[0] || tex[1]) gl->DeleteTextures(2, tex);
+                gl = nullptr;
+            }
+            fbo[0] = fbo[1] = tex[0] = tex[1] = 0;
+            w = h = 0;
+        }
+    } wipe_targets;
     bool gl_active = false;
+    bool owns_window = false;
 
-    if (!is_dummy) {
+    if (opts.ui_host && opts.ui_host->is_open()) {
+        window = opts.ui_host->window();
+        gl_ctx = opts.ui_host->gl_context();
+        gl_api = opts.ui_host->gl();
+        SDL_GL_MakeCurrent(window, gl_ctx);
+        opts.ui_host->set_title("Racing Dynamite");
+        std::string gl_err;
+        if (!ui_renderer.init(gl_api, &gl_err) || !race_renderer.init(gl_api, &gl_err) ||
+            !hd_menu_renderer.init(gl_api, &gl_err) || !menu_wipe.init(gl_api, &gl_err)) {
+            if (!opts.tick_limit) throw std::runtime_error(gl_err);
+            menu_wipe.shutdown();
+            hd_menu_renderer.shutdown();
+            race_renderer.shutdown();
+            ui_renderer.shutdown();
+            window = nullptr;
+            gl_ctx = nullptr;
+        } else {
+            gl_active = true;
+            owns_window = false;
+        }
+    } else if (!is_dummy) {
         SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
         SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
         SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
@@ -624,8 +714,12 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             } else {
                 std::string gl_err;
                 if (!load_gl_api(gl_api, &gl_err) || !ui_renderer.init(gl_api, &gl_err) ||
-                    !race_renderer.init(gl_api, &gl_err)) {
+                    !race_renderer.init(gl_api, &gl_err) ||
+                    !hd_menu_renderer.init(gl_api, &gl_err) ||
+                    !menu_wipe.init(gl_api, &gl_err)) {
                     if (!opts.tick_limit) throw std::runtime_error(gl_err);
+                    menu_wipe.shutdown();
+                    hd_menu_renderer.shutdown();
                     race_renderer.shutdown();
                     ui_renderer.shutdown();
                     SDL_GL_DestroyContext(gl_ctx);
@@ -634,29 +728,40 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                     window = nullptr;
                 } else {
                     gl_active = true;
+                    owns_window = true;
                 }
             }
         }
     }
 
     struct Cleanup {
+        WipeTargets& wipe_targets;
+        rd::ui::GlHorizontalWipe& menu_wipe;
+        HdInGameMenuRenderer& hd_menu;
         GlRaceRenderer& race;
         GlUiRenderer& ui;
         SDL_GLContext& gl_ctx;
         SDL_Window*& window;
+        bool& owns_window;
         ~Cleanup() {
+            wipe_targets.shutdown();
+            menu_wipe.shutdown();
+            hd_menu.shutdown();
             race.shutdown();
             ui.shutdown();
-            if (gl_ctx) {
-                SDL_GL_DestroyContext(gl_ctx);
-                gl_ctx = nullptr;
-            }
-            if (window) {
-                SDL_DestroyWindow(window);
-                window = nullptr;
+            if (owns_window) {
+                if (gl_ctx) {
+                    SDL_GL_DestroyContext(gl_ctx);
+                    gl_ctx = nullptr;
+                }
+                if (window) {
+                    SDL_DestroyWindow(window);
+                    window = nullptr;
+                }
             }
         }
-    } cleanup{race_renderer, ui_renderer, gl_ctx, window};
+    } cleanup{wipe_targets, menu_wipe, hd_menu_renderer, race_renderer, ui_renderer,
+              gl_ctx, window, owns_window};
 
     EnhancedSdlInput sdl_input;
     sdl_input.window = window;
@@ -674,6 +779,20 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
     EnhancedInputProxy input_proxy(sdl_input);
 
     rd::headless::PosixCaseInsensitiveVfs files(opts.assets_dir / "data");
+    rd::ui::MenuAssetBundle local_menu_assets;
+    if (gl_active) {
+        if (opts.ui_host && opts.ui_host->is_open()) {
+            if (!opts.ui_host->assets().loaded()) {
+                opts.ui_host->load_menu_assets(files);
+            }
+            if (opts.ui_host->assets().loaded()) {
+                ui_renderer.set_menu_assets(&opts.ui_host->assets());
+            }
+        } else if (local_menu_assets.load(files)) {
+            ui_renderer.set_menu_assets(&local_menu_assets);
+        }
+        hd_menu_renderer.load_assets(files);
+    }
     std::error_code fs_ec;
     rd::headless::TocCdAudio cd = [&] {
         if (!opts.music_dir.empty()) return rd::headless::TocCdAudio::from_music_dir(opts.music_dir);
@@ -700,6 +819,176 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
     ctx.services.cd_audio = &cd;
     ctx.services.automatic_music = audio_ok;
     ctx.services.network = opts.net;
+
+    // Wire Enhanced Clay Network Game Dialog when running interactively with OpenGL.
+    const EnhancedConfig* active_cfg_ptr = nullptr;
+    bool classic_graphics = false;
+    bool installed_net_prompt = false;
+    bool net_default_join = false;
+    struct NetPromptGuard {
+        rd::headless::TcpTransport* net = nullptr;
+        bool& installed;
+        ~NetPromptGuard() {
+            if (installed && net) net->prompt = nullptr;
+        }
+    } net_prompt_guard{opts.net, installed_net_prompt};
+
+    if (opts.net && !opts.net->prompt && gl_active && window) {
+        installed_net_prompt = true;
+        opts.net->prompt = [&](std::string& endpoint, bool retry) -> hal::INetworkTransport::Setup {
+            using Setup = hal::INetworkTransport::Setup;
+            clock.set_frozen(true);
+            sdl_audio.discard_queued_audio();
+            sdl_input.release_all_keys();
+            (void)input_proxy.consume_graphics_toggle();
+            (void)input_proxy.consume_settings_toggle();
+            (void)input_proxy.consume_perf_toggle();
+
+            NetworkDialogState dlg;
+            dlg.open(endpoint, retry, net_default_join);
+            SDL_StartTextInput(window);
+
+            Setup result = Setup::cancelled;
+            bool modal_open = true;
+            while (modal_open) {
+                int fb_w = 0, fb_h = 0, ww = 1, wh = 1;
+                SDL_GetWindowSize(window, &ww, &wh);
+                SDL_GetWindowSizeInPixels(window, &fb_w, &fb_h);
+                const float sx = ww > 0 ? static_cast<float>(fb_w) / static_cast<float>(ww) : 1.0f;
+                const float sy = wh > 0 ? static_cast<float>(fb_h) / static_cast<float>(wh) : 1.0f;
+
+                SDL_Event e;
+                while (SDL_PollEvent(&e)) {
+                    if (e.type == SDL_EVENT_QUIT || e.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
+                        sdl_input.quit = true;
+                        result = Setup::cancelled;
+                        modal_open = false;
+                        break;
+                    }
+                    if (e.type == SDL_EVENT_TEXT_INPUT && e.text.text) {
+                        for (const char* p = e.text.text; *p; ++p) dlg.handle_char(*p);
+                    } else if (e.type == SDL_EVENT_KEY_DOWN) {
+                        const auto sc = e.key.scancode;
+                        if (sc == SDL_SCANCODE_F4 && (e.key.mod & SDL_KMOD_ALT)) {
+                            sdl_input.quit = true;
+                            result = Setup::cancelled;
+                            modal_open = false;
+                            break;
+                        }
+                        NetworkDialogOutcome out = NetworkDialogOutcome::pending;
+                        if (sc == SDL_SCANCODE_ESCAPE) out = dlg.handle_input(NetworkDialogInput::cancel);
+                        else if (sc == SDL_SCANCODE_RETURN || sc == SDL_SCANCODE_KP_ENTER)
+                            out = dlg.handle_input(NetworkDialogInput::confirm);
+                        else if (sc == SDL_SCANCODE_UP) out = dlg.handle_input(NetworkDialogInput::up);
+                        else if (sc == SDL_SCANCODE_DOWN) out = dlg.handle_input(NetworkDialogInput::down);
+                        else if (sc == SDL_SCANCODE_LEFT) out = dlg.handle_input(NetworkDialogInput::left);
+                        else if (sc == SDL_SCANCODE_RIGHT) out = dlg.handle_input(NetworkDialogInput::right);
+                        else if (sc == SDL_SCANCODE_TAB)
+                            out = dlg.handle_input((e.key.mod & SDL_KMOD_SHIFT)
+                                                       ? NetworkDialogInput::tab_prev
+                                                       : NetworkDialogInput::tab_next);
+                        else if (sc == SDL_SCANCODE_BACKSPACE)
+                            out = dlg.handle_input(NetworkDialogInput::backspace);
+                        if (out != NetworkDialogOutcome::pending) {
+                            if (out == NetworkDialogOutcome::host) {
+                                endpoint = dlg.endpoint();
+                                net_default_join = false;
+                                result = Setup::host;
+                            } else if (out == NetworkDialogOutcome::join) {
+                                endpoint = dlg.endpoint();
+                                net_default_join = true;
+                                result = Setup::join;
+                            } else {
+                                result = Setup::cancelled;
+                            }
+                            modal_open = false;
+                            break;
+                        }
+                    } else if (e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
+                        const auto btn = e.gbutton.button;
+                        NetworkDialogOutcome out = NetworkDialogOutcome::pending;
+                        if (btn == SDL_GAMEPAD_BUTTON_DPAD_UP) out = dlg.handle_input(NetworkDialogInput::up);
+                        else if (btn == SDL_GAMEPAD_BUTTON_DPAD_DOWN) out = dlg.handle_input(NetworkDialogInput::down);
+                        else if (btn == SDL_GAMEPAD_BUTTON_DPAD_LEFT) out = dlg.handle_input(NetworkDialogInput::left);
+                        else if (btn == SDL_GAMEPAD_BUTTON_DPAD_RIGHT) out = dlg.handle_input(NetworkDialogInput::right);
+                        else if (btn == SDL_GAMEPAD_BUTTON_SOUTH || btn == SDL_GAMEPAD_BUTTON_START)
+                            out = dlg.handle_input(NetworkDialogInput::confirm);
+                        else if (btn == SDL_GAMEPAD_BUTTON_EAST)
+                            out = dlg.handle_input(NetworkDialogInput::cancel);
+                        if (out != NetworkDialogOutcome::pending) {
+                            if (out == NetworkDialogOutcome::host) {
+                                endpoint = dlg.endpoint();
+                                net_default_join = false;
+                                result = Setup::host;
+                            } else if (out == NetworkDialogOutcome::join) {
+                                endpoint = dlg.endpoint();
+                                net_default_join = true;
+                                result = Setup::join;
+                            } else {
+                                result = Setup::cancelled;
+                            }
+                            modal_open = false;
+                            break;
+                        }
+                    } else if (e.type == SDL_EVENT_MOUSE_MOTION) {
+                        const int hit = ui_renderer.hit_test_network_row(
+                            fb_w, fb_h, e.motion.x * sx, e.motion.y * sy, dlg);
+                        if (hit >= 0) dlg.select_row(hit);
+                    } else if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
+                               e.button.button == SDL_BUTTON_LEFT) {
+                        const int hit = ui_renderer.hit_test_network_row(
+                            fb_w, fb_h, e.button.x * sx, e.button.y * sy, dlg);
+                        if (hit >= 0) {
+                            dlg.select_row(hit);
+                            if (hit == static_cast<int>(NetworkDialogRow::role) ||
+                                hit == static_cast<int>(NetworkDialogRow::connect) ||
+                                hit == static_cast<int>(NetworkDialogRow::cancel)) {
+                                const auto out = dlg.handle_input(NetworkDialogInput::confirm);
+                                if (out != NetworkDialogOutcome::pending) {
+                                    if (out == NetworkDialogOutcome::host) {
+                                        endpoint = dlg.endpoint();
+                                        net_default_join = false;
+                                        result = Setup::host;
+                                    } else if (out == NetworkDialogOutcome::join) {
+                                        endpoint = dlg.endpoint();
+                                        net_default_join = true;
+                                        result = Setup::join;
+                                    } else {
+                                        result = Setup::cancelled;
+                                    }
+                                    modal_open = false;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (!modal_open) break;
+                bool drew_hd_menu = false;
+                if (active_cfg_ptr && !classic_graphics &&
+                    HdInGameMenuRenderer::can_render_hd(ctx)) {
+                    drew_hd_menu = hd_menu_renderer.render(ctx, fb_w, fb_h, *active_cfg_ptr, 0.016, 0);
+                }
+                if (!drew_hd_menu) {
+                    ui_renderer.draw_frame_4_3(
+                        fb_w, fb_h, video_proxy.last_frame(),
+                        active_cfg_ptr ? active_cfg_ptr->menu_filter : MenuFilter::nearest);
+                }
+                ui_renderer.draw_network_dialog(fb_w, fb_h, dlg);
+                SDL_GL_SwapWindow(window);
+                SDL_Delay(16);
+            }
+
+            SDL_StopTextInput(window);
+            sdl_input.release_all_keys();
+            (void)input_proxy.consume_graphics_toggle();
+            (void)input_proxy.consume_settings_toggle();
+            (void)input_proxy.consume_perf_toggle();
+            clock.set_frozen(!sdl_input.active);
+            return result;
+        };
+    }
 
     rd::Engine engine(ctx);
     if (!engine.init()) throw std::runtime_error("Engine initialization failed");
@@ -729,6 +1018,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
         throw std::runtime_error("Enhanced profile load failed: " + enh_err);
     }
     enh_profile.ensure_ghosts_dir();
+    active_cfg_ptr = &enh_profile.config();
 
     sdl_input.pump();
     if (fresh_profile) {
@@ -743,7 +1033,6 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
     engine.on_best_trial = [&](const auto& best) { profile.save_trial(best); };
     ctx.intro.requested = opts.intro && opts.ghost_path.empty();
 
-    bool classic_graphics = false;
     auto classic_resolution_dims = [](ClassicResolution res) noexcept -> std::pair<i32, i32> {
         switch (res) {
         case ClassicResolution::res_640x480: return {640, 480};
@@ -752,33 +1041,6 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
         default: return {320, 200};
         }
     };
-    auto clamp_core_race_display = [&]() {
-        if (!gl_active || classic_graphics) return;
-        if (ctx.game.race_load_stage == 2 || ctx.game.in_race != 0) {
-            if (ctx.world.settings.resolution_mode != 0 || ctx.world.settings.screen_size != 0) {
-                ctx.world.settings.resolution_mode = 0;
-                ctx.world.settings.screen_size = 0;
-                if (ctx.game.in_race != 0) ctx.world.raster.display_dirty = true;
-            }
-        }
-    };
-
-    if (!opts.ghost_path.empty()) {
-        std::ifstream file(opts.ghost_path, std::ios::binary);
-        std::vector<rd::u8> bytes(rd::formats::kGstFileSize);
-        if (!file.read(reinterpret_cast<char*>(bytes.data()), bytes.size()) ||
-            file.peek() != std::char_traits<char>::eof() || !engine.start_trial(bytes)) {
-            throw std::runtime_error("Cannot start ghost trial " + ctx.world.load_error);
-        }
-        clamp_core_race_display();
-    }
-
-    std::unique_ptr<rd::headless::DebugSocketServer> debug;
-    if (!opts.debug_socket.empty()) {
-        debug = std::make_unique<rd::headless::DebugSocketServer>(opts.debug_socket);
-        if (!debug->listen()) throw std::runtime_error("Cannot open debug socket");
-    }
-
     DisplayMode active_display = enh_profile.config().display_mode;
     VsyncMode active_vsync = enh_profile.config().vsync;
     bool perf_overlay_open = opts.perf_overlay || enh_profile.config().perf_overlay;
@@ -797,12 +1059,36 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
     i32 last_classic_w = 0;
     i32 last_classic_h = 0;
     std::string mode_toast_msg;
+    bool mode_toast_classic = false;
     u64 mode_toast_until_ns = 0;
     constexpr u64 kModeToastDurationNs = 1'800'000'000ull;
     constexpr u64 kModeToastFadeNs = 500'000'000ull;
 
+    constexpr f32 kMenuLoadWipeDuration = 0.95f;
+    constexpr f32 kModeToggleWipeDuration = 0.72f;
+    bool initial_main_menu_wipe_done = false;
+    bool menu_wipe_active = false;
+    bool menu_wipe_to_hd = true;
+    bool menu_wipe_pixelated = false;
+    f32 menu_wipe_t = 0.0f;
+    f32 menu_wipe_duration = kMenuLoadWipeDuration;
+    bool race_wipe_active = false;
+    bool race_wipe_to_hd = true;
+    bool race_wipe_pixelated = false;
+    f32 race_wipe_t = 0.0f;
+
+    auto clamp_core_race_display = [&]() {
+        if (!gl_active || classic_graphics || race_wipe_active) return;
+        if (ctx.game.race_load_stage == 2 || ctx.game.in_race != 0) {
+            if (ctx.world.settings.screen_size != 0) {
+                ctx.world.settings.screen_size = 0;
+                if (ctx.game.in_race != 0) ctx.world.raster.display_dirty = true;
+            }
+        }
+    };
+
     auto sync_core_classic_resolution = [&](ClassicResolution res, bool allow_paused_refresh) {
-        if (!gl_active || !classic_graphics) return;
+        if (!gl_active) return;
         if (ctx.game.race_load_stage == 2 || ctx.game.in_race != 0) {
             const i32 mode = to_core_resolution_mode(res);
             if (ctx.world.settings.resolution_mode != mode) {
@@ -821,6 +1107,28 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                 clock.set_frozen(settings_open || !sdl_input.active);
             }
         }
+    };
+
+    if (!opts.ghost_path.empty()) {
+        std::ifstream file(opts.ghost_path, std::ios::binary);
+        std::vector<rd::u8> bytes(rd::formats::kGstFileSize);
+        if (!file.read(reinterpret_cast<char*>(bytes.data()), bytes.size()) ||
+            file.peek() != std::char_traits<char>::eof() || !engine.start_trial(bytes)) {
+            throw std::runtime_error("Cannot start ghost trial " + ctx.world.load_error);
+        }
+        sync_core_classic_resolution(enh_profile.config().classic_resolution, false);
+        clamp_core_race_display();
+    }
+
+    std::unique_ptr<rd::headless::DebugSocketServer> debug;
+    if (!opts.debug_socket.empty()) {
+        debug = std::make_unique<rd::headless::DebugSocketServer>(opts.debug_socket);
+        if (!debug->listen()) throw std::runtime_error("Cannot open debug socket");
+    }
+
+    auto is_gpu_race_active = [&]() {
+        return gl_active && ctx.game.in_race != 0 && ctx.world.timing.active &&
+               !ctx.world.racers.empty() && !ctx.world.cameras.empty();
     };
 
     auto apply_config = [&](const EnhancedConfig& cfg, bool save) {
@@ -848,24 +1156,24 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
     if (gl_active) {
         apply_vsync(active_vsync);
     }
-
-    auto is_gpu_race_active = [&]() {
-        return gl_active && ctx.game.in_race != 0 && ctx.world.timing.active &&
-               !ctx.world.racers.empty() && !ctx.world.cameras.empty();
-    };
-    auto show_mode_toast = [&](u64 now_ns) {
+    auto show_mode_toast = [&](u64 now_ns, bool include_res = true) {
         const std::string_view hint = sdl_input.any_gamepad() ? "[F1 / R3]" : "[F1]";
+        mode_toast_classic = classic_graphics;
         if (classic_graphics) {
-            i32 sw = ctx.primary_surface.width > 0 ? ctx.primary_surface.width : 320;
-            i32 sh = ctx.primary_surface.height > 0 ? ctx.primary_surface.height : 200;
-            if (ctx.world.raster.display_dirty) {
-                const auto [tw, th] = classic_resolution_dims(
-                    classic_resolution_from_core_mode(ctx.world.settings.resolution_mode));
-                sw = tw;
-                sh = th;
+            if (include_res) {
+                i32 sw = ctx.primary_surface.width > 0 ? ctx.primary_surface.width : 320;
+                i32 sh = ctx.primary_surface.height > 0 ? ctx.primary_surface.height : 200;
+                if (ctx.world.raster.display_dirty) {
+                    const auto [tw, th] = classic_resolution_dims(
+                        classic_resolution_from_core_mode(ctx.world.settings.resolution_mode));
+                    sw = tw;
+                    sh = th;
+                }
+                mode_toast_msg = "ORIGINAL GRAPHICS (" + std::to_string(sw) + "x" +
+                                 std::to_string(sh) + ")  " + std::string(hint);
+            } else {
+                mode_toast_msg = "ORIGINAL GRAPHICS  " + std::string(hint);
             }
-            mode_toast_msg = "ORIGINAL GRAPHICS (" + std::to_string(sw) + "x" +
-                             std::to_string(sh) + ")  " + std::string(hint);
         } else {
             mode_toast_msg = "ENHANCED GRAPHICS  " + std::string(hint);
         }
@@ -930,10 +1238,8 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             const auto& w = ctx.world;
             const bool in_race = ctx.game.in_race != 0;
             if (ctx.game.menu_state == 1 && !in_race && !ctx.game.race_load_stage) {
-                classic_graphics = false;
                 last_classic_w = 0;
                 last_classic_h = 0;
-                mode_toast_until_ns = 0;
             }
             const bool gpu_race_active = is_gpu_race_active();
             const bool paused = ctx.platform.race_paused != 0;
@@ -1026,26 +1332,46 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             const bool gfx_toggle = input_proxy.consume_graphics_toggle() ||
                                     sdl_input.gamepad_graphics_toggle_requested;
             sdl_input.gamepad_graphics_toggle_requested = false;
-            if (gfx_toggle && is_gpu_race_active()) {
-                classic_graphics = !classic_graphics;
-                input_proxy.set_block_legacy_display_keys(!classic_graphics);
-                if (!classic_graphics) {
-                    clamp_core_race_display();
-                    last_classic_w = 0;
-                    last_classic_h = 0;
-                } else {
-                    sync_core_classic_resolution(enh_profile.config().classic_resolution, true);
-                    if (ctx.world.raster.display_dirty) {
-                        const auto [tw, th] = classic_resolution_dims(
-                            classic_resolution_from_core_mode(ctx.world.settings.resolution_mode));
-                        last_classic_w = tw;
-                        last_classic_h = th;
-                    } else {
-                        last_classic_w = ctx.primary_surface.width;
-                        last_classic_h = ctx.primary_surface.height;
+            if (gfx_toggle) {
+                if (is_gpu_race_active()) {
+                    classic_graphics = !classic_graphics;
+                    input_proxy.set_block_legacy_display_keys(!classic_graphics);
+                    if (opts.tick_limit == 0) {
+                        race_wipe_active = true;
+                        race_wipe_to_hd = !classic_graphics;
+                        race_wipe_pixelated = classic_graphics;
+                        race_wipe_t = 0.0f;
                     }
+                    if (!classic_graphics) {
+                        enh_profile.config().classic_resolution =
+                            classic_resolution_from_core_mode(ctx.world.settings.resolution_mode);
+                        clamp_core_race_display();
+                        last_classic_w = 0;
+                        last_classic_h = 0;
+                    } else {
+                        sync_core_classic_resolution(enh_profile.config().classic_resolution, true);
+                        if (ctx.world.raster.display_dirty) {
+                            const auto [tw, th] = classic_resolution_dims(
+                                classic_resolution_from_core_mode(ctx.world.settings.resolution_mode));
+                            last_classic_w = tw;
+                            last_classic_h = th;
+                        } else {
+                            last_classic_w = ctx.primary_surface.width;
+                            last_classic_h = ctx.primary_surface.height;
+                        }
+                    }
+                    show_mode_toast(frame_start_ns, true);
+                } else if (gl_active && HdInGameMenuRenderer::can_toggle_graphics(ctx)) {
+                    classic_graphics = !classic_graphics;
+                    if (opts.tick_limit == 0 && !video_proxy.last_frame().pixels.empty()) {
+                        menu_wipe_active = true;
+                        menu_wipe_to_hd = !classic_graphics;
+                        menu_wipe_pixelated = classic_graphics;
+                        menu_wipe_t = 0.0f;
+                        menu_wipe_duration = kModeToggleWipeDuration;
+                    }
+                    show_mode_toast(frame_start_ns, false);
                 }
-                show_mode_toast(frame_start_ns);
             }
             const bool toggle = input_proxy.consume_settings_toggle() || sdl_input.gamepad_toggle_requested;
             sdl_input.gamepad_toggle_requested = false;
@@ -1082,6 +1408,9 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             was_racing_timed = race_timed;
 
             auto run_one_tick = [&]() -> bool {
+                if (ctx.game.race_load_stage == 2) {
+                    sync_core_classic_resolution(enh_profile.config().classic_resolution, false);
+                }
                 clamp_core_race_display();
                 const bool racing_before = ctx.game.in_race != 0 && ctx.world.timing.active &&
                                            ctx.platform.race_paused == 0;
@@ -1200,28 +1529,108 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             f64 alpha_used = 1.0;
             const u64 t_ren_start = SDL_GetTicksNS();
             if (gpu_race_active) {
-                if (classic_graphics) {
-                    const u32 sw =
-                        ctx.primary_surface.width > 0 ? static_cast<u32>(ctx.primary_surface.width) : 0u;
-                    const u32 sh =
-                        ctx.primary_surface.height > 0 ? static_cast<u32>(ctx.primary_surface.height) : 0u;
-                    const u64 classic_key =
-                        (1ull << 62) | (race_surface_generation & ((1ull << 62) - 1ull));
-                    ui_renderer.draw_indexed_4_3(fb_w, fb_h, sw, sh, ctx.primary_surface.pixels,
-                                                 ctx.primary_surface.palette, classic_key,
-                                                 MenuFilter::nearest);
-                } else {
-                    const bool freeze_interp = settings_open || ctx.platform.race_paused != 0 ||
-                                               !enh_profile.config().interpolation ||
-                                               opts.tick_limit != 0;
-                    alpha_used = freeze_interp ? 1.0 : clock.interpolation_alpha(true);
-                    race_renderer.render_race(ctx, fb_w, fb_h, enh_profile.config(), &interp,
-                                              alpha_used);
+                menu_wipe_active = false;
+                const f64 dt_s = static_cast<f64>(dt_ns) * 1e-9;
+                const u32 sw =
+                    ctx.primary_surface.width > 0 ? static_cast<u32>(ctx.primary_surface.width) : 0u;
+                const u32 sh =
+                    ctx.primary_surface.height > 0 ? static_cast<u32>(ctx.primary_surface.height) : 0u;
+                const u64 classic_key =
+                    (1ull << 62) | (race_surface_generation & ((1ull << 62) - 1ull));
+                const bool freeze_interp = settings_open || ctx.platform.race_paused != 0 ||
+                                           !enh_profile.config().interpolation ||
+                                           opts.tick_limit != 0;
+                alpha_used = freeze_interp ? 1.0 : clock.interpolation_alpha(true);
+
+                bool drew_race_wipe = false;
+                if (race_wipe_active) {
+                    race_wipe_t +=
+                        static_cast<f32>(std::clamp(dt_s, 0.0, 0.05)) / kModeToggleWipeDuration;
+                    if (race_wipe_t >= 1.0f) {
+                        race_wipe_active = false;
+                    } else if (wipe_targets.ensure(gl_api, fb_w, fb_h)) {
+                        ui_renderer.draw_indexed_4_3(fb_w, fb_h, sw, sh,
+                                                     ctx.primary_surface.pixels,
+                                                     ctx.primary_surface.palette, classic_key,
+                                                     MenuFilter::nearest, wipe_targets.fbo[0]);
+                        race_renderer.render_race(
+                            ctx, fb_w, fb_h, enh_profile.config(), &interp, alpha_used,
+                            RaceRenderTarget{wipe_targets.fbo[1], true, nullptr});
+                        const GLuint from_tex =
+                            race_wipe_to_hd ? wipe_targets.tex[0] : wipe_targets.tex[1];
+                        const GLuint to_tex =
+                            race_wipe_to_hd ? wipe_targets.tex[1] : wipe_targets.tex[0];
+                        menu_wipe.draw_cross_wipe(fb_w, fb_h, from_tex, to_tex, race_wipe_t, 0,
+                                                  race_wipe_pixelated);
+                        drew_race_wipe = true;
+                    }
+                }
+
+                if (!drew_race_wipe) {
+                    if (classic_graphics) {
+                        ui_renderer.draw_indexed_4_3(fb_w, fb_h, sw, sh, ctx.primary_surface.pixels,
+                                                     ctx.primary_surface.palette, classic_key,
+                                                     MenuFilter::nearest);
+                    } else {
+                        race_renderer.render_race(ctx, fb_w, fb_h, enh_profile.config(), &interp,
+                                                  alpha_used);
+                    }
                 }
             } else {
                 interp.reset();
-                ui_renderer.draw_frame_4_3(fb_w, fb_h, video_proxy.last_frame(),
-                                           enh_profile.config().menu_filter);
+                race_wipe_active = false;
+                const auto& cfg = enh_profile.config();
+                const f64 dt_s = static_cast<f64>(dt_ns) * 1e-9;
+                const bool want_hd = (!classic_graphics && HdInGameMenuRenderer::can_render_hd(ctx));
+
+                // Horizontal wipe once on initial Main Menu (page 23) load only — NOT on
+                // Language Selection (page 24) and NOT on subsequent returns from a race.
+                if (!initial_main_menu_wipe_done && ctx.menu.active_page == 23 &&
+                    HdInGameMenuRenderer::can_render_hd(ctx)) {
+                    initial_main_menu_wipe_done = true;
+                    if (opts.tick_limit == 0 && !classic_graphics &&
+                        !video_proxy.last_frame().pixels.empty()) {
+                        menu_wipe_active = true;
+                        menu_wipe_to_hd = true;
+                        menu_wipe_pixelated = false;
+                        menu_wipe_t = 0.0f;
+                        menu_wipe_duration = kMenuLoadWipeDuration;
+                    }
+                }
+
+                bool drew_cross_wipe = false;
+                if (menu_wipe_active) {
+                    menu_wipe_t += static_cast<f32>(std::clamp(dt_s, 0.0, 0.05)) / menu_wipe_duration;
+                    if (menu_wipe_t >= 1.0f || !HdInGameMenuRenderer::can_render_hd(ctx)) {
+                        menu_wipe_active = false;
+                    } else if (wipe_targets.ensure(gl_api, fb_w, fb_h)) {
+                        ui_renderer.draw_frame_4_3(fb_w, fb_h, video_proxy.last_frame(),
+                                                   cfg.menu_filter, wipe_targets.fbo[0]);
+                        if (hd_menu_renderer.render(ctx, fb_w, fb_h, cfg, dt_s,
+                                                    wipe_targets.fbo[1])) {
+                            const GLuint from_tex =
+                                menu_wipe_to_hd ? wipe_targets.tex[0] : wipe_targets.tex[1];
+                            const GLuint to_tex =
+                                menu_wipe_to_hd ? wipe_targets.tex[1] : wipe_targets.tex[0];
+                            menu_wipe.draw_cross_wipe(fb_w, fb_h, from_tex, to_tex, menu_wipe_t, 0,
+                                                      menu_wipe_pixelated);
+                            drew_cross_wipe = true;
+                        } else {
+                            menu_wipe_active = false;
+                        }
+                    }
+                }
+
+                if (!drew_cross_wipe) {
+                    bool drew_hd_menu = false;
+                    if (want_hd) {
+                        drew_hd_menu = hd_menu_renderer.render(ctx, fb_w, fb_h, cfg, dt_s, 0);
+                    }
+                    if (!drew_hd_menu) {
+                        ui_renderer.draw_frame_4_3(fb_w, fb_h, video_proxy.last_frame(),
+                                                   cfg.menu_filter);
+                    }
+                }
             }
             const f64 render_ms = static_cast<f64>(SDL_GetTicksNS() - t_ren_start) * 1e-6;
             if (!perf_ema_init) {
@@ -1231,21 +1640,25 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             }
 
             const u64 t_ui_start = SDL_GetTicksNS();
+            const bool can_toggle_menu =
+                !gpu_race_active && HdInGameMenuRenderer::can_toggle_graphics(ctx);
             if (!settings_open &&
                 ((!ctx.game.in_race && ctx.game.menu_state == 1 && ctx.intro.elapsed == 0.0) ||
                  (ctx.game.in_race && ctx.platform.race_paused != 0))) {
+                const bool show_race_hint = gpu_race_active && ctx.platform.race_paused != 0;
+                const bool show_menu_hint = can_toggle_menu;
                 ui_renderer.draw_settings_badge(fb_w, fb_h, sdl_input.any_gamepad(),
-                                                gpu_race_active && ctx.platform.race_paused != 0,
+                                                show_race_hint || show_menu_hint,
                                                 classic_graphics);
             }
-            if (!settings_open && gpu_race_active && frame_start_ns < mode_toast_until_ns &&
-                !mode_toast_msg.empty()) {
+            if (!settings_open && (gpu_race_active || can_toggle_menu) &&
+                frame_start_ns < mode_toast_until_ns && !mode_toast_msg.empty()) {
                 const u64 rem_ns = mode_toast_until_ns - frame_start_ns;
                 const float toast_alpha =
                     (rem_ns < kModeToastFadeNs)
                         ? static_cast<float>(rem_ns) / static_cast<float>(kModeToastFadeNs)
                         : 1.0f;
-                ui_renderer.draw_mode_toast(fb_w, fb_h, mode_toast_msg, classic_graphics,
+                ui_renderer.draw_mode_toast(fb_w, fb_h, mode_toast_msg, mode_toast_classic,
                                             toast_alpha);
             }
             if (settings_open) {
@@ -1322,8 +1735,10 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                 } else if (ctx.intro.elapsed > 0.0 || ctx.intro.requested) {
                     perf_data.scene_info = "Intro";
                 } else {
-                    std::snprintf(info_buf, sizeof(info_buf), "Menu (page %d)",
-                                  ctx.menu.active_page);
+                    const bool hd_menu_active =
+                        !classic_graphics && HdInGameMenuRenderer::can_render_hd(ctx);
+                    std::snprintf(info_buf, sizeof(info_buf), "Menu (page %d, %s)",
+                                  ctx.menu.active_page, hd_menu_active ? "HD" : "Classic");
                     perf_data.scene_info = info_buf;
                 }
                 ui_renderer.draw_perf_overlay(fb_w, fb_h, perf_data);

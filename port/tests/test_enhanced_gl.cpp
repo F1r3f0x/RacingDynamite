@@ -7,6 +7,7 @@
 #include <rd/enhanced/gl_api.hpp>
 #include <rd/enhanced/gl_race_renderer.hpp>
 #include <rd/enhanced/gl_ui_renderer.hpp>
+#include <rd/enhanced/hd_in_game_menu_renderer.hpp>
 #include <rd/enhanced/interpolation.hpp>
 
 #include <SDL3/SDL.h>
@@ -566,6 +567,14 @@ void run_instant_classic_toggle_check(rd::enhanced::GlRaceRenderer& renderer,
     cfg.aspect_mode = rd::enhanced::AspectMode::hor_plus;
     cfg.hud_scale = rd::enhanced::HudScale::auto_scale;
     renderer.render_race(ctx, kW, kH, cfg, &interp, 1.0);
+    {
+        GLint active_tex = 0, bound_fbo = 0, scissor = 0;
+        gl.GetIntegerv(GL_ACTIVE_TEXTURE, &active_tex);
+        gl.GetIntegerv(GL_FRAMEBUFFER_BINDING, &bound_fbo);
+        gl.GetIntegerv(GL_SCISSOR_TEST, &scissor);
+        require(active_tex == GL_TEXTURE0 && bound_fbo == 0 && scissor == 0,
+                "GlRaceRenderer::render_race violated GL state hygiene contract");
+    }
     gl.ReadPixels(0, 0, kW, kH, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
     require(gl.GetError() == GL_NO_ERROR, "enhanced frame GL error");
     require(has_non_black(rgba, kW, 0, kH, 0, 120), "enhanced left Hor+ region is black");
@@ -621,7 +630,7 @@ void run_instant_classic_toggle_check(rd::enhanced::GlRaceRenderer& renderer,
     require(read_region_colors(240, 100, kW - 240, kH - 100) > 16,
             "classic 800x600 center lacks race colors");
 
-    // 4. Instant toggle back to Enhanced + toast + 15-row settings overlay smoke test
+    // 4. Instant toggle back to Enhanced + toast + 16-row settings overlay smoke test
     renderer.render_race(ctx, kW, kH, cfg, &interp, 1.0);
     ui.draw_mode_toast(kW, kH, "ENHANCED GRAPHICS  [F1]", false, 0.5f);
     gl.ReadPixels(0, 0, kW, kH, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
@@ -630,22 +639,233 @@ void run_instant_classic_toggle_check(rd::enhanced::GlRaceRenderer& renderer,
     require(has_non_black(rgba, kW, 0, kH, kW - 120, kW),
             "returned enhanced right Hor+ region is black");
 
+    // Verify advancing a race tick in Enhanced preserves the active 800x600 classic surface
+    clock.advance_one_race_step();
+    interp.capture_before_tick(ctx);
+    require(engine.tick(), "enhanced tick with 800x600 resolution_mode failed");
+    interp.capture_after_tick(ctx);
+    require(ctx.primary_surface.width == 800 && ctx.primary_surface.height == 600,
+            "expected core surface to remain 800x600 during Enhanced race");
+    renderer.render_race(ctx, kW, kH, cfg, &interp, 1.0);
+    gl.ReadPixels(0, 0, kW, kH, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+    require(gl.GetError() == GL_NO_ERROR, "enhanced frame after 800x600 tick GL error");
+    require(has_non_black(rgba, kW, 0, kH, 0, 120), "post-tick enhanced left Hor+ region is black");
+    require(has_non_black(rgba, kW, 0, kH, kW - 120, kW),
+            "post-tick enhanced right Hor+ region is black");
+
     rd::enhanced::EnhancedSettingsMenu menu;
     menu.open(cfg);
-    require(menu.row_count() == 15, "expected 15 settings rows");
-    // In 1280x720, logical 640x480 scales by 1.5x with ox = (1280 - 960)/2 = 160, oy = 0.
-    require(ui.hit_test_settings_row(kW, kH, 160.0f + 150.0f * 1.5f, 78.0f * 1.5f, menu) == 0,
-            "hit_test_settings_row failed for row 0");
-    require(ui.hit_test_settings_row(kW, kH, 160.0f + 150.0f * 1.5f,
-                                     (68.0f + 14.0f * 22.0f + 10.0f) * 1.5f, menu) == 14,
-            "hit_test_settings_row failed for row 14");
+    require(menu.row_count() == 16, "expected 16 settings rows");
     while (gl.GetError() != GL_NO_ERROR) {}
     ui.draw_settings_overlay(kW, kH, menu, "Settings saved to enhanced.json");
-    require(gl.GetError() == GL_NO_ERROR, "draw_settings_overlay 15-row GL error");
+    require(gl.GetError() == GL_NO_ERROR, "draw_settings_overlay 16-row GL error");
+    // Verify Clay-laid rows 0..15 are hit-testable and outside panel returns -1.
+    require(ui.hit_test_settings_row(kW, kH, 8.0f, 8.0f, menu) == -1,
+            "hit_test_settings_row must return -1 outside panel");
+    bool hit_row0 = false;
+    bool hit_row15 = false;
+    for (float py = 40.0f; py < static_cast<float>(kH) - 10.0f; py += 6.0f) {
+        if (ui.hit_test_settings_row(kW, kH, 640.0f, py, menu) == 0) hit_row0 = true;
+        for (float px = 340.0f; px <= 940.0f; px += 40.0f) {
+            if (ui.hit_test_settings_row(kW, kH, px, py, menu) == 15) hit_row15 = true;
+        }
+    }
+    require(hit_row0, "hit_test_settings_row failed for row 0");
+    require(hit_row15, "hit_test_settings_row failed for row 15");
 
     ui.shutdown();
     engine.shutdown();
     std::cout << "  [OK] Instant classic graphics toggle (Enhanced -> 320x200 -> 640x480 -> 800x600 -> Enhanced)\n";
+}
+
+void run_hd_in_game_menu_checks(const rd::enhanced::GlApi& gl, rd::enhanced::GlUiRenderer& ui) {
+    rd::enhanced::HdInGameMenuRenderer hd_menu;
+    std::string err;
+    require(hd_menu.init(gl, &err), "HdInGameMenuRenderer::init failed: " + err);
+
+    rd::enhanced::EnhancedClock clock;
+    rd::enhanced::EnhancedVideoProxy video;
+    rd::headless::HeadlessInputSource raw_input;
+    rd::enhanced::EnhancedInputProxy input(raw_input);
+    rd::headless::PosixCaseInsensitiveVfs vfs("build/port-assets/data");
+    require(hd_menu.load_assets(vfs, &err), "HdInGameMenuRenderer::load_assets failed: " + err);
+
+    rd::EngineContext ctx;
+    ctx.services.clock = &clock;
+    ctx.services.video = &video;
+    ctx.services.input = &input;
+    ctx.services.vfs = &vfs;
+
+    rd::Engine engine(ctx);
+    require(engine.init(), "hd menu engine.init failed");
+    ctx.intro.requested = false;
+    for (int i = 0; i < 20 && ctx.game.menu_state != 1; ++i) {
+        clock.advance_realtime_ns(16'000'000ull);
+        require(engine.tick(), "hd menu init tick failed: " + ctx.world.load_error);
+    }
+    require(ctx.game.menu_state == 1 && ctx.menu.active_page == 24,
+            "hd menu test did not reach page 24");
+    require(rd::enhanced::HdInGameMenuRenderer::can_render_hd(ctx),
+            "can_render_hd must be true on active menu page");
+    require(!rd::enhanced::HdInGameMenuRenderer::can_toggle_graphics(ctx),
+            "can_toggle_graphics must be false on Language Selection (page 24)");
+
+    // Advance past the initial menu opening iris wave so page 24 content is visible
+    for (int i = 0; i < 120 && ctx.menu.opening_timer > 0.0; ++i) {
+        clock.advance_realtime_ns(16'000'000ull);
+        require(engine.tick(), "hd menu opening wave tick failed: " + ctx.world.load_error);
+    }
+
+    auto check_gl_hygiene = [&](const char* label) {
+        GLint active_tex = 0, bound_fbo = 0, scissor = 0, vao = 0;
+        gl.GetIntegerv(GL_ACTIVE_TEXTURE, &active_tex);
+        gl.GetIntegerv(GL_FRAMEBUFFER_BINDING, &bound_fbo);
+        gl.GetIntegerv(GL_SCISSOR_TEST, &scissor);
+        gl.GetIntegerv(GL_VERTEX_ARRAY_BINDING, &vao);
+        require(gl.GetError() == GL_NO_ERROR && active_tex == GL_TEXTURE0 && bound_fbo == 0 &&
+                    scissor == 0 && vao == 0,
+                std::string(label) + ": GL state hygiene check failed");
+    };
+
+    // 1. Default framebuffer render at 1280x720 + live Enhanced <-> Original switch
+    rd::enhanced::EnhancedConfig cfg{};
+    cfg.menu_backdrop_aspect = rd::enhanced::MenuBackdropAspect::cover;
+    while (gl.GetError() != GL_NO_ERROR) {}
+    require(hd_menu.render(ctx, 1280, 720, cfg, 0.016, 0), "hd_menu.render(FBO 0) failed");
+    check_gl_hygiene("hd_menu default FBO");
+
+    ui.draw_frame_4_3(1280, 720, video.last_frame(), cfg.menu_filter);
+    require(gl.GetError() == GL_NO_ERROR, "classic fallback after HD menu failed");
+    require(hd_menu.render(ctx, 1280, 720, cfg, 0.016, 0), "HD menu after classic fallback failed");
+    check_gl_hygiene("hd_menu round-trip");
+
+    // 2. Render representative pages (including Car Select page 16 with 3D MENUCAR.MSH)
+    //    and verify read-only EngineContext invariant.
+    if (ctx.menu.available_cars <= 0) {
+        ctx.menu.available_cars = 7;
+        for (int i = 0; i < 11; ++i) ctx.menu.car_map[static_cast<std::size_t>(i)] = i;
+    }
+    constexpr std::array<int, 9> kPages = {24, 23, 22, 21, 15, 16, 19, 3, 14};
+    std::vector<std::uint8_t> rgba(1280u * 720u * 4u);
+    for (int page : kPages) {
+        ctx.menu.active_page = page;
+        clock.advance_realtime_ns(16'000'000ull);
+        require(engine.tick(), "menu tick failed on page " + std::to_string(page));
+        if (page == 24) {
+            require(!rd::enhanced::HdInGameMenuRenderer::can_toggle_graphics(ctx),
+                    "can_toggle_graphics must stay false on page 24");
+        } else if (page == 23) {
+            require(rd::enhanced::HdInGameMenuRenderer::can_toggle_graphics(ctx),
+                    "can_toggle_graphics must be true on Main Menu (page 23)");
+        }
+        const int page_before = ctx.menu.active_page;
+        const auto sel_before = ctx.menu.selections;
+        const auto obj0_before = ctx.lisa.spatial_objects.empty()
+                                     ? std::array<rd::i32, 3>{}
+                                     : ctx.lisa.spatial_objects[0].position;
+
+        while (gl.GetError() != GL_NO_ERROR) {}
+        require(hd_menu.render(ctx, 1280, 720, cfg, 0.016, 0),
+                "hd_menu.render failed on page " + std::to_string(page));
+        check_gl_hygiene("hd_menu page");
+        require(ctx.menu.active_page == page_before && ctx.menu.selections == sel_before &&
+                    (ctx.lisa.spatial_objects.empty() ||
+                     ctx.lisa.spatial_objects[0].position == obj0_before),
+                "HdInGameMenuRenderer mutated EngineContext on page " + std::to_string(page));
+
+        gl.PixelStorei(GL_PACK_ALIGNMENT, 4);
+        gl.ReadPixels(0, 0, 1280, 720, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+        require(count_distinct_colors(rgba) > 20,
+                "HD menu page " + std::to_string(page) + " lacks color variety");
+
+        // Regression check on Car Select (page 16): 3D spinning MENUCAR.MSH must be centered
+        // inside the middle red pedestal (y ~ 158/200 of ui_canvas), not dropped to the bottom edge.
+        if (page == 16) {
+            // At 1280x720, 4:3 ui_canvas is x=160..1120 (w=960), y=0..720 (h=720).
+            // Center of middle red circle is (160, 158) in 320x200 -> screen (640, 568.8) top-down
+            // -> GL bottom-up y = 720 - 569 = 151. Sample [590..690] x [125..185] (upper/mid circle).
+            std::set<std::uint32_t> car_colors;
+            for (int y = 125; y <= 185; y += 2) {
+                for (int x = 590; x <= 690; x += 2) {
+                    const std::size_t off = (static_cast<std::size_t>(y) * 1280 + x) * 4u;
+                    const std::uint32_t c = (std::uint32_t(rgba[off]) << 16) |
+                                            (std::uint32_t(rgba[off + 1]) << 8) |
+                                            std::uint32_t(rgba[off + 2]);
+                    car_colors.insert(c);
+                }
+            }
+            require(car_colors.size() > 10,
+                    "Page 16 central pedestal lacks 3D car colors (expected >10, got " +
+                        std::to_string(car_colors.size()) + ")");
+        }
+    }
+
+    // 3. All 6 retail languages (0..5) on main menu
+    ctx.menu.active_page = 23;
+    for (rd::u32 lang = 0; lang < 6; ++lang) {
+        ctx.world.settings.language_id = lang;
+        while (gl.GetError() != GL_NO_ERROR) {}
+        require(hd_menu.render(ctx, 1280, 720, cfg, 0.016, 0),
+                "hd_menu.render failed for language " + std::to_string(lang));
+        check_gl_hygiene("hd_menu language");
+    }
+    ctx.world.settings.language_id = 0;
+
+    // 4. Native-resolution offscreen FBO checks at 1080p, 1440p, and 4K (Cover & 4:3)
+    constexpr std::array<ResolutionCase, 3> kHdMenuRes = {{
+        {1920, 1080, "1080p"},
+        {2560, 1440, "1440p"},
+        {3840, 2160, "4K"},
+    }};
+    GLuint fbo = 0, tex = 0;
+    gl.GenFramebuffers(1, &fbo);
+    gl.GenTextures(1, &tex);
+    for (const auto& res : kHdMenuRes) {
+        gl.BindTexture(GL_TEXTURE_2D, tex);
+        gl.TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, res.w, res.h, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                      nullptr);
+        gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        gl.BindFramebuffer(GL_FRAMEBUFFER, fbo);
+        gl.FramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0);
+        require(gl.CheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE,
+                std::string("offscreen FBO incomplete at ") + res.name);
+        gl.BindFramebuffer(GL_FRAMEBUFFER, 0);
+
+        // Cover mode: edges outside 4:3 must be non-black
+        cfg.menu_backdrop_aspect = rd::enhanced::MenuBackdropAspect::cover;
+        while (gl.GetError() != GL_NO_ERROR) {}
+        require(hd_menu.render(ctx, res.w, res.h, cfg, 0.016, fbo),
+                std::string("HD menu Cover failed at ") + res.name);
+        check_gl_hygiene("hd_menu Cover FBO");
+
+        std::vector<std::uint8_t> edge(static_cast<std::size_t>(64) * 64 * 4u);
+        gl.BindFramebuffer(GL_FRAMEBUFFER, fbo);
+        gl.PixelStorei(GL_PACK_ALIGNMENT, 4);
+        gl.ReadPixels(8, res.h / 2 - 32, 64, 64, GL_RGBA, GL_UNSIGNED_BYTE, edge.data());
+        gl.BindFramebuffer(GL_FRAMEBUFFER, 0);
+        require(has_non_black(edge, 64, 0, 64, 0, 64),
+                std::string("HD menu Cover left edge is black at ") + res.name);
+
+        // 4:3 mode: pillarbox edge must be pure black
+        cfg.menu_backdrop_aspect = rd::enhanced::MenuBackdropAspect::aspect_4_3;
+        while (gl.GetError() != GL_NO_ERROR) {}
+        require(hd_menu.render(ctx, res.w, res.h, cfg, 0.016, fbo),
+                std::string("HD menu 4:3 failed at ") + res.name);
+        check_gl_hygiene("hd_menu 4:3 FBO");
+
+        gl.BindFramebuffer(GL_FRAMEBUFFER, fbo);
+        gl.ReadPixels(8, res.h / 2 - 32, 64, 64, GL_RGBA, GL_UNSIGNED_BYTE, edge.data());
+        gl.BindFramebuffer(GL_FRAMEBUFFER, 0);
+        require(!has_non_black(edge, 64, 0, 64, 0, 64),
+                std::string("HD menu 4:3 left pillarbox is not black at ") + res.name);
+    }
+    gl.DeleteFramebuffers(1, &fbo);
+    gl.DeleteTextures(1, &tex);
+
+    hd_menu.shutdown();
+    engine.shutdown();
+    std::cout << "  [OK] HD In-Game Menu Renderer verified (9 pages incl. 3D MENUCAR, 6 languages, 1080p/1440p/4K Cover & 4:3)\n";
 }
 
 void run_benchmark(rd::enhanced::GlRaceRenderer& renderer, const rd::enhanced::GlApi& gl,
@@ -809,6 +1029,7 @@ int main(int argc, char** argv) {
             }
             run_visual_parity_checks(renderer, gl);
             run_instant_classic_toggle_check(renderer, gl);
+            run_hd_in_game_menu_checks(gl, ui_renderer);
 
             // Smoke-check GlUiRenderer::draw_perf_overlay with populated telemetry
             rd::enhanced::PerfOverlayData perf{};
@@ -843,6 +1064,58 @@ int main(int argc, char** argv) {
             ui_renderer.draw_perf_overlay(1280, 720, perf);
             require(gl.GetError() == GL_NO_ERROR, "draw_perf_overlay GL error");
             std::cout << "  [OK] PerfOverlay rendered cleanly (zero GL errors)\n";
+
+            // Verify Clay-backed GlUiRenderer settings overlay, network dialog & hit-testing
+            {
+                rd::headless::PosixCaseInsensitiveVfs vfs("build/port-assets/data");
+                rd::ui::MenuAssetBundle menu_assets;
+                require(menu_assets.load(vfs, &err), "MenuAssetBundle load failed: " + err);
+                ui_renderer.set_menu_assets(&menu_assets);
+
+                rd::enhanced::EnhancedSettingsMenu smenu;
+                smenu.open(rd::enhanced::EnhancedConfig{});
+                while (gl.GetError() != GL_NO_ERROR) {}
+                ui_renderer.draw_settings_overlay(1280, 720, smenu, "Settings saved");
+                GLint active_tex = 0, bound_fbo = 0, scissor = 0;
+                gl.GetIntegerv(GL_ACTIVE_TEXTURE, &active_tex);
+                gl.GetIntegerv(GL_FRAMEBUFFER_BINDING, &bound_fbo);
+                gl.GetIntegerv(GL_SCISSOR_TEST, &scissor);
+                require(gl.GetError() == GL_NO_ERROR && active_tex == GL_TEXTURE0 &&
+                            bound_fbo == 0 && scissor == 0,
+                        "draw_settings_overlay GL hygiene failed");
+
+                // Center of screen must hit one of the settings rows
+                bool hit_any = false;
+                for (float py = 120.0f; py <= 640.0f; py += 16.0f) {
+                    if (ui_renderer.hit_test_settings_row(1280, 720, 640.0f, py, smenu) >= 0) {
+                        hit_any = true;
+                        break;
+                    }
+                }
+                require(hit_any, "hit_test_settings_row must hit Clay-laid settings rows");
+
+                rd::enhanced::NetworkDialogState ndlg;
+                ndlg.open("127.0.0.1:24700", true, true);
+                while (gl.GetError() != GL_NO_ERROR) {}
+                ui_renderer.draw_network_dialog(1280, 720, ndlg);
+                gl.GetIntegerv(GL_ACTIVE_TEXTURE, &active_tex);
+                gl.GetIntegerv(GL_FRAMEBUFFER_BINDING, &bound_fbo);
+                gl.GetIntegerv(GL_SCISSOR_TEST, &scissor);
+                require(gl.GetError() == GL_NO_ERROR && active_tex == GL_TEXTURE0 &&
+                            bound_fbo == 0 && scissor == 0,
+                        "draw_network_dialog GL hygiene failed");
+
+                bool hit_net = false;
+                for (float py = 200.0f; py <= 560.0f; py += 16.0f) {
+                    if (ui_renderer.hit_test_network_row(1280, 720, 640.0f, py, ndlg) >= 0) {
+                        hit_net = true;
+                        break;
+                    }
+                }
+                require(hit_net, "hit_test_network_row must hit Clay-laid network dialog rows");
+                ui_renderer.set_menu_assets(nullptr);
+                std::cout << "  [OK] Clay GlUiRenderer Settings Overlay & Network Dialog verified (zero GL errors)\n";
+            }
         }
 
         ui_renderer.shutdown();

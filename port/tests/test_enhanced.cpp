@@ -10,6 +10,7 @@
 #include <rd/enhanced/interpolation.hpp>
 #include <rd/enhanced/lisa_projection.hpp>
 #include <rd/enhanced/lut_blend.hpp>
+#include <rd/enhanced/network_dialog.hpp>
 #include <rd/enhanced/settings_menu.hpp>
 
 #include <cmath>
@@ -241,10 +242,12 @@ void test_settings_menu_and_btz_safety(const std::filesystem::path& tmp) {
     rd::enhanced::EnhancedSettingsMenu menu;
     rd::enhanced::EnhancedConfig cfg{};
     menu.open(cfg);
-    require(menu.row_count() == 15);
+    require(menu.row_count() == 16);
     // Custom width/height disabled when match_window
     require(!menu.row_enabled(static_cast<int>(rd::enhanced::SettingsRow::custom_width)));
     require(!menu.row_enabled(static_cast<int>(rd::enhanced::SettingsRow::custom_height)));
+    // Menu Backdrop Aspect is enabled by default
+    require(menu.row_enabled(static_cast<int>(rd::enhanced::SettingsRow::menu_backdrop_aspect)));
 
     // Cycle display mode -> Borderless
     auto r = menu.handle_input(rd::enhanced::MenuInput::right);
@@ -282,6 +285,7 @@ void test_settings_menu_and_btz_safety(const std::filesystem::path& tmp) {
                      rd::enhanced::SettingsRow::fps_limit,
                      rd::enhanced::SettingsRow::vsync,
                      rd::enhanced::SettingsRow::interpolation,
+                     rd::enhanced::SettingsRow::menu_backdrop_aspect,
                      rd::enhanced::SettingsRow::menu_filter,
                      rd::enhanced::SettingsRow::classic_resolution,
                      rd::enhanced::SettingsRow::perf_overlay}) {
@@ -289,6 +293,7 @@ void test_settings_menu_and_btz_safety(const std::filesystem::path& tmp) {
         r = menu.handle_input(rd::enhanced::MenuInput::right);
         require(r.live_apply, "row live_apply failed: " + menu.row_label(static_cast<int>(row)));
     }
+    require(menu.working_config().menu_backdrop_aspect == rd::enhanced::MenuBackdropAspect::aspect_4_3);
 
     // Verify all 3 classic resolution presets cycle cleanly and map to rd_core modes
     menu.select_row(static_cast<int>(rd::enhanced::SettingsRow::classic_resolution));
@@ -335,6 +340,7 @@ void test_settings_menu_and_btz_safety(const std::filesystem::path& tmp) {
     ext.config().custom_height = 1080;
     ext.config().resolution_mode = rd::enhanced::ResolutionMode::custom;
     ext.config().classic_resolution = rd::enhanced::ClassicResolution::res_800x600;
+    ext.config().menu_backdrop_aspect = rd::enhanced::MenuBackdropAspect::aspect_4_3;
     ext.config().perf_overlay = true;
     std::string err;
     require(ext.save_config(&err), err);
@@ -342,8 +348,23 @@ void test_settings_menu_and_btz_safety(const std::filesystem::path& tmp) {
     require(rd::enhanced::load_enhanced_config(tmp / "enhanced.json", reloaded, &err), err);
     require(reloaded.classic_resolution == rd::enhanced::ClassicResolution::res_800x600,
             "classic_resolution must persist in enhanced.json");
+    require(reloaded.menu_backdrop_aspect == rd::enhanced::MenuBackdropAspect::aspect_4_3,
+            "menu_backdrop_aspect must persist in enhanced.json");
     require(reloaded.perf_overlay, "perf_overlay must persist in enhanced.json");
     require(read_all_bytes(tmp / "IGN_WIN.BTZ") == btz_before, "IGN_WIN.BTZ modified by Enhanced save");
+
+    // Backwards-compatible defaults when menu_backdrop_aspect is omitted (or legacy menu_ui_mode present)
+    {
+        const auto legacy_path = tmp / "legacy_enhanced.json";
+        std::ofstream out(legacy_path);
+        out << "{\n  \"display_mode\": \"windowed\",\n  \"menu_ui_mode\": \"original\"\n}\n";
+        out.close();
+        rd::enhanced::EnhancedConfig legacy_cfg{};
+        legacy_cfg.menu_backdrop_aspect = rd::enhanced::MenuBackdropAspect::aspect_4_3;
+        require(rd::enhanced::load_enhanced_config(legacy_path, legacy_cfg, &err), err);
+        require(legacy_cfg.menu_backdrop_aspect == rd::enhanced::MenuBackdropAspect::cover,
+                "missing menu_backdrop_aspect must default to cover");
+    }
 
     // Back closes menu
     menu.select_row(static_cast<int>(rd::enhanced::SettingsRow::back));
@@ -934,6 +955,58 @@ void test_physics_determinism_original_vs_enhanced() {
               << peak_speed << ", gst_records=" << orig.ctx.world.replay.captured.size() << ")\n";
 }
 
+void test_network_dialog_state() {
+    using namespace rd::enhanced;
+
+    NetworkDialogState dlg;
+    dlg.open("192.168.1.50:24700", false, false);
+    require(!dlg.is_join() && !dlg.retry_warning(), "Initial mode should be HOST without retry");
+    require(dlg.ip_address() == "192.168.1.50" && dlg.port() == "24700", "Endpoint parse failed");
+    require(dlg.selected_row() == static_cast<int>(NetworkDialogRow::ip_address),
+            "Initial focus should be IP address");
+
+    // First char replaces IP, rejects letters, enforces max 15 chars
+    dlg.handle_char('x');
+    require(dlg.ip_address() == "192.168.1.50", "Letters must be rejected in IPv4 field");
+    for (char c : std::string_view("10.0.0.42")) dlg.handle_char(c);
+    require(dlg.ip_address() == "10.0.0.42", "IPv4 replacement failed");
+    dlg.handle_input(NetworkDialogInput::backspace);
+    require(dlg.ip_address() == "10.0.0.4", "IPv4 backspace failed");
+    dlg.handle_char('9');
+    require(dlg.ip_address() == "10.0.0.49", "IPv4 append failed");
+
+    // Tab to Port field, replace digits, reject dots
+    dlg.handle_input(NetworkDialogInput::tab_next);
+    require(dlg.selected_row() == static_cast<int>(NetworkDialogRow::port), "Tab must move to Port");
+    dlg.handle_char('.');
+    require(dlg.port() == "24700", "Dot must be rejected in Port field");
+    for (char c : std::string_view("313379")) dlg.handle_char(c);
+    require(dlg.port() == "31337", "Port must clamp at 5 digits");
+
+    // Navigate up to Role, toggle HOST -> JOIN via Right/Left/Confirm
+    dlg.select_row(static_cast<int>(NetworkDialogRow::role));
+    dlg.handle_input(NetworkDialogInput::right);
+    require(dlg.is_join(), "Right on role must select JOIN");
+    dlg.handle_input(NetworkDialogInput::left);
+    require(!dlg.is_join(), "Left on role must select HOST");
+    require(dlg.handle_input(NetworkDialogInput::confirm) == NetworkDialogOutcome::pending &&
+                dlg.is_join(),
+            "Confirm on role must toggle HOST/JOIN");
+
+    // Confirm on Connect returns join with updated endpoint
+    dlg.select_row(static_cast<int>(NetworkDialogRow::connect));
+    require(dlg.handle_input(NetworkDialogInput::confirm) == NetworkDialogOutcome::join,
+            "Confirm on Connect must return join");
+    require(dlg.endpoint() == "10.0.0.49:31337", "Formatted endpoint mismatch");
+
+    // Cancel and retry flag
+    dlg.open("127.0.0.1:24700", true, false);
+    require(dlg.retry_warning(), "Retry flag must be set");
+    require(dlg.handle_input(NetworkDialogInput::cancel) == NetworkDialogOutcome::cancelled,
+            "Cancel must return cancelled");
+    std::cout << "  [OK] NetworkDialogState parsing, HOST/JOIN toggle, IPv4/Port editing & cancel\n";
+}
+
 } // namespace
 
 int main() {
@@ -943,6 +1016,7 @@ int main() {
         test_video_proxy();
         test_input_proxy();
         test_settings_menu_and_btz_safety(tmp.path);
+        test_network_dialog_state();
         test_engine_page_10_intercept();
         test_lut_blend_fitter();
         test_lisa_projection_64bit();

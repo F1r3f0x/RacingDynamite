@@ -1,0 +1,790 @@
+#include "headless_backend.hpp"
+
+#include <rd/core/gfx/font_system.hpp>
+#include <rd/core/gfx/sprite_atlas.hpp>
+#include <rd/ui/clay_context.hpp>
+#include <rd/ui/clay_gl_renderer.hpp>
+#include <rd/ui/gl_api.hpp>
+#include <rd/ui/gl_horizontal_wipe.hpp>
+#include <rd/ui/gl_indexed_pipeline.hpp>
+#include <rd/ui/hd_menu_backdrop.hpp>
+#include <rd/ui/menu_assets.hpp>
+#include <rd/ui/menu_band_compositor.hpp>
+#include <rd/ui/ui_font_atlas.hpp>
+#include <rd/ui/ui_host.hpp>
+#include <rd/ui/widgets.hpp>
+
+#include <SDL3/SDL.h>
+
+#include <array>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <filesystem>
+#include <iostream>
+#include <set>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+namespace {
+
+void require(bool cond, const std::string& msg) {
+    if (!cond) throw std::runtime_error(msg);
+}
+
+void assert_gl_hygiene(const rd::ui::GlApi& gl, const char* label) {
+    require(gl.GetError() == GL_NO_ERROR, std::string(label) + ": GL error");
+    GLint active_tex = 0, bound_fbo = 0, scissor = 0;
+    gl.GetIntegerv(GL_ACTIVE_TEXTURE, &active_tex);
+    gl.GetIntegerv(GL_FRAMEBUFFER_BINDING, &bound_fbo);
+    gl.GetIntegerv(GL_SCISSOR_TEST, &scissor);
+    require(active_tex == GL_TEXTURE0 && bound_fbo == 0 && scissor == 0,
+            std::string(label) + ": GL state hygiene violated");
+}
+
+struct OffscreenTarget {
+    const rd::ui::GlApi* gl = nullptr;
+    GLuint fbo = 0;
+    GLuint tex = 0;
+    int w = 0;
+    int h = 0;
+
+    bool create(const rd::ui::GlApi& api, int width, int height) {
+        destroy();
+        gl = &api;
+        w = width;
+        h = height;
+        gl->ActiveTexture(GL_TEXTURE0);
+        gl->GenTextures(1, &tex);
+        gl->BindTexture(GL_TEXTURE_2D, tex);
+        gl->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        gl->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        gl->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        gl->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        gl->TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+
+        gl->GenFramebuffers(1, &fbo);
+        gl->BindFramebuffer(GL_FRAMEBUFFER, fbo);
+        gl->FramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0);
+        const bool ok = (gl->CheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE);
+        gl->BindFramebuffer(GL_FRAMEBUFFER, 0);
+        gl->BindTexture(GL_TEXTURE_2D, 0);
+        return ok;
+    }
+
+    void read_rgba(std::vector<std::uint8_t>& out) const {
+        out.resize(static_cast<std::size_t>(w) * static_cast<std::size_t>(h) * 4u);
+        gl->BindFramebuffer(GL_FRAMEBUFFER, fbo);
+        gl->PixelStorei(GL_PACK_ALIGNMENT, 4);
+        gl->ReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, out.data());
+        gl->BindFramebuffer(GL_FRAMEBUFFER, 0);
+    }
+
+    void destroy() {
+        if (!gl) return;
+        if (fbo) gl->DeleteFramebuffers(1, &fbo);
+        if (tex) gl->DeleteTextures(1, &tex);
+        fbo = tex = 0;
+        w = h = 0;
+        gl = nullptr;
+    }
+
+    ~OffscreenTarget() { destroy(); }
+};
+
+std::size_t count_distinct_colors(const std::vector<std::uint8_t>& rgba, int w, int h, int x0,
+                                  int y0, int x1, int y1) {
+    std::set<std::uint32_t> uniq;
+    const int sx = std::max(1, (x1 - x0) / 64);
+    const int sy = std::max(1, (y1 - y0) / 64);
+    for (int y = y0; y < y1; y += sy) {
+        if (y < 0 || y >= h) continue;
+        for (int x = x0; x < x1; x += sx) {
+            if (x < 0 || x >= w) continue;
+            const std::size_t off = (static_cast<std::size_t>(y) * w + x) * 4u;
+            const std::uint32_t c = (std::uint32_t(rgba[off]) << 16) |
+                                    (std::uint32_t(rgba[off + 1]) << 8) |
+                                    std::uint32_t(rgba[off + 2]);
+            uniq.insert(c);
+            if (uniq.size() > 64) return uniq.size();
+        }
+    }
+    return uniq.size();
+}
+
+bool has_non_black(const std::vector<std::uint8_t>& rgba, int w, int y0, int y1, int x0, int x1) {
+    const int sy = std::max(1, (y1 - y0) / 32);
+    const int sx = std::max(1, (x1 - x0) / 16);
+    for (int y = y0; y < y1; y += sy) {
+        for (int x = x0; x < x1; x += sx) {
+            const std::size_t off = (static_cast<std::size_t>(y) * w + x) * 4u;
+            if (rgba[off] > 4 || rgba[off + 1] > 4 || rgba[off + 2] > 4) return true;
+        }
+    }
+    return false;
+}
+
+void run_procedural_fallback_test(const rd::ui::GlApi& gl, rd::ui::GlIndexedPipeline& pipeline) {
+    rd::ui::HdMenuBackdrop backdrop;
+    std::string err;
+    require(backdrop.init_gl(gl, &err), "backdrop.init_gl failed: " + err);
+    require(!backdrop.assets_loaded(), "Fresh backdrop must not have assets loaded");
+
+    OffscreenTarget target;
+    require(target.create(gl, 1280, 720), "OffscreenTarget 1280x720 failed");
+
+    while (gl.GetError() != GL_NO_ERROR) {}
+    backdrop.advance(0.1);
+    backdrop.render(pipeline, 1280, 720, rd::ui::BackdropAspect::cover, target.fbo);
+    assert_gl_hygiene(gl, "procedural fallback");
+
+    std::vector<std::uint8_t> rgba;
+    target.read_rgba(rgba);
+    require(count_distinct_colors(rgba, 1280, 720, 0, 0, 1280, 720) > 10,
+            "Procedural fallback expected >10 distinct colors");
+    backdrop.shutdown_gl();
+    std::cout << "  [OK] Pre-asset procedural Ignition backdrop rendered cleanly at 1280x720\n";
+}
+
+void run_hd_backdrop_and_bands_tests(const rd::ui::GlApi& gl, rd::ui::GlIndexedPipeline& pipeline,
+                                     rd::headless::PosixCaseInsensitiveVfs& vfs,
+                                     const rd::ui::MenuAssetBundle& assets) {
+    rd::ui::HdMenuBackdrop backdrop;
+    std::string err;
+    require(backdrop.init_gl(gl, &err), "backdrop.init_gl failed: " + err);
+    require(backdrop.load_assets(vfs, &err), "backdrop.load_assets failed: " + err);
+    require(backdrop.assets_loaded(), "backdrop must report assets_loaded");
+
+    // Advance a few frames into the active TEST.PFM sequence so frames are rich with track/car geometry
+    const rd::u32 initial_frame = backdrop.current_frame_index();
+    for (int i = 0; i < 12; ++i) {
+        backdrop.advance(0.1);
+    }
+    require(backdrop.current_frame_index() != initial_frame,
+            "HdMenuBackdrop::advance did not step TEST.PFM frames");
+
+    struct ResCase {
+        int w;
+        int h;
+        const char* name;
+    };
+    constexpr std::array<ResCase, 4> kRes = {{
+        {1280, 720, "1280x720"},
+        {1920, 1080, "1920x1080"},
+        {2560, 1080, "2560x1080"},
+        {3840, 2160, "3840x2160"},
+    }};
+
+    std::vector<std::uint8_t> rgba;
+    for (const auto& rc : kRes) {
+        OffscreenTarget target;
+        require(target.create(gl, rc.w, rc.h), std::string("OffscreenTarget failed: ") + rc.name);
+
+        // 1. Cover mode (edge-to-edge widescreen)
+        while (gl.GetError() != GL_NO_ERROR) {}
+        backdrop.render(pipeline, rc.w, rc.h, rd::ui::BackdropAspect::cover, target.fbo);
+        assert_gl_hygiene(gl, rc.name);
+        target.read_rgba(rgba);
+        const std::size_t cover_colors = count_distinct_colors(rgba, rc.w, rc.h, 0, 0, rc.w, rc.h);
+        require(cover_colors > 20,
+                std::string(rc.name) + " Cover expected >20 colors, got " +
+                    std::to_string(cover_colors));
+        const int margin = rc.w / 12;
+        require(has_non_black(rgba, rc.w, rc.h / 6, (5 * rc.h) / 6, 0, margin) &&
+                    has_non_black(rgba, rc.w, rc.h / 6, (5 * rc.h) / 6, rc.w - margin, rc.w),
+                std::string(rc.name) + " Cover side margins must be non-black");
+
+        // 2. 4:3 pillarboxed mode (pure black sidebars + rich center)
+        while (gl.GetError() != GL_NO_ERROR) {}
+        backdrop.render(pipeline, rc.w, rc.h, rd::ui::BackdropAspect::aspect_4_3, target.fbo);
+        assert_gl_hygiene(gl, rc.name);
+        target.read_rgba(rgba);
+        const auto canvas = backdrop.compute_canvas(rc.w, rc.h, rd::ui::BackdropAspect::aspect_4_3);
+        require(canvas.x > 8, std::string(rc.name) + " expected non-zero 4:3 pillarbox width");
+        require(!has_non_black(rgba, rc.w, rc.h / 6, (5 * rc.h) / 6, 0, canvas.x - 2) &&
+                    !has_non_black(rgba, rc.w, rc.h / 6, (5 * rc.h) / 6, canvas.x + canvas.w + 2,
+                                   rc.w),
+                std::string(rc.name) + " 4:3 pillarboxes must be pure black");
+        require(count_distinct_colors(rgba, rc.w, rc.h, canvas.x, 0, canvas.x + canvas.w, rc.h) > 20,
+                std::string(rc.name) + " 4:3 center expected >20 distinct colors");
+        std::cout << "  [OK] HdMenuBackdrop TEST.PFM verified at " << rc.name
+                  << " (Cover + 4:3, zero GL errors)\n";
+    }
+
+    // Verify frame advance produces visible pixel change
+    OffscreenTarget target_720;
+    require(target_720.create(gl, 1280, 720), "OffscreenTarget 1280x720 failed");
+    backdrop.render(pipeline, 1280, 720, rd::ui::BackdropAspect::cover, target_720.fbo);
+    std::vector<std::uint8_t> frame_a, frame_b;
+    target_720.read_rgba(frame_a);
+    for (int i = 0; i < 6; ++i) backdrop.advance(0.1);
+    backdrop.render(pipeline, 1280, 720, rd::ui::BackdropAspect::cover, target_720.fbo);
+    target_720.read_rgba(frame_b);
+    std::size_t anim_diff = 0;
+    for (std::size_t i = 0; i < frame_a.size(); i += 16) {
+        if (frame_a[i] != frame_b[i] || frame_a[i + 1] != frame_b[i + 1] ||
+            frame_a[i + 2] != frame_b[i + 2]) {
+            ++anim_diff;
+        }
+    }
+    require(anim_diff > 100, "Advancing TEST.PFM must change rendered pixels");
+
+    // Test MenuBandCompositor (MENUBKG.DAT 3-row stepped bands + IGN_LOGO.PIC + 4 corners via MENU.TAB)
+    rd::ui::MenuBandCompositor compositor;
+    require(compositor.init(pipeline), "MenuBandCompositor::init failed");
+
+    while (gl.GetError() != GL_NO_ERROR) {}
+    require(backdrop.render_indexed(pipeline, 1280, 720, rd::ui::BackdropAspect::cover),
+            "render_indexed failed");
+    const std::array<rd::ui::MenuBandRow, 3> rows = {{
+        {84, 5, 130, 0, false},
+        {78, 6, 142, 0, true},
+        {118, 7, 64, 0, false},
+    }};
+    const rd::ui::PixelRect band_dst{160, 0, 960, 720};
+    require(compositor.composite_bands(pipeline, assets, band_dst, 320, 200, rows, 3),
+            "composite_bands failed");
+    compositor.composite_logo(pipeline, assets, {160 + 75 * 3, 2 * 3, 173 * 3, 57 * 3}, 3);
+    compositor.composite_corners(pipeline, assets, {0, 0, 1280, 720}, 3, 3);
+    backdrop.resolve_backdrop(pipeline, 1280, 720, rd::ui::BackdropAspect::cover, target_720.fbo);
+    assert_gl_hygiene(gl, "MenuBandCompositor");
+
+    std::vector<std::uint8_t> with_bands;
+    target_720.read_rgba(with_bands);
+    std::size_t band_diff = 0;
+    for (std::size_t i = 0; i < frame_b.size(); i += 4) {
+        if (frame_b[i] != with_bands[i] || frame_b[i + 1] != with_bands[i + 1] ||
+            frame_b[i + 2] != with_bands[i + 2]) {
+            ++band_diff;
+        }
+    }
+    require(band_diff > 2000,
+            "MENUBKG.DAT + IGN_LOGO.PIC + corners must visibly composite over backdrop (diff=" +
+                std::to_string(band_diff) + ")");
+    compositor.shutdown(pipeline);
+    backdrop.shutdown_gl();
+    std::cout << "  [OK] MenuBandCompositor verified (MENUBKG.DAT bands + logo + corners, diff="
+              << band_diff << " px)\n";
+}
+
+void run_font_atlas_tests(const rd::ui::GlApi& gl, rd::headless::PosixCaseInsensitiveVfs& vfs,
+                          const rd::ui::MenuAssetBundle& assets) {
+    rd::ui::UiFontAtlas atlas;
+    require(atlas.init_cpu(&assets), "UiFontAtlas::init_cpu failed");
+    require(atlas.has_lft_fonts(), "UiFontAtlas must have LFT fonts loaded");
+    require(atlas.init_gl(gl), "UiFontAtlas::init_gl failed");
+
+    // 1. Exact pixel width parity vs rd::gfx::FontSystem::get_text_width on RED_LITE.LFT
+    rd::gfx::SpriteAtlas core_sprites;
+    core_sprites.init();
+    rd::gfx::FontSystem core_fonts;
+    core_fonts.init();
+    const rd::i32 core_id = core_fonts.load(vfs, core_sprites, "BALTAZAR/DATA/RED_LITE.LFT");
+    require(core_id >= 0, "Core FontSystem::load RED_LITE.LFT failed");
+    core_fonts.fonts[static_cast<std::size_t>(core_id)].is_proportional = 1;
+    core_fonts.fonts[static_cast<std::size_t>(core_id)].extra_spacing = 1;
+
+    const std::string_view sample = "PLAY ENHANCED";
+    const rd::i32 core_w = core_fonts.get_text_width(sample, core_id);
+    const Clay_Dimensions ui_1x =
+        atlas.measure_text(rd::ui::UiFontId::lft_red_lite, 15, 0, 0, sample);
+    require(std::abs(ui_1x.width - static_cast<float>(core_w)) <= 1.0f,
+            "LFT 1x width parity mismatch: ui=" + std::to_string(ui_1x.width) +
+                " core=" + std::to_string(core_w));
+    const Clay_Dimensions ui_2x =
+        atlas.measure_text(rd::ui::UiFontId::lft_red_lite, 30, 0, 0, sample);
+    require(std::abs(ui_2x.width - ui_1x.width * 2.0f) <= 1.0f,
+            "LFT 2x integer scaling width mismatch");
+
+    // 2. Per-glyph FreeType2 fallback on mixed-case path & bracket characters
+    std::vector<rd::ui::GlyphQuad> quads;
+    const std::string_view mixed = "/home/user/ignition_cd.iso [F2]";
+    atlas.layout_glyphs(rd::ui::UiFontId::lft_red_lite, 18, 0, 10.0f, 20.0f, mixed, quads);
+    require(!quads.empty(), "Mixed-case fallback must emit glyph quads");
+    bool saw_ft_or_bmp = false;
+    for (const auto& q : quads) {
+        if (!q.is_rgba) saw_ft_or_bmp = true;
+    }
+    require(saw_ft_or_bmp, "Lowercase/brackets in LFT run must fall back to FreeType/8x8");
+
+    // 3. Clay_SetMeasureTextFunction integration
+    rd::ui::ClayContext clay;
+    require(clay.init(1280.0f, 720.0f), "ClayContext::init failed");
+    clay.set_measure_text_fn(&rd::ui::UiFontAtlas::clay_measure_text, &atlas);
+    clay.begin_layout();
+    {
+        Clay_ElementDeclaration root{};
+        root.id = clay.hash_id("FontTestRoot");
+        root.layout.sizing = {rd::ui::sizing_grow(), rd::ui::sizing_grow()};
+        root.layout.layoutDirection = CLAY_TOP_TO_BOTTOM;
+        rd::ui::ClayElementScope scope(root);
+
+        Clay_TextElementConfig t1{};
+        t1.textColor = Clay_Color{255.0f, 255.0f, 255.0f, 255.0f};
+        t1.fontId = static_cast<uint16_t>(rd::ui::UiFontId::lft_red_lite);
+        t1.fontSize = 30;
+        rd::ui::emit_text(clay.intern_string("PLAY ENHANCED"), t1);
+
+        Clay_TextElementConfig t2{};
+        t2.textColor = Clay_Color{220.0f, 230.0f, 240.0f, 255.0f};
+        t2.fontId = static_cast<uint16_t>(rd::ui::UiFontId::ui_sans);
+        t2.fontSize = 18;
+        rd::ui::emit_text(clay.intern_string("/home/user/ignition_cd.iso"), t2);
+    }
+    Clay_RenderCommandArray cmds = clay.end_layout();
+    require(clay.error_count() == 0, "Clay error with UiFontAtlas: " + clay.last_error());
+    require(cmds.length >= 2, "Expected at least 2 text render commands");
+
+    while (gl.GetError() != GL_NO_ERROR) {}
+    atlas.sync_gpu();
+    assert_gl_hygiene(gl, "UiFontAtlas::sync_gpu");
+    atlas.shutdown();
+
+    // 4. Zero-failure embedded 8x8 backup when TTF paths do not exist
+    rd::ui::UiFontAtlas backup_atlas;
+    require(backup_atlas.init_cpu(nullptr, "/nonexistent/sans.ttf", "/nonexistent/mono.ttf"),
+            "Backup UiFontAtlas::init_cpu failed");
+    require(!backup_atlas.has_freetype_sans() && !backup_atlas.has_freetype_mono(),
+            "Nonexistent TTF paths must disable FreeType faces");
+    require(backup_atlas.init_gl(gl), "Backup UiFontAtlas::init_gl failed");
+    quads.clear();
+    const Clay_Dimensions bmp_dim =
+        backup_atlas.measure_text(rd::ui::UiFontId::ui_sans, 16, 0, 0, "Fallback 8x8!");
+    require(bmp_dim.width > 0.0f && bmp_dim.height >= 16.0f,
+            "8x8 backup must produce positive text dimensions");
+    backup_atlas.layout_glyphs(rd::ui::UiFontId::ui_sans, 16, 0, 0.0f, 0.0f, "Fallback 8x8!",
+                               quads);
+    require(!quads.empty() && quads[0].texture == backup_atlas.bitmap8_texture(),
+            "8x8 backup must emit bitmap8_texture quads");
+    assert_gl_hygiene(gl, "UiFontAtlas 8x8 backup");
+    backup_atlas.shutdown();
+
+    core_fonts.shutdown(core_sprites);
+    core_sprites.shutdown();
+    std::cout << "  [OK] UiFontAtlas verified (.LFT parity=" << core_w
+              << "px, FreeType2 fallback, Clay integration, 8x8 backup)\n";
+}
+
+void assert_clay_gl_hygiene(const rd::ui::GlApi& gl, const char* label) {
+    assert_gl_hygiene(gl, label);
+    GLint vao = -1;
+    gl.GetIntegerv(GL_VERTEX_ARRAY_BINDING, &vao);
+    require(vao == 0, std::string(label) + ": GL_VERTEX_ARRAY_BINDING must be 0 on exit");
+}
+
+void run_clay_gl_renderer_tests(const rd::ui::GlApi& gl, rd::ui::GlIndexedPipeline& pipeline,
+                                rd::headless::PosixCaseInsensitiveVfs* vfs,
+                                const rd::ui::MenuAssetBundle* assets) {
+    rd::ui::ClayGlRenderer renderer;
+    std::string err;
+    require(renderer.init(gl, &err), "ClayGlRenderer::init failed: " + err);
+
+    rd::ui::UiFontAtlas font_atlas;
+    require(font_atlas.init_cpu(assets), "UiFontAtlas::init_cpu failed");
+    require(font_atlas.init_gl(gl, &err), "UiFontAtlas::init_gl failed: " + err);
+
+    rd::ui::ClayContext clay;
+    require(clay.init(1280.0f, 720.0f), "ClayContext::init failed");
+    clay.set_measure_text_fn(&rd::ui::UiFontAtlas::clay_measure_text, &font_atlas);
+
+    // Create a tiny 4x4 green test texture for CLAY_RENDER_COMMAND_TYPE_IMAGE
+    GLuint img_tex = 0;
+    gl.GenTextures(1, &img_tex);
+    std::array<rd::u8, 4 * 4 * 4> green_px{};
+    for (std::size_t i = 0; i < 16; ++i) {
+        green_px[i * 4 + 1] = 220u;
+        green_px[i * 4 + 3] = 255u;
+    }
+    gl.ActiveTexture(GL_TEXTURE0);
+    gl.BindTexture(GL_TEXTURE_2D, img_tex);
+    gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    gl.TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 4, 4, 0, GL_RGBA, GL_UNSIGNED_BYTE, green_px.data());
+
+    auto build_demo = [&](float lw, float lh, bool has_assets) -> Clay_RenderCommandArray {
+        clay.set_dimensions(lw, lh);
+        clay.begin_layout();
+        {
+            Clay_ElementDeclaration root{};
+            root.id = clay.hash_id("GlDemoRoot");
+            root.layout.sizing = {rd::ui::sizing_grow(), rd::ui::sizing_grow()};
+            root.layout.layoutDirection = CLAY_TOP_TO_BOTTOM;
+            root.layout.childAlignment = {CLAY_ALIGN_X_CENTER, CLAY_ALIGN_Y_TOP};
+            root.layout.padding = rd::ui::padding_all(18);
+            root.layout.childGap = 12;
+            rd::ui::ClayElementScope scope(root);
+
+            rd::ui::ignition_header(
+                clay, {"RACING DYNAMITE", "ClayGlRenderer Test", true, has_assets, 1.0f});
+
+            const std::array<rd::i32, 3> widths = {140, 150, 110};
+            rd::ui::ignition_band_group(
+                clay, {clay.hash_id("Bands"), widths, 1, 2.0f, 3}, [&] {
+                    rd::ui::ignition_band_button(
+                        clay, {clay.hash_id("b0"), "PLAY ORIGINAL", {}, false, true, false, true, 38.0f, 18});
+                    rd::ui::ignition_band_button(
+                        clay, {clay.hash_id("b1"), "PLAY ENHANCED", {}, true, true, false, true, 38.0f, 18});
+                    rd::ui::ignition_band_button(
+                        clay, {clay.hash_id("b2"), "EXIT", {}, false, true, false, true, 38.0f, 18});
+                });
+
+            rd::ui::IgnitionCardDesc card{};
+            card.id = clay.hash_id("InfoCard");
+            card.sizing = {rd::ui::sizing_fixed(420.0f), rd::ui::sizing_fit()};
+            card.accent_left_bar = true;
+            rd::ui::ignition_card(clay, card, [&] {
+                rd::ui::ignition_progress_bar(
+                    clay, {clay.hash_id("Prog"), 0.72f, false, 0.0f, "Extracting...", true, 20.0f, 13});
+                auto* ref = clay.alloc_frame<rd::ui::UiImageRef>();
+                ref->gl_texture = img_tex;
+                Clay_ElementDeclaration img{};
+                img.layout.sizing = {rd::ui::sizing_fixed(32.0f), rd::ui::sizing_fixed(32.0f)};
+                img.image.imageData = ref;
+                rd::ui::ClayElementScope img_scope(img);
+            });
+
+            rd::ui::ignition_toast(clay, {"Enhanced Graphics", false, 1.0f, 12.0f, 15});
+            const std::array<rd::ui::IgnitionHintItem, 2> hints = {{
+                {"[F1]", "Original GFX", true},
+                {"[F2]", "Settings", false},
+            }};
+            rd::ui::ignition_hint_stack(clay, {hints, 14.0f, 12.0f, 13});
+            rd::ui::ignition_corners(clay, {0, 3});
+        }
+        return clay.end_layout();
+    };
+
+    // 1. Scissor clipping containment test on clean black target
+    {
+        OffscreenTarget clip_target;
+        require(clip_target.create(gl, 640, 480), "OffscreenTarget clip failed");
+        gl.BindFramebuffer(GL_FRAMEBUFFER, clip_target.fbo);
+        gl.Viewport(0, 0, 640, 480);
+        gl.ClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+        gl.Clear(GL_COLOR_BUFFER_BIT);
+        gl.BindFramebuffer(GL_FRAMEBUFFER, 0);
+
+        clay.set_dimensions(640.0f, 480.0f);
+        clay.begin_layout();
+        {
+            Clay_ElementDeclaration clip_box{};
+            clip_box.id = clay.hash_id("ClipBox");
+            clip_box.layout.sizing = {rd::ui::sizing_fixed(120.0f), rd::ui::sizing_fixed(120.0f)};
+            clip_box.clip.horizontal = true;
+            clip_box.clip.vertical = true;
+            rd::ui::ClayElementScope cs(clip_box);
+
+            Clay_ElementDeclaration big{};
+            big.layout.sizing = {rd::ui::sizing_fixed(400.0f), rd::ui::sizing_fixed(400.0f)};
+            big.backgroundColor = Clay_Color{255.0f, 0.0f, 0.0f, 255.0f};
+            rd::ui::ClayElementScope bs(big);
+        }
+        Clay_RenderCommandArray clip_cmds = clay.end_layout();
+        while (gl.GetError() != GL_NO_ERROR) {}
+        renderer.render_rgba_pass(clip_cmds, font_atlas, nullptr, 640.0f, 480.0f, 640, 480, false,
+                                  clip_target.fbo);
+        assert_clay_gl_hygiene(gl, "ClayGlRenderer scissor clip");
+
+        std::vector<rd::u8> px;
+        clip_target.read_rgba(px);
+        // glReadPixels is bottom-up: Clay top-left [0..120, 0..120] maps to rows [360..480].
+        require(has_non_black(px, 640, 370, 470, 10, 100),
+                "Inside scissor clip region must be rendered");
+        require(!has_non_black(px, 640, 370, 470, 140, 400),
+                "Outside scissor clip region (right) must stay pure black");
+        require(!has_non_black(px, 640, 10, 340, 10, 400),
+                "Outside scissor clip region (bottom) must stay pure black");
+    }
+
+    // 2. RGBA-only overlay pass without retail assets (pre-asset Launcher fallback)
+    {
+        OffscreenTarget target;
+        require(target.create(gl, 1280, 720), "OffscreenTarget 1280x720 failed");
+        gl.BindFramebuffer(GL_FRAMEBUFFER, target.fbo);
+        gl.Viewport(0, 0, 1280, 720);
+        gl.ClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+        gl.Clear(GL_COLOR_BUFFER_BIT);
+        gl.BindFramebuffer(GL_FRAMEBUFFER, 0);
+
+        Clay_RenderCommandArray cmds = build_demo(1280.0f, 720.0f, false);
+        while (gl.GetError() != GL_NO_ERROR) {}
+        renderer.render_rgba_pass(cmds, font_atlas, nullptr, 1280.0f, 720.0f, 1280, 720, false,
+                                  target.fbo);
+        assert_clay_gl_hygiene(gl, "ClayGlRenderer pre-asset RGBA pass");
+        std::vector<rd::u8> px;
+        target.read_rgba(px);
+        require(count_distinct_colors(px, 1280, 720, 0, 0, 1280, 720) > 15,
+                "Pre-asset RGBA pass expected >15 distinct colors");
+    }
+
+    // 3. Full two-tier pass (HdMenuBackdrop + Pass 1 indexed chrome + resolve + Pass 2 RGBA)
+    //    at 1280x720 (dpi 1.0) and HiDPI layout=960x540 / fb=1920x1080 (dpi 2.0)
+    if (vfs && assets && assets->loaded()) {
+        rd::ui::HdMenuBackdrop backdrop;
+        require(backdrop.init_gl(gl, &err), err);
+        require(backdrop.load_assets(*vfs, &err), err);
+        rd::ui::MenuBandCompositor band_comp;
+        require(band_comp.init(pipeline), "MenuBandCompositor::init failed");
+
+        struct Case {
+            const char* name;
+            float lw, lh;
+            int fbw, fbh;
+            float dpi;
+        };
+        const std::array<Case, 2> cases = {{
+            {"1280x720 (1x)", 1280.0f, 720.0f, 1280, 720, 1.0f},
+            {"1920x1080 HiDPI (2x)", 960.0f, 540.0f, 1920, 1080, 2.0f},
+        }};
+        for (const auto& c : cases) {
+            OffscreenTarget target;
+            require(target.create(gl, c.fbw, c.fbh), c.name);
+            font_atlas.set_dpi_scale(c.dpi);
+            Clay_RenderCommandArray cmds = build_demo(c.lw, c.lh, true);
+
+            while (gl.GetError() != GL_NO_ERROR) {}
+            require(backdrop.render_indexed(pipeline, c.fbw, c.fbh, rd::ui::BackdropAspect::cover),
+                    "backdrop render_indexed failed");
+            const bool idx_done = renderer.render_indexed_pass(
+                cmds, pipeline, band_comp, *assets, c.lw, c.lh, c.fbw, c.fbh);
+            require(idx_done, "render_indexed_pass must return true");
+            backdrop.resolve_backdrop(pipeline, c.fbw, c.fbh, rd::ui::BackdropAspect::cover,
+                                      target.fbo);
+            renderer.render_rgba_pass(cmds, font_atlas, assets, c.lw, c.lh, c.fbw, c.fbh, idx_done,
+                                      target.fbo);
+            assert_clay_gl_hygiene(gl, c.name);
+
+            std::vector<rd::u8> px;
+            target.read_rgba(px);
+            require(count_distinct_colors(px, c.fbw, c.fbh, 0, 0, c.fbw, c.fbh) > 30,
+                    std::string(c.name) + " expected >30 distinct colors");
+        }
+
+        // Also test RGBA-only overlay pass WITH retail assets (e.g. Enhanced Settings over paused race)
+        {
+            OffscreenTarget ov_target;
+            require(ov_target.create(gl, 1280, 720), "Overlay target failed");
+            font_atlas.set_dpi_scale(1.0f);
+            Clay_RenderCommandArray cmds = build_demo(1280.0f, 720.0f, true);
+            while (gl.GetError() != GL_NO_ERROR) {}
+            renderer.render_rgba_pass(cmds, font_atlas, assets, 1280.0f, 720.0f, 1280, 720, false,
+                                      ov_target.fbo);
+            assert_clay_gl_hygiene(gl, "ClayGlRenderer retail RGBA overlay");
+        }
+
+        band_comp.shutdown(pipeline);
+        backdrop.shutdown_gl();
+    }
+
+    gl.DeleteTextures(1, &img_tex);
+    clay.shutdown();
+    font_atlas.shutdown();
+    renderer.shutdown();
+    std::cout << "  [OK] ClayGlRenderer verified (two-tier indexed+RGBA, HiDPI 2x, scissor clip, RGBA overlay, GL hygiene)\n";
+}
+
+void run_horizontal_wipe_tests(const rd::ui::GlApi& gl) {
+    rd::ui::GlHorizontalWipe wipe;
+    std::string err;
+    require(wipe.init(gl, &err), "GlHorizontalWipe::init failed: " + err);
+
+    constexpr int kW = 640;
+    constexpr int kH = 360;
+    OffscreenTarget target;
+    require(target.create(gl, kW, kH), "OffscreenTarget for wipe failed");
+
+    auto make_solid_tex = [&](rd::u8 r, rd::u8 g, rd::u8 b) -> GLuint {
+        std::vector<rd::u8> px(static_cast<std::size_t>(kW) * kH * 4u);
+        for (std::size_t i = 0; i < px.size(); i += 4) {
+            px[i + 0] = r;
+            px[i + 1] = g;
+            px[i + 2] = b;
+            px[i + 3] = 255u;
+        }
+        GLuint tex = 0;
+        gl.GenTextures(1, &tex);
+        gl.ActiveTexture(GL_TEXTURE0);
+        gl.BindTexture(GL_TEXTURE_2D, tex);
+        gl.TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kW, kH, 0, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
+        gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        gl.BindTexture(GL_TEXTURE_2D, 0);
+        return tex;
+    };
+
+    const GLuint from_tex = make_solid_tex(20, 40, 220); // blue (old)
+    const GLuint to_tex = make_solid_tex(30, 210, 60);   // green (new)
+
+    while (gl.GetError() != GL_NO_ERROR) {}
+    wipe.draw_cross_wipe(kW, kH, from_tex, to_tex, 0.5f, target.fbo);
+    assert_clay_gl_hygiene(gl, "GlHorizontalWipe::draw_cross_wipe");
+
+    std::vector<rd::u8> px;
+    target.read_rgba(px);
+    const std::size_t left_off = (static_cast<std::size_t>(kH / 2) * kW + 40) * 4u;
+    const std::size_t right_off = (static_cast<std::size_t>(kH / 2) * kW + (kW - 40)) * 4u;
+    require(px[left_off + 1] > 180 && px[left_off + 2] < 90,
+            "Cross-wipe left side must show new green to_tex");
+    require(px[right_off + 2] > 180 && px[right_off + 1] < 90,
+            "Cross-wipe right side must show old blue from_tex");
+
+    // Pixelated classic cross-wipe
+    while (gl.GetError() != GL_NO_ERROR) {}
+    wipe.draw_cross_wipe(kW, kH, from_tex, to_tex, 0.5f, target.fbo, true);
+    assert_clay_gl_hygiene(gl, "GlHorizontalWipe::draw_cross_wipe pixelated");
+    target.read_rgba(px);
+    require(px[left_off + 1] > 180 && px[left_off + 2] < 90,
+            "Pixelated cross-wipe left side must show new green to_tex");
+    require(px[right_off + 2] > 180 && px[right_off + 1] < 90,
+            "Pixelated cross-wipe right side must show old blue from_tex");
+
+    // Curtain wipe (reveal=true and reveal=false)
+    while (gl.GetError() != GL_NO_ERROR) {}
+    wipe.draw_curtain_wipe(kW, kH, 0.5f, true, target.fbo);
+    assert_clay_gl_hygiene(gl, "GlHorizontalWipe::draw_curtain_wipe reveal=true");
+    wipe.draw_curtain_wipe(kW, kH, 0.5f, false, target.fbo);
+    assert_clay_gl_hygiene(gl, "GlHorizontalWipe::draw_curtain_wipe reveal=false");
+
+    gl.DeleteTextures(1, &from_tex);
+    gl.DeleteTextures(1, &to_tex);
+    wipe.shutdown();
+    std::cout << "  [OK] GlHorizontalWipe verified (cross-wipe left=new/right=old + curtain reveal/close + GL hygiene)\n";
+}
+
+void run_ui_host_smoke_test() {
+    rd::ui::UiHost host;
+    rd::ui::UiHostConfig cfg{};
+    cfg.title = "rd_ui_host_smoke";
+    cfg.width = 960;
+    cfg.height = 540;
+    cfg.hidden = true;
+    cfg.vsync = false;
+    std::string err;
+    require(host.open(cfg, &err), "UiHost::open failed: " + err);
+    require(host.is_open() && host.window() != nullptr && host.gl_context() != nullptr,
+            "UiHost must report open with valid window & GL context");
+
+    std::error_code ec;
+    if (std::filesystem::is_directory("build/port-assets/data", ec)) {
+        rd::headless::PosixCaseInsensitiveVfs vfs("build/port-assets/data");
+        require(host.load_menu_assets(vfs, &err), "UiHost::load_menu_assets failed: " + err);
+    }
+
+    rd::ui::UiInputFrame in{};
+    for (int f = 0; f < 2; ++f) {
+        host.poll_input(in, 1.0f / 60.0f);
+        host.backdrop().advance(1.0 / 60.0);
+        host.begin_ui_frame(in);
+        host.clay().begin_layout();
+        {
+            Clay_ElementDeclaration root{};
+            root.id = host.clay().hash_id("HostSmokeRoot");
+            root.layout.sizing = {rd::ui::sizing_grow(), rd::ui::sizing_grow()};
+            root.layout.childAlignment = {CLAY_ALIGN_X_CENTER, CLAY_ALIGN_Y_CENTER};
+            rd::ui::ClayElementScope scope(root);
+            rd::ui::ignition_header(host.clay(), {"RACING DYNAMITE", "UiHost Smoke", true,
+                                                  host.assets().loaded(), 1.0f});
+        }
+        Clay_RenderCommandArray cmds = host.clay().end_layout();
+        require(host.clay().error_count() == 0, "UiHost Clay error: " + host.clay().last_error());
+        host.render_menu_frame(cmds, rd::ui::BackdropAspect::cover, 0.0f);
+        assert_clay_gl_hygiene(host.gl(), "UiHost::render_menu_frame");
+        host.swap_buffers();
+    }
+
+    host.close();
+    require(!host.is_open(), "UiHost must report closed after close()");
+    std::cout << "  [OK] UiHost hidden-window lifecycle verified (open -> assets -> 2 frames -> close)\n";
+}
+
+} // namespace
+
+int main() {
+    if (!SDL_Init(SDL_INIT_VIDEO)) {
+        std::cout << "rd_ui_gl_tests: SKIP (SDL_Init video failed: " << SDL_GetError() << ")\n";
+        return 0;
+    }
+    const char* driver = SDL_GetCurrentVideoDriver();
+    if (driver && std::strcmp(driver, "dummy") == 0) {
+        // Verify UiHost fails cleanly without leaking or crashing under dummy driver.
+        rd::ui::UiHost dummy_host;
+        rd::ui::UiHostConfig dcfg{};
+        dcfg.hidden = true;
+        std::string dummy_err;
+        const bool opened = dummy_host.open(dcfg, &dummy_err);
+        if (opened) dummy_host.close();
+        SDL_Quit();
+        std::cout << "rd_ui_gl_tests: SKIP (SDL_VIDEO_DRIVER=dummy has no OpenGL 3.3 context)\n";
+        return 0;
+    }
+
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+    SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+
+    SDL_Window* window = SDL_CreateWindow("rd_ui_gl_tests", 1280, 720,
+                                          SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
+    if (!window) {
+        SDL_Quit();
+        std::cout << "rd_ui_gl_tests: SKIP (SDL_CreateWindow failed: " << SDL_GetError() << ")\n";
+        return 0;
+    }
+    SDL_GLContext gl_ctx = SDL_GL_CreateContext(window);
+    if (!gl_ctx) {
+        SDL_DestroyWindow(window);
+        SDL_Quit();
+        std::cout << "rd_ui_gl_tests: SKIP (SDL_GL_CreateContext failed: " << SDL_GetError()
+                  << ")\n";
+        return 0;
+    }
+
+    int rc = 0;
+    try {
+        rd::ui::GlApi gl;
+        std::string err;
+        require(rd::ui::load_gl_api(gl, &err), err);
+
+        rd::ui::GlIndexedPipeline pipeline;
+        require(pipeline.init(gl, &err), err);
+
+        run_procedural_fallback_test(gl, pipeline);
+        run_horizontal_wipe_tests(gl);
+
+        std::error_code ec;
+        if (std::filesystem::is_directory("build/port-assets/data", ec)) {
+            rd::headless::PosixCaseInsensitiveVfs vfs("build/port-assets/data");
+            rd::ui::MenuAssetBundle assets;
+            require(assets.load(vfs, &err), err);
+            run_hd_backdrop_and_bands_tests(gl, pipeline, vfs, assets);
+            run_font_atlas_tests(gl, vfs, assets);
+            run_clay_gl_renderer_tests(gl, pipeline, &vfs, &assets);
+        } else {
+            run_clay_gl_renderer_tests(gl, pipeline, nullptr, nullptr);
+            std::cout << "  [SKIP] Retail asset GL checks (build/port-assets/data not found)\n";
+        }
+
+        pipeline.shutdown();
+        std::cout << "rd_ui_gl_tests: ALL PASSED (OpenGL " << gl.major_version << "."
+                  << gl.minor_version << ")\n";
+    } catch (const std::exception& e) {
+        std::cerr << "rd_ui_gl_tests FAILED: " << e.what() << '\n';
+        rc = 1;
+    }
+
+    SDL_GL_DestroyContext(gl_ctx);
+    SDL_DestroyWindow(window);
+
+    if (rc == 0) {
+        try {
+            run_ui_host_smoke_test();
+        } catch (const std::exception& e) {
+            std::cerr << "rd_ui_gl_tests UiHost FAILED: " << e.what() << '\n';
+            rc = 1;
+        }
+    }
+
+    SDL_Quit();
+    return rc;
+}

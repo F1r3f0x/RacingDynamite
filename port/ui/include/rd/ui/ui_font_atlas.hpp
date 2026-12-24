@@ -1,0 +1,138 @@
+#ifndef RD_UI_FONT_ATLAS_HPP
+#define RD_UI_FONT_ATLAS_HPP
+
+#include <clay.h>
+
+#include <rd/core/types.hpp>
+#include <rd/ui/gl_api.hpp>
+#include <rd/ui/menu_assets.hpp>
+#include <rd/ui/ui_font_ids.hpp>
+
+#include <array>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <vector>
+
+namespace rd::ui {
+
+struct GlyphQuad {
+    f32 x0 = 0.0f;
+    f32 y0 = 0.0f;
+    f32 x1 = 0.0f;
+    f32 y1 = 0.0f;
+    f32 u0 = 0.0f;
+    f32 v0 = 0.0f;
+    f32 u1 = 0.0f;
+    f32 v1 = 0.0f;
+    GLuint texture = 0;
+    bool is_rgba = false;
+};
+
+class UiFontAtlas {
+  public:
+    UiFontAtlas();
+    ~UiFontAtlas();
+
+    UiFontAtlas(const UiFontAtlas&) = delete;
+    UiFontAtlas& operator=(const UiFontAtlas&) = delete;
+
+    // CPU-only init (FreeType2 + optional retail .LFT metrics; works without GL).
+    bool init_cpu(const MenuAssetBundle* assets = nullptr, std::string_view sans_ttf_path = {},
+                  std::string_view mono_ttf_path = {});
+    void set_menu_assets(const MenuAssetBundle* assets);
+    void set_dpi_scale(f32 scale) noexcept;
+    f32 dpi_scale() const noexcept { return dpi_scale_; }
+
+    // Optional GPU atlas initialization & upload.
+    bool init_gl(const GlApi& api, std::string* error = nullptr);
+    void sync_gpu();
+    void shutdown();
+
+    Clay_Dimensions measure_text(UiFontId font_id, u16 font_size, u16 letter_spacing,
+                                 u16 line_height, std::string_view text,
+                                 bool raw_lft_charset = false);
+
+    static Clay_Dimensions clay_measure_text(Clay_StringSlice text, Clay_TextElementConfig* config,
+                                             void* user_data);
+
+    void layout_glyphs(UiFontId font_id, u16 font_size, u16 letter_spacing, f32 x, f32 y,
+                       std::string_view text, std::vector<GlyphQuad>& out,
+                       bool raw_lft_charset = false);
+
+    bool has_freetype_sans() const noexcept;
+    bool has_freetype_mono() const noexcept;
+    bool has_lft_fonts() const noexcept { return lft_loaded_; }
+    GLuint lft_texture() const noexcept { return lft_tex_; }
+    GLuint ft_texture() const noexcept { return ft_tex_; }
+    GLuint bitmap8_texture() const noexcept { return bitmap8_tex_; }
+
+  private:
+    struct FtState;
+
+    struct LftGlyphEntry {
+        bool present = false;
+        u16 width = 0;
+        u16 height = 0;
+        f32 u0 = 0.0f;
+        f32 v0 = 0.0f;
+        f32 u1 = 0.0f;
+        f32 v1 = 0.0f;
+    };
+
+    struct LftFontEntry {
+        bool loaded = false;
+        u16 height_ref = 0;
+        u16 row_height = 0;
+        std::array<LftGlyphEntry, formats::kLftGlyphCount> glyphs{};
+    };
+
+    struct FtGlyphEntry {
+        bool valid = false;
+        i32 width = 0;
+        i32 height = 0;
+        i32 bearing_x = 0;
+        i32 bearing_y = 0;
+        f32 advance = 0.0f;
+        f32 u0 = 0.0f;
+        f32 v0 = 0.0f;
+        f32 u1 = 0.0f;
+        f32 v1 = 0.0f;
+    };
+
+    static constexpr i32 kLftAtlasSize = 1024;
+    static constexpr i32 kFtAtlasSize = 1024;
+
+    void pack_lft_assets(const MenuAssetBundle* assets);
+    const FtGlyphEntry* get_or_raster_ft(u8 face_idx, u16 px_size, u32 codepoint, f32& out_ascender,
+                                         f32& out_line_h);
+    void reset_ft_atlas();
+
+    std::unique_ptr<FtState> ft_;
+    const GlApi* gl_ = nullptr;
+
+    // Retail .LFT RGBA8 atlas
+    bool lft_loaded_ = false;
+    bool lft_dirty_ = false;
+    GLuint lft_tex_ = 0;
+    std::vector<u8> lft_rgba_;
+    std::array<LftFontEntry, static_cast<std::size_t>(LftFontSlot::count)> lft_fonts_{};
+
+    // FreeType2 R8 atlas
+    bool ft_dirty_ = false;
+    GLuint ft_tex_ = 0;
+    std::vector<u8> ft_r8_;
+    i32 ft_pen_x_ = 1;
+    i32 ft_pen_y_ = 1;
+    i32 ft_row_h_ = 0;
+    std::unordered_map<u64, FtGlyphEntry> ft_cache_;
+
+    // Embedded 8x8 R8 zero-failure backup atlas
+    GLuint bitmap8_tex_ = 0;
+    f32 dpi_scale_ = 1.0f;
+};
+
+} // namespace rd::ui
+
+#endif // RD_UI_FONT_ATLAS_HPP

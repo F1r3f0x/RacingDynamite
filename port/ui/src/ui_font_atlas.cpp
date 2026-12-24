@@ -1,0 +1,653 @@
+#include <rd/ui/ui_font_atlas.hpp>
+
+#include <ft2build.h>
+#include FT_FREETYPE_H
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <filesystem>
+
+namespace rd::ui {
+namespace {
+
+constexpr std::array<std::array<u8, 8>, 95> kFont8x8 = {{
+    {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}, // ' '
+    {0x18, 0x3C, 0x3C, 0x18, 0x18, 0x00, 0x18, 0x00}, // '!'
+    {0x36, 0x36, 0x14, 0x00, 0x00, 0x00, 0x00, 0x00}, // '"'
+    {0x36, 0x36, 0x7F, 0x36, 0x7F, 0x36, 0x36, 0x00}, // '#'
+    {0x0C, 0x3E, 0x03, 0x1E, 0x30, 0x1F, 0x0C, 0x00}, // '$'
+    {0x00, 0x63, 0x33, 0x18, 0x0C, 0x66, 0x63, 0x00}, // '%'
+    {0x1C, 0x36, 0x1C, 0x6E, 0x3B, 0x33, 0x6E, 0x00}, // '&'
+    {0x06, 0x06, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00}, // '\''
+    {0x18, 0x0C, 0x06, 0x06, 0x06, 0x0C, 0x18, 0x00}, // '('
+    {0x06, 0x0C, 0x18, 0x18, 0x18, 0x0C, 0x06, 0x00}, // ')'
+    {0x00, 0x66, 0x3C, 0xFF, 0x3C, 0x66, 0x00, 0x00}, // '*'
+    {0x00, 0x0C, 0x0C, 0x3F, 0x0C, 0x0C, 0x00, 0x00}, // '+'
+    {0x00, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x0C, 0x06}, // ','
+    {0x00, 0x00, 0x00, 0x3F, 0x00, 0x00, 0x00, 0x00}, // '-'
+    {0x00, 0x00, 0x00, 0x00, 0x00, 0x0C, 0x0C, 0x00}, // '.'
+    {0x60, 0x30, 0x18, 0x0C, 0x06, 0x03, 0x01, 0x00}, // '/'
+    {0x3E, 0x63, 0x73, 0x7B, 0x6F, 0x67, 0x3E, 0x00}, // '0'
+    {0x0C, 0x0E, 0x0C, 0x0C, 0x0C, 0x0C, 0x3F, 0x00}, // '1'
+    {0x1E, 0x33, 0x30, 0x1C, 0x06, 0x33, 0x3F, 0x00}, // '2'
+    {0x1E, 0x33, 0x30, 0x1C, 0x30, 0x33, 0x1E, 0x00}, // '3'
+    {0x38, 0x3C, 0x36, 0x33, 0x7F, 0x30, 0x78, 0x00}, // '4'
+    {0x3F, 0x03, 0x1F, 0x30, 0x30, 0x33, 0x1E, 0x00}, // '5'
+    {0x1C, 0x06, 0x03, 0x1F, 0x33, 0x33, 0x1E, 0x00}, // '6'
+    {0x3F, 0x33, 0x30, 0x18, 0x0C, 0x0C, 0x0C, 0x00}, // '7'
+    {0x1E, 0x33, 0x33, 0x1E, 0x33, 0x33, 0x1E, 0x00}, // '8'
+    {0x1E, 0x33, 0x33, 0x3E, 0x30, 0x18, 0x0E, 0x00}, // '9'
+    {0x00, 0x0C, 0x0C, 0x00, 0x00, 0x0C, 0x0C, 0x00}, // ':'
+    {0x00, 0x0C, 0x0C, 0x00, 0x00, 0x0C, 0x0C, 0x06}, // ';'
+    {0x18, 0x0C, 0x06, 0x03, 0x06, 0x0C, 0x18, 0x00}, // '<'
+    {0x00, 0x00, 0x3F, 0x00, 0x00, 0x3F, 0x00, 0x00}, // '='
+    {0x06, 0x0C, 0x18, 0x30, 0x18, 0x0C, 0x06, 0x00}, // '>'
+    {0x1E, 0x33, 0x30, 0x18, 0x0C, 0x00, 0x0C, 0x00}, // '?'
+    {0x3E, 0x63, 0x7B, 0x7B, 0x7B, 0x03, 0x1E, 0x00}, // '@'
+    {0x0C, 0x1E, 0x33, 0x33, 0x3F, 0x33, 0x33, 0x00}, // 'A'
+    {0x3F, 0x66, 0x66, 0x3E, 0x66, 0x66, 0x3F, 0x00}, // 'B'
+    {0x3C, 0x66, 0x03, 0x03, 0x03, 0x66, 0x3C, 0x00}, // 'C'
+    {0x1F, 0x36, 0x66, 0x66, 0x66, 0x36, 0x1F, 0x00}, // 'D'
+    {0x7F, 0x46, 0x16, 0x1E, 0x16, 0x46, 0x7F, 0x00}, // 'E'
+    {0x7F, 0x46, 0x16, 0x1E, 0x16, 0x06, 0x0F, 0x00}, // 'F'
+    {0x3C, 0x66, 0x03, 0x03, 0x73, 0x66, 0x7C, 0x00}, // 'G'
+    {0x33, 0x33, 0x33, 0x3F, 0x33, 0x33, 0x33, 0x00}, // 'H'
+    {0x1E, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x1E, 0x00}, // 'I'
+    {0x78, 0x30, 0x30, 0x30, 0x33, 0x33, 0x1E, 0x00}, // 'J'
+    {0x67, 0x66, 0x36, 0x1E, 0x36, 0x66, 0x67, 0x00}, // 'K'
+    {0x0F, 0x06, 0x06, 0x06, 0x46, 0x66, 0x7F, 0x00}, // 'L'
+    {0x63, 0x77, 0x7F, 0x7F, 0x6B, 0x63, 0x63, 0x00}, // 'M'
+    {0x63, 0x67, 0x6F, 0x7B, 0x73, 0x63, 0x63, 0x00}, // 'N'
+    {0x1C, 0x36, 0x63, 0x63, 0x63, 0x36, 0x1C, 0x00}, // 'O'
+    {0x3F, 0x66, 0x66, 0x3E, 0x06, 0x06, 0x0F, 0x00}, // 'P'
+    {0x1E, 0x33, 0x33, 0x33, 0x3B, 0x1E, 0x38, 0x00}, // 'Q'
+    {0x3F, 0x66, 0x66, 0x3E, 0x36, 0x66, 0x67, 0x00}, // 'R'
+    {0x1E, 0x33, 0x07, 0x0E, 0x38, 0x33, 0x1E, 0x00}, // 'S'
+    {0x3F, 0x2D, 0x0C, 0x0C, 0x0C, 0x0C, 0x1E, 0x00}, // 'T'
+    {0x33, 0x33, 0x33, 0x33, 0x33, 0x33, 0x3F, 0x00}, // 'U'
+    {0x33, 0x33, 0x33, 0x33, 0x33, 0x1E, 0x0C, 0x00}, // 'V'
+    {0x63, 0x63, 0x63, 0x6B, 0x7F, 0x77, 0x63, 0x00}, // 'W'
+    {0x63, 0x63, 0x36, 0x1C, 0x1C, 0x36, 0x63, 0x00}, // 'X'
+    {0x33, 0x33, 0x33, 0x1E, 0x0C, 0x0C, 0x1E, 0x00}, // 'Y'
+    {0x7F, 0x63, 0x31, 0x18, 0x4C, 0x66, 0x7F, 0x00}, // 'Z'
+    {0x1E, 0x06, 0x06, 0x06, 0x06, 0x06, 0x1E, 0x00}, // '['
+    {0x03, 0x06, 0x0C, 0x18, 0x30, 0x60, 0x40, 0x00}, // '\\'
+    {0x1E, 0x18, 0x18, 0x18, 0x18, 0x18, 0x1E, 0x00}, // ']'
+    {0x08, 0x1C, 0x36, 0x63, 0x00, 0x00, 0x00, 0x00}, // '^'
+    {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFF}, // '_'
+    {0x0C, 0x0C, 0x18, 0x00, 0x00, 0x00, 0x00, 0x00}, // '`'
+    {0x00, 0x00, 0x1E, 0x30, 0x3E, 0x33, 0x6E, 0x00}, // 'a'
+    {0x07, 0x06, 0x06, 0x3E, 0x66, 0x66, 0x3B, 0x00}, // 'b'
+    {0x00, 0x00, 0x1E, 0x33, 0x03, 0x33, 0x1E, 0x00}, // 'c'
+    {0x38, 0x30, 0x30, 0x3E, 0x33, 0x33, 0x6E, 0x00}, // 'd'
+    {0x00, 0x00, 0x1E, 0x33, 0x3F, 0x03, 0x1E, 0x00}, // 'e'
+    {0x1C, 0x36, 0x06, 0x0F, 0x06, 0x06, 0x0F, 0x00}, // 'f'
+    {0x00, 0x00, 0x6E, 0x33, 0x33, 0x3E, 0x30, 0x1F}, // 'g'
+    {0x07, 0x06, 0x36, 0x6E, 0x66, 0x66, 0x67, 0x00}, // 'h'
+    {0x0C, 0x00, 0x0E, 0x0C, 0x0C, 0x0C, 0x1E, 0x00}, // 'i'
+    {0x30, 0x00, 0x30, 0x30, 0x30, 0x33, 0x33, 0x1E}, // 'j'
+    {0x07, 0x06, 0x66, 0x36, 0x1E, 0x36, 0x67, 0x00}, // 'k'
+    {0x0E, 0x0C, 0x0C, 0x0C, 0x0C, 0x0C, 0x1E, 0x00}, // 'l'
+    {0x00, 0x00, 0x33, 0x7F, 0x7F, 0x6B, 0x63, 0x00}, // 'm'
+    {0x00, 0x00, 0x1F, 0x33, 0x33, 0x33, 0x33, 0x00}, // 'n'
+    {0x00, 0x00, 0x1E, 0x33, 0x33, 0x33, 0x1E, 0x00}, // 'o'
+    {0x00, 0x00, 0x3B, 0x66, 0x66, 0x3E, 0x06, 0x0F}, // 'p'
+    {0x00, 0x00, 0x6E, 0x33, 0x33, 0x3E, 0x30, 0x78}, // 'q'
+    {0x00, 0x00, 0x3B, 0x6E, 0x66, 0x06, 0x0F, 0x00}, // 'r'
+    {0x00, 0x00, 0x3E, 0x03, 0x1E, 0x30, 0x1F, 0x00}, // 's'
+    {0x08, 0x0C, 0x3E, 0x0C, 0x0C, 0x2C, 0x18, 0x00}, // 't'
+    {0x00, 0x00, 0x33, 0x33, 0x33, 0x33, 0x6E, 0x00}, // 'u'
+    {0x00, 0x00, 0x33, 0x33, 0x33, 0x1E, 0x0C, 0x00}, // 'v'
+    {0x00, 0x00, 0x63, 0x6B, 0x7F, 0x7F, 0x36, 0x00}, // 'w'
+    {0x00, 0x00, 0x63, 0x36, 0x1C, 0x36, 0x63, 0x00}, // 'x'
+    {0x00, 0x00, 0x33, 0x33, 0x33, 0x3E, 0x30, 0x1F}, // 'y'
+    {0x00, 0x00, 0x3F, 0x19, 0x0C, 0x26, 0x3F, 0x00}, // 'z'
+    {0x38, 0x0C, 0x0C, 0x07, 0x0C, 0x0C, 0x38, 0x00}, // '{'
+    {0x18, 0x18, 0x18, 0x00, 0x18, 0x18, 0x18, 0x00}, // '|'
+    {0x07, 0x0C, 0x0C, 0x38, 0x0C, 0x0C, 0x07, 0x00}, // '}'
+    {0x6E, 0x3B, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}, // '~'
+}};
+
+constexpr std::array<const char*, 6> kSansCandidates = {
+    "/usr/share/fonts/noto/NotoSans-Regular.ttf",
+    "/usr/share/fonts/TTF/DejaVuSans.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    "/usr/share/fonts/liberation/LiberationSans-Regular.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+    "/usr/share/fonts/TTF/FiraSans-Medium.ttf",
+};
+
+constexpr std::array<const char*, 4> kMonoCandidates = {
+    "/usr/share/fonts/noto/NotoSansMono-Regular.ttf",
+    "/usr/share/fonts/TTF/DejaVuSansMono.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+    "/usr/share/fonts/liberation/LiberationMono-Regular.ttf",
+};
+
+std::string find_first_existing(std::span<const char* const> candidates) {
+    std::error_code ec;
+    for (const char* p : candidates) {
+        if (std::filesystem::is_regular_file(p, ec)) return p;
+        ec.clear();
+    }
+    return {};
+}
+
+u64 make_ft_key(u8 face_idx, u16 px_size, u32 codepoint) noexcept {
+    return (static_cast<u64>(face_idx) << 48) | (static_cast<u64>(px_size) << 32) |
+           static_cast<u64>(codepoint);
+}
+
+} // namespace
+
+struct UiFontAtlas::FtState {
+    FT_Library lib = nullptr;
+    FT_Face faces[2] = {nullptr, nullptr}; // 0 = sans, 1 = mono
+    u16 active_px[2] = {0, 0};
+
+    ~FtState() { release(); }
+
+    void release() {
+        for (auto& f : faces) {
+            if (f) {
+                FT_Done_Face(f);
+                f = nullptr;
+            }
+        }
+        active_px[0] = active_px[1] = 0;
+        if (lib) {
+            FT_Done_FreeType(lib);
+            lib = nullptr;
+        }
+    }
+};
+
+UiFontAtlas::UiFontAtlas() : ft_(std::make_unique<FtState>()) {}
+
+UiFontAtlas::~UiFontAtlas() {
+    shutdown();
+}
+
+bool UiFontAtlas::has_freetype_sans() const noexcept {
+    return ft_ && ft_->faces[0] != nullptr;
+}
+
+bool UiFontAtlas::has_freetype_mono() const noexcept {
+    return ft_ && ft_->faces[1] != nullptr;
+}
+
+void UiFontAtlas::shutdown() {
+    if (gl_) {
+        if (lft_tex_) gl_->DeleteTextures(1, &lft_tex_);
+        if (ft_tex_) gl_->DeleteTextures(1, &ft_tex_);
+        if (bitmap8_tex_) gl_->DeleteTextures(1, &bitmap8_tex_);
+        lft_tex_ = ft_tex_ = bitmap8_tex_ = 0;
+        gl_ = nullptr;
+    }
+    if (ft_) ft_->release();
+    lft_loaded_ = false;
+    lft_dirty_ = false;
+    ft_dirty_ = false;
+    lft_rgba_.clear();
+    ft_r8_.clear();
+    ft_cache_.clear();
+    lft_fonts_ = {};
+    ft_pen_x_ = 1;
+    ft_pen_y_ = 1;
+    ft_row_h_ = 0;
+}
+
+bool UiFontAtlas::init_cpu(const MenuAssetBundle* assets, std::string_view sans_ttf_path,
+                           std::string_view mono_ttf_path) {
+    if (!ft_) ft_ = std::make_unique<FtState>();
+    ft_->release();
+    reset_ft_atlas();
+
+    if (FT_Init_FreeType(&ft_->lib) == 0) {
+        auto try_load = [&](int slot, std::string_view explicit_path,
+                            std::span<const char* const> fallbacks) {
+            std::string path;
+            if (!explicit_path.empty()) {
+                path = std::string(explicit_path);
+            } else {
+                path = find_first_existing(fallbacks);
+            }
+            if (!path.empty()) {
+                FT_Face face = nullptr;
+                if (FT_New_Face(ft_->lib, path.c_str(), 0, &face) == 0) {
+                    ft_->faces[slot] = face;
+                }
+            }
+        };
+        try_load(0, sans_ttf_path, kSansCandidates);
+        try_load(1, mono_ttf_path, kMonoCandidates);
+        if (!ft_->faces[1] && mono_ttf_path.empty() && ft_->faces[0]) {
+            // If no mono TTF found during auto-search, keep slot 1 null so mono falls back cleanly.
+        }
+    }
+
+    pack_lft_assets(assets);
+    return true;
+}
+
+void UiFontAtlas::set_menu_assets(const MenuAssetBundle* assets) {
+    pack_lft_assets(assets);
+}
+
+void UiFontAtlas::set_dpi_scale(f32 scale) noexcept {
+    dpi_scale_ = std::clamp(scale, 1.0f, 4.0f);
+}
+
+void UiFontAtlas::pack_lft_assets(const MenuAssetBundle* assets) {
+    lft_loaded_ = false;
+    lft_fonts_ = {};
+    if (!assets || !assets->loaded()) {
+        lft_rgba_.clear();
+        lft_dirty_ = false;
+        return;
+    }
+
+    lft_rgba_.assign(static_cast<std::size_t>(kLftAtlasSize) * kLftAtlasSize * 4u, 0u);
+    const auto& pal = assets->menu_palette();
+    i32 pen_x = 1;
+    i32 pen_y = 1;
+    i32 row_h = 0;
+
+    for (std::size_t fi = 0; fi < static_cast<std::size_t>(LftFontSlot::count); ++fi) {
+        const auto* src_font = assets->lft_font(static_cast<UiFontId>(fi));
+        if (!src_font) continue;
+        auto& dst_font = lft_fonts_[fi];
+        dst_font.loaded = true;
+        dst_font.height_ref = src_font->height;
+        dst_font.row_height = src_font->spacing;
+
+        for (std::size_t gi = 0; gi < formats::kLftGlyphCount; ++gi) {
+            const auto& g = src_font->glyphs[gi];
+            if (!g.present || g.width == 0 || g.height == 0 ||
+                g.pixels.size() < static_cast<std::size_t>(g.width) * g.height) {
+                continue;
+            }
+            if (pen_x + g.width + 1 > kLftAtlasSize) {
+                pen_x = 1;
+                pen_y += row_h + 1;
+                row_h = 0;
+            }
+            if (pen_y + g.height + 1 > kLftAtlasSize) break;
+
+            for (i32 y = 0; y < g.height; ++y) {
+                for (i32 x = 0; x < g.width; ++x) {
+                    const u8 idx = g.pixels[static_cast<std::size_t>(y) * g.width + x];
+                    if (idx == 0) continue;
+                    const auto& c = pal[idx];
+                    const std::size_t off =
+                        (static_cast<std::size_t>(pen_y + y) * kLftAtlasSize + (pen_x + x)) * 4u;
+                    lft_rgba_[off + 0] = c.r;
+                    lft_rgba_[off + 1] = c.g;
+                    lft_rgba_[off + 2] = c.b;
+                    lft_rgba_[off + 3] = 255u;
+                }
+            }
+
+            auto& entry = dst_font.glyphs[gi];
+            entry.present = true;
+            entry.width = g.width;
+            entry.height = g.height;
+            entry.u0 = static_cast<f32>(pen_x) / static_cast<f32>(kLftAtlasSize);
+            entry.v0 = static_cast<f32>(pen_y) / static_cast<f32>(kLftAtlasSize);
+            entry.u1 = static_cast<f32>(pen_x + g.width) / static_cast<f32>(kLftAtlasSize);
+            entry.v1 = static_cast<f32>(pen_y + g.height) / static_cast<f32>(kLftAtlasSize);
+
+            pen_x += g.width + 1;
+            row_h = std::max<i32>(row_h, g.height);
+        }
+    }
+
+    lft_loaded_ = true;
+    lft_dirty_ = true;
+}
+
+void UiFontAtlas::reset_ft_atlas() {
+    ft_r8_.assign(static_cast<std::size_t>(kFtAtlasSize) * kFtAtlasSize, 0u);
+    ft_pen_x_ = 1;
+    ft_pen_y_ = 1;
+    ft_row_h_ = 0;
+    ft_cache_.clear();
+    ft_dirty_ = true;
+}
+
+bool UiFontAtlas::init_gl(const GlApi& api, std::string* /*error*/) {
+    if (gl_) {
+        if (lft_tex_) gl_->DeleteTextures(1, &lft_tex_);
+        if (ft_tex_) gl_->DeleteTextures(1, &ft_tex_);
+        if (bitmap8_tex_) gl_->DeleteTextures(1, &bitmap8_tex_);
+        lft_tex_ = ft_tex_ = bitmap8_tex_ = 0;
+    }
+    gl_ = &api;
+
+    api.ActiveTexture(GL_TEXTURE0);
+
+    // 1. Retail .LFT RGBA8 atlas (nearest-filtered for razor-sharp integer scaling)
+    api.GenTextures(1, &lft_tex_);
+    api.BindTexture(GL_TEXTURE_2D, lft_tex_);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    api.PixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    api.TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kLftAtlasSize, kLftAtlasSize, 0, GL_RGBA,
+                   GL_UNSIGNED_BYTE, lft_rgba_.empty() ? nullptr : lft_rgba_.data());
+    lft_dirty_ = false;
+
+    // 2. FreeType2 R8 atlas
+    if (ft_r8_.empty()) reset_ft_atlas();
+    api.GenTextures(1, &ft_tex_);
+    api.BindTexture(GL_TEXTURE_2D, ft_tex_);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    api.PixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    api.TexImage2D(GL_TEXTURE_2D, 0, GL_R8, kFtAtlasSize, kFtAtlasSize, 0, GL_RED,
+                   GL_UNSIGNED_BYTE, ft_r8_.data());
+    ft_dirty_ = false;
+
+    // 3. Embedded 8x8 R8 zero-failure backup atlas (128x48)
+    constexpr i32 kAtlasW = 128;
+    constexpr i32 kAtlasH = 48;
+    std::vector<u8> bmp(static_cast<std::size_t>(kAtlasW) * kAtlasH, 0u);
+    for (int g = 0; g < 95; ++g) {
+        const int col = g % 16;
+        const int row = g / 16;
+        for (int y = 0; y < 8; ++y) {
+            const u8 bits = kFont8x8[static_cast<std::size_t>(g)][static_cast<std::size_t>(y)];
+            for (int x = 0; x < 8; ++x) {
+                if (((bits >> x) & 1u) != 0u) {
+                    bmp[static_cast<std::size_t>(row * 8 + y) * kAtlasW + (col * 8 + x)] = 255u;
+                }
+            }
+        }
+    }
+    api.GenTextures(1, &bitmap8_tex_);
+    api.BindTexture(GL_TEXTURE_2D, bitmap8_tex_);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    api.PixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    api.TexImage2D(GL_TEXTURE_2D, 0, GL_R8, kAtlasW, kAtlasH, 0, GL_RED, GL_UNSIGNED_BYTE,
+                   bmp.data());
+
+    api.BindTexture(GL_TEXTURE_2D, 0);
+    api.ActiveTexture(GL_TEXTURE0);
+    return true;
+}
+
+void UiFontAtlas::sync_gpu() {
+    if (!gl_) return;
+    gl_->ActiveTexture(GL_TEXTURE0);
+    if (lft_dirty_ && lft_tex_ && !lft_rgba_.empty()) {
+        gl_->PixelStorei(GL_UNPACK_ALIGNMENT, 4);
+        gl_->BindTexture(GL_TEXTURE_2D, lft_tex_);
+        gl_->TexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, kLftAtlasSize, kLftAtlasSize, GL_RGBA,
+                           GL_UNSIGNED_BYTE, lft_rgba_.data());
+        lft_dirty_ = false;
+    }
+    if (ft_dirty_ && ft_tex_ && !ft_r8_.empty()) {
+        gl_->PixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        gl_->BindTexture(GL_TEXTURE_2D, ft_tex_);
+        gl_->TexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, kFtAtlasSize, kFtAtlasSize, GL_RED,
+                           GL_UNSIGNED_BYTE, ft_r8_.data());
+        ft_dirty_ = false;
+    }
+    gl_->BindTexture(GL_TEXTURE_2D, 0);
+    gl_->ActiveTexture(GL_TEXTURE0);
+}
+
+const UiFontAtlas::FtGlyphEntry* UiFontAtlas::get_or_raster_ft(u8 face_idx, u16 px_size,
+                                                               u32 codepoint, f32& out_ascender,
+                                                               f32& out_line_h) {
+    if (!ft_) return nullptr;
+    const u8 slot = (face_idx == 1 && ft_->faces[1]) ? 1u : 0u;
+    FT_Face face = ft_->faces[slot];
+    if (!face) return nullptr;
+
+    const u16 sz = std::clamp<u16>(px_size, 8, 96);
+    if (ft_->active_px[slot] != sz) {
+        if (FT_Set_Pixel_Sizes(face, 0, sz) != 0) return nullptr;
+        ft_->active_px[slot] = sz;
+    }
+    out_ascender = static_cast<f32>(face->size->metrics.ascender >> 6);
+    out_line_h = std::max(static_cast<f32>(sz), static_cast<f32>(face->size->metrics.height >> 6));
+
+    const u64 key = make_ft_key(slot, sz, codepoint);
+    if (auto it = ft_cache_.find(key); it != ft_cache_.end()) {
+        return &it->second;
+    }
+
+    if (FT_Load_Char(face, codepoint, FT_LOAD_RENDER) != 0) {
+        return nullptr;
+    }
+
+    const FT_GlyphSlot g = face->glyph;
+    const i32 bw = static_cast<i32>(g->bitmap.width);
+    const i32 bh = static_cast<i32>(g->bitmap.rows);
+
+    if (ft_r8_.empty()) reset_ft_atlas();
+    if (ft_pen_x_ + bw + 1 > kFtAtlasSize) {
+        ft_pen_x_ = 1;
+        ft_pen_y_ += ft_row_h_ + 1;
+        ft_row_h_ = 0;
+    }
+    if (ft_pen_y_ + bh + 1 > kFtAtlasSize) {
+        reset_ft_atlas();
+    }
+
+    FtGlyphEntry entry{};
+    entry.valid = true;
+    entry.width = bw;
+    entry.height = bh;
+    entry.bearing_x = g->bitmap_left;
+    entry.bearing_y = g->bitmap_top;
+    entry.advance = static_cast<f32>(g->advance.x >> 6);
+
+    if (bw > 0 && bh > 0 && g->bitmap.buffer) {
+        const i32 pitch = g->bitmap.pitch;
+        for (i32 row = 0; row < bh; ++row) {
+            const u8* src = g->bitmap.buffer + static_cast<std::ptrdiff_t>(row) * pitch;
+            u8* dst = ft_r8_.data() + static_cast<std::size_t>(ft_pen_y_ + row) * kFtAtlasSize +
+                      ft_pen_x_;
+            std::memcpy(dst, src, static_cast<std::size_t>(bw));
+        }
+        entry.u0 = static_cast<f32>(ft_pen_x_) / static_cast<f32>(kFtAtlasSize);
+        entry.v0 = static_cast<f32>(ft_pen_y_) / static_cast<f32>(kFtAtlasSize);
+        entry.u1 = static_cast<f32>(ft_pen_x_ + bw) / static_cast<f32>(kFtAtlasSize);
+        entry.v1 = static_cast<f32>(ft_pen_y_ + bh) / static_cast<f32>(kFtAtlasSize);
+        ft_pen_x_ += bw + 1;
+        ft_row_h_ = std::max(ft_row_h_, bh);
+        ft_dirty_ = true;
+    }
+
+    auto [it, _] = ft_cache_.emplace(key, entry);
+    return &it->second;
+}
+
+Clay_Dimensions UiFontAtlas::measure_text(UiFontId font_id, u16 font_size, u16 letter_spacing,
+                                          u16 line_height, std::string_view text,
+                                          bool raw_lft_charset) {
+    const u16 req_px = font_size > 0 ? font_size : 16;
+    const f32 extra_ls = static_cast<f32>(letter_spacing);
+
+    const bool use_lft = is_lft_font(font_id) && lft_loaded_ &&
+                         static_cast<std::size_t>(font_id) < lft_fonts_.size() &&
+                         lft_fonts_[static_cast<std::size_t>(font_id)].loaded;
+    const LftFontEntry* lft =
+        use_lft ? &lft_fonts_[static_cast<std::size_t>(font_id)] : nullptr;
+    const i32 lft_scale =
+        lft ? std::max<i32>(1, static_cast<i32>(std::lround(
+                                   static_cast<f32>(req_px) /
+                                   static_cast<f32>(std::max<u16>(1, lft->row_height)))))
+            : 1;
+    const u8 ft_face_idx = (font_id == UiFontId::ui_mono) ? 1u : 0u;
+
+    f32 cur_w = 0.0f;
+    f32 max_w = 0.0f;
+    f32 max_h = lft ? static_cast<f32>(lft->row_height * lft_scale) : static_cast<f32>(req_px);
+    i32 lines = 1;
+
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        const unsigned char ch = static_cast<unsigned char>(text[i]);
+        if (ch == '\n') {
+            max_w = std::max(max_w, cur_w);
+            cur_w = 0.0f;
+            ++lines;
+            continue;
+        }
+
+        if (lft) {
+            if (ch == ' ') {
+                const i32 sp = static_cast<i32>(static_cast<f64>(lft->height_ref) * 0.35);
+                cur_w += static_cast<f32>(sp * lft_scale) + extra_ls;
+                continue;
+            }
+            const bool is_lower_ascii = (ch >= 'a' && ch <= 'z');
+            static_assert(formats::kLftGlyphCount == 224, "LFT glyph count mismatch");
+            if (ch >= 33 && (!is_lower_ascii || raw_lft_charset)) {
+                const auto& g = lft->glyphs[static_cast<std::size_t>(ch - 32)];
+                if (g.present) {
+                    cur_w += static_cast<f32>((g.width + 1) * lft_scale) + extra_ls;
+                    continue;
+                }
+            }
+        }
+
+        const u16 raster_px = static_cast<u16>(
+            std::clamp<i32>(static_cast<i32>(std::lround(static_cast<f32>(req_px) * dpi_scale_)),
+                            6, 256));
+        const f32 inv_dpi = 1.0f / dpi_scale_;
+        f32 asc = 0.0f, lh = static_cast<f32>(raster_px);
+        if (const FtGlyphEntry* fg = get_or_raster_ft(ft_face_idx, raster_px, ch, asc, lh)) {
+            cur_w += fg->advance * inv_dpi + extra_ls;
+            max_h = std::max(max_h, lh * inv_dpi);
+        } else {
+            const f32 bmp_scale = std::max(1.0f, std::floor(static_cast<f32>(req_px) / 8.0f));
+            cur_w += 8.0f * bmp_scale + extra_ls;
+            max_h = std::max(max_h, 8.0f * bmp_scale);
+        }
+    }
+
+    max_w = std::max(max_w, cur_w);
+    const f32 final_line_h = (line_height > 0) ? static_cast<f32>(line_height) : max_h;
+    return Clay_Dimensions{max_w, final_line_h * static_cast<f32>(lines)};
+}
+
+Clay_Dimensions UiFontAtlas::clay_measure_text(Clay_StringSlice text,
+                                               Clay_TextElementConfig* config, void* user_data) {
+    auto* self = static_cast<UiFontAtlas*>(user_data);
+    const u16 font_id_raw = config ? config->fontId : static_cast<u16>(UiFontId::ui_sans);
+    const UiFontId font_id =
+        (font_id_raw < static_cast<u16>(UiFontId::count))
+            ? static_cast<UiFontId>(font_id_raw)
+            : UiFontId::ui_sans;
+    const u16 font_size = config ? config->fontSize : 16;
+    const u16 letter_spacing = config ? config->letterSpacing : 0;
+    const u16 line_height = config ? config->lineHeight : 0;
+    const std::string_view sv =
+        (text.chars && text.length > 0)
+            ? std::string_view(text.chars, static_cast<std::size_t>(text.length))
+            : std::string_view{};
+    if (!self) {
+        return Clay_Dimensions{static_cast<f32>(sv.size()) * 8.0f,
+                               static_cast<f32>(font_size > 0 ? font_size : 16)};
+    }
+    return self->measure_text(font_id, font_size, letter_spacing, line_height, sv, false);
+}
+
+void UiFontAtlas::layout_glyphs(UiFontId font_id, u16 font_size, u16 letter_spacing, f32 x, f32 y,
+                                std::string_view text, std::vector<GlyphQuad>& out,
+                                bool raw_lft_charset) {
+    const u16 req_px = font_size > 0 ? font_size : 16;
+    const f32 extra_ls = static_cast<f32>(letter_spacing);
+
+    const bool use_lft = is_lft_font(font_id) && lft_loaded_ &&
+                         static_cast<std::size_t>(font_id) < lft_fonts_.size() &&
+                         lft_fonts_[static_cast<std::size_t>(font_id)].loaded;
+    const LftFontEntry* lft =
+        use_lft ? &lft_fonts_[static_cast<std::size_t>(font_id)] : nullptr;
+    const i32 lft_scale =
+        lft ? std::max<i32>(1, static_cast<i32>(std::lround(
+                                   static_cast<f32>(req_px) /
+                                   static_cast<f32>(std::max<u16>(1, lft->row_height)))))
+            : 1;
+    const u8 ft_face_idx = (font_id == UiFontId::ui_mono) ? 1u : 0u;
+
+    f32 cx = x;
+    f32 cy = y;
+    const f32 step_y =
+        lft ? static_cast<f32>(lft->row_height * lft_scale) : static_cast<f32>(req_px);
+
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        const unsigned char ch = static_cast<unsigned char>(text[i]);
+        if (ch == '\n') {
+            cx = x;
+            cy += step_y;
+            continue;
+        }
+
+        if (lft) {
+            if (ch == ' ') {
+                const i32 sp = static_cast<i32>(static_cast<f64>(lft->height_ref) * 0.35);
+                cx += static_cast<f32>(sp * lft_scale) + extra_ls;
+                continue;
+            }
+            const bool is_lower_ascii = (ch >= 'a' && ch <= 'z');
+            static_assert(formats::kLftGlyphCount == 224, "LFT glyph count mismatch");
+            if (ch >= 33 && (!is_lower_ascii || raw_lft_charset)) {
+                const auto& g = lft->glyphs[static_cast<std::size_t>(ch - 32)];
+                if (g.present) {
+                    const f32 gw = static_cast<f32>(g.width * lft_scale);
+                    const f32 gh = static_cast<f32>(g.height * lft_scale);
+                    out.push_back(GlyphQuad{cx, cy, cx + gw, cy + gh, g.u0, g.v0, g.u1, g.v1,
+                                            lft_tex_, true});
+                    cx += static_cast<f32>((g.width + 1) * lft_scale) + extra_ls;
+                    continue;
+                }
+            }
+        }
+
+        const u16 raster_px = static_cast<u16>(
+            std::clamp<i32>(static_cast<i32>(std::lround(static_cast<f32>(req_px) * dpi_scale_)),
+                            6, 256));
+        const f32 inv_dpi = 1.0f / dpi_scale_;
+        f32 asc = 0.0f, lh = static_cast<f32>(raster_px);
+        if (const FtGlyphEntry* fg = get_or_raster_ft(ft_face_idx, raster_px, ch, asc, lh)) {
+            if (fg->width > 0 && fg->height > 0) {
+                const f32 gx0 = std::floor((cx + static_cast<f32>(fg->bearing_x) * inv_dpi) * dpi_scale_) * inv_dpi;
+                const f32 gy0 = std::floor((cy + (asc - static_cast<f32>(fg->bearing_y)) * inv_dpi) * dpi_scale_) * inv_dpi;
+                out.push_back(GlyphQuad{gx0, gy0, gx0 + static_cast<f32>(fg->width) * inv_dpi,
+                                        gy0 + static_cast<f32>(fg->height) * inv_dpi, fg->u0,
+                                        fg->v0, fg->u1, fg->v1, ft_tex_, false});
+            }
+            cx += fg->advance * inv_dpi + extra_ls;
+        } else {
+            const f32 bmp_scale = std::max(1.0f, std::floor(static_cast<f32>(req_px) / 8.0f));
+            const f32 adv = 8.0f * bmp_scale;
+            int code = static_cast<int>(ch);
+            if (code < 32 || code > 126) code = '?';
+            const int idx = code - 32;
+            const int col = idx % 16;
+            const int row = idx / 16;
+            const f32 u0 = static_cast<f32>(col * 8) / 128.0f;
+            const f32 u1 = static_cast<f32>(col * 8 + 8) / 128.0f;
+            const f32 v0 = static_cast<f32>(row * 8) / 48.0f;
+            const f32 v1 = static_cast<f32>(row * 8 + 8) / 48.0f;
+            if (code != 32) {
+                out.push_back(
+                    GlyphQuad{cx, cy, cx + adv, cy + adv, u0, v0, u1, v1, bitmap8_tex_, false});
+            }
+            cx += adv + extra_ls;
+        }
+    }
+}
+
+} // namespace rd::ui

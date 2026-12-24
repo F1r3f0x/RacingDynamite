@@ -1,7 +1,12 @@
 #include <rd/launcher/launcher_ui.hpp>
 
+#include "headless_backend.hpp"
+
 #include <rd/launcher/extractor.hpp>
 #include <rd/launcher/validator.hpp>
+#include <rd/ui/focus_manager.hpp>
+#include <rd/ui/ui_host.hpp>
+#include <rd/ui/widgets.hpp>
 
 #include <SDL3/SDL.h>
 
@@ -15,9 +20,6 @@
 
 namespace rd::launcher {
 namespace {
-
-constexpr int kLogicalW = 640;
-constexpr int kLogicalH = 480;
 
 struct DialogState {
     std::mutex mutex;
@@ -61,16 +63,10 @@ std::string fit_text(const std::string& text, std::size_t max_chars) {
     return "..." + text.substr(text.size() - (max_chars - 3));
 }
 
-struct ButtonRect {
-    float x, y, w, h;
-    bool contains(float px, float py) const noexcept {
-        return px >= x && px <= x + w && py >= y && py <= y + h;
-    }
-};
-
 } // namespace
 
-LauncherUiResult run_launcher_ui(const std::filesystem::path& pref_dir,
+LauncherUiResult run_launcher_ui(rd::ui::UiHost& host,
+                                 const std::filesystem::path& pref_dir,
                                  const std::filesystem::path& initial_assets_dir,
                                  const LauncherConfig* existing_config) {
     LauncherUiResult out{};
@@ -79,45 +75,44 @@ LauncherUiResult run_launcher_ui(const std::filesystem::path& pref_dir,
     if (existing_config) {
         out.config = *existing_config;
         if (out.config.assets_dir.empty()) {
-            out.config.assets_dir = initial_assets_dir.empty() ? (pref_dir / "assets") : initial_assets_dir;
+            out.config.assets_dir =
+                initial_assets_dir.empty() ? (pref_dir / "assets") : initial_assets_dir;
         }
     }
 
-    SDL_Window* window = nullptr;
-    SDL_Renderer* renderer = nullptr;
-    if (!SDL_CreateWindowAndRenderer("Racing Dynamite — Launcher", 960, 720, SDL_WINDOW_RESIZABLE,
-                                     &window, &renderer)) {
-        return out;
-    }
-    SDL_SetRenderLogicalPresentation(window ? renderer : nullptr, kLogicalW, kLogicalH,
-                                     SDL_LOGICAL_PRESENTATION_LETTERBOX);
-
-    std::vector<SDL_Gamepad*> pads;
-    auto open_existing_pads = [&] {
-        int count = 0;
-        SDL_JoystickID* ids = SDL_GetGamepads(&count);
-        if (!ids) return;
-        for (int i = 0; i < count; ++i) {
-            if (auto* gp = SDL_OpenGamepad(ids[i])) pads.push_back(gp);
-        }
-        SDL_free(ids);
-    };
-    open_existing_pads();
-
-    auto cleanup = [&] {
-        for (auto* gp : pads) SDL_CloseGamepad(gp);
-        pads.clear();
-        if (renderer) SDL_DestroyRenderer(renderer);
-        if (window) SDL_DestroyWindow(window);
-    };
+    if (!host.is_open()) return out;
+    host.set_title("Racing Dynamite — Launcher");
+    host.set_text_input_active(false);
 
     ValidationReport report = validate_assets(out.config.assets_dir);
+    bool hot_loaded = host.assets().loaded();
+    rd::f32 wave_progress = 0.0f;
+    bool wave_active = false;
+    constexpr rd::f32 kWaveDuration = 0.45f;
+
+    auto try_hot_load_assets = [&](bool with_wave) {
+        if (hot_loaded || !report.valid) return;
+        std::error_code ec;
+        const auto data_dir = out.config.assets_dir / "data";
+        if (!std::filesystem::is_directory(data_dir, ec)) return;
+        rd::headless::PosixCaseInsensitiveVfs vfs(data_dir);
+        std::string err;
+        if (host.load_menu_assets(vfs, &err)) {
+            hot_loaded = true;
+            if (with_wave && host.backdrop().assets_loaded()) {
+                wave_active = true;
+                wave_progress = 0.01f;
+            }
+        }
+    };
+
     if (report.valid) {
         out.config.data_valid = true;
         out.config.music_tracks = report.music_tracks;
         out.config.music_dir = report.music_dir;
         out.config.toc_path = report.toc_path;
         if (out.config.source_kind.empty()) out.config.source_kind = "existing";
+        try_hot_load_assets(false);
     }
 
     std::string source_path;
@@ -127,8 +122,6 @@ LauncherUiResult run_launcher_ui(const std::filesystem::path& pref_dir,
     bool status_is_error = false;
     bool editing_path = false;
     std::string edit_buf;
-    int selected = report.valid ? 5 : 0;
-    int stick_dir = 0;
 
     DialogState dialog;
     AsyncExtraction extraction;
@@ -142,19 +135,32 @@ LauncherUiResult run_launcher_ui(const std::filesystem::path& pref_dir,
         "Continue to Main Menu",
         "Exit",
     };
-    static constexpr std::array<ButtonRect, 7> kButtons = {{
-        {48.f, 176.f, 544.f, 28.f},
-        {48.f, 208.f, 544.f, 28.f},
-        {48.f, 240.f, 544.f, 28.f},
-        {48.f, 272.f, 544.f, 28.f},
-        {48.f, 304.f, 544.f, 28.f},
-        {48.f, 344.f, 360.f, 32.f},
-        {420.f, 344.f, 172.f, 32.f},
-    }};
+    static constexpr std::array<const char*, 7> kItemIds = {
+        "ln_browse_file", "ln_browse_dir", "ln_detect_cd", "ln_manual_path",
+        "ln_extract",     "ln_continue",   "ln_exit",
+    };
     static constexpr SDL_DialogFileFilter kMediaFilters[] = {
         {"Game Media (cue/ins/iso/gog/bin/exe)", "cue;ins;iso;gog;bin;exe"},
         {"All Files", "*"},
     };
+
+    auto& clay = host.clay();
+    std::array<rd::u32, 7> item_ids{};
+    for (std::size_t i = 0; i < kItemIds.size(); ++i) {
+        item_ids[i] = clay.hash_id(kItemIds[i]).id;
+    }
+
+    rd::ui::FocusManager focus;
+    auto sync_focus_items = [&](bool is_extracting) {
+        std::array<rd::ui::FocusItem, 7> fi{};
+        for (std::size_t i = 0; i < 7; ++i) {
+            const bool disabled = (i == 5 && !report.valid) || (is_extracting && i != 6);
+            fi[i] = rd::ui::FocusItem{item_ids[i], !disabled, false, false};
+        }
+        focus.set_items(fi);
+    };
+    sync_focus_items(false);
+    focus.set_focused_index(report.valid ? 5 : 0);
 
     auto apply_source_selection = [&](const std::string& path) {
         if (path.empty()) return;
@@ -168,7 +174,7 @@ LauncherUiResult run_launcher_ui(const std::filesystem::path& pref_dir,
         status_line = "Selected: " + probe.description;
         status_is_error = !probe.error.empty();
         if (!probe.error.empty()) status_line = probe.error;
-        selected = 4; // Highlight Extract / Validate
+        focus.set_focused_index(4);
     };
 
     auto begin_extract_or_validate = [&] {
@@ -188,7 +194,9 @@ LauncherUiResult run_launcher_ui(const std::filesystem::path& pref_dir,
                 out.config.validated_at = utc_timestamp_now();
                 status_line = "Assets validated successfully.";
                 status_is_error = false;
-                selected = 5;
+                try_hot_load_assets(true);
+                sync_focus_items(false);
+                focus.set_focused_index(5);
             } else {
                 status_line = "Choose a media source first.";
                 status_is_error = true;
@@ -196,7 +204,6 @@ LauncherUiResult run_launcher_ui(const std::filesystem::path& pref_dir,
             return;
         }
 
-        // If user selected an already-extracted canonical assets dir (contains data/LEVELS/...).
         const auto direct_check = validate_assets(source_path);
         if (direct_check.valid) {
             out.config.assets_dir = source_path;
@@ -209,12 +216,14 @@ LauncherUiResult run_launcher_ui(const std::filesystem::path& pref_dir,
             report = direct_check;
             status_line = "Valid assets directory selected. Ready to continue.";
             status_is_error = false;
-            selected = 5;
+            try_hot_load_assets(true);
+            sync_focus_items(false);
+            focus.set_focused_index(5);
             return;
         }
 
-        // Otherwise run full media extraction into pref_dir/assets (or configured assets_dir).
-        const auto target_dir = out.config.assets_dir.empty() ? (pref_dir / "assets") : out.config.assets_dir;
+        const auto target_dir =
+            out.config.assets_dir.empty() ? (pref_dir / "assets") : out.config.assets_dir;
         const std::filesystem::path src = source_path;
         {
             std::lock_guard<std::mutex> lock(extraction.mutex);
@@ -250,7 +259,7 @@ LauncherUiResult run_launcher_ui(const std::filesystem::path& pref_dir,
             if (!dialog.pending) {
                 dialog.pending = true;
                 dialog.has_result = false;
-                SDL_ShowOpenFileDialog(on_dialog_result, &dialog, window, kMediaFilters, 2,
+                SDL_ShowOpenFileDialog(on_dialog_result, &dialog, host.window(), kMediaFilters, 2,
                                        nullptr, false);
             }
             break;
@@ -260,7 +269,7 @@ LauncherUiResult run_launcher_ui(const std::filesystem::path& pref_dir,
             if (!dialog.pending) {
                 dialog.pending = true;
                 dialog.has_result = false;
-                SDL_ShowOpenFolderDialog(on_dialog_result, &dialog, window, nullptr, false);
+                SDL_ShowOpenFolderDialog(on_dialog_result, &dialog, host.window(), nullptr, false);
             }
             break;
         }
@@ -277,7 +286,7 @@ LauncherUiResult run_launcher_ui(const std::filesystem::path& pref_dir,
         case 3:
             editing_path = true;
             edit_buf = source_path;
-            SDL_StartTextInput(window);
+            host.set_text_input_active(true);
             break;
         case 4:
             begin_extract_or_validate();
@@ -309,11 +318,16 @@ LauncherUiResult run_launcher_ui(const std::filesystem::path& pref_dir,
         }
     };
 
-    auto move_sel = [&](int delta) {
-        selected = (selected + delta + static_cast<int>(kItems.size())) % static_cast<int>(kItems.size());
-    };
+    rd::ui::UiInputFrame input{};
+    rd::u64 last_ns = SDL_GetTicksNS();
 
     while (running) {
+        const rd::u64 now_ns = SDL_GetTicksNS();
+        const rd::f32 dt = std::clamp(
+            static_cast<rd::f32>(now_ns >= last_ns ? (now_ns - last_ns) : 0ull) * 1e-9f,
+            0.001f, 0.1f);
+        last_ns = now_ns;
+
         // Consume async dialog result.
         {
             std::string picked, err;
@@ -355,8 +369,8 @@ LauncherUiResult run_launcher_ui(const std::filesystem::path& pref_dir,
                     status_line = res.error.empty() ? "Extraction failed." : res.error;
                     status_is_error = true;
                 } else {
-                    const auto target_dir =
-                        out.config.assets_dir.empty() ? (pref_dir / "assets") : out.config.assets_dir;
+                    const auto target_dir = out.config.assets_dir.empty() ? (pref_dir / "assets")
+                                                                          : out.config.assets_dir;
                     report = validate_assets(target_dir);
                     out.config.assets_dir = target_dir;
                     out.config.music_dir = res.music_dir.empty() ? report.music_dir : res.music_dir;
@@ -367,9 +381,12 @@ LauncherUiResult run_launcher_ui(const std::filesystem::path& pref_dir,
                     out.config.music_tracks = report.music_tracks;
                     if (report.valid) {
                         status_line = "Ready! Extracted " + std::to_string(res.extracted_files) +
-                                      " files, " + std::to_string(report.music_tracks) + " audio tracks.";
+                                      " files, " + std::to_string(report.music_tracks) +
+                                      " audio tracks.";
                         status_is_error = false;
-                        selected = 5;
+                        try_hot_load_assets(true);
+                        sync_focus_items(false);
+                        focus.set_focused_index(5);
                     } else {
                         status_line = "Extraction finished, but missing required files.";
                         status_is_error = true;
@@ -378,98 +395,7 @@ LauncherUiResult run_launcher_ui(const std::filesystem::path& pref_dir,
             }
         }
 
-        SDL_Event e;
-        while (SDL_PollEvent(&e)) {
-            if (e.type == SDL_EVENT_QUIT || e.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
-                out.ready = false;
-                running = false;
-                break;
-            }
-            if (e.type == SDL_EVENT_GAMEPAD_ADDED) {
-                if (auto* gp = SDL_OpenGamepad(e.gdevice.which)) pads.push_back(gp);
-                continue;
-            }
-            if (e.type == SDL_EVENT_GAMEPAD_REMOVED) {
-                for (auto it = pads.begin(); it != pads.end(); ++it) {
-                    if (SDL_GetGamepadID(*it) == e.gdevice.which) {
-                        SDL_CloseGamepad(*it);
-                        pads.erase(it);
-                        break;
-                    }
-                }
-                continue;
-            }
-            if (editing_path) {
-                if (e.type == SDL_EVENT_TEXT_INPUT) {
-                    edit_buf += e.text.text;
-                } else if (e.type == SDL_EVENT_KEY_DOWN) {
-                    const auto sc = e.key.scancode;
-                    if (sc == SDL_SCANCODE_ESCAPE) {
-                        editing_path = false;
-                        SDL_StopTextInput(window);
-                    } else if (sc == SDL_SCANCODE_RETURN || sc == SDL_SCANCODE_KP_ENTER) {
-                        editing_path = false;
-                        SDL_StopTextInput(window);
-                        apply_source_selection(edit_buf);
-                    } else if (sc == SDL_SCANCODE_BACKSPACE && !edit_buf.empty()) {
-                        edit_buf.pop_back();
-                    }
-                }
-                continue;
-            }
-            if (e.type == SDL_EVENT_KEY_DOWN) {
-                const auto sc = e.key.scancode;
-                if (sc == SDL_SCANCODE_F4 && (e.key.mod & SDL_KMOD_ALT)) {
-                    out.ready = false;
-                    running = false;
-                } else if (sc == SDL_SCANCODE_ESCAPE) {
-                    out.ready = false;
-                    running = false;
-                } else if (sc == SDL_SCANCODE_UP || sc == SDL_SCANCODE_W) {
-                    move_sel(-1);
-                } else if (sc == SDL_SCANCODE_DOWN || sc == SDL_SCANCODE_S) {
-                    move_sel(1);
-                } else if (sc == SDL_SCANCODE_RETURN || sc == SDL_SCANCODE_KP_ENTER ||
-                           sc == SDL_SCANCODE_SPACE) {
-                    activate(selected);
-                }
-            } else if (e.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
-                const auto btn = e.gbutton.button;
-                if (btn == SDL_GAMEPAD_BUTTON_DPAD_UP) move_sel(-1);
-                else if (btn == SDL_GAMEPAD_BUTTON_DPAD_DOWN) move_sel(1);
-                else if (btn == SDL_GAMEPAD_BUTTON_SOUTH || btn == SDL_GAMEPAD_BUTTON_START) {
-                    activate(selected);
-                } else if (btn == SDL_GAMEPAD_BUTTON_EAST) {
-                    out.ready = false;
-                    running = false;
-                }
-            } else if (e.type == SDL_EVENT_GAMEPAD_AXIS_MOTION &&
-                       e.gaxis.axis == SDL_GAMEPAD_AXIS_LEFTY) {
-                const int dir = e.gaxis.value < -16000 ? -1 : (e.gaxis.value > 16000 ? 1 : 0);
-                if (dir != 0 && dir != stick_dir) move_sel(dir);
-                stick_dir = dir;
-            } else if (e.type == SDL_EVENT_MOUSE_MOTION) {
-                SDL_ConvertEventToRenderCoordinates(renderer, &e);
-                for (std::size_t i = 0; i < kButtons.size(); ++i) {
-                    if (kButtons[i].contains(e.motion.x, e.motion.y)) {
-                        selected = static_cast<int>(i);
-                        break;
-                    }
-                }
-            } else if (e.type == SDL_EVENT_MOUSE_BUTTON_DOWN &&
-                       e.button.button == SDL_BUTTON_LEFT) {
-                SDL_ConvertEventToRenderCoordinates(renderer, &e);
-                for (std::size_t i = 0; i < kButtons.size(); ++i) {
-                    if (kButtons[i].contains(e.button.x, e.button.y)) {
-                        selected = static_cast<int>(i);
-                        activate(selected);
-                        break;
-                    }
-                }
-            }
-        }
-
-        // Snapshot extraction progress for rendering.
+        // Snapshot extraction progress.
         bool is_extracting = false;
         ExtractProgress prog{};
         {
@@ -477,108 +403,293 @@ LauncherUiResult run_launcher_ui(const std::filesystem::path& pref_dir,
             is_extracting = extraction.running;
             prog = extraction.progress;
         }
+        sync_focus_items(is_extracting);
 
-        auto set_color = [&](Uint8 r, Uint8 g, Uint8 b) {
-            SDL_SetRenderDrawColor(renderer, r, g, b, 255);
-        };
-        auto fill = [&](float x, float y, float w, float h) {
-            SDL_FRect r{x, y, w, h};
-            SDL_RenderFillRect(renderer, &r);
-        };
-        auto draw_text = [&](float x, float y, const std::string& s) {
-            SDL_RenderDebugText(renderer, x, y, s.c_str());
-        };
-
-        set_color(12, 14, 21);
-        SDL_RenderClear(renderer);
-
-        // Main card
-        set_color(30, 34, 44);
-        fill(24, 20, 592, 440);
-        set_color(190, 38, 38);
-        fill(24, 20, 592, 5);
-
-        // Header
-        set_color(255, 208, 42);
-        draw_text(48, 38, "RACING DYNAMITE  //  MEDIA LAUNCHER");
-        set_color(210, 216, 226);
-        draw_text(48, 56, "Locate original Retail CD or GOG Ignition files to prepare assets.");
-
-        // Current status panel
-        set_color(20, 23, 31);
-        fill(48, 78, 544, 86);
-        set_color(235, 238, 244);
-        draw_text(60, 88, "Assets Dir: " + fit_text(out.config.assets_dir.string(), 52));
-        draw_text(60, 104,
-                  "Source:     " + fit_text(source_path.empty() ? "(none selected)" : source_path, 52));
-        if (report.valid) set_color(110, 226, 132);
-        else set_color(255, 168, 92);
-        draw_text(60, 122,
-                  std::string("Validation: ") + (report.valid ? "VALID" : "MISSING DATA") +
-                      "  |  Tracks: " + std::to_string(report.tracks_found) + "/7" +
-                      "  |  Music: " + std::to_string(report.music_tracks) +
-                      (report.toc_valid ? " (toc.json)" : ""));
-        if (status_is_error) set_color(255, 120, 110);
-        else set_color(180, 210, 255);
-        draw_text(60, 140, fit_text(status_line, 64));
-
-        // Action buttons
-        for (std::size_t i = 0; i < kItems.size(); ++i) {
-            const auto& r = kButtons[i];
-            const bool is_sel = (static_cast<int>(i) == selected);
-            const bool disabled = (i == 5 && !report.valid) || (is_extracting && i != 6);
-            if (is_sel && !disabled) set_color(168, 34, 34);
-            else if (i == 5 && report.valid) set_color(38, 102, 58);
-            else set_color(48, 54, 68);
-            fill(r.x, r.y, r.w, r.h);
-
-            if (is_sel) {
-                set_color(255, 208, 42);
-                fill(r.x, r.y, 4, r.h);
-            }
-            if (disabled) set_color(120, 126, 138);
-            else set_color(246, 248, 250);
-            draw_text(r.x + 14.f, r.y + (r.h - 8.f) * 0.5f, kItems[i]);
+        host.poll_input(input, dt);
+        if (input.quit_requested || input.alt_f4) {
+            out.ready = false;
+            running = false;
+            break;
         }
 
-        // Inline manual path input box
+        host.backdrop().advance(static_cast<rd::f64>(dt));
+        if (wave_active) {
+            wave_progress += dt / kWaveDuration;
+            if (wave_progress >= 1.0f) {
+                wave_active = false;
+                wave_progress = 0.0f;
+            }
+        }
+
+        host.begin_ui_frame(input);
+
         if (editing_path) {
-            set_color(18, 20, 28);
-            fill(48, 390, 544, 42);
-            set_color(255, 208, 42);
-            draw_text(60, 398, "Enter path (Enter = Apply, Esc = Cancel):");
-            set_color(245, 245, 245);
-            draw_text(60, 414, fit_text(edit_buf + "_", 63));
-        } else if (is_extracting) {
-            set_color(18, 20, 28);
-            fill(48, 392, 544, 24);
-            set_color(255, 208, 42);
-            fill(50, 394, 540.f * std::clamp(prog.fraction, 0.0f, 1.0f), 20);
-            set_color(230, 234, 242);
-            draw_text(48, 422, fit_text(prog.stage + " — " + prog.detail, 66));
-        } else if (!report.missing_items.empty()) {
-            set_color(255, 160, 100);
-            std::string miss = "Missing: ";
-            for (std::size_t i = 0; i < report.missing_items.size() && i < 3; ++i) {
-                if (i) miss += ", ";
-                miss += report.missing_items[i];
+            if (!input.text_input.empty()) {
+                edit_buf += input.text_input;
             }
-            if (report.missing_items.size() > 3) {
-                miss += " (+" + std::to_string(report.missing_items.size() - 3) + " more)";
+            for (const auto act : input.actions) {
+                if (act == rd::ui::UiNavAction::back) {
+                    editing_path = false;
+                    host.set_text_input_active(false);
+                } else if (act == rd::ui::UiNavAction::confirm) {
+                    editing_path = false;
+                    host.set_text_input_active(false);
+                    apply_source_selection(edit_buf);
+                } else if (act == rd::ui::UiNavAction::backspace && !edit_buf.empty()) {
+                    edit_buf.pop_back();
+                }
             }
-            draw_text(48, 398, fit_text(miss, 66));
+        } else {
+            const auto res = focus.process(
+                input, [&](rd::u32 id) { return clay.pointer_over(id); });
+            if (res.back_pressed) {
+                out.ready = false;
+                running = false;
+                break;
+            }
+            if (res.activated_id != 0) {
+                for (int i = 0; i < 7; ++i) {
+                    if (item_ids[static_cast<std::size_t>(i)] == res.activated_id) {
+                        activate(i);
+                        break;
+                    }
+                }
+            }
         }
 
-        // Footer hints
-        set_color(160, 168, 184);
-        draw_text(48, 440, "Up/Down: Navigate   Enter/A: Select   Esc/B: Exit   Mouse supported");
+        const rd::f32 lw = static_cast<rd::f32>(host.window_width());
+        const rd::f32 lh = static_cast<rd::f32>(host.window_height());
+        const rd::f32 ui_scale = std::clamp(std::min(lw / 760.0f, lh / 640.0f), 0.85f, 2.0f);
+        const rd::f32 panel_w = std::min(lw - 40.0f, 680.0f * ui_scale);
+        const rd::f32 row_h = std::lround(32.0f * ui_scale);
+        const rd::u16 body_px = static_cast<rd::u16>(
+            std::clamp<rd::i32>(static_cast<rd::i32>(std::lround(14.0f * ui_scale)), 12, 24));
+        const rd::u16 btn_px = static_cast<rd::u16>(
+            std::clamp<rd::i32>(static_cast<rd::i32>(std::lround(15.0f * ui_scale)), 13, 26));
 
-        SDL_RenderPresent(renderer);
-        SDL_Delay(16);
+        clay.begin_layout();
+        {
+            Clay_ElementDeclaration root{};
+            root.id = clay.hash_id("LauncherRoot");
+            root.layout.sizing = {rd::ui::sizing_grow(), rd::ui::sizing_grow()};
+            root.layout.layoutDirection = CLAY_TOP_TO_BOTTOM;
+            root.layout.childAlignment = {CLAY_ALIGN_X_CENTER, CLAY_ALIGN_Y_CENTER};
+            root.layout.padding = rd::ui::padding_all(
+                static_cast<rd::u16>(std::lround(16.0f * ui_scale)));
+            root.layout.childGap = static_cast<rd::u16>(std::lround(10.0f * ui_scale));
+            rd::ui::ClayElementScope root_scope(root);
+
+            rd::ui::IgnitionHeaderDesc hdr{};
+            hdr.title = "RACING DYNAMITE  //  MEDIA LAUNCHER";
+            hdr.subtitle = "Locate original Retail CD, CUE/BIN, ISO, or GOG Ignition media.";
+            hdr.show_logo = true;
+            hdr.assets_loaded = host.assets().loaded();
+            hdr.scale = ui_scale * 0.9f;
+            rd::ui::ignition_header(clay, hdr);
+
+            rd::ui::IgnitionCardDesc main_card{};
+            main_card.id = clay.hash_id("LauncherCard");
+            main_card.sizing = {rd::ui::sizing_fixed(panel_w), rd::ui::sizing_fit()};
+            main_card.padding = rd::ui::padding_xy(
+                static_cast<rd::u16>(std::lround(16.0f * ui_scale)),
+                static_cast<rd::u16>(std::lround(12.0f * ui_scale)));
+            main_card.child_gap = static_cast<rd::u16>(std::lround(8.0f * ui_scale));
+            main_card.accent_left_bar = true;
+            main_card.accent_color = rd::ui::theme::kCrimson;
+            rd::ui::ignition_card(clay, main_card, [&] {
+                // Status summary box
+                Clay_ElementDeclaration status_box{};
+                status_box.layout.sizing = {rd::ui::sizing_grow(), rd::ui::sizing_fit()};
+                status_box.layout.layoutDirection = CLAY_TOP_TO_BOTTOM;
+                status_box.layout.padding = rd::ui::padding_xy(12, 8);
+                status_box.layout.childGap = 4;
+                status_box.backgroundColor = rd::ui::theme::kInsetBg;
+                status_box.cornerRadius = rd::ui::corner_radius_all(4.0f);
+                status_box.border.color = rd::ui::theme::kBorderIdle;
+                status_box.border.width = Clay_BorderWidth{1, 1, 1, 1, 0};
+                {
+                    rd::ui::ClayElementScope sb(status_box);
+                    auto emit_line = [&](const std::string& line, Clay_Color col,
+                                         rd::ui::UiFontId fid) {
+                        Clay_TextElementConfig tc{};
+                        tc.textColor = col;
+                        tc.fontId = static_cast<rd::u16>(fid);
+                        tc.fontSize = body_px;
+                        rd::ui::emit_text(clay.intern_string(line), tc);
+                    };
+                    emit_line("Assets Dir: " + fit_text(out.config.assets_dir.string(), 62),
+                              rd::ui::theme::kTextBright, rd::ui::UiFontId::ui_mono);
+                    emit_line("Source:     " +
+                                  fit_text(source_path.empty() ? "(none selected)" : source_path, 62),
+                              rd::ui::theme::kTextMuted, rd::ui::UiFontId::ui_mono);
+                    const std::string val_line =
+                        std::string("Validation: ") + (report.valid ? "VALID" : "MISSING DATA") +
+                        "  |  Tracks: " + std::to_string(report.tracks_found) + "/7" +
+                        "  |  Music: " + std::to_string(report.music_tracks) +
+                        (report.toc_valid ? " (toc.json)" : "");
+                    emit_line(val_line,
+                              report.valid ? rd::ui::theme::kSuccess
+                                           : Clay_Color{255.0f, 176.0f, 92.0f, 255.0f},
+                              rd::ui::UiFontId::ui_sans);
+                    emit_line(fit_text(status_line, 76),
+                              status_is_error ? rd::ui::theme::kError
+                                              : Clay_Color{180.0f, 212.0f, 255.0f, 255.0f},
+                              rd::ui::UiFontId::ui_sans);
+                }
+
+                // 5 source / extraction action buttons
+                for (int i = 0; i < 5; ++i) {
+                    const bool disabled = is_extracting;
+                    const bool is_sel = !editing_path && focus.is_focused(item_ids[static_cast<std::size_t>(i)]);
+                    Clay_ElementDeclaration row{};
+                    row.id = clay.hash_id(kItemIds[static_cast<std::size_t>(i)]);
+                    row.layout.sizing = {rd::ui::sizing_grow(), rd::ui::sizing_fixed(row_h)};
+                    row.layout.layoutDirection = CLAY_LEFT_TO_RIGHT;
+                    row.layout.childAlignment = {CLAY_ALIGN_X_LEFT, CLAY_ALIGN_Y_CENTER};
+                    row.layout.padding = rd::ui::padding_xy(12, 2);
+                    row.backgroundColor =
+                        (is_sel && !disabled)
+                            ? Clay_Color{172.0f, 34.0f, 34.0f, 232.0f}
+                            : Clay_Color{40.0f, 46.0f, 60.0f, 210.0f};
+                    row.cornerRadius = rd::ui::corner_radius_all(3.0f);
+                    row.border.color = is_sel ? rd::ui::theme::kGold : rd::ui::theme::kBorderIdle;
+                    row.border.width = is_sel ? Clay_BorderWidth{4, 1, 1, 1, 0}
+                                              : Clay_BorderWidth{1, 1, 1, 1, 0};
+                    rd::ui::ClayElementScope rs(row);
+                    Clay_TextElementConfig tc{};
+                    tc.textColor = disabled ? rd::ui::theme::kTextDisabled
+                                            : (is_sel ? rd::ui::theme::kGold
+                                                      : rd::ui::theme::kTextBright);
+                    tc.fontId = static_cast<rd::u16>(rd::ui::UiFontId::ui_sans);
+                    tc.fontSize = btn_px;
+                    rd::ui::emit_text(clay.intern_string(kItems[static_cast<std::size_t>(i)]), tc);
+                }
+
+                // Continue + Exit bottom row
+                {
+                    Clay_ElementDeclaration bottom_row{};
+                    bottom_row.layout.sizing = {rd::ui::sizing_grow(), rd::ui::sizing_fit()};
+                    bottom_row.layout.layoutDirection = CLAY_LEFT_TO_RIGHT;
+                    bottom_row.layout.childGap = 10;
+                    rd::ui::ClayElementScope br(bottom_row);
+
+                    auto emit_bottom_btn = [&](int idx, rd::f32 weight_pct) {
+                        const bool disabled =
+                            (idx == 5 && !report.valid) || (is_extracting && idx != 6);
+                        const bool is_sel =
+                            !editing_path && focus.is_focused(item_ids[static_cast<std::size_t>(idx)]);
+                        Clay_ElementDeclaration b{};
+                        b.id = clay.hash_id(kItemIds[static_cast<std::size_t>(idx)]);
+                        b.layout.sizing = {rd::ui::sizing_percent(weight_pct),
+                                           rd::ui::sizing_fixed(row_h + 4.0f)};
+                        b.layout.childAlignment = {CLAY_ALIGN_X_CENTER, CLAY_ALIGN_Y_CENTER};
+                        b.cornerRadius = rd::ui::corner_radius_all(3.0f);
+                        if (is_sel && !disabled) {
+                            b.backgroundColor = Clay_Color{184.0f, 36.0f, 36.0f, 240.0f};
+                        } else if (idx == 5 && report.valid && !disabled) {
+                            b.backgroundColor = Clay_Color{36.0f, 108.0f, 60.0f, 224.0f};
+                        } else {
+                            b.backgroundColor = Clay_Color{40.0f, 46.0f, 60.0f, 210.0f};
+                        }
+                        b.border.color = is_sel ? rd::ui::theme::kGold : rd::ui::theme::kBorderIdle;
+                        b.border.width = is_sel ? Clay_BorderWidth{3, 1, 1, 1, 0}
+                                                : Clay_BorderWidth{1, 1, 1, 1, 0};
+                        rd::ui::ClayElementScope bs(b);
+                        Clay_TextElementConfig tc{};
+                        tc.textColor = disabled ? rd::ui::theme::kTextDisabled
+                                                : (is_sel ? rd::ui::theme::kGold
+                                                          : rd::ui::theme::kTextBright);
+                        tc.fontId = static_cast<rd::u16>(rd::ui::UiFontId::ui_sans);
+                        tc.fontSize = btn_px;
+                        tc.textAlignment = CLAY_TEXT_ALIGN_CENTER;
+                        rd::ui::emit_text(clay.intern_string(kItems[static_cast<std::size_t>(idx)]),
+                                          tc);
+                    };
+                    emit_bottom_btn(5, 0.68f);
+                    emit_bottom_btn(6, 0.30f);
+                }
+
+                // Dynamic bottom area: manual path input / extraction progress / missing files list
+                if (editing_path) {
+                    rd::ui::IgnitionTextInputDesc ti{};
+                    ti.id = clay.hash_id("ln_path_input");
+                    ti.label = "Enter Source Path (Enter = Apply, Esc = Cancel):";
+                    ti.value = edit_buf;
+                    ti.placeholder = "/path/to/ignition.cue or GOG folder";
+                    ti.focused = true;
+                    ti.editing = true;
+                    ti.enabled = true;
+                    ti.height = std::lround(34.0f * ui_scale);
+                    ti.font_size = body_px;
+                    rd::ui::ignition_text_input(clay, ti);
+                } else if (is_extracting) {
+                    const std::string prog_status = prog.detail.empty()
+                                                        ? prog.stage
+                                                        : (prog.stage + " — " + prog.detail);
+                    rd::ui::IgnitionProgressBarDesc pb{};
+                    pb.id = clay.hash_id("ln_extract_prog");
+                    pb.fraction = prog.fraction;
+                    pb.indeterminate = false;
+                    pb.status_label = prog_status;
+                    pb.show_percent = true;
+                    pb.bar_height = std::lround(22.0f * ui_scale);
+                    pb.font_size = body_px;
+                    rd::ui::ignition_progress_bar(clay, pb);
+                } else if (!report.missing_items.empty()) {
+                    rd::ui::IgnitionScrollListDesc sl{};
+                    sl.id = clay.hash_id("ln_missing_scroll");
+                    sl.height = std::lround(84.0f * ui_scale);
+                    sl.padding = 6;
+                    sl.child_gap = 2;
+                    rd::ui::ignition_scroll_list(clay, sl, [&] {
+                        Clay_TextElementConfig hdr_tc{};
+                        hdr_tc.textColor = Clay_Color{255.0f, 176.0f, 92.0f, 255.0f};
+                        hdr_tc.fontId = static_cast<rd::u16>(rd::ui::UiFontId::ui_sans);
+                        hdr_tc.fontSize = body_px;
+                        rd::ui::emit_text(
+                            clay.intern_string("Missing required files (" +
+                                               std::to_string(report.missing_items.size()) + "):"),
+                            hdr_tc);
+
+                        Clay_TextElementConfig item_tc{};
+                        item_tc.textColor = rd::ui::theme::kTextMuted;
+                        item_tc.fontId = static_cast<rd::u16>(rd::ui::UiFontId::ui_mono);
+                        item_tc.fontSize = static_cast<rd::u16>(std::max<int>(11, body_px - 1));
+                        for (const auto& m : report.missing_items) {
+                            rd::ui::emit_text(clay.intern_string("  - " + m), item_tc);
+                        }
+                    });
+                }
+            });
+
+            const std::array<rd::ui::IgnitionFooterHint, 4> footer = {{
+                {"[UP/DN]", "Navigate"},
+                {"[ENTER/A]", "Select"},
+                {"[ESC/B]", "Exit"},
+                {"[MOUSE/WHEEL]", "Click & Scroll"},
+            }};
+            rd::ui::ignition_footer_hints(
+                clay, footer, static_cast<rd::u16>(std::max<int>(11, body_px - 1)));
+
+            if (host.assets().loaded()) {
+                rd::ui::ignition_corners(clay, {0, 3});
+            }
+        }
+        Clay_RenderCommandArray cmds = clay.end_layout();
+
+        host.render_menu_frame(cmds, rd::ui::BackdropAspect::cover,
+                               wave_active ? wave_progress : 0.0f, true);
+        host.swap_buffers();
+
+        const rd::u64 elapsed_ns = SDL_GetTicksNS() - now_ns;
+        constexpr rd::u64 kMinFrameNs = 8'000'000ull;
+        if (elapsed_ns < kMinFrameNs) {
+            SDL_DelayNS(kMinFrameNs - elapsed_ns);
+        }
     }
 
+    host.set_text_input_active(false);
     extraction.join();
-    cleanup();
     return out;
 }
 

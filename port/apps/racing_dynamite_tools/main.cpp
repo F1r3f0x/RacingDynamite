@@ -1,0 +1,395 @@
+#include "headless_backend.hpp"
+
+#include <rd/core/engine.hpp>
+#include <rd/enhanced/enhanced_clock.hpp>
+#include <rd/enhanced/enhanced_config.hpp>
+#include <rd/enhanced/enhanced_proxies.hpp>
+#include <rd/enhanced/gl_race_renderer.hpp>
+#include <rd/mod_tools/imgui_host.hpp>
+#include <rd/mod_tools/mod_tool.hpp>
+#include <rd/mod_tools/offscreen_viewport.hpp>
+#include <rd/mod_tools/track_diagnostics.hpp>
+#include <rd/mod_tools/track_inspector_tool.hpp>
+#include <rd/ui/gl_frame_blitter.hpp>
+
+#include <SDL3/SDL.h>
+#include <imgui.h>
+
+#include <algorithm>
+#include <charconv>
+#include <cstring>
+#include <filesystem>
+#include <iostream>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+
+namespace {
+
+std::filesystem::path default_profile_dir() {
+    auto* path = SDL_GetPrefPath("RacingDynamite", "RacingDynamite");
+    if (!path) return {};
+    std::filesystem::path result(path);
+    SDL_free(path);
+    return result;
+}
+
+struct TrackSession {
+    rd::enhanced::EnhancedClock clock;
+    rd::enhanced::EnhancedVideoProxy video;
+    rd::headless::HeadlessInputSource raw_input;
+    rd::enhanced::EnhancedInputProxy input{raw_input};
+    rd::headless::PosixCaseInsensitiveVfs vfs;
+    rd::EngineContext ctx;
+    rd::Engine engine;
+    rd::u64 surface_gen = 1;
+
+    explicit TrackSession(const std::filesystem::path& data_dir) : vfs(data_dir), engine(ctx) {
+        video.set_suppress_race_present(false);
+        ctx.services.clock = &clock;
+        ctx.services.video = &video;
+        ctx.services.input = &input;
+        ctx.services.vfs = &vfs;
+    }
+
+    ~TrackSession() { engine.shutdown(); }
+
+    bool load_track(rd::i32 track_index, std::string* error) {
+        if (!engine.init()) {
+            if (error) *error = "Engine::init failed";
+            return false;
+        }
+        ctx.intro.requested = false;
+        for (int i = 0; i < 20 && ctx.game.menu_state != 1; ++i) {
+            clock.advance_realtime_ns(16'000'000ull);
+            if (!engine.tick()) {
+                if (error) *error = "Menu init tick failed: " + ctx.world.load_error;
+                return false;
+            }
+        }
+        if (ctx.game.menu_state != 1) {
+            if (error) *error = "Failed to enter menu state";
+            return false;
+        }
+        ctx.menu.selections[23] = 0; // Single player
+        ctx.menu.selections[18] = 1; // Single race
+        ctx.menu.selections[15] = std::clamp<rd::i32>(track_index, 0, 6);
+        ctx.menu.values[10][0] = 0; // 320x200 core surface for classic preview
+        ctx.menu.values[10][1] = 3; // Full viewport
+        ctx.menu.pending_callback = 2;
+        ctx.menu.transition_timers[1] = 28.8;
+        for (int i = 0; i < 30 && !ctx.game.in_race; ++i) {
+            clock.advance_realtime_ns(16'000'000ull);
+            if (!engine.tick()) {
+                if (error) *error = "Track load tick failed: " + ctx.world.load_error;
+                return false;
+            }
+        }
+        if (!ctx.game.in_race) {
+            if (error) *error = "Did not enter race for track " + std::to_string(track_index);
+            return false;
+        }
+        clock.enter_race_mode();
+        // Advance past countdown iris wave so track geometry fills viewport immediately
+        for (int i = 0; i < 200 && (i < 6 || (ctx.world.timing.countdown >= 0.0 &&
+                                              ctx.world.timing.countdown < 100.0));
+             ++i) {
+            clock.advance_one_race_step();
+            if (!engine.tick()) {
+                if (error) *error = "Countdown tick failed: " + ctx.world.load_error;
+                return false;
+            }
+            ++surface_gen;
+        }
+        return true;
+    }
+
+    bool step_race_tick() {
+        clock.advance_one_race_step();
+        if (!engine.tick()) return false;
+        if (++surface_gen == 0) surface_gen = 1;
+        return true;
+    }
+};
+
+} // namespace
+
+int main(int argc, char** argv) {
+    std::filesystem::path assets = "build/port-assets";
+    std::filesystem::path profile_path;
+    rd::i32 initial_track = 0;
+    unsigned tick_limit = 0;
+    bool vsync = true;
+
+    for (int i = 1; i < argc; ++i) {
+        const std::string_view arg = argv[i];
+        if (arg == "--assets" && i + 1 < argc) {
+            assets = argv[++i];
+        } else if (arg == "--profile" && i + 1 < argc) {
+            profile_path = argv[++i];
+        } else if (arg == "--track" && i + 1 < argc) {
+            const std::string_view val = argv[++i];
+            int t = 0;
+            auto res = std::from_chars(val.data(), val.data() + val.size(), t);
+            if (res.ec != std::errc{} || res.ptr != val.data() + val.size() || t < 0 || t > 6) {
+                std::cerr << "Expected --track 0..6\n";
+                return 2;
+            }
+            initial_track = t;
+        } else if (arg == "--ticks" && i + 1 < argc) {
+            const std::string_view val = argv[++i];
+            auto res = std::from_chars(val.data(), val.data() + val.size(), tick_limit);
+            if (res.ec != std::errc{} || res.ptr != val.data() + val.size() || !tick_limit) {
+                std::cerr << "Expected --ticks N (N >= 1)\n";
+                return 2;
+            }
+        } else if (arg == "--no-vsync") {
+            vsync = false;
+        } else {
+            std::cerr << "Usage: racing_dynamite_tools [--assets DIR] [--profile DIR] "
+                         "[--track 0..6] [--ticks N] [--no-vsync]\n";
+            return 2;
+        }
+    }
+
+    const std::filesystem::path data_dir = assets / "data";
+    std::error_code ec;
+    if (!std::filesystem::is_directory(data_dir, ec)) {
+        std::cerr << "Assets data directory not found: " << data_dir.string() << '\n';
+        return 1;
+    }
+
+    if (profile_path.empty() && tick_limit == 0) {
+        profile_path = default_profile_dir();
+    }
+
+    rd::mod_tools::ImGuiHost host;
+    rd::mod_tools::ImGuiHostConfig hcfg{};
+    hcfg.title = "Racing Dynamite — Mod Tools";
+    hcfg.width = 1440;
+    hcfg.height = 900;
+    hcfg.hidden = (tick_limit > 0);
+    hcfg.vsync = vsync;
+    if (!profile_path.empty()) {
+        hcfg.ini_path = profile_path / "mod_tools_imgui.ini";
+    }
+
+    std::string host_err;
+    const bool gl_active = host.open(hcfg, &host_err);
+    if (!gl_active) {
+        if (tick_limit == 0) {
+            std::cerr << "Unable to open Mod Tools OpenGL 3.3 window: " << host_err << '\n';
+            return 1;
+        }
+        // Headless dummy-driver smoke path: load track & run diagnostics without GL
+        TrackSession session(data_dir);
+        std::string err;
+        if (!session.load_track(initial_track, &err)) {
+            std::cerr << "Track load failed: " << err << '\n';
+            return 1;
+        }
+        for (unsigned t = 0; t < tick_limit; ++t) {
+            if (!session.step_race_tick()) {
+                std::cerr << "Headless step failed\n";
+                return 1;
+            }
+        }
+        const auto stats = rd::mod_tools::analyze_track(session.ctx);
+        std::cout << "ticks=" << tick_limit << " track=" << stats.track_index << "(" << stats.name
+                  << ") plc=" << stats.plc_objects << " warnings=" << stats.warnings.size()
+                  << " renderer=dummy\n";
+        return 0;
+    }
+
+    rd::enhanced::GlRaceRenderer race_renderer;
+    rd::ui::GlFrameBlitter frame_blitter;
+    rd::mod_tools::OffscreenViewport viewport;
+    std::string gl_err;
+    if (!race_renderer.init(host.gl(), &gl_err) || !frame_blitter.init(host.gl(), &gl_err) ||
+        !viewport.init(host.gl())) {
+        std::cerr << "Mod Tools renderer init failed: " << gl_err << '\n';
+        return 1;
+    }
+
+    rd::mod_tools::ModToolRegistry registry;
+    registry.add(std::make_unique<rd::mod_tools::TrackSceneInspectorTool>());
+
+    std::unique_ptr<TrackSession> session;
+    rd::mod_tools::TrackStats stats{};
+    rd::mod_tools::FreeFlyCamera camera{};
+    rd::i32 active_track = -1;
+    rd::i32 requested_track = initial_track;
+    rd::i32 selected_placement = -1;
+
+    auto load_track_into_session = [&](rd::i32 trk) -> bool {
+        session.reset();
+        auto next = std::make_unique<TrackSession>(data_dir);
+        std::string err;
+        if (!next->load_track(trk, &err)) {
+            std::cerr << "Failed loading track " << trk << ": " << err << '\n';
+            return false;
+        }
+        session = std::move(next);
+        active_track = trk;
+        selected_placement = -1;
+        stats = rd::mod_tools::analyze_track(session->ctx);
+        if (!session->ctx.world.cameras.empty()) {
+            rd::gfx::LisaCamera cam = session->ctx.lisa.camera;
+            session->ctx.world.set_race_view(cam, 0);
+            camera.sync_from_camera(cam);
+        }
+        registry.notify_track_loaded(session->ctx, stats);
+        return true;
+    };
+
+    if (!load_track_into_session(requested_track)) {
+        viewport.shutdown();
+        frame_blitter.shutdown();
+        race_renderer.shutdown();
+        host.close();
+        return 1;
+    }
+
+    rd::enhanced::EnhancedConfig enh_cfg{};
+    enh_cfg.resolution_mode = rd::enhanced::ResolutionMode::match_window;
+    enh_cfg.aspect_mode = rd::enhanced::AspectMode::hor_plus;
+    enh_cfg.hud_scale = rd::enhanced::HudScale::auto_scale;
+
+    bool classic_preview = false;
+    bool show_hud = false;
+    bool sim_paused = true;
+    bool step_one_tick = false;
+    bool viewport_hovered = false;
+    bool viewport_focused = false;
+    rd::i32 desired_vp_w = 960;
+    rd::i32 desired_vp_h = 540;
+    bool running = true;
+    unsigned frames = 0;
+    rd::u64 last_ns = SDL_GetTicksNS();
+
+    while (running && (tick_limit == 0 || frames < tick_limit)) {
+        const rd::u64 now_ns = SDL_GetTicksNS();
+        const float dt_s =
+            static_cast<float>(now_ns >= last_ns ? (now_ns - last_ns) : 0ull) * 1e-9f;
+        last_ns = now_ns;
+
+        SDL_Event e;
+        while (SDL_PollEvent(&e)) {
+            host.process_event(e);
+            if (e.type == SDL_EVENT_QUIT || e.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
+                running = false;
+            } else if (e.type == SDL_EVENT_KEY_DOWN && !e.key.repeat) {
+                if (e.key.scancode == SDL_SCANCODE_F4 && (e.key.mod & SDL_KMOD_ALT)) {
+                    running = false;
+                } else if (e.key.scancode == SDL_SCANCODE_F1 && !host.want_capture_keyboard()) {
+                    classic_preview = !classic_preview;
+                }
+            }
+        }
+        if (!running) break;
+
+        if (requested_track != active_track) {
+            if (!load_track_into_session(requested_track)) {
+                requested_track = active_track;
+            }
+        }
+
+        if (session && (!sim_paused || step_one_tick)) {
+            step_one_tick = false;
+            session->step_race_tick();
+        }
+
+        if (session && viewport.ensure_size(desired_vp_w, desired_vp_h)) {
+            if (classic_preview) {
+                const rd::u32 sw = session->ctx.primary_surface.width > 0
+                                       ? static_cast<rd::u32>(session->ctx.primary_surface.width)
+                                       : 0u;
+                const rd::u32 sh = session->ctx.primary_surface.height > 0
+                                       ? static_cast<rd::u32>(session->ctx.primary_surface.height)
+                                       : 0u;
+                const rd::u64 key = (1ull << 62) | (session->surface_gen & ((1ull << 62) - 1ull));
+                frame_blitter.draw_indexed_4_3(viewport.width(), viewport.height(), sw, sh,
+                                               session->ctx.primary_surface.pixels,
+                                               session->ctx.primary_surface.palette, key,
+                                               rd::ui::BlitFilter::nearest, viewport.fbo());
+            } else {
+                rd::gfx::LisaCamera override_cam{};
+                rd::enhanced::RaceRenderTarget target{};
+                target.target_fbo = viewport.fbo();
+                target.draw_hud = show_hud;
+                if (camera.enabled) {
+                    override_cam = camera.to_lisa_camera();
+                    target.camera_override = &override_cam;
+                }
+                race_renderer.render_race(session->ctx, viewport.width(), viewport.height(),
+                                          enh_cfg, nullptr, 1.0, target);
+            }
+        }
+
+        host.begin_frame();
+        if (ImGui::BeginMainMenuBar()) {
+            if (ImGui::BeginMenu("File")) {
+                if (ImGui::MenuItem("Reload Track")) {
+                    load_track_into_session(active_track);
+                }
+                if (ImGui::MenuItem("Exit", "Alt+F4")) {
+                    running = false;
+                }
+                ImGui::EndMenu();
+            }
+            if (ImGui::BeginMenu("View")) {
+                ImGui::MenuItem("Original 320x200 Preview", "F1", &classic_preview);
+                ImGui::MenuItem("In-Race HUD", nullptr, &show_hud);
+                ImGui::MenuItem("Free-Fly Camera", nullptr, &camera.enabled);
+                ImGui::EndMenu();
+            }
+            if (ImGui::BeginMenu("Tools")) {
+                for (const auto& t : registry.tools()) {
+                    bool vis = t->visible();
+                    if (ImGui::MenuItem(std::string(t->title()).c_str(), nullptr, &vis)) {
+                        t->set_visible(vis);
+                    }
+                }
+                ImGui::EndMenu();
+            }
+            ImGui::EndMainMenuBar();
+        }
+
+        rd::mod_tools::ModToolContext tool_ctx{};
+        tool_ctx.engine_ctx = session ? &session->ctx : nullptr;
+        tool_ctx.stats = &stats;
+        tool_ctx.camera = &camera;
+        tool_ctx.config = &enh_cfg;
+        tool_ctx.render_stats = &race_renderer.last_stats();
+        tool_ctx.viewport = &viewport;
+        tool_ctx.classic_preview = &classic_preview;
+        tool_ctx.show_hud = &show_hud;
+        tool_ctx.sim_paused = &sim_paused;
+        tool_ctx.step_one_tick = &step_one_tick;
+        tool_ctx.requested_track = &requested_track;
+        tool_ctx.selected_placement = &selected_placement;
+        tool_ctx.viewport_hovered = &viewport_hovered;
+        tool_ctx.viewport_focused = &viewport_focused;
+        tool_ctx.desired_vp_w = &desired_vp_w;
+        tool_ctx.desired_vp_h = &desired_vp_h;
+        tool_ctx.dt_seconds = dt_s > 0.0f ? dt_s : (1.0f / 60.0f);
+        registry.draw_all(tool_ctx);
+
+        host.end_frame();
+        ++frames;
+    }
+
+    if (tick_limit > 0) {
+        std::cout << "ticks=" << frames << " track=" << stats.track_index << "(" << stats.name
+                  << ") plc=" << stats.plc_objects << " warnings=" << stats.warnings.size()
+                  << " renderer=opengl33\n";
+    }
+
+    viewport.shutdown();
+    frame_blitter.shutdown();
+    race_renderer.shutdown();
+    session.reset();
+    host.close();
+    return 0;
+}

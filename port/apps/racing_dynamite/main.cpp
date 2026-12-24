@@ -8,6 +8,7 @@
 #include <rd/launcher/launcher_config.hpp>
 #include <rd/launcher/launcher_ui.hpp>
 #include <rd/launcher/validator.hpp>
+#include <rd/ui/ui_host.hpp>
 #include <algorithm>
 #include <cerrno>
 #include <charconv>
@@ -105,6 +106,34 @@ int run(int argc, char** argv) {
         }
     }
 
+    rd::ui::UiHost ui_host;
+    auto ensure_ui_host = [&](const char* title, const std::filesystem::path& assets_root) -> bool {
+        if (!ui_host.is_open()) {
+            rd::ui::UiHostConfig cfg{};
+            cfg.title = title;
+            cfg.width = 1280;
+            cfg.height = 720;
+            cfg.resizable = true;
+            cfg.vsync = true;
+            std::string host_err;
+            if (!ui_host.open(cfg, &host_err)) {
+                std::cerr << "Unable to open OpenGL 3.3 UI host: " << host_err << '\n';
+                return false;
+            }
+        } else {
+            ui_host.set_title(title);
+        }
+        if (!ui_host.assets().loaded() && !assets_root.empty()) {
+            std::error_code ec;
+            const auto data_dir = assets_root / "data";
+            if (std::filesystem::is_directory(data_dir, ec)) {
+                rd::headless::PosixCaseInsensitiveVfs vfs(data_dir);
+                ui_host.load_menu_assets(vfs);
+            }
+        }
+        return true;
+    };
+
     const bool scripted = (limit > 0 || !ghost.empty() || !socket.empty() || net_configured);
     if (!scripted || force_launcher) {
         const auto pref_dir = default_profile();
@@ -118,9 +147,15 @@ int run(int argc, char** argv) {
         }
         const auto report = rd::launcher::validate_assets(assets);
         if (force_launcher || !report.valid) {
+            if (!ensure_ui_host("Racing Dynamite — Launcher", report.valid ? assets : std::filesystem::path{})) {
+                return 1;
+            }
             const auto ui_res = rd::launcher::run_launcher_ui(
-                pref_dir, assets, have_cfg ? &saved_cfg : nullptr);
-            if (!ui_res.ready) return 0;
+                ui_host, pref_dir, assets, have_cfg ? &saved_cfg : nullptr);
+            if (!ui_res.ready) {
+                ui_host.close();
+                return 0;
+            }
             assets = ui_res.config.assets_dir;
             toc_override = ui_res.config.toc_path;
             music_override = ui_res.config.music_dir;
@@ -134,8 +169,12 @@ int run(int argc, char** argv) {
     if (requested_mode.has_value()) {
         edition = *requested_mode;
     } else if (!scripted) {
-        edition = rd::app::run_main_menu();
-        if (edition == rd::app::MainMenuChoice::exit) return 0;
+        if (!ensure_ui_host("Racing Dynamite", assets)) return 1;
+        edition = rd::app::run_main_menu(ui_host);
+        if (edition == rd::app::MainMenuChoice::exit) {
+            ui_host.close();
+            return 0;
+        }
     }
     const bool enhanced_mode = (edition == rd::app::MainMenuChoice::play_enhanced);
     if (enhanced_mode) {
@@ -151,9 +190,16 @@ int run(int argc, char** argv) {
         opts.perf_overlay = perf_overlay;
         opts.tick_limit = limit;
         opts.net = &net;
+        opts.ui_host = ui_host.is_open() ? &ui_host : nullptr;
         opts.default_profile_fn = default_profile;
-        return rd::enhanced::run_enhanced_edition(opts);
+        const int rc = rd::enhanced::run_enhanced_edition(opts);
+        ui_host.close();
+        return rc;
     }
+
+    // Play Original: cleanly close UiHost before opening unmodified software rd::sdl::Backend.
+    ui_host.close();
+    SDL_SetHint(SDL_HINT_RENDER_DRIVER, "software");
 
     std::error_code fs_ec;
     rd::headless::TocCdAudio cd = [&] {
@@ -305,9 +351,9 @@ int run(int argc, char** argv) {
 int main(int argc, char** argv) {
     int result = 1;
     try {
-        // Prefer the tested software path. Respect explicit SDL driver choices.
+        // Respect explicit SDL driver choices. Software render hint is scoped strictly
+        // to Original Edition's SDL_Renderer so UiHost's OpenGL 3.3 context stays hardware-accelerated.
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "x11,wayland");
-        SDL_SetHint(SDL_HINT_RENDER_DRIVER, "software");
         if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMEPAD))
             throw std::runtime_error(SDL_GetError());
         result = run(argc, argv);

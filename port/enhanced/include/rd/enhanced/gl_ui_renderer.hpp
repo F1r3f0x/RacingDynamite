@@ -4,9 +4,16 @@
 #include <rd/enhanced/enhanced_config.hpp>
 #include <rd/enhanced/enhanced_proxies.hpp>
 #include <rd/enhanced/gl_api.hpp>
+#include <rd/enhanced/network_dialog.hpp>
 #include <rd/enhanced/perf_stats.hpp>
 #include <rd/enhanced/settings_menu.hpp>
+#include <rd/ui/clay_context.hpp>
+#include <rd/ui/clay_gl_renderer.hpp>
+#include <rd/ui/gl_frame_blitter.hpp>
+#include <rd/ui/menu_assets.hpp>
+#include <rd/ui/ui_font_atlas.hpp>
 
+#include <array>
 #include <span>
 #include <string>
 #include <string_view>
@@ -25,19 +32,27 @@ class GlUiRenderer {
     bool init(const GlApi& api, std::string* error = nullptr);
     void shutdown();
 
+    void set_menu_assets(const rd::ui::MenuAssetBundle* assets);
+
     void draw_indexed_4_3(int fb_w, int fb_h, u32 width, u32 height, std::span<const u8> pixels,
-                          const hal::Palette256& palette, u64 cache_key, MenuFilter filter);
-    void draw_frame_4_3(int fb_w, int fb_h, const CapturedFrame& frame, MenuFilter filter);
+                          const hal::Palette256& palette, u64 cache_key, MenuFilter filter,
+                          GLuint target_fbo = 0);
+    void draw_frame_4_3(int fb_w, int fb_h, const CapturedFrame& frame, MenuFilter filter,
+                        GLuint target_fbo = 0);
     void draw_settings_badge(int fb_w, int fb_h, bool gamepad_connected,
-                             bool show_graphics_hint = false, bool classic_graphics = false);
+                             bool show_graphics_hint = false, bool classic_graphics = false,
+                             std::string_view graphics_hint_label = {});
     void draw_mode_toast(int fb_w, int fb_h, std::string_view text, bool classic_graphics,
                          float alpha);
     void draw_settings_overlay(int fb_w, int fb_h, const EnhancedSettingsMenu& menu,
                                std::string_view status_msg);
+    void draw_network_dialog(int fb_w, int fb_h, const NetworkDialogState& dlg);
     void draw_perf_overlay(int fb_w, int fb_h, const PerfOverlayData& data);
 
     int hit_test_settings_row(int fb_w, int fb_h, float mx, float my,
                               const EnhancedSettingsMenu& menu) const noexcept;
+    int hit_test_network_row(int fb_w, int fb_h, float mx, float my,
+                             const NetworkDialogState& dlg) const noexcept;
 
   private:
     struct Vertex {
@@ -48,16 +63,25 @@ class GlUiRenderer {
     };
 
     const GlApi* gl_ = nullptr;
-    GLuint frame_prog_ = 0;
-    GLuint frame_vao_ = 0;
-    GLuint frame_vbo_ = 0;
-    GLuint frame_tex_ = 0;
-    GLint frame_u_tex_ = -1;
-    u32 tex_w_ = 0;
-    u32 tex_h_ = 0;
-    u64 uploaded_gen_ = 0;
-    std::vector<u8> rgba_staging_;
+    rd::ui::GlFrameBlitter blitter_;
 
+    // Clay + Ignition UI renderer (for settings overlay, network dialog, toast, hint stack)
+    mutable rd::ui::ClayContext clay_;
+    mutable rd::ui::UiFontAtlas font_atlas_;
+    rd::ui::ClayGlRenderer clay_renderer_;
+    const rd::ui::MenuAssetBundle* menu_assets_ = nullptr;
+
+    mutable int cached_settings_w_ = 0;
+    mutable int cached_settings_h_ = 0;
+    mutable std::array<Clay_BoundingBox, static_cast<std::size_t>(SettingsRow::count)>
+        settings_row_boxes_{};
+
+    mutable int cached_net_w_ = 0;
+    mutable int cached_net_h_ = 0;
+    mutable std::array<Clay_BoundingBox, static_cast<std::size_t>(NetworkDialogRow::count)>
+        network_row_boxes_{};
+
+    // Lightweight 8x8 quad batcher for F3 PerfOverlay sparkline
     GLuint ui_prog_ = 0;
     GLuint ui_vao_ = 0;
     GLuint ui_vbo_ = 0;
@@ -66,13 +90,17 @@ class GlUiRenderer {
     GLint ui_u_tex_ = -1;
     std::vector<Vertex> vertices_;
 
+    Clay_RenderCommandArray build_settings_layout(int fb_w, int fb_h,
+                                                  const EnhancedSettingsMenu& menu,
+                                                  std::string_view status_msg) const;
+    Clay_RenderCommandArray build_network_layout(int fb_w, int fb_h,
+                                                 const NetworkDialogState& dlg) const;
+
     void begin_ui();
     void push_rect(float x, float y, float w, float h, float r, float g, float b, float a);
     void push_text(float x, float y, float scale, std::string_view text, float r, float g, float b,
                    float a = 1.0f);
     void flush_ui(int fb_w, int fb_h);
-    void compute_logical_transform(int fb_w, int fb_h, float& scale, float& ox,
-                                   float& oy) const noexcept;
 };
 
 } // namespace rd::enhanced

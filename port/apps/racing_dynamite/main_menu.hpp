@@ -1,6 +1,10 @@
 #ifndef RD_APP_MAIN_MENU_HPP
 #define RD_APP_MAIN_MENU_HPP
 
+namespace rd::ui {
+class UiHost;
+}
+
 namespace rd::app {
 
 enum class MainMenuChoice {
@@ -9,7 +13,7 @@ enum class MainMenuChoice {
     exit,
 };
 
-MainMenuChoice run_main_menu();
+MainMenuChoice run_main_menu(rd::ui::UiHost& host);
 
 } // namespace rd::app
 
