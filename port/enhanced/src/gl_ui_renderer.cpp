@@ -209,12 +209,12 @@ GLuint link_program(const GlApi& gl, const char* vs_src, const char* fs_src, std
 
 // Overlay layout constants in 640x480 logical space
 constexpr float kPanelX = 68.0f;
-constexpr float kPanelY = 26.0f;
+constexpr float kPanelY = 20.0f;
 constexpr float kPanelW = 504.0f;
-constexpr float kPanelH = 428.0f;
+constexpr float kPanelH = 440.0f;
 constexpr float kRowX = 90.0f;
 constexpr float kRowW = 460.0f;
-constexpr float kRowY0 = 78.0f;
+constexpr float kRowY0 = 68.0f;
 constexpr float kRowH = 20.0f;
 constexpr float kRowStep = 22.0f;
 
@@ -556,9 +556,9 @@ void GlUiRenderer::draw_settings_overlay(int fb_w, int fb_h, const EnhancedSetti
     push_rect(lx(kPanelX), ly(kPanelY), kPanelW * s, 5.0f * s, 0.75f, 0.15f, 0.15f, 1.0f);
 
     // Title
-    push_text(lx(kRowX), ly(44.0f), 1.0f * s, "ENHANCED EDITION  //  SETTINGS", 1.0f, 0.816f,
+    push_text(lx(kRowX), ly(34.0f), 1.0f * s, "ENHANCED EDITION  //  SETTINGS", 1.0f, 0.816f,
               0.165f);
-    push_text(lx(kRowX), ly(58.0f), 1.0f * s,
+    push_text(lx(kRowX), ly(48.0f), 1.0f * s,
               "Live apply -> enhanced.json  |  Original: F1  Perf: F3", 0.70f, 0.74f, 0.82f);
 
     const int count = menu.row_count();
@@ -596,9 +596,9 @@ void GlUiRenderer::draw_settings_overlay(int fb_w, int fb_h, const EnhancedSetti
     }
 
     if (!status_msg.empty()) {
-        push_text(lx(kRowX), ly(400.0f), 1.0f * s, status_msg, 0.45f, 0.90f, 0.55f);
+        push_text(lx(kRowX), ly(410.0f), 1.0f * s, status_msg, 0.45f, 0.90f, 0.55f);
     }
-    push_text(lx(kRowX), ly(424.0f), 1.0f * s,
+    push_text(lx(kRowX), ly(432.0f), 1.0f * s,
               "Up/Down: Select  Left/Right: Change  Enter: Edit/Apply  F2/Esc: Close",
               0.66f, 0.70f, 0.78f);
 

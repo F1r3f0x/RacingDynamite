@@ -95,6 +95,15 @@ const char* menu_filter_label(MenuFilter f) noexcept {
     return "Nearest";
 }
 
+const char* classic_resolution_label(ClassicResolution res) noexcept {
+    switch (res) {
+    case ClassicResolution::res_320x200: return "320x200";
+    case ClassicResolution::res_640x480: return "640x480";
+    case ClassicResolution::res_800x600: return "800x600";
+    }
+    return "320x200";
+}
+
 } // namespace
 
 int EnhancedSettingsMenu::compute_preset_index(const EnhancedConfig& cfg) const noexcept {
@@ -166,6 +175,7 @@ std::string EnhancedSettingsMenu::row_label(int index) const {
     case SettingsRow::vsync: return "VSync";
     case SettingsRow::interpolation: return "Frame Interpolation";
     case SettingsRow::menu_filter: return "Menu Scaling Filter";
+    case SettingsRow::classic_resolution: return "Classic Resolution";
     case SettingsRow::perf_overlay: return "Performance Overlay";
     case SettingsRow::apply: return "Apply";
     case SettingsRow::reset_defaults: return "Reset Defaults";
@@ -197,6 +207,8 @@ std::string EnhancedSettingsMenu::row_value(int index) const {
     case SettingsRow::vsync: return vsync_label(cfg_.vsync);
     case SettingsRow::interpolation: return cfg_.interpolation ? "On" : "Off";
     case SettingsRow::menu_filter: return menu_filter_label(cfg_.menu_filter);
+    case SettingsRow::classic_resolution:
+        return classic_resolution_label(cfg_.classic_resolution);
     case SettingsRow::perf_overlay: return cfg_.perf_overlay ? "On" : "Off";
     case SettingsRow::apply:
     case SettingsRow::reset_defaults:
@@ -311,6 +323,11 @@ MenuStepResult EnhancedSettingsMenu::adjust_row(int index, int delta) {
         break;
     case SettingsRow::menu_filter:
         cfg_.menu_filter = cycle_enum(cfg_.menu_filter, 2, delta);
+        res.live_apply = true;
+        dirty_ = true;
+        break;
+    case SettingsRow::classic_resolution:
+        cfg_.classic_resolution = cycle_enum(cfg_.classic_resolution, 3, delta);
         res.live_apply = true;
         dirty_ = true;
         break;

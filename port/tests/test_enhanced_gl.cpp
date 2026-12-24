@@ -584,8 +584,27 @@ void run_instant_classic_toggle_check(rd::enhanced::GlRaceRenderer& renderer,
     require(read_region_colors(240, 100, kW - 240, kH - 100) > 16,
             "classic 320x200 center lacks race colors (cache key collision?)");
 
-    // 3. Live resolution change inside Original Graphics to 800x600
-    ctx.world.settings.resolution_mode = 2;
+    // 3. Live resolution changes inside Original Graphics: 640x480 then 800x600
+    ctx.world.settings.resolution_mode =
+        rd::enhanced::to_core_resolution_mode(rd::enhanced::ClassicResolution::res_640x480);
+    ctx.world.raster.display_dirty = true;
+    clock.advance_one_race_step();
+    interp.capture_before_tick(ctx);
+    require(engine.tick(), "toggle check 640x480 rebuild tick failed");
+    interp.capture_after_tick(ctx);
+    require(ctx.primary_surface.width == 640 && ctx.primary_surface.height == 480,
+            "expected core surface rebuild to 640x480");
+    const rd::u64 key_mid = (1ull << 62) | 2ull;
+    ui.draw_indexed_4_3(kW, kH, 640, 480, ctx.primary_surface.pixels, ctx.primary_surface.palette,
+                        key_mid, rd::enhanced::MenuFilter::nearest);
+    gl.ReadPixels(0, 0, kW, kH, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+    require(gl.GetError() == GL_NO_ERROR, "classic 640x480 GL error");
+    assert_pillarbox_black("classic 640x480");
+    require(read_region_colors(240, 100, kW - 240, kH - 100) > 16,
+            "classic 640x480 center lacks race colors");
+
+    ctx.world.settings.resolution_mode =
+        rd::enhanced::to_core_resolution_mode(rd::enhanced::ClassicResolution::res_800x600);
     ctx.world.raster.display_dirty = true;
     clock.advance_one_race_step();
     interp.capture_before_tick(ctx);
@@ -593,7 +612,7 @@ void run_instant_classic_toggle_check(rd::enhanced::GlRaceRenderer& renderer,
     interp.capture_after_tick(ctx);
     require(ctx.primary_surface.width == 800 && ctx.primary_surface.height == 600,
             "expected core surface rebuild to 800x600");
-    const rd::u64 key2 = (1ull << 62) | 2ull;
+    const rd::u64 key2 = (1ull << 62) | 3ull;
     ui.draw_indexed_4_3(kW, kH, 800, 600, ctx.primary_surface.pixels, ctx.primary_surface.palette,
                         key2, rd::enhanced::MenuFilter::nearest);
     gl.ReadPixels(0, 0, kW, kH, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
@@ -602,7 +621,7 @@ void run_instant_classic_toggle_check(rd::enhanced::GlRaceRenderer& renderer,
     require(read_region_colors(240, 100, kW - 240, kH - 100) > 16,
             "classic 800x600 center lacks race colors");
 
-    // 4. Instant toggle back to Enhanced + toast
+    // 4. Instant toggle back to Enhanced + toast + 15-row settings overlay smoke test
     renderer.render_race(ctx, kW, kH, cfg, &interp, 1.0);
     ui.draw_mode_toast(kW, kH, "ENHANCED GRAPHICS  [F1]", false, 0.5f);
     gl.ReadPixels(0, 0, kW, kH, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
@@ -611,9 +630,22 @@ void run_instant_classic_toggle_check(rd::enhanced::GlRaceRenderer& renderer,
     require(has_non_black(rgba, kW, 0, kH, kW - 120, kW),
             "returned enhanced right Hor+ region is black");
 
+    rd::enhanced::EnhancedSettingsMenu menu;
+    menu.open(cfg);
+    require(menu.row_count() == 15, "expected 15 settings rows");
+    // In 1280x720, logical 640x480 scales by 1.5x with ox = (1280 - 960)/2 = 160, oy = 0.
+    require(ui.hit_test_settings_row(kW, kH, 160.0f + 150.0f * 1.5f, 78.0f * 1.5f, menu) == 0,
+            "hit_test_settings_row failed for row 0");
+    require(ui.hit_test_settings_row(kW, kH, 160.0f + 150.0f * 1.5f,
+                                     (68.0f + 14.0f * 22.0f + 10.0f) * 1.5f, menu) == 14,
+            "hit_test_settings_row failed for row 14");
+    while (gl.GetError() != GL_NO_ERROR) {}
+    ui.draw_settings_overlay(kW, kH, menu, "Settings saved to enhanced.json");
+    require(gl.GetError() == GL_NO_ERROR, "draw_settings_overlay 15-row GL error");
+
     ui.shutdown();
     engine.shutdown();
-    std::cout << "  [OK] Instant classic graphics toggle (Enhanced -> 320x200 -> 800x600 -> Enhanced)\n";
+    std::cout << "  [OK] Instant classic graphics toggle (Enhanced -> 320x200 -> 640x480 -> 800x600 -> Enhanced)\n";
 }
 
 void run_benchmark(rd::enhanced::GlRaceRenderer& renderer, const rd::enhanced::GlApi& gl,

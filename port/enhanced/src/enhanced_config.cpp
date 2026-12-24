@@ -125,6 +125,21 @@ MenuFilter parse_menu_filter(std::string_view s) noexcept {
     return MenuFilter::nearest;
 }
 
+std::string_view to_string(ClassicResolution res) noexcept {
+    switch (res) {
+    case ClassicResolution::res_320x200: return "320x200";
+    case ClassicResolution::res_640x480: return "640x480";
+    case ClassicResolution::res_800x600: return "800x600";
+    }
+    return "320x200";
+}
+
+ClassicResolution parse_classic_resolution(std::string_view s) noexcept {
+    if (s == "640x480") return ClassicResolution::res_640x480;
+    if (s == "800x600") return ClassicResolution::res_800x600;
+    return ClassicResolution::res_320x200;
+}
+
 } // namespace
 
 void sanitize(EnhancedConfig& cfg) noexcept {
@@ -191,6 +206,10 @@ bool load_enhanced_config(const std::filesystem::path& path, EnhancedConfig& out
         if (doc.contains("menu_filter") && doc["menu_filter"].is_string()) {
             cfg.menu_filter = parse_menu_filter(doc["menu_filter"].get<std::string>());
         }
+        if (doc.contains("classic_resolution") && doc["classic_resolution"].is_string()) {
+            cfg.classic_resolution =
+                parse_classic_resolution(doc["classic_resolution"].get<std::string>());
+        }
         if (doc.contains("perf_overlay") && doc["perf_overlay"].is_boolean()) {
             cfg.perf_overlay = doc["perf_overlay"].get<bool>();
         }
@@ -219,6 +238,7 @@ bool save_enhanced_config(const std::filesystem::path& path, const EnhancedConfi
     doc["vsync"] = to_string(clean.vsync);
     doc["interpolation"] = clean.interpolation;
     doc["menu_filter"] = to_string(clean.menu_filter);
+    doc["classic_resolution"] = to_string(clean.classic_resolution);
     doc["perf_overlay"] = clean.perf_overlay;
     try {
         atomic_write_text(path, doc.dump(2) + "\n");

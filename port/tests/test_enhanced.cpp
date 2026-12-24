@@ -241,7 +241,7 @@ void test_settings_menu_and_btz_safety(const std::filesystem::path& tmp) {
     rd::enhanced::EnhancedSettingsMenu menu;
     rd::enhanced::EnhancedConfig cfg{};
     menu.open(cfg);
-    require(menu.row_count() == 14);
+    require(menu.row_count() == 15);
     // Custom width/height disabled when match_window
     require(!menu.row_enabled(static_cast<int>(rd::enhanced::SettingsRow::custom_width)));
     require(!menu.row_enabled(static_cast<int>(rd::enhanced::SettingsRow::custom_height)));
@@ -283,11 +283,31 @@ void test_settings_menu_and_btz_safety(const std::filesystem::path& tmp) {
                      rd::enhanced::SettingsRow::vsync,
                      rd::enhanced::SettingsRow::interpolation,
                      rd::enhanced::SettingsRow::menu_filter,
+                     rd::enhanced::SettingsRow::classic_resolution,
                      rd::enhanced::SettingsRow::perf_overlay}) {
         menu.select_row(static_cast<int>(row));
         r = menu.handle_input(rd::enhanced::MenuInput::right);
         require(r.live_apply, "row live_apply failed: " + menu.row_label(static_cast<int>(row)));
     }
+
+    // Verify all 3 classic resolution presets cycle cleanly and map to rd_core modes
+    menu.select_row(static_cast<int>(rd::enhanced::SettingsRow::classic_resolution));
+    require(menu.working_config().classic_resolution == rd::enhanced::ClassicResolution::res_640x480);
+    require(menu.row_value(static_cast<int>(rd::enhanced::SettingsRow::classic_resolution)) == "640x480");
+    require(rd::enhanced::to_core_resolution_mode(menu.working_config().classic_resolution) == 1);
+    require(rd::enhanced::classic_resolution_from_core_mode(1) == rd::enhanced::ClassicResolution::res_640x480);
+    r = menu.handle_input(rd::enhanced::MenuInput::right);
+    require(r.live_apply &&
+            menu.working_config().classic_resolution == rd::enhanced::ClassicResolution::res_800x600);
+    require(menu.row_value(static_cast<int>(rd::enhanced::SettingsRow::classic_resolution)) == "800x600");
+    require(rd::enhanced::to_core_resolution_mode(menu.working_config().classic_resolution) == 2);
+    require(rd::enhanced::classic_resolution_from_core_mode(2) == rd::enhanced::ClassicResolution::res_800x600);
+    r = menu.handle_input(rd::enhanced::MenuInput::right);
+    require(r.live_apply &&
+            menu.working_config().classic_resolution == rd::enhanced::ClassicResolution::res_320x200);
+    require(menu.row_value(static_cast<int>(rd::enhanced::SettingsRow::classic_resolution)) == "320x200");
+    require(rd::enhanced::to_core_resolution_mode(menu.working_config().classic_resolution) == 0);
+    require(rd::enhanced::classic_resolution_from_core_mode(0) == rd::enhanced::ClassicResolution::res_320x200);
 
     // Apply requests save
     menu.select_row(static_cast<int>(rd::enhanced::SettingsRow::apply));
@@ -314,11 +334,14 @@ void test_settings_menu_and_btz_safety(const std::filesystem::path& tmp) {
     ext.config().custom_width = 2560;
     ext.config().custom_height = 1080;
     ext.config().resolution_mode = rd::enhanced::ResolutionMode::custom;
+    ext.config().classic_resolution = rd::enhanced::ClassicResolution::res_800x600;
     ext.config().perf_overlay = true;
     std::string err;
     require(ext.save_config(&err), err);
     rd::enhanced::EnhancedConfig reloaded{};
     require(rd::enhanced::load_enhanced_config(tmp / "enhanced.json", reloaded, &err), err);
+    require(reloaded.classic_resolution == rd::enhanced::ClassicResolution::res_800x600,
+            "classic_resolution must persist in enhanced.json");
     require(reloaded.perf_overlay, "perf_overlay must persist in enhanced.json");
     require(read_all_bytes(tmp / "IGN_WIN.BTZ") == btz_before, "IGN_WIN.BTZ modified by Enhanced save");
 

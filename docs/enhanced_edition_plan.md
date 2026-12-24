@@ -116,6 +116,7 @@ All JSON writes use atomic temporary-file + `rename()` replacement matching [`pr
   "vsync": "on",
   "interpolation": true,
   "menu_filter": "nearest",
+  "classic_resolution": "320x200",
   "perf_overlay": false
 }
 ```
@@ -213,6 +214,7 @@ While open, the overlay freezes `EnhancedClock`, applies supported settings live
 | **VSync** | `Off`, `On`, `Adaptive` | Applied via `SDL_GL_SetSwapInterval`. |
 | **Frame Interpolation** | `On`, `Off` | Smooth high-FPS rendering between 36 Hz simulation steps. |
 | **Menu Scaling Filter** | `Nearest`, `Linear` | Controls filtering for 4:3 pillarboxed 320×200 original menus and `.CDP` intro clips. |
+| **Classic Resolution** | `320×200`, `640×480`, `800×600` | Sets the software resolution used by Original Graphics mode (`F1` / `R3`); updates live when toggled on. |
 | **Performance Overlay** | `Off`, `On` | Real-time FPS, sparkline, loop/renderer breakdown, and runtime info HUD (also toggled anytime with **`F3`**). |
 | **Actions** | `Apply`, `Reset Defaults`, `Back` | Persists to `<profile>/enhanced.json`; never touches `IGN_WIN.BTZ`. |
 

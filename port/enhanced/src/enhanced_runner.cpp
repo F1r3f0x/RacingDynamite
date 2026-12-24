@@ -744,6 +744,14 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
     ctx.intro.requested = opts.intro && opts.ghost_path.empty();
 
     bool classic_graphics = false;
+    auto classic_resolution_dims = [](ClassicResolution res) noexcept -> std::pair<i32, i32> {
+        switch (res) {
+        case ClassicResolution::res_640x480: return {640, 480};
+        case ClassicResolution::res_800x600: return {800, 600};
+        case ClassicResolution::res_320x200:
+        default: return {320, 200};
+        }
+    };
     auto clamp_core_race_display = [&]() {
         if (!gl_active || classic_graphics) return;
         if (ctx.game.race_load_stage == 2 || ctx.game.in_race != 0) {
@@ -777,31 +785,6 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
     if (opts.perf_overlay) {
         enh_profile.config().perf_overlay = true;
     }
-    auto apply_config = [&](const EnhancedConfig& cfg, bool save) {
-        if (window && cfg.display_mode != active_display) {
-            apply_display_mode(window, cfg.display_mode);
-            active_display = cfg.display_mode;
-        }
-        if (gl_active && cfg.vsync != active_vsync) {
-            apply_vsync(cfg.vsync);
-            active_vsync = cfg.vsync;
-        }
-        perf_overlay_open = cfg.perf_overlay;
-        enh_profile.config() = cfg;
-        if (save && !profile_path.empty()) {
-            std::string err;
-            if (!enh_profile.save_config(&err)) {
-                std::cerr << "Failed saving enhanced.json: " << err << '\n';
-            }
-        }
-    };
-    if (window && active_display != DisplayMode::windowed) {
-        apply_display_mode(window, active_display);
-    }
-    if (gl_active) {
-        apply_vsync(active_vsync);
-    }
-
     EnhancedSettingsMenu settings_menu;
     InterpolationState interp;
     bool settings_open = false;
@@ -818,6 +801,54 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
     constexpr u64 kModeToastDurationNs = 1'800'000'000ull;
     constexpr u64 kModeToastFadeNs = 500'000'000ull;
 
+    auto sync_core_classic_resolution = [&](ClassicResolution res, bool allow_paused_refresh) {
+        if (!gl_active || !classic_graphics) return;
+        if (ctx.game.race_load_stage == 2 || ctx.game.in_race != 0) {
+            const i32 mode = to_core_resolution_mode(res);
+            if (ctx.world.settings.resolution_mode != mode) {
+                ctx.world.settings.resolution_mode = mode;
+                ctx.world.scene.weather.restore_resolution_palette(
+                    ctx.primary_surface.palette, ctx.world.settings.game_splitscreen);
+                if (ctx.game.in_race != 0) ctx.world.raster.display_dirty = true;
+            }
+            if (allow_paused_refresh && ctx.game.in_race != 0 && ctx.world.raster.display_dirty &&
+                ctx.platform.race_paused != 0 && ctx.world.settings.multiplayer_mode != 3 &&
+                ctx.world.settings.multiplayer_mode != 4) {
+                clock.set_frozen(true);
+                if (engine.tick()) {
+                    if (++race_surface_generation == 0) race_surface_generation = 1;
+                }
+                clock.set_frozen(settings_open || !sdl_input.active);
+            }
+        }
+    };
+
+    auto apply_config = [&](const EnhancedConfig& cfg, bool save) {
+        if (window && cfg.display_mode != active_display) {
+            apply_display_mode(window, cfg.display_mode);
+            active_display = cfg.display_mode;
+        }
+        if (gl_active && cfg.vsync != active_vsync) {
+            apply_vsync(cfg.vsync);
+            active_vsync = cfg.vsync;
+        }
+        perf_overlay_open = cfg.perf_overlay;
+        enh_profile.config() = cfg;
+        sync_core_classic_resolution(cfg.classic_resolution, true);
+        if (save && !profile_path.empty()) {
+            std::string err;
+            if (!enh_profile.save_config(&err)) {
+                std::cerr << "Failed saving enhanced.json: " << err << '\n';
+            }
+        }
+    };
+    if (window && active_display != DisplayMode::windowed) {
+        apply_display_mode(window, active_display);
+    }
+    if (gl_active) {
+        apply_vsync(active_vsync);
+    }
+
     auto is_gpu_race_active = [&]() {
         return gl_active && ctx.game.in_race != 0 && ctx.world.timing.active &&
                !ctx.world.racers.empty() && !ctx.world.cameras.empty();
@@ -825,8 +856,14 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
     auto show_mode_toast = [&](u64 now_ns) {
         const std::string_view hint = sdl_input.any_gamepad() ? "[F1 / R3]" : "[F1]";
         if (classic_graphics) {
-            const i32 sw = ctx.primary_surface.width > 0 ? ctx.primary_surface.width : 320;
-            const i32 sh = ctx.primary_surface.height > 0 ? ctx.primary_surface.height : 200;
+            i32 sw = ctx.primary_surface.width > 0 ? ctx.primary_surface.width : 320;
+            i32 sh = ctx.primary_surface.height > 0 ? ctx.primary_surface.height : 200;
+            if (ctx.world.raster.display_dirty) {
+                const auto [tw, th] = classic_resolution_dims(
+                    classic_resolution_from_core_mode(ctx.world.settings.resolution_mode));
+                sw = tw;
+                sh = th;
+            }
             mode_toast_msg = "ORIGINAL GRAPHICS (" + std::to_string(sw) + "x" +
                              std::to_string(sh) + ")  " + std::string(hint);
         } else {
@@ -997,8 +1034,16 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                     last_classic_w = 0;
                     last_classic_h = 0;
                 } else {
-                    last_classic_w = ctx.primary_surface.width;
-                    last_classic_h = ctx.primary_surface.height;
+                    sync_core_classic_resolution(enh_profile.config().classic_resolution, true);
+                    if (ctx.world.raster.display_dirty) {
+                        const auto [tw, th] = classic_resolution_dims(
+                            classic_resolution_from_core_mode(ctx.world.settings.resolution_mode));
+                        last_classic_w = tw;
+                        last_classic_h = th;
+                    } else {
+                        last_classic_w = ctx.primary_surface.width;
+                        last_classic_h = ctx.primary_surface.height;
+                    }
                 }
                 show_mode_toast(frame_start_ns);
             }
@@ -1098,6 +1143,8 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                 ctx.primary_surface.height > 0 &&
                 (ctx.primary_surface.width != last_classic_w ||
                  ctx.primary_surface.height != last_classic_h)) {
+                enh_profile.config().classic_resolution =
+                    classic_resolution_from_core_mode(ctx.world.settings.resolution_mode);
                 if (last_classic_w != 0) show_mode_toast(frame_start_ns);
                 last_classic_w = ctx.primary_surface.width;
                 last_classic_h = ctx.primary_surface.height;

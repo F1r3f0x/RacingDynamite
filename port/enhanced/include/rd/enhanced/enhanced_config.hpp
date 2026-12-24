@@ -55,6 +55,22 @@ enum class MenuFilter {
     linear,
 };
 
+enum class ClassicResolution {
+    res_320x200 = 0,
+    res_640x480 = 1,
+    res_800x600 = 2,
+};
+
+constexpr i32 to_core_resolution_mode(ClassicResolution res) noexcept {
+    return static_cast<i32>(res);
+}
+
+constexpr ClassicResolution classic_resolution_from_core_mode(i32 mode) noexcept {
+    if (mode == 1) return ClassicResolution::res_640x480;
+    if (mode == 2) return ClassicResolution::res_800x600;
+    return ClassicResolution::res_320x200;
+}
+
 struct EnhancedConfig {
     int schema_version = 1;
     DisplayMode display_mode = DisplayMode::windowed;
@@ -67,6 +83,7 @@ struct EnhancedConfig {
     VsyncMode vsync = VsyncMode::on;
     bool interpolation = true;
     MenuFilter menu_filter = MenuFilter::nearest;
+    ClassicResolution classic_resolution = ClassicResolution::res_320x200;
     bool perf_overlay = false;
 
     bool operator==(const EnhancedConfig&) const = default;
