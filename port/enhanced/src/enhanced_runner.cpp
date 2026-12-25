@@ -8,6 +8,7 @@
 #include <rd/enhanced/debug_overlay.hpp>
 #include <rd/enhanced/enhanced_clock.hpp>
 #include <rd/enhanced/enhanced_config.hpp>
+#include <rd/enhanced/enhanced_in_game_menu.hpp>
 #include <rd/enhanced/enhanced_proxies.hpp>
 #include <rd/enhanced/enhanced_save.hpp>
 #include <rd/enhanced/free_camera.hpp>
@@ -83,6 +84,8 @@ class EnhancedSdlInput final : public hal::IInputSource {
     bool quit = false;
     bool settings_open = false;
     bool free_cam_open = false;
+    bool in_game_menu_mouse_active = false;
+    bool core_key_or_pad_activity = false;
     bool back_toggles_settings = true;
     bool gamepad_toggle_requested = false;
     bool gamepad_graphics_toggle_requested = false;
@@ -194,7 +197,7 @@ class EnhancedSdlInput final : public hal::IInputSource {
                 if (settings_open && active) handle_pad_axis(e.gaxis);
                 break;
             case SDL_EVENT_MOUSE_MOTION:
-                if (settings_open && active && window) {
+                if ((settings_open || in_game_menu_mouse_active) && active && window) {
                     int ww = 1, wh = 1, pw = 1, ph = 1;
                     SDL_GetWindowSize(window, &ww, &wh);
                     SDL_GetWindowSizeInPixels(window, &pw, &ph);
@@ -212,7 +215,8 @@ class EnhancedSdlInput final : public hal::IInputSource {
                 }
                 break;
             case SDL_EVENT_MOUSE_BUTTON_DOWN:
-                if (settings_open && active && window && e.button.button == SDL_BUTTON_LEFT) {
+                if ((settings_open || in_game_menu_mouse_active) && active && window &&
+                    e.button.button == SDL_BUTTON_LEFT) {
                     int ww = 1, wh = 1, pw = 1, ph = 1;
                     SDL_GetWindowSize(window, &ww, &wh);
                     SDL_GetWindowSizeInPixels(window, &pw, &ph);
@@ -465,7 +469,10 @@ class EnhancedSdlInput final : public hal::IInputSource {
             }
             return;
         }
-        if (!k.repeat) set_key(sdl_to_pc_scan(k.scancode), k.down);
+        if (!k.repeat) {
+            if (k.down) core_key_or_pad_activity = true;
+            set_key(sdl_to_pc_scan(k.scancode), k.down);
+        }
     }
 
     void handle_pad_button(const SDL_GamepadButtonEvent& b) {
@@ -495,6 +502,7 @@ class EnhancedSdlInput final : public hal::IInputSource {
             gamepad_toggle_requested = true;
             return;
         }
+        if (b.down) core_key_or_pad_activity = true;
         for (auto& d : devices_) {
             if (d.id != b.which || !d.pad) continue;
             if (b.down) {
@@ -1180,14 +1188,20 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
     bool debug_overlay_open = false;
     FreeCameraController free_cam{};
     EnhancedSettingsMenu settings_menu;
+    EnhancedInGameMenu enhanced_in_game_menu;
     InterpolationState interp;
     bool settings_open = false;
     bool opened_from_page_10 = false;
     bool pending_exit_page_10 = false;
     int exit_page_10_guard = 0;
+    i32 last_mouse_menu_page = -1;
+    i32 last_mouse_hover_row = -1;
+    i32 pending_mouse_target_row = -1;
+    i32 pending_mouse_target_page = -1;
+    u8 pending_mouse_action_scan = 0;
+    i32 pending_mouse_steps = 0;
     std::string status_msg;
     u64 status_until_ns = 0;
-    f32 settings_wave_t = 0.0f;
     f64 settings_time_s = 0.0;
     u64 race_surface_generation = 1;
     i32 last_classic_w = 0;
@@ -1377,10 +1391,6 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             opened_from_page_10 = from_page_10;
             settings_menu.open(enh_profile.config(), classic_graphics, debug_overlay_open);
             status_msg.clear();
-            settings_wave_t =
-                (!ctx.game.in_race && hd_menu_renderer.assets_loaded() && opts.tick_limit == 0)
-                    ? 0.01f
-                    : 0.0f;
             if (play_sfx && !from_page_10 && !ctx.game.in_race) {
                 menu_sfx.play(rd::ui::MenuSoundEvent::confirm);
             }
@@ -1388,7 +1398,6 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             if (play_sfx && !opened_from_page_10 && !ctx.game.in_race) {
                 menu_sfx.play(rd::ui::MenuSoundEvent::confirm);
             }
-            settings_wave_t = 0.0f;
             if (opened_from_page_10) {
                 pending_exit_page_10 = true;
                 exit_page_10_guard = 30;
@@ -1450,6 +1459,9 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             hints.confirm_yes_scan = yes_scans[std::min<rd::u32>(5u, w.settings.language_id)];
             sdl_input.ui_hints = hints;
             sdl_input.back_toggles_settings = !in_race || paused;
+            sdl_input.in_game_menu_mouse_active =
+                !settings_open && !free_cam.active && !in_race && gl_active && !classic_graphics &&
+                EnhancedInGameMenu::supports_page(ctx) && hd_menu_renderer.assets_loaded();
             video_proxy.set_in_race(gpu_race_active);
             input_proxy.set_in_race(in_race);
             input_proxy.set_block_legacy_display_keys(!classic_graphics);
@@ -1477,6 +1489,9 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
 
         bool screenshot_requested = false;
         if (settings_open) {
+            pending_mouse_target_row = -1;
+            pending_mouse_action_scan = 0;
+            last_mouse_hover_row = -1;
             bool close = sdl_input.f2_toggle_requested || sdl_input.gamepad_toggle_requested;
             sdl_input.f2_toggle_requested = false;
             if (sdl_input.f3_toggle_requested) {
@@ -1502,10 +1517,6 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             (void)input_proxy.consume_screenshot_request();
 
             settings_time_s += static_cast<f64>(dt_ns) * 1e-9;
-            if (settings_wave_t > 0.0f) {
-                settings_wave_t += static_cast<f32>(dt_ns) * 1e-9f / 0.28f;
-                if (settings_wave_t >= 1.0f) settings_wave_t = 0.0f;
-            }
 
             bool played_close_sfx = false;
             auto process_settings_result = [&](const MenuStepResult& res) {
@@ -1513,10 +1524,6 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                     !(res.close_requested && opened_from_page_10)) {
                     menu_sfx.play(res.sound);
                     if (res.close_requested) played_close_sfx = true;
-                }
-                if (res.page_changed && !ctx.game.in_race && hd_menu_renderer.assets_loaded() &&
-                    opts.tick_limit == 0) {
-                    settings_wave_t = 0.01f;
                 }
                 if (res.live_apply || res.save_requested) {
                     apply_config(settings_menu.working_config(), res.save_requested);
@@ -1658,6 +1665,60 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                 sdl_input.f12_screenshot_requested = false;
                 screenshot_requested = true;
             }
+            if (sdl_input.core_key_or_pad_activity ||
+                ctx.menu.active_page != last_mouse_menu_page || !sdl_input.in_game_menu_mouse_active) {
+                sdl_input.core_key_or_pad_activity = false;
+                pending_mouse_target_row = -1;
+                pending_mouse_action_scan = 0;
+                if (ctx.menu.active_page != last_mouse_menu_page) {
+                    last_mouse_menu_page = ctx.menu.active_page;
+                    last_mouse_hover_row = -1;
+                }
+            }
+            if (!settings_open && sdl_input.in_game_menu_mouse_active &&
+                !sdl_input.mouse_events.empty() && window) {
+                const bool busy_menu = ctx.menu.editing_name || ctx.menu.binding_key ||
+                                       ctx.menu.pending_callback != 0 ||
+                                       ctx.menu.opening_timer > 0.0 || ctx.menu.motion.conflict != 0;
+                if (!busy_menu && enhanced_in_game_menu.sync(ctx)) {
+                    int fb_w = 0, fb_h = 0;
+                    SDL_GetWindowSizeInPixels(window, &fb_w, &fb_h);
+                    for (const auto& me : sdl_input.mouse_events) {
+                        if (enhanced_in_game_menu.is_info_page()) {
+                            if (me.clicked && !input_proxy.has_injected_events()) {
+                                input_proxy.inject_key_tap(EnhancedInputProxy::kScanEnter);
+                            }
+                            continue;
+                        }
+                        const auto hit = ui_renderer.hit_test_in_game_menu(
+                            fb_w, fb_h, me.x, me.y, enhanced_in_game_menu);
+                        if (hit.item_index < 0 ||
+                            !enhanced_in_game_menu.item_enabled(hit.item_index)) {
+                            continue;
+                        }
+                        if (me.clicked) {
+                            const u8 scan = enhanced_in_game_menu.click_action_scancode(
+                                hit.item_index, hit.zone == rd::ui::MenuHitZone::value_left);
+                            if (scan != 0) {
+                                last_mouse_hover_row = hit.item_index;
+                                pending_mouse_target_row = hit.item_index;
+                                pending_mouse_target_page = ctx.menu.active_page;
+                                pending_mouse_action_scan = scan;
+                                pending_mouse_steps = 10;
+                            }
+                        } else if (hit.item_index != last_mouse_hover_row) {
+                            last_mouse_hover_row = hit.item_index;
+                            if (hit.item_index != ctx.menu.selected_item) {
+                                pending_mouse_target_row = hit.item_index;
+                                pending_mouse_target_page = ctx.menu.active_page;
+                                pending_mouse_action_scan = 0;
+                                pending_mouse_steps = 10;
+                            }
+                        }
+                    }
+                }
+            }
+            sdl_input.mouse_events.clear();
         }
 
         if (free_cam.active && (!is_gpu_race_active() || classic_graphics)) {
@@ -1704,6 +1765,27 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                         pending_exit_page_10 = false;
                     } else if (ctx.menu.control_delay == 0 && !input_proxy.has_injected_events()) {
                         input_proxy.inject_key_tap(EnhancedInputProxy::kScanEsc);
+                    }
+                } else if (pending_mouse_target_row >= 0 && !input_proxy.has_injected_events()) {
+                    if (ctx.menu.active_page != pending_mouse_target_page ||
+                        ctx.menu.pending_callback != 0 || ctx.menu.editing_name ||
+                        ctx.menu.binding_key || pending_mouse_steps <= 0) {
+                        pending_mouse_target_row = -1;
+                        pending_mouse_action_scan = 0;
+                    } else if (ctx.menu.control_delay == 0) {
+                        if (ctx.menu.selected_item != pending_mouse_target_row) {
+                            --pending_mouse_steps;
+                            input_proxy.inject_key_tap(
+                                ctx.menu.selected_item < pending_mouse_target_row
+                                    ? EnhancedInputProxy::kScanDown
+                                    : EnhancedInputProxy::kScanUp);
+                        } else {
+                            pending_mouse_target_row = -1;
+                            if (pending_mouse_action_scan != 0) {
+                                input_proxy.inject_key_tap(pending_mouse_action_scan);
+                                pending_mouse_action_scan = 0;
+                            }
+                        }
                     }
                 }
                 if (ctx.game.race_load_stage == 2) {
@@ -1887,7 +1969,25 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                 race_wipe_active = false;
                 const auto& cfg = enh_profile.config();
                 const f64 dt_s = static_cast<f64>(dt_ns) * 1e-9;
+                if (!settings_open) {
+                    settings_time_s += dt_s;
+                }
                 const bool want_hd = (!classic_graphics && HdInGameMenuRenderer::can_render_hd(ctx));
+                const auto b_aspect =
+                    (cfg.menu_backdrop_aspect == MenuBackdropAspect::aspect_4_3)
+                        ? rd::ui::BackdropAspect::aspect_4_3
+                        : rd::ui::BackdropAspect::cover;
+                auto render_hd_menu = [&](GLuint target_fbo) -> bool {
+                    if (EnhancedInGameMenu::supports_page(ctx) &&
+                        hd_menu_renderer.assets_loaded() && enhanced_in_game_menu.sync(ctx)) {
+                        hd_menu_renderer.backdrop().advance(std::clamp(dt_s, 0.0, 0.1));
+                        return ui_renderer.draw_in_game_menu_screen(
+                            hd_menu_renderer.pipeline(), hd_menu_renderer.backdrop(),
+                            hd_menu_renderer.band_compositor(), fb_w, fb_h, enhanced_in_game_menu,
+                            b_aspect, target_fbo, settings_time_s);
+                    }
+                    return hd_menu_renderer.render(ctx, fb_w, fb_h, cfg, dt_s, target_fbo);
+                };
 
                 // Horizontal wipe once on initial Main Menu (page 23) load only — NOT on
                 // Language Selection (page 24) and NOT on subsequent returns from a race.
@@ -1912,8 +2012,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                     } else if (wipe_targets.ensure(gl_api, fb_w, fb_h)) {
                         ui_renderer.draw_frame_4_3(fb_w, fb_h, video_proxy.last_frame(),
                                                    cfg.menu_filter, wipe_targets.fbo[0]);
-                        if (hd_menu_renderer.render(ctx, fb_w, fb_h, cfg, dt_s,
-                                                    wipe_targets.fbo[1])) {
+                        if (render_hd_menu(wipe_targets.fbo[1])) {
                             const GLuint from_tex =
                                 menu_wipe_to_hd ? wipe_targets.tex[0] : wipe_targets.tex[1];
                             const GLuint to_tex =
@@ -1931,24 +2030,17 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                     bool drew_hd_menu = false;
                     if (settings_open && HdInGameMenuRenderer::can_render_hd(ctx) &&
                         hd_menu_renderer.assets_loaded()) {
-                        const auto b_aspect =
-                            (cfg.menu_backdrop_aspect == MenuBackdropAspect::aspect_4_3)
-                                ? rd::ui::BackdropAspect::aspect_4_3
-                                : rd::ui::BackdropAspect::cover;
                         const std::string_view msg =
                             (frame_start_ns < status_until_ns) ? std::string_view(status_msg)
                                                                : std::string_view{};
-                        const f32 wprog = settings_wave_t > 0.0f
-                                              ? std::max(0.01f, settings_wave_t * 45.0f)
-                                              : 0.0f;
                         hd_menu_renderer.backdrop().advance(dt_s);
                         drew_hd_menu = ui_renderer.draw_settings_screen(
                             hd_menu_renderer.pipeline(), hd_menu_renderer.backdrop(),
                             hd_menu_renderer.band_compositor(), fb_w, fb_h, settings_menu, b_aspect,
-                            wprog, msg, settings_time_s);
+                            0.0f, msg, settings_time_s);
                         drew_menu_settings_screen = drew_hd_menu;
                     } else if (want_hd) {
-                        drew_hd_menu = hd_menu_renderer.render(ctx, fb_w, fb_h, cfg, dt_s, 0);
+                        drew_hd_menu = render_hd_menu(0);
                     }
                     if (!drew_hd_menu) {
                         ui_renderer.draw_frame_4_3(fb_w, fb_h, video_proxy.last_frame(),

@@ -492,6 +492,7 @@ add_library(rd_enhanced STATIC
     enhanced/src/enhanced_clock.cpp
     enhanced/src/enhanced_proxies.cpp
     enhanced/src/settings_menu.cpp
+    enhanced/src/enhanced_in_game_menu.cpp
     enhanced/src/network_dialog.cpp
     enhanced/src/lut_blend.cpp
     enhanced/src/lisa_projection.cpp

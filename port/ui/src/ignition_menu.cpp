@@ -160,19 +160,35 @@ i32 IgnitionMenuController::selected_index() const noexcept {
     return stack_.back().selected;
 }
 
+i32 IgnitionMenuController::max_visible_rows() const noexcept {
+    const auto* page = current_page();
+    if (page && page->max_visible_rows > 0) return page->max_visible_rows;
+    return kMaxVisibleRows;
+}
+
 i32 IgnitionMenuController::current_subpage() const noexcept {
     if (in_confirm_) return 0;
     const auto* page = current_page();
     if (!page || page->items.empty()) return 0;
-    return std::clamp<i32>(stack_.back().selected / kMaxVisibleRows, 0, subpage_count() - 1);
+    const i32 max_rows = max_visible_rows();
+    return std::clamp<i32>(stack_.back().selected / max_rows, 0, subpage_count() - 1);
 }
 
 i32 IgnitionMenuController::subpage_count() const noexcept {
     if (in_confirm_) return 1;
     const auto* page = current_page();
     if (!page || page->items.empty()) return 1;
-    return std::max<i32>(1, (static_cast<i32>(page->items.size()) + kMaxVisibleRows - 1) /
-                                kMaxVisibleRows);
+    const i32 max_rows = max_visible_rows();
+    return std::max<i32>(1, (static_cast<i32>(page->items.size()) + max_rows - 1) / max_rows);
+}
+
+std::string_view IgnitionMenuController::focused_tooltip() const noexcept {
+    if (in_confirm_) return {};
+    const auto* page = current_page();
+    if (!page || page->items.empty()) return {};
+    const i32 sel = selected_index();
+    if (sel < 0 || sel >= static_cast<i32>(page->items.size())) return {};
+    return page->items[static_cast<std::size_t>(sel)].tooltip;
 }
 
 std::string IgnitionMenuController::confirm_prompt_text() const {
@@ -438,14 +454,14 @@ MenuStepEvent IgnitionMenuController::handle_command(MenuCommand cmd) {
     case MenuCommand::page_prev:
         if (subpage_count() > 1) {
             const i32 prev = (current_subpage() - 1 + subpage_count()) % subpage_count();
-            stack_.back().selected = first_enabled_index(*page, prev * kMaxVisibleRows);
+            stack_.back().selected = first_enabled_index(*page, prev * max_visible_rows());
             ev.sound = MenuSoundEvent::move;
         }
         return ev;
     case MenuCommand::page_next:
         if (subpage_count() > 1) {
             const i32 next = (current_subpage() + 1) % subpage_count();
-            stack_.back().selected = first_enabled_index(*page, next * kMaxVisibleRows);
+            stack_.back().selected = first_enabled_index(*page, next * max_visible_rows());
             ev.sound = MenuSoundEvent::move;
         }
         return ev;

@@ -792,6 +792,11 @@ void run_ignition_menu_renderer_tests(const rd::ui::GlApi& gl, rd::ui::GlIndexed
         require(renderer.render_screen(pipeline, backdrop, bands, fonts, assets, menu, w, h, opts),
                 "render_screen (single) failed");
         assert_gl_hygiene(gl, "IgnitionMenuRenderer::render_screen(single)");
+        require(renderer.hit_rects().size() >= 2u, "single-column must emit hit_rects");
+        for (std::size_t ri = 1; ri < renderer.hit_rects().size(); ++ri) {
+            require(renderer.hit_rects()[ri].label_rect.x == renderer.hit_rects()[0].label_rect.x,
+                    "single-column rows must be left-aligned to the same x");
+        }
 
         std::vector<std::uint8_t> rgba;
         target.read_rgba(rgba);
@@ -828,7 +833,11 @@ void run_ignition_menu_renderer_tests(const rd::ui::GlApi& gl, rd::ui::GlIndexed
                 "render_screen (widecol perf) failed");
         assert_gl_hygiene(gl, "IgnitionMenuRenderer::render_screen(widecol)");
         const auto canvas = renderer.ui_canvas();
+        require(!renderer.hit_rects().empty(), "widecol page must emit hit_rects");
+        const int col_left_x = renderer.hit_rects()[0].label_rect.x;
         for (const auto& hr : renderer.hit_rects()) {
+            require(hr.label_rect.x == col_left_x,
+                    "all red label/action rows on a two-column page must be left-aligned");
             if (hr.value_rect.w <= 0) continue;
             require(hr.label_rect.x + hr.label_rect.w < hr.value_rect.x,
                     "Two-column label and value bands overlapped on widecol page");
@@ -846,6 +855,104 @@ void run_ignition_menu_renderer_tests(const rd::ui::GlApi& gl, rd::ui::GlIndexed
         require(renderer.render_overlay(fonts, assets, menu, w, h, opts),
                 "render_overlay (paused confirm) failed");
         assert_gl_hygiene(gl, "IgnitionMenuRenderer::render_overlay(paused)");
+    }
+
+    // 4) Tooltips (1-line and 2-line), top_banner, info_lines, 8-row page, and closed iris wave
+    {
+        MenuPage p_tip{};
+        p_tip.id = "tips";
+        p_tip.title = "GRAPHICS";
+        p_tip.two_column = true;
+        p_tip.max_visible_rows = 8;
+        for (int i = 0; i < 8; ++i) {
+            MenuItem it{};
+            it.id = "k" + std::to_string(i);
+            it.label = "KEY " + std::to_string(i);
+            it.tooltip = (i == 0)
+                             ? "SHORT TOOLTIP LINE"
+                             : "THIS IS A LONGER TWO LINE TOOLTIP THAT WRAPS CLEANLY INSIDE THE IGNITION MENU CANVAS";
+            it.kind = MenuItemKind::cycler;
+            it.options = {"ON", "OFF"};
+            p_tip.items.push_back(std::move(it));
+        }
+
+        MenuPage p_banner{};
+        p_banner.id = "confirm_retail";
+        p_banner.top_banner = "QUIT GAME?";
+        {
+            MenuItem yes{};
+            yes.id = "yes";
+            yes.label = "YES";
+            yes.kind = MenuItemKind::action;
+            MenuItem no{};
+            no.id = "no";
+            no.label = "NO";
+            no.kind = MenuItemKind::action;
+            p_banner.items = {std::move(yes), std::move(no)};
+        }
+
+        MenuPage p_info{};
+        p_info.id = "info";
+        p_info.info_lines = {"NETWORK SESSION", "WAITING FOR HOST", "PRESS ESC TO CANCEL"};
+        p_info.footer_hint = "PRESS ANY KEY";
+
+        IgnitionMenuController tmenu;
+        tmenu.set_pages({std::move(p_tip), std::move(p_banner), std::move(p_info)}, "tips");
+
+        IgnitionMenuRenderOptions opts{};
+        opts.show_logo = true;
+        opts.show_corners = (assets != nullptr);
+        opts.backdrop_aspect = BackdropAspect::cover;
+
+        // 1-line tooltip + 8 rows
+        require(renderer.render_screen(pipeline, backdrop, bands, fonts, assets, tmenu, 1280, 720,
+                                       opts),
+                "render_screen (8 rows + 1-line tooltip) failed");
+        assert_gl_hygiene(gl, "IgnitionMenuRenderer::render_screen(8row+tip1)");
+        require(renderer.hit_rects().size() == 8u, "8-row page must emit 8 hit rects");
+
+        // 2-line wrapped tooltip + overlay mode
+        tmenu.select_index(1);
+        require(renderer.render_screen(pipeline, backdrop, bands, fonts, assets, tmenu, 1280, 720,
+                                       opts),
+                "render_screen (8 rows + 2-line tooltip) failed");
+        assert_gl_hygiene(gl, "IgnitionMenuRenderer::render_screen(8row+tip2)");
+        opts.paused_race_overlay = true;
+        require(renderer.render_overlay(fonts, assets, tmenu, 1280, 720, opts),
+                "render_overlay (2-line tooltip) failed");
+        assert_gl_hygiene(gl, "IgnitionMenuRenderer::render_overlay(tip2)");
+        opts.paused_race_overlay = false;
+
+        // top_banner confirmation page
+        tmenu.push_page("confirm_retail");
+        require(renderer.render_screen(pipeline, backdrop, bands, fonts, assets, tmenu, 1280, 720,
+                                       opts),
+                "render_screen (top_banner) failed");
+        assert_gl_hygiene(gl, "IgnitionMenuRenderer::render_screen(top_banner)");
+
+        // info_lines page
+        tmenu.push_page("info");
+        require(renderer.render_screen(pipeline, backdrop, bands, fonts, assets, tmenu, 1280, 720,
+                                       opts),
+                "render_screen (info_lines) failed");
+        assert_gl_hygiene(gl, "IgnitionMenuRenderer::render_screen(info_lines)");
+
+        // Closed iris wave (wave_active = true, wave_progress = 0.0f) must black out screen
+        if (assets) {
+            opts.wave_active = true;
+            opts.wave_progress = 0.0f;
+            require(renderer.render_screen(pipeline, backdrop, bands, fonts, assets, tmenu, 1280,
+                                           720, opts),
+                    "render_screen (closed iris wave) failed");
+            assert_gl_hygiene(gl, "IgnitionMenuRenderer::render_screen(closed_iris)");
+            std::vector<rd::u8> px(1280u * 720u * 4u, 255u);
+            gl.ReadPixels(0, 0, 1280, 720, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
+            int non_black = 0;
+            for (std::size_t i = 0; i < px.size(); i += 4) {
+                if (px[i] > 4 || px[i + 1] > 4 || px[i + 2] > 4) ++non_black;
+            }
+            require(non_black == 0, "closed iris wave (wave_active=true, progress=0) leaked pixels");
+        }
     }
 
     renderer.shutdown();

@@ -2,7 +2,7 @@
 
 This document specifies the design, red/blue stepped-band visual grammar, headless `IgnitionMenu` engine, extended widget catalog, multi-page Enhanced Settings hierarchy, screen conversions (Enhanced Settings, Enhanced Network Dialog, Pre-Game Main Menu), layout/typography/input contracts, and phased implementation roadmap for making Enhanced Edition's menus look, sound, and navigate like the original *Ignition* (1997) menu while supporting modern controls and upcoming asset packs.
 
-> **Status**: **Design Specification & Phased Implementation Roadmap (Planned)**. Preserves the **zero-core-touch invariant** (`git diff port/core/ decomp/` empty), keeps **Play Original** and the **`F1` / Gamepad `R3` Original Graphics** toggle completely untouched, and connects cleanly to [`asset_pack_architecture.md`](asset_pack_architecture.md) so Phase 2 procedural SDF chrome and Phase 6 Asset Packs drop directly into this menu engine with zero UI rewrites.
+> **Status**: **Implemented (Core `IgnitionMenu` System, Enhanced Settings with Tooltips, Enhanced Network Dialog, Pre-Game Main Menu, and Phase 1 Retail In-Game Menu Migration); Phase 2 (Track Select, 3D Car Select, Best Times & Lobby on `480x360`) Planned**. Preserves the **zero-core-touch invariant** (`git diff port/core/ decomp/` empty), keeps **Play Original** and the **`F1` / Gamepad `R3` Original Graphics** toggle completely untouched, and connects cleanly to [`asset_pack_architecture.md`](asset_pack_architecture.md) so Phase 2 procedural SDF chrome and Phase 6 Asset Packs drop directly into this menu engine with zero UI rewrites.
 
 ---
 
@@ -53,10 +53,12 @@ flowchart TD
 
 ### What Moves vs. What Stays on Clay
 
-- **Moves to `IgnitionMenu` + `IgnitionMenuRenderer`**:
+- **Moves to `IgnitionMenu` + `IgnitionMenuRenderer` (`480x360` square-pixel canvas)**:
   - **Pre-Game Main Menu** (`main_menu.cpp`) — shares the unified engine and authentic red-band focus + retail menu SFX when assets are loaded.
-  - **Enhanced Settings** (`F2` and `Options → Graphics` page `10`).
-  - **Enhanced Network Game Dialog** (`Host / Join TCP` IPv4 + Port).
+  - **Enhanced Settings** (`F2` and `Options → Graphics` page `10`) — with 1–2 line `MENUBKG.DAT` + `MINI.LFT` tooltips above the footer.
+  - **Enhanced Network Game Dialog** (`Host / Join TCP` IPv4 + Port) — with tooltips.
+  - **Retail In-Game Menus — Phase 1 (Implemented)** (`enhanced_in_game_menu.cpp`): read-only `rd_core` → `IgnitionMenu` adapter covering pages `0..13`, `18..20`, `22..23` (Main Menu, Options, Game/Sound/Player/Key Bindings, Race Mode, Multiplayer, Confirmations, Info pages) with mouse hover/click support bridged through `EnhancedInputProxy` key taps.
+  - **Retail In-Game Menus — Phase 2 (Planned)**: migrating Track Select (`15`), 3D Car Select (`16..17`), Best Times (`21`), and Multiplayer Lobby (`14`) onto the same `480x360` `IgnitionMenuRenderer` scene.
   - **Future Asset Packs / Custom Content menus** (reusing `reorderable_toggle`, `confirm_action`, and pagination directly).
 - **Stays on `ClayGlRenderer`**:
   - **Pre-Asset Media Launcher** (`launcher_ui.cpp`), which runs before retail `.LFT` / `MENUBKG.DAT` / `MENU.TAB` assets exist.
@@ -178,11 +180,11 @@ Contextual feedback uses authentic *Ignition* placement:
 
 Two host contexts share the exact same `IgnitionMenuController` + `IgnitionMenuRenderer`:
 
-- **In-Menu Context (`!ctx.game.in_race`)**: Renders on `HdInGameMenuRenderer`'s `GlIndexedPipeline` with live advancing `HdMenuBackdrop` (`TEST.PFM`), `IGN_LOGO.PIC`, two-column `MENUBKG.DAT` bands composited through `MENU.TAB` (Layer `3`), 4 rounded screen corners (`N_SYSGFX.PIC`), `kWaveFrag` circle wave transition on enter / subpage change / exit, and crisp `.LFT` + FreeType text pass.
+- **In-Menu Context (`!ctx.game.in_race`)**: Renders on `HdInGameMenuRenderer`'s `GlIndexedPipeline` with live advancing `HdMenuBackdrop` (`TEST.PFM`), `IGN_LOGO.PIC`, left-aligned `MENUBKG.DAT` bands composited through `MENU.TAB` (Layer `3`), 4 rounded screen corners (`N_SYSGFX.PIC`), and crisp `.LFT` + FreeType text pass (instant page switching matching retail *Ignition*, reserving `kWaveFrag` for race/game transitions).
 - **In-Race Paused Context (`ctx.game.in_race && ctx.platform.race_paused`)**: Renders the live paused race canvas first (Enhanced or Classic), then composites the exact same translucent `MENUBKG.DAT` bands + `.LFT` + FreeType text directly over the scene using `.PAN` (or `MENU.TAB`) LUT shading — **without** `IGN_LOGO.PIC` and **without** an opaque dark modal box, matching native `draw_pause()`.
 - **Seamless `Options → Graphics` (`page == 10`) handoff**:
   - Preserve `EnhancedRunner`'s `pending_exit_page_10` / `exit_page_10_guard` tap-out so closing Enhanced Settings never leaks an `Esc` tap into the Main Menu.
-  - Trigger a short `kWaveFrag` circle wave transition entering and exiting `ENHANCED OPTIONS` so `OPTIONS → GRAPHICS` feels native to *Ignition*.
+  - Switch instantaneously between `OPTIONS` and `ENHANCED OPTIONS` (and between subpages), matching every other *Ignition* menu page.
   - Forward every emitted `MenuSoundEvent` directly to `engine.play_menu_sound(slot, 65000, 22000)`.
 
 ### 5.2 Enhanced Network Game Dialog (`Host / Join TCP`)
@@ -211,20 +213,21 @@ Migrates the 3-option Main Menu (`PLAY ORIGINAL`, `PLAY ENHANCED`, `EXIT`) onto 
 
 ## 6. Layout, Typography & Input Specification
 
-### `320×200` 4:3 Safe-Area Coordinate Contract
+### `480×360` 4:3 Safe-Area Coordinate Contract
 
-Matches [`HdInGameMenuRenderer`](../port/enhanced/src/hd_in_game_menu_renderer.cpp):
+Matches [`HdInGameMenuRenderer`](../port/enhanced/src/hd_in_game_menu_renderer.cpp)'s centered 4:3 safe area with square-pixel integer scaling (`2×`/`3×`/`4×`/`6×` at 720p/1080p/1440p/4K):
 
 ```text
 unit      = max(1, min(fb_w / 4, fb_h / 3))
 ui_canvas = { (fb_w - 4 * unit) / 2, (fb_h - 3 * unit) / 2, 4 * unit, 3 * unit }
 ```
 
-- **Row spacing**: `row_y = 70 + visible_row * 19` (matching retail `p0_10_visuals` `y = 72, 91, 110, 129, 148, 167`). Each band sets `cell = row_y / 19`, `offset = row_y % 19 - 12`, `panel.x = text_x - 13`.
-- **Single-column action/nav pages**: Centered at `text_x = 160 - text_w / 2`, `alternate = false` (red).
+- **Row spacing**: `19`-unit vertical steps so `rd_draw_panels` generates authentic curved S-joins. Each band sets `cell = row_y / 19`, `offset = row_y % 19 - 12`, `panel.x = text_x - 13`.
+- **Single-column action/nav pages**: Left-aligned to a shared `left_x = max(34, 240 - max_lw / 2)` (block centered under `IGN_LOGO.PIC`, crisp straight left chrome edge), `alternate = false` (red).
 - **Two-column option pages**:
-  - Left label column (red, `alternate = false`): anchored at `left_x = 24`.
-  - Right value column (blue, `alternate = true`): anchored at `right_x = 176`, dynamically shifted right if needed to guarantee at least a `24`-unit gap between `left_x + max_left_w` and `right_x` so chrome join caps never overlap.
+  - Left label column (red, `alternate = false`) and single-column action rows (such as `BACK`): left-aligned to `left_x`.
+  - Right value column (blue, `alternate = true`): anchored at `right_x = left_x + max_left_w + 40`, measured across all items and options on the page so columns stay rock-steady and chrome join caps never overlap.
+- **Tooltips**: Focused items with `MenuItem::tooltip` render as a 1–2 line word-wrapped blue `MENUBKG.DAT` + `MINI.LFT` pill bar above the bottom footer hint.
 - **Separate-column `rd_draw_panels` submission rule**: Submit left-column red bands and right-column blue bands in **separate** `draw_menu_panels` passes so curved S-joins only connect vertically adjacent bands within the same column and never bleed horizontally across the center gap.
 
 ### Typography & `.LFT` + FreeType Parity

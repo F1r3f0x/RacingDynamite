@@ -344,6 +344,7 @@ void GlUiRenderer::draw_settings_overlay(int fb_w, int fb_h, const EnhancedSetti
     cached_settings_h_ = fb_h;
     cached_settings_paused_ = paused_race_overlay;
     cached_net_w_ = cached_net_h_ = 0;
+    cached_ingame_w_ = cached_ingame_h_ = 0;
 }
 
 bool GlUiRenderer::draw_settings_screen(rd::ui::GlIndexedPipeline& pipeline,
@@ -367,6 +368,7 @@ bool GlUiRenderer::draw_settings_screen(rd::ui::GlIndexedPipeline& pipeline,
     cached_settings_h_ = fb_h;
     cached_settings_paused_ = false;
     cached_net_w_ = cached_net_h_ = 0;
+    cached_ingame_w_ = cached_ingame_h_ = 0;
     return ok;
 }
 
@@ -386,6 +388,7 @@ rd::ui::MenuHitResult GlUiRenderer::hit_test_settings(int fb_w, int fb_h, float 
         cached_settings_h_ = fb_h;
         cached_settings_paused_ = paused_race_overlay;
         cached_net_w_ = cached_net_h_ = 0;
+        cached_ingame_w_ = cached_ingame_h_ = 0;
     }
     return ignition_menu_renderer_.hit_test(mx, my);
 }
@@ -411,6 +414,7 @@ void GlUiRenderer::draw_network_dialog(int fb_w, int fb_h, const NetworkDialogSt
     cached_net_w_ = fb_w;
     cached_net_h_ = fb_h;
     cached_settings_w_ = cached_settings_h_ = 0;
+    cached_ingame_w_ = cached_ingame_h_ = 0;
 }
 
 bool GlUiRenderer::draw_network_screen(rd::ui::GlIndexedPipeline& pipeline,
@@ -434,6 +438,7 @@ bool GlUiRenderer::draw_network_screen(rd::ui::GlIndexedPipeline& pipeline,
     cached_net_w_ = fb_w;
     cached_net_h_ = fb_h;
     cached_settings_w_ = cached_settings_h_ = 0;
+    cached_ingame_w_ = cached_ingame_h_ = 0;
     return ok;
 }
 
@@ -450,6 +455,50 @@ rd::ui::MenuHitResult GlUiRenderer::hit_test_network(int fb_w, int fb_h, float m
         cached_net_w_ = fb_w;
         cached_net_h_ = fb_h;
         cached_settings_w_ = cached_settings_h_ = 0;
+        cached_ingame_w_ = cached_ingame_h_ = 0;
+    }
+    return ignition_menu_renderer_.hit_test(mx, my);
+}
+
+bool GlUiRenderer::draw_in_game_menu_screen(rd::ui::GlIndexedPipeline& pipeline,
+                                            rd::ui::HdMenuBackdrop& backdrop,
+                                            rd::ui::MenuBandCompositor& bands, int fb_w, int fb_h,
+                                            const EnhancedInGameMenu& menu,
+                                            rd::ui::BackdropAspect backdrop_aspect,
+                                            GLuint target_fbo, f64 time_seconds) {
+    if (!gl_ || fb_w <= 0 || fb_h <= 0) return false;
+    rd::ui::IgnitionMenuRenderOptions opts{};
+    opts.show_logo = menu.show_logo();
+    opts.show_corners = menu.show_corners() && menu_assets_ && menu_assets_->loaded();
+    opts.paused_race_overlay = false;
+    opts.backdrop_aspect = backdrop_aspect;
+    opts.wave_active = menu.wave_active();
+    opts.wave_progress = menu.wave_progress();
+    opts.time_seconds = time_seconds;
+    opts.notice_text = menu.active_notice();
+    opts.target_fbo = target_fbo;
+    const bool ok = ignition_menu_renderer_.render_screen(
+        pipeline, backdrop, bands, font_atlas_, menu_assets_, menu.controller(), fb_w, fb_h, opts);
+    cached_ingame_w_ = fb_w;
+    cached_ingame_h_ = fb_h;
+    cached_settings_w_ = cached_settings_h_ = 0;
+    cached_net_w_ = cached_net_h_ = 0;
+    return ok;
+}
+
+rd::ui::MenuHitResult GlUiRenderer::hit_test_in_game_menu(
+    int fb_w, int fb_h, float mx, float my, const EnhancedInGameMenu& menu) const noexcept {
+    if (fb_w <= 0 || fb_h <= 0) return {};
+    if (cached_ingame_w_ != fb_w || cached_ingame_h_ != fb_h) {
+        rd::ui::IgnitionMenuRenderOptions opts{};
+        opts.show_logo = menu.show_logo();
+        opts.show_corners = menu.show_corners() && menu_assets_ && menu_assets_->loaded();
+        ignition_menu_renderer_.ensure_layout(font_atlas_, menu_assets_, menu.controller(), fb_w,
+                                              fb_h, opts);
+        cached_ingame_w_ = fb_w;
+        cached_ingame_h_ = fb_h;
+        cached_settings_w_ = cached_settings_h_ = 0;
+        cached_net_w_ = cached_net_h_ = 0;
     }
     return ignition_menu_renderer_.hit_test(mx, my);
 }

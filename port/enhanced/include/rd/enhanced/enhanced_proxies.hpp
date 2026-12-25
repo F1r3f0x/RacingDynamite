@@ -53,6 +53,7 @@ class EnhancedInputProxy final : public hal::IInputSource {
     static constexpr u8 kScanEsc = 1;
     static constexpr u8 kScanMinus = 12;
     static constexpr u8 kScanEquals = 13;
+    static constexpr u8 kScanEnter = 28;
     static constexpr u8 kScanF1 = 59;
     static constexpr u8 kScanF2 = 60;
     static constexpr u8 kScanF3 = 61;
@@ -61,6 +62,10 @@ class EnhancedInputProxy final : public hal::IInputSource {
     static constexpr u8 kScanF12 = 88;
     static constexpr u8 kScanKpMinus = 74;
     static constexpr u8 kScanKpPlus = 78;
+    static constexpr u8 kScanUp = 200;
+    static constexpr u8 kScanLeft = 203;
+    static constexpr u8 kScanRight = 205;
+    static constexpr u8 kScanDown = 208;
 
     explicit EnhancedInputProxy(hal::IInputSource& upstream) noexcept : upstream_(upstream) {}
 

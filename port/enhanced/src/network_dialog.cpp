@@ -115,6 +115,7 @@ void NetworkDialogState::sync_ignition_menu(rd::ui::IgnitionMenuController& out)
     rd::ui::MenuItem role{};
     role.id = "role";
     role.label = "SESSION MODE";
+    role.tooltip = "CHOOSE WHETHER TO HOST OR JOIN A TCP RACE";
     role.kind = rd::ui::MenuItemKind::toggle;
     role.bool_value = join_;
     role.on_label = "JOIN";
@@ -123,6 +124,8 @@ void NetworkDialogState::sync_ignition_menu(rd::ui::IgnitionMenuController& out)
     rd::ui::MenuItem ip{};
     ip.id = "ip_address";
     ip.label = join_ ? "HOST IP" : "BIND IP";
+    ip.tooltip = join_ ? "IPV4 ADDRESS OF THE HOST TO CONNECT TO"
+                       : "LOCAL IPV4 INTERFACE TO LISTEN ON";
     ip.kind = rd::ui::MenuItemKind::text_field;
     ip.text_value = ip_;
     ip.placeholder = "127.0.0.1";
@@ -132,6 +135,7 @@ void NetworkDialogState::sync_ignition_menu(rd::ui::IgnitionMenuController& out)
     rd::ui::MenuItem port{};
     port.id = "port";
     port.label = "TCP PORT";
+    port.tooltip = "TCP PORT NUMBER USED FOR MULTIPLAYER TRAFFIC";
     port.kind = rd::ui::MenuItemKind::text_field;
     port.text_value = port_;
     port.placeholder = "24700";
@@ -141,11 +145,14 @@ void NetworkDialogState::sync_ignition_menu(rd::ui::IgnitionMenuController& out)
     rd::ui::MenuItem connect{};
     connect.id = "connect";
     connect.label = join_ ? "JOIN GAME" : "HOST GAME";
+    connect.tooltip = join_ ? "CONNECT TO THE HOST AND ENTER THE LOBBY"
+                            : "OPEN THE TCP LOBBY AND WAIT FOR PLAYERS";
     connect.kind = rd::ui::MenuItemKind::action;
 
     rd::ui::MenuItem cancel{};
     cancel.id = "cancel";
     cancel.label = "CANCEL";
+    cancel.tooltip = "RETURN TO MULTIPLAYER MENU WITHOUT CONNECTING";
     cancel.kind = rd::ui::MenuItemKind::action;
 
     page.items = {std::move(role), std::move(ip), std::move(port), std::move(connect),

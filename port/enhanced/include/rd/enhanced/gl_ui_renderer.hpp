@@ -3,6 +3,7 @@
 
 #include <rd/enhanced/debug_overlay.hpp>
 #include <rd/enhanced/enhanced_config.hpp>
+#include <rd/enhanced/enhanced_in_game_menu.hpp>
 #include <rd/enhanced/enhanced_proxies.hpp>
 #include <rd/enhanced/gl_api.hpp>
 #include <rd/enhanced/network_dialog.hpp>
@@ -68,6 +69,12 @@ class GlUiRenderer {
                              const NetworkDialogState& dlg,
                              rd::ui::BackdropAspect backdrop_aspect, f32 wave_progress,
                              f64 time_seconds = 0.0);
+    bool draw_in_game_menu_screen(rd::ui::GlIndexedPipeline& pipeline,
+                                  rd::ui::HdMenuBackdrop& backdrop,
+                                  rd::ui::MenuBandCompositor& bands, int fb_w, int fb_h,
+                                  const EnhancedInGameMenu& menu,
+                                  rd::ui::BackdropAspect backdrop_aspect, GLuint target_fbo = 0,
+                                  f64 time_seconds = 0.0);
     void draw_perf_overlay(int fb_w, int fb_h, const PerfOverlayData& data);
     void draw_debug_overlay(int fb_w, int fb_h, const DebugOverlayData& data);
 
@@ -76,6 +83,8 @@ class GlUiRenderer {
                                             bool paused_race_overlay = false) const noexcept;
     rd::ui::MenuHitResult hit_test_network(int fb_w, int fb_h, float mx, float my,
                                            const NetworkDialogState& dlg) const noexcept;
+    rd::ui::MenuHitResult hit_test_in_game_menu(int fb_w, int fb_h, float mx, float my,
+                                                const EnhancedInGameMenu& menu) const noexcept;
     int hit_test_settings_row(int fb_w, int fb_h, float mx, float my,
                               const EnhancedSettingsMenu& menu,
                               bool paused_race_overlay = false) const noexcept;
@@ -106,6 +115,8 @@ class GlUiRenderer {
     mutable bool cached_settings_paused_ = false;
     mutable int cached_net_w_ = 0;
     mutable int cached_net_h_ = 0;
+    mutable int cached_ingame_w_ = 0;
+    mutable int cached_ingame_h_ = 0;
 
     // Lightweight 8x8 quad batcher for F3 PerfOverlay sparkline
     GLuint ui_prog_ = 0;

@@ -668,9 +668,11 @@ void run_instant_classic_toggle_check(rd::enhanced::GlRaceRenderer& renderer,
     bool hit_row0 = false;
     bool hit_row5 = false;
     for (float py = 80.0f; py < static_cast<float>(kH) - 10.0f; py += 6.0f) {
-        const int hr = ui.hit_test_settings_row(kW, kH, 640.0f, py, menu, true);
-        if (hr == 0) hit_row0 = true;
-        if (hr == 5) hit_row5 = true;
+        for (float px : {480.0f, 540.0f, 640.0f}) {
+            const int hr = ui.hit_test_settings_row(kW, kH, px, py, menu, true);
+            if (hr == 0) hit_row0 = true;
+            if (hr == 5) hit_row5 = true;
+        }
     }
     require(hit_row0, "hit_test_settings_row failed for hub row 0");
     require(hit_row5, "hit_test_settings_row failed for hub row 5");
@@ -1515,8 +1517,23 @@ int main(int argc, char** argv) {
                         assert_all_in_lft(mini_lft, pg->title, "page title");
                         for (const auto& it : pg->items) {
                             assert_all_in_lft(red_lft, it.label, "item label");
+                            if (!it.tooltip.empty()) {
+                                assert_all_in_lft(mini_lft, it.tooltip, "item tooltip");
+                            }
                             for (const auto& opt : it.options) {
                                 assert_all_in_lft(red_lft, opt, "cycler option");
+                            }
+                        }
+                    }
+
+                    rd::enhanced::NetworkDialogState ndlg_check;
+                    ndlg_check.open("127.0.0.1:24700", false, true);
+                    rd::ui::IgnitionMenuController nctrl;
+                    ndlg_check.sync_ignition_menu(nctrl);
+                    if (const auto* npg = nctrl.current_page()) {
+                        for (const auto& it : npg->items) {
+                            if (!it.tooltip.empty()) {
+                                assert_all_in_lft(mini_lft, it.tooltip, "network item tooltip");
                             }
                         }
                     }
@@ -1570,6 +1587,45 @@ int main(int argc, char** argv) {
                                                         hd_menu.band_compositor(), 1280, 720, ndlg,
                                                         rd::ui::BackdropAspect::cover, 0.0f),
                         "draw_network_screen failed");
+
+                // Verify EnhancedInGameMenu rendering & hit-testing on retail pages 23, 22, 9, 0
+                {
+                    rd::EngineContext mctx{};
+                    mctx.game.menu_state = 1;
+                    mctx.game.in_race = 0;
+                    mctx.intro.elapsed = 0.0;
+                    mctx.menu_graphics.ready = true;
+                    mctx.menu_graphics.lookup.assign(65536u, 0u);
+                    mctx.fonts.system_fonts = {0, 1, 2, 3, 4, 5, 6, 7};
+                    mctx.menu.values[24][0] = 0;
+
+                    rd::enhanced::EnhancedInGameMenu igm;
+                    for (rd::i32 pg : {23, 22, 9, 0}) {
+                        mctx.menu.active_page = pg;
+                        mctx.menu.selected_item = 0;
+                        require(igm.sync(mctx), "EnhancedInGameMenu::sync failed on page " +
+                                                    std::to_string(pg));
+                        while (gl.GetError() != GL_NO_ERROR) {}
+                        require(ui_renderer.draw_in_game_menu_screen(
+                                    hd_menu.pipeline(), hd_menu.backdrop(),
+                                    hd_menu.band_compositor(), 1280, 720, igm,
+                                    rd::ui::BackdropAspect::cover, 0, 0.5),
+                                "draw_in_game_menu_screen failed on page " + std::to_string(pg));
+                        require(gl.GetError() == GL_NO_ERROR,
+                                "GL error after draw_in_game_menu_screen on page " +
+                                    std::to_string(pg));
+                        bool hit_row = false;
+                        for (float py = 140.0f; py <= 640.0f; py += 10.0f) {
+                            if (ui_renderer.hit_test_in_game_menu(1280, 720, 640.0f, py, igm)
+                                    .item_index >= 0) {
+                                hit_row = true;
+                                break;
+                            }
+                        }
+                        require(hit_row, "hit_test_in_game_menu failed on page " +
+                                             std::to_string(pg));
+                    }
+                }
                 hd_menu.shutdown();
 
                 ui_renderer.set_menu_assets(nullptr);

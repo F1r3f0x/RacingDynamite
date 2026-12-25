@@ -739,7 +739,35 @@ void test_ignition_menu_controller() {
                 ctrl.current_page()->id == "hub",
             "Back on subpage must pop to hub");
 
-    std::cout << "  [OK] IgnitionMenuController (stack, pagination, disabled skip, all 10 kinds)\n";
+    // Tooltips, focused_tooltip() & per-page max_visible_rows override
+    {
+        MenuPage p8{};
+        p8.id = "eight";
+        p8.max_visible_rows = 8;
+        for (int i = 0; i < 8; ++i) {
+            MenuItem it{};
+            it.id = "r" + std::to_string(i);
+            it.label = "ROW " + std::to_string(i);
+            it.tooltip = "TOOLTIP FOR ROW " + std::to_string(i);
+            it.kind = (i == 7) ? MenuItemKind::confirm_action : MenuItemKind::action;
+            it.confirm_prompt = "CONFIRM?";
+            p8.items.push_back(std::move(it));
+        }
+        IgnitionMenuController c2;
+        c2.set_pages({std::move(p8)}, "eight");
+        require(c2.max_visible_rows() == 8 && c2.subpage_count() == 1,
+                "max_visible_rows=8 must keep 8 rows on 1 subpage");
+        require(c2.focused_tooltip() == "TOOLTIP FOR ROW 0",
+                "focused_tooltip must return active item tooltip");
+        c2.select_index(7);
+        require(c2.focused_tooltip() == "TOOLTIP FOR ROW 7",
+                "focused_tooltip must follow selection");
+        c2.handle_command(MenuCommand::confirm);
+        require(c2.in_confirm_prompt() && c2.focused_tooltip().empty(),
+                "focused_tooltip must be empty inside confirm prompt");
+    }
+
+    std::cout << "  [OK] IgnitionMenuController (stack, pagination, disabled skip, tooltips, max_visible_rows, all 10 kinds)\n";
 }
 
 } // namespace

@@ -72,6 +72,7 @@ struct MenuStepEvent {
 struct MenuItem {
     std::string id;
     std::string label;
+    std::string tooltip;
     MenuItemKind kind = MenuItemKind::action;
     bool enabled = true;
 
@@ -110,9 +111,13 @@ struct MenuItem {
 struct MenuPage {
     std::string id;
     std::string title;
+    std::string top_banner;
+    std::vector<std::string> info_lines;
     std::string footer_hint;
     bool two_column = false;
     bool show_logo = true;
+    i32 max_visible_rows = 0;
+    i32 min_right_col_width = 0;
     std::vector<MenuItem> items;
 
     bool uses_two_columns() const noexcept;
@@ -132,9 +137,11 @@ class IgnitionMenuController {
 
     i32 stack_depth() const noexcept { return static_cast<i32>(stack_.size()); }
     i32 selected_index() const noexcept;
+    i32 max_visible_rows() const noexcept;
     i32 current_subpage() const noexcept;
     i32 subpage_count() const noexcept;
     i32 confirm_selected_index() const noexcept { return confirm_selected_; }
+    std::string_view focused_tooltip() const noexcept;
 
     bool is_editing() const noexcept { return editing_; }
     bool is_binding_key() const noexcept { return binding_key_; }

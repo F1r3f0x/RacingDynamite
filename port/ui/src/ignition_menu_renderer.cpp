@@ -241,6 +241,8 @@ void IgnitionMenuRenderer::shutdown() {
     sprites_uploaded_ = false;
     left_panels_.clear();
     right_panels_.clear();
+    banner_panels_.clear();
+    tooltip_panels_.clear();
     left_scratch_.clear();
     right_scratch_.clear();
     merged_layer_.clear();
@@ -296,6 +298,8 @@ void IgnitionMenuRenderer::compute_layout(UiFontAtlas& fonts, const MenuAssetBun
     ui_canvas_ = compute_4_3_canvas(fb_w, fb_h);
     left_panels_.clear();
     right_panels_.clear();
+    banner_panels_.clear();
+    tooltip_panels_.clear();
     captions_.clear();
     sliders_.clear();
     fallback_bands_.clear();
@@ -344,6 +348,9 @@ void IgnitionMenuRenderer::compute_layout(UiFontAtlas& fonts, const MenuAssetBun
     const bool cursor_on = (std::fmod(std::max(0.0, opts.time_seconds), 0.7) < 0.35);
     constexpr i32 kCenterX = kCanvasW / 2;
 
+    const std::string_view raw_tooltip = menu.focused_tooltip();
+    const bool has_tooltip = !raw_tooltip.empty();
+
     if (menu.in_confirm_prompt()) {
         const std::string prompt = to_upper_ascii(menu.confirm_prompt_text());
         const i32 pw = measure_320(UiFontId::lft_blue_lite, prompt, true);
@@ -354,37 +361,60 @@ void IgnitionMenuRenderer::compute_layout(UiFontAtlas& fonts, const MenuAssetBun
                              UiFontId::lft_blue_lite, prompt, true, false});
 
         static constexpr std::array<const char*, 2> kChoices = {"YES", "NO"};
+        i32 max_choice_w = 20;
+        for (i32 i = 0; i < 2; ++i) {
+            const bool focused = (menu.confirm_selected_index() == i);
+            const UiFontId fid = pick_band_font(focused, true, false);
+            max_choice_w =
+                std::max(max_choice_w, measure_320(fid, kChoices[static_cast<std::size_t>(i)], true));
+        }
+        const i32 choice_x = kCenterX - max_choice_w / 2;
         for (i32 i = 0; i < 2; ++i) {
             const bool focused = (menu.confirm_selected_index() == i);
             const UiFontId fid = pick_band_font(focused, true, false);
             const i32 w = measure_320(fid, kChoices[static_cast<std::size_t>(i)], true);
-            const i32 tx = kCenterX - w / 2;
             const i32 ty = prompt_y + 38 + i * 19;
-            push_band(tx, ty, w, false, focused, true);
-            captions_.push_back({static_cast<f32>(tx), static_cast<f32>(ty), fid,
+            push_band(choice_x, ty, w, false, focused, true);
+            captions_.push_back({static_cast<f32>(choice_x), static_cast<f32>(ty), fid,
                                  kChoices[static_cast<std::size_t>(i)], true, false});
-            const PixelRect full = to_fb_rect(tx - 14, ty - 2, tx + std::max<i32>(20, w) + 16, ty + 17);
+            const PixelRect full =
+                to_fb_rect(choice_x - 14, ty - 2, choice_x + std::max<i32>(20, w) + 16, ty + 17);
             hit_rects_.push_back({i, full, full, {}, {}, {}, {}, false});
         }
     } else if (const auto* page = menu.current_page(); page && !page->items.empty()) {
         const i32 n = static_cast<i32>(page->items.size());
-        const i32 start = menu.current_subpage() * IgnitionMenuController::kMaxVisibleRows;
-        const i32 end = std::min(n, start + IgnitionMenuController::kMaxVisibleRows);
+        const i32 max_vis = menu.max_visible_rows();
+        const i32 start = menu.current_subpage() * max_vis;
+        const i32 end = std::min(n, start + max_vis);
         const i32 vis_count = end - start;
         const bool two_col = page->uses_two_columns();
         const bool has_title = !page->title.empty();
+        const bool has_banner = !page->top_banner.empty();
 
         const i32 block_h = vis_count * 19;
+        const i32 bot_limit = has_tooltip ? 282 : 330;
         i32 base_y = 140;
         if (opts.paused_race_overlay || !opts.show_logo) {
-            base_y = std::max<i32>(has_title ? 72 : 52, (kCanvasH - block_h) / 2);
+            const i32 min_top = has_banner ? 96 : (has_title ? 72 : 52);
+            const i32 avail_h = bot_limit - min_top;
+            base_y = min_top + std::max<i32>(0, (avail_h - block_h) / 2);
         } else {
-            const i32 top_limit = has_title ? 114 : 98;
-            constexpr i32 kBotLimit = 330;
-            base_y = top_limit + std::max<i32>(0, (kBotLimit - top_limit - block_h) / 3);
+            const i32 top_limit = has_banner ? 132 : (has_title ? 114 : 98);
+            base_y = top_limit + std::max<i32>(0, (bot_limit - top_limit - block_h) / 3);
         }
 
-        if (has_title) {
+        if (has_banner) {
+            const std::string banner_u = to_upper_ascii(page->top_banner);
+            const i32 bw = measure_320(UiFontId::lft_blue_lite, banner_u, true);
+            const i32 bx = kCenterX - bw / 2;
+            const i32 by = base_y - 34;
+            const i32 band_w = std::max<i32>(20, bw);
+            banner_panels_.push_back({bx - 13, by / 19, band_w, by % 19 - 12, true});
+            fallback_bands_.push_back({static_cast<f32>(bx - 10), static_cast<f32>(by - 2),
+                                       static_cast<f32>(band_w + 20), 17.0f, true, true, true});
+            captions_.push_back({static_cast<f32>(bx), static_cast<f32>(by),
+                                 UiFontId::lft_blue_lite, banner_u, true, false});
+        } else if (has_title) {
             const std::string title_u = to_upper_ascii(page->title);
             const i32 title_y = base_y - 24;
             captions_.push_back({static_cast<f32>(kCenterX), static_cast<f32>(title_y),
@@ -407,6 +437,15 @@ void IgnitionMenuRenderer::compute_layout(UiFontAtlas& fonts, const MenuAssetBun
         };
 
         if (!two_col) {
+            i32 max_lw = 20;
+            for (i32 i = 0; i < n; ++i) {
+                const auto& item = page->items[static_cast<std::size_t>(i)];
+                const bool focused = (i == menu.selected_index());
+                const UiFontId fid = pick_band_font(focused, item.enabled, false);
+                max_lw = std::max(
+                    max_lw, std::max<i32>(20, measure_320(fid, to_upper_ascii(item.label), true)));
+            }
+            const i32 left_x = std::max<i32>(34, kCenterX - max_lw / 2);
             for (i32 i = start; i < end; ++i) {
                 const auto& item = page->items[static_cast<std::size_t>(i)];
                 const i32 vi = i - start;
@@ -415,19 +454,19 @@ void IgnitionMenuRenderer::compute_layout(UiFontAtlas& fonts, const MenuAssetBun
                 const std::string lbl = to_upper_ascii(item.label);
                 const i32 lw = measure_320(fid, lbl, true);
                 const i32 band_w = std::max<i32>(20, lw);
-                const i32 tx = kCenterX - lw / 2;
                 const i32 ty = base_y + vi * 19;
-                push_band(tx, ty, lw, false, focused, item.enabled);
+                push_band(left_x, ty, lw, false, focused, item.enabled);
                 captions_.push_back(
-                    {static_cast<f32>(tx), static_cast<f32>(ty), fid, lbl, true, false});
-                const PixelRect full = to_fb_rect(tx - 14, ty - 2, tx + band_w + 16, ty + 17);
+                    {static_cast<f32>(left_x), static_cast<f32>(ty), fid, lbl, true, false});
+                const PixelRect full =
+                    to_fb_rect(left_x - 14, ty - 2, left_x + band_w + 16, ty + 17);
                 hit_rects_.push_back({i, full, full, {}, {}, {}, {}, false});
             }
         } else {
             // Measure across all items & options on the page so columns stay rock-steady and
             // never collide regardless of which cycler option is selected.
             i32 max_left_w = 0;
-            i32 max_right_w = 0;
+            i32 max_right_w = page->min_right_col_width;
             for (i32 i = 0; i < n; ++i) {
                 const auto& item = page->items[static_cast<std::size_t>(i)];
                 if (!item.has_value_band()) continue;
@@ -481,7 +520,7 @@ void IgnitionMenuRenderer::compute_layout(UiFontAtlas& fonts, const MenuAssetBun
                 const i32 left_band_w = std::max<i32>(20, lw);
 
                 if (!item.has_value_band()) {
-                    const i32 tx = kCenterX - lw / 2;
+                    const i32 tx = left_x;
                     push_band(tx, ty, lw, false, focused, item.enabled);
                     captions_.push_back(
                         {static_cast<f32>(tx), static_cast<f32>(ty), lfid, lbl, true, false});
@@ -542,6 +581,78 @@ void IgnitionMenuRenderer::compute_layout(UiFontAtlas& fonts, const MenuAssetBun
                 hit_rects_.push_back(hit);
             }
         }
+    } else if (const auto* page = menu.current_page(); page && !page->info_lines.empty()) {
+        const i32 count = static_cast<i32>(page->info_lines.size());
+        const i32 block_h = count * 19;
+        const i32 top_limit = (opts.paused_race_overlay || !opts.show_logo) ? 64 : 104;
+        const i32 base_y = top_limit + std::max<i32>(0, (320 - top_limit - block_h) / 3);
+        for (i32 i = 0; i < count; ++i) {
+            const std::string line_u = to_upper_ascii(page->info_lines[static_cast<std::size_t>(i)]);
+            if (line_u.empty()) continue;
+            const i32 lw = measure_320(UiFontId::lft_blue_lite, line_u, true);
+            const i32 band_w = std::max<i32>(20, lw);
+            const i32 tx = kCenterX - lw / 2;
+            const i32 ty = base_y + i * 19;
+            banner_panels_.push_back({tx - 13, ty / 19, band_w, ty % 19 - 12, true});
+            fallback_bands_.push_back({static_cast<f32>(tx - 10), static_cast<f32>(ty - 2),
+                                       static_cast<f32>(band_w + 20), 17.0f, true, true, true});
+            captions_.push_back({static_cast<f32>(tx), static_cast<f32>(ty),
+                                 UiFontId::lft_blue_lite, line_u, true, false});
+        }
+    }
+
+    // Ignition-styled MENUBKG.DAT + MINI.LFT tooltip bar above footer (1-2 lines word-wrapped)
+    if (has_tooltip) {
+        const UiFontId tip_font = has_lft ? UiFontId::lft_mini : UiFontId::ui_sans;
+        const std::string tip_u = to_upper_ascii(raw_tooltip);
+        constexpr i32 kMaxTooltipW = 396;
+        std::vector<std::string> tip_lines;
+        if (measure_320(tip_font, tip_u, true) <= kMaxTooltipW) {
+            tip_lines.push_back(tip_u);
+        } else {
+            std::string cur;
+            std::string rest;
+            std::size_t pos = 0;
+            while (pos < tip_u.size()) {
+                while (pos < tip_u.size() && tip_u[pos] == ' ') ++pos;
+                if (pos >= tip_u.size()) break;
+                const std::size_t end_pos = tip_u.find(' ', pos);
+                const std::string word = (end_pos == std::string::npos)
+                                             ? tip_u.substr(pos)
+                                             : tip_u.substr(pos, end_pos - pos);
+                pos = (end_pos == std::string::npos) ? tip_u.size() : (end_pos + 1);
+                if (tip_lines.empty()) {
+                    const std::string cand = cur.empty() ? word : (cur + " " + word);
+                    if (cur.empty() || measure_320(tip_font, cand, true) <= kMaxTooltipW) {
+                        cur = cand;
+                    } else {
+                        tip_lines.push_back(cur);
+                        rest = word;
+                    }
+                } else {
+                    rest = rest.empty() ? word : (rest + " " + word);
+                }
+            }
+            if (tip_lines.empty() && !cur.empty()) {
+                tip_lines.push_back(cur);
+            } else if (!rest.empty()) {
+                tip_lines.push_back(rest);
+            }
+        }
+        const i32 line_count = static_cast<i32>(tip_lines.size());
+        const i32 first_band_y = (line_count > 1) ? 290 : 302;
+        for (i32 li = 0; li < line_count; ++li) {
+            const std::string& tl = tip_lines[static_cast<std::size_t>(li)];
+            const i32 tw = measure_320(tip_font, tl, true);
+            const i32 band_w = std::max<i32>(20, tw + 8);
+            const i32 band_x = kCenterX - band_w / 2;
+            const i32 band_y = first_band_y + li * 19;
+            tooltip_panels_.push_back({band_x - 13, band_y / 19, band_w, band_y % 19 - 12, true});
+            fallback_bands_.push_back({static_cast<f32>(band_x - 10), static_cast<f32>(band_y - 2),
+                                       static_cast<f32>(band_w + 20), 17.0f, true, false, true});
+            captions_.push_back({static_cast<f32>(kCenterX), static_cast<f32>(band_y + 4), tip_font,
+                                 tl, true, true, 1.0f, 0.96f, 0.82f, 1.0f});
+        }
     }
 
     // Top-center red notice
@@ -584,7 +695,10 @@ void IgnitionMenuRenderer::ensure_layout(UiFontAtlas& fonts, const MenuAssetBund
 bool IgnitionMenuRenderer::build_merged_band_layer(const MenuAssetBundle& assets) {
     const std::size_t pad_bytes = static_cast<std::size_t>(kScratchW) * kCanvasH;
     merged_layer_.assign(static_cast<std::size_t>(kCanvasW) * kCanvasH, 0u);
-    if (left_panels_.empty() && right_panels_.empty()) return true;
+    if (left_panels_.empty() && right_panels_.empty() && banner_panels_.empty() &&
+        tooltip_panels_.empty()) {
+        return true;
+    }
 
     auto render_col = [&](const std::vector<MenuBandRow>& col, std::vector<u8>& scratch) {
         if (col.empty()) return true;
@@ -608,7 +722,8 @@ bool IgnitionMenuRenderer::build_merged_band_layer(const MenuAssetBundle& assets
         return true;
     };
 
-    return render_col(left_panels_, left_scratch_) && render_col(right_panels_, right_scratch_);
+    return render_col(left_panels_, left_scratch_) && render_col(right_panels_, right_scratch_) &&
+           render_col(banner_panels_, left_scratch_) && render_col(tooltip_panels_, right_scratch_);
 }
 
 void IgnitionMenuRenderer::ensure_rgba_sprites(const MenuAssetBundle& assets) {
@@ -944,7 +1059,8 @@ bool IgnitionMenuRenderer::render_screen(GlIndexedPipeline& pipeline, HdMenuBack
         bands.composite_corners(pipeline, *assets, corner_box, cscale, 3);
     }
 
-    if (opts.wave_progress > 0.0f) {
+    const bool draw_wave = opts.wave_active || opts.wave_progress > 0.0f;
+    if (draw_wave) {
         pipeline.draw_wave_overlay(backdrop_canvas, opts.wave_progress);
     }
 
@@ -978,7 +1094,7 @@ bool IgnitionMenuRenderer::render_screen(GlIndexedPipeline& pipeline, HdMenuBack
     rparams.clear_target = true;
     pipeline.resolve(rparams);
 
-    if (!(opts.wave_progress > 0.0f && opts.wave_progress <= 0.01f)) {
+    if (!(draw_wave && opts.wave_progress <= 0.01f)) {
         render_foreground_pass(fonts, assets, fb_w, fb_h, opts.target_fbo, false, false, false,
                                false, opts, true);
     }

@@ -30,47 +30,56 @@ constexpr std::array<ResPreset, 10> kPresets = {{
 
 constexpr int kCustomPresetIndex = static_cast<int>(kPresets.size()) - 1;
 
-rd::ui::MenuItem make_subpage(std::string id, std::string label, std::string target) {
+rd::ui::MenuItem make_subpage(std::string id, std::string label, std::string target,
+                              std::string tooltip = {}) {
     rd::ui::MenuItem it{};
     it.id = std::move(id);
     it.label = std::move(label);
+    it.tooltip = std::move(tooltip);
     it.kind = rd::ui::MenuItemKind::subpage;
     it.target_page_id = std::move(target);
     return it;
 }
 
-rd::ui::MenuItem make_action(std::string id, std::string label) {
+rd::ui::MenuItem make_action(std::string id, std::string label, std::string tooltip = {}) {
     rd::ui::MenuItem it{};
     it.id = std::move(id);
     it.label = std::move(label);
+    it.tooltip = std::move(tooltip);
     it.kind = rd::ui::MenuItemKind::action;
     return it;
 }
 
-rd::ui::MenuItem make_confirm(std::string id, std::string label, std::string prompt) {
+rd::ui::MenuItem make_confirm(std::string id, std::string label, std::string prompt,
+                              std::string tooltip = {}) {
     rd::ui::MenuItem it{};
     it.id = std::move(id);
     it.label = std::move(label);
+    it.tooltip = std::move(tooltip);
     it.kind = rd::ui::MenuItemKind::confirm_action;
     it.confirm_prompt = std::move(prompt);
     return it;
 }
 
 rd::ui::MenuItem make_cycler(std::string id, std::string label,
-                             std::vector<std::string> options, i32 selected = 0) {
+                             std::vector<std::string> options, i32 selected = 0,
+                             std::string tooltip = {}) {
     rd::ui::MenuItem it{};
     it.id = std::move(id);
     it.label = std::move(label);
+    it.tooltip = std::move(tooltip);
     it.kind = rd::ui::MenuItemKind::cycler;
     it.options = std::move(options);
     it.selected_option = selected;
     return it;
 }
 
-rd::ui::MenuItem make_toggle(std::string id, std::string label, bool value) {
+rd::ui::MenuItem make_toggle(std::string id, std::string label, bool value,
+                             std::string tooltip = {}) {
     rd::ui::MenuItem it{};
     it.id = std::move(id);
     it.label = std::move(label);
+    it.tooltip = std::move(tooltip);
     it.kind = rd::ui::MenuItemKind::toggle;
     it.bool_value = value;
     it.on_label = "ON";
@@ -78,10 +87,12 @@ rd::ui::MenuItem make_toggle(std::string id, std::string label, bool value) {
     return it;
 }
 
-rd::ui::MenuItem make_number(std::string id, std::string label, i32 val, i32 lo, i32 hi, i32 step) {
+rd::ui::MenuItem make_number(std::string id, std::string label, i32 val, i32 lo, i32 hi, i32 step,
+                             std::string tooltip = {}) {
     rd::ui::MenuItem it{};
     it.id = std::move(id);
     it.label = std::move(label);
+    it.tooltip = std::move(tooltip);
     it.kind = rd::ui::MenuItemKind::number_field;
     it.int_value = val;
     it.int_min = lo;
@@ -136,12 +147,18 @@ void EnhancedSettingsMenu::build_pages() {
     hub.two_column = false;
     hub.show_logo = true;
     hub.items = {
-        make_subpage("nav_display", "DISPLAY", "display"),
-        make_subpage("nav_graphics", "GRAPHICS", "graphics"),
-        make_subpage("nav_performance", "PERFORMANCE", "performance"),
-        make_subpage("nav_classic", "CLASSIC / DEBUG", "classic_debug"),
-        make_confirm("reset_defaults", "RESET DEFAULTS", "RESET ALL ENHANCED SETTINGS?"),
-        make_action("close", "BACK"),
+        make_subpage("nav_display", "DISPLAY", "display",
+                     "WINDOW MODE / RESOLUTION / ASPECT RATIO"),
+        make_subpage("nav_graphics", "GRAPHICS", "graphics",
+                     "HUD SCALE / MENU FILTER / BACKDROP / 3D SEAM FIX"),
+        make_subpage("nav_performance", "PERFORMANCE", "performance",
+                     "FPS LIMIT / VSYNC / INTERPOLATION / PERF HUD"),
+        make_subpage("nav_classic", "CLASSIC / DEBUG", "classic_debug",
+                     "ORIGINAL 1997 GRAPHICS MODE AND F11 DEBUG HUD"),
+        make_confirm("reset_defaults", "RESET DEFAULTS", "RESET ALL ENHANCED SETTINGS?",
+                     "RESTORE ALL ENHANCED OPTIONS TO DEFAULT VALUES"),
+        make_action("close", "BACK",
+                    "SAVE CHANGES TO ENHANCED.JSON AND RETURN"),
     };
 
     std::vector<std::string> res_opts;
@@ -153,12 +170,17 @@ void EnhancedSettingsMenu::build_pages() {
     display.title = "DISPLAY";
     display.two_column = true;
     display.items = {
-        make_cycler("display_mode", "DISPLAY MODE", {"WINDOWED", "BORDERLESS", "FULLSCREEN"}),
-        make_cycler("resolution_preset", "RESOLUTION", std::move(res_opts)),
-        make_number("custom_width", "CUSTOM WIDTH", static_cast<i32>(cfg_.custom_width), 320, 16384, 16),
-        make_number("custom_height", "CUSTOM HEIGHT", static_cast<i32>(cfg_.custom_height), 200, 16384, 16),
-        make_cycler("aspect_mode", "ASPECT / FOV", {"AUTO HOR+", "4:3"}),
-        make_action("back", "BACK"),
+        make_cycler("display_mode", "DISPLAY MODE", {"WINDOWED", "BORDERLESS", "FULLSCREEN"}, 0,
+                    "SWITCH BETWEEN WINDOWED / BORDERLESS / FULLSCREEN"),
+        make_cycler("resolution_preset", "RESOLUTION", std::move(res_opts), 0,
+                    "SELECT RENDER RESOLUTION OR MATCH CURRENT WINDOW"),
+        make_number("custom_width", "CUSTOM WIDTH", static_cast<i32>(cfg_.custom_width), 320, 16384,
+                    16, "CUSTOM RENDER WIDTH WHEN RESOLUTION IS CUSTOM"),
+        make_number("custom_height", "CUSTOM HEIGHT", static_cast<i32>(cfg_.custom_height), 200,
+                    16384, 16, "CUSTOM RENDER HEIGHT WHEN RESOLUTION IS CUSTOM"),
+        make_cycler("aspect_mode", "ASPECT / FOV", {"AUTO HOR+", "4:3"}, 0,
+                    "WIDESCREEN HOR+ FIELD OF VIEW OR CLASSIC 4:3"),
+        make_action("back", "BACK", "RETURN TO ENHANCED OPTIONS"),
     };
 
     rd::ui::MenuPage graphics{};
@@ -166,11 +188,15 @@ void EnhancedSettingsMenu::build_pages() {
     graphics.title = "GRAPHICS";
     graphics.two_column = true;
     graphics.items = {
-        make_cycler("hud_scale", "HUD SCALE", {"AUTO", "1X", "2X", "3X", "4X"}),
-        make_cycler("menu_backdrop_aspect", "BACKDROP", {"COVER", "4:3"}),
-        make_cycler("menu_filter", "MENU FILTER", {"NEAREST", "LINEAR"}),
-        make_toggle("repair_track_seams", "3D SEAM REPAIR", cfg_.repair_track_seams),
-        make_action("back", "BACK"),
+        make_cycler("hud_scale", "HUD SCALE", {"AUTO", "1X", "2X", "3X", "4X"}, 0,
+                    "INTEGER SCALE FACTOR FOR THE IN-RACE HUD OVERLAY"),
+        make_cycler("menu_backdrop_aspect", "BACKDROP", {"COVER", "4:3"}, 0,
+                    "FILL FULL WIDESCREEN OR KEEP 4:3 MENU BACKDROP"),
+        make_cycler("menu_filter", "MENU FILTER", {"NEAREST", "LINEAR"}, 0,
+                    "SHARP NEAREST PIXELS OR SMOOTH LINEAR SCALING"),
+        make_toggle("repair_track_seams", "3D SEAM REPAIR", cfg_.repair_track_seams,
+                    "STITCH MICROSCOPIC CRACKS BETWEEN 3D TRACK SECTORS"),
+        make_action("back", "BACK", "RETURN TO ENHANCED OPTIONS"),
     };
 
     rd::ui::MenuPage perf{};
@@ -179,11 +205,15 @@ void EnhancedSettingsMenu::build_pages() {
     perf.two_column = true;
     perf.items = {
         make_cycler("fps_limit", "FPS LIMIT",
-                    {"36", "60", "90", "120", "144", "165", "240", "MATCH DISPLAY", "UNLIMITED"}),
-        make_cycler("vsync", "VSYNC", {"OFF", "ON", "ADAPTIVE"}),
-        make_toggle("interpolation", "INTERPOLATION", cfg_.interpolation),
-        make_toggle("perf_overlay", "PERF OVERLAY", cfg_.perf_overlay),
-        make_action("back", "BACK"),
+                    {"36", "60", "90", "120", "144", "165", "240", "MATCH DISPLAY", "UNLIMITED"}, 0,
+                    "MAXIMUM RENDER FRAME RATE WHILE SIM STAYS 36 HZ"),
+        make_cycler("vsync", "VSYNC", {"OFF", "ON", "ADAPTIVE"}, 0,
+                    "VERTICAL SYNC: OFF / ON / ADAPTIVE TEAR CONTROL"),
+        make_toggle("interpolation", "INTERPOLATION", cfg_.interpolation,
+                    "SMOOTH HIGH FPS MOTION BETWEEN 36 HZ PHYSICS TICKS"),
+        make_toggle("perf_overlay", "PERF OVERLAY", cfg_.perf_overlay,
+                    "SHOW F3 FRAME TIME GRAPH / FPS / GPU STATS"),
+        make_action("back", "BACK", "RETURN TO ENHANCED OPTIONS"),
     };
 
     rd::ui::MenuPage classic{};
@@ -191,10 +221,13 @@ void EnhancedSettingsMenu::build_pages() {
     classic.title = "CLASSIC / DEBUG";
     classic.two_column = true;
     classic.items = {
-        make_cycler("classic_resolution", "CLASSIC RES", {"320X200", "640X480", "800X600"}),
-        make_cycler("graphics_mode", "GRAPHICS MODE", {"ENHANCED", "ORIGINAL"}),
-        make_toggle("debug_overlay", "DEBUG OVERLAY", debug_overlay_),
-        make_action("back", "BACK"),
+        make_cycler("classic_resolution", "CLASSIC RES", {"320X200", "640X480", "800X600"}, 0,
+                    "RESOLUTION USED IN ORIGINAL 1997 GRAPHICS MODE"),
+        make_cycler("graphics_mode", "GRAPHICS MODE", {"ENHANCED", "ORIGINAL"}, 0,
+                    "SWAP LIVE BETWEEN ENHANCED HD AND ORIGINAL 1997 GFX"),
+        make_toggle("debug_overlay", "DEBUG OVERLAY", debug_overlay_,
+                    "SHOW F11 CAR / CAMERA / TICK / GEOMETRY TELEMETRY"),
+        make_action("back", "BACK", "RETURN TO ENHANCED OPTIONS"),
     };
 
     ctrl_.set_pages({std::move(hub), std::move(display), std::move(graphics), std::move(perf),

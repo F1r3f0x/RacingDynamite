@@ -46,7 +46,8 @@ struct IgnitionMenuRenderOptions {
     bool show_corners = true;
     bool paused_race_overlay = false;
     BackdropAspect backdrop_aspect = BackdropAspect::cover;
-    f32 wave_progress = 0.0f; // 0 = no wave; >0 = kWaveFrag progress parameter
+    bool wave_active = false; // true draws kWaveFrag even when wave_progress == 0.0f (closed iris)
+    f32 wave_progress = 0.0f; // 0 = no wave unless wave_active; >0 = kWaveFrag progress parameter
     f64 time_seconds = 0.0;
     std::string_view notice_text;
     std::string_view footer_override;
@@ -155,6 +156,8 @@ class IgnitionMenuRenderer {
     PixelRect ui_canvas_{};
     std::vector<MenuBandRow> left_panels_;
     std::vector<MenuBandRow> right_panels_;
+    std::vector<MenuBandRow> banner_panels_;
+    std::vector<MenuBandRow> tooltip_panels_;
     std::vector<u8> left_scratch_;
     std::vector<u8> right_scratch_;
     std::vector<u8> merged_layer_;

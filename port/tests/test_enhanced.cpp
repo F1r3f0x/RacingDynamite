@@ -5,6 +5,7 @@
 #include <rd/core/hal/game_time.h>
 #include <rd/enhanced/enhanced_clock.hpp>
 #include <rd/enhanced/enhanced_config.hpp>
+#include <rd/enhanced/enhanced_in_game_menu.hpp>
 #include <rd/enhanced/enhanced_proxies.hpp>
 #include <rd/enhanced/enhanced_save.hpp>
 #include <rd/enhanced/free_camera.hpp>
@@ -1492,6 +1493,123 @@ void test_track_seam_stitcher() {
     std::cout << "  [OK] TrackSeamStitcher (loop3/loop4, hollow cap & back-wall reject, interval dedup, op21 bias, retail)\n";
 }
 
+void test_enhanced_in_game_menu() {
+    using namespace rd::enhanced;
+
+    rd::EngineContext ctx{};
+    ctx.game.menu_state = 1;
+    ctx.game.in_race = 0;
+    ctx.intro.elapsed = 0.0;
+    ctx.menu_graphics.ready = true;
+    ctx.menu_graphics.lookup.assign(65536u, 0u);
+    ctx.fonts.system_fonts = {0, 1, 2, 3, 4, 5, 6, 7};
+    ctx.menu.values[24][0] = 0; // English
+
+    // supports_page across all 25 pages
+    for (rd::i32 p = 0; p < 25; ++p) {
+        ctx.menu.active_page = p;
+        const bool expected = !(p == 14 || p == 15 || p == 16 || p == 17 || p == 21 || p == 24);
+        require(EnhancedInGameMenu::supports_page(ctx) == expected,
+                "supports_page mismatch on page " + std::to_string(p));
+    }
+
+    // Idle credits must fall back to HdInGameMenuRenderer
+    ctx.menu.active_page = 23;
+    ctx.menu.idle_time = 99999.0;
+    require(!EnhancedInGameMenu::supports_page(ctx), "idle credits must not be claimed");
+    ctx.menu.idle_time = 0.0;
+
+    EnhancedInGameMenu igm;
+
+    // Page 23: Main Menu (5 rows, single-column action)
+    ctx.menu.active_page = 23;
+    ctx.menu.selected_item = 2;
+    require(igm.sync(ctx), "sync page 23 failed");
+    require(igm.controller().current_page() != nullptr &&
+                igm.controller().current_page()->items.size() == 5u &&
+                !igm.controller().current_page()->uses_two_columns() &&
+                igm.controller().selected_index() == 2,
+            "page 23 layout/selection mismatch");
+    require(igm.click_action_scancode(2, false) == EnhancedInputProxy::kScanEnter,
+            "main menu click must map to Enter");
+
+    // Page 22: Options Hub (7 rows, max_visible_rows=8 -> 1 subpage)
+    ctx.menu.active_page = 22;
+    ctx.menu.selected_item = 1;
+    require(igm.sync(ctx), "sync page 22 failed");
+    require(igm.controller().current_page()->items.size() == 7u &&
+                igm.controller().subpage_count() == 1,
+            "page 22 must keep all 7 rows on 1 subpage");
+
+    // Page 9: Game Options (3 two-column cyclers)
+    ctx.menu.active_page = 9;
+    ctx.menu.selected_item = 1;
+    ctx.menu.values[9] = {0, 1, 1, 0, 0, 0, 0, 0};
+    require(igm.sync(ctx), "sync page 9 failed");
+    require(igm.controller().current_page()->items.size() == 3u &&
+                igm.controller().current_page()->uses_two_columns(),
+            "page 9 must be two-column");
+    require(igm.click_action_scancode(1, true) == EnhancedInputProxy::kScanLeft &&
+                igm.click_action_scancode(1, false) == EnhancedInputProxy::kScanRight,
+            "cycler click left/right scancodes mismatch");
+
+    // Page 7: P1 Key Bindings (8 rows, key_binder + binding_key + conflict)
+    ctx.menu.active_page = 7;
+    ctx.menu.selected_item = 3;
+    ctx.menu.binding_key = true;
+    require(igm.sync(ctx), "sync page 7 failed");
+    require(igm.controller().current_page()->items.size() == 8u &&
+                igm.controller().subpage_count() == 1 &&
+                igm.controller().current_page()->items[3].kind == rd::ui::MenuItemKind::key_binder,
+            "page 7 must have 8 key_binder rows on 1 subpage");
+    require(igm.click_action_scancode(3, true) == EnhancedInputProxy::kScanEnter,
+            "key_binder click must map to Enter");
+    ctx.menu.binding_key = false;
+    ctx.menu.motion.conflict = 1;
+    require(igm.sync(ctx) && igm.is_conflict() &&
+                !igm.controller().current_page()->info_lines.empty(),
+            "conflict state must display info_lines");
+    ctx.menu.motion.conflict = 0;
+
+    // Page 12: P1 Setup (7 rows: row 0 text_field, rows 1..3 cycler, rows 4..6 action)
+    ctx.menu.active_page = 12;
+    ctx.menu.selected_item = 0;
+    ctx.menu.editing_name = true;
+    require(igm.sync(ctx), "sync page 12 failed");
+    const auto& p12 = igm.controller().current_page()->items;
+    require(p12.size() == 7u && p12[0].kind == rd::ui::MenuItemKind::text_field &&
+                p12[1].kind == rd::ui::MenuItemKind::cycler &&
+                p12[4].kind == rd::ui::MenuItemKind::action,
+            "page 12 mixed row kinds mismatch");
+    require(igm.click_action_scancode(0, false) == EnhancedInputProxy::kScanEnter,
+            "text_field click must map to Enter");
+    ctx.menu.editing_name = false;
+
+    // Page 0: Confirmation (top_banner + YES/NO)
+    ctx.menu.active_page = 0;
+    ctx.menu.selected_item = 1;
+    require(igm.sync(ctx), "sync page 0 failed");
+    require(!igm.controller().current_page()->top_banner.empty() &&
+                igm.controller().current_page()->items.size() == 2u,
+            "page 0 must have top_banner and 2 items");
+
+    // Page 3: Info notice (info_lines)
+    ctx.menu.active_page = 3;
+    require(igm.sync(ctx) && igm.is_info_page() &&
+                igm.controller().current_page()->info_lines.size() == 4u,
+            "page 3 must populate 4 info_lines");
+
+    // Page 18: Race Mode with Championship disabled
+    ctx.menu.active_page = 18;
+    ctx.menu.championship_enabled = false;
+    ctx.menu.selected_item = 1;
+    require(igm.sync(ctx) && !igm.item_enabled(0) && igm.item_enabled(1) &&
+                igm.click_action_scancode(0, false) == 0,
+            "disabled Championship row must be unclickable");
+
+    std::cout << "  [OK] EnhancedInGameMenu (all 25 pages eligibility, sync, conflict, click scancodes)\n";
+}
+
 } // namespace
 
 int main() {
@@ -1503,6 +1621,7 @@ int main() {
         test_free_camera_controller();
         test_settings_menu_and_btz_safety(tmp.path);
         test_network_dialog_state();
+        test_enhanced_in_game_menu();
         test_engine_page_10_intercept();
         test_lut_blend_fitter();
         test_lisa_projection_64bit();
