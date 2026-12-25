@@ -1,5 +1,6 @@
 #include "weather_c.h"
 #include <cmath>
+#include <limits>
 #include <rd/core/context.hpp>
 #include <rd/core/race/spatial_query.h>
 
@@ -14,6 +15,13 @@ i32 sub(i32 a, i32 b) { return i32(u32(a) - u32(b)); }
 i32 mul(i32 a, i32 b) { return i32(u32(a) * u32(b)); }
 i32 magnitude(i32 n) { return n < 0 ? sub(0, n) : n; }
 
+inline Point read_vertex(const u8* mesh_base, u32 index) noexcept {
+    const u8* p = mesh_base + 8u + std::size_t(index) * 12u;
+    return {detail::read_le_raw<i32>(p),
+            detail::read_le_raw<i32>(p + 4u),
+            detail::read_le_raw<i32>(p + 8u)};
+}
+
 bool contains(const Triangle& v, i32 x, i32 z) {
     bool inside = false;
     for (int i = 0, j = 2; i < 3; j = i++) {
@@ -21,7 +29,11 @@ bool contains(const Triangle& v, i32 x, i32 z) {
         const auto& b = v[j];
         if ((a[2] <= z) == (b[2] <= z)) continue;
         const auto num = mul(sub(b[0], a[0]), sub(z, a[2]));
-        const auto crossing = add(a[0], i32(i64(num) / sub(b[2], a[2])));
+        const i32 den = sub(b[2], a[2]);
+        const i32 q = (num == std::numeric_limits<i32>::min() && den == -1)
+                          ? std::numeric_limits<i32>::min()
+                          : (num / den);
+        const auto crossing = add(a[0], q);
         if (x < crossing) inside = !inside;
     }
     return inside;
@@ -117,17 +129,16 @@ bool GroundQuery::run(const gfx::LisaSystem& lisa, Point point, bool wide, i32 m
             vertices > reader.remaining() / 12 || !reader.skip(vertices * 12) ||
             faces > reader.remaining() / 44)
             return false;
+        const u8* mesh_base = bytes.data();
         for (u32 f = 0; f < faces; ++f) {
-            u32 header;
+            u32 header = 0;
             reader.read_u32_le(header);
             const i32 material = header >> 16;
             Triangle v{};
             for (auto& vertex : v) {
-                u32 index;
+                u32 index = 0;
                 if (!reader.read_u32_le(index) || index >= vertices) return false;
-                BinaryReader coords(bytes.subspan(8 + 12 * index, 12));
-                for (auto& value : vertex)
-                    coords.read_i32_le(value);
+                vertex = read_vertex(mesh_base, index);
             }
             reader.skip(28);
             auto sum = [&](int axis) { return add(add(v[0][axis], v[1][axis]), v[2][axis]); };
@@ -199,22 +210,23 @@ bool RaceWorldState::raycast(const gfx::LisaSystem& lisa, i32 x, i32 y, i32 z) {
                 face + 44 > bytes.size())
                 return false;
             BinaryReader reader(bytes.subspan(face));
-            i32 header;
+            i32 header = 0;
             reader.read_i32_le(header);
             const auto kind = header >> 16;
-            Triangle v{};
-            for (auto& point : v) {
-                u32 vertex;
+            u32 vid[3]{};
+            for (auto& vertex : vid) {
                 if (!reader.read_u32_le(vertex) || vertex >= vertices) return false;
-                BinaryReader coords(bytes.subspan(8 + 12 * vertex, 12));
-                for (auto& value : point)
-                    coords.read_i32_le(value);
             }
+            const u8* base = bytes.data();
+            const i32 y0 = detail::read_le_raw<i32>(base + 8u + std::size_t(vid[0]) * 12u + 4u);
+            const i32 y1 = detail::read_le_raw<i32>(base + 8u + std::size_t(vid[1]) * 12u + 4u);
+            const i32 y2 = detail::read_le_raw<i32>(base + 8u + std::size_t(vid[2]) * 12u + 4u);
             const auto& pos = obj.position;
-            const auto height = rd_spatial_height(pos[1], v[0][1], v[1][1], v[2][1]);
+            const auto height = rd_spatial_height(pos[1], y0, y1, y2);
             // Windows defaults to the first hit even when no score beats the initial limit.
             if (!rd_spatial_choose(&rank, kind, height, y) && found) continue;
             found = true;
+            Triangle v{read_vertex(base, vid[0]), read_vertex(base, vid[1]), read_vertex(base, vid[2])};
             const auto normal = plane_normal(v);
             for (auto& point : v) {
                 point[0] = add(point[0], pos[0]);
@@ -289,14 +301,14 @@ int RaceWorldState::terrain_event(gfx::LisaSystem& lisa, std::size_t index) {
         if (!reader.read_u32_le(vertices) || !reader.read_u32_le(faces) ||
             vertices > reader.remaining() / 12 || !reader.skip(vertices * 12) ||
             faces > reader.remaining() / 44) return -1;
+        const u8* mesh_base = mesh.data();
         for (u32 face = 0; face < faces; ++face) {
             reader.skip(4);
             Triangle tri{};
             for (auto& vertex : tri) {
-                u32 id;
+                u32 id = 0;
                 if (!reader.read_u32_le(id) || id >= vertices) return -1;
-                BinaryReader coords(mesh.subspan(8 + 12 * id, 12));
-                for (auto& v : vertex) coords.read_i32_le(v);
+                vertex = read_vertex(mesh_base, id);
             }
             reader.skip(28);
             if (!contains(tri, x, z)) continue;
@@ -324,15 +336,23 @@ f64 footprint_scale(f64 speed_metric) {
         RD_EXT80(speed_metric) * RD_EXT80(0.004545454545454545) + RD_EXT80(1.0));
 }
 
-WheelSamplePoint project_wheel_point(f64 pos_x, f64 pos_z, f64 yaw, f64 scale, f64 lx, f64 lz) {
-    const rd_ext80_t heading = yaw;
-    const rd_ext80_t c = rd_x87_cos(heading), s = rd_x87_sin(heading);
+namespace {
+inline WheelSamplePoint project_wheel_point_sc(f64 pos_x, f64 pos_z,
+                                               rd_ext80_t c, rd_ext80_t s,
+                                               f64 scale, f64 lx, f64 lz) {
     // The stored ray origin is binary64. The grid lookup truncates X
     // after its store and Z directly from the extended register.
     const double x = (lx * c - lz * s) * scale + pos_x;
     const rd_ext80_t ray_z = (lz * c + lx * s) * scale + pos_z;
     const double z = ray_z;
     return {x, ray_z, z};
+}
+} // namespace
+
+WheelSamplePoint project_wheel_point(f64 pos_x, f64 pos_z, f64 yaw, f64 scale, f64 lx, f64 lz) {
+    const rd_ext80_t heading = yaw;
+    const rd_ext80_t c = rd_x87_cos(heading), s = rd_x87_sin(heading);
+    return project_wheel_point_sc(pos_x, pos_z, c, s, scale, lx, lz);
 }
 
 f64 wheel_plane_height(f64 x, f64 z, const GroundResult& hit, bool half, bool remote) {
@@ -354,11 +374,14 @@ bool RaceWorldState::sample_wheels(const gfx::LisaSystem& lisa, std::size_t inde
     const auto& r = racers.at(index);
     const auto& bounds = models.at(players.at(index).car_model_id).bounds;
     const double scale = footprint_scale(r.speed_metric) * (half ? .5 : 1.);
+    const rd_ext80_t heading = r.yaw;
+    const rd_ext80_t c = rd_x87_cos(heading), s = rd_x87_sin(heading);
+    const i32 ray_y = i32(RD_EXT80(r.pos_y) + 50);
     wheel_surfaces.resize(racers.size());
     for (int i = 0; i < 4; ++i) {
         const double lx = bounds[i >= 2] * 1.1, lz = bounds[(i == 0 || i == 3) ? 2 : 3] * 1.1;
-        const auto point = project_wheel_point(r.pos_x, r.pos_z, r.yaw, scale, lx, lz);
-        if (!raycast(lisa, i32(point.x), i32(RD_EXT80(r.pos_y) + 50), i32(point.ray_z)))
+        const auto point = project_wheel_point_sc(r.pos_x, r.pos_z, c, s, scale, lx, lz);
+        if (!raycast(lisa, i32(point.x), ray_y, i32(point.ray_z)))
             return false;
         auto& wheel = wheel_surfaces[index][i];
         if (!half) wheel.previous_material = wheel.hit.material;
@@ -424,7 +447,12 @@ bool RacerPhysics::collect_edges(const gfx::LisaSystem& lisa, i32 track, i32 x, 
     constexpr i32 limits[] = {350, 350, 200, 450, 350, 350, 125};
     if (track < 0 || track >= 7) return false;
     const int horizontal = raised_terrain ? 700 : 600, vertical = raised_terrain ? 2500 : limits[track];
-    std::vector<WallSegment> all;
+    struct RawEdge {
+        i32 x1, z1, x2, z2;
+        bool paired;
+    };
+    std::vector<RawEdge> all;
+    all.reserve(256);
     for (auto h : lisa.visible_objects) {
         if (h.value >= lisa.spatial_objects.size()) return false;
         const auto& obj = lisa.spatial_objects[h.value];
@@ -438,8 +466,9 @@ bool RacerPhysics::collect_edges(const gfx::LisaSystem& lisa, i32 track, i32 x, 
         if (!mesh.read_u32_le(vertices) || !mesh.read_u32_le(faces) || vertices > mesh.remaining() / 12 ||
             !mesh.skip(vertices * 12) || faces > mesh.remaining() / 44)
             return false;
+        const u8* mesh_base = bytes.data();
         for (u32 f = 0; f < faces; ++f) {
-            u32 header;
+            u32 header = 0;
             mesh.read_u32_le(header);
             const auto m = header >> 16;
             if (m >= 40 && m != 100 && m != 101 && !(raised_terrain && m >= 110 && m <= 131)) {
@@ -448,35 +477,37 @@ bool RacerPhysics::collect_edges(const gfx::LisaSystem& lisa, i32 track, i32 x, 
             }
             Triangle v{};
             for (auto& point : v) {
-                u32 index;
+                u32 index = 0;
                 if (!mesh.read_u32_le(index) || index >= vertices) return false;
-                BinaryReader reader(bytes.subspan(8 + 12 * index, 12));
-                for (auto& n : point)
-                    reader.read_i32_le(n);
+                point = read_vertex(mesh_base, index);
             }
             mesh.skip(28);
             for (int i = 0; i < 3; ++i) {
                 const auto& a = v[i];
                 const auto& b = v[(i + 1) % 3];
-                all.push_back({double(add(ox, a[0])), double(add(oz, a[2])), double(add(ox, b[0])),
-                               double(add(oz, b[2]))});
+                all.push_back({add(ox, a[0]), add(oz, a[2]), add(ox, b[0]), add(oz, b[2]), false});
             }
         }
     }
+    auto close16 = [](i32 u, i32 v) noexcept {
+        return static_cast<u64>(i64(u) - i64(v) + 15) <= 30u;
+    };
     edges.clear();
-    std::vector<bool> paired(all.size());
-    for (std::size_t i = 0; i < all.size(); ++i) {
-        if (paired[i]) continue;
+    const std::size_t n = all.size();
+    for (std::size_t i = 0; i < n; ++i) {
+        if (all[i].paired) continue;
         const auto& a = all[i];
-        for (std::size_t j = i + 1; j < all.size(); ++j) {
+        for (std::size_t j = i + 1; j < n; ++j) {
             const auto& b = all[j];
-            if (std::abs(a.x1 - b.x2) < 16 && std::abs(a.z1 - b.z2) < 16 && std::abs(a.x2 - b.x1) < 16 &&
-                std::abs(a.z2 - b.z1) < 16) {
-                paired[i] = paired[j] = true;
+            if (close16(a.x1, b.x2) && close16(a.z1, b.z2) && close16(a.x2, b.x1) && close16(a.z2, b.z1)) {
+                all[i].paired = true;
+                all[j].paired = true;
                 break;
             }
         }
-        if (!paired[i]) edges.push_back(a);
+        if (!all[i].paired) {
+            edges.push_back({double(a.x1), double(a.z1), double(a.x2), double(a.z2)});
+        }
     }
     return true;
 }

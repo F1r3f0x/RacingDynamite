@@ -28,12 +28,18 @@ void LisaSystem::collect_candidates(i32 side) {
     visible_objects.clear();
     camera.candidate_count = camera.visible_object_count = 0;
     if (cells_.empty() || side < 0) return;
+    const i64 rows = i64(cells_.size()) / columns_;
+    const std::size_t obj_count = spatial_objects.size();
     auto scan = [&](i64 x, i64 z, i32 width) {
-        if (z < 0 || z >= i64(cells_.size()) / columns_) return;
-        for (i64 col = std::max<i64>(0, x); col < std::min<i64>(columns_, x + width); ++col) {
-            auto h = cells_[z * columns_ + col];
-            if (!lookup(h)) continue;
-            while (h.value < spatial_objects.size()) {
+        if (z < 0 || z >= rows) return;
+        const i64 col_start = std::max<i64>(0, x);
+        const i64 col_end = std::min<i64>(columns_, x + width);
+        if (col_start >= col_end) return;
+        const std::size_t row_base = std::size_t(z) * std::size_t(columns_);
+        for (i64 col = col_start; col < col_end; ++col) {
+            auto h = cells_[row_base + std::size_t(col)];
+            if (!h.valid() || !lookup(h)) continue;
+            while (h.value < obj_count) {
                 const auto& obj = spatial_objects[h.value];
                 const i16 region = i16(obj.binding.option_c);
                 if (obj.self == h && (!visibility_region || !region || region == visibility_region))
@@ -47,7 +53,7 @@ void LisaSystem::collect_candidates(i32 side) {
         const auto yaw = camera.rotation[1] * radians;
         x += trunc_word(std::sin(yaw) * (side / 3)) - side / 2;
         z += trunc_word(std::cos(yaw) * (side / 3)) - side / 2;
-        const auto end = std::min<i64>(z + side, cells_.size() / columns_);
+        const auto end = std::min<i64>(z + side, rows);
         for (i64 row = std::max<i64>(0, z); row < end; ++row)
             scan(x, row, side);
     } else {
