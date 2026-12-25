@@ -12,6 +12,19 @@
 
 namespace rd {
 namespace {
+const std::array<u8, 65536>& identity_menu_lookup() {
+    static const auto table = [] {
+        std::array<u8, 65536> lut{};
+        for (u32 s = 0; s < 256; ++s) {
+            for (u32 d = 0; d < 256; ++d) {
+                lut[(s << 8) | d] = static_cast<u8>(s ? s : d);
+            }
+        }
+        return lut;
+    }();
+    return table;
+}
+
 void dispatch(EngineContext& ctx, RdMenuSprite sprite) {
     const gfx::SpriteTransform transform{sprite.scale, sprite.angle};
     ctx.renderer_2d.draw_sprite(ctx.sprites, sprite.handle, {sprite.x, sprite.y},
@@ -211,6 +224,8 @@ bool Engine::draw_menu(double delta) {
     auto& pixels = surface.pixels;
     const bool skip_menu_3d =
         ctx_.services.skip_software_menu_3d && !intro && !(layers & RD_MENU_BLACK);
+    const std::span<const u8> screen_shade =
+        skip_menu_3d ? std::span<const u8>(identity_menu_lookup()) : std::span<const u8>(g.shade);
     if (layers & RD_MENU_BLACK) {
         std::ranges::fill(pixels, 0);
     } else {
@@ -228,8 +243,9 @@ bool Engine::draw_menu(double delta) {
     ctx_.world.load_error = "menu drawing";
     if (!renderer.configure(pixels.data(), 320, 320, 200, 8) || !renderer.set_clip(0, 0, 320, 200))
         return false;
-    // Page sprites and captions drawn directly onto the frame use MENU.TAB.
-    renderer.set_render_lookup(g.shade.data());
+    // Page sprites and captions drawn directly onto the frame use MENU.TAB
+    // (or identity lookup when skip_menu_3d lets the GPU composite MENU.TAB).
+    renderer.set_render_lookup(screen_shade.data());
     if (layers & RD_MENU_LOGO) dispatch(ctx_, rd_menu_sprite(g.logo, 75, 2));
     const int lang = m.values[24][0];
     auto [left, top, right, bottom] = rd_menu_bounds(
@@ -249,7 +265,7 @@ bool Engine::draw_menu(double delta) {
         }
         const auto request = rd_menu_preview_sprite(g.preview, track, m.preview_timer());
         g.preview_scale = request.scale;
-        renderer.set_render_lookup(g.shade.data());
+        renderer.set_render_lookup(screen_shade.data());
         dispatch(ctx_, request);
         return true;
     };
@@ -442,7 +458,7 @@ bool Engine::draw_menu(double delta) {
             !preview(m.motion.track ? m.preview_slot : m.selected_item))
             return false;
     }
-    if ((layers & RD_MENU_CORNERS) && !draw_screen_corners(g.shade)) return false;
+    if ((layers & RD_MENU_CORNERS) && !draw_screen_corners(screen_shade)) return false;
     if (m.opening_timer) rd_menu_update_audio(&menu_io_);
     if (m.opening_timer && !skip_menu_3d &&
         !gfx::draw_wave(pixels, 320, 200, g.shade, gfx::Wave::menu,
