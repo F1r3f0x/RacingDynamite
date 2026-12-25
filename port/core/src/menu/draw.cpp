@@ -191,6 +191,7 @@ bool Engine::draw_menu(double delta) {
     rd_menu_confirm_defaults(page, m.selections.data());
     const auto intro = ctx_.intro.elapsed;
     auto& g = ctx_.menu_graphics;
+    g.gpu_menu_active = false;
     const auto layers = rd_menu_layers(page, intro);
     const bool redraw = m.motion.redraw || g.panel_page != page;
     m.motion.redraw = 0;
@@ -208,13 +209,20 @@ bool Engine::draw_menu(double delta) {
     auto& surface = ctx_.primary_surface;
     if (!intro) surface.palette = g.palette;
     auto& pixels = surface.pixels;
+    const bool skip_menu_3d =
+        ctx_.services.skip_software_menu_3d && !intro && !(layers & RD_MENU_BLACK);
     if (layers & RD_MENU_BLACK) {
         std::ranges::fill(pixels, 0);
     } else {
         if (!prepare_menu_scene()) return false;
         ctx_.world.load_error = "menu backdrop";
-        if (!g.backdrop->advance(delta, g.shade, &menu_io_)) return false;
-        std::ranges::copy(g.backdrop->pixels(), pixels.begin());
+        if (!g.backdrop->advance(delta, g.shade, &menu_io_, skip_menu_3d)) return false;
+        if (skip_menu_3d) {
+            std::ranges::fill(pixels, 0);
+            g.gpu_menu_active = true;
+        } else {
+            std::ranges::copy(g.backdrop->pixels(), pixels.begin());
+        }
     }
     auto& renderer = ctx_.renderer_2d;
     ctx_.world.load_error = "menu drawing";
@@ -361,7 +369,7 @@ bool Engine::draw_menu(double delta) {
     // the current roster into that layer for the following frame.
     const bool lobby = page == 14 && !idle;
     if (redraw) std::ranges::fill(g.panel_layer, 0);
-    if (lobby)
+    if (lobby && !skip_menu_3d)
         Race_ShadeBlit(g.panel_layer.data(), left, top, right, bottom, pixels.data(), left, top,
                        g.shade.data(), 320, 320);
     if (!captions.empty() || (redraw && intro && page == 21)) {
@@ -422,9 +430,11 @@ bool Engine::draw_menu(double delta) {
         bottom = top + 2 * 19 + 5;
     }
     if (top < 0 || bottom > 200 || bottom < top) return false;
+    g.panel_rect = (bottom > top) ? std::array<i32, 4>{left, top, right, bottom}
+                                  : std::array<i32, 4>{0, 0, 0, 0};
     // The shade rectangle can change on a cached frame (blinking prompt).
     // Even a zero source index remaps some backdrop colors in MENU.TAB.
-    if (!lobby && bottom > top)
+    if (!lobby && bottom > top && !skip_menu_3d)
         Race_ShadeBlit(g.panel_layer.data(), left, top, right, bottom, pixels.data(), left, top,
                        g.shade.data(), 320, 320);
     if (!idle && page == 15) {
@@ -434,13 +444,15 @@ bool Engine::draw_menu(double delta) {
     }
     if ((layers & RD_MENU_CORNERS) && !draw_screen_corners(g.shade)) return false;
     if (m.opening_timer) rd_menu_update_audio(&menu_io_);
-    if (m.opening_timer && !gfx::draw_wave(pixels, 320, 200, g.shade, gfx::Wave::menu,
-                                           rd_menu_opening_progress(m.opening_timer)))
+    if (m.opening_timer && !skip_menu_3d &&
+        !gfx::draw_wave(pixels, 320, 200, g.shade, gfx::Wave::menu,
+                        rd_menu_opening_progress(m.opening_timer)))
         return false;
     if (m.pending_callback) {
         rd_menu_update_audio(&menu_io_);
         const double progress = std::max(0., (28.8 - m.transition_timers[m.pending_callback - 1]) * 1.7361111111111112 - 10.);
-        if (!gfx::draw_wave(pixels, 320, 200, g.shade, gfx::Wave::menu, progress)) return false;
+        if (!skip_menu_3d && !gfx::draw_wave(pixels, 320, 200, g.shade, gfx::Wave::menu, progress))
+            return false;
     }
     // Menu_Tick draws notifications over the completed transition wave.
     struct NoticeTarget {

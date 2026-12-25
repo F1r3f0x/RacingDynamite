@@ -303,6 +303,9 @@ bool Engine::flip_menu() {
     auto& frame = ctx_.primary_surface;
     const auto ops = subsystems(ctx_);
     if (!rd_gfx_set_palette(&ops, reinterpret_cast<const u8*>(frame.palette.data()))) return false;
+    if (ctx_.services.skip_software_menu_3d && ctx_.menu_graphics.gpu_menu_active) {
+        return true;
+    }
     menu_io_failed_ = false;
     rd_menu_flip(&menu_io_);
     return !menu_io_failed_;

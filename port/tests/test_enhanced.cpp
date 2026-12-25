@@ -1759,6 +1759,23 @@ void test_skip_software_race_render() {
     std::cout << "  [OK] skip_software_race_render (HUD state parity, pursuit notice, projection mode)\n";
 }
 
+void test_skip_software_menu_3d() {
+    rd::EngineContext ctx;
+    require(!ctx.services.skip_software_menu_3d, "skip_software_menu_3d defaults false");
+    require(!ctx.menu_graphics.gpu_menu_active, "gpu_menu_active defaults false");
+    require(ctx.menu_graphics.panel_rect == std::array<rd::i32, 4>{0, 0, 320, 200},
+            "panel_rect default mismatch");
+    rd::MenuModels models;
+    require(models.pass_offsets == std::array<rd::u32, 4>{0, 0, 0, 0},
+            "pass_offsets default mismatch");
+    rd::gfx::MenuBackdrop backdrop;
+    require(backdrop.packets().empty(), "backdrop packets empty by default");
+    require(backdrop.shade().empty(), "backdrop shade empty by default");
+    require(backdrop.transparent().empty(), "backdrop transparent empty by default");
+    require(backdrop.textures().sheets.empty(), "backdrop textures empty by default");
+    std::cout << "  [OK] skip_software_menu_3d defaults and MenuBackdrop accessors\n";
+}
+
 } // namespace
 
 int main() {
@@ -1779,6 +1796,7 @@ int main() {
         test_interpolation_math_and_snapping();
         test_physics_determinism_original_vs_enhanced();
         test_skip_software_race_render();
+        test_skip_software_menu_3d();
         std::cout << "rd_enhanced_tests: ALL PASSED\n";
         return 0;
     } catch (const std::exception& e) {

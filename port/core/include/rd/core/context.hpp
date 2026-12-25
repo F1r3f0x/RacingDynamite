@@ -778,6 +778,7 @@ struct PlatformServices {
     hal::IFileSystem* texture_cache = nullptr;
     bool audio_device_failed = false;
     bool skip_software_race_render = false;
+    bool skip_software_menu_3d = false;
 };
 
 struct MenuIntro {
@@ -793,6 +794,10 @@ struct MenuIntro {
 
 struct MenuModels {
     std::array<RdPreviewCar, 4> passes{};
+    std::array<u32, 4> pass_offsets{};
+    std::array<std::array<f64, 3>, 4> pass_cam_pos{};
+    std::array<std::array<f64, 3>, 4> pass_cam_rot{};
+    std::array<u16, 4> pass_car_angle{};
     std::array<u8, 320 * 200> raster_target{};
     int pass_count = 0;
     std::vector<u8> meshes, transparency;
@@ -808,6 +813,8 @@ struct MenuGraphics {
     std::unique_ptr<MenuModels> models;
     bool ready = false;
     int panel_page = -1;
+    std::array<i32, 4> panel_rect{0, 0, 320, 200};
+    bool gpu_menu_active = false;
     hal::Palette256 palette{};
     std::vector<u8> cars, tracks, lookup, shade, panel_tiles, panel_layer;
     std::vector<u8> system_picture, podium_pixels;

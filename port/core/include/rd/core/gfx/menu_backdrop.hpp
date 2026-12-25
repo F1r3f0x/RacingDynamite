@@ -12,8 +12,13 @@ class MenuBackdrop {
     MenuBackdrop(const MenuBackdrop&) = delete;
     MenuBackdrop& operator=(const MenuBackdrop&) = delete;
     bool load(hal::IFileSystem& files);
-    bool advance(double delta, std::span<const u8> lookup, RdMenuIO* audio = nullptr);
+    bool advance(double delta, std::span<const u8> lookup, RdMenuIO* audio = nullptr,
+                 bool skip_raster = false);
     std::span<const u8> pixels() const { return pixels_; }
+    std::span<const LisaRasterCommand> packets() const { return packets_; }
+    const LisaTextures& textures() const { return raster_.textures; }
+    std::span<const u8> shade() const { return shade_; }
+    std::span<const u8> transparent() const { return transparent_; }
 
   private:
     friend struct MenuBackdropTrace;

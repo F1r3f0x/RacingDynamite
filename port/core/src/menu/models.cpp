@@ -90,6 +90,12 @@ bool Engine::draw_menu_models(double delta) {
         camera.position[0] = 1000;
         const auto offset = rd_preview_pose(&pass, &car.parameter[1], &camera.position[1], &camera.position[2]);
         if (offset >= area || !scene.update_object_spatial_grid(car)) return false;
+        scene.update_camera_orientation();
+        g.pass_offsets[i] = offset;
+        g.pass_cam_pos[i] = camera.position;
+        g.pass_cam_rot[i] = camera.rotation;
+        g.pass_car_angle[i] = static_cast<u16>(car.parameter[1]);
+        if (ctx_.services.skip_software_menu_3d) continue;
         // Only the intersection with the 320x200 screen is visible. Keep the
         // rest of the raster target writable for the original clipping bounds.
         std::copy_n(pixels.begin() + offset, area - offset, target.begin());

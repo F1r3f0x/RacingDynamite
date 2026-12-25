@@ -121,7 +121,8 @@ bool MenuBackdrop::decode(Frame frame) {
                            u32(frame.points.size() / 4), this, submit);
 }
 
-bool MenuBackdrop::advance(double delta, std::span<const u8> lookup, RdMenuIO* audio) {
+bool MenuBackdrop::advance(double delta, std::span<const u8> lookup, RdMenuIO* audio,
+                           bool skip_raster) {
     if (sequences_.empty()) return false;
     if (!rd_menu_advance_script(&phase_, delta)) return true;
     if (audio) rd_menu_update_audio(audio);
@@ -129,6 +130,7 @@ bool MenuBackdrop::advance(double delta, std::span<const u8> lookup, RdMenuIO* a
     const auto frame = rd_script_next(s.start_frame, s.frame_count, i32(sequences_.size()),
                                       &sequence_, &offset_);
     if (!decode(frames_[frame])) return false;
+    if (skip_raster) return true;
     return raster_.execute_raster_commands({pixels_, {0, 0, 319, 199}, lookup, {}, shade_, transparent_},
                                            packets_);
 }
