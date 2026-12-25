@@ -10,6 +10,19 @@
 
 namespace rd {
 namespace {
+const u8* identity_panel_lookup() {
+    static const auto table = [] {
+        std::array<u8, 65536> lut{};
+        for (u32 s = 0; s < 256; ++s) {
+            for (u32 d = 0; d < 256; ++d) {
+                lut[(s << 8) | d] = static_cast<u8>(s ? s : d);
+            }
+        }
+        return lut;
+    }();
+    return table.data();
+}
+
 RdSubsystems subsystems(EngineContext& ctx) {
     return {
         &ctx,
@@ -371,7 +384,7 @@ void Engine::present_primary_surface() {
 
 bool Engine::render_race_frame(bool expand_results) {
     auto& w = ctx_.world;
-    const bool skip_sw = ctx_.services.skip_software_race_render && !w.results.page &&
+    const bool skip_sw = ctx_.services.skip_software_race_render &&
                          !ctx_.platform.race_paused && !expand_results;
     auto wave = [&](double progress) {
         return gfx::draw_wave(ctx_.primary_surface.pixels, ctx_.primary_surface.width,
@@ -386,6 +399,13 @@ bool Engine::render_race_frame(bool expand_results) {
         if (!render_grid(size)) {
             w.load_error = "race viewport rendering";
             return false;
+        }
+        if (w.results.page && !w.results_fading()) {
+            std::ranges::fill(ctx_.primary_surface.pixels, 0);
+            if (!draw_results(identity_panel_lookup())) {
+                w.load_error = "race frame rendering";
+                return false;
+            }
         }
         return true;
     }
@@ -601,8 +621,7 @@ bool Engine::tick() {
         // The dispatcher presents the previous viewport after any display
         // rebuild and before effects and the next viewport are drawn.
         if (!refresh_race_display()) return false;
-        if (!(ctx_.services.skip_software_race_render && !w.results.page &&
-              !ctx_.platform.race_paused)) {
+        if (!(ctx_.services.skip_software_race_render && !ctx_.platform.race_paused)) {
             present_primary_surface();
         }
         if (!w.update_emitters(ctx_.lisa, &ctx_.mixer, &ctx_.primary_surface.palette, &ctx_.input)) {

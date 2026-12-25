@@ -1756,7 +1756,37 @@ void test_skip_software_race_render() {
         }
     }
 
-    std::cout << "  [OK] skip_software_race_render (HUD state parity, pursuit notice, projection mode)\n";
+    // Results-page skip_software_race_render: skips software 3D while rendering results board
+    // onto a zero-cleared primary_surface using exact un-blended source palette indices.
+    {
+        rd::EngineContext ctx_res;
+        setup(ctx_res, true);
+        ctx_res.menu_graphics.lookup.assign(65536u, 0u);
+        ctx_res.menu_graphics.panel_tiles.assign(37720u, 0x33u);
+        auto& w = ctx_res.world;
+        w.results.page = 1;
+        w.results.visible = true;
+        w.results.revealed = 1;
+        w.results.reveal_width = 160;
+        w.racers[0].has_quit_or_finished = 1;
+        w.racers[0].finish_position = 1;
+        w.racers[0].race_time_snapshot = 42.5;
+        w.players[0].car_model_id = 0;
+        w.players[0].driver_name = {'A', 'B', 'C', 0};
+        ctx_res.lisa.draw_commands.clear();
+        rd::Engine eng_res(ctx_res);
+        require(eng_res.render_race_frame(false), "skip results render_race_frame failed");
+        require(ctx_res.lisa.draw_commands.empty(), "skip results invoked software lisa3d");
+        require(ctx_res.primary_surface.pixels[0] == 0u,
+                "skip results did not zero-clear background pixels");
+        std::size_t nonzero = 0;
+        for (rd::u8 px : ctx_res.primary_surface.pixels) {
+            if (px != 0u) ++nonzero;
+        }
+        require(nonzero > 0u, "skip results did not draw results board pixels");
+    }
+
+    std::cout << "  [OK] skip_software_race_render (HUD state parity, pursuit notice, projection mode, results)\n";
 }
 
 void test_skip_software_menu_3d() {

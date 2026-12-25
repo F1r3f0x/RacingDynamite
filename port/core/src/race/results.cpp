@@ -245,11 +245,12 @@ std::vector<RaceWorldState::AwardLine> RaceWorldState::award_lines(int pitch, in
     return out;
 }
 
-bool Engine::draw_results() {
+bool Engine::draw_results(const u8* screen_lookup) {
     auto& w = ctx_.world;
     auto& result = w.results;
     auto& pixels = ctx_.primary_surface.pixels;
     auto& renderer = ctx_.renderer_2d;
+    const u8* const screen_lut = screen_lookup ? screen_lookup : w.raster.panel_lookup.data();
     const int pitch = ctx_.primary_surface.width;
     const int screen_height = ctx_.primary_surface.height;
     const bool high = pitch != 320;
@@ -258,7 +259,7 @@ bool Engine::draw_results() {
                renderer.set_clip(0, 0, pitch, screen_height);
     };
     if (!restore()) return false;
-    renderer.set_render_lookup(w.raster.panel_lookup.data());
+    renderer.set_render_lookup(screen_lut);
     auto draw = [&](int x, int y, int slot, std::string_view label, int span = 0) {
         if (!span) span = pitch;
         const int font = w.hud_fonts[slot];
@@ -316,9 +317,9 @@ bool Engine::draw_results() {
                 return false;
         }
         Race_ShadeBlit(layer.data(), 0, 0, 320, screen_height, pixels.data(), pitch / 2 - 160, 0,
-                       w.raster.panel_lookup.data(), 320, pitch);
+                       screen_lut, 320, pitch);
         if (!restore()) return false;
-        renderer.set_render_lookup(w.raster.panel_lookup.data());
+        renderer.set_render_lookup(screen_lut);
         return draw(-1, screen_height - (high ? 16 : 10), high ? 8 : 7, labels.prompt);
     }
     if (result.page == 7 && result.award_tier >= 0) {
@@ -367,9 +368,9 @@ bool Engine::draw_results() {
         for (int i = 0; i < credits; ++i)
             renderer.draw_sprite(atlas, w.raster.credit, {(panels[0].width + 90 + 25 * i) * 256, 88 * 256});
         Race_ShadeBlit(layer.data(), 0, 30, 319, 140, pixels.data(), pitch / 2 - 160, screen_height / 2 - 70,
-                       w.raster.panel_lookup.data(), 320, pitch);
+                       screen_lut, 320, pitch);
         if (!restore()) return false;
-        renderer.set_render_lookup(w.raster.panel_lookup.data());
+        renderer.set_render_lookup(screen_lut);
         return true;
     }
     if (!result.visible) return true;
@@ -464,11 +465,11 @@ bool Engine::draw_results() {
         if (!row(rank, w.players[i].car_model_id, w.players[i].driver_name, value)) return false;
     }
     if (rival) row_mask &= rd_ghost_rows(ghost.centiseconds, w.timing.seconds);
-    rd_results_blit(layer.data(), pixels.data(), w.raster.panel_lookup.data(), pitch, screen_height,
+    rd_results_blit(layer.data(), pixels.data(), screen_lut, pitch, screen_height,
                     result.page, w.settings.game_mode, row_mask,
                     pursue ? 5 - result.revealed : result.revealed, result.reveal_width);
     if (!restore()) return false;
-    renderer.set_render_lookup(w.raster.panel_lookup.data());
+    renderer.set_render_lookup(screen_lut);
     return true;
 }
 } // namespace rd

@@ -289,8 +289,7 @@ bool Engine::render_grid(int screen_size) {
     auto& pixels = ctx_.primary_surface.pixels;
     auto& tables = w.raster;
     const bool split = w.settings.game_splitscreen && !w.timing.merged_view;
-    const bool skip_sw = ctx_.services.skip_software_race_render && !w.results.page &&
-                         !ctx_.platform.race_paused;
+    const bool skip_sw = ctx_.services.skip_software_race_render && !ctx_.platform.race_paused;
     tables.set_viewports(screen_size, split);
     w.update_view_zoom(lisa.camera);
     if (skip_sw) {

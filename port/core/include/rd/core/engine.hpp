@@ -36,6 +36,7 @@ public:
     // Sub-steps exposed for deterministic trace alignment against IGN_WIN.EXE breakpoints.
     bool draw_hud(std::size_t index, const gfx::LisaRasterContext& frame);
     bool render_grid(int screen_size);
+    bool render_race_frame(bool expand_results = false);
     bool check_cd_media_present();
     bool init_cd_tracks();
     bool seek_cd_track(i32 track);
@@ -67,7 +68,7 @@ private:
     bool process_pause();
     bool draw_pause();
     bool leave_race(bool restart, bool advance = false);
-    bool draw_results();
+    bool draw_results(const u8* screen_lookup = nullptr);
     bool load_retry_stage1();
     bool load_race_stage2();
     bool load_race_stage3(bool viewer);
@@ -75,7 +76,6 @@ private:
     bool reset_raster();
     bool refresh_race_display();
     void present_primary_surface();
-    bool render_race_frame(bool expand_results = false);
     bool advance_replay();
     bool set_display_mode(i32 mode);
     bool prepare_menu();
