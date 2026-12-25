@@ -777,6 +777,7 @@ struct PlatformServices {
     hal::INetworkTransport* network = nullptr;
     hal::IFileSystem* texture_cache = nullptr;
     bool audio_device_failed = false;
+    bool skip_software_race_render = false;
 };
 
 struct MenuIntro {

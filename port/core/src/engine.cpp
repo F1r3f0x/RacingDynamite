@@ -368,6 +368,8 @@ void Engine::present_primary_surface() {
 
 bool Engine::render_race_frame(bool expand_results) {
     auto& w = ctx_.world;
+    const bool skip_sw = ctx_.services.skip_software_race_render && !w.results.page &&
+                         !ctx_.platform.race_paused && !expand_results;
     auto wave = [&](double progress) {
         return gfx::draw_wave(ctx_.primary_surface.pixels, ctx_.primary_surface.width,
                               ctx_.primary_surface.height, w.raster.panel_lookup,
@@ -377,6 +379,13 @@ bool Engine::render_race_frame(bool expand_results) {
     const bool border = (!w.settings.screen_size || w.results.page) &&
                         (!w.settings.game_splitscreen || w.timing.merged_view);
     const int size = w.results.page && !expand_results ? 0 : w.settings.screen_size;
+    if (skip_sw) {
+        if (!render_grid(size)) {
+            w.load_error = "race viewport rendering";
+            return false;
+        }
+        return true;
+    }
     if (!render_grid(size) || (countdown >= 0 && countdown < 100 && !wave(countdown))) {
         w.load_error = "race viewport rendering";
         return false;
@@ -589,7 +598,10 @@ bool Engine::tick() {
         // The dispatcher presents the previous viewport after any display
         // rebuild and before effects and the next viewport are drawn.
         if (!refresh_race_display()) return false;
-        present_primary_surface();
+        if (!(ctx_.services.skip_software_race_render && !w.results.page &&
+              !ctx_.platform.race_paused)) {
+            present_primary_surface();
+        }
         if (!w.update_emitters(ctx_.lisa, &ctx_.mixer, &ctx_.primary_surface.palette, &ctx_.input)) {
             if (w.load_error.empty()) w.load_error = "particle update";
             return false;

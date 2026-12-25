@@ -258,14 +258,57 @@ bool RaceWorldState::render_viewport(gfx::LisaSystem& lisa, std::size_t view, co
     return drawn;
 }
 
+namespace {
+// Matches the projection mode side effect inside decomp/src/race_viewport.c
+// without filling the software framebuffer.
+int race_projection_mode(int track, int section, int current) noexcept {
+    switch (track) {
+        case 0:
+            if (section > 0x24 && section < 0x2e) return 0x1e;
+            if (section > 0x7c && section < 0x8c) return 0x23;
+            return 0;
+        case 1:
+            return (section > -0x7c && section < -0x71) ? 0x1e : 0;
+        case 3:
+            if (section > 0 && section < 0x1e) return 0x19;
+            if (section > 0xbb && section < 0xc5) return 0x1e;
+            return 0;
+        case 4:
+            return (section > 6 && section < 0x0e) ? 0x23 : 0;
+        case 5:
+            return (section > 0x1b && section < 0x46) ? 0x1e : 0;
+        default:
+            return current;
+    }
+}
+} // namespace
+
 bool Engine::render_grid(int screen_size) {
     auto& w = ctx_.world;
     auto& lisa = ctx_.lisa;
     auto& pixels = ctx_.primary_surface.pixels;
     auto& tables = w.raster;
     const bool split = w.settings.game_splitscreen && !w.timing.merged_view;
+    const bool skip_sw = ctx_.services.skip_software_race_render && !w.results.page &&
+                         !ctx_.platform.race_paused;
     tables.set_viewports(screen_size, split);
     w.update_view_zoom(lisa.camera);
+    if (skip_sw) {
+        lisa.camera.projection_mode = race_projection_mode(
+            w.track.index, w.racers.at(w.results.leader).road_section_index,
+            lisa.camera.projection_mode);
+        for (std::size_t i = 0; i <= std::size_t(split); ++i) {
+            const auto clip = tables.viewports[i];
+            w.set_race_view(lisa.camera, i);
+            w.configure_viewport(lisa, i);
+            if (on_viewport) on_viewport(i);
+            gfx::LisaRasterContext frame{pixels, clip, tables.table,
+                                         tables.shade, tables.panel_lookup, tables.transparency};
+            if ((!w.racers[i].has_quit_or_finished || w.timing.finish <= 120) && !draw_hud(i, frame))
+                return false;
+        }
+        return true;
+    }
     if (ctx_.platform.race_paused) std::fill(pixels.begin(), pixels.end(), 0);
     lisa.camera.projection_mode = tables.draw_background(
         pixels, w.track.index, w.racers.at(w.results.leader).road_section_index,

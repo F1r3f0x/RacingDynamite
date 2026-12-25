@@ -190,8 +190,41 @@ std::array<gfx::LisaVertex, 3> RacerState::update_needle(i32 right, int bottom, 
 bool Engine::draw_hud(std::size_t index, const gfx::LisaRasterContext& frame) {
     auto& w = ctx_.world;
     const auto& t = w.raster;
+    const bool skip_sw = ctx_.services.skip_software_race_render && !w.results.page &&
+                         !ctx_.platform.race_paused;
     if (index >= 2 || index >= w.cameras.size() || index >= w.racers.size() || index >= w.physics.size() ||
-        unsigned(t.layout) >= 3 || t.panel_lookup.size() != 65536 || instrument_sheet(t).empty() ||
+        unsigned(t.layout) >= 3)
+        return false;
+    if (skip_sw) {
+        auto& r = w.racers[index];
+        const auto clip = frame.clip;
+        const auto bounds = rd_hud_bounds(clip.left, clip.top, clip.right + 1, clip.bottom + 1,
+                                          w.cameras[index].height_offset, ctx_.platform.race_paused,
+                                          &w.ai_random);
+        if (w.settings.game_mode == 3 && r.current_standing_rank == w.pursuit.remaining &&
+            !r.has_quit_or_finished && !ctx_.platform.race_paused) {
+            constexpr const char* warning[] = {"WARNING, YOU'RE LAST!", "SIE SIND LETZTER!",
+                "ATTENZIONE, SEI ULTIMO", "AVISO, ERES EL ULTIMO", "VARNING, DU LIGGER SIST!",
+                "ATTENTION, VOUS ETES DERNIER!"};
+            w.notify(warning[std::min<u32>(5u, w.settings.language_id)], 0, 1,
+                     w.settings.game_splitscreen ? int(index) : -1);
+        }
+        r.update_needle(bounds.dial_right, bounds.dial_bottom, w.raster.layout);
+        r.update_panels(w.timing.delta, w.timing.countdown, w.timing.elapsed,
+                        ctx_.platform.race_paused, w.settings.multiplayer_mode);
+        w.update_sign(index);
+        const auto finish = rd_finish_draw(&w.finish_hud, int(index), w.settings.game_mode,
+                                           int(w.racers.size()), r.finish_position,
+                                           r.has_quit_or_finished, w.timing.finish,
+                                           clip.left, clip.right + 1, bounds.top, bounds.bottom,
+                                           &w.ai_random);
+        if (finish.place && finish.sound && ctx_.services.audio) {
+            w.play_spatial(ctx_.mixer, 0, 4, finish.sound, 0, 65536, 22000, 0,
+                           int(r.pos_x), int(r.pos_z));
+        }
+        return true;
+    }
+    if (t.panel_lookup.size() != 65536 || instrument_sheet(t).empty() ||
         (t.layout == 2 && t.wide_gears.empty()) || t.width <= 0 || t.height <= 0 ||
         t.width != ctx_.primary_surface.width || t.height != ctx_.primary_surface.height ||
         frame.framebuffer.size() != std::size_t(t.width) * t.height)

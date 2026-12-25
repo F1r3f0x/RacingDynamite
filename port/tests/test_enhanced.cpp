@@ -18,6 +18,7 @@
 
 #include <cmath>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -1610,6 +1611,154 @@ void test_enhanced_in_game_menu() {
     std::cout << "  [OK] EnhancedInGameMenu (all 25 pages eligibility, sync, conflict, click scancodes)\n";
 }
 
+void test_skip_software_race_render() {
+    auto setup = [](rd::EngineContext& ctx, bool skip_sw) {
+        ctx.services.skip_software_race_render = skip_sw;
+        ctx.primary_surface.width = 320;
+        ctx.primary_surface.height = 200;
+        ctx.primary_surface.pixels.assign(320u * 200u, 0xA5u);
+        ctx.sprites.init();
+        ctx.fonts.init();
+        ctx.lisa.init_rasterizer_bridge(320, 200);
+        for (int i = 0; i < 9; ++i) {
+            ctx.fonts.fonts[i].in_use = 1;
+            ctx.fonts.fonts[i].height = 8;
+            ctx.world.hud_fonts[i] = i;
+        }
+        auto& w = ctx.world;
+        w.settings.resolution_mode = 0;
+        w.settings.game_mode = 0;
+        w.settings.language_id = 0;
+        w.raster.width = 320;
+        w.raster.height = 200;
+        w.raster.layout = 0;
+        w.raster.panel_lookup.assign(65536u, 0u);
+        w.raster.table.assign(65536u, 0u);
+        w.raster.shade.assign(65536u, 0u);
+        w.raster.transparency.assign(65536u, 0u);
+        w.raster.small_panel.assign(123u * 139u, 0u);
+        w.raster.normal_panel.assign(227u * 271u, 0u);
+        w.raster.signs[0].assign(56u * 56u, 0u);
+        w.raster.result_sprites = std::make_unique<rd::gfx::SpriteAtlas>();
+        w.raster.result_sprites->init();
+        w.racers.resize(1);
+        w.physics.resize(1);
+        w.cameras.resize(1);
+        w.players.resize(1);
+        w.scene.arrows.resize(1);
+        w.timing.delta = 0.028;
+        w.timing.countdown = 60.0;
+        w.timing.elapsed = 1.5;
+        w.timing.finish = 10.0;
+        w.ai_random = 0x12345678u;
+        auto& r = w.racers[0];
+        r.rpm = 4200.0;
+        r.needle_angle = 45.0;
+        r.gear = 2;
+        r.gear_frame = 1.0;
+        r.turbo_active = 1;
+        r.turbo_charge = 0.7;
+        r.turbo_flash = 3;
+        r.yaw = 0.0;
+        r.road_section_index = 0;
+        w.cameras[0].height_offset = 12.0;
+        w.physics[0].speed = 32.0;
+        w.track.attributes.resize(1);
+        w.track.attributes[0].byte_24_31 = 3;
+        w.track.sequence.resize(1);
+        w.track.sequence[0].forward.placement = 0;
+        w.track.sequence[0].forward.angle = 0.0;
+        w.timing.countdown = -1.0;
+        w.raster.set_viewports(0, false);
+    };
+
+    rd::EngineContext ctx_ref, ctx_skip;
+    setup(ctx_ref, false);
+    setup(ctx_skip, true);
+    rd::Engine eng_ref(ctx_ref), eng_skip(ctx_skip);
+
+    const rd::gfx::LisaRasterContext frame_ref{
+        ctx_ref.primary_surface.pixels, ctx_ref.world.raster.viewports[0],
+        ctx_ref.world.raster.table, ctx_ref.world.raster.shade,
+        ctx_ref.world.raster.panel_lookup, ctx_ref.world.raster.transparency};
+    const rd::gfx::LisaRasterContext frame_skip{
+        ctx_skip.primary_surface.pixels, ctx_skip.world.raster.viewports[0],
+        ctx_skip.world.raster.table, ctx_skip.world.raster.shade,
+        ctx_skip.world.raster.panel_lookup, ctx_skip.world.raster.transparency};
+
+    require(eng_ref.draw_hud(0, frame_ref), "ref draw_hud failed");
+    require(eng_skip.draw_hud(0, frame_skip), "skip draw_hud failed");
+
+    const auto& rr = ctx_ref.world.racers[0];
+    const auto& rs = ctx_skip.world.racers[0];
+    require(rr.needle_angle == rs.needle_angle, "needle_angle mismatch");
+    require(rr.gear_frame == rs.gear_frame, "gear_frame mismatch");
+    require(rr.turbo_flash == rs.turbo_flash, "turbo_flash mismatch");
+    require(rr.turbo_icon == rs.turbo_icon, "turbo_icon mismatch");
+    require(rr.start_panel == rs.start_panel, "start_panel mismatch");
+    require(rr.sign_tile == rs.sign_tile, "sign_tile mismatch");
+    require(rr.wrong_way_timer == rs.wrong_way_timer, "wrong_way_timer mismatch");
+    require(ctx_ref.world.ai_random == ctx_skip.world.ai_random, "ai_random mismatch");
+    require(std::memcmp(&ctx_ref.world.finish_hud, &ctx_skip.world.finish_hud,
+                        sizeof(RdFinishHud)) == 0,
+            "finish_hud mismatch");
+    for (rd::u8 px : ctx_skip.primary_surface.pixels) {
+        require(px == 0xA5u, "skip draw_hud modified primary_surface");
+    }
+
+    // Pursuit last-place warning still fires when skipping software draw.
+    rd::EngineContext ctx_pursue;
+    setup(ctx_pursue, true);
+    ctx_pursue.world.settings.game_mode = 3;
+    ctx_pursue.world.pursuit.remaining = 0;
+    ctx_pursue.world.racers[0].current_standing_rank = 0;
+    rd::Engine eng_pursue(ctx_pursue);
+    const rd::gfx::LisaRasterContext frame_pursue{
+        ctx_pursue.primary_surface.pixels, ctx_pursue.world.raster.viewports[0],
+        ctx_pursue.world.raster.table, ctx_pursue.world.raster.shade,
+        ctx_pursue.world.raster.panel_lookup, ctx_pursue.world.raster.transparency};
+    require(eng_pursue.draw_hud(0, frame_pursue), "pursuit skip draw_hud failed");
+    require(std::string_view(ctx_pursue.world.notifications[0].text) == "WARNING, YOU'RE LAST!",
+            "pursuit last-place notification missing");
+    for (rd::u8 px : ctx_pursue.primary_surface.pixels) {
+        require(px == 0xA5u, "pursuit skip draw_hud modified primary_surface");
+    }
+
+    // render_grid projection_mode parity across tracks 0..6 and boundary sections.
+    struct Case { int track; int section; int init_proj; };
+    const Case cases[] = {
+        {0, 0x25, 0}, {0, 0x80, 0}, {0, 0x10, 0x1e},
+        {1, -0x75, 0}, {1, 0, 0x1e},
+        {2, 0x10, 7},
+        {3, 0x10, 0}, {3, 0xc0, 0}, {3, 0x50, 0x19},
+        {4, 0x0a, 0}, {4, 0x20, 0x23},
+        {5, 0x20, 0}, {5, 0x50, 0x1e},
+        {6, 0x20, 9},
+    };
+    for (const auto& c : cases) {
+        rd::EngineContext a, b;
+        setup(a, false);
+        setup(b, true);
+        a.world.track.index = c.track;
+        b.world.track.index = c.track;
+        a.world.racers[0].road_section_index = c.section;
+        b.world.racers[0].road_section_index = c.section;
+        a.lisa.camera.projection_mode = c.init_proj;
+        b.lisa.camera.projection_mode = c.init_proj;
+        const int ref_proj = a.world.raster.draw_background(
+            a.primary_surface.pixels, c.track, c.section, false, c.init_proj);
+        rd::Engine eb(b);
+        require(eb.render_grid(0), "skip render_grid failed");
+        require(b.lisa.camera.projection_mode == ref_proj,
+                "projection_mode mismatch for track " + std::to_string(c.track));
+        for (rd::u8 px : b.primary_surface.pixels) {
+            require(px == 0xA5u, "skip render_grid modified primary_surface");
+        }
+    }
+
+    std::cout << "  [OK] skip_software_race_render (HUD state parity, pursuit notice, projection mode)\n";
+}
+
 } // namespace
 
 int main() {
@@ -1629,6 +1778,7 @@ int main() {
         test_original_btz_preserved_during_enhanced_race();
         test_interpolation_math_and_snapping();
         test_physics_determinism_original_vs_enhanced();
+        test_skip_software_race_render();
         std::cout << "rd_enhanced_tests: ALL PASSED\n";
         return 0;
     } catch (const std::exception& e) {
