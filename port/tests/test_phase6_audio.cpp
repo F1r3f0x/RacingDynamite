@@ -806,6 +806,56 @@ void music_dir_and_multiformat() {
     for (const auto& entry : fs::directory_iterator(root)) fs::remove_all(entry.path());
     CHECK(!cd.probe_media() && !cd.media_present() && cd.track_count() == 0);
 }
+void advance_voices_parity() {
+    auto make_sample = [](i32 len, i32 loop_start, i32 loop_len, i32 rate) {
+        auto s = std::make_shared<formats::SoundSampleData>();
+        s->bits_per_sample = 8;
+        s->sample_rate = rate;
+        s->length = len;
+        s->loop_start = loop_start;
+        s->loop_length = loop_len;
+        s->pcm.assign(std::size_t(len), 64u);
+        formats::build_sample_envelope(*s);
+        return s;
+    };
+    const auto loop_s = make_sample(4096, 512, 2048, 22050);
+    const auto short_s = make_sample(1024, 0, 1024, 22050);
+
+    AudioEngine ref, adv;
+    CHECK(ref.configure(22050, 2, true, 5));
+    CHECK(adv.configure(22050, 2, true, 5));
+    CHECK(ref.tick_frames() == adv.tick_frames());
+
+    // Queue 3 voices (> limit 2) to verify priority sort, looping, and one-shot retirement.
+    for (AudioEngine* m : {&ref, &adv}) {
+        CHECK(m->play(loop_s, {50000, 22050, -1, 100, 0}) != 0);
+        CHECK(m->play(short_s, {40000, 22050, 0, 50, 0}) != 0);
+        CHECK(m->play(loop_s, {20000, 22050, 1, 10, 0}) != 0);
+    }
+
+    const u32 frames = ref.tick_frames();
+    std::vector<i16> pcm(frames * 2u);
+    for (int t = 0; t < 10; ++t) {
+        ref.mix_frames(pcm);
+        adv.advance_voices(frames);
+        const auto ra = ref.active_slots();
+        const auto aa = adv.active_slots();
+        CHECK(ra.size() == aa.size());
+        for (std::size_t i = 0; i < ra.size(); ++i) {
+            CHECK(ra[i] == aa[i]);
+            const auto& vr = ref.voice(ra[i]);
+            const auto& va = adv.voice(aa[i]);
+            CHECK(vr.frequency == va.frequency);
+            CHECK(vr.loop_remaining == va.loop_remaining);
+            if (vr.frequency != 0) {
+                const i64 diff = i64(vr.position_int) - i64(va.position_int);
+                CHECK(diff >= -16 && diff <= 16);
+            }
+        }
+    }
+    CHECK(adv.active_slots().size() < 3u); // Short one-shot retired.
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -1154,6 +1204,7 @@ int main(int argc, char** argv) {
     fragmented_output();
     retail_samples();
     music_dir_and_multiformat();
+    advance_voices_parity();
     {
         headless::TocCdAudio cd;
         cd.set_tracks({{1, true, hal::CdMsf::from_frames(150), 150, 100},

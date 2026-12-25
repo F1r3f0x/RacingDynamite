@@ -43,10 +43,19 @@ class AudioEngine {
     bool adjust(u32 handle, u32 frequency, i32 volume);
     bool stop(u32 handle);
     bool set_master_volume(i32 volume);
-    void discard_pending_frames() { cursor_ = buffer_.size(); }
+    void discard_pending_frames() {
+        cursor_ = buffer_.size();
+        advance_accum_ = 0;
+    }
     // Pull complete stereo frames. Voice changes take effect at the next mixer tick.
     void mix_frames(std::span<i16> stereo);
+    // Advance voice cursors, loop counters, priority order, and retirement without software mixing.
+    void advance_voices(u32 frames);
     std::span<const u8> active_slots() const { return {active_.data(), count_}; }
+    const Voice& voice(u8 slot) const noexcept { return voices_[slot]; }
+    i16 voice_generation(u8 slot) const noexcept { return state_.generations[slot]; }
+    i32 master_volume() const noexcept { return master_; }
+    u32 voice_limit() const noexcept { return limit_; }
     u32 sample_rate() const { return rate_; }
     u32 tick_frames() const { return u32(buffer_.size() / 2); }
 
@@ -62,8 +71,10 @@ class AudioEngine {
     MixerScratch scratch_;
     std::vector<i16> table_, buffer_;
     std::size_t cursor_ = 0;
+    u32 advance_accum_ = 0;
     void init_pool();
     void mix_tick(u32 first);
+    void advance_tick_only();
     void mix_voice(Voice&, std::span<i16> mono, i32 master);
 };
 } // namespace rd::audio

@@ -119,6 +119,48 @@ void AudioEngine::mix_tick(u32 first) {
         v = next;
     }
 }
+
+void AudioEngine::advance_tick_only() {
+    Pool pool;
+    pool.voices = voices_.data();
+    pool.active_head = nullptr;
+    pool.free_count = 256 - count_;
+    for (u32 i = count_; i; --i) {
+        auto& v = voices_[active_[i - 1]];
+        v.next_active = pool.active_head;
+        pool.active_head = &v;
+    }
+    pool.master_volume = master_;
+    const auto g_mixerMaxVoices = i32(limit_);
+    const auto g_mixerStepDivisor = (rate_ << 8) / tick_frames();
+    Audio_ReclaimFinishedVoices(&pool);
+    Audio_SortVoicesByPriority(&pool, g_mixerMaxVoices);
+    for (auto* voice = pool.active_head; voice; voice = voice->next_active) {
+        if (!voice->frequency || !voice->sample) continue;
+        rd_voice_cursor(voice->frequency, &voice->position_int, &voice->position_frac, g_mixerStepDivisor);
+        const auto* sample = voice->sample.get();
+        while (voice->loop_remaining) {
+            const u32 span = u32(sample->loop_length);
+            const i32 position = i32(voice->position_int);
+            const i32 end = i32(u32(sample->loop_start) + span);
+            if (position < end) break;
+            voice->position_int = u32(position) - span;
+            voice->loop_remaining = i32(u32(voice->loop_remaining) - 1u);
+        }
+        if (i32(voice->position_int) >= sample->length) voice->frequency = 0;
+    }
+    for (int i = 256 - int(count_); i < pool.free_count; ++i) {
+        free_[i] = u8(pool.free_stack[i] - pool.voices);
+        *pool.free_stack[i] = {};
+    }
+    count_ = 0;
+    for (auto* v = pool.active_head; v;) {
+        active_[count_++] = u8(v - pool.voices);
+        auto* next = v->next_active;
+        v->next_active = nullptr;
+        v = next;
+    }
+}
 } // namespace rd::audio
 '''
 

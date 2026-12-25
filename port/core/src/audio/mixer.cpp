@@ -24,6 +24,7 @@ i32 AudioEngine::service(void* context, RdSoundOp op) {
         m.scratch_.clean = {};
         m.buffer_.resize(2 * m.state_.tick);
         m.cursor_ = m.buffer_.size();
+        m.advance_accum_ = 0;
         break;
     case RD_POOL_INIT:
         m.init_pool();
@@ -33,11 +34,13 @@ i32 AudioEngine::service(void* context, RdSoundOp op) {
         m.table_.clear();
         m.buffer_.clear();
         m.cursor_ = 0;
+        m.advance_accum_ = 0;
         break;
     case RD_BANKS_FREE:
         // The menu and race own the banks. Drop the mixer's sample references.
         m.voices_ = {};
         m.count_ = 0;
+        m.advance_accum_ = 0;
         break;
     case RD_BANKS_INIT:
     case RD_DEVICE_CLOSE:
@@ -129,6 +132,15 @@ void AudioEngine::mix_frames(std::span<i16> stereo) {
     }
     Service call{*this, true, stereo};
     rd_sound_mix(&state_, service, &call);
+}
+
+void AudioEngine::advance_voices(u32 frames) {
+    if (!rate_ || disabled() || tick_frames() == 0) return;
+    advance_accum_ += frames;
+    while (advance_accum_ >= tick_frames()) {
+        advance_tick_only();
+        advance_accum_ -= tick_frames();
+    }
 }
 
 void AudioEngine::render(std::span<i16> stereo) {
