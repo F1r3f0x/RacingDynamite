@@ -341,7 +341,8 @@ bool Engine::process_pause() {
     const bool local = network != 3 && network != 4;
     const bool redraw = local || w.raster.display_dirty;
     if (redraw && (!refresh_race_display() || !render_race_frame())) return false;
-    if (redraw || p.backdrop.empty()) p.backdrop = ctx_.primary_surface.pixels;
+    if (!ctx_.services.skip_software_race_render && (redraw || p.backdrop.empty()))
+        p.backdrop = ctx_.primary_surface.pixels;
     if (draw_pause()) return true;
     w.load_error = "pause overlay";
     return false;
@@ -352,7 +353,11 @@ bool Engine::draw_pause() {
     auto& p = w.pause;
     auto& surface = ctx_.primary_surface;
     auto& pixels = surface.pixels;
-    std::ranges::copy(p.backdrop, pixels.begin());
+    if (ctx_.services.skip_software_race_render) {
+        std::ranges::fill(pixels, 0);
+    } else {
+        std::ranges::copy(p.backdrop, pixels.begin());
+    }
     const int width = surface.width, height = surface.height;
     PauseInput input{width, height, int(std::min<u32>(5u, w.settings.language_id)), w.settings.game_mode,
                      w.settings.multiplayer_mode, w.timing.trial_ticks, ctx_.game.is_attract_demo_mode,
@@ -393,8 +398,21 @@ bool Engine::draw_pause() {
         const auto& icon = layout.icons[i];
         renderer.draw_sprite(*w.raster.result_sprites, w.raster.credit, {icon.x, icon.y});
     }
-    Race_ShadeBlit(layer.data(), 0, 0, 320, layout.rows, pixels.data(), layout.left, layout.top,
-                   w.raster.panel_lookup.data(), 320, width);
+    if (ctx_.services.skip_software_race_render) {
+        for (int y = 0; y < layout.rows; ++y) {
+            const int dy = layout.top + y;
+            if (dy < 0 || dy >= height) continue;
+            const u8* src_row = layer.data() + std::size_t(y) * 320u;
+            u8* dst_row = pixels.data() + std::size_t(dy) * std::size_t(width);
+            for (int x = 0; x < 320; ++x) {
+                const int dx = layout.left + x;
+                if (dx >= 0 && dx < width && src_row[x]) dst_row[dx] = src_row[x];
+            }
+        }
+    } else {
+        Race_ShadeBlit(layer.data(), 0, 0, 320, layout.rows, pixels.data(), layout.left, layout.top,
+                       w.raster.panel_lookup.data(), 320, width);
+    }
     renderer.set_render_lookup(w.raster.panel_lookup.data());
     return renderer.configure(pixels.data(), width, width, height, 8) &&
            renderer.set_clip(0, 0, width, height) && ok;

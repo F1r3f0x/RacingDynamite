@@ -384,8 +384,7 @@ void Engine::present_primary_surface() {
 
 bool Engine::render_race_frame(bool expand_results) {
     auto& w = ctx_.world;
-    const bool skip_sw = ctx_.services.skip_software_race_render &&
-                         !ctx_.platform.race_paused && !expand_results;
+    const bool skip_sw = ctx_.services.skip_software_race_render && !expand_results;
     auto wave = [&](double progress) {
         return gfx::draw_wave(ctx_.primary_surface.pixels, ctx_.primary_surface.width,
                               ctx_.primary_surface.height, w.raster.panel_lookup,
@@ -621,7 +620,7 @@ bool Engine::tick() {
         // The dispatcher presents the previous viewport after any display
         // rebuild and before effects and the next viewport are drawn.
         if (!refresh_race_display()) return false;
-        if (!(ctx_.services.skip_software_race_render && !ctx_.platform.race_paused)) {
+        if (!ctx_.services.skip_software_race_render) {
             present_primary_surface();
         }
         if (!w.update_emitters(ctx_.lisa, &ctx_.mixer, &ctx_.primary_surface.palette, &ctx_.input)) {
@@ -640,7 +639,7 @@ bool Engine::tick() {
         if (!render_race_frame(reduced && w.results.page)) return false;
         // A multiplayer pause leaves the race running behind the menu.
         if (ctx_.platform.race_paused) {
-            w.pause.backdrop = ctx_.primary_surface.pixels;
+            if (!ctx_.services.skip_software_race_render) w.pause.backdrop = ctx_.primary_surface.pixels;
             if (!draw_pause()) return false;
         }
     }
@@ -722,7 +721,8 @@ bool Engine::tick() {
             return false;
         }
     }
-    if ((!running || ctx_.platform.race_paused) && ctx_.game.race_load_stage != 1 && ctx_.world.loading.top.empty())
+    if ((!running || (ctx_.platform.race_paused && !ctx_.services.skip_software_race_render)) &&
+        ctx_.game.race_load_stage != 1 && ctx_.world.loading.top.empty())
         present_primary_surface();
     return true;
 }

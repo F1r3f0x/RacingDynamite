@@ -190,7 +190,7 @@ std::array<gfx::LisaVertex, 3> RacerState::update_needle(i32 right, int bottom, 
 bool Engine::draw_hud(std::size_t index, const gfx::LisaRasterContext& frame) {
     auto& w = ctx_.world;
     const auto& t = w.raster;
-    const bool skip_sw = ctx_.services.skip_software_race_render && !ctx_.platform.race_paused;
+    const bool skip_sw = ctx_.services.skip_software_race_render;
     if (index >= 2 || index >= w.cameras.size() || index >= w.racers.size() || index >= w.physics.size() ||
         unsigned(t.layout) >= 3)
         return false;
