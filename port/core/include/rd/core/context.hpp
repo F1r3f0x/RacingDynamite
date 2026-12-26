@@ -255,6 +255,7 @@ struct MenuState {
     bool pending_track_right = false;
     bool exit_requested = false;
     bool championship_enabled = true;
+    u32 locked_graphics_mask = 0;
     std::array<i32, 16> page_history{24}, selection_history{};
     RdPreviewSnapshot preview_state{};
     RdPreviewSteps preview_steps{};

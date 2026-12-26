@@ -367,11 +367,17 @@ bool Engine::draw_menu(double delta) {
         }
         RdWidgetLayer widgets{};
         if (!rd_menu_widgets(&input, &widgets)) return false;
+        int widget_row = -1;
         for (int i = 0; i < widgets.count; ++i) {
             const auto& line = widgets.captions[i];
-            int width = ctx_.fonts.get_text_width(line.panel_text, ctx_.fonts.system_fonts[line.panel_font]);
+            if (!line.secondary) ++widget_row;
+            const bool locked = (page == 10 && m.locked_graphics_mask != 0 && widget_row >= 0 &&
+                                 ((m.locked_graphics_mask & (1u << widget_row)) != 0));
+            const int font_id = locked ? ctx_.fonts.system_fonts[line.secondary ? 5 : 4] : line.font;
+            const int panel_font = locked ? (line.secondary ? 5 : 4) : line.panel_font;
+            int width = ctx_.fonts.get_text_width(line.panel_text, ctx_.fonts.system_fonts[panel_font]);
             panels.push_back({line.x - 13, line.y / 19, width, line.y % 19 - 12, line.secondary});
-            captions.push_back({line.x, line.y, line.font, line.text, line.lookup});
+            captions.push_back({line.x, line.y, font_id, line.text, line.lookup});
         }
         if (page <= 2 && !draw(-1, 70, 3, rd_menu_message(lang, 47 + page))) return false;
     }

@@ -64,6 +64,18 @@ void MenuState::transition(bool forward) {
         active_page = dest;
     }
     previous_selection = selected_item = selections[active_page];
+    if (active_page == 10 && locked_graphics_mask) {
+        const auto rows = counts[10];
+        const u32 enabled = ((1u << rows) - 1u) & ~locked_graphics_mask;
+        if (enabled && !(enabled & (1u << selected_item))) {
+            for (i32 r = 0; r < rows; ++r) {
+                if (enabled & (1u << r)) {
+                    selected_item = previous_selection = selections[10] = r;
+                    break;
+                }
+            }
+        }
+    }
     if (active_page == 15) motion.track_dirty = 1;
     if (active_page == 16 || active_page == 17) motion.car_dirty = 1;
     rd_menu_motion_enter(&motion, active_page, selections[23], selections[20]);
@@ -99,13 +111,15 @@ void MenuState::apply_action(i32 action, hal::INetworkTransport* network) {
     u32 enabled = (1u << rows) - 1;
     if (active_page == 15) enabled = (1u << course_count()) - 1;
     if (active_page == race_mode && !championship_enabled) enabled &= ~1u;
+    if (active_page == 10) enabled &= ~locked_graphics_mask;
     for (auto s : settings) {
         if (s.page != active_page || s.item != selected_item) continue;
         numeric_cache = value;
         if (active_page == 11 && selected_item == 2) s.maximum = cd_track_limit;
         if (active_page == 16 || active_page == 17) s.maximum = available_cars - 1;
         if (active_page == 9 && selected_item == 0) s.maximum = difficulty_limit_;
-        if ((action >= 3 && action <= 5) || (action <= -3 && action >= -5))
+        if ((enabled & (1u << selected_item)) &&
+            ((action >= 3 && action <= 5) || (action <= -3 && action >= -5)))
             rd_menu_adjust(action, selected_item, rows, enabled, &value, s.minimum, s.maximum);
         break;
     }
