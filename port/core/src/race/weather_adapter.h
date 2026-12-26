@@ -55,10 +55,11 @@ static _Thread_local union {
     RaceBillboardPointMesh dirt;
     RaceBillboardQuadMesh quad;
 } geometry;
+static _Thread_local void *g_sceneryGeometryPtr;
 static _Thread_local int32_t g_raceProjectionWidth, g_raceProjectionHeight;
 static _Thread_local const int32_t (*frames)[4];
 static _Thread_local const int32_t *override_uv;
-#define PARTICLE_DESCRIPTOR() ((volatile LisaObjectDescriptor *)((uintptr_t)g_pSceneryObjectDescriptors + offset))
+#define PARTICLE_DESCRIPTOR() ((LisaObjectDescriptor *)((uintptr_t)g_pSceneryObjectDescriptors + offset))
 #define SPRITE_UV(index) ((int32_t)((uint32_t)(override_uv ? override_uv : frames[frame])[index] << 8))
 void Race_UpdateSpriteParticleType1(SceneryParticle *, int32_t);
 void Race_UpdateSpriteParticleType4(SceneryParticle *, int32_t);
@@ -68,7 +69,7 @@ static _Thread_local WeatherPose *g_pSceneryObjectDescriptors;
 static _Thread_local uint32_t *random_seed;
 static _Thread_local LightningFrame *frame;
 static _Thread_local int g_WeatherViewportCount, g_raceEventPendingFlag;
-#define g_sceneryGeometryRecords (&geometry)
+#define g_sceneryGeometryRecords g_sceneryGeometryPtr
 #define g_pTrackCOL track_colors
 #define LIGHTNING_DESCRIPTOR() (&g_pSceneryObjectDescriptors[slot])
 // The single smoke strip is represented by its starting tile in Linux.
@@ -77,7 +78,7 @@ static _Thread_local int g_WeatherViewportCount, g_raceEventPendingFlag;
 extern float rd_weather_random(uint32_t *);
 #define Random_GetUnitFloat() rd_weather_random(random_seed)
 // Defer spatial operations until the owning C++ scene receives the pose.
-static void bind_weather(volatile WeatherPose *pose, uint32_t texture, int kind, int option_b, int radius) {
+static void bind_weather(WeatherPose *pose, uint32_t texture, int kind, int option_b, int radius) {
     pose->texture = texture;
     pose->bind = 1;
     pose->kind = kind;
@@ -122,8 +123,14 @@ void rd_lightning(SceneryParticle *particle, uint32_t *seed, int views, const ui
 
 void rd_point(SceneryParticle *particle, WeatherPose *pose, uint8_t *mesh) {
     g_pSceneryObjectDescriptors = pose;
-    memcpy(&geometry.point, mesh, sizeof(geometry.point));
-    Race_UpdatePointParticleType2(particle, 0);
-    memcpy(mesh, &geometry.point, sizeof(geometry.point));
+    if (((uintptr_t)mesh & 3u) == 0) {
+        g_sceneryGeometryPtr = mesh;
+        Race_UpdatePointParticleType2(particle, 0);
+    } else {
+        g_sceneryGeometryPtr = &geometry;
+        memcpy(&geometry.point, mesh, sizeof(geometry.point));
+        Race_UpdatePointParticleType2(particle, 0);
+        memcpy(mesh, &geometry.point, sizeof(geometry.point));
+    }
     g_pSceneryObjectDescriptors = NULL;
 }

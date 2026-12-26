@@ -35,6 +35,10 @@ typedef struct RdWheelEffects {
 // Four pairs of dirt particles, four landing puffs and one tire sprite.
 int rd_wheel_effects(RdWheelEffects *car, uint32_t *seed, SceneryParticle out[13],
                      void *ctx, int (*skids)(void *));
+int rd_particle_admit(int32_t kind, int32_t x, int32_t z, double leader_x, double leader_z,
+                      double second_x, double second_z, int split, double timer, int prompt,
+                      uint32_t *work_out);
+int32_t rd_particle_priority(int32_t kind);
 uint32_t rd_particle_slot(int32_t kind, int32_t x, int32_t z, double leader_x, double leader_z,
                           double second_x, double second_z, int split, double timer, int prompt,
                           const void *pool, int (*type_at)(const void *, uint32_t));

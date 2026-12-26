@@ -231,4 +231,12 @@ void rd_spline_directions(const int32_t start[3], const int32_t end[3],
 
 
 if __name__ == '__main__':
-    Path(sys.argv[2]).write_text('\n'.join(generate(Path(sys.argv[1]))) + '\n')
+    import re
+    emitted = '\n'.join(generate(Path(sys.argv[1]))) + '\n'
+    emitted = re.sub(
+        r'\bvolatile (MenuSplineTriangleView|MenuSplineVertexView|uint8_t|uint32_t|uint16_t|int32_t|int16_t)\b',
+        r'\1',
+        emitted,
+    )
+    emitted = re.sub(r'\bconst volatile (double|float)\b', r'const \1', emitted)
+    Path(sys.argv[2]).write_text(emitted)

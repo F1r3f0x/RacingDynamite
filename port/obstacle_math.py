@@ -384,4 +384,10 @@ if __name__ == '__main__':
         emitted = re.sub(rf'\b{old_fn}\(', f'{new_fn}(', emitted)
     emitted = emitted.replace('(long double)', '(rd_ext80_t)').replace('long double', 'rd_ext80_t')
     emitted = re.sub(r'\b(\d+\.\d+)L\b', r'RD_EXT80(\1)', emitted)
+    emitted = re.sub(
+        r'\bvolatile (SceneryParticle|LisaObjectDescriptor|uint8_t|uint32_t|uint16_t|int32_t|int16_t)\b',
+        r'\1',
+        emitted,
+    )
+    emitted = re.sub(r'\bconst volatile (double|float)\b', r'const \1', emitted)
     Path(sys.argv[2]).write_text(emitted)

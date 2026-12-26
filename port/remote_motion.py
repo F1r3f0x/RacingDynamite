@@ -172,4 +172,12 @@ void rd_attachment(double lateral, double longitudinal, int32_t proj[9]) {
 
 
 if __name__ == '__main__':
-    Path(sys.argv[3]).write_text(generate(Path(sys.argv[1]).read_text(), Path(sys.argv[2]).read_text()))
+    import re
+    emitted = generate(Path(sys.argv[1]).read_text(), Path(sys.argv[2]).read_text())
+    emitted = re.sub(
+        r'\bvolatile (uint8_t|uint32_t|uint16_t|int32_t|int16_t)\b',
+        r'\1',
+        emitted,
+    )
+    emitted = re.sub(r'\bconst volatile (double|float)\b', r'const \1', emitted)
+    Path(sys.argv[3]).write_text(emitted)

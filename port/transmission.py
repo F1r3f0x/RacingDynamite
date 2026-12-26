@@ -118,4 +118,10 @@ void rd_drive_direction(RdTransmission *s, int32_t first, int32_t second) {{
 
 
 if __name__ == '__main__':
-    Path(sys.argv[2]).write_text(generate(Path(sys.argv[1])))
+    emitted = generate(Path(sys.argv[1]))
+    emitted = re.sub(
+        r'\bvolatile (RaceCameraValue|uint8_t|uint32_t|uint16_t|int32_t|int16_t)\b',
+        r'\1',
+        emitted,
+    )
+    Path(sys.argv[2]).write_text(emitted)

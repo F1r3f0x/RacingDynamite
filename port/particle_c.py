@@ -12,6 +12,19 @@ FUNCTIONS = ('Race_SpawnDirtParticles', 'Race_SpawnLandingPuffParticles',
 
 def selection(text):
     start = text.index('    type = input->type;', text.index('uint32_t Race_PublishSceneryParticle('))
+    admit_end = text.index('    for (slot = 0; slot < 200; ++slot)', start)
+    admit_code = text[start:admit_end]
+    admit_code = '\n'.join(line for line in admit_code.splitlines()
+                           if not line.strip().startswith(('offset = ', 'leader = ', '(void)now;')))
+    for address, value in [('leader', 'leader_x'), ('(leader + 16)', 'leader_z'),
+                           ('(g_pGameRacerStates + 0x484c)', 'second_x'),
+                           ('(g_pGameRacerStates + 0x485c)', 'second_z')]:
+        admit_code = admit_code.replace('*(const volatile double *)' + address, value)
+    admit_code = admit_code.replace('(uint32_t)(__int64)camera', 'camera_word(camera)').replace('input->type', 'kind')
+    admit_code = admit_code.replace('input->pos_x', 'px').replace('input->pos_z', 'pz')
+    admit_code = admit_code.replace('g_raceConfirmDialogActive', 'prompt').replace('g_RaceTimer', 'timer')
+    admit_code = admit_code.replace('g_IsSplitScreen', 'split')
+    admit_only = admit_code.replace('return (uint32_t)-1;', 'return 0;')
     code = text[start:text.index('    /* Overlap feeds', start)]
     code = '\n'.join(line for line in code.splitlines()
                      if not line.strip().startswith(('offset = ', 'leader = ', '(void)now;')))
@@ -30,6 +43,23 @@ def selection(text):
 static uint32_t camera_word(double value)
 {
     return value >= -0x1p63 && value < 0x1p63 ? (uint32_t)(long long)value : 0;
+}
+
+int32_t rd_particle_priority(int32_t kind)
+{
+    return g_raceParticlePriorities[kind];
+}
+
+int rd_particle_admit(int32_t kind, int32_t px, int32_t pz, double leader_x, double leader_z,
+                      double second_x, double second_z, int split, double timer, int prompt,
+                      uint32_t *work_out)
+{
+    uint32_t x, delta, work = 0;
+    int32_t type, distance;
+    double camera;
+    int visible;
+""" + admit_only + """    *work_out = work;
+    return 1;
 }
 
 uint32_t rd_particle_slot(int32_t kind, int32_t px, int32_t pz, double leader_x, double leader_z,
@@ -244,4 +274,11 @@ int rd_wheel_effects(RdWheelEffects *car, uint32_t *seed, SceneryParticle out[13
 
 
 if __name__ == '__main__':
-    Path(sys.argv[2]).write_text('\n'.join(generate(Path(sys.argv[1]))) + '\n')
+    emitted = '\n'.join(generate(Path(sys.argv[1]))) + '\n'
+    emitted = re.sub(
+        r'\bvolatile (SceneryParticle|uint8_t|uint32_t|uint16_t|int32_t|int16_t)\b',
+        r'\1',
+        emitted,
+    )
+    emitted = re.sub(r'\bconst volatile (double|float)\b', r'const \1', emitted)
+    Path(sys.argv[2]).write_text(emitted)

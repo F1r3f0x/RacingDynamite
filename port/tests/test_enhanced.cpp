@@ -2431,6 +2431,80 @@ void test_incremental_interpolation_parity() {
     std::cout << "  [OK] InterpolationState incremental snapshot parity (synthetic + 150-tick live race)\n";
 }
 
+void test_skip_render_only_grid_links() {
+    rd::gfx::LisaSystem lisa;
+    require(lisa.init_spatial_grid(4096, 4096, 16), "init_spatial_grid failed");
+    lisa.set_skip_render_only_grid_links(true);
+    require(lisa.skip_render_only_grid_links(), "flag should be enabled");
+
+    // Minimal valid mesh: 0 vertices, 0 faces.
+    const std::array<rd::u8, 8> empty_mesh{};
+    auto make_obj = [&](rd::u16 kind, rd::i32 x, rd::i32 z) {
+        rd::gfx::LisaObjectDescriptor d{};
+        d.position = {x, 0, z};
+        require(lisa.create_dynamic_object(d, {empty_mesh, 0, kind, 0, 10}), "create failed");
+        require(lisa.move_dynamic_object(d), "move failed");
+        return d;
+    };
+
+    auto track = make_obj(0, 512, 512);
+    auto trigger = make_obj(301, 512, 512);
+    auto particle = make_obj(200, 512, 512);
+    auto car = make_obj(100, 512, 512);
+
+    // linked & runtime_state remain true for GPU renderers, while in_grid skips render-only kinds.
+    require(particle.runtime_state == 1 && lisa.spatial_objects[particle.object.value].linked,
+            "particle should remain linked");
+    require(!lisa.spatial_objects[particle.object.value].in_grid,
+            "particle should not be in grid");
+    require(!lisa.spatial_objects[car.object.value].in_grid, "car should not be in grid");
+    require(lisa.spatial_objects[track.object.value].in_grid, "track must be in grid");
+    require(lisa.spatial_objects[trigger.object.value].in_grid, "trigger must be in grid");
+
+    auto visible_contains = [&](const rd::gfx::LisaObjectDescriptor& d) {
+        for (auto h : lisa.visible_objects) {
+            if (h == d.object) return true;
+        }
+        return false;
+    };
+    lisa.camera.position = {512, 500, 512};
+    lisa.camera.rotation = {850, 0, 0};
+    lisa.collect_orthographic_visible_objects();
+    require(visible_contains(track) && visible_contains(trigger), "track/trigger must be visible");
+    require(!visible_contains(particle) && !visible_contains(car),
+            "render-only objects must be skipped in grid");
+
+    // Moving a skipped particle across cells succeeds without touching cells_.
+    particle.position = {1024, 0, 1024};
+    require(lisa.update_object_spatial_grid(particle), "update skipped particle failed");
+    require(!lisa.spatial_objects[particle.object.value].in_grid, "particle stayed out of grid");
+
+    // Changing option_a 200 -> 301 links into grid; 301 -> 200 unlinks.
+    require(lisa.set_dynamic_object_mesh(particle, {empty_mesh, 0, 301, 0, 10}), "bind 301 failed");
+    require(lisa.spatial_objects[particle.object.value].in_grid, "301 should link into grid");
+    require(lisa.set_dynamic_object_mesh(particle, {empty_mesh, 0, 200, 0, 10}), "bind 200 failed");
+    require(!lisa.spatial_objects[particle.object.value].in_grid, "200 should unlink from grid");
+
+    // Toggling off restores all live render-only objects back into cells_.
+    particle.position = {512, 0, 512};
+    require(lisa.update_object_spatial_grid(particle), "move particle back failed");
+    lisa.set_skip_render_only_grid_links(false);
+    require(lisa.spatial_objects[particle.object.value].in_grid, "particle restored");
+    require(lisa.spatial_objects[car.object.value].in_grid, "car restored");
+    lisa.collect_orthographic_visible_objects();
+    require(visible_contains(particle) && visible_contains(car),
+            "restored objects must be visible again");
+
+    // Clean removal works in both modes.
+    lisa.set_skip_render_only_grid_links(true);
+    require(lisa.remove_object_from_cell(particle) && particle.runtime_state == 0,
+            "remove skipped particle failed");
+    require(lisa.remove_object_from_cell(track) && track.runtime_state == 0,
+            "remove track failed");
+
+    std::cout << "  [OK] skip_render_only_grid_links (linked parity, kind transitions, toggle restore)\n";
+}
+
 } // namespace
 
 int main() {
@@ -2454,6 +2528,7 @@ int main() {
         test_skip_software_menu_3d();
         test_locked_graphics_mask();
         test_incremental_interpolation_parity();
+        test_skip_render_only_grid_links();
         std::cout << "rd_enhanced_tests: ALL PASSED\n";
         return 0;
     } catch (const std::exception& e) {

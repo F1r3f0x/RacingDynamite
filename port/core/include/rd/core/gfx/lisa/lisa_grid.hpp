@@ -42,6 +42,7 @@ struct LisaSpatialObject {
     std::array<u16, 3> parameter{};
     bool released = false;
     bool linked = false; // Detached objects retain their old spatial_link.
+    bool in_grid = false; // False when render-only objects skip cells_.
 };
 
 struct LisaSystem {
@@ -94,6 +95,8 @@ struct LisaSystem {
     void collect_orthographic_visible_objects();
     void collect_visible_objects();
     void cull_objects();
+    void set_skip_render_only_grid_links(bool enabled);
+    bool skip_render_only_grid_links() const noexcept { return skip_render_only_grid_links_; }
 
   private:
     LisaRasterTables raster_;
@@ -106,6 +109,7 @@ struct LisaSystem {
     bool draw_affine(const LisaRasterContext&, const LisaRasterCommand&, std::span<const u8> lookup) const;
     bool mirrored_ = false;
     bool buckets_pending_ = false;
+    bool skip_render_only_grid_links_ = false;
     std::vector<u32> bucket_links_;
     void finish_scene(u32& seed);
     bool emit_primitive(LisaRasterCommand, u32 header, i16 material, BinaryReader&);

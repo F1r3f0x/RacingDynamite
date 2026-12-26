@@ -30,16 +30,48 @@ bool RaceWorldState::publish_particle(const RaceParticle& p) {
     if (racers.empty()) return false;
     const auto& leader = racers.at(results.leader);
     const auto& second = racers.size() > 1 ? racers[1] : leader;
-    const auto type_at = [](const void* pool, u32 index) {
-        const auto& slot = static_cast<const RaceParticle*>(pool)[index];
-        return slot.lifetime ? int(slot.kind) : 0;
-    };
-    const auto slot = rd_particle_slot(int(p.kind), p.position[0], p.position[2], leader.pos_x,
-                                        leader.pos_z, second.pos_x, second.pos_z,
-                                        racers.size() > 1 ? settings.game_splitscreen : 0,
-                                        timing.finish, pause.prompt, scene.particle_pool.data(), type_at);
-    if (slot >= scene.particle_pool.size()) return false;
-    scene.particle_pool[slot] = p;
+    const i32 kind = int(p.kind);
+    u32 work = 0;
+    if (!rd_particle_admit(kind, p.position[0], p.position[2], leader.pos_x, leader.pos_z,
+                           second.pos_x, second.pos_z,
+                           racers.size() > 1 ? settings.game_splitscreen : 0,
+                           timing.finish, pause.prompt, &work)) {
+        return false;
+    }
+    static constexpr i32 kPriorities[12] = {0, 5, 2, 90, 20, 10, 10, 90, 2, 50, 90, 10};
+    auto* pool = scene.particle_pool.data();
+    constexpr std::size_t kCount = 200;
+    std::size_t slot = kCount;
+    const i32 incoming = kPriorities[kind];
+    if (incoming <= 2) {
+        for (std::size_t i = 0; i < kCount; ++i) {
+            if (!pool[i].lifetime || int(pool[i].kind) == 0) {
+                slot = i;
+                break;
+            }
+        }
+        if (slot == kCount) return false;
+    } else {
+        u32 candidate = work;
+        i32 least = 100;
+        for (std::size_t i = 0; i < kCount; ++i) {
+            const i32 k = pool[i].lifetime ? int(pool[i].kind) : 0;
+            if (k == 0) {
+                slot = i;
+                break;
+            }
+            const i32 prio = kPriorities[k];
+            if (prio < least) {
+                least = prio;
+                candidate = u32(i);
+            }
+        }
+        if (slot == kCount) {
+            if (incoming <= least || i32(candidate) >= i32(kCount)) return false;
+            slot = candidate;
+        }
+    }
+    pool[slot] = p;
     return true;
 }
 

@@ -13,6 +13,11 @@ void copy_pose(LisaSpatialObject& obj, const LisaObjectDescriptor& d) {
         obj.parameter[i] = static_cast<u16>(d.parameter[i]);
 }
 
+bool is_render_only_kind(u16 option_a) noexcept {
+    const i32 kind = i16(option_a);
+    return kind >= 100 && !(kind >= 300 && kind < 350);
+}
+
 bool resolve_radius(LisaMeshBinding& b, bool replacing) {
     if (b.radius != 0xffff) return true;
     BinaryReader reader(b.mesh);
@@ -87,6 +92,19 @@ bool LisaSystem::set_dynamic_object_mesh(const LisaObjectDescriptor& d, LisaMesh
     auto* obj = lookup(d.object);
     if (!obj || !resolve_radius(b, true)) return false;
     obj->binding = b;
+    if (obj->linked) {
+        const bool want_grid = !(skip_render_only_grid_links_ && is_render_only_kind(b.option_a));
+        if (obj->in_grid && !want_grid) {
+            unlink(*obj);
+            obj->in_grid = false;
+        } else if (!obj->in_grid && want_grid) {
+            if (auto* head = cell(obj->position)) {
+                obj->spatial_link = *head;
+                *head = obj->self;
+                obj->in_grid = true;
+            }
+        }
+    }
     return true;
 }
 
@@ -98,10 +116,15 @@ bool LisaSystem::move_dynamic_object(LisaObjectDescriptor& d) {
     auto* head = cell(d.position);
     if (!head) return false;
     copy_pose(*obj, d);
-    obj->spatial_link = *head;
-    *head = d.object;
     obj->linked = true;
     d.runtime_state = 1;
+    if (!(skip_render_only_grid_links_ && is_render_only_kind(obj->binding.option_a))) {
+        obj->spatial_link = *head;
+        *head = d.object;
+        obj->in_grid = true;
+    } else {
+        obj->in_grid = false;
+    }
     return true;
 }
 
@@ -124,7 +147,7 @@ bool LisaSystem::update_object_spatial_grid(const LisaObjectDescriptor& d) {
     const auto x = d.position[0], z = d.position[2];
     if (!obj || obj->linked != (d.runtime_state == 1) || x < 0 || x > width_ || z < 0 || z > height_)
         return false;
-    if (obj->linked && (x / 256 != obj->position[0] / 256 || z / 256 != obj->position[2] / 256)) {
+    if (obj->in_grid && (x / 256 != obj->position[0] / 256 || z / 256 != obj->position[2] / 256)) {
         auto* head = cell(d.position);
         if (!head) return false;
         if (!unlink(*obj)) return false;
@@ -138,10 +161,34 @@ bool LisaSystem::update_object_spatial_grid(const LisaObjectDescriptor& d) {
 bool LisaSystem::remove_object_from_cell(LisaObjectDescriptor& d) {
     if (d.runtime_state != 1) return true;
     auto* obj = lookup(d.object);
-    if (!obj || !obj->linked || !unlink(*obj)) return false;
+    if (!obj || !obj->linked) return false;
+    if (obj->in_grid) {
+        if (!unlink(*obj)) return false;
+        obj->in_grid = false;
+    }
     obj->linked = false;
     d.runtime_state = 0;
     return true;
+}
+
+void LisaSystem::set_skip_render_only_grid_links(bool enabled) {
+    if (enabled == skip_render_only_grid_links_) return;
+    skip_render_only_grid_links_ = enabled;
+    for (auto& obj : spatial_objects) {
+        if (obj.released || !obj.linked) continue;
+        if (enabled) {
+            if (obj.in_grid && is_render_only_kind(obj.binding.option_a)) {
+                unlink(obj);
+                obj.in_grid = false;
+            }
+        } else if (!obj.in_grid) {
+            if (auto* head = cell(obj.position)) {
+                obj.spatial_link = *head;
+                *head = obj.self;
+                obj.in_grid = true;
+            }
+        }
+    }
 }
 
 bool LisaSystem::return_dynamic_object_slot(const LisaObjectDescriptor& d) {

@@ -9,6 +9,21 @@ RACE_FUNCTIONS = ('Race_FadePalette', 'Race_UpdatePointParticleType2', 'Race_Upd
 FUNCTIONS = (*RACE_FUNCTIONS, 'Race_UpdateWeatherBounds')
 
 
+def strip_non_fp_volatile(code):
+    code = code.replace('volatile SceneryParticle', 'SceneryParticle')
+    code = code.replace('volatile LisaObjectDescriptor', 'LisaObjectDescriptor')
+    code = code.replace('volatile RaceSpriteParticleMesh', 'RaceSpriteParticleMesh')
+    code = code.replace('volatile RacePointParticleMesh', 'RacePointParticleMesh')
+    code = code.replace('volatile RaceBillboardPointMesh', 'RaceBillboardPointMesh')
+    code = code.replace('volatile RaceBillboardQuadMesh', 'RaceBillboardQuadMesh')
+    code = code.replace('volatile RaceRandomParticleMesh', 'RaceRandomParticleMesh')
+    code = code.replace('volatile LisaObjectMesh', 'LisaObjectMesh')
+    code = code.replace('volatile uint8_t', 'uint8_t')
+    code = code.replace('volatile uint32_t', 'uint32_t')
+    code = code.replace('volatile int32_t', 'int32_t')
+    return code
+
+
 def attached(body, quad):
     # The host selects one racer and one descriptor. Supply the original
     # arithmetic with typed fields instead of a 32-bit pointer in the packet.
@@ -31,11 +46,17 @@ def attached(body, quad):
         body = body.replace('g_raceProjectionWidth', 'projection_x').replace('g_raceProjectionHeight', 'projection_y')
         head = 'void rd_orbit(RdOrbit *p, WeatherPose *pose, uint8_t *bytes, int projection_x, int projection_y)'
         member = 'sprite'
+    body = strip_non_fp_volatile(body)
     return head + f"""
 {{
     g_pSceneryObjectDescriptors = pose;
-    memcpy(&geometry.{member}, bytes, sizeof(geometry.{member}));
-""" + body[:-1] + f"""    memcpy(bytes, &geometry.{member}, sizeof(geometry.{member}));
+    if (((uintptr_t)bytes & 3u) == 0) {{
+        g_sceneryGeometryPtr = bytes;
+""" + body[:-1] + f"""    }} else {{
+        g_sceneryGeometryPtr = &geometry;
+        memcpy(&geometry.{member}, bytes, sizeof(geometry.{member}));
+""" + body[:-1] + f"""        memcpy(bytes, &geometry.{member}, sizeof(geometry.{member}));
+    }}
     g_pSceneryObjectDescriptors = NULL;
 }}"""
 
@@ -43,21 +64,28 @@ def attached(body, quad):
 def fragment(body):
     # Publication is synchronous. A rejected trail skips the sound draw.
     body = body[body.index('    volatile SceneryParticle *p ='):body.rindex('}')]
-    body = body.replace('RANDOM_MESH()', '&geometry.fragment').replace('RANDOM_DESCRIPTOR()', 'pose')
+    body = body.replace('RANDOM_MESH()', '((RaceRandomParticleMesh *)g_sceneryGeometryPtr)').replace('RANDOM_DESCRIPTOR()', 'pose')
     body = body.replace('Random_GetUnitFloat()', 'rd_weather_random(seed)')
     body = body.replace('Race_PublishSceneryParticle(', 'publish(context, ')
     body = body.replace('(int32_t)(mode == 0 ? g_raceEffectFrames : g_raceRandomParticleFrames)', '0')
     sound = 'Race_PlaySpatialSound(0, 2, 8, 0, 0x4000, 0, 0, (float)(x / 1024), (float)(z / 1024));'
     assert sound in body
+    body = strip_non_fp_volatile(body.replace(sound, 'sound = 1;'))
     return """
 int rd_fragment(SceneryParticle *particle, WeatherPose *pose, uint8_t *bytes, uint32_t *seed,
                 void *context, uint32_t (*publish)(void *, const SceneryParticle *))
 {
     int sound = 0;
     g_pSceneryObjectDescriptors = pose;
-    memcpy(&geometry.fragment, bytes, sizeof(geometry.fragment));
-""" + body.replace(sound, 'sound = 1;') + """
-    memcpy(bytes, &geometry.fragment, sizeof(geometry.fragment));
+    if (((uintptr_t)bytes & 3u) == 0) {
+        g_sceneryGeometryPtr = bytes;
+""" + body + """
+    } else {
+        g_sceneryGeometryPtr = &geometry;
+        memcpy(&geometry.fragment, bytes, sizeof(geometry.fragment));
+""" + body + """
+        memcpy(bytes, &geometry.fragment, sizeof(geometry.fragment));
+    }
     g_pSceneryObjectDescriptors = NULL;
     return sound;
 }
@@ -106,15 +134,27 @@ def generate(source, bounds_source):
 void rd_shape(SceneryParticle *p, WeatherPose *pose, uint8_t *bytes,
               int width, int height, int first, const int32_t *custom_uv)
 {
+    const int aligned = ((uintptr_t)bytes & 3u) == 0;
     g_pSceneryObjectDescriptors = pose;
     g_raceProjectionWidth = width;
     g_raceProjectionHeight = height;
     if (p->type == 8) {
-        memcpy(&geometry.dirt, bytes, sizeof(geometry.dirt));
-        Race_UpdateMeshParticleType8(p, 0);
-        memcpy(bytes, &geometry.dirt, sizeof(geometry.dirt));
+        if (aligned) {
+            g_sceneryGeometryPtr = bytes;
+            Race_UpdateMeshParticleType8(p, 0);
+        } else {
+            g_sceneryGeometryPtr = &geometry;
+            memcpy(&geometry.dirt, bytes, sizeof(geometry.dirt));
+            Race_UpdateMeshParticleType8(p, 0);
+            memcpy(bytes, &geometry.dirt, sizeof(geometry.dirt));
+        }
     } else {
-        memcpy(&geometry.sprite, bytes, sizeof(geometry.sprite));
+        if (aligned) {
+            g_sceneryGeometryPtr = bytes;
+        } else {
+            g_sceneryGeometryPtr = &geometry;
+            memcpy(&geometry.sprite, bytes, sizeof(geometry.sprite));
+        }
         if (p->type == 4) {
             frames = g_raceMovingFrames;
             Race_UpdateSpriteParticleType4(p, 0);
@@ -124,7 +164,9 @@ void rd_shape(SceneryParticle *p, WeatherPose *pose, uint8_t *bytes,
             Race_UpdateSpriteParticleType1(p, 0);
             override_uv = NULL;
         }
-        memcpy(bytes, &geometry.sprite, sizeof(geometry.sprite));
+        if (!aligned) {
+            memcpy(bytes, &geometry.sprite, sizeof(geometry.sprite));
+        }
     }
     g_pSceneryObjectDescriptors = NULL;
 }
@@ -144,7 +186,7 @@ void rd_shape(SceneryParticle *p, WeatherPose *pose, uint8_t *bytes,
         elif name in ('Race_UpdateSnapshotQuadParticleType9', 'Race_UpdateAttachedSpriteParticleType11'):
             yield attached(body, name.endswith('Type9'))
         else:
-            yield body.replace('(void *)texture', '(uintptr_t)texture')
+            yield strip_non_fp_volatile(body.replace('(void *)texture', '(uintptr_t)texture'))
 
     # Preserve the mode-switch conditions and floating-point operation order.
     start = lines.index('        Race_RestorePalette();', lines.index('int32_t Race_ConfigureScreenResolution(void)'))
@@ -175,5 +217,8 @@ void rd_resolution_palette(uint8_t *out, const uint8_t *colors, int active,
 
 
 if __name__ == '__main__':
+    import re
     source, bounds_source, target = map(Path, sys.argv[1:])
-    target.write_text('\n'.join(generate(source, bounds_source)) + '\n')
+    emitted = '\n'.join(generate(source, bounds_source)) + '\n'
+    emitted = re.sub(r'\bconst volatile (double|float)\b', r'const \1', emitted)
+    target.write_text(emitted)

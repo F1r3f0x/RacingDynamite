@@ -32,19 +32,98 @@ def kernel(source, header):
             return;
         }
 """ + mix[mix.index('        for (i = 0; i < 32;'):]
+    mix = mix.replace(
+        """    /* Expand the remainder to a binary fraction with four low bits clear. */
+    step = 0;
+    for (i = 0; i < 28; ++i) {
+        uint32_t carry = high >> 31;
+        high <<= 1;
+        step <<= 1;
+        if (carry || high >= rate) {
+            high -= rate;
+            ++step;
+        }
+    }
+    g_mixerVoiceScratch.step_fraction = step << 4;""",
+        """    /* Expand the remainder to a binary fraction with four low bits clear. */
+    (void)i;
+    step = (uint32_t)(((uint64_t)high << 28) / rate);
+    g_mixerVoiceScratch.step_fraction = step << 4;""")
     mix = mix.replace('if (g_mixerVoiceScratch.requested_count < (int32_t)chunk)',
                       'if (uint32_t(g_mixerVoiceScratch.requested_count) < chunk)')
     mix = mix.replace('chunk = low + (high != 0);', 'chunk = low == UINT32_MAX ? low : low + (high != 0);')
     # Gain is an index relative to row zero. The host table needs no special alignment.
     chunk = chunk.replace('(int32_t)(uintptr_t)binding->volume_table >> 1', '0')
     chunk = chunk.replace('volatile uintptr_t', 'uintptr_t').replace('(uint8_t *)', '(const uint8_t *)')
-    row = row.replace('volatile uint32_t *out = (volatile uint32_t *)cursor->output;', 'int16_t *out = cursor->output;')
-    row = row.replace('((const volatile uint8_t *)(a))', '(reinterpret_cast<const uint8_t *>(g_mixerVoiceScratch.binding->volume_table) + (a))')
-    row = row.replace('*(const volatile uint16_t *)first', 'uint16_t(g_mixerVoiceScratch.binding->volume_table[first / 2])')
-    row = row.replace('*out += pair;', 'write_pair(out, read_pair(out) + pair);').replace('++out;', 'out += 2;')
-    row = row.replace('prior = *out;', 'prior = read_pair(out);').replace('*out++ = prior + pair;', 'write_pair(out, prior + pair); out += 2;')
-    row = row.replace('*(volatile uint16_t *)out += sample;', '*out = int16_t(uint16_t(*out) + sample);')
-    row = row.replace('(uint8_t *)source', '(const uint8_t *)source')
+    row = """{
+    const uint8_t *source = cursor->sample_position;
+    int16_t *out = cursor->output;
+    const uint32_t table = cursor->table_half_index & 0xffffff00u;
+    const uint16_t *const lut =
+        reinterpret_cast<const uint16_t *>(g_mixerVoiceScratch.binding->volume_table) + table;
+    const uint32_t step = g_mixerVoiceScratch.step_fraction;
+    const uint32_t whole = g_mixerVoiceScratch.step_integer;
+    uint32_t phase = cursor->fraction;
+    int32_t count = (int32_t)cursor->count;
+
+    if (count >= 2) {
+        uint32_t first = lut[*source];
+        phase += step;
+        source += whole + (phase < step);
+        uint32_t second = lut[*source];
+        phase += step;
+        source += whole + (phase < step);
+        uint32_t pair = second << 16;
+        count -= 2;
+
+        if ((uintptr_t(out) & 3u) == 0) {
+            uint32_t *out32 = reinterpret_cast<uint32_t *>(out);
+            while (count >= 2) {
+                pair |= first;
+                first = lut[*source];
+                phase += step;
+                source += whole + (phase < step);
+                *out32++ += pair;
+                second = lut[*source];
+                phase += step;
+                source += whole + (phase < step);
+                pair = second << 16;
+                count -= 2;
+            }
+            pair |= first;
+            *out32++ += pair;
+            out = reinterpret_cast<int16_t *>(out32);
+        } else {
+            while (count >= 2) {
+                pair |= first;
+                first = lut[*source];
+                phase += step;
+                source += whole + (phase < step);
+                write_pair(out, read_pair(out) + pair);
+                out += 2;
+                second = lut[*source];
+                phase += step;
+                source += whole + (phase < step);
+                pair = second << 16;
+                count -= 2;
+            }
+            pair |= first;
+            write_pair(out, read_pair(out) + pair);
+            out += 2;
+        }
+    }
+
+    /* The original tail tests the signed value after subtracting two,
+     * which also admits INT_MIN and INT_MIN + 1 after wraparound. */
+    if ((int32_t)((uint32_t)count - 2) >= -1) {
+        const uint16_t sample = lut[*source];
+        phase += step;
+        source += whole + (phase < step);
+        *out = int16_t(uint16_t(*out) + sample);
+    }
+    cursor->sample_position = source;
+    cursor->fraction = phase;
+}"""
     return types + '''
 struct Kernel {
     AudioMixScratch g_mixerVoiceScratch{};

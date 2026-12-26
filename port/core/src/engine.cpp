@@ -385,6 +385,7 @@ void Engine::present_primary_surface() {
 bool Engine::render_race_frame(bool expand_results) {
     auto& w = ctx_.world;
     const bool skip_sw = ctx_.services.skip_software_race_render && !expand_results;
+    ctx_.lisa.set_skip_render_only_grid_links(skip_sw);
     auto wave = [&](double progress) {
         return gfx::draw_wave(ctx_.primary_surface.pixels, ctx_.primary_surface.width,
                               ctx_.primary_surface.height, w.raster.panel_lookup,
@@ -614,6 +615,7 @@ bool Engine::tick() {
         if (!process_pause()) return false;
     }
     if (advanced) {
+        ctx_.lisa.set_skip_render_only_grid_links(ctx_.services.skip_software_race_render);
         if (!ctx_.world.step_drivers(ctx_.lisa, ctx_.input, &ctx_.mixer)) return false;
         auto& w = ctx_.world;
         if (ctx_.services.audio) ctx_.world.update_sounds(ctx_.mixer);
