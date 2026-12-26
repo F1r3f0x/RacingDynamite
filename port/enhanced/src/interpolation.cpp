@@ -34,11 +34,32 @@ f64 lerp_angle_tenths(f64 from_tenths, f64 to_tenths, f64 alpha) noexcept {
 
 namespace {
 
-void tag_object(std::vector<ObjectSnap>& objects, u32 handle, InterpEntityKind kind,
-                i32 aux_state) noexcept {
-    if (handle >= objects.size()) return;
-    objects[handle].kind = kind;
-    objects[handle].aux_state = aux_state;
+void refresh_object(std::vector<ObjectSnap>& objects,
+                    const std::vector<gfx::LisaSpatialObject>& objs, u32 handle) noexcept {
+    if (handle >= objects.size() || handle >= objs.size()) return;
+    const auto& src = objs[handle];
+    objects[handle] = {
+        src.position,
+        src.parameter,
+        src.linked && !src.released,
+        InterpEntityKind::static_obj,
+        0,
+    };
+}
+
+void refresh_and_tag(RaceSnapshot& out,
+                     const std::vector<gfx::LisaSpatialObject>& objs, u32 handle,
+                     InterpEntityKind kind, i32 aux_state) {
+    if (handle >= out.objects.size() || handle >= objs.size()) return;
+    const auto& src = objs[handle];
+    out.objects[handle] = {
+        src.position,
+        src.parameter,
+        src.linked && !src.released,
+        kind,
+        aux_state,
+    };
+    out.tagged_handles.push_back(handle);
 }
 
 i32 max_axis_delta_i32(const std::array<i32, 3>& a, const std::array<i32, 3>& b) noexcept {
@@ -71,23 +92,64 @@ InterpObjectPose snap_pose(const ObjectSnap& s) noexcept {
 void InterpolationState::reset() noexcept {
     prev_.valid = false;
     curr_.valid = false;
+    prev_.track_index = -1;
+    curr_.track_index = -1;
+    prev_.tagged_handles.clear();
+    curr_.tagged_handles.clear();
 }
 
 void InterpolationState::capture_snapshot(const EngineContext& ctx, RaceSnapshot& out) {
     const auto& w = ctx.world;
     const auto& objs = ctx.lisa.spatial_objects;
+    const bool full_rebuild =
+        !out.valid || out.track_index != w.track.index || out.objects.size() != objs.size();
     out.valid = !w.racers.empty() && !w.cameras.empty();
     out.track_index = w.track.index;
-    out.objects.resize(objs.size());
-    for (std::size_t i = 0; i < objs.size(); ++i) {
-        const auto& src = objs[i];
-        out.objects[i] = {
-            src.position,
-            src.parameter,
-            src.linked && !src.released,
-            InterpEntityKind::static_obj,
-            0,
-        };
+    if (full_rebuild) {
+        out.objects.resize(objs.size());
+        for (std::size_t i = 0; i < objs.size(); ++i) {
+            const auto& src = objs[i];
+            out.objects[i] = {
+                src.position,
+                src.parameter,
+                src.linked && !src.released,
+                InterpEntityKind::static_obj,
+                0,
+            };
+        }
+        out.tagged_handles.clear();
+        out.skid_cursor = w.scene.skid_cursor;
+    } else {
+        // Revert previously tagged dynamic handles back to static_obj with fresh pose/link state.
+        for (u32 h : out.tagged_handles) {
+            refresh_object(out.objects, objs, h);
+        }
+        out.tagged_handles.clear();
+        // Refresh non-interpolated dynamic descriptors that can move or relink between ticks.
+        for (const auto& d : w.scene.arrows) {
+            if (d.object.value == 0 && d.runtime_state == 0) continue;
+            refresh_object(out.objects, objs, d.object.value);
+        }
+        for (const auto& d : w.scene.flares) {
+            if (d.object.value == 0 && d.runtime_state == 0) continue;
+            refresh_object(out.objects, objs, d.object.value);
+        }
+        const std::size_t skid_cap = w.scene.skids.size();
+        if (skid_cap > 0) {
+            const std::size_t prev_cur = out.skid_cursor % skid_cap;
+            const std::size_t new_cur = w.scene.skid_cursor % skid_cap;
+            if (new_cur != prev_cur) {
+                std::size_t steps = (new_cur >= prev_cur) ? (new_cur - prev_cur)
+                                                          : (skid_cap - prev_cur + new_cur);
+                if (steps > skid_cap) steps = skid_cap;
+                for (std::size_t s = 0; s < steps; ++s) {
+                    const auto& d = w.scene.skids[(prev_cur + s) % skid_cap];
+                    if (d.object.value == 0 && d.runtime_state == 0) continue;
+                    refresh_object(out.objects, objs, d.object.value);
+                }
+            }
+            out.skid_cursor = w.scene.skid_cursor;
+        }
     }
 
     // Tag vehicles (body, wheels, shadow, projection, name)
@@ -101,8 +163,8 @@ void InterpolationState::capture_snapshot(const EngineContext& ctx, RaceSnapshot
         }
         auto tag_desc = [&](const gfx::LisaObjectDescriptor& d) {
             if (d.object.value == 0 && d.runtime_state == 0) return;
-            tag_object(out.objects, d.object.value, InterpEntityKind::vehicle,
-                       (d.runtime_state << 4) | racer_flags);
+            refresh_and_tag(out, objs, d.object.value, InterpEntityKind::vehicle,
+                            (d.runtime_state << 4) | racer_flags);
         };
         tag_desc(v.body);
         for (const auto& wh : v.wheels) tag_desc(wh);
@@ -116,7 +178,7 @@ void InterpolationState::capture_snapshot(const EngineContext& ctx, RaceSnapshot
         const i32 ghost_step = static_cast<i32>(w.replay.next);
         for (const auto& part : w.replay.parts) {
             if (part.object.value == 0 && part.runtime_state == 0) continue;
-            tag_object(out.objects, part.object.value, InterpEntityKind::ghost, ghost_step);
+            refresh_and_tag(out, objs, part.object.value, InterpEntityKind::ghost, ghost_step);
         }
     }
 
@@ -125,8 +187,8 @@ void InterpolationState::capture_snapshot(const EngineContext& ctx, RaceSnapshot
         if (tr.object_index < w.scene.placements.size()) {
             const auto& d = w.scene.placements[tr.object_index];
             if (d.runtime_state == 1) {
-                tag_object(out.objects, d.object.value, InterpEntityKind::animated_scenery,
-                           tr.current_frame);
+                refresh_and_tag(out, objs, d.object.value, InterpEntityKind::animated_scenery,
+                                tr.current_frame);
             }
         }
     }
@@ -135,8 +197,8 @@ void InterpolationState::capture_snapshot(const EngineContext& ctx, RaceSnapshot
     for (const auto& cp : w.scene.checkpoints) {
         if (cp.placement >= 0 && static_cast<std::size_t>(cp.placement) < w.scene.placements.size()) {
             const auto& d = w.scene.placements[static_cast<std::size_t>(cp.placement)];
-            tag_object(out.objects, d.object.value, InterpEntityKind::checkpoint,
-                       cp.active ? 1 : 0);
+            refresh_and_tag(out, objs, d.object.value, InterpEntityKind::checkpoint,
+                            cp.active ? 1 : 0);
         }
     }
 
@@ -145,15 +207,15 @@ void InterpolationState::capture_snapshot(const EngineContext& ctx, RaceSnapshot
                                         w.scene.particle_pool.size());
     for (std::size_t i = 0; i < pcount; ++i) {
         const auto& d = w.scene.scenery_particles[i];
-        if (d.object.value == 0 && d.runtime_state == 0) continue;
-        tag_object(out.objects, d.object.value, InterpEntityKind::particle,
-                   w.scene.particle_pool[i].age);
+        if (d.runtime_state == 0) continue;
+        refresh_and_tag(out, objs, d.object.value, InterpEntityKind::particle,
+                        w.scene.particle_pool[i].age);
     }
 
     // Tag weather cells
     for (const auto& d : w.scene.weather.objects) {
         if (d.object.value == 0 && d.runtime_state == 0) continue;
-        tag_object(out.objects, d.object.value, InterpEntityKind::weather, 0);
+        refresh_and_tag(out, objs, d.object.value, InterpEntityKind::weather, 0);
     }
 
     // Capture cameras read-only

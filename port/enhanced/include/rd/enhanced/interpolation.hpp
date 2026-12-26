@@ -54,6 +54,8 @@ struct RaceSnapshot {
     i32 track_index = -1;
     std::array<CameraSnap, 2> cameras{};
     std::vector<ObjectSnap> objects;
+    std::vector<u32> tagged_handles;
+    std::size_t skid_cursor = 0;
     std::array<f64, 2> needle_angle{};
     f64 countdown = -1.0;
     f64 results_fade = 100.0;
