@@ -825,6 +825,8 @@ void advance_voices_parity() {
     CHECK(ref.configure(22050, 2, true, 5));
     CHECK(adv.configure(22050, 2, true, 5));
     CHECK(ref.tick_frames() == adv.tick_frames());
+    CHECK(adv.voice_limit() == 2u);
+    CHECK(adv.master_volume() == ref.master_volume());
 
     // Queue 3 voices (> limit 2) to verify priority sort, looping, and one-shot retirement.
     for (AudioEngine* m : {&ref, &adv}) {
@@ -843,6 +845,7 @@ void advance_voices_parity() {
         CHECK(ra.size() == aa.size());
         for (std::size_t i = 0; i < ra.size(); ++i) {
             CHECK(ra[i] == aa[i]);
+            CHECK(ref.voice_generation(ra[i]) == adv.voice_generation(aa[i]));
             const auto& vr = ref.voice(ra[i]);
             const auto& va = adv.voice(aa[i]);
             CHECK(vr.frequency == va.frequency);
@@ -854,6 +857,53 @@ void advance_voices_parity() {
         }
     }
     CHECK(adv.active_slots().size() < 3u); // Short one-shot retired.
+    CHECK(adv.set_master_volume(32768));
+    CHECK(adv.master_volume() == 32768);
+
+    // Fragmented advance_voices() and discard_pending_frames() accumulator clearing.
+    AudioEngine ref_frag, adv_frag;
+    CHECK(ref_frag.configure(22050, 2, true, 5));
+    CHECK(adv_frag.configure(22050, 2, true, 5));
+    for (AudioEngine* m : {&ref_frag, &adv_frag}) {
+        CHECK(m->play(loop_s, {50000, 22050, -1, 100, 0}) != 0);
+        CHECK(m->play(short_s, {40000, 22050, 0, 50, 0}) != 0);
+        CHECK(m->play(loop_s, {20000, 22050, 1, 10, 0}) != 0);
+    }
+    for (int t = 0; t < 4; ++t) ref_frag.mix_frames(pcm);
+    const u32 total = 4u * frames;
+    const u32 chunks[] = {frames / 3u, frames / 5u, frames / 7u};
+    u32 fed = 0u;
+    std::size_t ci = 0u;
+    while (fed < total) {
+        const u32 step = std::min(chunks[ci % std::size(chunks)], total - fed);
+        adv_frag.advance_voices(step);
+        fed += step;
+        ++ci;
+    }
+    const auto rf = ref_frag.active_slots();
+    const auto af = adv_frag.active_slots();
+    CHECK(rf.size() == af.size() && !af.empty());
+    for (std::size_t i = 0; i < rf.size(); ++i) {
+        CHECK(rf[i] == af[i]);
+        CHECK(ref_frag.voice_generation(rf[i]) == adv_frag.voice_generation(af[i]));
+        const auto& vr = ref_frag.voice(rf[i]);
+        const auto& va = adv_frag.voice(af[i]);
+        CHECK(vr.frequency == va.frequency);
+        CHECK(vr.loop_remaining == va.loop_remaining);
+        if (vr.frequency != 0) {
+            const i64 diff = i64(vr.position_int) - i64(va.position_int);
+            CHECK(diff >= -16 && diff <= 16);
+        }
+    }
+    const u8 slot = af[0];
+    const u32 pos_before = adv_frag.voice(slot).position_int;
+    adv_frag.advance_voices(frames - 1u);
+    CHECK(adv_frag.voice(slot).position_int == pos_before);
+    adv_frag.discard_pending_frames();
+    adv_frag.advance_voices(1u);
+    CHECK(adv_frag.voice(slot).position_int == pos_before);
+    adv_frag.advance_voices(frames - 1u);
+    CHECK(adv_frag.voice(slot).position_int != pos_before);
 }
 
 } // namespace

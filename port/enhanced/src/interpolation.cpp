@@ -47,6 +47,23 @@ void refresh_object(std::vector<ObjectSnap>& objects,
     };
 }
 
+void refresh_skid_range(std::vector<ObjectSnap>& objects,
+                        const std::vector<gfx::LisaSpatialObject>& objs,
+                        const std::vector<gfx::LisaObjectDescriptor>& skids,
+                        std::size_t from_cursor, std::size_t to_cursor) noexcept {
+    const std::size_t cap = skids.size();
+    if (cap == 0) return;
+    const std::size_t from = from_cursor % cap;
+    const std::size_t to = to_cursor % cap;
+    if (from == to) return;
+    const std::size_t steps = (to > from) ? (to - from) : (cap - from + to);
+    for (std::size_t s = 0; s < steps; ++s) {
+        const auto& d = skids[(from + s) % cap];
+        if (d.object.value == 0 && d.runtime_state == 0) continue;
+        refresh_object(objects, objs, d.object.value);
+    }
+}
+
 void refresh_and_tag(RaceSnapshot& out,
                      const std::vector<gfx::LisaSpatialObject>& objs, u32 handle,
                      InterpEntityKind kind, i32 aux_state) {
@@ -96,9 +113,12 @@ void InterpolationState::reset() noexcept {
     curr_.track_index = -1;
     prev_.tagged_handles.clear();
     curr_.tagged_handles.clear();
+    prev_.skid_cursor = 0;
+    curr_.skid_cursor = 0;
 }
 
-void InterpolationState::capture_snapshot(const EngineContext& ctx, RaceSnapshot& out) {
+void InterpolationState::capture_snapshot(const EngineContext& ctx, RaceSnapshot& out,
+                                          const RaceSnapshot* prev_hint) {
     const auto& w = ctx.world;
     const auto& objs = ctx.lisa.spatial_objects;
     const bool full_rebuild =
@@ -125,6 +145,11 @@ void InterpolationState::capture_snapshot(const EngineContext& ctx, RaceSnapshot
             refresh_object(out.objects, objs, h);
         }
         out.tagged_handles.clear();
+        if (prev_hint && prev_hint->valid && prev_hint->track_index == w.track.index) {
+            for (u32 h : prev_hint->tagged_handles) {
+                refresh_object(out.objects, objs, h);
+            }
+        }
         // Refresh non-interpolated dynamic descriptors that can move or relink between ticks.
         for (const auto& d : w.scene.arrows) {
             if (d.object.value == 0 && d.runtime_state == 0) continue;
@@ -134,20 +159,13 @@ void InterpolationState::capture_snapshot(const EngineContext& ctx, RaceSnapshot
             if (d.object.value == 0 && d.runtime_state == 0) continue;
             refresh_object(out.objects, objs, d.object.value);
         }
-        const std::size_t skid_cap = w.scene.skids.size();
-        if (skid_cap > 0) {
-            const std::size_t prev_cur = out.skid_cursor % skid_cap;
-            const std::size_t new_cur = w.scene.skid_cursor % skid_cap;
-            if (new_cur != prev_cur) {
-                std::size_t steps = (new_cur >= prev_cur) ? (new_cur - prev_cur)
-                                                          : (skid_cap - prev_cur + new_cur);
-                if (steps > skid_cap) steps = skid_cap;
-                for (std::size_t s = 0; s < steps; ++s) {
-                    const auto& d = w.scene.skids[(prev_cur + s) % skid_cap];
-                    if (d.object.value == 0 && d.runtime_state == 0) continue;
-                    refresh_object(out.objects, objs, d.object.value);
-                }
-            }
+        if (!w.scene.skids.empty()) {
+            const std::size_t mid_cur =
+                (prev_hint && prev_hint->valid && prev_hint->track_index == w.track.index)
+                    ? prev_hint->skid_cursor
+                    : out.skid_cursor;
+            refresh_skid_range(out.objects, objs, w.scene.skids, out.skid_cursor, mid_cur);
+            refresh_skid_range(out.objects, objs, w.scene.skids, mid_cur, w.scene.skid_cursor);
             out.skid_cursor = w.scene.skid_cursor;
         }
     }
@@ -253,7 +271,7 @@ void InterpolationState::capture_before_tick(const EngineContext& ctx) {
 }
 
 void InterpolationState::capture_after_tick(const EngineContext& ctx) {
-    capture_snapshot(ctx, curr_);
+    capture_snapshot(ctx, curr_, &prev_);
     if (!prev_.valid || prev_.track_index != curr_.track_index ||
         prev_.objects.size() != curr_.objects.size()) {
         prev_ = curr_;

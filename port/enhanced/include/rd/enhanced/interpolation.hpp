@@ -81,7 +81,8 @@ class InterpolationState {
     RaceSnapshot prev_{};
     RaceSnapshot curr_{};
 
-    static void capture_snapshot(const EngineContext& ctx, RaceSnapshot& out);
+    static void capture_snapshot(const EngineContext& ctx, RaceSnapshot& out,
+                                 const RaceSnapshot* prev_hint = nullptr);
 };
 
 } // namespace rd::enhanced

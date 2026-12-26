@@ -1786,7 +1786,83 @@ void test_skip_software_race_render() {
         require(nonzero > 0u, "skip results did not draw results board pixels");
     }
 
-    std::cout << "  [OK] skip_software_race_render (HUD state parity, pursuit notice, projection mode, results)\n";
+    // Paused skip_software_race_render: skips software 3D, pause.backdrop copy, and present_primary_surface,
+    // while drawing un-blended pause overlay pixels onto a zero-cleared primary_surface.
+    {
+        std::error_code ec;
+        if (std::filesystem::is_directory("build/port-assets/data", ec)) {
+            rd::enhanced::EnhancedClock clock;
+            rd::enhanced::EnhancedVideoProxy video;
+            int present_count = 0;
+            video.set_on_present([&](const rd::enhanced::CapturedFrame&) { ++present_count; });
+            rd::headless::HeadlessInputSource raw_input;
+            rd::enhanced::EnhancedInputProxy input(raw_input);
+            rd::headless::PosixCaseInsensitiveVfs vfs("build/port-assets/data");
+            rd::EngineContext ctx;
+            ctx.services.clock = &clock;
+            ctx.services.video = &video;
+            ctx.services.input = &input;
+            ctx.services.vfs = &vfs;
+            ctx.services.skip_software_race_render = true;
+            rd::Engine engine(ctx);
+            require(engine.init(), "paused skip init failed");
+            ctx.intro.requested = false;
+            for (int i = 0; i < 20 && ctx.game.menu_state != 1; ++i) {
+                clock.advance_realtime_ns(16'000'000ull);
+                require(engine.tick(), "paused skip menu init failed: " + ctx.world.load_error);
+            }
+            ctx.menu.selections[23] = 0;
+            ctx.menu.selections[18] = 2; // time trial
+            ctx.menu.selections[15] = 0; // CANADA
+            ctx.menu.values[10][0] = 0;
+            ctx.menu.values[10][1] = 3;
+            ctx.menu.pending_callback = 2;
+            ctx.menu.transition_timers[1] = 28.8;
+            for (int i = 0; i < 30 && !ctx.game.in_race; ++i) {
+                clock.advance_realtime_ns(16'000'000ull);
+                require(engine.tick(), "paused skip race load failed: " + ctx.world.load_error);
+            }
+            require(ctx.game.in_race != 0, "paused skip did not enter race");
+            for (int i = 0; i < 300 && (!ctx.world.timing.active || ctx.world.timing.countdown >= 0.0); ++i) {
+                clock.advance_one_race_step();
+                require(engine.tick(), "paused skip countdown failed: " + ctx.world.load_error);
+            }
+            require(ctx.world.timing.active && ctx.world.timing.countdown < 0.0,
+                    "paused skip race did not become active");
+
+            ctx.lisa.draw_commands.clear();
+            raw_input.push_key({25, true}); // P -> Pause
+            clock.advance_one_race_step();
+            require(engine.tick(), "paused skip press P failed: " + ctx.world.load_error);
+            raw_input.push_key({25, false});
+            clock.advance_one_race_step();
+            require(engine.tick(), "paused skip release P failed: " + ctx.world.load_error);
+            require(ctx.platform.race_paused == 1, "expected race_paused == 1 after P");
+            require(ctx.lisa.draw_commands.empty(), "paused skip invoked software lisa3d");
+            require(ctx.world.pause.backdrop.empty(), "paused skip copied pause.backdrop");
+
+            const int presents_when_paused = present_count;
+            for (int i = 0; i < 5; ++i) {
+                clock.advance_one_race_step();
+                require(engine.tick(), "paused skip steady tick failed: " + ctx.world.load_error);
+            }
+            require(present_count == presents_when_paused,
+                    "paused skip called present_primary_surface while paused");
+            require(ctx.lisa.draw_commands.empty(), "paused skip steady tick invoked software lisa3d");
+            require(ctx.world.pause.backdrop.empty(), "paused skip steady tick populated pause.backdrop");
+
+            std::size_t zero_px = 0, nonzero_px = 0;
+            for (rd::u8 px : ctx.primary_surface.pixels) {
+                if (px == 0u) ++zero_px;
+                else ++nonzero_px;
+            }
+            require(zero_px > 30000u, "paused skip did not zero-clear background");
+            require(nonzero_px > 0u, "paused skip did not draw pause overlay pixels");
+            engine.shutdown();
+        }
+    }
+
+    std::cout << "  [OK] skip_software_race_render (HUD state parity, pursuit notice, projection mode, results, pause)\n";
 }
 
 void test_skip_software_menu_3d() {
@@ -1803,7 +1879,556 @@ void test_skip_software_menu_3d() {
     require(backdrop.shade().empty(), "backdrop shade empty by default");
     require(backdrop.transparent().empty(), "backdrop transparent empty by default");
     require(backdrop.textures().sheets.empty(), "backdrop textures empty by default");
-    std::cout << "  [OK] skip_software_menu_3d defaults and MenuBackdrop accessors\n";
+
+    std::error_code ec;
+    if (!std::filesystem::is_directory("build/port-assets/data", ec)) {
+        std::cout << "  [OK] skip_software_menu_3d defaults and MenuBackdrop accessors (retail assets skipped)\n";
+        return;
+    }
+
+    // 1. MenuBackdrop::advance(..., skip_raster=true) packet parity & zero software rasterization.
+    {
+        rd::headless::PosixCaseInsensitiveVfs vfs("build/port-assets/data");
+        rd::gfx::MenuBackdrop bd_ref, bd_skip;
+        require(bd_ref.load(vfs), "bd_ref.load failed");
+        require(bd_skip.load(vfs), "bd_skip.load failed");
+        require(!bd_skip.textures().sheets.empty(), "backdrop textures sheets empty");
+        require(bd_skip.shade().size() == 65536u, "backdrop shade size mismatch");
+        require(!bd_skip.transparent().empty(), "backdrop transparent empty");
+
+        std::vector<rd::u8> lut(65536u);
+        for (rd::u32 s = 0; s < 256u; ++s) {
+            for (rd::u32 d = 0; d < 256u; ++d) {
+                lut[(s << 8) | d] = static_cast<rd::u8>(s ? s : d);
+            }
+        }
+
+        int nonempty_steps = 0;
+        for (int step = 0; step < 10; ++step) {
+            require(bd_ref.advance(1.0, lut, nullptr, false), "bd_ref.advance failed");
+            require(bd_skip.advance(1.0, lut, nullptr, true), "bd_skip.advance failed");
+            const auto rp = bd_ref.packets();
+            const auto sp = bd_skip.packets();
+            require(sp.size() == rp.size(), "backdrop packet count mismatch");
+            if (!rp.empty()) ++nonempty_steps;
+            for (std::size_t i = 0; i < rp.size(); ++i) {
+                const auto& a = rp[i];
+                const auto& b = sp[i];
+                require(b.opcode == a.opcode, "packet opcode mismatch");
+                require(b.payload == a.payload, "packet payload mismatch");
+                require(b.shading_word == a.shading_word, "packet shading_word mismatch");
+                require(b.sheet == a.sheet, "packet sheet mismatch");
+                require(b.page_offset == a.page_offset, "packet page_offset mismatch");
+                require(b.mip == a.mip, "packet mip mismatch");
+                require(b.expanded_slot == a.expanded_slot, "packet expanded_slot mismatch");
+                require(b.lookup == a.lookup, "packet lookup mismatch");
+                require(b.bucket == a.bucket, "packet bucket mismatch");
+                require(b.uv == a.uv, "packet uv mismatch");
+                for (int v = 0; v < 3; ++v) {
+                    require(b.vertices[v].x == a.vertices[v].x &&
+                                b.vertices[v].y == a.vertices[v].y &&
+                                b.vertices[v].depth == a.vertices[v].depth,
+                            "packet vertex mismatch");
+                }
+            }
+        }
+        require(nonempty_steps >= 3, "expected at least 3 non-empty backdrop packet steps");
+        for (rd::u8 px : bd_skip.pixels()) {
+            require(px == 0u, "skip_raster backdrop modified pixels");
+        }
+        bool ref_has_nonzero = false;
+        for (rd::u8 px : bd_ref.pixels()) {
+            if (px != 0u) {
+                ref_has_nonzero = true;
+                break;
+            }
+        }
+        require(ref_has_nonzero, "reference backdrop produced no nonzero pixels");
+    }
+
+    // 2. Full Engine lockstep parity (skip_software_menu_3d = false vs true).
+    struct MenuHarness {
+        rd::enhanced::EnhancedClock clock;
+        rd::enhanced::EnhancedVideoProxy video;
+        rd::headless::HeadlessInputSource raw_input;
+        rd::enhanced::EnhancedInputProxy input{raw_input};
+        rd::headless::PosixCaseInsensitiveVfs vfs{"build/port-assets/data"};
+        rd::EngineContext ctx;
+        rd::Engine engine{ctx};
+        int present_count = 0;
+
+        explicit MenuHarness(bool skip_3d) {
+            video.set_on_present([this](const rd::enhanced::CapturedFrame&) { ++present_count; });
+            ctx.services.clock = &clock;
+            ctx.services.video = &video;
+            ctx.services.input = &input;
+            ctx.services.vfs = &vfs;
+            ctx.services.skip_software_menu_3d = skip_3d;
+            require(engine.init(), "MenuHarness engine.init failed");
+            ctx.intro.requested = false;
+        }
+    };
+
+    MenuHarness ref(false);
+    MenuHarness skip(true);
+
+    auto step_both = [&] {
+        ref.clock.advance_realtime_ns(16'000'000ull);
+        skip.clock.advance_realtime_ns(16'000'000ull);
+        require(ref.engine.tick(), "ref engine.tick failed: " + ref.ctx.world.load_error);
+        require(skip.engine.tick(), "skip engine.tick failed: " + skip.ctx.world.load_error);
+    };
+    auto tap_both = [&](rd::u8 scan) {
+        ref.raw_input.push_key({scan, true});
+        skip.raw_input.push_key({scan, true});
+        step_both();
+        ref.raw_input.push_key({scan, false});
+        skip.raw_input.push_key({scan, false});
+        step_both();
+        for (int i = 0; i < 60 && (ref.ctx.menu.control_delay || skip.ctx.menu.control_delay); ++i) {
+            step_both();
+        }
+    };
+
+    // Language page (page 24, RD_MENU_BLACK): keeps normal presentation active.
+    for (int i = 0; i < 30 && (ref.ctx.game.menu_state != 1 || ref.ctx.menu.active_page != 24 ||
+                               skip.ctx.game.menu_state != 1 || skip.ctx.menu.active_page != 24);
+         ++i) {
+        step_both();
+    }
+    require(ref.ctx.game.menu_state == 1 && ref.ctx.menu.active_page == 24,
+            "ref failed to reach language page 24");
+    require(skip.ctx.game.menu_state == 1 && skip.ctx.menu.active_page == 24,
+            "skip failed to reach language page 24");
+    require(!skip.ctx.menu_graphics.gpu_menu_active, "gpu_menu_active must be false on RD_MENU_BLACK page");
+    require(skip.present_count > 0, "RD_MENU_BLACK page should still present normally");
+
+    // Main menu (page 23): gpu_menu_active, panel_rect, suppressed flip_menu, identity overlay lookup.
+    tap_both(28); // Enter -> Main menu (23)
+    require(ref.ctx.menu.active_page == 23 && skip.ctx.menu.active_page == 23,
+            "expected main menu page 23 after Enter");
+    const int skip_presents_at_main = skip.present_count;
+    const int ref_presents_at_main = ref.present_count;
+
+    for (int i = 0; i < 10; ++i) step_both();
+    require(skip.ctx.menu_graphics.gpu_menu_active, "gpu_menu_active must be true during opening wave");
+    require(skip.present_count == skip_presents_at_main, "flip_menu must be suppressed during opening wave");
+
+    for (int i = 0; i < 80 && (ref.ctx.menu.opening_timer || skip.ctx.menu.opening_timer); ++i) {
+        step_both();
+    }
+    require(skip.ctx.menu_graphics.gpu_menu_active, "gpu_menu_active must be true on main menu");
+    require(skip.ctx.menu_graphics.panel_rect == ref.ctx.menu_graphics.panel_rect,
+            "panel_rect mismatch on main menu");
+    require(skip.ctx.menu_graphics.panel_rect[3] > skip.ctx.menu_graphics.panel_rect[1],
+            "expected non-empty panel_rect on main menu");
+    require(skip.present_count == skip_presents_at_main, "skip flip_menu must remain suppressed on main menu");
+    require(ref.present_count > ref_presents_at_main, "ref flip_menu must continue presenting on main menu");
+    require(std::memcmp(skip.ctx.primary_surface.palette.data(),
+                        ref.ctx.primary_surface.palette.data(),
+                        sizeof(rd::hal::Palette256)) == 0,
+            "primary surface palette mismatch on main menu");
+
+    std::size_t zero_pixels = 0;
+    std::size_t nonzero_pixels = 0;
+    bool proved_identity_lookup = false;
+    const auto& shade = skip.ctx.menu_graphics.shade;
+    for (rd::u8 px : skip.ctx.primary_surface.pixels) {
+        if (px == 0u) {
+            ++zero_pixels;
+        } else {
+            ++nonzero_pixels;
+            if (shade.size() == 65536u && shade[(std::size_t(px) << 8) | 0u] != px) {
+                proved_identity_lookup = true;
+            }
+        }
+    }
+    require(zero_pixels > 30000u, "expected zero-cleared background on skip main menu");
+    require(nonzero_pixels > 0u, "expected direct overlay pixels on skip main menu");
+    require(proved_identity_lookup,
+            "expected at least one direct overlay pixel proving identity_menu_lookup");
+
+    // Car selection page (page 17): draw_menu_models pose parity + skipped software car raster.
+    tap_both(28); // Main (23) -> Race Mode (18)
+    tap_both(28); // Race Mode (18) -> Car Select (17)
+    require(ref.ctx.menu.active_page == 17 && skip.ctx.menu.active_page == 17,
+            "expected car selection page 17");
+    for (int i = 0; i < 5; ++i) step_both();
+
+    require(ref.ctx.menu_graphics.models != nullptr && skip.ctx.menu_graphics.models != nullptr,
+            "menu_graphics.models must be populated on page 17");
+    const auto& ref_m = *ref.ctx.menu_graphics.models;
+    const auto& skip_m = *skip.ctx.menu_graphics.models;
+    require(skip_m.pass_count == ref_m.pass_count && skip_m.pass_count >= 1,
+            "menu model pass_count mismatch");
+    for (int i = 0; i < skip_m.pass_count; ++i) {
+        require(skip_m.pass_offsets[i] == ref_m.pass_offsets[i], "pass_offsets mismatch");
+        require(skip_m.pass_cam_pos[i] == ref_m.pass_cam_pos[i], "pass_cam_pos mismatch");
+        require(skip_m.pass_cam_rot[i] == ref_m.pass_cam_rot[i], "pass_cam_rot mismatch");
+        require(skip_m.pass_car_angle[i] == ref_m.pass_car_angle[i], "pass_car_angle mismatch");
+    }
+    require(skip_m.scene.draw_commands.empty(), "skip draw_menu_models must not emit software draw commands");
+    require(!ref_m.scene.draw_commands.empty(), "ref draw_menu_models must emit software draw commands");
+    require(skip.present_count == skip_presents_at_main, "skip flip_menu must remain suppressed on page 17");
+
+    ref.engine.shutdown();
+    skip.engine.shutdown();
+    std::cout << "  [OK] skip_software_menu_3d (backdrop parity, identity overlay, model poses, flip suppression)\n";
+}
+
+void test_locked_graphics_mask() {
+    require(rd::MenuState{}.locked_graphics_mask == 0u, "locked_graphics_mask defaults to 0");
+
+    std::error_code ec;
+    if (!std::filesystem::is_directory("build/port-assets/data", ec)) {
+        std::cout << "  [OK] MenuState::locked_graphics_mask default (retail assets skipped)\n";
+        return;
+    }
+
+    struct MaskHarness {
+        rd::enhanced::EnhancedClock clock;
+        rd::enhanced::EnhancedVideoProxy video;
+        rd::headless::HeadlessInputSource raw_input;
+        rd::enhanced::EnhancedInputProxy input{raw_input};
+        rd::headless::PosixCaseInsensitiveVfs vfs{"build/port-assets/data"};
+        rd::EngineContext ctx;
+        rd::Engine engine{ctx};
+
+        explicit MaskHarness(rd::u32 mask) {
+            ctx.services.clock = &clock;
+            ctx.services.video = &video;
+            ctx.services.input = &input;
+            ctx.services.vfs = &vfs;
+            require(engine.init(), "MaskHarness init failed");
+            ctx.menu.locked_graphics_mask = mask;
+            ctx.intro.requested = false;
+        }
+        void step() {
+            clock.advance_realtime_ns(16'000'000ull);
+            require(engine.tick(), "MaskHarness tick failed: " + ctx.world.load_error);
+        }
+        void tap(rd::u8 scan) {
+            raw_input.push_key({scan, true});
+            step();
+            raw_input.push_key({scan, false});
+            step();
+            for (int i = 0; i < 60 && ctx.menu.control_delay; ++i) step();
+        }
+        void goto_graphics_page() {
+            for (int i = 0; i < 30 && (ctx.game.menu_state != 1 || ctx.menu.active_page != 24); ++i) step();
+            require(ctx.game.menu_state == 1 && ctx.menu.active_page == 24, "failed to reach language page");
+            tap(28); // Language (24) -> Main (23)
+            require(ctx.menu.active_page == 23, "failed to reach main menu");
+            bool in_options = false;
+            for (int attempt = 0; attempt < 6 && !in_options; ++attempt) {
+                tap(208); // Down
+                const int prev = ctx.menu.active_page;
+                tap(28); // Enter
+                if (ctx.menu.active_page == 22) {
+                    in_options = true;
+                    break;
+                }
+                if (ctx.menu.active_page != prev) tap(1);
+            }
+            require(in_options, "failed to reach Options page 22");
+            // On Options (22), find Graphics (page 10)
+            bool in_graphics = false;
+            for (int attempt = 0; attempt < 7 && !in_graphics; ++attempt) {
+                const int prev = ctx.menu.active_page;
+                tap(28); // Enter
+                if (ctx.menu.active_page == 10) {
+                    in_graphics = true;
+                    break;
+                }
+                if (ctx.menu.active_page != prev) tap(1);
+                tap(208); // Down
+            }
+            require(in_graphics, "failed to reach Graphics page 10");
+        }
+    };
+
+    MaskHarness unlocked(0u);
+    MaskHarness locked((1u << 0) | (1u << 1));
+    unlocked.goto_graphics_page();
+    locked.goto_graphics_page();
+
+    require(unlocked.ctx.menu.selected_item == 0, "unlocked page 10 must start on row 0");
+    require(locked.ctx.menu.selected_item == 2, "locked page 10 must auto-skip rows 0 and 1 to row 2");
+
+    for (int i = 0; i < 8; ++i) {
+        locked.tap(208); // Down
+        require(locked.ctx.menu.selected_item >= 2 && locked.ctx.menu.selected_item <= 5,
+                "Down landed on locked row");
+    }
+    for (int i = 0; i < 8; ++i) {
+        locked.tap(200); // Up
+        require(locked.ctx.menu.selected_item >= 2 && locked.ctx.menu.selected_item <= 5,
+                "Up landed on locked row");
+    }
+
+    // Move back to row 2 and verify Right toggles unlocked row 2.
+    while (locked.ctx.menu.selected_item != 2) locked.tap(208);
+    const rd::i32 mip_before = locked.ctx.menu.values[10][2];
+    locked.tap(205); // Right
+    require(locked.ctx.menu.values[10][2] != mip_before, "unlocked row 2 should still adjust");
+    locked.tap(203); // Left back to original value
+    require(locked.ctx.menu.values[10][2] == mip_before, "unlocked row 2 should restore");
+
+    // Force selection onto locked row 0 and verify Left/Right adjustment is blocked.
+    locked.ctx.menu.selected_item = 0;
+    locked.ctx.menu.selections[10] = 0;
+    const rd::i32 res_before = locked.ctx.menu.values[10][0];
+    locked.tap(205); // Right
+    locked.tap(203); // Left
+    require(locked.ctx.menu.values[10][0] == res_before, "locked row 0 must ignore Left/Right");
+
+    // Align both harnesses on page 10, row 2, identical values, and confirm panel_layer differs (greyed fonts).
+    locked.ctx.menu.selected_item = 2;
+    locked.ctx.menu.selections[10] = 2;
+    locked.ctx.menu.motion.redraw = 1;
+    locked.step();
+    unlocked.tap(208); // row 1
+    unlocked.tap(208); // row 2
+    require(unlocked.ctx.menu.selected_item == 2, "unlocked alignment to row 2 failed");
+    unlocked.ctx.menu.motion.redraw = 1;
+    unlocked.step();
+    require(locked.ctx.menu.values[10] == unlocked.ctx.menu.values[10], "page 10 values mismatch");
+    require(locked.ctx.menu_graphics.panel_layer != unlocked.ctx.menu_graphics.panel_layer,
+            "locked rows should render with greyed-out fonts in panel_layer");
+
+    unlocked.engine.shutdown();
+    locked.engine.shutdown();
+    std::cout << "  [OK] MenuState::locked_graphics_mask (auto-skip, nav skip, adjust block, greyed panel)\n";
+}
+
+void test_incremental_interpolation_parity() {
+    auto verify_poses_eq = [](const rd::EngineContext& ctx,
+                              const rd::enhanced::InterpolationState& inc,
+                              const rd::enhanced::InterpolationState& full,
+                              std::size_t count,
+                              const std::string& label) {
+        require(inc.ready() == full.ready(), label + ": ready mismatch");
+        for (rd::f64 alpha : {0.5, 1.0}) {
+            for (std::size_t i = 0; i < count; ++i) {
+                const auto a = inc.interpolated_object(static_cast<rd::u32>(i), alpha);
+                const auto b = full.interpolated_object(static_cast<rd::u32>(i), alpha);
+                if (a.has_rotation != b.has_rotation ||
+                    a.position != b.position ||
+                    a.angles_tenths != b.angles_tenths) {
+                    const bool linked = i < ctx.lisa.spatial_objects.size() &&
+                                        ctx.lisa.spatial_objects[i].linked;
+                    require(false,
+                            label + ": object " + std::to_string(i) +
+                                " mismatch at alpha=" + std::to_string(alpha) +
+                                " linked=" + std::to_string(linked) +
+                                " inc=(" + std::to_string(a.position[0]) + "," +
+                                std::to_string(a.position[1]) + "," +
+                                std::to_string(a.position[2]) + ") full=(" +
+                                std::to_string(b.position[0]) + "," +
+                                std::to_string(b.position[1]) + "," +
+                                std::to_string(b.position[2]) + ")");
+                }
+            }
+        }
+    };
+
+    // 1. Synthetic edge-case tests: skid_cursor wraparound, particle spawn/age/despawn, and reset().
+    {
+        rd::EngineContext ctx;
+        ctx.world.track.index = 0;
+        ctx.world.racers.resize(1);
+        ctx.world.cameras.resize(1);
+        ctx.lisa.spatial_objects.resize(16);
+        for (std::size_t i = 0; i < 16; ++i) {
+            ctx.lisa.spatial_objects[i].position = {rd::i32(i * 10), 0, rd::i32(i * 20)};
+            ctx.lisa.spatial_objects[i].linked = (i < 4);
+        }
+        ctx.world.scene.skids.resize(4);
+        for (std::size_t s = 0; s < 4; ++s) {
+            ctx.world.scene.skids[s].object.value = rd::u32(4 + s);
+            ctx.world.scene.skids[s].runtime_state = 1;
+        }
+        ctx.world.scene.skid_cursor = 2;
+        ctx.world.scene.scenery_particles.resize(2);
+        ctx.world.scene.scenery_particles[0].object.value = 8;
+        ctx.world.scene.scenery_particles[0].runtime_state = 0;
+        ctx.world.scene.arrows.resize(1);
+        ctx.world.scene.arrows[0].object.value = 9;
+        ctx.world.scene.arrows[0].runtime_state = 1;
+
+        rd::enhanced::InterpolationState interp_inc;
+        // Initial capture
+        interp_inc.capture_after_tick(ctx);
+        {
+            rd::enhanced::InterpolationState interp_full;
+            interp_full.capture_after_tick(ctx);
+            verify_poses_eq(ctx, interp_inc, interp_full, 16, "synth init");
+        }
+
+        auto check_step = [&](auto&& mutate, const std::string& tag) {
+            rd::enhanced::InterpolationState interp_full;
+            interp_full.capture_before_tick(ctx);
+            interp_inc.capture_before_tick(ctx);
+            mutate();
+            interp_inc.capture_after_tick(ctx);
+            interp_full.capture_after_tick(ctx);
+            verify_poses_eq(ctx, interp_inc, interp_full, 16, tag);
+        };
+
+        // Skid wraparound: write slots 2, 3 -> cursor wraps to 0; then write slots 0, 1 -> cursor = 2.
+        check_step([&] {
+            ctx.lisa.spatial_objects[6].position = {600, 1, 600};
+            ctx.lisa.spatial_objects[6].linked = true;
+            ctx.lisa.spatial_objects[7].position = {700, 1, 700};
+            ctx.lisa.spatial_objects[7].linked = true;
+            ctx.world.scene.skid_cursor = 0;
+        }, "synth skid wrap 2->0");
+
+        check_step([&] {
+            ctx.lisa.spatial_objects[4].position = {400, 2, 400};
+            ctx.lisa.spatial_objects[4].linked = true;
+            ctx.lisa.spatial_objects[5].position = {500, 2, 500};
+            ctx.lisa.spatial_objects[5].linked = true;
+            ctx.world.scene.skid_cursor = 2;
+        }, "synth skid wrap 0->2");
+
+        // Particle spawn -> age -> unlink on handle 8.
+        check_step([&] {
+            ctx.world.scene.scenery_particles[0].runtime_state = 1;
+            ctx.world.scene.particle_pool[0].age = 0;
+            ctx.lisa.spatial_objects[8].position = {810, 5, 820};
+            ctx.lisa.spatial_objects[8].linked = true;
+        }, "synth particle spawn");
+
+        check_step([&] {
+            ctx.world.scene.particle_pool[0].age = 1;
+            ctx.lisa.spatial_objects[8].position = {820, 15, 830};
+        }, "synth particle age 1");
+        // Verify smooth midpoint interpolation on aged particle.
+        {
+            const auto mid = interp_inc.interpolated_object(8, 0.5);
+            require(mid.position[0] == 815.0 && mid.position[1] == 10.0 && mid.position[2] == 825.0,
+                    "aged particle did not interpolate smoothly");
+        }
+
+        check_step([&] {
+            ctx.world.scene.scenery_particles[0].runtime_state = 0;
+            ctx.lisa.spatial_objects[8].position = {900, 90, 900};
+            ctx.lisa.spatial_objects[8].linked = false;
+        }, "synth particle despawn");
+        // Verify despawned particle snaps (does not interpolate) back to current unlinked position.
+        {
+            const auto mid = interp_inc.interpolated_object(8, 0.5);
+            require(mid.position[0] == 900.0 && mid.position[1] == 90.0 && mid.position[2] == 900.0,
+                    "despawned particle handle must snap cleanly");
+        }
+
+        // Reset clears ready() and forces clean full rebuild.
+        interp_inc.reset();
+        require(!interp_inc.ready(), "reset must clear ready()");
+        ctx.lisa.spatial_objects[1].position = {999, 888, 777};
+        interp_inc.capture_after_tick(ctx);
+        {
+            rd::enhanced::InterpolationState interp_full;
+            interp_full.capture_after_tick(ctx);
+            verify_poses_eq(ctx, interp_inc, interp_full, 16, "synth post-reset");
+        }
+    }
+
+    // 2. Live 150-tick retail race bit-exact parity against full rebuild every tick.
+    std::error_code ec;
+    if (!std::filesystem::is_directory("build/port-assets/data", ec)) {
+        std::cout << "  [OK] InterpolationState incremental snapshot parity (synthetic only; retail skipped)\n";
+        return;
+    }
+
+    rd::enhanced::EnhancedClock clock;
+    rd::enhanced::EnhancedVideoProxy video;
+    rd::headless::HeadlessInputSource raw_input;
+    rd::enhanced::EnhancedInputProxy input(raw_input);
+    rd::headless::PosixCaseInsensitiveVfs vfs("build/port-assets/data");
+    rd::EngineContext ctx;
+    ctx.services.clock = &clock;
+    ctx.services.video = &video;
+    ctx.services.input = &input;
+    ctx.services.vfs = &vfs;
+    rd::Engine engine(ctx);
+    require(engine.init(), "interp parity init failed");
+    ctx.intro.requested = false;
+    for (int i = 0; i < 20 && ctx.game.menu_state != 1; ++i) {
+        clock.advance_realtime_ns(16'000'000ull);
+        require(engine.tick(), "interp parity menu init failed: " + ctx.world.load_error);
+    }
+    ctx.menu.selections[23] = 0; // single player
+    ctx.menu.selections[18] = 1; // single race (multi-car AI + skids + particles)
+    ctx.menu.selections[15] = 0; // CANADA
+    ctx.menu.values[10][0] = 0;
+    ctx.menu.values[10][1] = 3;
+    ctx.menu.pending_callback = 2;
+    ctx.menu.transition_timers[1] = 28.8;
+    for (int i = 0; i < 30 && !ctx.game.in_race; ++i) {
+        clock.advance_realtime_ns(16'000'000ull);
+        require(engine.tick(), "interp parity race load failed: " + ctx.world.load_error);
+    }
+    require(ctx.game.in_race != 0, "interp parity did not enter race");
+
+    rd::enhanced::InterpolationState interp_inc;
+    for (int i = 0; i < 300 && (!ctx.world.timing.active || ctx.world.timing.countdown >= 0.0); ++i) {
+        clock.advance_one_race_step();
+        if (ctx.world.timing.active) interp_inc.capture_before_tick(ctx);
+        require(engine.tick(), "interp parity countdown failed: " + ctx.world.load_error);
+        if (ctx.world.timing.active) interp_inc.capture_after_tick(ctx);
+    }
+    require(ctx.world.timing.active && ctx.world.timing.countdown < 0.0,
+            "interp parity countdown did not finish");
+
+    bool saw_skid_advance = false;
+    bool saw_particle = false;
+    const std::size_t initial_skid_cursor = ctx.world.scene.skid_cursor;
+    bool accel_held = false;
+    bool brake_held = false;
+    int held_steer = 0;
+
+    for (int step = 0; step < 150; ++step) {
+        const bool want_brake = (step >= 90 && step < 105);
+        const bool want_accel = !want_brake;
+        if (want_accel != accel_held) {
+            raw_input.push_key({200, want_accel});
+            accel_held = want_accel;
+        }
+        if (want_brake != brake_held) {
+            raw_input.push_key({208, want_brake});
+            brake_held = want_brake;
+        }
+        const int want_steer = (step >= 25 && step < 65) ? 1 : (step >= 75 && step < 120 ? -1 : 0);
+        if (want_steer != held_steer) {
+            if (held_steer != 0) raw_input.push_key({static_cast<rd::u8>(held_steer > 0 ? 205 : 203), false});
+            if (want_steer != 0) raw_input.push_key({static_cast<rd::u8>(want_steer > 0 ? 205 : 203), true});
+            held_steer = want_steer;
+        }
+
+        clock.advance_one_race_step();
+        rd::enhanced::InterpolationState interp_full;
+        interp_full.capture_before_tick(ctx);
+        interp_inc.capture_before_tick(ctx);
+        require(engine.tick(), "interp parity tick failed: " + ctx.world.load_error);
+        interp_inc.capture_after_tick(ctx);
+        interp_full.capture_after_tick(ctx);
+
+        verify_poses_eq(ctx, interp_inc, interp_full, ctx.lisa.spatial_objects.size(),
+                        "live tick " + std::to_string(step));
+
+        if (ctx.world.scene.skid_cursor != initial_skid_cursor) saw_skid_advance = true;
+        for (const auto& d : ctx.world.scene.scenery_particles) {
+            if (d.runtime_state != 0) {
+                saw_particle = true;
+                break;
+            }
+        }
+    }
+    require(saw_skid_advance || saw_particle, "expected live race to exercise skids or particles");
+    engine.shutdown();
+    std::cout << "  [OK] InterpolationState incremental snapshot parity (synthetic + 150-tick live race)\n";
 }
 
 } // namespace
@@ -1827,6 +2452,8 @@ int main() {
         test_physics_determinism_original_vs_enhanced();
         test_skip_software_race_render();
         test_skip_software_menu_3d();
+        test_locked_graphics_mask();
+        test_incremental_interpolation_parity();
         std::cout << "rd_enhanced_tests: ALL PASSED\n";
         return 0;
     } catch (const std::exception& e) {
