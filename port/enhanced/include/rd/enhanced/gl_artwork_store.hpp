@@ -26,8 +26,10 @@ class GlArtworkStore {
     void shutdown() noexcept;
 
     // Upload a private premultiplied RGBA8 copy with mipmaps. A null image clears id.
-    void set(std::string_view id, const rd::assets::RgbaImage* image);
+    // Returns false if GL is inactive or upload fails.
+    bool set(std::string_view id, const rd::assets::RgbaImage* image);
     void clear() noexcept;
+    void swap(GlArtworkStore& other) noexcept;
 
     GLuint find(std::string_view id) const noexcept;
     GLuint find_indexed(std::string_view prefix, i32 index) const;

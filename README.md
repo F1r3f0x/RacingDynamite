@@ -113,7 +113,7 @@ For a single logo, put `logo.png` beside this `pack.json` file. A transparent 69
 }
 ```
 
-Try it once with `port/build-rel/racing_dynamite --mode enhanced --pack /path/to/my_logo`. For a persistent choice, put the pack directory in `<profile>/packs/` or in `packs/` beside the executable. Add `"enabled_packs": ["my_logo"]` to the existing `enhanced.json` object and restart Enhanced Edition. An empty list disables installed packs.
+Try it once with `port/build-rel/racing_dynamite --mode enhanced --pack /path/to/my_logo`. For a persistent choice, put the pack directory in `<profile>/packs/` or in `packs/` beside the executable, then open **F2 → Asset Packs** in Enhanced Edition to toggle packs (`Enter`), reorder priority (`Left`/`Right`, later wins), save to `enhanced.json`, and **Reload Packs** live without restarting. Failed reloads preserve the previous valid pack set. You can also edit `"enabled_packs"` directly in `enhanced.json`. An empty list disables installed packs.
 
 The last valid entry wins. Command-line packs take precedence over the saved list. Invalid files produce a diagnostic and fall back to the preceding valid image or the retail sprite. Original Graphics and Play Original retain retail art. See [the pack format and supported IDs](docs/asset_pack_architecture.md#active-menu-pack-format).
 

@@ -281,6 +281,7 @@ void AssetRegistry::load(const PackOptions& options) {
     diagnostics_.clear();
     images_.clear();
     fonts_.clear();
+    failed_pack_count_ = 0;
     std::map<std::string, std::vector<fs::path>> enabled;
     for (std::size_t i = 0; i < options.enabled_packs.size(); ++i) {
         const auto& id = options.enabled_packs[i];
@@ -350,6 +351,7 @@ void AssetRegistry::load(const PackOptions& options) {
                 }
             }
         } catch (const std::exception& e) {
+            ++failed_pack_count_;
             diagnostics_.push_back(path.string() + ": " + e.what());
         }
     };
@@ -359,11 +361,79 @@ void AssetRegistry::load(const PackOptions& options) {
         for (const auto& id : options.enabled_packs) {
             const auto it = enabled.find(id);
             if (it == enabled.end()) continue;
-            if (it->second.empty()) diagnostics_.push_back("enabled pack not found: " + id);
+            if (it->second.empty()) {
+                ++failed_pack_count_;
+                diagnostics_.push_back("enabled pack not found: " + id);
+            }
             for (const auto& path : it->second) apply(path, id);
         }
     }
     for (const auto& dir : options.cli_packs) apply(dir);
+}
+
+std::vector<DiscoveredPack> discover_packs(const PackOptions& options,
+                                           std::vector<std::string>* diagnostics) {
+    std::vector<std::string> local_diag;
+    auto& diag = diagnostics ? *diagnostics : local_diag;
+
+    auto inspect_manifest = [&](int pack_fd, const fs::path& path, PackSource source) -> DiscoveredPack {
+        const auto doc = read_manifest(pack_fd);
+        if (!doc.contains("overrides") || !doc["overrides"].is_object())
+            throw std::runtime_error("expected an overrides object");
+        const auto& entries = doc["overrides"];
+        std::size_t count = 0;
+        for (const auto& spec : menu_images()) {
+            if (entries.contains(spec.id)) ++count;
+        }
+        for (const auto id : menu_fonts()) {
+            if (entries.contains(std::string(id))) ++count;
+        }
+        const auto& id = doc["id"].get_ref<const std::string&>();
+        std::string name = id;
+        if (doc.contains("name") && doc["name"].is_string()) {
+            const auto& raw = doc["name"].get_ref<const std::string&>();
+            if (!raw.empty()) {
+                name = raw.size() > 48 ? raw.substr(0, 48) : raw;
+            }
+        }
+        return DiscoveredPack{id, std::move(name), source, path, count};
+    };
+
+    std::map<std::string, DiscoveredPack> installed;
+    auto scan_source = [&](const fs::path& root, PackSource source) {
+        scan_root(
+            root,
+            [&](int parent, const fs::path& name, const fs::path& path) {
+                try {
+                    File pack(openat(parent, name.c_str(), kDirectoryFlags));
+                    if (pack.fd < 0)
+                        throw std::runtime_error("cannot open pack directory without symlinks");
+                    auto info = inspect_manifest(pack.fd, path, source);
+                    installed.insert_or_assign(info.id, std::move(info));
+                } catch (const std::exception& e) {
+                    diag.push_back(path.string() + ": " + e.what());
+                }
+            },
+            diag);
+    };
+    scan_source(options.app_packs, PackSource::app);
+    scan_source(options.profile_packs, PackSource::profile);
+
+    std::vector<DiscoveredPack> out;
+    out.reserve(installed.size() + options.cli_packs.size());
+    for (auto& [id, info] : installed) out.push_back(std::move(info));
+
+    for (const auto& cli_dir : options.cli_packs) {
+        try {
+            File pack(open(directory_path(cli_dir).c_str(), kDirectoryFlags));
+            if (pack.fd < 0)
+                throw std::runtime_error("cannot open pack directory without symlinks");
+            out.push_back(inspect_manifest(pack.fd, cli_dir, PackSource::cli));
+        } catch (const std::exception& e) {
+            diag.push_back(cli_dir.string() + ": " + e.what());
+        }
+    }
+    return out;
 }
 
 const RgbaImage* AssetRegistry::find(std::string_view id) const {

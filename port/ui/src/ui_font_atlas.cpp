@@ -307,6 +307,63 @@ bool UiFontAtlas::set_beveled_font_override(UiFontId id, std::span<const u8> ttf
     return true;
 }
 
+bool UiFontAtlas::replace_beveled_font_overrides(
+    const std::array<FontSlotOverride, static_cast<std::size_t>(LftFontSlot::count)>& slots,
+    std::string* error) {
+    if (!ft_) ft_ = std::make_unique<FtState>();
+    bool any_non_empty = false;
+    for (const auto& s : slots) {
+        if (!s.ttf_bytes.empty()) {
+            any_non_empty = true;
+            break;
+        }
+    }
+    if (any_non_empty && !ft_->lib && FT_Init_FreeType(&ft_->lib) != 0) {
+        if (error) *error = "FT_Init_FreeType failed";
+        return false;
+    }
+
+    std::array<std::vector<u8>, FtState::kLftCount> staged_bytes{};
+    std::array<FT_Face, FtState::kLftCount> staged_faces{};
+    std::array<std::optional<BevelStyleOverride>, FtState::kLftCount> staged_styles{};
+
+    auto cleanup_staged = [&] {
+        for (FT_Face& f : staged_faces) {
+            if (f) {
+                FT_Done_Face(f);
+                f = nullptr;
+            }
+        }
+    };
+
+    for (std::size_t i = 0; i < FtState::kLftCount; ++i) {
+        if (slots[i].ttf_bytes.empty()) continue;
+        staged_bytes[i].assign(slots[i].ttf_bytes.begin(), slots[i].ttf_bytes.end());
+        FT_Face face = nullptr;
+        if (FT_New_Memory_Face(ft_->lib, staged_bytes[i].data(),
+                               static_cast<FT_Long>(staged_bytes[i].size()), 0, &face) != 0 ||
+            !face || !FT_IS_SCALABLE(face)) {
+            if (face) FT_Done_Face(face);
+            cleanup_staged();
+            if (error) *error = "failed to load scalable font for slot " + std::to_string(i);
+            return false;
+        }
+        staged_faces[i] = face;
+        staged_styles[i] = slots[i].style;
+    }
+
+    // Release old faces before swapping/destroying old byte buffers.
+    // std::vector::swap preserves heap pointers so staged FT_Faces stay valid.
+    ft_->release_overrides();
+    for (std::size_t i = 0; i < FtState::kLftCount; ++i) {
+        ft_->override_bytes[i].swap(staged_bytes[i]);
+        ft_->override_faces[i] = staged_faces[i];
+        ft_->override_styles[i] = staged_styles[i];
+    }
+    bevel_packed_ = false;
+    return true;
+}
+
 void UiFontAtlas::clear_beveled_font_overrides() {
     if (!ft_) return;
     if (!has_font_overrides()) return;

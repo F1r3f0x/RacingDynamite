@@ -497,6 +497,51 @@ void test_menu_fonts(const fs::path& root) {
             "invalid, out-of-range bevel, and traversal fonts must be rejected");
     require(registry.diagnostics().size() >= 4, "expected diagnostics for rejected font entries");
 }
+
+void test_discover_packs(const fs::path& root) {
+    const auto base = root / "discover_test";
+    const auto app = base / "app";
+    const auto prof = base / "profile";
+    const auto cli = base / "cli_pack";
+    pack(app / "p_shared", "shared_id", 10);
+    pack(app / "p_app_only", "app_only", 20);
+    pack(prof / "p_shared", "shared_id", 30);
+    {
+        auto doc = manifest("shared_id");
+        doc["name"] = "Profile Shared Pack";
+        write(prof / "p_shared" / "pack.json", doc.dump());
+    }
+    pack(cli, "cli_only", 40);
+    fs::create_directories(prof / "broken");
+    write(prof / "broken" / "pack.json", "{ not json");
+    fs::create_directory_symlink(app / "p_app_only", prof / "sym_pack");
+
+    PackOptions opts;
+    opts.app_packs = app;
+    opts.profile_packs = prof;
+    opts.cli_packs = {cli};
+    std::vector<std::string> diag;
+    const auto found = rd::assets::discover_packs(opts, &diag);
+    require(found.size() == 3, "expected 2 deduplicated installed packs + 1 cli pack");
+    require(found[0].id == "app_only" && found[0].source == rd::assets::PackSource::app &&
+                found[0].name == "app_only" && found[0].override_count == 1,
+            "app_only discovery mismatch");
+    require(found[1].id == "shared_id" && found[1].source == rd::assets::PackSource::profile &&
+                found[1].name == "Profile Shared Pack" && found[1].override_count == 1,
+            "profile pack must override app pack on duplicate id");
+    require(found[2].id == "cli_only" && found[2].source == rd::assets::PackSource::cli,
+            "cli pack discovery mismatch");
+    require(diag.size() >= 2, "expected diagnostics for broken json and symlinked pack");
+
+    // Verify AssetRegistry::failed_pack_count() distinguishes missing/corrupt packs from clean loads.
+    opts.enabled_packs = {"shared_id"};
+    AssetRegistry reg;
+    reg.load(opts);
+    require(reg.failed_pack_count() == 0, "clean load must have failed_pack_count == 0");
+    opts.enabled_packs = {"missing_pack_id"};
+    reg.load(opts);
+    require(reg.failed_pack_count() == 1, "missing enabled pack must increment failed_pack_count");
+}
 } // namespace
 
 int main() {
@@ -508,7 +553,8 @@ int main() {
         test_decoded_size(tmp.root);
         test_export(tmp.root);
         test_menu_fonts(tmp.root);
-        std::cout << "Asset pack order, validation, image/font budget, fallback and menu export passed\n";
+        test_discover_packs(tmp.root);
+        std::cout << "Asset pack order, discovery, validation, image/font budget, fallback and menu export passed\n";
         return 0;
     } catch (const std::exception& ex) {
         std::cerr << ex.what() << '\n';

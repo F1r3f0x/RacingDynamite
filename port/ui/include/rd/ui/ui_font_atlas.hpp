@@ -11,6 +11,7 @@
 
 #include <array>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -57,8 +58,15 @@ class UiFontAtlas {
     // Per-slot pack font overrides for beveled menu/UI fonts (UiFontId 0..8).
     // Empty ttf_bytes clears the override for id. Returns false on invalid/non-scalable font
     // without disturbing the previous valid override.
+    struct FontSlotOverride {
+        std::span<const u8> ttf_bytes;
+        std::optional<BevelStyleOverride> style;
+    };
     bool set_beveled_font_override(UiFontId id, std::span<const u8> ttf_bytes,
                                    const BevelStyleOverride* style = nullptr);
+    bool replace_beveled_font_overrides(
+        const std::array<FontSlotOverride, static_cast<std::size_t>(LftFontSlot::count)>& slots,
+        std::string* error = nullptr);
     void clear_beveled_font_overrides();
     void set_font_overrides_enabled(bool enabled) noexcept;
     bool has_font_overrides() const noexcept;

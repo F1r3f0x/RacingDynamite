@@ -698,6 +698,25 @@ void run_font_atlas_tests(const rd::ui::GlApi& gl, rd::headless::PosixCaseInsens
                     "Disabling font overrides must restore shared default red/blue bevel cells");
             override_atlas.sync_gpu();
             assert_gl_hygiene(gl, "UiFontAtlas font overrides");
+
+            // Atomic batch replace: mixed valid + corrupt must fail and keep prior valid overrides.
+            override_atlas.set_font_overrides_enabled(true);
+            std::array<rd::ui::UiFontAtlas::FontSlotOverride,
+                       static_cast<std::size_t>(rd::ui::LftFontSlot::count)>
+                bad_batch{};
+            bad_batch[0] = {ttf_bytes, magenta};
+            bad_batch[1] = {corrupt, std::nullopt};
+            std::string batch_err;
+            require(!override_atlas.replace_beveled_font_overrides(bad_batch, &batch_err) &&
+                        !batch_err.empty() && override_atlas.has_font_overrides(),
+                    "Failed batch font replace must preserve existing overrides");
+            // Clean batch replace to empty clears all overrides cleanly.
+            std::array<rd::ui::UiFontAtlas::FontSlotOverride,
+                       static_cast<std::size_t>(rd::ui::LftFontSlot::count)>
+                empty_batch{};
+            require(override_atlas.replace_beveled_font_overrides(empty_batch, &batch_err) &&
+                        !override_atlas.has_font_overrides(),
+                    "Empty batch font replace must clear all overrides");
             override_atlas.shutdown();
 
             // Verify beveled font glyph exporter (lite/dark/grey + ASCII + accents).

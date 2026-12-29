@@ -45,6 +45,25 @@ struct PackOptions {
     std::vector<std::filesystem::path> cli_packs;
 };
 
+enum class PackSource {
+    app = 0,
+    profile = 1,
+    cli = 2,
+};
+
+struct DiscoveredPack {
+    std::string id;
+    std::string name; // optional manifest "name", falls back to id
+    PackSource source = PackSource::app;
+    std::filesystem::path path;
+    std::size_t override_count = 0;
+};
+
+// Discover valid installed packs under app_packs and profile_packs (profile overrides app
+// on duplicate ID), plus any valid cli_packs. Does not decode PNGs or TTFs.
+std::vector<DiscoveredPack> discover_packs(const PackOptions& options,
+                                           std::vector<std::string>* diagnostics = nullptr);
+
 class AssetRegistry {
   public:
     void load(const PackOptions& options);
@@ -52,11 +71,13 @@ class AssetRegistry {
     const RgbaImage* find(std::string_view id) const;
     const FontOverride* find_font(std::string_view id) const;
     const std::vector<std::string>& diagnostics() const { return diagnostics_; }
+    std::size_t failed_pack_count() const noexcept { return failed_pack_count_; }
 
   private:
     std::map<std::string, RgbaImage, std::less<>> images_;
     std::map<std::string, FontOverride, std::less<>> fonts_;
     std::vector<std::string> diagnostics_;
+    std::size_t failed_pack_count_ = 0;
 };
 
 } // namespace rd::assets

@@ -2,7 +2,10 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <string>
+#include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -88,6 +91,32 @@ rd::ui::MenuItem make_toggle(std::string id, std::string label, bool value,
     return it;
 }
 
+rd::ui::MenuItem make_reorderable_toggle(std::string id, std::string label, bool value,
+                                         std::string tooltip = {}) {
+    rd::ui::MenuItem it{};
+    it.id = std::move(id);
+    it.label = std::move(label);
+    it.tooltip = std::move(tooltip);
+    it.kind = rd::ui::MenuItemKind::reorderable_toggle;
+    it.bool_value = value;
+    it.on_label = "ON";
+    it.off_label = "OFF";
+    return it;
+}
+
+std::string format_pack_label(std::string_view raw) {
+    std::string out;
+    out.reserve(std::min<std::size_t>(raw.size(), 20u));
+    for (char ch : raw) {
+        if (out.size() >= 20u) break;
+        const unsigned char u = static_cast<unsigned char>(ch);
+        if (u >= 'a' && u <= 'z') out.push_back(static_cast<char>(u - 'a' + 'A'));
+        else if (u == '_' || u == '-') out.push_back(' ');
+        else if (u >= 32 && u <= 126) out.push_back(ch);
+    }
+    return out.empty() ? "PACK" : out;
+}
+
 rd::ui::MenuItem make_number(std::string id, std::string label, i32 val, i32 lo, i32 hi, i32 step,
                              std::string tooltip = {}) {
     rd::ui::MenuItem it{};
@@ -147,6 +176,7 @@ void EnhancedSettingsMenu::build_pages() {
     hub.title = "ENHANCED OPTIONS";
     hub.two_column = false;
     hub.show_logo = true;
+    hub.max_visible_rows = 7;
     hub.items = {
         make_subpage("nav_display", "DISPLAY", "display",
                      "WINDOW MODE / RESOLUTION / ASPECT RATIO"),
@@ -156,6 +186,8 @@ void EnhancedSettingsMenu::build_pages() {
                      "FPS LIMIT / VSYNC / INTERPOLATION / PERF HUD"),
         make_subpage("nav_classic", "CLASSIC / DEBUG", "classic_debug",
                      "ORIGINAL 1997 GRAPHICS MODE AND F11 DEBUG HUD"),
+        make_subpage("nav_packs", "ASSET PACKS", "asset_packs",
+                     "ENABLE, REORDER AND RELOAD ENHANCED ARTWORK & FONT PACKS"),
         make_confirm("reset_defaults", "RESET DEFAULTS", "RESET ALL ENHANCED SETTINGS?",
                      "RESTORE ALL ENHANCED OPTIONS TO DEFAULT VALUES"),
         make_action("close", "BACK",
@@ -236,10 +268,98 @@ void EnhancedSettingsMenu::build_pages() {
         make_action("back", "BACK", "RETURN TO ENHANCED OPTIONS"),
     };
 
+    rd::ui::MenuPage packs = build_asset_packs_page();
+
     ctrl_.set_pages({std::move(hub), std::move(display), std::move(graphics), std::move(perf),
-                     std::move(classic)},
+                     std::move(classic), std::move(packs)},
                     "hub");
     sync_items_from_config();
+}
+
+rd::ui::MenuPage EnhancedSettingsMenu::build_asset_packs_page() const {
+    rd::ui::MenuPage page{};
+    page.id = "asset_packs";
+    page.title = "ASSET PACKS";
+    page.two_column = true;
+    page.max_visible_rows = 6;
+    page.footer_hint = "ENTER TOGGLE / LEFT-RIGHT REORDER / LATER WINS";
+
+    std::unordered_map<std::string, const PackMenuEntry*> installed_by_id;
+    std::vector<const PackMenuEntry*> installed_list;
+    std::vector<const PackMenuEntry*> cli_list;
+    for (const auto& entry : available_packs_) {
+        if (entry.cli_override) {
+            cli_list.push_back(&entry);
+        } else {
+            installed_by_id[entry.id] = &entry;
+            installed_list.push_back(&entry);
+        }
+    }
+
+    auto make_pack_tooltip = [](const PackMenuEntry& e) {
+        std::string tip = e.from_profile ? "PROFILE PACK (" : "APP PACK (";
+        tip += std::to_string(e.override_count);
+        tip += " ASSETS) - ENTER TOGGLE / LEFT-RIGHT REORDER";
+        return tip;
+    };
+
+    std::unordered_set<std::string> emitted;
+    // 1. Enabled packs first in exact cfg_.enabled_packs priority order.
+    for (const auto& id : cfg_.enabled_packs) {
+        if (!emitted.insert(id).second) continue;
+        if (const auto it = installed_by_id.find(id); it != installed_by_id.end()) {
+            const auto& e = *it->second;
+            const std::string_view raw = e.display_name.empty() ? std::string_view(e.id)
+                                                                : std::string_view(e.display_name);
+            page.items.push_back(make_reorderable_toggle("pack:" + e.id, format_pack_label(raw),
+                                                         true, make_pack_tooltip(e)));
+        } else {
+            page.items.push_back(make_reorderable_toggle(
+                "pack:" + id, format_pack_label(id), true,
+                "NOT FOUND IN PACKS/ - ENTER TO REMOVE"));
+        }
+    }
+    // 2. Remaining discovered installed packs in sorted order, disabled.
+    std::sort(installed_list.begin(), installed_list.end(),
+              [](const PackMenuEntry* a, const PackMenuEntry* b) { return a->id < b->id; });
+    for (const auto* e : installed_list) {
+        if (!emitted.insert(e->id).second) continue;
+        const std::string_view raw = e->display_name.empty() ? std::string_view(e->id)
+                                                             : std::string_view(e->display_name);
+        page.items.push_back(make_reorderable_toggle("pack:" + e->id, format_pack_label(raw),
+                                                     false, make_pack_tooltip(*e)));
+    }
+    // 3. Active --pack CLI overrides shown read-only.
+    for (const auto* e : cli_list) {
+        const std::string_view raw = e->display_name.empty() ? std::string_view(e->id)
+                                                             : std::string_view(e->display_name);
+        auto it = make_toggle("cli:" + e->id, format_pack_label(raw), true,
+                              "CLI --PACK OVERRIDE (ACTIVE ON TOP, NOT SAVED)");
+        it.on_label = "CLI";
+        it.enabled = false;
+        page.items.push_back(std::move(it));
+    }
+
+    if (page.items.empty()) {
+        page.top_banner = "NO PACKS FOUND";
+    }
+    page.items.push_back(make_action("reload_packs", "RELOAD PACKS",
+                                     "RESCAN PACKS/ FOLDERS AND RELOAD ACTIVE PACKS LIVE"));
+    page.items.push_back(make_action("back", "BACK", "RETURN TO ENHANCED OPTIONS"));
+    return page;
+}
+
+void EnhancedSettingsMenu::sync_enabled_packs_from_page() {
+    const auto* page = ctrl_.find_page("asset_packs");
+    if (!page) return;
+    std::vector<std::string> next;
+    for (const auto& item : page->items) {
+        if (item.kind == rd::ui::MenuItemKind::reorderable_toggle && item.bool_value &&
+            item.id.starts_with("pack:")) {
+            next.push_back(item.id.substr(5));
+        }
+    }
+    cfg_.enabled_packs = std::move(next);
 }
 
 void EnhancedSettingsMenu::sync_items_from_config() {
@@ -308,13 +428,27 @@ void EnhancedSettingsMenu::sync_items_from_config() {
 }
 
 void EnhancedSettingsMenu::open(const EnhancedConfig& current, bool classic_graphics,
-                                bool debug_overlay) {
+                                bool debug_overlay, std::vector<PackMenuEntry> available_packs) {
     cfg_ = current;
     sanitize(cfg_);
     classic_graphics_ = classic_graphics;
     debug_overlay_ = debug_overlay;
+    available_packs_ = std::move(available_packs);
     dirty_ = false;
     build_pages();
+}
+
+void EnhancedSettingsMenu::set_available_packs(std::vector<PackMenuEntry> available_packs) {
+    available_packs_ = std::move(available_packs);
+    auto* page = ctrl_.find_page("asset_packs");
+    if (!page) return;
+    const bool on_packs = (current_page_id() == "asset_packs");
+    const i32 prev_sel = on_packs ? ctrl_.selected_index() : 0;
+    *page = build_asset_packs_page();
+    if (on_packs && !page->items.empty()) {
+        const i32 clamped = std::clamp<i32>(prev_sel, 0, static_cast<i32>(page->items.size()) - 1);
+        ctrl_.select_index(clamped);
+    }
 }
 
 void EnhancedSettingsMenu::sync_session_flags(bool classic_graphics, bool debug_overlay) noexcept {
@@ -392,6 +526,10 @@ MenuStepResult EnhancedSettingsMenu::apply_event(const rd::ui::MenuStepEvent& ev
     }
 
     if (ev.action_triggered) {
+        if (ev.action_id == "reload_packs") {
+            res.reload_packs_requested = true;
+            return res;
+        }
         if (ev.action_id == "reset_defaults") {
             // The settings pages do not manage the installed pack selection.
             EnhancedConfig defaults;
@@ -422,6 +560,14 @@ MenuStepResult EnhancedSettingsMenu::apply_event(const rd::ui::MenuStepEvent& ev
 
     if (ev.value_changed) {
         const std::string_view page_id = current_page_id();
+        if (page_id == "asset_packs" && ev.item_id.starts_with("pack:")) {
+            sync_enabled_packs_from_page();
+            dirty_ = true;
+            res.live_apply = true;
+            res.save_requested = true;
+            res.packs_changed = true;
+            return res;
+        }
         auto* it = find_item(ctrl_, page_id, ev.item_id);
         if (it) {
             if (ev.item_id == "display_mode") {

@@ -414,10 +414,10 @@ Future authoring work includes the following features.
    - Choose the palette and alpha rule for each use. Keep index zero opaque on loading screens and opaque texture draws. Discard it only for cutouts. Preserve the source index or a separate mask when a page has several uses. Test a round trip for each material type.
    - Artists and AI/pixel-art upscalers can drop in `2×`/`4×`/`8×` replacements without decoding `.PIC`, `.LFT`, or packed byte offsets.
    - Exported retail PNGs are generated locally by the user and **never** committed to Git.
-2. **In-Game Pack Manager (`F2` Enhanced Settings → Asset Packs)**:
-   - Enables/disables and reorders discovered packs (saving `"enabled_packs"` atomically to `<profile>/enhanced.json`).
-   - Adds **HD Textures** alongside the existing **HD CHROME** and **HD FONTS** settings.
-3. **Mod Tools Inspector (`racing_dynamite_tools` — `AssetPackInspectorTool : IModTool`)**:
+2. **In-Game Pack Manager (`F2` Enhanced Settings → Asset Packs)** *(implemented)*:
+   - Discovers valid packs across application and profile `packs/` directories (`discover_packs`), enables/disables and reorders them (`Enter` to toggle, `Left`/`Right` to reorder, later wins), and saves `"enabled_packs"` atomically to `<profile>/enhanced.json`.
+   - Provides live **Reload Packs** via atomic frame-boundary staging (`reload_enhanced_packs` in `pack_reloader.cpp`), swapping `GlArtworkStore` and `UiFontAtlas` overrides only when staging succeeds and preserving the previous valid set on failure.
+3. **Mod Tools Inspector (`racing_dynamite_tools` — `AssetPackInspectorTool : IModTool`)** *(planned)*:
    - Lists every registered Asset ID, shows the winning pack (or `retail fallback`), dimensions, and override format.
    - Displays live `RGBA8` texture previews and `pack.json` validation warnings.
    - On **Reload Packs**, rediscover and validate the manifest stack, decode images and prepare GPU resources. Swap the complete set at a frame boundary. Keep the previous valid set on failure. Require a new session for gameplay changes.
@@ -430,7 +430,7 @@ Future authoring work includes the following features.
 | :--- | :--- | :--- |
 | **1. Foundation and logo** | Implemented `rd_assets_core`, ordered profile and CLI discovery, bounded folder and PNG reads, `ui.logo` in Enhanced menus. | Test collisions, saved order, two CLI packs, corrupt overrides, traversal and symlinks, transparency, chrome modes, iris, Classic bypass and restoration. Build with CMake and standalone Ninja. |
 | **2. Chrome and fonts** | Implemented SDF capsules, corners, iris, beveled text and live choices. | Keep the UI, Enhanced and GL regressions for both styles, Pause, Results and graphics switches. |
-| **3. Menu artwork and tools** | Implemented 74 menu, results, trophy and loading images, 9 custom menu/UI font overrides (`font.menu.*`, `font.ui.*`), artwork exporter, beveled font sheet exporter and `.ttf` builder (`tools/export_beveled_ttf.py`). Remaining work includes pack manager UI, inspector and hot reload. | Test fallback, crop and alpha round trips, mixed layers, custom font bevels, reordering and failed reloads. |
+| **3. Menu artwork and tools** | Implemented 74 menu, results, trophy and loading images, 9 custom menu/UI font overrides (`font.menu.*`, `font.ui.*`), artwork & beveled font exporters, `.ttf` builder (`tools/export_beveled_ttf.py`), in-game Pack Manager (`F2` → Asset Packs) and atomic frame-boundary hot reload. Remaining work: Mod Tools inspector panel. | Test fallback, crop and alpha round trips, mixed layers, custom font bevels, discovery, reordering and failed reloads. |
 | **4. HUD** | Dial, gears, signs, countdown and finish sprites. | Check per-viewport ordering, pause, moving needles and high-tier sign bounds. |
 | **5. Media** | Explicit soundtrack and sample adapters, synchronized intro sequences. | Verify actual playback, fallback, fades, clip boundaries, skip and handoff. |
 | **6. Scene textures** | Mixed RGBA and indexed pages and sub-rectangles. | Check scene-specific materials, no-pack parity, 1080p to 4K and frame times. |

@@ -29,20 +29,25 @@ void GlArtworkStore::shutdown() noexcept {
     gl_ = nullptr;
 }
 
-void GlArtworkStore::set(std::string_view id, const rd::assets::RgbaImage* image) {
-    if (!gl_) return;
+void GlArtworkStore::swap(GlArtworkStore& other) noexcept {
+    std::swap(gl_, other.gl_);
+    textures_.swap(other.textures_);
+}
+
+bool GlArtworkStore::set(std::string_view id, const rd::assets::RgbaImage* image) {
+    if (!gl_) return false;
     if (const auto it = textures_.find(id); it != textures_.end()) {
         gl_->DeleteTextures(1, &it->second);
         textures_.erase(it);
     }
-    if (!image) return;
+    if (!image) return true;
     const std::string key(id);
     GLint limit = 0;
     gl_->GetIntegerv(GL_MAX_TEXTURE_SIZE, &limit);
     if (image->width <= 0 || image->height <= 0 || image->width > limit || image->height > limit ||
         image->pixels.size() != std::size_t(image->width) * image->height * 4) {
         SDL_Log("Cannot upload %s with dimensions %dx%d", key.c_str(), image->width, image->height);
-        return;
+        return false;
     }
 
     // Filter transparent edges without letting the RGB of transparent pixels
@@ -68,9 +73,10 @@ void GlArtworkStore::set(std::string_view id, const rd::assets::RgbaImage* image
     if (const GLenum error = gl_->GetError(); error != GL_NO_ERROR) {
         SDL_Log("Cannot upload %s (GL error %u)", key.c_str(), error);
         gl_->DeleteTextures(1, &texture);
-        return;
+        return false;
     }
     textures_.emplace(key, texture);
+    return true;
 }
 
 GLuint GlArtworkStore::find(std::string_view id) const noexcept {

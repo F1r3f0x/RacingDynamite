@@ -20,6 +20,7 @@
 #include <rd/enhanced/hd_in_game_menu_renderer.hpp>
 #include <rd/enhanced/interpolation.hpp>
 #include <rd/enhanced/network_dialog.hpp>
+#include <rd/enhanced/pack_reloader.hpp>
 #include <rd/enhanced/settings_menu.hpp>
 #include <rd/ui/gl_horizontal_wipe.hpp>
 #include <rd/ui/menu_sfx_player.hpp>
@@ -672,45 +673,40 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
         throw std::runtime_error("Enhanced profile load failed: " + enh_err);
     }
     enh_profile.ensure_ghosts_dir();
-    if (!enh_profile.config().enabled_packs.empty() || !opts.cli_packs.empty()) {
-        // The menu renderer uploads its own copy. Release decoded PNGs after setup.
-        rd::assets::AssetRegistry pack_assets;
-        rd::assets::PackOptions packs;
-        if (const auto* base = SDL_GetBasePath()) {
-            packs.app_packs = std::filesystem::path(base) / "packs";
-        }
-        if (!profile_path.empty()) packs.profile_packs = profile_path / "packs";
+    rd::assets::PackOptions base_pack_options;
+    if (const auto* base = SDL_GetBasePath()) {
+        base_pack_options.app_packs = std::filesystem::path(base) / "packs";
+    }
+    if (!profile_path.empty()) base_pack_options.profile_packs = profile_path / "packs";
+    base_pack_options.cli_packs = opts.cli_packs;
+
+    auto current_pack_options = [&]() -> rd::assets::PackOptions {
+        auto packs = base_pack_options;
         packs.enabled_packs = enh_profile.config().enabled_packs;
-        packs.cli_packs = opts.cli_packs;
-        pack_assets.load(packs);
-        for (const auto& message : pack_assets.diagnostics()) {
-            std::cerr << "Asset pack: " << message << '\n';
+        return packs;
+    };
+
+    auto build_pack_menu_entries = [&]() -> std::vector<PackMenuEntry> {
+        std::vector<std::string> diag;
+        const auto found = rd::assets::discover_packs(current_pack_options(), &diag);
+        for (const auto& message : diag) {
+            std::cerr << "Asset pack discovery: " << message << '\n';
         }
-        if (gl_active) {
-            for (const auto& spec : rd::assets::menu_images()) {
-                if (const auto* image = pack_assets.find(spec.id))
-                    artwork_store.set(spec.id, image);
-            }
-            const auto font_ids = rd::assets::menu_fonts();
-            for (std::size_t i = 0; i < font_ids.size(); ++i) {
-                if (const auto* font = pack_assets.find_font(font_ids[i])) {
-                    rd::ui::BevelStyleOverride style{};
-                    const rd::ui::BevelStyleOverride* style_ptr = nullptr;
-                    if (font->bevel_colors) {
-                        style.face = font->bevel_colors->face;
-                        style.shine = font->bevel_colors->shine;
-                        style.shade = font->bevel_colors->shade;
-                        style_ptr = &style;
-                    }
-                    if (!ui_renderer.set_font_override(static_cast<rd::ui::UiFontId>(i),
-                                                       font->ttf_bytes, style_ptr)) {
-                        SDL_Log("Asset pack: cannot load font override %.*s",
-                                static_cast<int>(font_ids[i].size()), font_ids[i].data());
-                    }
-                }
-            }
-            hd_menu_renderer.set_artwork_store(&artwork_store);
-            race_renderer.set_artwork_store(&artwork_store);
+        std::vector<PackMenuEntry> entries;
+        entries.reserve(found.size());
+        for (const auto& p : found) {
+            entries.push_back({p.id, p.name, p.source == rd::assets::PackSource::profile,
+                               p.source == rd::assets::PackSource::cli, p.override_count});
+        }
+        return entries;
+    };
+
+    if (gl_active && (!enh_profile.config().enabled_packs.empty() || !opts.cli_packs.empty())) {
+        const auto initial_reload = reload_enhanced_packs(
+            gl_api, current_pack_options(), artwork_store, hd_menu_renderer, race_renderer,
+            ui_renderer, false);
+        for (const auto& message : initial_reload.diagnostics) {
+            std::cerr << "Asset pack: " << message << '\n';
         }
     }
     active_cfg_ptr = &enh_profile.config();
@@ -964,7 +960,8 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
         if (open) {
             if (menu_wipe_state != MenuWipe::pending_startup) menu_wipe_state = MenuWipe::none;
             opened_from_page_10 = from_page_10;
-            settings_menu.open(enh_profile.config(), classic_graphics, debug_overlay_open);
+            settings_menu.open(enh_profile.config(), classic_graphics, debug_overlay_open,
+                               build_pack_menu_entries());
             status_msg.clear();
             if (play_sfx && !from_page_10 && !ctx.game.in_race) {
                 menu_sfx.play(rd::ui::MenuSoundEvent::confirm);
@@ -1096,6 +1093,9 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             settings_time_s += static_cast<f64>(dt_ns) * 1e-9;
 
             bool played_close_sfx = false;
+            bool pending_pack_reload = false;
+            bool pending_reload_keep_on_error = false;
+            bool pending_rescan_packs = false;
             auto process_settings_result = [&](const MenuStepResult& res) {
                 if (res.sound != rd::ui::MenuSoundEvent::none && !ctx.game.in_race &&
                     !(res.close_requested && opened_from_page_10)) {
@@ -1104,6 +1104,14 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                 }
                 if (res.live_apply || res.save_requested) {
                     apply_config(settings_menu.working_config(), res.save_requested);
+                }
+                if (res.packs_changed) {
+                    pending_pack_reload = true;
+                }
+                if (res.reload_packs_requested) {
+                    pending_pack_reload = true;
+                    pending_reload_keep_on_error = true;
+                    pending_rescan_packs = true;
                 }
                 if (res.classic_graphics_changed) {
                     classic_graphics = settings_menu.classic_graphics();
@@ -1117,7 +1125,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                 if (!res.notice_text.empty()) {
                     status_msg = res.notice_text;
                     status_until_ns = frame_start_ns + 2'000'000'000ull;
-                } else if (res.save_requested) {
+                } else if (res.save_requested && !res.packs_changed) {
                     status_msg = "SETTINGS SAVED";
                     status_until_ns = frame_start_ns + 2'000'000'000ull;
                 }
@@ -1158,6 +1166,29 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                 process_settings_result(settings_menu.handle_input(mi));
             }
             sdl_input.menu_inputs.clear();
+            if (pending_pack_reload && gl_active) {
+                if (pending_rescan_packs) {
+                    settings_menu.set_available_packs(build_pack_menu_entries());
+                }
+                const auto rr = reload_enhanced_packs(
+                    gl_api, current_pack_options(), artwork_store, hd_menu_renderer, race_renderer,
+                    ui_renderer, pending_reload_keep_on_error);
+                for (const auto& message : rr.diagnostics) {
+                    std::cerr << "Asset pack reload: " << message << '\n';
+                }
+                hd_menu_renderer.set_artwork_enabled(!classic_graphics);
+                race_renderer.set_artwork_enabled(!classic_graphics);
+                ui_renderer.set_font_overrides_enabled(!classic_graphics);
+                if (!rr.applied) {
+                    status_msg = "RELOAD FAILED - KEPT PREVIOUS PACKS";
+                    if (!ctx.game.in_race) menu_sfx.play(rd::ui::MenuSoundEvent::error);
+                } else if (pending_rescan_packs) {
+                    status_msg = rr.had_warnings ? "PACKS RELOADED (WARNINGS)" : "PACKS RELOADED";
+                } else {
+                    status_msg = rr.had_warnings ? "PACKS UPDATED (WARNINGS)" : "PACKS UPDATED";
+                }
+                status_until_ns = frame_start_ns + 2'000'000'000ull;
+            }
             if (close) set_settings_open(false, false, !played_close_sfx);
         } else {
             // Check F1 / R3 instant graphics toggle and F2 / Gamepad Back settings toggle

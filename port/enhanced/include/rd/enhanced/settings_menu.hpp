@@ -4,8 +4,10 @@
 #include <rd/enhanced/enhanced_config.hpp>
 #include <rd/ui/ignition_menu.hpp>
 
+#include <cstddef>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace rd::enhanced {
 
@@ -43,6 +45,14 @@ enum class MenuInput {
     page_next,
 };
 
+struct PackMenuEntry {
+    std::string id;
+    std::string display_name;
+    bool from_profile = false;
+    bool cli_override = false;
+    std::size_t override_count = 0;
+};
+
 struct MenuStepResult {
     bool live_apply = false;
     bool save_requested = false;
@@ -50,6 +60,8 @@ struct MenuStepResult {
     bool page_changed = false;
     bool classic_graphics_changed = false;
     bool debug_overlay_changed = false;
+    bool packs_changed = false;
+    bool reload_packs_requested = false;
     rd::ui::MenuSoundEvent sound = rd::ui::MenuSoundEvent::none;
     std::string notice_text;
 };
@@ -57,7 +69,8 @@ struct MenuStepResult {
 class EnhancedSettingsMenu {
   public:
     void open(const EnhancedConfig& current, bool classic_graphics = false,
-              bool debug_overlay = false);
+              bool debug_overlay = false, std::vector<PackMenuEntry> available_packs = {});
+    void set_available_packs(std::vector<PackMenuEntry> available_packs);
 
     MenuStepResult handle_input(MenuInput input);
     MenuStepResult handle_digit(char digit);
@@ -90,12 +103,15 @@ class EnhancedSettingsMenu {
     bool debug_overlay_ = false;
     bool dirty_ = false;
     int preset_index_ = 0;
+    std::vector<PackMenuEntry> available_packs_;
     rd::ui::IgnitionMenuController ctrl_;
 
     int compute_preset_index(const EnhancedConfig& cfg) const noexcept;
     void apply_preset(int idx) noexcept;
+    rd::ui::MenuPage build_asset_packs_page() const;
     void build_pages();
     void sync_items_from_config();
+    void sync_enabled_packs_from_page();
     MenuStepResult apply_event(const rd::ui::MenuStepEvent& ev);
 };
 

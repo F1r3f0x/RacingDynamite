@@ -32,6 +32,13 @@ Load optional artwork for Enhanced Edition. Keep the game file system, simulatio
 - Disable pack font overrides in Original Graphics and never open packs in Play Original. Keep pack font overrides active on the Enhanced side of F1/R3 wipes.
 - Export beveled HD glyph sheets and metrics with `racing_dynamite_tools --export-font-sheet NEW_DIR` (headless, no profile, refuses existing directories and paths inside `data/`). Build installable `IgnitionHD-Beveled.ttf` (color `CBDT`/`CBLC` with monochrome `glyf` fallback) and `IgnitionHD-Mono.ttf` (vector outlines) with `tools/export_beveled_ttf.py`. Keep generated fonts outside Git.
 
+## Phase 3 in-game pack manager and hot reload
+
+- Discover valid packs across application and profile `packs/` directories without following symbolic links or decoding image/font files. A profile pack replaces an application pack with the same ID. Show active `--pack DIR` overrides as read-only entries and do not save them.
+- Provide an `ASSET PACKS` subpage under `F2` Enhanced Settings to enable, disable and reorder installed packs (later wins), save `enabled_packs` atomically to `<profile>/enhanced.json`, and trigger live `RELOAD PACKS`.
+- Perform hot reload atomically at a frame boundary: stage all decoded images into a temporary `GlArtworkStore` and stage all custom font faces in `UiFontAtlas`, then swap the complete set into the active renderers only when staging succeeds. Keep the previous valid set intact and report a notice if reload fails.
+- Preserve Original Graphics and Play Original isolation across live reloads.
+
 ## Reference
 
 See the [asset pack architecture](../../../docs/asset_pack_architecture.md) for the file format and later phases.

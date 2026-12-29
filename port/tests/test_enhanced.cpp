@@ -368,7 +368,8 @@ void test_settings_menu_and_btz_safety(const std::filesystem::path& tmp) {
     cfg.enabled_packs = {"z_base", "a_override"};
     menu.open(cfg, false, false);
     require(menu.current_page_id() == "hub", "settings menu must open on hub page");
-    require(menu.row_count() == 6, "hub page must have 6 rows");
+    require(menu.row_count() == 7 && menu.controller().subpage_count() == 1,
+            "hub page must have 7 rows on one page");
 
     // Enter DISPLAY subpage
     auto r = menu.handle_input(rd::enhanced::MenuInput::confirm);
@@ -498,9 +499,9 @@ void test_settings_menu_and_btz_safety(const std::filesystem::path& tmp) {
     require(!menu.classic_graphics() && !menu.debug_overlay(), "sync_session_flags failed");
     menu.handle_input(rd::enhanced::MenuInput::cancel);
 
-    // Reset Defaults confirm_action on hub row 4: NO cancels, YES resets & saves
+    // Reset Defaults confirm_action on hub row 5: NO cancels, YES resets & saves
     require(menu.current_page_id() == "hub");
-    menu.select_row(4);
+    menu.select_row(5);
     r = menu.handle_input(rd::enhanced::MenuInput::confirm);
     require(menu.controller().in_confirm_prompt() && menu.controller().confirm_selected_index() == 1,
             "reset_defaults must prompt with NO default");
@@ -514,6 +515,57 @@ void test_settings_menu_and_btz_safety(const std::filesystem::path& tmp) {
     require(r.live_apply && r.save_requested && menu.working_config() == cfg,
             "reset_defaults YES must reset settings, preserve pack selection and request save");
     require(menu.working_config().repair_track_seams, "repair_track_seams must default to true");
+
+    // Asset Packs subpage: toggle, reorder, live reload, rescan, and empty-state banner.
+    {
+        rd::enhanced::EnhancedSettingsMenu pack_menu;
+        rd::enhanced::EnhancedConfig pcfg{};
+        pcfg.enabled_packs = {"alpha"};
+        std::vector<rd::enhanced::PackMenuEntry> packs = {
+            {"alpha", "Alpha Pack", true, false, 12},
+            {"beta", "Beta Pack", false, false, 5},
+            {"cli_top", "CLI Top", false, true, 1},
+        };
+        pack_menu.open(pcfg, false, false, packs);
+        pack_menu.select_row(4);
+        r = pack_menu.handle_input(rd::enhanced::MenuInput::confirm);
+        require(r.page_changed && pack_menu.current_page_id() == "asset_packs",
+                "hub row 4 must enter asset_packs");
+        require(pack_menu.row_count() == 5, "expected 2 installed + 1 cli + reload + back");
+        require(pack_menu.row_label(0) == "ALPHA PACK" && pack_menu.row_value(0) == "ON");
+        require(pack_menu.row_label(1) == "BETA PACK" && pack_menu.row_value(1) == "OFF");
+        require(pack_menu.row_label(2) == "CLI TOP" && pack_menu.row_value(2) == "CLI" &&
+                    !pack_menu.row_enabled(2),
+                "CLI pack row must be read-only");
+        // Toggle beta ON
+        pack_menu.select_row(1);
+        r = pack_menu.handle_input(rd::enhanced::MenuInput::confirm);
+        require(r.packs_changed && r.save_requested &&
+                    pack_menu.working_config().enabled_packs ==
+                        std::vector<std::string>({"alpha", "beta"}),
+                "toggling beta ON must append it to enabled_packs");
+        // Reorder beta UP above alpha via Left
+        r = pack_menu.handle_input(rd::enhanced::MenuInput::left);
+        require(r.packs_changed && r.save_requested && pack_menu.selected_row() == 0 &&
+                    pack_menu.working_config().enabled_packs ==
+                        std::vector<std::string>({"beta", "alpha"}),
+                "reordering beta up must update enabled_packs order");
+        // Reload packs action
+        pack_menu.select_row(3);
+        r = pack_menu.handle_input(rd::enhanced::MenuInput::confirm);
+        require(r.reload_packs_requested, "reload_packs row must request reload");
+        // Rescan adds gamma while staying on asset_packs
+        packs.push_back({"gamma", "Gamma Pack", true, false, 3});
+        pack_menu.set_available_packs(packs);
+        require(pack_menu.current_page_id() == "asset_packs" && pack_menu.row_count() == 6,
+                "set_available_packs must refresh asset_packs in place");
+        // Empty pack list shows top banner + reload + back
+        rd::enhanced::EnhancedSettingsMenu empty_menu;
+        empty_menu.open(rd::enhanced::EnhancedConfig{}, false, false, {});
+        require(empty_menu.enter_page("asset_packs") && empty_menu.row_count() == 2 &&
+                    empty_menu.controller().current_page()->top_banner == "NO PACKS FOUND",
+                "empty pack manager must show NO PACKS FOUND banner");
+    }
 
     // Verify explicit OFF values persist independently of HD CHROME.
     {
@@ -598,8 +650,8 @@ void test_settings_menu_and_btz_safety(const std::filesystem::path& tmp) {
                 "ignore non-string pack entries without dropping other IDs");
     }
 
-    // Back (hub row 5) closes menu and saves if dirty
-    menu.select_row(5);
+    // Back (hub row 6) closes menu and saves if dirty
+    menu.select_row(6);
     r = menu.handle_input(rd::enhanced::MenuInput::confirm);
     require(r.close_requested, "hub BACK row must close menu");
 

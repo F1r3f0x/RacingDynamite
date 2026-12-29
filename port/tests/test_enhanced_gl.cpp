@@ -15,6 +15,7 @@
 #include <rd/enhanced/gl_ui_renderer.hpp>
 #include <rd/enhanced/hd_in_game_menu_renderer.hpp>
 #include <rd/enhanced/interpolation.hpp>
+#include <rd/enhanced/pack_reloader.hpp>
 
 #include <SDL3/SDL.h>
 
@@ -1211,24 +1212,24 @@ void run_instant_classic_toggle_check(rd::enhanced::GlRaceRenderer& renderer,
 
     rd::enhanced::EnhancedSettingsMenu menu;
     menu.open(cfg);
-    require(menu.row_count() == 6, "expected 6 settings hub rows");
+    require(menu.row_count() == 7, "expected 7 settings hub rows");
     while (gl.GetError() != GL_NO_ERROR) {}
     ui.draw_settings_overlay(kW, kH, menu, "Settings saved to enhanced.json", true);
     require(gl.GetError() == GL_NO_ERROR, "draw_settings_overlay paused hub GL error");
-    // Verify IgnitionMenuRenderer-laid hub rows 0..5 are hit-testable and outside returns -1.
+    // Verify IgnitionMenuRenderer-laid hub rows 0..6 are hit-testable and outside returns -1.
     require(ui.hit_test_settings_row(kW, kH, 8.0f, 8.0f, menu, true) == -1,
             "hit_test_settings_row must return -1 outside bands");
     bool hit_row0 = false;
-    bool hit_row5 = false;
+    bool hit_row6 = false;
     for (float py = 80.0f; py < static_cast<float>(kH) - 10.0f; py += 6.0f) {
         for (float px : {480.0f, 540.0f, 640.0f}) {
             const int hr = ui.hit_test_settings_row(kW, kH, px, py, menu, true);
             if (hr == 0) hit_row0 = true;
-            if (hr == 5) hit_row5 = true;
+            if (hr == 6) hit_row6 = true;
         }
     }
     require(hit_row0, "hit_test_settings_row failed for hub row 0");
-    require(hit_row5, "hit_test_settings_row failed for hub row 5");
+    require(hit_row6, "hit_test_settings_row failed for hub row 6");
 
     ui.shutdown();
     engine.shutdown();
@@ -1789,6 +1790,142 @@ void run_hd_in_game_menu_checks(const rd::enhanced::GlApi& gl, rd::enhanced::GlU
                 "Disabling font overrides did not restore default HD menu text");
         ui.clear_font_overrides();
         ui.set_font_overrides_enabled(true);
+
+        // 2a-ii. Atomic frame-boundary pack hot reload (load, reorder, failed reload preserve, clear).
+        {
+            auto write_1x1_rgba_png = [](const std::filesystem::path& path, rd::u8 r, rd::u8 g,
+                                         rd::u8 b, rd::u8 a) {
+                auto crc32 = [](const rd::u8* data, std::size_t len) -> rd::u32 {
+                    rd::u32 c = 0xFFFFFFFFu;
+                    for (std::size_t i = 0; i < len; ++i) {
+                        c ^= data[i];
+                        for (int k = 0; k < 8; ++k) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
+                    }
+                    return c ^ 0xFFFFFFFFu;
+                };
+                auto push_be32 = [](std::vector<rd::u8>& v, rd::u32 x) {
+                    v.push_back(static_cast<rd::u8>((x >> 24) & 0xFF));
+                    v.push_back(static_cast<rd::u8>((x >> 16) & 0xFF));
+                    v.push_back(static_cast<rd::u8>((x >> 8) & 0xFF));
+                    v.push_back(static_cast<rd::u8>(x & 0xFF));
+                };
+                auto push_chunk = [&](std::vector<rd::u8>& v, const char tag[4],
+                                      const std::vector<rd::u8>& payload) {
+                    push_be32(v, static_cast<rd::u32>(payload.size()));
+                    const std::size_t start = v.size();
+                    v.insert(v.end(), tag, tag + 4);
+                    v.insert(v.end(), payload.begin(), payload.end());
+                    push_be32(v, crc32(v.data() + start, v.size() - start));
+                };
+                std::vector<rd::u8> png = {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
+                push_chunk(png, "IHDR", {0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0});
+                const rd::u8 raw[5] = {0, r, g, b, a};
+                rd::u32 s1 = 1, s2 = 0;
+                for (rd::u8 x : raw) {
+                    s1 = (s1 + x) % 65521u;
+                    s2 = (s2 + s1) % 65521u;
+                }
+                std::vector<rd::u8> z = {0x78, 0x01, 0x01, 0x05, 0x00, 0xFA, 0xFF,
+                                         raw[0], raw[1], raw[2], raw[3], raw[4]};
+                push_be32(z, (s2 << 16) | s1);
+                push_chunk(png, "IDAT", z);
+                push_chunk(png, "IEND", {});
+                std::filesystem::create_directories(path.parent_path());
+                std::ofstream out(path, std::ios::binary);
+                out.write(reinterpret_cast<const char*>(png.data()),
+                          static_cast<std::streamsize>(png.size()));
+                require(out.good(), "failed to write test PNG");
+            };
+
+            const char* scratch = std::getenv("RACING_BUILD_SCRATCH");
+            const std::filesystem::path root =
+                (scratch && *scratch ? std::filesystem::path(scratch)
+                                     : std::filesystem::temp_directory_path()) /
+                ("rd_hot_reload_test_" +
+                 std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+            const auto packs_dir = root / "packs";
+            const auto pack_a = packs_dir / "pack_a";
+            const auto pack_b = packs_dir / "pack_b";
+            write_1x1_rgba_png(pack_a / "ui" / "logo.png", 255, 0, 255, 255);
+            write_1x1_rgba_png(pack_b / "ui" / "logo.png", 0, 255, 192, 255);
+            {
+                std::filesystem::create_directories(pack_a / "fonts");
+                std::ofstream f(pack_a / "fonts" / "bold.ttf", std::ios::binary);
+                f.write(reinterpret_cast<const char*>(ttf_bytes.data()),
+                        static_cast<std::streamsize>(ttf_bytes.size()));
+                std::ofstream m1(pack_a / "pack.json", std::ios::binary);
+                m1 << R"({"schema_version":1,"id":"pack_a","overrides":{)"
+                   << R"("ui.logo":{"path":"ui/logo.png"},)"
+                   << R"("font.menu.red_lite":{"path":"fonts/bold.ttf","bevel":{"face":[0,240,255],"shine":[180,255,255],"shade":[0,120,160]}},)"
+                   << R"("font.menu.red_dark":{"path":"fonts/bold.ttf","bevel":{"face":[0,240,255],"shine":[180,255,255],"shade":[0,120,160]}})"
+                   << R"(}})";
+                std::ofstream m2(pack_b / "pack.json", std::ios::binary);
+                m2 << R"({"schema_version":1,"id":"pack_b","overrides":{"ui.logo":{"path":"ui/logo.png"}}})";
+            }
+
+            rd::enhanced::GlArtworkStore reload_store;
+            reload_store.init(gl);
+            rd::enhanced::GlRaceRenderer dummy_race;
+            using rd::enhanced::reload_enhanced_packs;
+            rd::assets::PackOptions popts;
+            popts.profile_packs = packs_dir;
+            popts.enabled_packs = {"pack_a"};
+
+            auto count_rgb = [](const std::vector<rd::u8>& buf, int tr, int tg, int tb) {
+                std::size_t n = 0;
+                for (std::size_t i = 0; i < buf.size(); i += 4) {
+                    if (std::abs(int(buf[i]) - tr) <= 12 && std::abs(int(buf[i + 1]) - tg) <= 12 &&
+                        std::abs(int(buf[i + 2]) - tb) <= 12)
+                        ++n;
+                }
+                return n;
+            };
+
+            // 1. Load pack_a -> pink logo + cyan font
+            auto rr = reload_enhanced_packs(gl, popts, reload_store, hd_menu, dummy_race, ui, false);
+            require(rr.applied && rr.image_count == 1 && rr.font_count == 2,
+                    "initial reload_enhanced_packs(pack_a) failed");
+            std::vector<rd::u8> frame(1280u * 720u * 4u);
+            require(draw_hd(true, true, false), "hot reload pack_a render failed");
+            gl.ReadPixels(0, 0, 1280, 720, GL_RGBA, GL_UNSIGNED_BYTE, frame.data());
+            require(count_rgb(frame, 255, 0, 255) > 500, "pack_a pink logo missing after reload");
+
+            // 2. Add pack_b after pack_a -> logo swaps to mint while pack_a cyan font remains
+            popts.enabled_packs = {"pack_a", "pack_b"};
+            rr = reload_enhanced_packs(gl, popts, reload_store, hd_menu, dummy_race, ui, false);
+            require(rr.applied && rr.image_count == 1 && rr.font_count == 2,
+                    "reordered reload_enhanced_packs(pack_a, pack_b) failed");
+            require(draw_hd(true, true, false), "hot reload pack_b render failed");
+            gl.ReadPixels(0, 0, 1280, 720, GL_RGBA, GL_UNSIGNED_BYTE, frame.data());
+            require(count_rgb(frame, 0, 255, 192) > 500, "pack_b mint logo missing after reorder");
+
+            // 3. Corrupt pack_b manifest and reload with keep_previous_on_error=true -> keeps mint!
+            {
+                std::ofstream bad(pack_b / "pack.json", std::ios::binary | std::ios::trunc);
+                bad << "{ broken json";
+            }
+            rr = reload_enhanced_packs(gl, popts, reload_store, hd_menu, dummy_race, ui, true);
+            require(!rr.applied && !rr.diagnostics.empty(),
+                    "corrupt pack reload must fail and report diagnostics");
+            require(draw_hd(true, true, false), "post-failed-reload render failed");
+            gl.ReadPixels(0, 0, 1280, 720, GL_RGBA, GL_UNSIGNED_BYTE, frame.data());
+            require(count_rgb(frame, 0, 255, 192) > 500,
+                    "failed reload must preserve previous valid mint logo");
+
+            // 4. Disable all packs -> restores retail logo & default yellow font
+            popts.enabled_packs.clear();
+            rr = reload_enhanced_packs(gl, popts, reload_store, hd_menu, dummy_race, ui, false);
+            require(rr.applied && rr.image_count == 0 && rr.font_count == 0,
+                    "empty reload must clear all pack overrides");
+            require(draw_hd(true, true, false), "cleared-pack render failed");
+            gl.ReadPixels(0, 0, 1280, 720, GL_RGBA, GL_UNSIGNED_BYTE, frame.data());
+            require(frame == default_img, "clearing packs via reload must restore default menu frame");
+
+            hd_menu.set_artwork_store(nullptr);
+            reload_store.shutdown();
+            std::error_code rm_ec;
+            std::filesystem::remove_all(root, rm_ec);
+        }
     }
 
     // 2b. Both directions of the iris must mask the Track Select labels and capsules.

@@ -620,6 +620,7 @@ if(RD_BUILD_SDL3)
     target_compile_options(rd_launcher_ui PRIVATE ${RD_COMMON_FLAGS})
     add_library(rd_enhanced_sdl STATIC
         enhanced/src/gl_artwork_store.cpp
+        enhanced/src/pack_reloader.cpp
         enhanced/src/gl_ui_renderer.cpp
         enhanced/src/gl_race_renderer.cpp
         enhanced/src/hd_in_game_menu_renderer.cpp
