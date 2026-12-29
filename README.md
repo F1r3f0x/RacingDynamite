@@ -68,6 +68,8 @@ Launch with `port/build-rel/racing_dynamite` (recommended Release build for Enha
 
 The launcher reads existing asset folders in place. Each import uses a new private directory under the SDL preferences folder. Select **Continue** to activate a validated import. Canceling or failing an import leaves the previous installation intact. Successful reimports keep previous installations on disk.
 
+Enhanced Edition shows the automatic switch to HD graphics only on the first visit to the in-game main menu. Opening a submenu during the intro fade or the switch skips the effect for the rest of the session. You can still switch graphics manually with **F1** or **R3**.
+
 Press `F2` and open **GRAPHICS** to change menus, including Pause, confirmations, Results, hints and notices. Both settings apply immediately and save in `enhanced.json`.
 
 - **HD CHROME** (`procedural_chrome`) draws menu capsules, rounded corners and iris transitions at display resolution. It defaults to **ON**.

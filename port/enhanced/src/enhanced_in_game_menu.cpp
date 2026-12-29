@@ -20,6 +20,21 @@ bool is_supported_page(i32 page) noexcept {
 
 } // namespace
 
+MenuWipe menu_wipe_for_frame(MenuWipe current, const EngineContext& ctx, bool can_start) noexcept {
+    if (ctx.game.in_race || ctx.game.race_load_stage) return MenuWipe::none;
+    if (current == MenuWipe::startup) {
+        return ctx.menu.active_page == 23 ? current : MenuWipe::none;
+    }
+    if (current != MenuWipe::pending_startup || ctx.game.menu_state != 1 ||
+        ctx.menu.active_page == 24) return current;
+
+    // Menu controls work during the intro fade. Leaving Main then skips the
+    // startup wipe even if we return before the first HD frame.
+    if (ctx.menu.active_page != 23) return MenuWipe::none;
+    if (ctx.intro.elapsed != 0.0) return current;
+    return can_start ? MenuWipe::startup : MenuWipe::none;
+}
+
 u8 PendingMenuAction::next_scan(const MenuState& menu, bool injection_pending) noexcept {
     if (page < 0) return 0;
     if (menu.active_page != page || menu.pending_callback || menu.editing_name ||

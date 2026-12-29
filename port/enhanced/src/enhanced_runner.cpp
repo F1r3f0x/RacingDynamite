@@ -733,12 +733,8 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
 
     constexpr f32 kMenuLoadWipeDuration = 0.95f;
     constexpr f32 kModeToggleWipeDuration = 0.72f;
-    bool initial_main_menu_wipe_done = false;
-    bool menu_wipe_active = false;
-    bool menu_wipe_to_hd = true;
-    bool menu_wipe_pixelated = false;
+    MenuWipe menu_wipe_state = MenuWipe::pending_startup;
     f32 menu_wipe_t = 0.0f;
-    f32 menu_wipe_duration = kMenuLoadWipeDuration;
     bool race_wipe_active = false;
     bool race_wipe_to_hd = true;
     bool race_wipe_pixelated = false;
@@ -908,7 +904,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
         sdl_input.f2_toggle_requested = false;
         sdl_input.gamepad_toggle_requested = false;
         if (open) {
-            menu_wipe_active = false;
+            if (menu_wipe_state != MenuWipe::pending_startup) menu_wipe_state = MenuWipe::none;
             opened_from_page_10 = from_page_10;
             settings_menu.open(enh_profile.config(), classic_graphics, debug_overlay_open);
             status_msg.clear();
@@ -1145,11 +1141,8 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                 } else if (gl_active && HdInGameMenuRenderer::can_toggle_graphics(ctx)) {
                     classic_graphics = !classic_graphics;
                     if (opts.tick_limit == 0 && !video_proxy.last_frame().pixels.empty()) {
-                        menu_wipe_active = true;
-                        menu_wipe_to_hd = !classic_graphics;
-                        menu_wipe_pixelated = classic_graphics;
+                        menu_wipe_state = MenuWipe::toggle;
                         menu_wipe_t = 0.0f;
-                        menu_wipe_duration = kModeToggleWipeDuration;
                     }
                     show_mode_toast(frame_start_ns, false);
                 }
@@ -1313,7 +1306,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                     EnhancedVideoProxy::can_skip_race_raster(ctx);
                 const auto* models = ctx.menu_graphics.models.get();
                 ctx.services.skip_software_menu_3d =
-                    hd && initial_main_menu_wipe_done && !menu_wipe_active &&
+                    hd && menu_wipe_state == MenuWipe::none &&
                     hd_menu_renderer.assets_loaded() && HdInGameMenuRenderer::can_render_hd(ctx) &&
                     models && models->scene.textures.touch_iteration == 0;
                 if (current_tick_mode() == TickMode::race) interp.capture_before_tick(ctx);
@@ -1442,7 +1435,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             cfg.procedural_chrome = menu_chrome_enabled();
             if (classic_graphics) cfg.hd_fonts = HdFonts::lft;
             if (gpu_race_active) {
-                menu_wipe_active = false;
+                menu_wipe_state = MenuWipe::none;
                 const f64 dt_s = static_cast<f64>(dt_ns) * 1e-9;
                 const u32 sw =
                     ctx.primary_surface.width > 0 ? static_cast<u32>(ctx.primary_surface.width) : 0u;
@@ -1507,8 +1500,8 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                     settings_time_s += dt_s;
                 }
                 const bool classic_ready = !ctx.menu_graphics.gpu_menu_active;
-                const bool want_hd = (!classic_graphics || !classic_ready) &&
-                                     HdInGameMenuRenderer::can_render_hd(ctx);
+                const bool can_render_hd = HdInGameMenuRenderer::can_render_hd(ctx);
+                const bool want_hd = (!classic_graphics || !classic_ready) && can_render_hd;
                 const auto b_aspect =
                     (cfg.menu_backdrop_aspect == MenuBackdropAspect::aspect_4_3)
                         ? rd::ui::BackdropAspect::aspect_4_3
@@ -1518,47 +1511,38 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                                                    fb_h, cfg, dt_s, target_fbo, settings_time_s);
                 };
 
-                // Horizontal wipe once on initial Main Menu (page 23) load only — NOT on
-                // Language Selection (page 24) and NOT on subsequent returns from a race.
-                if (!initial_main_menu_wipe_done && ctx.menu.active_page == 23 &&
-                    HdInGameMenuRenderer::can_render_hd(ctx)) {
-                    initial_main_menu_wipe_done = true;
-                    if (opts.tick_limit == 0 && !classic_graphics &&
-                        !video_proxy.last_frame().pixels.empty()) {
-                        menu_wipe_active = true;
-                        menu_wipe_to_hd = true;
-                        menu_wipe_pixelated = false;
-                        menu_wipe_t = 0.0f;
-                        menu_wipe_duration = kMenuLoadWipeDuration;
-                    }
-                }
+                menu_wipe_state = menu_wipe_for_frame(
+                    menu_wipe_state, ctx, opts.tick_limit == 0 && !classic_graphics &&
+                    !settings_open && can_render_hd && !video_proxy.last_frame().pixels.empty());
 
                 bool drew_cross_wipe = false;
-                if (menu_wipe_active && classic_ready) {
-                    menu_wipe_t += static_cast<f32>(std::clamp(dt_s, 0.0, 0.05)) / menu_wipe_duration;
-                    if (menu_wipe_t >= 1.0f || !HdInGameMenuRenderer::can_render_hd(ctx)) {
-                        menu_wipe_active = false;
+                if (classic_ready && (menu_wipe_state == MenuWipe::startup ||
+                                      menu_wipe_state == MenuWipe::toggle)) {
+                    const f32 duration = menu_wipe_state == MenuWipe::startup
+                                             ? kMenuLoadWipeDuration : kModeToggleWipeDuration;
+                    menu_wipe_t += static_cast<f32>(std::clamp(dt_s, 0.0, 0.05)) / duration;
+                    if (menu_wipe_t >= 1.0f || !can_render_hd) {
+                        menu_wipe_state = MenuWipe::none;
                     } else if (wipe_targets.ensure(gl_api, fb_w, fb_h)) {
                         ui_renderer.draw_frame_4_3(fb_w, fb_h, video_proxy.last_frame(),
                                                    cfg.menu_filter, wipe_targets.fbo[0]);
                         if (render_hd_menu(wipe_targets.fbo[1])) {
                             const GLuint from_tex =
-                                menu_wipe_to_hd ? wipe_targets.tex[0] : wipe_targets.tex[1];
+                                classic_graphics ? wipe_targets.tex[1] : wipe_targets.tex[0];
                             const GLuint to_tex =
-                                menu_wipe_to_hd ? wipe_targets.tex[1] : wipe_targets.tex[0];
+                                classic_graphics ? wipe_targets.tex[0] : wipe_targets.tex[1];
                             menu_wipe.draw_cross_wipe(fb_w, fb_h, from_tex, to_tex, menu_wipe_t, 0,
-                                                      menu_wipe_pixelated);
+                                                      classic_graphics);
                             drew_cross_wipe = true;
                         } else {
-                            menu_wipe_active = false;
+                            menu_wipe_state = MenuWipe::none;
                         }
                     }
                 }
 
                 if (!drew_cross_wipe) {
                     bool drew_hd_menu = false;
-                    if (settings_open && HdInGameMenuRenderer::can_render_hd(ctx) &&
-                        hd_menu_renderer.assets_loaded()) {
+                    if (settings_open && can_render_hd && hd_menu_renderer.assets_loaded()) {
                         const std::string_view msg =
                             (frame_start_ns < status_until_ns) ? std::string_view(status_msg)
                                                                : std::string_view{};

@@ -16,6 +16,7 @@ Provide modern display features (arbitrary resolutions, Hor+ widescreen, high FP
 
 - Keep software scene drawing while `textures.touch_iteration` is nonzero. This pass uses the race random number generator. After it ends, skip duplicate software drawing in stable GL views. Keep the HUD logic active. Restore software drawing before a wipe, Classic view, or paused display refresh.
 - Use the HD menu path only when the renderer has the assets. Keep the initial software frame for the first wipe. Wait for a fresh software frame before drawing the Classic side of a switch.
+- Show the automatic wipe only on the first visit to the Main Menu (page `23`) at startup. If the player leaves this page during the intro fade or the wipe, cancel the wipe. Do not start it on return from a submenu or a race. Keep manual `F1` and `R3` switches independent.
 - Keep `ctx.world.settings.resolution_mode` synced with `classic_resolution` (`320x200`, `640x480`, `800x600`). Otherwise `F1`/`R3` swaps downgrade Classic mode to `320x200`. Unblock `Numpad +`/`-` and `-`/`=` while Original graphics are active.
 - In a local game, stop the race clock during pause, in Enhanced Settings, or when the window loses focus. Continue to poll the local pause menu.
 - In a LAN race (modes 3 and 4), continue the race clock and packet exchange during pause, in Enhanced Settings, and when the window loses focus. Let the core process the pause menu as in Original Edition.

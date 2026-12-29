@@ -10,6 +10,10 @@
 
 namespace rd::enhanced {
 
+enum class MenuWipe { pending_startup, startup, toggle, none };
+
+MenuWipe menu_wipe_for_frame(MenuWipe current, const EngineContext& ctx, bool can_start) noexcept;
+
 // The core polls controls only after its repeat delay. Hold one action for
 // the current page, including direct actions with no highlighted row.
 struct PendingMenuAction {

@@ -1663,6 +1663,43 @@ void test_delayed_car_click() {
     engine.shutdown();
 }
 
+void test_menu_wipe() {
+    using namespace rd::enhanced;
+    rd::EngineContext ctx{};
+    ctx.game.menu_state = 1;
+    ctx.menu.active_page = 24;
+    auto wipe = menu_wipe_for_frame(MenuWipe::pending_startup, ctx, true);
+    require(wipe == MenuWipe::pending_startup, "language selection must wait for Main");
+
+    // Skip the movie, then enter Play while the software menu is fading in.
+    ctx.menu.active_page = 23;
+    ctx.intro.elapsed = 1278.0;
+    wipe = menu_wipe_for_frame(wipe, ctx, false);
+    require(wipe == MenuWipe::pending_startup, "intro fade must wait for the HD frame");
+    ctx.menu.active_page = 18;
+    wipe = menu_wipe_for_frame(wipe, ctx, false);
+    require(wipe == MenuWipe::none, "entering Play during the fade must skip the wipe");
+    ctx.intro.elapsed = 0.0;
+    wipe = menu_wipe_for_frame(wipe, ctx, true);
+    ctx.menu.active_page = 23;
+    require(menu_wipe_for_frame(wipe, ctx, true) == MenuWipe::none,
+            "Back must not start a skipped wipe");
+
+    wipe = menu_wipe_for_frame(MenuWipe::pending_startup, ctx, true);
+    require(wipe == MenuWipe::startup, "first Main frame must start the wipe");
+    ctx.menu.active_page = 18;
+    wipe = menu_wipe_for_frame(wipe, ctx, true);
+    require(wipe == MenuWipe::none, "startup wipe must stop on leaving Main");
+    require(menu_wipe_for_frame(MenuWipe::toggle, ctx, true) == MenuWipe::toggle,
+            "manual graphics switches must still work in submenus");
+    ctx.menu.active_page = 23;
+    require(menu_wipe_for_frame(wipe, ctx, true) == MenuWipe::none,
+            "Back must not restart an interrupted wipe");
+    ctx.game.race_load_stage = 2;
+    require(menu_wipe_for_frame(MenuWipe::pending_startup, ctx, false) == MenuWipe::none,
+            "a direct race launch must skip the startup wipe");
+}
+
 void test_enhanced_in_game_menu() {
     using namespace rd::enhanced;
 
@@ -2780,6 +2817,7 @@ int main() {
         test_settings_menu_and_btz_safety(tmp.path);
         test_network_dialog_state();
         test_delayed_car_click();
+        test_menu_wipe();
         test_enhanced_in_game_menu();
         test_engine_page_10_intercept();
         test_lut_blend_fitter();
