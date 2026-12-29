@@ -4,6 +4,7 @@
 #include <rd/core/context.hpp>
 #include <rd/enhanced/enhanced_config.hpp>
 #include <rd/enhanced/gl_api.hpp>
+#include <rd/enhanced/gl_artwork_store.hpp>
 #include <rd/enhanced/interpolation.hpp>
 #include <rd/enhanced/lisa_projection.hpp>
 #include <rd/enhanced/perf_stats.hpp>
@@ -35,6 +36,9 @@ class GlRaceRenderer {
 
     bool init(const GlApi& api, std::string* error = nullptr,
               ui::IgnitionMenuRenderer* menus = nullptr);
+    void set_artwork_override(std::string_view id, const rd::assets::RgbaImage* image);
+    void set_artwork_store(const GlArtworkStore* store) noexcept;
+    void set_artwork_enabled(bool enabled) noexcept;
     void shutdown();
 
     void render_race(EngineContext& ctx, int fb_w, int fb_h, const EnhancedConfig& cfg,
@@ -126,6 +130,10 @@ class GlRaceRenderer {
     std::vector<u8> hud_bg_;
     std::vector<u8> hud_fg_;
     std::vector<u8> overlay_scratch_;
+    std::vector<u8> badge_scratch_;
+    GlArtworkStore own_artwork_;
+    const GlArtworkStore* shared_artwork_ = nullptr;
+    bool artwork_enabled_ = true;
     TrackSeamStitcher seam_stitcher_;
     RaceRenderStats last_stats_{};
 
@@ -146,14 +154,22 @@ class GlRaceRenderer {
         RectI dst{};
         i32 width = 0, height = 0;
         std::vector<ui::MenuText> lines;
+        std::vector<ui::MenuSprite> sprites;
         std::span<u8> foreground{};
     };
+    GLuint artwork(std::string_view id) const noexcept;
+    GLuint indexed_artwork(std::string_view prefix, i32 index) const;
+    GLuint trophy_artwork(i32 tier, i32 place) const;
+    void defer_indexed_sprites(const RectI& dst, i32 logical_w, i32 logical_h,
+                               std::span<const ui::MenuSprite> sprites,
+                               const RectI* clip_override = nullptr);
     void draw_results_overlay(EngineContext& ctx, const RectI& canvas, const ui::MenuLayers* hd,
                               MenuCaptions* captions);
     void draw_menu_foreground(const EngineContext& ctx, ui::MenuLayers frame, std::span<u8> pixels,
-                              const MenuCaptions* captions);
+                              const MenuCaptions* captions,
+                              std::span<const ui::MenuSprite> sprites = {});
     void draw_corners_overlay(EngineContext& ctx, const RectI& canvas, HudScale hud_scale_setting);
-    void draw_pause_overlay(const EngineContext& ctx, const RectI& canvas, const ui::MenuLayers* hd,
+    void draw_pause_overlay(EngineContext& ctx, const RectI& canvas, const ui::MenuLayers* hd,
                             MenuCaptions* captions);
 };
 

@@ -82,7 +82,7 @@ Both editions share records, unlocks and ghosts. Enhanced keeps its display choi
 
 ### Enhanced menu artwork packs
 
-Enhanced Edition accepts 46 menu images as PNGs. You can replace the logo, language flags, car banners and selection frame, track cards, multiplayer lobby cars and credit logos. Each replacement is optional.
+Enhanced Edition accepts 74 menu, results, trophy and loading images as PNGs. You can replace the logo, language flags, car banners and selection frame, track cards, lobby and results cars, credit logos, rank badges, credit icon, game-over banner, championship trophies, track loading screens and the loading emblem. Each replacement is optional.
 
 To start with the original images, build `racing_dynamite_tools` and export to a **new directory** outside the retail data folder. The exporter runs without a display or profile.
 
@@ -95,7 +95,13 @@ port/build-rel/racing_dynamite_tools --assets build/port-assets --export-assets 
 port/build-rel/racing_dynamite --mode enhanced --pack build/menu-pack
 ```
 
-The exporter writes `pack.json` and individual PNGs in `ui/`. Keep exported game artwork local. Edit the images you want, remove unused entries from `overrides` and restart Enhanced Edition. For a car banner, include the stat labels in your image. The game adds beveled labels only to retail banners.
+The exporter writes `pack.json` and individual PNGs in `ui/`, `hud/` and `loading/`. Keep exported game artwork local. Edit the images you want, remove unused entries from `overrides` and restart Enhanced Edition. For a car banner, include the stat labels in your image. The game adds beveled labels only to retail banners.
+
+Packs can also override the 9 menu and UI fonts (`font.menu.{red_lite,red_dark,red_grey,blue_lite,blue_dark,blue_grey}` and `font.ui.{small,mini,result}`) with any `.ttf` or `.otf` file plus an optional `"bevel": {"face": [r,g,b], "shine": [r,g,b], "shade": [r,g,b]}` color table. To export installable standalone `.ttf` fonts of the upscaled Ignition HD lettering (both color beveled `IgnitionHD-Beveled.ttf` and vector `IgnitionHD-Mono.ttf`), run:
+
+```sh
+python3 tools/export_beveled_ttf.py --out-dir build/ignition-fonts --all-styles --keep-sheets
+```
 
 For a single logo, put `logo.png` beside this `pack.json` file. A transparent 692×228 PNG gives four times the original resolution on each axis.
 

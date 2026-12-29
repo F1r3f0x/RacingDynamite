@@ -244,6 +244,19 @@ void GlUiRenderer::set_menu_assets(const rd::ui::MenuAssetBundle* assets) {
     ignition_menu_renderer_.invalidate_asset_cache();
 }
 
+bool GlUiRenderer::set_font_override(rd::ui::UiFontId id, std::span<const u8> ttf_bytes,
+                                     const rd::ui::BevelStyleOverride* style) {
+    return font_atlas_.set_beveled_font_override(id, ttf_bytes, style);
+}
+
+void GlUiRenderer::clear_font_overrides() {
+    font_atlas_.clear_beveled_font_overrides();
+}
+
+void GlUiRenderer::set_font_overrides_enabled(bool enabled) noexcept {
+    font_atlas_.set_font_overrides_enabled(enabled);
+}
+
 void GlUiRenderer::draw_indexed_4_3(int fb_w, int fb_h, u32 width, u32 height,
                                     std::span<const u8> pixels, const hal::Palette256& palette,
                                     u64 cache_key, MenuFilter filter, GLuint target_fbo) {

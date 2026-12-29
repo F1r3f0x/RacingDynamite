@@ -13,13 +13,24 @@ Load optional artwork for Enhanced Edition. Keep the game file system, simulatio
 - Phase 1 supports `ui.logo`. Keep its logical size of 173 by 57. Draw it at display resolution in the Enhanced game menu. Keep its position, layer order and transitions. Use the original image in the software view.
 - Keep the pack reader free of SDL and OpenGL. Test it with generated images and temporary packs. Test the graphics path with and without a replacement.
 
-## Phase 3 menu artwork
+## Phase 3 menu, results, trophy and loading artwork
 
-- Support the logo, 12 flags, 11 car banners, 7 track cards, the car selection frame, 12 lobby car images and 2 credit logos. Select each image by its retail index. Use the car ID after mapping the selected slot. Use the preview slot during a change. Hide the card when the scale is zero.
-- Keep the position, origin, rotation, scale, clipping, draw order and transition of each image. Show replacement images together. Keep the original sprite when its replacement is absent. Keep the original images in Original Graphics.
+- Support 74 images: the logo, 12 flags, 11 car banners, 7 track cards, the car selection frame, 12 lobby and results car images, 2 credit logos, the loading emblem, 6 rank badges, the credit icon, the game over banner, 12 championship trophies (4 leagues by 3 places) and 7 track loading screens. Select each image by its retail index. Use the car ID after mapping the selected slot. Use the preview slot during a change. Hide the card when the scale is zero.
+- Keep the position, origin, rotation, scale, clipping, reveal edge, draw order and transition of each image. Show replacement images together. Keep the original sprite when its replacement is absent. Keep the original images in Original Graphics.
 - A replacement car banner includes the four stat labels. Do not draw a second set of labels on it. Keep the HD labels for retail banners.
+- In Race Results, Championship Awards, Retry and Pause, use `award_tier` on the award screen and draw trophies behind rank badges on split-screen championship totals. Reuse `ui.lobby_car.{0..11}` for result car icons and respect partial row reveals and Pause over Results.
+- In track loading screens, treat `loading.track.{0..6}` and `ui.loading_emblem` independently. Preserve the live progress bar and retail fallback when only one is supplied. Keep `EngineContext` read-only.
 - Limit total decoded image memory. Report an invalid replacement and keep the previous valid image.
-- Export the supported retail images and a matching manifest to a new directory with `racing_dynamite_tools --export-assets DIR`. Use the menu palette and the source rectangles from the game. Keep index zero transparent for these sprites. Do not start the editor, open a profile or overwrite existing work. Keep generated art outside Git.
+- Export the 74 supported retail images and a matching manifest to a new directory with `racing_dynamite_tools --export-assets DIR`. Use `BALTAZAR/DATA/MENU.COL` with palette index zero transparent for `ui/` and `hud/` sprites. Use each track's own `LEVELS/<TRACK>/<TRACK>.COL` with palette index zero opaque for `loading/track.{0..6}.png`. Do not start the editor, open a profile or overwrite existing work. Keep generated art outside Git.
+
+## Phase 3 custom menu and UI fonts
+
+- Support 9 menu and UI font override IDs: `font.menu.{red_lite,red_dark,red_grey,blue_lite,blue_dark,blue_grey}` and `font.ui.{small,mini,result}`.
+- Accept `.ttf` and `.otf` files. Check regular-file safety, the 16 MiB per-font limit, the shared 128 MiB pack budget and the SFNT header and table directory inside `rd_assets_core` without SDL, OpenGL or FreeType.
+- Support optional `"bevel": {"face": [r,g,b], "shine": [r,g,b], "shade": [r,g,b]}` color overrides per font ID. Keep default slot bevel colors when omitted.
+- Apply multi-pack precedence in pack order. If a font file fails validation or FreeType loading, report the problem and keep the previous valid pack font or the default font.
+- Disable pack font overrides in Original Graphics and never open packs in Play Original. Keep pack font overrides active on the Enhanced side of F1/R3 wipes.
+- Export beveled HD glyph sheets and metrics with `racing_dynamite_tools --export-font-sheet NEW_DIR` (headless, no profile, refuses existing directories and paths inside `data/`). Build installable `IgnitionHD-Beveled.ttf` (color `CBDT`/`CBLC` with monochrome `glyf` fallback) and `IgnitionHD-Mono.ttf` (vector outlines) with `tools/export_beveled_ttf.py`. Keep generated fonts outside Git.
 
 ## Reference
 

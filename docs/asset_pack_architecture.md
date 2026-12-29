@@ -1,6 +1,6 @@
 # Asset Pack, HD Override & Mod Content Architecture
 
-The Enhanced Edition loads optional presentation assets by semantic ID. The first part of Phase 3 supports 46 menu images, including the Phase 1 logo. The tools executable can export them from a local installation. Procedural menu chrome and beveled fonts already work without packs. Sections 2 and 9 distinguish the active format from the proposed catalog and later phases.
+The Enhanced Edition loads optional presentation assets by semantic ID. Phase 3 currently supports 74 menu, results, trophy and track loading images plus 9 custom menu/UI font overrides (`font.menu.*`, `font.ui.*`). The tools executable can export all 74 images as well as beveled HD font glyph sheets, and `tools/export_beveled_ttf.py` builds installable `.ttf` fonts from them. Procedural menu chrome and beveled fonts already work without packs. Sections 2 and 9 distinguish the active format from the proposed catalog and later phases.
 
 **Play Original** never opens a pack. A graphics switch changes the presentation of the current game. It cannot undo data loaded into a running simulation. Keep all presentation overrides outside the engine file system. Custom tracks and cars require an isolated session in Phase 7. Phases 1–6 keep `port/core/` and `decomp/` unchanged.
 
@@ -231,7 +231,7 @@ Every visual, font, texture, audio, and video asset inventoried from the retail 
 
 ### 4.1 Menus & System UI
 
-The first seven rows are available for override and export. All other entries in Section 4 are planned. The flag index identifies a sprite in the sheet. Use indices 0–5 for dim flags and 6–11 for selected flags. The game decides which flags are visible.
+The first eleven rows (plus `loading.track.{0..6}` in Section 4.2 and `hud.trophy.{0..3}.{0..2}` in Section 4.3 — 74 images total) are available for override and export. All other entries in Section 4 are planned. The flag index identifies a sprite in the sheet. Use indices 0–5 for dim flags and 6–11 for selected flags. The game decides which flags are visible.
 
 | Semantic Asset ID | Retail Source File | Original Dimensions | Where Used |
 | :--- | :--- | :--- | :--- |
@@ -240,11 +240,11 @@ The first seven rows are available for override and export. All other entries in
 | `ui.car_banner.{0..10}` | `BALTAZAR/DATA/BILAR.PIC` | `186×61` per car (`rd_menu_image(0, id)`) | Car selection banners (pages `16`/`17`) |
 | `ui.track_card.{0..6}` | `BALTAZAR/DATA/TRK_SPR.PIC` | `115×99` per slot (`rd_menu_image(1, slot)`) | Track selection cards (page `15`) |
 | `ui.car_select_frame` | `BALTAZAR/DATA/CAR_SEL.PIC` | `255×74` | Car selection foreground frame |
-| `ui.lobby_car.{0..11}` | `N_SYSGFX.PIC` (`0x34e`, 4×3 grid) | `51×44` ea. | Multiplayer lobby icons. Results artwork is planned. |
+| `ui.lobby_car.{0..11}` | `N_SYSGFX.PIC` (`0x34e`, 4×3 grid) | `51×44` ea. | Multiplayer lobby and Race Results car icons |
 | `ui.credit_logo.{0..1}` | `N_SYSGFX.PIC` (`0xfb4e`, `0x1354e`) | `253×58`, `126×106` | Idle credits screen logos |
 | `ui.loading_emblem` | `N_SYSGFX.PIC` (`0xc1e7`) | `61×58` | Track loading screen emblem |
 | `ui.rank_badge.{0..5}` | `N_SYSGFX.PIC` (`x=227, y=80+24*i`) | `29×24` ea. | Race results rank badges (`1st`–`6th`) |
-| `ui.credit_icon` | `N_SYSGFX.PIC` (`x=204, y=0`) | `28×25` | Championship credit / continue icon |
+| `ui.credit_icon` | `N_SYSGFX.PIC` (`x=204, y=0`) | `28×25` | Championship credit / continue icon (Retry & Pause) |
 | `ui.game_over` | `N_SYSGFX.PIC` (`x=0, y=190`) | `153×50` | Out-of-credits Game Over popup |
 | `ui.corner.{0..3}` | `N_SYSGFX.PIC` (`x=236, y=20*i`) | `20×20` ea. | 4 rounded screen corner masks *(or procedural SDF)* |
 | `ui.panel_bands` | `MENUBKG.DAT` (`37,720` B) | `32×19` / `16×19` tiles + 24 fill stops | Menu, Pause & Results stepped pill bands *(or procedural SDF)* |
@@ -275,12 +275,14 @@ Enhanced Edition selects tier 2 (`800×600` `H_` assets) where available via `se
 
 ### 4.4 Fonts
 
+The first three rows (9 semantic IDs: `font.menu.{red_lite,red_dark,red_grey,blue_lite,blue_dark,blue_grey}` and `font.ui.{small,mini,result}`) are active for `.TTF`/`.OTF` overrides with optional `"bevel": {"face": [r,g,b], "shine": [r,g,b], "shade": [r,g,b]}` color overrides. `font.hud.*` remains planned for Phase 4.
+
 | Semantic Asset ID | Retail Source File | Original Height | Override Options |
 | :--- | :--- | :--- | :--- |
-| `font.menu.{red_lite,red_dark,red_grey}` | `BALTAZAR/DATA/RED_*.LFT` | `15 px` | Upscaled `.LFT` PNG atlas **or** `.TTF`/`.OTF` + metallic bevel style |
-| `font.menu.{blue_lite,blue_dark,blue_grey}` | `BALTAZAR/DATA/BLUE*.LFT` | `15 px` | Upscaled `.LFT` PNG atlas **or** `.TTF`/`.OTF` + metallic bevel style |
-| `font.ui.{small,mini,result}` | `FONTS/{SMALL,MINI,RESULT}.LFT` | `12 / 8 / 10 px` | Upscaled `.LFT` PNG atlas **or** `.TTF`/`.OTF` |
-| `font.hud.{pos,speed,yellow}` | `FONTS/{POS,SPEED,YELLOW}_H.LFT` | `66 / 29 / 24 px` | Upscaled `.LFT` PNG atlas **or** `.TTF`/`.OTF` + bevel/outline |
+| `font.menu.{red_lite,red_dark,red_grey}` | `BALTAZAR/DATA/RED_*.LFT` | `15 px` | Active: `.TTF`/`.OTF` + optional metallic bevel RGB style |
+| `font.menu.{blue_lite,blue_dark,blue_grey}` | `BALTAZAR/DATA/BLUE*.LFT` | `15 px` | Active: `.TTF`/`.OTF` + optional metallic bevel RGB style |
+| `font.ui.{small,mini,result}` | `FONTS/{SMALL,MINI,RESULT}.LFT` | `12 / 8 / 10 px` | Active: `.TTF`/`.OTF` + optional metallic bevel RGB style |
+| `font.hud.{pos,speed,yellow}` | `FONTS/{POS,SPEED,YELLOW}_H.LFT` | `66 / 29 / 24 px` | Planned (Phase 4): Upscaled `.LFT` PNG atlas **or** `.TTF`/`.OTF` + bevel/outline |
 
 ### 4.5 3D Texture Banks
 
@@ -342,7 +344,7 @@ The pre-game picker, menu captions, credits, Pause, Results, hints and toasts sh
 
 For retail artwork on both Car Select pages, each of the eleven 186×61 cards in `BILAR.PIC` already contains ACC, TURBO, SPEED and GRIP. When a beveled font is available and active, the renderer copies the selected card and fills each label area with the background color from the same row. It fits the scaled glyphs to 92% of the original area’s width and height, aligned to the right and centered vertically. The fit uses the visible glyph bounds on both axes so the scale applies once. The labels scale with the preview. The gauges and vehicle logos keep their original pixels. HD FONTS OFF and the bitmap fallback use the unmodified card. At the midpoint of a car change, the card and its labels shrink to zero together.
 
-Phase 3 adds rank badges and trophies with the other pack artwork. Their retail sprites remain in use.
+Phase 3 now supports rank badges, credit icons, game-over banners, championship trophies, track loading screens and the loading emblem alongside the menu sprites.
 
 ### 5.3 True-Color 3D `.TEX` Overrides (`RgbaSceneRenderer`)
 
@@ -401,7 +403,9 @@ Any future expansion must be gated behind an explicit opt-in Enhanced config str
 
 ## 8. Menu exporter and planned authoring tools
 
-Run `racing_dynamite_tools --assets build/port-assets --export-assets build/menu-pack` from the checkout. Choose a new directory outside the installation's `data/` tree. The exporter reads `MENU.COL` and six sprite sheets and writes 46 PNGs into `ui/` plus a schema-1 manifest with ID `retail_menu`. Palette index zero is transparent for this menu set. It publishes the whole directory only after all writes succeed. An existing directory is never overwritten. Start Enhanced with `--pack build/menu-pack` to preview the result. Give edited packs their own IDs.
+Run `racing_dynamite_tools --assets build/port-assets --export-assets build/menu-pack` from the checkout. Choose a new directory outside the installation's `data/` tree. The exporter reads `MENU.COL`, `POKAL.PIC`, six menu/system sheets and the seven track `.COL`/`.PIC` pairs, writing 74 PNGs into `ui/`, `hud/` and `loading/` plus a schema-1 manifest with ID `retail_menu`. Palette index zero is transparent for `ui/` and `hud/` sprites and opaque (`alpha = 255`) for `loading/track.{0..6}.png`. It publishes the whole directory only after all writes succeed. An existing directory is never overwritten. Start Enhanced with `--pack build/menu-pack` to preview the result. Give edited packs their own IDs.
+
+For standalone beveled HD fonts, run `racing_dynamite_tools --assets build/port-assets --export-font-sheet NEW_DIR` (headless contact sheets, per-glyph RGBA PNGs, and `metrics.json`) or `python3 tools/export_beveled_ttf.py --out-dir build/ignition-fonts [--all-styles] [--keep-sheets]` to build installable `IgnitionHD-Beveled.ttf` (color `CBDT`/`CBLC` with monochrome `glyf` fallback) and `IgnitionHD-Mono.ttf` (vector outlines with Ignition retail proportions). Keep generated fonts outside Git.
 
 Future authoring work includes the following features.
 
@@ -426,7 +430,7 @@ Future authoring work includes the following features.
 | :--- | :--- | :--- |
 | **1. Foundation and logo** | Implemented `rd_assets_core`, ordered profile and CLI discovery, bounded folder and PNG reads, `ui.logo` in Enhanced menus. | Test collisions, saved order, two CLI packs, corrupt overrides, traversal and symlinks, transparency, chrome modes, iris, Classic bypass and restoration. Build with CMake and standalone Ninja. |
 | **2. Chrome and fonts** | Implemented SDF capsules, corners, iris, beveled text and live choices. | Keep the UI, Enhanced and GL regressions for both styles, Pause, Results and graphics switches. |
-| **3. Menu artwork and tools** | Implemented the 46 menu sprites and their exporter. Remaining work includes badges, trophies, loading artwork, fonts, pack manager, inspector and hot reload. | Test fallback, crop and alpha round trips, mixed layers, reordering and failed reloads. |
+| **3. Menu artwork and tools** | Implemented 74 menu, results, trophy and loading images, 9 custom menu/UI font overrides (`font.menu.*`, `font.ui.*`), artwork exporter, beveled font sheet exporter and `.ttf` builder (`tools/export_beveled_ttf.py`). Remaining work includes pack manager UI, inspector and hot reload. | Test fallback, crop and alpha round trips, mixed layers, custom font bevels, reordering and failed reloads. |
 | **4. HUD** | Dial, gears, signs, countdown and finish sprites. | Check per-viewport ordering, pause, moving needles and high-tier sign bounds. |
 | **5. Media** | Explicit soundtrack and sample adapters, synchronized intro sequences. | Verify actual playback, fallback, fades, clip boundaries, skip and handoff. |
 | **6. Scene textures** | Mixed RGBA and indexed pages and sub-rectangles. | Check scene-specific materials, no-pack parity, 1080p to 4K and frame times. |

@@ -1,11 +1,15 @@
 #include <rd/enhanced/hd_in_game_menu_renderer.hpp>
 
 #include <rd/assets/asset_registry.hpp>
+#include <rd/core/formats/images.hpp>
 #include <rd/core/foundation/chunk_reader.hpp>
 #include <rd/core/gfx/lisa/lisa_scene.h>
 #include <rd/core/gfx/lisa/object_matrix.h>
+#include <rd/core/gfx/menu_panel.hpp>
 #include <rd/core/gfx/menu_widgets.h>
+#include <rd/enhanced/enhanced_proxies.hpp>
 #include <rd/enhanced/gl_ui_renderer.hpp>
+#include <rd/enhanced/lut_blend.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -146,6 +150,7 @@ bool HdInGameMenuRenderer::init(const rd::ui::GlApi& api, std::string* error) {
         shutdown();
         return false;
     }
+    own_artwork_.init(api);
     pipeline_.init_overlay_slot(sprite_slot_);
     pipeline_.init_overlay_slot(text_slot_);
 
@@ -164,13 +169,14 @@ bool HdInGameMenuRenderer::load_assets(hal::IFileSystem& files, std::string* err
 
 GLuint HdInGameMenuRenderer::artwork(std::string_view id) const noexcept {
     if (!artwork_enabled_) return 0;
-    const auto it = artwork_.find(id);
-    return it == artwork_.end() ? 0 : it->second;
+    if (const GLuint own = own_artwork_.find(id)) return own;
+    return shared_artwork_ ? shared_artwork_->find(id) : 0;
 }
 
 GLuint HdInGameMenuRenderer::indexed_artwork(std::string_view prefix, i32 index) const {
-    if (!artwork_enabled_ || artwork_.empty()) return 0;
-    return artwork(std::string(prefix) + std::to_string(index));
+    if (!artwork_enabled_) return 0;
+    if (const GLuint own = own_artwork_.find_indexed(prefix, index)) return own;
+    return shared_artwork_ ? shared_artwork_->find_indexed(prefix, index) : 0;
 }
 
 void HdInGameMenuRenderer::set_artwork_enabled(bool enabled) noexcept {
@@ -178,58 +184,28 @@ void HdInGameMenuRenderer::set_artwork_enabled(bool enabled) noexcept {
     band_compositor_.set_logo_texture(artwork("ui.logo"));
 }
 
+void HdInGameMenuRenderer::set_artwork_store(const GlArtworkStore* store) noexcept {
+    shared_artwork_ = store;
+    band_compositor_.set_logo_texture(artwork("ui.logo"));
+}
+
 void HdInGameMenuRenderer::set_artwork_override(std::string_view id,
                                                const rd::assets::RgbaImage* image) {
     if (!gl_) return;
-    if (const auto it = artwork_.find(id); it != artwork_.end()) {
-        if (id == "ui.logo") band_compositor_.set_logo_texture(0);
-        gl_->DeleteTextures(1, &it->second);
-        artwork_.erase(it);
-    }
-    if (!image) return;
-    const std::string key(id);
-    GLint limit = 0;
-    gl_->GetIntegerv(GL_MAX_TEXTURE_SIZE, &limit);
-    if (image->width <= 0 || image->height <= 0 || image->width > limit || image->height > limit ||
-        image->pixels.size() != std::size_t(image->width) * image->height * 4) {
-        SDL_Log("Cannot upload %s with dimensions %dx%d", key.c_str(), image->width, image->height);
-        return;
-    }
-
-    // Filter transparent edges without letting the RGB of transparent pixels
-    // bleed into the sprite. The registry retains the original straight alpha.
-    auto rgba = image->pixels;
-    for (std::size_t i = 0; i < rgba.size(); i += 4) {
-        for (int c = 0; c < 3; ++c)
-            rgba[i + c] = static_cast<u8>((rgba[i + c] * rgba[i + 3] + 127) / 255);
-    }
-    gl_->ActiveTexture(GL_TEXTURE0);
-    GLuint texture = 0;
-    gl_->GenTextures(1, &texture);
-    gl_->BindTexture(GL_TEXTURE_2D, texture);
-    gl_->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    gl_->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    gl_->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-    gl_->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    gl_->TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, image->width, image->height, 0, GL_RGBA,
-                    GL_UNSIGNED_BYTE, rgba.data());
-    gl_->GenerateMipmap(GL_TEXTURE_2D);
-    gl_->BindTexture(GL_TEXTURE_2D, 0);
-    if (const GLenum error = gl_->GetError(); error != GL_NO_ERROR) {
-        SDL_Log("Cannot upload %s (GL error %u)", key.c_str(), error);
-        gl_->DeleteTextures(1, &texture);
-        return;
-    }
-    artwork_.emplace(key, texture);
+    own_artwork_.set(id, image);
     if (id == "ui.logo") band_compositor_.set_logo_texture(artwork(id));
 }
 
 void HdInGameMenuRenderer::shutdown() {
     if (gl_) {
         band_compositor_.set_logo_texture(0);
-        for (const auto& [id, texture] : artwork_) gl_->DeleteTextures(1, &texture);
-        artwork_.clear();
+        own_artwork_.shutdown();
+        shared_artwork_ = nullptr;
         artwork_enabled_ = true;
+        if (loading_overlay_tex_) {
+            gl_->DeleteTextures(1, &loading_overlay_tex_);
+            loading_overlay_tex_ = 0;
+        }
         pipeline_.delete_overlay_slot(text_slot_);
         pipeline_.delete_overlay_slot(sprite_slot_);
         band_compositor_.shutdown(pipeline_);
@@ -237,6 +213,10 @@ void HdInGameMenuRenderer::shutdown() {
         pipeline_.shutdown();
         gl_ = nullptr;
     }
+    cached_loading_track_ = -1;
+    cached_loading_pic_.clear();
+    loading_pixels_.clear();
+    loading_rgba_.clear();
     backdrop_.unload_assets();
     menu_assets_.clear();
     assets_loaded_ = false;
@@ -854,6 +834,195 @@ bool HdInGameMenuRenderer::render(GlUiRenderer& ui, EnhancedInGameMenu& menu,
     frame.waves = active_waves;
     frame.notices = draw_notices;
     renderer.render_layers(frame);
+    return true;
+}
+
+bool HdInGameMenuRenderer::render_loading(GlUiRenderer& ui, const EngineContext& ctx,
+                                          const CapturedFrame& frame, i32 fb_w, i32 fb_h,
+                                          const EnhancedConfig& cfg, GLuint target_fbo) {
+    if (!gl_ || !assets_loaded_ || !artwork_enabled_ || fb_w <= 0 || fb_h <= 0) return false;
+    const bool active_loading =
+        (ctx.game.race_load_stage >= 2 && !ctx.world.loading.top.empty()) ||
+        (ctx.game.in_race != 0 && !ctx.world.timing.active &&
+         ctx.world.settings.multiplayer_mode >= 3);
+    if (!active_loading || frame.width != 320 || frame.height != 200 ||
+        frame.pixels.size() < 64000u || ctx.world.track.index < 0 || ctx.world.track.index >= 7 ||
+        ctx.world.raster.panel_lookup.size() != 65536u ||
+        ctx.menu_graphics.panel_layer.size() < 64000u) {
+        return false;
+    }
+
+    const i32 track_idx = ctx.world.track.index;
+    const GLuint bg_tex = indexed_artwork("loading.track.", track_idx);
+    const GLuint emblem_tex = artwork("ui.loading_emblem");
+    if (!bg_tex && !emblem_tex) return false;
+
+    constexpr std::array<const char*, 7> kTrackDirs = {
+        "CANADA", "USA", "CARIB", "BRAZIL", "AUSTRIA", "ICELAND", "JAPAN"};
+    constexpr std::array<const char*, 7> kTrackNames = {
+        "MOOSEJAW FALLS", "GOLD RUSH", "SNAKE ISLAND", "LOST RUINS",
+        "YODEL PEAKS",    "CAPE THOR", "TOKYO BULLET"};
+
+    auto ensure_clean_pic = [&]() -> bool {
+        if (cached_loading_track_ == track_idx && cached_loading_pic_.size() == 64000u) return true;
+        cached_loading_track_ = -1;
+        cached_loading_pic_.clear();
+        if (!ctx.services.vfs) return false;
+        const std::string tname = kTrackDirs[static_cast<std::size_t>(track_idx)];
+        std::vector<u8> bytes;
+        formats::PicImage pic;
+        if (!ctx.services.vfs->read_file("LEVELS/" + tname + "/" + tname + ".PIC", bytes) ||
+            !formats::load_pic_image(bytes, pic) || pic.width != 320 || pic.height != 200) {
+            return false;
+        }
+        cached_loading_pic_ = std::move(pic.pixels);
+        cached_loading_track_ = track_idx;
+        return true;
+    };
+
+    const i32 unit = std::max<i32>(1, std::min(fb_w / 4, fb_h / 3));
+    const rd::ui::PixelRect canvas{(fb_w - unit * 4) / 2, (fb_h - unit * 3) / 2,
+                                   unit * 4, unit * 3};
+    const rd::ui::MenuLayers menu_frame{
+        .fb_w = fb_w, .fb_h = fb_h, .target_fbo = target_fbo,
+        .canvas = canvas, .width = 320, .height = 200};
+
+    if (!bg_tex) {
+        if (!ensure_clean_pic()) return false;
+        loading_pixels_.assign(frame.pixels.begin(), frame.pixels.begin() + 64000u);
+        for (i32 y = 1; y < 59; ++y) {
+            std::memcpy(loading_pixels_.data() + static_cast<std::size_t>(y) * 320u + 44u,
+                        cached_loading_pic_.data() + static_cast<std::size_t>(y) * 320u + 44u, 61u);
+        }
+        ui.draw_indexed_4_3(fb_w, fb_h, 320, 200, loading_pixels_, frame.palette, 0,
+                            cfg.menu_filter, target_fbo);
+        const rd::ui::MenuSprite emblem{emblem_tex, 44.0f, 1.0f, 61.0f, 58.0f, 0};
+        ui.menu_renderer().render_premultiplied_sprites(menu_frame, {&emblem, 1});
+        return true;
+    }
+
+    const u8* top_pixels = nullptr;
+    if (ctx.world.loading.top.size() >= formats::kPicHeaderSize + 27u * 320u) {
+        top_pixels = ctx.world.loading.top.data() + formats::kPicHeaderSize;
+    } else if (ensure_clean_pic()) {
+        top_pixels = cached_loading_pic_.data();
+    }
+
+    const auto& panel_layer = ctx.menu_graphics.panel_layer;
+    const auto& shade = ctx.world.raster.panel_lookup;
+    i32 split = 106;
+    if (top_pixels) {
+        for (i32 x = 106; x < 295; ++x) {
+            i32 blue_votes = 0, red_votes = 0;
+            for (i32 y = 4; y < 27; ++y) {
+                const u8 bg = top_pixels[static_cast<std::size_t>(y) * 320u + x];
+                const u8 b_src = panel_layer[static_cast<std::size_t>(y + 46) * 320u + x];
+                const u8 r_src = panel_layer[static_cast<std::size_t>(y + 96) * 320u + x];
+                const u8 b_px = shade[(static_cast<std::size_t>(b_src) << 8) | bg];
+                const u8 r_px = shade[(static_cast<std::size_t>(r_src) << 8) | bg];
+                if (b_px == r_px) continue;
+                const u8 actual = frame.pixels[static_cast<std::size_t>(y) * 320u + x];
+                if (actual == b_px) ++blue_votes;
+                else if (actual == r_px) ++red_votes;
+            }
+            if (blue_votes > red_votes) split = x + 1;
+        }
+    } else if (ctx.game.race_load_stage == 0) {
+        split = 320;
+    } else {
+        const i32 pct = (ctx.game.race_load_stage == 2) ? 30 : 70;
+        const i32 lw = ctx.world.loading.label_width > 0 ? ctx.world.loading.label_width : 60;
+        split = std::clamp<i32>(106 + static_cast<i32>((lw + 20) * pct * 0.0119), 106, 320);
+    }
+
+    loading_pixels_.assign(64000u, 0u);
+    for (int c = 0; c < 4; ++c) {
+        const auto& sp = menu_assets_.corners()[static_cast<std::size_t>(c)];
+        if (sp.width != 20 || sp.height != 20 || sp.pixels.size() < 400u) continue;
+        const i32 dx = (c & 1) ? 300 : 0;
+        const i32 dy = (c & 2) ? 180 : 0;
+        for (i32 y = 0; y < 20; ++y) {
+            for (i32 x = 0; x < 20; ++x) {
+                const u8 px = sp.pixels[static_cast<std::size_t>(y) * 20u + x];
+                if (px != 0) loading_pixels_[static_cast<std::size_t>(dy + y) * 320u + dx + x] = px;
+            }
+        }
+    }
+
+    const auto* red_lft = menu_assets_.lft_font(rd::ui::UiFontId::lft_red_lite);
+    const std::string_view track_label = kTrackNames[static_cast<std::size_t>(track_idx)];
+    const i32 track_width = measure_lft_320(red_lft, track_label);
+    const gfx::MenuPanel track_panel{106, 0, track_width, 18, false};
+    if (!ctx.menu_graphics.panel_tiles.empty()) {
+        gfx::draw_menu_panels(loading_pixels_, 320, ctx.menu_graphics.panel_tiles, {&track_panel, 1});
+    }
+    blit_lft_string(loading_pixels_, 320, 200, 119, 30, red_lft, track_label, false);
+
+    for (i32 y = 0; y < 27; ++y) {
+        std::memset(loading_pixels_.data() + static_cast<std::size_t>(y) * 320u + 104u, 0, 191u);
+    }
+    for (i32 y = 4; y < 29; ++y) {
+        for (i32 x = 0; x < 320; ++x) {
+            const i32 src_row = (x < split) ? (y + 46) : (y + 96);
+            const u8 px = panel_layer[static_cast<std::size_t>(src_row) * 320u + x];
+            if (px != 0) loading_pixels_[static_cast<std::size_t>(y) * 320u + x] = px;
+        }
+    }
+
+    if (!emblem_tex && ctx.menu_graphics.system_picture.size() >= formats::kPicHeaderSize + 256u * 412u) {
+        const u8* emblem = ctx.menu_graphics.system_picture.data() + 0xc1e7;
+        for (i32 y = 0; y < 58; ++y) {
+            for (i32 x = 0; x < 61; ++x) {
+                const u8 px = emblem[static_cast<std::size_t>(y) * 256u + x];
+                if (px != 0) loading_pixels_[static_cast<std::size_t>(1 + y) * 320u + 44u + x] = px;
+            }
+        }
+    }
+
+    std::array<LutBlendEntry, 256> lut{};
+    fit_lut_blend_table(shade, frame.palette, lut);
+    loading_rgba_.resize(64000u * 4u);
+    for (std::size_t i = 0; i < 64000u; ++i) {
+        const auto& e = lut[loading_pixels_[i]];
+        loading_rgba_[i * 4u + 0u] = static_cast<u8>(std::clamp<i32>(static_cast<i32>(std::lround(e.add_r * 255.0f)), 0, 255));
+        loading_rgba_[i * 4u + 1u] = static_cast<u8>(std::clamp<i32>(static_cast<i32>(std::lround(e.add_g * 255.0f)), 0, 255));
+        loading_rgba_[i * 4u + 2u] = static_cast<u8>(std::clamp<i32>(static_cast<i32>(std::lround(e.add_b * 255.0f)), 0, 255));
+        loading_rgba_[i * 4u + 3u] = static_cast<u8>(std::clamp<i32>(static_cast<i32>(std::lround((1.0f - e.mul) * 255.0f)), 0, 255));
+    }
+
+    gl_->PixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    gl_->ActiveTexture(GL_TEXTURE0);
+    if (!loading_overlay_tex_) {
+        gl_->GenTextures(1, &loading_overlay_tex_);
+        gl_->BindTexture(GL_TEXTURE_2D, loading_overlay_tex_);
+        gl_->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        gl_->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        gl_->TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 320, 200, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                        loading_rgba_.data());
+    } else {
+        gl_->BindTexture(GL_TEXTURE_2D, loading_overlay_tex_);
+        gl_->TexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 320, 200, GL_RGBA, GL_UNSIGNED_BYTE,
+                           loading_rgba_.data());
+    }
+    const GLint filter = (cfg.menu_filter == MenuFilter::linear) ? GL_LINEAR : GL_NEAREST;
+    gl_->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
+    gl_->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
+    gl_->BindTexture(GL_TEXTURE_2D, 0);
+
+    gl_->BindFramebuffer(GL_FRAMEBUFFER, target_fbo);
+    gl_->Viewport(0, 0, fb_w, fb_h);
+    gl_->Disable(GL_SCISSOR_TEST);
+    gl_->Disable(GL_DEPTH_TEST);
+    gl_->Disable(GL_BLEND);
+    gl_->ClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    gl_->Clear(GL_COLOR_BUFFER_BIT);
+
+    std::array<rd::ui::MenuSprite, 3> sprites{};
+    std::size_t count = 0;
+    sprites[count++] = {bg_tex, 0.0f, 0.0f, 320.0f, 200.0f, 0};
+    sprites[count++] = {loading_overlay_tex_, 0.0f, 0.0f, 320.0f, 200.0f, 0};
+    if (emblem_tex) sprites[count++] = {emblem_tex, 44.0f, 1.0f, 61.0f, 58.0f, 0};
+    ui.menu_renderer().render_premultiplied_sprites(menu_frame, std::span(sprites).first(count));
     return true;
 }
 

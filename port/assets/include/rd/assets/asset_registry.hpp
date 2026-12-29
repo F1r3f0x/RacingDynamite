@@ -1,9 +1,11 @@
 #ifndef RD_ASSETS_ASSET_REGISTRY_HPP
 #define RD_ASSETS_ASSET_REGISTRY_HPP
 
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <map>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -17,6 +19,18 @@ struct ImageSpec {
 };
 
 std::span<const ImageSpec> menu_images();
+std::span<const std::string_view> menu_fonts();
+
+struct FontBevelColors {
+    std::array<std::uint8_t, 3> face{};
+    std::array<std::uint8_t, 3> shine{};
+    std::array<std::uint8_t, 3> shade{};
+};
+
+struct FontOverride {
+    std::vector<std::uint8_t> ttf_bytes;
+    std::optional<FontBevelColors> bevel_colors;
+};
 
 struct RgbaImage {
     int width = 0;
@@ -34,12 +48,14 @@ struct PackOptions {
 class AssetRegistry {
   public:
     void load(const PackOptions& options);
-    // The registry owns the returned pixels until the next load.
+    // The registry owns the returned pixels and font bytes until the next load.
     const RgbaImage* find(std::string_view id) const;
+    const FontOverride* find_font(std::string_view id) const;
     const std::vector<std::string>& diagnostics() const { return diagnostics_; }
 
   private:
     std::map<std::string, RgbaImage, std::less<>> images_;
+    std::map<std::string, FontOverride, std::less<>> fonts_;
     std::vector<std::string> diagnostics_;
 };
 

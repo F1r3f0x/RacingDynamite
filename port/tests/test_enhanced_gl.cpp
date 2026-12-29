@@ -368,6 +368,242 @@ void check_race_menu_chrome(rd::Engine& engine, rd::enhanced::EnhancedClock& clo
     world.settings.game_mode = mode;
     ctx.game.championship_credits = credits;
     std::cout << "  [OK] Race pause, confirmation, results and retry chrome with HUD-off snapshots\n";
+
+    // Phase 3 Option A: Results badges, result cars, trophies, game over, retry & pause credit icons.
+    {
+        auto clear_all = [&] {
+            for (const auto& spec : rd::assets::menu_images())
+                renderer.set_artwork_override(spec.id, nullptr);
+            renderer.set_artwork_enabled(true);
+        };
+        const rd::assets::RgbaImage pink{1, 1, {255, 0, 255, 255}};
+        const rd::assets::RgbaImage mint{1, 1, {0, 255, 192, 255}};
+        const rd::assets::RgbaImage blue{1, 1, {0, 128, 255, 255}};
+        // Transparent center (alpha=0) with opaque border: proves retail sprite is not baked underneath.
+        rd::assets::RgbaImage hollow{4, 4, std::vector<rd::u8>(4 * 4 * 4, 0)};
+        for (int y = 0; y < 4; ++y) {
+            for (int x = 0; x < 4; ++x) {
+                if (x == 0 || x == 3 || y == 0 || y == 3) {
+                    const std::size_t off = (static_cast<std::size_t>(y) * 4 + x) * 4;
+                    hollow.pixels[off + 0] = 255;
+                    hollow.pixels[off + 1] = 0;
+                    hollow.pixels[off + 2] = 255;
+                    hollow.pixels[off + 3] = 255;
+                }
+            }
+        }
+        auto close_rgb = [](std::array<rd::u8, 3> a, std::array<rd::u8, 3> b) {
+            return std::abs(int(a[0]) - int(b[0])) <= 4 &&
+                   std::abs(int(a[1]) - int(b[1])) <= 4 &&
+                   std::abs(int(a[2]) - int(b[2])) <= 4;
+        };
+
+        // 1. Results board (page 1): badge 0 + car + reveal clipping + transparent center + HUD-off + disable.
+        ctx.platform.race_paused = 0;
+        world.pause.prompt = 0;
+        world.settings.game_mode = 1;
+        world.results.page = 1;
+        world.results.reveal_width = 319;
+        world.racers[0].has_quit_or_finished = 1;
+        world.racers[0].finish_position = 1;
+        world.racers[0].race_time_snapshot = 42.5;
+        world.players[0].car_model_id = 3;
+        world.players[0].driver_name = {'A', 'C', 'E', 0};
+        require(engine.render_race_frame(), "Failed to prepare results board for artwork test");
+        const auto saved_result_layer = world.raster.result_layer;
+        const auto board_layout = rd_board_layout(false, false);
+        const int bx0 = (width - 640) / 2, by0 = (height - 480) / 2;
+        const int badge_cx = bx0 + 160 + board_layout.badge + 14;
+        const int badge_cy = by0 + 69 + 12;
+        const int car_cx = bx0 + 160 + 1 + 25;
+        const int car_cy = by0 + 58 + 22;
+
+        renderer.set_artwork_override("ui.rank_badge.0", &pink);
+        renderer.set_artwork_override("ui.lobby_car.3", &mint);
+        for (bool chrome : {false, true}) {
+            for (HdFonts font : {HdFonts::lft, HdFonts::beveled_ttf}) {
+                const auto img = capture(chrome, font);
+                require(close_rgb(pixel(img, badge_cx, badge_cy), {255, 0, 255}),
+                        "Results rank_badge.0 override missing");
+                require(close_rgb(pixel(img, car_cx, car_cy), {0, 255, 192}),
+                        "Results lobby_car override missing");
+            }
+        }
+        // Partial reveal clips badge & car when reveal_width stops before badge.
+        world.results.reveal_width = 20;
+        for (bool chrome : {false, true}) {
+            const auto clipped = capture(chrome, HdFonts::beveled_ttf);
+            require(!close_rgb(pixel(clipped, badge_cx, badge_cy), {255, 0, 255}),
+                    "Results rank_badge escaped reveal_width clip");
+        }
+        world.results.reveal_width = 319;
+        // Transparent center on badge must show background, not retail badge underneath.
+        const auto no_hud = capture(true, HdFonts::lft, false);
+        renderer.set_artwork_override("ui.rank_badge.0", &hollow);
+        for (bool chrome : {false, true}) {
+            const auto img = capture(chrome, HdFonts::lft);
+            require(close_rgb(pixel(img, badge_cx, badge_cy), pixel(no_hud, badge_cx, badge_cy)),
+                    "Retail rank_badge bled through transparent override center");
+        }
+        // Classic/disabled toggle restores retail pixels.
+        renderer.set_artwork_override("ui.rank_badge.0", &pink);
+        renderer.set_artwork_enabled(false);
+        const auto disabled_img = capture(true, HdFonts::lft);
+        require(!close_rgb(pixel(disabled_img, badge_cx, badge_cy), {255, 0, 255}),
+                "set_artwork_enabled(false) did not restore retail rank_badge");
+        renderer.set_artwork_enabled(true);
+        // HUD-off never leaks results artwork.
+        require(capture(true, HdFonts::lft, false) == no_hud, "Results artwork leaked into HUD-off view");
+        require(saved_result_layer == world.raster.result_layer, "Results artwork mutated result_layer");
+
+        // 2. Championship Total Score (page 5) with HD FONTS OFF verifies totals computed for car mapping.
+        world.settings.game_mode = 0;
+        world.results.page = 5;
+        world.results.revealed = 2;
+        world.results.scores.fill(0);
+        world.results.scores[0] = 20;
+        world.results.scores[1] = 10;
+        for (std::size_t i = 0; i < world.racers.size(); ++i) {
+            world.racers[i].has_quit_or_finished = 1;
+            world.racers[i].finish_position = static_cast<rd::i32>(i + 1);
+        }
+        world.players[0].car_model_id = 3;
+        world.players[1].car_model_id = 4;
+        require(engine.render_race_frame(), "Failed to prepare page 5 totals for artwork test");
+        renderer.set_artwork_override("ui.lobby_car.4", &blue);
+        const int p5_car0_cx = bx0 + 160 + 34 + 25;
+        const int p5_car1_cx = bx0 + 160 + 235 + 25;
+        const int p5_car1_cy = by0 + 58 + 40 + 22;
+        for (bool chrome : {false, true}) {
+            const auto p5 = capture(chrome, HdFonts::lft);
+            require(close_rgb(pixel(p5, p5_car0_cx, car_cy), {0, 255, 192}) &&
+                        close_rgb(pixel(p5, p5_car1_cx, p5_car1_cy), {0, 128, 255}),
+                    "Page 5 Championship totals car overrides failed with HD FONTS OFF");
+        }
+
+        // 3. Split-screen Championship (page 8): trophy + badge + Pro League trophy-behind-badge order.
+        const auto saved_tier = world.settings.difficulty_tier;
+        world.settings.difficulty_tier = 2; // Pro league (69x136 trophy overlaps badge at x=70..74 in 1x)
+        world.results.page = 8;
+        require(engine.render_race_frame(), "Failed to prepare page 8 for artwork test");
+        const int p8_sh = ctx.primary_surface.height;
+        const int p8_scale = std::min(width / 320, height / p8_sh);
+        const int p8_x0 = (width - 320 * p8_scale) / 2;
+        const int p8_y0 = (height - p8_sh * p8_scale) / 2;
+        const int p8_mid0 = p8_sh / 2 - p8_sh / 8;
+        const int p8_y_row0 = p8_mid0 - 23;
+        const int p8_trophy_cx = p8_x0 + 40 * p8_scale;
+        const int p8_trophy_cy = p8_y0 + (p8_mid0 - 13) * p8_scale;
+        const int p8_badge_cx = p8_x0 + (70 + 14) * p8_scale;
+        const int p8_badge_cy = p8_y0 + (p8_y_row0 + 8 + 12) * p8_scale;
+        clear_all();
+        renderer.set_artwork_override("hud.trophy.2.0", &pink);
+        renderer.set_artwork_override("ui.rank_badge.0", &blue);
+        for (bool chrome : {false, true}) {
+            for (HdFonts font : {HdFonts::lft, HdFonts::beveled_ttf}) {
+                const auto p8 = capture(chrome, font);
+                require(close_rgb(pixel(p8, p8_trophy_cx, p8_trophy_cy), {255, 0, 255}) &&
+                            close_rgb(pixel(p8, p8_badge_cx, p8_badge_cy), {0, 128, 255}),
+                        "Page 8 trophy or rank_badge override missing");
+            }
+        }
+        // Mixed Pro League: only trophy overridden -> retail badge must draw on top of trophy.
+        renderer.set_artwork_override("ui.rank_badge.0", nullptr);
+        for (bool chrome : {false, true}) {
+            const auto mixed = capture(chrome, HdFonts::lft);
+            require(close_rgb(pixel(mixed, p8_trophy_cx, p8_trophy_cy), {255, 0, 255}),
+                    "Page 8 mixed trophy override missing");
+        }
+
+        // 4. Championship Award (page 7, award_tier >= 0): must use award_tier, NOT promoted difficulty_tier!
+        clear_all();
+        world.results.page = 7;
+        world.results.award_tier = 0;       // Novice award won
+        world.settings.difficulty_tier = 1; // Already promoted to Amateur by finalize_championship()
+        world.results.scores[0] = 50;
+        world.racers[0].finish_position = 1;
+        renderer.set_artwork_override("hud.trophy.0.0", &pink);
+        renderer.set_artwork_override("hud.trophy.1.0", &blue);
+        const int award_tx = bx0 + 212;
+        const int award_ty = by0 + 192;
+        for (bool chrome : {false, true}) {
+            for (HdFonts font : {HdFonts::lft, HdFonts::beveled_ttf}) {
+                const auto aw = capture(chrome, font);
+                require(close_rgb(pixel(aw, award_tx, award_ty), {255, 0, 255}),
+                        "Championship award must select hud.trophy by award_tier, not promoted difficulty_tier");
+            }
+        }
+        world.settings.difficulty_tier = saved_tier;
+
+        // 5. Game Over (page 7, credits == 0): clipped off-top at reject_phase=0, visible at reject_phase=1.0.
+        clear_all();
+        world.results.page = 7;
+        world.results.award_tier = -1;
+        world.racers[0].finish_position = 4;
+        ctx.game.championship_credits = 0;
+        renderer.set_artwork_override("ui.game_over", &pink);
+        world.results.reject_phase = 0.0; // y = -51 -> completely above top edge of 320x200
+        const int go_scale = std::min(width / 320, height / 200);
+        const int go_x0 = (width - 320 * go_scale) / 2;
+        const int go_y0 = (height - 200 * go_scale) / 2;
+        for (bool chrome : {false, true}) {
+            const auto hidden = capture(chrome, HdFonts::lft);
+            require(!close_rgb(pixel(hidden, go_x0 + 160 * go_scale, go_y0 + 10 * go_scale), {255, 0, 255}),
+                    "Game Over sprite leaked into canvas at reject_phase=0");
+        }
+        world.results.reject_phase = 1.0; // y ~= +50 -> center around y=75
+        for (bool chrome : {false, true}) {
+            const auto shown = capture(chrome, HdFonts::lft);
+            require(close_rgb(pixel(shown, go_x0 + 160 * go_scale, go_y0 + 75 * go_scale), {255, 0, 255}),
+                    "Game Over override missing at reject_phase=1.0");
+        }
+
+        // 6. Championship Retry (page 7, credits == 2) & Championship Pause (including Pause over Results).
+        clear_all();
+        ctx.game.championship_credits = 2;
+        world.results.selection = 0;
+        require(engine.render_race_frame(), "Failed to prepare retry for credit_icon test");
+        const auto saved_panel_layer = ctx.menu_graphics.panel_layer;
+        renderer.set_artwork_override("ui.credit_icon", &mint);
+        const int retry_w = ctx.fonts.get_text_width("RETRY", world.hud_fonts[4]);
+        const int retry_cx = (width - 320 * 4) / 2 + (retry_w + 90 + 14) * 4;
+        const int retry_cy = (height - 140 * 4) / 2 + (58 + 12) * 4;
+        for (bool chrome : {false, true}) {
+            for (HdFonts font : {HdFonts::lft, HdFonts::beveled_ttf}) {
+                const auto rt = capture(chrome, font);
+                require(close_rgb(pixel(rt, retry_cx, retry_cy), {0, 255, 192}),
+                        "Retry credit_icon override missing");
+            }
+        }
+        require(saved_panel_layer == ctx.menu_graphics.panel_layer, "Retry artwork mutated panel_layer");
+
+        // Championship Pause over live Results board (tests deferred pause sprites when !chrome && hd_fonts).
+        world.results.page = 1;
+        world.racers[0].finish_position = 1;
+        ctx.platform.race_paused = 1;
+        world.pause.prompt = 0;
+        clock.advance_one_race_step();
+        require(engine.tick() && ctx.platform.race_paused, "Failed to prepare championship pause");
+        const auto saved_pause_scratch = world.pause.scratch;
+        for (bool chrome : {false, true}) {
+            for (HdFonts font : {HdFonts::lft, HdFonts::beveled_ttf}) {
+                const auto ps = capture(chrome, font);
+                int mint_px = 0;
+                for (std::size_t i = 0; i + 3 < ps.size(); i += 4) {
+                    if (close_rgb({ps[i], ps[i + 1], ps[i + 2]}, {0, 255, 192})) ++mint_px;
+                }
+                require(mint_px > 50, "Championship Pause credit_icon override missing");
+            }
+        }
+        require(saved_pause_scratch == world.pause.scratch, "Pause artwork mutated pause.scratch");
+
+        clear_all();
+        ctx.platform.race_paused = 0;
+        world.results.page = 0;
+        world.settings.game_mode = mode;
+        ctx.game.championship_credits = credits;
+        std::cout << "  [OK] Race Results, Championship Awards, Game Over, Retry and Pause artwork overrides verified\n";
+    }
 }
 
 void run_track_suite(rd::enhanced::GlRaceRenderer& renderer, const rd::enhanced::GlApi& gl,
@@ -1518,6 +1754,43 @@ void run_hd_in_game_menu_checks(const rd::enhanced::GlApi& gl, rd::enhanced::GlU
     check_car_stat_labels(gl, ctx, ui.menu_renderer().has_beveled_fonts(), draw_hd);
     cfg.procedural_chrome = true;
 
+    // 2a. Custom pack font override on GlUiRenderer changes HD menu text color and restores on disable.
+    if (const std::string bold_path = rd::ui::find_default_beveled_ttf(); !bold_path.empty()) {
+        std::ifstream in(bold_path, std::ios::binary);
+        std::vector<rd::u8> ttf_bytes((std::istreambuf_iterator<char>(in)),
+                                      std::istreambuf_iterator<char>());
+        ctx.menu.active_page = 0;
+        ctx.menu.opening_timer = 0.0;
+        ctx.menu.pending_callback = 0;
+        ctx.menu.transition_timers = {};
+        clock.advance_realtime_ns(16'000'000ull);
+        require(engine.tick(), "page 0 font override tick failed");
+        std::vector<rd::u8> default_img(1280u * 720u * 4u), custom_img(1280u * 720u * 4u),
+            restored_img(1280u * 720u * 4u);
+        require(draw_hd(true, true, false), "default HD menu render failed");
+        gl.ReadPixels(0, 0, 1280, 720, GL_RGBA, GL_UNSIGNED_BYTE, default_img.data());
+        const rd::ui::BevelStyleOverride cyan{{0, 240, 255}, {180, 255, 255}, {0, 120, 160}};
+        require(ui.set_font_override(rd::ui::UiFontId::lft_red_lite, ttf_bytes, &cyan) &&
+                    ui.set_font_override(rd::ui::UiFontId::lft_red_dark, ttf_bytes, &cyan),
+                "GlUiRenderer::set_font_override failed");
+        require(draw_hd(true, true, false), "custom font HD menu render failed");
+        gl.ReadPixels(0, 0, 1280, 720, GL_RGBA, GL_UNSIGNED_BYTE, custom_img.data());
+        std::size_t cyan_px = 0;
+        for (std::size_t i = 0; i < custom_img.size(); i += 4) {
+            if (custom_img[i] < 60 && custom_img[i + 1] > 180 && custom_img[i + 2] > 200)
+                ++cyan_px;
+        }
+        require(cyan_px > 100 && custom_img != default_img,
+                "Custom beveled font override did not render on Enhanced menu");
+        ui.set_font_overrides_enabled(false);
+        require(draw_hd(true, true, false), "restored HD menu render failed");
+        gl.ReadPixels(0, 0, 1280, 720, GL_RGBA, GL_UNSIGNED_BYTE, restored_img.data());
+        require(restored_img == default_img,
+                "Disabling font overrides did not restore default HD menu text");
+        ui.clear_font_overrides();
+        ui.set_font_overrides_enabled(true);
+    }
+
     // 2b. Both directions of the iris must mask the Track Select labels and capsules.
     {
         ctx.menu.active_page = 15;
@@ -1684,6 +1957,133 @@ void run_hd_in_game_menu_checks(const rd::enhanced::GlApi& gl, rd::enhanced::GlU
     hd_menu.shutdown();
     engine.shutdown();
     std::cout << "  [OK] HD In-Game Menu Renderer verified (9 pages incl. 3D MENUCAR, 6 languages, 1080p/1440p/4K Cover & 4:3)\n";
+
+    // 5. Track Loading Screen & Emblem overrides (loading.track.{0..6}, ui.loading_emblem).
+    {
+        rd::enhanced::HdInGameMenuRenderer load_hd;
+        require(load_hd.init(gl, &err) && load_hd.load_assets(vfs, &err),
+                "Loading test HdInGameMenuRenderer init failed: " + err);
+        ui.set_menu_assets(&load_hd.menu_assets());
+
+        rd::enhanced::EnhancedClock lclk;
+        rd::enhanced::EnhancedVideoProxy lvid;
+        rd::headless::HeadlessInputSource lraw;
+        rd::enhanced::EnhancedInputProxy linp(lraw);
+        rd::EngineContext lctx;
+        lctx.services.clock = &lclk;
+        lctx.services.video = &lvid;
+        lctx.services.input = &linp;
+        lctx.services.vfs = &vfs;
+        rd::Engine leng(lctx);
+        require(leng.init(), "Loading test engine.init failed");
+        lctx.intro.requested = false;
+        for (int i = 0; i < 20 && lctx.game.menu_state != 1; ++i) {
+            lclk.advance_realtime_ns(16'000'000ull);
+            require(leng.tick(), "Loading test menu tick failed");
+        }
+        lctx.menu.selections[23] = 0;
+        lctx.menu.selections[18] = 1;
+        lctx.menu.selections[15] = 0; // CANADA
+        lctx.menu.values[10][0] = 0;
+        lctx.menu.values[10][1] = 3;
+        lctx.menu.pending_callback = 2;
+        lctx.menu.transition_timers[1] = 28.8;
+        // Stop right after Stage 1 -> race_load_stage == 2 (30% progress).
+        for (int i = 0; i < 30 && lctx.game.race_load_stage != 2; ++i) {
+            lclk.advance_realtime_ns(16'000'000ull);
+            require(leng.tick(), "Loading test stage 1 tick failed: " + lctx.world.load_error);
+        }
+        require(lctx.game.race_load_stage == 2 && lvid.last_frame().width == 320 &&
+                    lvid.last_frame().height == 200,
+                "Did not reach track loading stage 2");
+
+        constexpr int lw = 1280, lh = 720;
+        // 4:3 centered canvas in 1280x720: unit = 240 -> 960x720 at x=160, y=0 (sx=3.0, sy=3.6).
+        const auto px_at = [](const std::vector<rd::u8>& buf, int x, int y) {
+            const std::size_t off = (static_cast<std::size_t>(lh - 1 - y) * lw + x) * 4u;
+            return std::array{buf.at(off), buf.at(off + 1), buf.at(off + 2)};
+        };
+        const auto close_rgb = [](std::array<rd::u8, 3> a, std::array<rd::u8, 3> b) {
+            return std::abs(int(a[0]) - int(b[0])) <= 4 &&
+                   std::abs(int(a[1]) - int(b[1])) <= 4 &&
+                   std::abs(int(a[2]) - int(b[2])) <= 4;
+        };
+        const rd::assets::RgbaImage bg_marker{1, 1, {32, 180, 96, 255}};
+        // Emblem with transparent center (proves retail emblem does not bleed through).
+        rd::assets::RgbaImage emb_marker{4, 4, std::vector<rd::u8>(4 * 4 * 4, 0)};
+        for (int y = 0; y < 4; ++y) {
+            for (int x = 0; x < 4; ++x) {
+                if (x == 0 || x == 3 || y == 0 || y == 3) {
+                    const std::size_t off = (static_cast<std::size_t>(y) * 4 + x) * 4;
+                    emb_marker.pixels[off + 0] = 255;
+                    emb_marker.pixels[off + 1] = 0;
+                    emb_marker.pixels[off + 2] = 255;
+                    emb_marker.pixels[off + 3] = 255;
+                }
+            }
+        }
+        rd::enhanced::EnhancedConfig lcfg{};
+        std::vector<rd::u8> buf(static_cast<std::size_t>(lw) * lh * 4u);
+        auto capture_loading = [&] {
+            require(load_hd.render_loading(ui, lctx, lvid.last_frame(), lw, lh, lcfg, 0),
+                    "render_loading returned false when override was active");
+            check_menu_gl(gl, "render_loading");
+            gl.ReadPixels(0, 0, lw, lh, GL_RGBA, GL_UNSIGNED_BYTE, buf.data());
+            return buf;
+        };
+
+        // 1. Neither overridden -> returns false.
+        require(!load_hd.render_loading(ui, lctx, lvid.last_frame(), lw, lh, lcfg, 0),
+                "render_loading must return false with no loading overrides");
+
+        // 2. Emblem only: border is pink at (44, 1) -> screen (160 + 44*3 + 2, 1*3.6 + 2),
+        //    center does NOT match retail emblem, backdrop stays retail.
+        const auto saved_surface = lctx.primary_surface.pixels;
+        load_hd.set_artwork_override("ui.loading_emblem", &emb_marker);
+        const auto emb_only = capture_loading();
+        require(close_rgb(px_at(emb_only, 160 + 44 * 3 + 2, 6), {255, 0, 255}),
+                "Loading emblem override border missing");
+        require(!close_rgb(px_at(emb_only, 640, 500), {32, 180, 96}),
+                "Emblem-only loading must keep retail backdrop");
+        require(lctx.primary_surface.pixels == saved_surface, "render_loading mutated primary_surface");
+
+        // 3. Backdrop only: HD backdrop fills canvas, retail emblem fallback visible, progress shifts 30% -> 70%.
+        load_hd.set_artwork_override("ui.loading_emblem", nullptr);
+        load_hd.set_artwork_override("loading.track.0", &bg_marker);
+        const auto bg_30 = capture_loading();
+        require(close_rgb(px_at(bg_30, 640, 500), {32, 180, 96}),
+                "Track loading backdrop override missing");
+        require(!close_rgb(px_at(bg_30, 160 + 74 * 3, 100), {32, 180, 96}),
+                "Backdrop-only loading lost retail emblem fallback");
+        // Advance to Stage 2 -> race_load_stage == 3 (70% progress).
+        lclk.advance_realtime_ns(16'000'000ull);
+        require(leng.tick() && lctx.game.race_load_stage == 3, "Loading test stage 2 tick failed");
+        const auto bg_70 = capture_loading();
+        int progress_diff = 0;
+        for (int y = 16; y < 90; ++y) {
+            for (int x = 160 + 106 * 3; x < 160 + 280 * 3; ++x) {
+                if (px_at(bg_30, x, y) != px_at(bg_70, x, y)) ++progress_diff;
+            }
+        }
+        require(progress_diff > 100, "Loading progress bar did not advance from 30% to 70% over HD backdrop");
+
+        // 4. Both overridden + Classic bypass.
+        load_hd.set_artwork_override("ui.loading_emblem", &emb_marker);
+        const auto both = capture_loading();
+        require(close_rgb(px_at(both, 640, 500), {32, 180, 96}) &&
+                    close_rgb(px_at(both, 160 + 44 * 3 + 2, 6), {255, 0, 255}) &&
+                    close_rgb(px_at(both, 160 + 74 * 3, 100), {32, 180, 96}),
+                "Simultaneous loading backdrop + emblem failed or retail emblem bled through");
+        load_hd.set_artwork_enabled(false);
+        require(!load_hd.render_loading(ui, lctx, lvid.last_frame(), lw, lh, lcfg, 0),
+                "render_loading must bypass when artwork disabled (Classic)");
+        load_hd.set_artwork_enabled(true);
+
+        ui.set_menu_assets(nullptr);
+        load_hd.shutdown();
+        leng.shutdown();
+        std::cout << "  [OK] Track loading screen & emblem overrides verified (30%->70% progress, fallbacks, Classic bypass)\n";
+    }
 }
 
 void run_benchmark(rd::enhanced::GlRaceRenderer& renderer, const rd::enhanced::GlApi& gl,

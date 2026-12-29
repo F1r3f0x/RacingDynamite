@@ -4,12 +4,14 @@
 #include <clay.h>
 
 #include <rd/core/types.hpp>
+#include <rd/ui/beveled_font.hpp>
 #include <rd/ui/gl_api.hpp>
 #include <rd/ui/menu_assets.hpp>
 #include <rd/ui/ui_font_ids.hpp>
 
 #include <array>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -51,6 +53,15 @@ class UiFontAtlas {
     void set_menu_assets(const MenuAssetBundle* assets);
     void set_dpi_scale(f32 scale) noexcept;
     f32 dpi_scale() const noexcept { return dpi_scale_; }
+
+    // Per-slot pack font overrides for beveled menu/UI fonts (UiFontId 0..8).
+    // Empty ttf_bytes clears the override for id. Returns false on invalid/non-scalable font
+    // without disturbing the previous valid override.
+    bool set_beveled_font_override(UiFontId id, std::span<const u8> ttf_bytes,
+                                   const BevelStyleOverride* style = nullptr);
+    void clear_beveled_font_overrides();
+    void set_font_overrides_enabled(bool enabled) noexcept;
+    bool has_font_overrides() const noexcept;
 
     // Optional GPU atlas initialization & upload.
     bool init_gl(const GlApi& api, std::string* error = nullptr);
@@ -142,6 +153,8 @@ class UiFontAtlas {
     // Generated only when the player requests HD text. Each cell uses the retail advance.
     GLuint bevel_tex_ = 0;
     bool bevel_packed_ = false;
+    bool font_overrides_enabled_ = true;
+    i32 bevel_atlas_size_ = kBevelAtlasSize;
     std::vector<u8> bevel_rgba_;
 
     // FreeType2 R8 atlas

@@ -60,6 +60,23 @@ void keep_foreground(std::span<u8> mask, std::span<const u8> source) {
     }
 }
 
+void strip_band_fill(std::span<u8> pixels, u8 fill) noexcept {
+    for (u8& px : pixels) {
+        if (px == fill) px = 0;
+    }
+}
+
+struct TrophyMetrics {
+    i32 width, height, origin_x, origin_y;
+};
+
+TrophyMetrics trophy_metrics(i32 tier) noexcept {
+    constexpr i32 widths[] = {61, 61, 69, 61};
+    constexpr i32 heights[] = {103, 94, 136, 93};
+    const i32 t = std::clamp<i32>(tier, 0, 3);
+    return {widths[t], heights[t], widths[t] / 2, heights[t] / 2};
+}
+
 inline rd::ui::PixelRect to_pixel_rect(const RectI& r) noexcept {
     return {r.x, r.y, r.w, r.h};
 }
@@ -165,6 +182,9 @@ GlRaceRenderer::~GlRaceRenderer() {
 }
 
 void GlRaceRenderer::shutdown() {
+    own_artwork_.shutdown();
+    shared_artwork_ = nullptr;
+    artwork_enabled_ = true;
     if (pipeline_.gl()) {
         for (auto& s : hud_bg_tex_) pipeline_.delete_overlay_slot(s);
         for (auto& s : hud_fg_tex_) pipeline_.delete_overlay_slot(s);
@@ -180,9 +200,40 @@ void GlRaceRenderer::shutdown() {
     seam_stitcher_.clear();
 }
 
+void GlRaceRenderer::set_artwork_override(std::string_view id, const rd::assets::RgbaImage* image) {
+    own_artwork_.set(id, image);
+}
+
+void GlRaceRenderer::set_artwork_store(const GlArtworkStore* store) noexcept {
+    shared_artwork_ = store;
+}
+
+void GlRaceRenderer::set_artwork_enabled(bool enabled) noexcept {
+    artwork_enabled_ = enabled;
+}
+
+GLuint GlRaceRenderer::artwork(std::string_view id) const noexcept {
+    if (!artwork_enabled_) return 0;
+    if (const GLuint own = own_artwork_.find(id)) return own;
+    return shared_artwork_ ? shared_artwork_->find(id) : 0;
+}
+
+GLuint GlRaceRenderer::indexed_artwork(std::string_view prefix, i32 index) const {
+    if (!artwork_enabled_) return 0;
+    if (const GLuint own = own_artwork_.find_indexed(prefix, index)) return own;
+    return shared_artwork_ ? shared_artwork_->find_indexed(prefix, index) : 0;
+}
+
+GLuint GlRaceRenderer::trophy_artwork(i32 tier, i32 place) const {
+    if (!artwork_enabled_) return 0;
+    if (const GLuint own = own_artwork_.find_trophy(tier, place)) return own;
+    return shared_artwork_ ? shared_artwork_->find_trophy(tier, place) : 0;
+}
+
 bool GlRaceRenderer::init(const GlApi& api, std::string* error, ui::IgnitionMenuRenderer* menus) {
     shutdown();
     if (!pipeline_.init(api, error)) return false;
+    own_artwork_.init(api);
     if (!menus) {
         standalone_menus_ = std::make_unique<ui::IgnitionMenuRenderer>();
         if (!standalone_menus_->init(api, error)) {
@@ -1080,8 +1131,37 @@ void GlRaceRenderer::draw_notices(EngineContext& ctx, const EnhancedViewportLayo
                                   width, rows, 3);
 }
 
+void GlRaceRenderer::defer_indexed_sprites(const RectI& dst, i32 logical_w, i32 logical_h,
+                                           std::span<const ui::MenuSprite> sprites,
+                                           const RectI* clip_override) {
+    if (sprites.empty() || logical_w <= 0 || logical_h <= 0 || dst.w <= 0 || dst.h <= 0) return;
+    const f32 sx = static_cast<f32>(dst.w) / static_cast<f32>(logical_w);
+    const f32 sy = static_cast<f32>(dst.h) / static_cast<f32>(logical_h);
+    const RectI base_clip = clip_override ? *clip_override : dst;
+    for (const auto& sp : sprites) {
+        if (!sp.texture || sp.w <= 0.0f || sp.h <= 0.0f) continue;
+        RectI clip = base_clip;
+        if (sp.clip_right > 0) {
+            const i32 right_px = dst.x + static_cast<i32>(std::lround(sp.clip_right * sx));
+            const i32 new_right = std::min(clip.x + clip.w, right_px);
+            clip.w = new_right - clip.x;
+        }
+        if (clip.w <= 0 || clip.h <= 0) continue;
+        const f32 x0 = static_cast<f32>(dst.x) + sp.x * sx;
+        const f32 y0 = static_cast<f32>(dst.y) + sp.y * sy;
+        const f32 x1 = x0 + sp.w * sx;
+        const f32 y1 = y0 + sp.h * sy;
+        if (x1 <= static_cast<f32>(clip.x) || x0 >= static_cast<f32>(clip.x + clip.w) ||
+            y1 <= static_cast<f32>(clip.y) || y0 >= static_cast<f32>(clip.y + clip.h)) {
+            continue;
+        }
+        pipeline_.defer_rgba_quad(sp.texture, to_pixel_rect(clip), {x0, y0, x1, y0, x1, y1, x0, y1});
+    }
+}
+
 void GlRaceRenderer::draw_menu_foreground(const EngineContext& ctx, ui::MenuLayers frame,
-                                           std::span<u8> pixels, const MenuCaptions* captions) {
+                                           std::span<u8> pixels, const MenuCaptions* captions,
+                                           std::span<const ui::MenuSprite> sprites) {
     const auto& lut = ctx.world.raster.panel_lookup;
     bool has_ink = !pixels.empty();
     if (lut.size() == 65536) {
@@ -1096,7 +1176,10 @@ void GlRaceRenderer::draw_menu_foreground(const EngineContext& ctx, ui::MenuLaye
         if (has_ink)
             menus_->render_indexed_text(pipeline_, pixels, frame.width, frame.height, frame.canvas,
                                         frame.fb_w, frame.fb_h, frame.target_fbo);
-        if (captions) menus_->render_text(frame, captions->lines);
+        if (!sprites.empty()) menus_->render_premultiplied_sprites(frame, sprites);
+        if (captions && !captions->sprites.empty())
+            menus_->render_premultiplied_sprites(frame, captions->sprites);
+        if (captions && !captions->lines.empty()) menus_->render_text(frame, captions->lines);
     };
     menus_->render_layers(frame);
 }
@@ -1116,7 +1199,8 @@ void GlRaceRenderer::draw_results_overlay(EngineContext& ctx, const RectI& canva
     const auto& atlas = ctx.menu_graphics.panel_tiles;
     auto measure = [&](std::string_view text) { return label_width(ctx.fonts, text, w.hud_fonts[4]); };
     auto present = [&](std::span<u8> image, i32 width, i32 height,
-                       std::span<const ui::MenuBandGroup> groups = {}) {
+                       std::span<const ui::MenuBandGroup> groups = {},
+                       std::span<const ui::MenuSprite> sprites = {}) {
         const auto dst = fit_rect_centered(canvas, width, height);
         if (hd) {
             auto frame = *hd;
@@ -1124,9 +1208,10 @@ void GlRaceRenderer::draw_results_overlay(EngineContext& ctx, const RectI& canva
             frame.width = width;
             frame.height = height;
             frame.groups = groups;
-            draw_menu_foreground(ctx, frame, image, captions);
+            draw_menu_foreground(ctx, frame, image, captions, sprites);
         } else {
             pipeline_.draw_overlay_buffer(to_pixel_rect(dst), misc_overlay_tex_, image, width, height, 3);
+            if (!sprites.empty()) defer_indexed_sprites(dst, width, height, sprites);
             if (captions) {
                 captions->dst = dst;
                 captions->width = width;
@@ -1136,69 +1221,200 @@ void GlRaceRenderer::draw_results_overlay(EngineContext& ctx, const RectI& canva
     };
     // Result cells are independent tile batches. The source sheet has a different
     // stride and row spacing from the final board assembled by rd_results_blit.
-    auto panel = [&](i32 x, i32 y, i32 width, i32 dst_x, i32 dst_y) -> ui::MenuBandRow {
-        if (!hd || !captions) {
+    auto panel = [&](i32 x, i32 y, i32 width, i32 dst_x, i32 dst_y,
+                     bool draw_bitmap) -> ui::MenuBandRow {
+        if (draw_bitmap) {
             const gfx::MenuPanel tile{x, 0, width, y, 0};
             gfx::draw_menu_panels(menu_scratch_, 320, atlas, {&tile, 1});
         }
         return {dst_x, 0, width, dst_y, false};
     };
-    auto title = [&](i32 dx, i32 dy) {
+    auto title = [&](i32 dx, i32 dy, bool draw_bitmap) {
         const i32 width = measure(labels.title);
         const i32 x = 147 - width / 2;
         if (captions) captions->lines.push_back({dx + 160, dy + 13, lft_red_lite, labels.title, true});
-        return panel(x, 1, width, dx + x, dy + 1);
+        return panel(x, 1, width, dx + x, dy + 1, draw_bitmap);
     };
     if (res.page == 8) {
         const i32 sh = ctx.primary_surface.height > 0 ? ctx.primary_surface.height : 200;
         if (w.raster.result_layer.size() < static_cast<std::size_t>(320) * sh) return;
         const auto layer = std::span(w.raster.result_layer).first(320 * sh);
-        if (!hd && !captions) {
+        if (w.racers.size() < 2) {
+            if (!hd && !captions) {
+                pipeline_.draw_overlay_buffer(to_pixel_rect(fit_rect_centered(canvas, 320, sh)),
+                                              misc_overlay_tex_, layer, 320, sh, 3);
+            }
+            return;
+        }
+        const int top = w.championship_place(1) < w.championship_place(0) ? 1 : 0;
+        const i32 tier = w.settings.difficulty_tier;
+        std::array<GLuint, 2> trophy_tex{};
+        std::array<GLuint, 2> badge_tex{};
+        bool has_override = false;
+        for (int i : {0, 1}) {
+            const int driver = i ? 1 - top : top;
+            const int rank = w.championship_place(driver) - 1;
+            if (rank >= 0 && rank < 3) trophy_tex[i] = trophy_artwork(tier, rank);
+            if (rank >= 0 && rank < 6) badge_tex[i] = indexed_artwork("ui.rank_badge.", rank);
+            has_override |= (trophy_tex[i] != 0 || badge_tex[i] != 0);
+        }
+        if (has_override && !hd && !pipeline_.prepare_rgba_layers()) {
+            trophy_tex = {};
+            badge_tex = {};
+            has_override = false;
+        }
+        if (!hd && !captions && !has_override) {
             pipeline_.draw_overlay_buffer(to_pixel_rect(fit_rect_centered(canvas, 320, sh)),
                                           misc_overlay_tex_, layer, 320, sh, 3);
             return;
         }
-        if (w.racers.size() < 2) return;
+        const bool rebuild_text = !captions && has_override;
+        const bool draw_bitmap_panels = !hd || (!captions && !has_override);
         menu_scratch_.assign(layer.size(), 0);
         const bool high = ctx.primary_surface.width != 320;
         gfx::Renderer2D renderer;
-        const bool sprites = captions && menu_sprite_layer(renderer, ctx, menu_scratch_);
+        const bool can_sprites = (captions || has_override) && menu_sprite_layer(renderer, ctx, menu_scratch_);
         std::array<ui::MenuBandRow, 5> rows{};
-        rows[0] = title(0, 0);
+        rows[0] = title(0, 0, draw_bitmap_panels);
         // Match the localized width of the two split-screen championship totals.
         constexpr const char* units[] = {" PTS", " PUNKT.", " PTS", " PTS", " PObNG", " POINTS"};
-        const int top = w.championship_place(1) < w.championship_place(0) ? 1 : 0;
+        std::vector<ui::MenuSprite> trophy_sprites;
+        std::vector<ui::MenuSprite> badge_sprites;
+        bool has_indexed_badge_after_rgba_trophy = false;
+        for (int i : {0, 1}) {
+            const int driver = i ? 1 - top : top;
+            const int rank = w.championship_place(driver) - 1;
+            if (trophy_tex[i] != 0 && rank >= 0 && rank < 6 && badge_tex[i] == 0)
+                has_indexed_badge_after_rgba_trophy = true;
+        }
+        gfx::Renderer2D badge_renderer;
+        if (has_indexed_badge_after_rgba_trophy) {
+            badge_scratch_.assign(layer.size(), 0);
+            has_indexed_badge_after_rgba_trophy = menu_sprite_layer(badge_renderer, ctx, badge_scratch_);
+        }
+        if (rebuild_text && can_sprites) {
+            const i32 tw = measure(labels.title);
+            draw_text_readonly(ctx.fonts, ctx.sprites, renderer, labels.title, w.hud_fonts[4],
+                               160 - tw / 2, 13, 0);
+        }
         for (int i : {0, 1}) {
             const int driver = i ? 1 - top : top;
             const auto points = std::to_string(res.scores[driver] + w.points(driver)) + units[lang];
             const int mid = sh / 2 + (i ? sh / 8 : -sh / 8);
             const int y = mid + (i ? 7 : -23);
             const int width = measure(points);
-            if (sprites) {
-                const int rank = w.championship_place(driver) - 1;
-                const auto& art = *w.raster.result_sprites;
-                if (rank >= 0 && rank < 3) {
-                    const gfx::SpriteTransform scale{high ? 1.f : .5f, 0};
-                    renderer.draw_sprite(art, w.raster.trophies[rank],
-                                         {40 * 256, (mid + (i ? 25 : -13)) * 256}, &scale);
-                }
-                if (rank >= 0 && rank < 6)
-                    renderer.draw_sprite(art, w.raster.badges[rank], {70 * 256, (y + 8) * 256});
-            }
-            rows[1 + i * 2] = panel(100, y, 45, 100, y);
-            rows[2 + i * 2] = panel(175, y, width, 175, y);
+            rows[1 + i * 2] = panel(100, y, 45, 100, y, draw_bitmap_panels);
+            rows[2 + i * 2] = panel(175, y, width, 175, y, draw_bitmap_panels);
             if (captions && std::size_t(driver) < w.players.size()) {
                 captions->lines.push_back({135, y + 12, lft_red_lite,
                                            initials(w.players[driver].driver_name), true});
                 captions->lines.push_back({188 + width / 2, y + 12, lft_red_lite, points, true});
+            } else if (rebuild_text && can_sprites && std::size_t(driver) < w.players.size()) {
+                const auto name = initials(w.players[driver].driver_name);
+                const i32 nw = measure(name);
+                draw_text_readonly(ctx.fonts, ctx.sprites, renderer, name, w.hud_fonts[4],
+                                   100 + 13 + 45 / 2 - nw / 2, y + 12, 0);
+                draw_text_readonly(ctx.fonts, ctx.sprites, renderer, points, w.hud_fonts[4],
+                                   175 + 13, y + 12, 0);
             }
         }
-        if (!captions) keep_foreground(menu_scratch_, layer);
-        else if (labels.prompt)
+        if (rebuild_text && hd) strip_band_fill(menu_scratch_, 0xFD);
+        if (can_sprites) {
+            const auto tm = trophy_metrics(tier);
+            const f32 tscale = high ? 1.0f : 0.5f;
+            for (int i : {0, 1}) {
+                const int driver = i ? 1 - top : top;
+                const int rank = w.championship_place(driver) - 1;
+                const int mid = sh / 2 + (i ? sh / 8 : -sh / 8);
+                const int y = mid + (i ? 7 : -23);
+                const auto& art = *w.raster.result_sprites;
+                if (rank >= 0 && rank < 3) {
+                    const f32 ty = static_cast<f32>(mid + (i ? 25 : -13));
+                    if (trophy_tex[i]) {
+                        trophy_sprites.push_back({trophy_tex[i],
+                                                  40.0f - static_cast<f32>(tm.origin_x) * tscale,
+                                                  ty - static_cast<f32>(tm.origin_y) * tscale,
+                                                  static_cast<f32>(tm.width) * tscale,
+                                                  static_cast<f32>(tm.height) * tscale, 0});
+                    } else {
+                        const gfx::SpriteTransform scale{tscale, 0};
+                        renderer.draw_sprite(art, w.raster.trophies[rank],
+                                             {40 * 256, static_cast<i32>(ty) * 256}, &scale);
+                    }
+                }
+                if (rank >= 0 && rank < 6) {
+                    if (badge_tex[i]) {
+                        badge_sprites.push_back({badge_tex[i], 70.0f, static_cast<f32>(y + 8),
+                                                 29.0f, 24.0f, 0});
+                    } else if (has_indexed_badge_after_rgba_trophy) {
+                        badge_renderer.draw_sprite(art, w.raster.badges[rank],
+                                                   {70 * 256, (y + 8) * 256});
+                    } else {
+                        renderer.draw_sprite(art, w.raster.badges[rank], {70 * 256, (y + 8) * 256});
+                    }
+                }
+            }
+        }
+        if (!captions && !has_override) keep_foreground(menu_scratch_, layer);
+        else if (captions && labels.prompt)
             captions->lines.push_back({160, sh - (high ? 16 : 10), high ? lft_small : lft_mini,
                                        labels.prompt, true});
         const ui::MenuBandGroup group{rows};
-        present(menu_scratch_, 320, sh, {&group, 1});
+        if (!has_indexed_badge_after_rgba_trophy) {
+            std::vector<ui::MenuSprite> all_sprites = std::move(trophy_sprites);
+            all_sprites.insert(all_sprites.end(), badge_sprites.begin(), badge_sprites.end());
+            present(menu_scratch_, 320, sh, {&group, 1}, all_sprites);
+        } else {
+            const auto dst = fit_rect_centered(canvas, 320, sh);
+            if (hd) {
+                auto frame = *hd;
+                frame.canvas = to_pixel_rect(dst);
+                frame.width = 320;
+                frame.height = sh;
+                frame.groups = {&group, 1};
+                const auto& lut = ctx.world.raster.panel_lookup;
+                auto shade_layer = [&](std::span<u8> buf) {
+                    bool ink = !buf.empty();
+                    if (lut.size() == 65536) {
+                        ink = false;
+                        for (u8& px : buf) {
+                            if (!px) continue;
+                            px = lut[std::size_t(px) << 8];
+                            ink |= px != 0;
+                        }
+                    }
+                    return ink;
+                };
+                const bool base_ink = shade_layer(menu_scratch_);
+                const bool badge_ink = shade_layer(badge_scratch_);
+                frame.foreground = [&] {
+                    if (base_ink)
+                        menus_->render_indexed_text(pipeline_, menu_scratch_, 320, sh, frame.canvas,
+                                                    frame.fb_w, frame.fb_h, frame.target_fbo);
+                    if (!trophy_sprites.empty())
+                        menus_->render_premultiplied_sprites(frame, trophy_sprites);
+                    if (badge_ink)
+                        menus_->render_indexed_text(pipeline_, badge_scratch_, 320, sh, frame.canvas,
+                                                    frame.fb_w, frame.fb_h, frame.target_fbo);
+                    if (!badge_sprites.empty())
+                        menus_->render_premultiplied_sprites(frame, badge_sprites);
+                    if (captions && !captions->lines.empty()) menus_->render_text(frame, captions->lines);
+                };
+                menus_->render_layers(frame);
+            } else {
+                pipeline_.draw_overlay_buffer(to_pixel_rect(dst), misc_overlay_tex_, menu_scratch_,
+                                              320, sh, 3);
+                defer_indexed_sprites(dst, 320, sh, trophy_sprites);
+                pipeline_.draw_overlay_buffer(to_pixel_rect(dst), misc_overlay_tex_, badge_scratch_,
+                                              320, sh, 3);
+                defer_indexed_sprites(dst, 320, sh, badge_sprites);
+                if (captions) {
+                    captions->dst = dst;
+                    captions->width = 320;
+                    captions->height = sh;
+                }
+            }
+        }
         return;
     }
 
@@ -1209,9 +1425,19 @@ void GlRaceRenderer::draw_results_overlay(EngineContext& ctx, const RectI& canva
             renderer.set_clip(0, 0, 640, 480)) {
             renderer.set_render_lookup(id_lut_.data());
             const i32 place = w.championship_place(0);
-            if (place >= 1 && place <= 3 && w.raster.result_sprites) {
-                renderer.draw_sprite(*w.raster.result_sprites, w.raster.trophies[place - 1],
-                                     {(320 - 108) * 256, static_cast<i32>(480 * 102.4)});
+            std::vector<ui::MenuSprite> sprites;
+            if (place >= 1 && place <= 3) {
+                GLuint trophy_tex = trophy_artwork(res.award_tier, place - 1);
+                if (trophy_tex && !hd && !pipeline_.prepare_rgba_layers()) trophy_tex = 0;
+                if (trophy_tex) {
+                    const auto tm = trophy_metrics(res.award_tier);
+                    sprites.push_back({trophy_tex, static_cast<f32>(320 - 108 - tm.origin_x),
+                                       static_cast<f32>(192 - tm.origin_y),
+                                       static_cast<f32>(tm.width), static_cast<f32>(tm.height), 0});
+                } else if (w.raster.result_sprites) {
+                    renderer.draw_sprite(*w.raster.result_sprites, w.raster.trophies[place - 1],
+                                         {(320 - 108) * 256, static_cast<i32>(480 * 102.4)});
+                }
             }
             for (const auto& l : w.award_lines(640, 480)) {
                 if (captions)
@@ -1228,7 +1454,7 @@ void GlRaceRenderer::draw_results_overlay(EngineContext& ctx, const RectI& canva
                 else
                     draw_text_readonly(ctx.fonts, ctx.sprites, renderer, prompt, font, 320, 460, 1);
             }
-            present(overlay_scratch_, 640, 480);
+            present(overlay_scratch_, 640, 480, {}, sprites);
         }
         return;
     }
@@ -1244,14 +1470,23 @@ void GlRaceRenderer::draw_results_overlay(EngineContext& ctx, const RectI& canva
                 renderer.set_render_lookup(id_lut_.data());
                 const i32 y =
                     static_cast<i32>((std::sin(res.reject_phase) * 200.0 * 0.6 - 51.0) * 256.0);
-                renderer.draw_sprite(*w.raster.result_sprites, w.raster.game_over,
-                                     {(160 - 76) * 256, y});
-                present(overlay_scratch_, 320, 200);
+                GLuint go_tex = artwork("ui.game_over");
+                if (go_tex && !hd && !pipeline_.prepare_rgba_layers()) go_tex = 0;
+                std::vector<ui::MenuSprite> sprites;
+                if (go_tex) {
+                    sprites.push_back({go_tex, 84.0f, static_cast<f32>(y) / 256.0f, 153.0f, 50.0f, 0});
+                } else {
+                    renderer.draw_sprite(*w.raster.result_sprites, w.raster.game_over,
+                                         {(160 - 76) * 256, y});
+                }
+                present(overlay_scratch_, 320, 200, {}, sprites);
             }
         } else if (ctx.menu_graphics.panel_layer.size() >= 320 * 200) {
             const auto slice =
                 std::span<const u8>(ctx.menu_graphics.panel_layer).subspan(30 * 320, 140 * 320);
-            if (!hd && !captions) {
+            GLuint credit_tex = credits > 0 ? artwork("ui.credit_icon") : 0;
+            if (credit_tex && !hd && !pipeline_.prepare_rgba_layers()) credit_tex = 0;
+            if (!hd && !captions && !credit_tex) {
                 pipeline_.draw_overlay_buffer(to_pixel_rect(fit_rect_centered(canvas, 320, 140)),
                                               misc_overlay_tex_, slice, 320, 140, 3);
                 return;
@@ -1281,19 +1516,39 @@ void GlRaceRenderer::draw_results_overlay(EngineContext& ctx, const RectI& canva
                 }
             }
             menu_scratch_.assign(slice.size(), 0);
-            if (!hd || !captions) gfx::draw_menu_panels(menu_scratch_, 320, atlas, tiles);
-            if (!captions) {
+            const bool draw_bitmap_panels = !hd || (!captions && !credit_tex);
+            if (draw_bitmap_panels) gfx::draw_menu_panels(menu_scratch_, 320, atlas, tiles);
+            std::vector<ui::MenuSprite> sprites;
+            if (!captions && !credit_tex) {
                 keep_foreground(menu_scratch_, slice);
             } else {
                 gfx::Renderer2D renderer;
-                if (menu_sprite_layer(renderer, ctx, menu_scratch_)) {
+                const bool can_draw = menu_sprite_layer(renderer, ctx, menu_scratch_);
+                if (!captions && can_draw) {
+                    for (int i : {0, 1}) {
+                        draw_text_readonly(ctx.fonts, ctx.sprites, renderer, choices[lang][i],
+                                           w.hud_fonts[i == res.selection ? 4 : 3], 64,
+                                           62 + 19 * i, 0);
+                    }
+                    if (hd) strip_band_fill(menu_scratch_, 0xFD);
+                    for (int i : {0, 1}) {
+                        draw_text_readonly(ctx.fonts, ctx.sprites, renderer, reason[lang][i],
+                                           w.hud_fonts[8], 160, 10 + 15 * i, 1);
+                    }
+                }
+                if (credit_tex) {
+                    for (int i = 0; i < credits; ++i) {
+                        sprites.push_back({credit_tex, static_cast<f32>(tiles[0].width + 90 + 25 * i),
+                                           58.0f, 28.0f, 25.0f, 0});
+                    }
+                } else if (can_draw) {
                     for (int i = 0; i < credits; ++i)
                         renderer.draw_sprite(*w.raster.result_sprites, w.raster.credit,
                                              {(tiles[0].width + 90 + 25 * i) * 256, 58 * 256});
                 }
             }
             const ui::MenuBandGroup group{rows};
-            present(menu_scratch_, 320, 140, {&group, 1});
+            present(menu_scratch_, 320, 140, {&group, 1}, sprites);
         }
         return;
     }
@@ -1309,7 +1564,7 @@ void GlRaceRenderer::draw_results_overlay(EngineContext& ctx, const RectI& canva
     std::array<int, 6> drivers{};
     if (w.racers.size() > drivers.size()) return;
     RdBoardTotals totals{};
-    if (captions && total) {
+    if (total) {
         std::array<i32, 6> places{};
         for (std::size_t i = 0; i < w.racers.size(); ++i) places[i] = w.racers[i].finish_position;
         rd_board_totals(&totals, int(w.racers.size()), places.data(), res.scores.data());
@@ -1330,17 +1585,52 @@ void GlRaceRenderer::draw_results_overlay(EngineContext& ctx, const RectI& canva
     if (rival) row_mask &= rd_ghost_rows(ghost.centiseconds, w.timing.seconds);
 
     const i32 position = pursue ? 5 - res.revealed : res.revealed;
+    std::array<GLuint, 6> row_badge_tex{};
+    std::array<GLuint, 6> row_car_tex{};
+    bool has_board_override = false;
+    if (res.page <= 5 && res.reveal_width >= 0 && res.reveal_width <= 319) {
+        for (int i = 0; i < 6; ++i) {
+            if (!(row_mask & (1u << i))) continue;
+            const bool partial = i == position;
+            const bool complete = pursue ? i > position : i < position;
+            if (!complete && !(partial && res.reveal_width > 0)) continue;
+            row_badge_tex[i] = indexed_artwork("ui.rank_badge.", i);
+            const int driver = drivers[i];
+            const bool replay = driver == -1;
+            if (replay || (std::size_t(driver) < w.players.size() &&
+                           std::size_t(driver) < w.racers.size())) {
+                const int car = replay ? 11 : w.players[driver].car_model_id;
+                if (car >= 0 && car < 12) row_car_tex[i] = indexed_artwork("ui.lobby_car.", car);
+            }
+            has_board_override |= (row_badge_tex[i] != 0 || row_car_tex[i] != 0);
+        }
+        if (has_board_override && !hd && !pipeline_.prepare_rgba_layers()) {
+            row_badge_tex = {};
+            row_car_tex = {};
+            has_board_override = false;
+        }
+    }
+
     const u8* layer = w.raster.result_layer.data();
     std::array<ui::MenuBandRow, 13> rows{}; // Title plus six names and six scores.
     std::array<ui::MenuBandGroup, 7> groups{};
     std::size_t used = 0;
-    if ((hd || captions) && res.page <= 5 && res.reveal_width >= 0 && res.reveal_width <= 319) {
+    std::vector<ui::MenuSprite> board_sprites;
+    if ((hd || captions || has_board_override) && res.page <= 5 && res.reveal_width >= 0 &&
+        res.reveal_width <= 319) {
+        const bool rebuild_text = !captions && has_board_override;
+        const bool draw_bitmap_panels = !hd || (!captions && !has_board_override);
         menu_scratch_.assign(320 * 480, 0);
         gfx::Renderer2D renderer;
-        const bool sprites = captions && menu_sprite_layer(renderer, ctx, menu_scratch_);
-        rows[0] = title(160, -8);
+        const bool can_sprites = (captions || has_board_override) &&
+                                 menu_sprite_layer(renderer, ctx, menu_scratch_);
+        rows[0] = title(160, -8, draw_bitmap_panels);
         if (captions && labels.prompt)
             captions->lines.push_back({320, 464, lft_small, labels.prompt, true});
+        if (rebuild_text && can_sprites) {
+            draw_text_readonly(ctx.fonts, ctx.sprites, renderer, labels.title, w.hud_fonts[4],
+                               160, 13, 1);
+        }
         groups[0] = {{rows.data(), 1}};
         used = 1;
         const auto layout = rd_board_layout(points, pursue);
@@ -1351,48 +1641,97 @@ void GlRaceRenderer::draw_results_overlay(EngineContext& ctx, const RectI& canva
             if (!complete && !(partial && res.reveal_width > 0)) continue;
             const int y = 40 + i * 60;
             const int dst_y = 61 + i * 40; // Source y=33 maps to y=54 in the 640x480 board.
-            if (sprites)
-                renderer.draw_sprite(*w.raster.result_sprites, w.raster.badges[i],
-                                     {layout.badge * 256, (y + 8) * 256});
             auto* row = rows.data() + 1 + i * 2;
-            row[0] = panel(layout.name_x, y, layout.name_width, 160 + layout.name_x, dst_y);
+            row[0] = panel(layout.name_x, y, layout.name_width, 160 + layout.name_x, dst_y,
+                           draw_bitmap_panels);
             if (layout.score_width) {
-                row[1] = panel(layout.score_x, y, layout.score_width, 160 + layout.score_x, dst_y);
+                row[1] = panel(layout.score_x, y, layout.score_width, 160 + layout.score_x, dst_y,
+                               draw_bitmap_panels);
             }
             const int clip = partial ? 160 + res.reveal_width : 0;
             groups[used++] = {{row, layout.score_width ? 2u : 1u}, clip};
-            if (!captions) continue;
+            if (!captions && !has_board_override) continue;
             const int driver = drivers[i];
             const bool replay = driver == -1;
             if (!replay && (std::size_t(driver) >= w.players.size() ||
                             std::size_t(driver) >= w.racers.size())) continue;
-            const int car = replay ? 11 : w.players[driver].car_model_id;
-            if (sprites && car >= 0 && car < 12) {
-                const int left = pursue ? 59 : points ? 34 : 1;
-                const int right = pursue ? 211 : points ? 235 : 269;
-                renderer.draw_sprite(*w.raster.result_sprites, w.raster.result_cars[car],
-                                     {(i % 2 ? right : left) * 256, (y - 3) * 256});
-            }
             const auto name = replay ? initials(ghost.name) : initials(w.players[driver].driver_name);
-            captions->lines.push_back({160 + (pursue ? 173 : points ? 147 : 113), dst_y + 12,
-                                       lft_red_lite, name, true, clip});
+            const int name_x = pursue ? 173 : points ? 147 : 113;
+            if (captions) {
+                captions->lines.push_back({160 + name_x, dst_y + 12, lft_red_lite, name, true, clip});
+            } else if (rebuild_text && can_sprites) {
+                draw_text_readonly(ctx.fonts, ctx.sprites, renderer, name, w.hud_fonts[4],
+                                   name_x, y + 12, 1);
+            }
             if (!pursue) {
                 std::string value;
                 if (replay) value = RacerState::clock_text(ghost.centiseconds * .01);
                 else if (total) value = std::to_string(totals.score_work[i + 1]);
                 else if (points) value = std::to_string(w.points(driver));
                 else value = RacerState::clock_text(w.racers[driver].race_time_snapshot);
-                captions->lines.push_back({160 + (points ? 207 : 206), dst_y + 12,
-                                           lft_red_lite, value, true, clip});
+                const int val_x = points ? 207 : 206;
+                if (captions) {
+                    captions->lines.push_back({160 + val_x, dst_y + 12, lft_red_lite, value, true, clip});
+                } else if (rebuild_text && can_sprites) {
+                    draw_text_readonly(ctx.fonts, ctx.sprites, renderer, value, w.hud_fonts[4],
+                                       val_x, y + 12, 1);
+                }
             }
         }
-        if (!captions) keep_foreground(menu_scratch_, w.raster.result_layer);
+        if (rebuild_text && hd) strip_band_fill(menu_scratch_, 0xFD);
+        if (rebuild_text && can_sprites && labels.prompt && *labels.prompt) {
+            draw_text_readonly(ctx.fonts, ctx.sprites, renderer, labels.prompt, w.hud_fonts[7],
+                               160, 412, 1);
+            if (renderer.configure(menu_scratch_.data(), 640, 640, 240, 8) &&
+                renderer.set_clip(0, 0, 640, 240)) {
+                draw_text_readonly(ctx.fonts, ctx.sprites, renderer, labels.prompt, w.hud_fonts[8],
+                                   320, 211, 1);
+                renderer.configure(menu_scratch_.data(), 320, 320, 480, 8);
+                renderer.set_clip(0, 0, 320, 480);
+            }
+        }
+        if (can_sprites) {
+            for (int i = 0; i < 6; ++i) {
+                if (!(row_mask & (1u << i))) continue;
+                const bool partial = i == position;
+                const bool complete = pursue ? i > position : i < position;
+                if (!complete && !(partial && res.reveal_width > 0)) continue;
+                const int y = 40 + i * 60;
+                const int dst_y = 61 + i * 40;
+                const int clip = partial ? 160 + res.reveal_width : 0;
+                if (row_badge_tex[i]) {
+                    board_sprites.push_back({row_badge_tex[i], static_cast<f32>(160 + layout.badge),
+                                             static_cast<f32>(dst_y + 8), 29.0f, 24.0f, clip});
+                } else {
+                    renderer.draw_sprite(*w.raster.result_sprites, w.raster.badges[i],
+                                         {layout.badge * 256, (y + 8) * 256});
+                }
+                const int driver = drivers[i];
+                const bool replay = driver == -1;
+                if (!replay && (std::size_t(driver) >= w.players.size() ||
+                                std::size_t(driver) >= w.racers.size())) continue;
+                const int car = replay ? 11 : w.players[driver].car_model_id;
+                if (car >= 0 && car < 12) {
+                    const int left = pursue ? 59 : points ? 34 : 1;
+                    const int right = pursue ? 211 : points ? 235 : 269;
+                    const int cx = (i % 2) ? right : left;
+                    if (row_car_tex[i]) {
+                        board_sprites.push_back({row_car_tex[i], static_cast<f32>(160 + cx),
+                                                 static_cast<f32>(dst_y - 3), 51.0f, 44.0f, clip});
+                    } else {
+                        renderer.draw_sprite(*w.raster.result_sprites, w.raster.result_cars[car],
+                                             {cx * 256, (y - 3) * 256});
+                    }
+                }
+            }
+        }
+        if (!captions && !has_board_override) keep_foreground(menu_scratch_, w.raster.result_layer);
         layer = menu_scratch_.data();
     }
     overlay_scratch_.assign(640 * 480, 0);
     rd_results_blit(layer, overlay_scratch_.data(), id_lut_.data(), 640, 480, res.page,
                     w.settings.game_mode, row_mask, position, res.reveal_width);
-    present(overlay_scratch_, 640, 480, std::span(groups).first(used));
+    present(overlay_scratch_, 640, 480, std::span(groups).first(used), board_sprites);
 }
 
 void GlRaceRenderer::draw_corners_overlay(EngineContext& ctx, const RectI& canvas,
@@ -1424,7 +1763,7 @@ void GlRaceRenderer::draw_corners_overlay(EngineContext& ctx, const RectI& canva
     }
 }
 
-void GlRaceRenderer::draw_pause_overlay(const EngineContext& ctx, const RectI& canvas,
+void GlRaceRenderer::draw_pause_overlay(EngineContext& ctx, const RectI& canvas,
                                         const ui::MenuLayers* hd, MenuCaptions* captions) {
     if (!ctx.platform.race_paused) return;
     const auto& scratch = ctx.world.pause.scratch;
@@ -1451,7 +1790,10 @@ void GlRaceRenderer::draw_pause_overlay(const EngineContext& ctx, const RectI& c
     const i32 dw = 320 * scale;
     const i32 dh = h * scale;
     const RectI dst = {canvas.x + (canvas.w - dw) / 2, canvas.y + (canvas.h - dh) / 2, dw, dh};
-    if (hd || captions) {
+    const GLuint credit_tex = artwork("ui.credit_icon");
+    std::vector<ui::MenuSprite> pause_sprites;
+    const RectI full = {dst.x, dst.y - top_row * scale, dw, 100 * scale};
+    if (hd || captions || credit_tex != 0) {
         // The same read-only layout adapter as Engine::draw_pause handles the six
         // languages, confirmations, disabled entries, CD track value and credits.
         const auto& w = ctx.world;
@@ -1469,62 +1811,97 @@ void GlRaceRenderer::draw_pause_overlay(const EngineContext& ctx, const RectI& c
         PauseLayout layout{};
         menu_scratch_.resize(PAUSE_BYTES);
         if (!rd_pause_layout(&input, &layout, menu_scratch_.data())) return;
-        auto mask = std::span(menu_scratch_).subspan(PAUSE_OFFSET);
-        std::array<gfx::MenuPanel, 5> tiles{};
-        std::array<ui::MenuBandRow, 5> rows{};
-        for (int i = 0; i < layout.panels_used; ++i) {
-            const auto& p = layout.panels[i];
-            tiles[i] = {p.x, p.cell, p.width, p.offset, p.alternate};
-            rows[i] = {p.x, p.cell, p.width, p.offset, bool(p.alternate)};
-        }
-        const auto panels = std::span(tiles).first(layout.panels_used);
-        const auto& atlas = ctx.menu_graphics.panel_tiles;
-        if (!hd || !captions) {
-            gfx::draw_menu_panels(mask, 320, atlas, panels.first(layout.first_batch));
-            gfx::draw_menu_panels(mask, 320, atlas, panels.subspan(layout.first_batch));
-        }
-        if (captions) {
-            using enum ui::UiFontId;
-            constexpr ui::UiFontId slots[] = {lft_red_dark, lft_red_lite, lft_blue_dark,
-                                               lft_blue_lite, lft_red_grey};
-            for (int i = 0; i < layout.labels_used; ++i) {
-                const auto& l = layout.labels[i];
-                captions->lines.push_back({l.x, l.y, slots[l.font], l.text, l.alignment == 1});
+        const bool replace_credit =
+            credit_tex != 0 && layout.icons_used > 0 && (hd != nullptr || pipeline_.prepare_rgba_layers());
+        if (hd || captions || replace_credit) {
+            auto mask = std::span(menu_scratch_).subspan(PAUSE_OFFSET);
+            std::array<gfx::MenuPanel, 5> tiles{};
+            std::array<ui::MenuBandRow, 5> rows{};
+            for (int i = 0; i < layout.panels_used; ++i) {
+                const auto& p = layout.panels[i];
+                tiles[i] = {p.x, p.cell, p.width, p.offset, p.alternate};
+                rows[i] = {p.x, p.cell, p.width, p.offset, bool(p.alternate)};
             }
-            gfx::Renderer2D renderer;
-            if (layout.icons_used && menu_sprite_layer(renderer, ctx, mask)) {
+            const auto panels = std::span(tiles).first(layout.panels_used);
+            const auto& atlas = ctx.menu_graphics.panel_tiles;
+            const bool draw_bitmap_panels = !hd || (!captions && !replace_credit);
+            if (draw_bitmap_panels) {
+                gfx::draw_menu_panels(mask, 320, atlas, panels.first(layout.first_batch));
+                gfx::draw_menu_panels(mask, 320, atlas, panels.subspan(layout.first_batch));
+            }
+            if (captions) {
+                using enum ui::UiFontId;
+                constexpr ui::UiFontId slots[] = {lft_red_dark, lft_red_lite, lft_blue_dark,
+                                                   lft_blue_lite, lft_red_grey};
+                for (int i = 0; i < layout.labels_used; ++i) {
+                    const auto& l = layout.labels[i];
+                    captions->lines.push_back({l.x, l.y, slots[l.font], l.text, l.alignment == 1});
+                }
+                if (!replace_credit) {
+                    gfx::Renderer2D renderer;
+                    if (layout.icons_used && menu_sprite_layer(renderer, ctx, mask)) {
+                        for (int i = 0; i < layout.icons_used; ++i) {
+                            const auto& icon = layout.icons[i];
+                            renderer.draw_sprite(*w.raster.result_sprites, w.raster.credit, {icon.x, icon.y});
+                        }
+                    }
+                }
+            } else if (replace_credit) {
+                gfx::Renderer2D renderer;
+                if (menu_sprite_layer(renderer, ctx, mask)) {
+                    for (int i = 0; i < layout.labels_used; ++i) {
+                        const auto& l = layout.labels[i];
+                        if (l.font == 2 || l.font == 3) continue;
+                        draw_text_readonly(ctx.fonts, ctx.sprites, renderer, l.text,
+                                           ctx.fonts.system_fonts[l.font], l.x, l.y, l.alignment);
+                    }
+                    if (hd) strip_band_fill(mask, 0xFD);
+                    for (int i = 0; i < layout.labels_used; ++i) {
+                        const auto& l = layout.labels[i];
+                        if (l.font != 2 && l.font != 3) continue;
+                        draw_text_readonly(ctx.fonts, ctx.sprites, renderer, l.text,
+                                           ctx.fonts.system_fonts[l.font], l.x, l.y, l.alignment);
+                    }
+                    if (hd) strip_band_fill(mask, 0xBC);
+                }
+            } else {
+                keep_foreground(mask, {layer, mask.size()});
+            }
+            if (replace_credit) {
                 for (int i = 0; i < layout.icons_used; ++i) {
                     const auto& icon = layout.icons[i];
-                    renderer.draw_sprite(*w.raster.result_sprites, w.raster.credit, {icon.x, icon.y});
+                    pause_sprites.push_back({credit_tex, static_cast<f32>(icon.x) / 256.0f,
+                                             static_cast<f32>(icon.y) / 256.0f, 28.0f, 25.0f, 0});
                 }
             }
-        } else {
-            keep_foreground(mask, {layer, mask.size()});
+            if (hd) {
+                const ui::MenuBandGroup group{std::span(rows).first(layout.panels_used)};
+                auto frame = *hd;
+                frame.canvas = to_pixel_rect(full);
+                frame.width = 320;
+                frame.height = 100;
+                frame.groups = {&group, 1};
+                draw_menu_foreground(ctx, frame, mask, captions, pause_sprites);
+                return;
+            }
+            if (captions) {
+                captions->dst = full;
+                captions->width = 320;
+                captions->height = 100;
+                // Pause can cover a live Results board. Defer its bitmap panels too
+                // in that case, so the board labels cannot print over them.
+                if (w.results.page) {
+                    captions->foreground = mask;
+                    captions->sprites = std::move(pause_sprites);
+                    return;
+                }
+            }
+            layer = mask.data();
         }
-        const RectI full = {dst.x, dst.y - top_row * scale, dw, 100 * scale};
-        if (hd) {
-            const ui::MenuBandGroup group{std::span(rows).first(layout.panels_used)};
-            auto frame = *hd;
-            frame.canvas = to_pixel_rect(full);
-            frame.width = 320;
-            frame.height = 100;
-            frame.groups = {&group, 1};
-            draw_menu_foreground(ctx, frame, mask, captions);
-            return;
-        }
-        captions->dst = full;
-        captions->width = 320;
-        captions->height = 100;
-        // Pause can cover a live Results board. Defer its bitmap panels too
-        // in that case, so the board labels cannot print over them.
-        if (w.results.page) {
-            captions->foreground = mask;
-            return;
-        }
-        layer = mask.data();
     }
     pipeline_.draw_overlay_buffer(to_pixel_rect(dst), misc_overlay_tex_,
                                   std::span<const u8>(layer + top_row * 320, h * 320), 320, h, 3);
+    if (!pause_sprites.empty()) defer_indexed_sprites(full, 320, 100, pause_sprites, &dst);
 }
 
 void GlRaceRenderer::render_race(EngineContext& ctx, int fb_w, int fb_h, const EnhancedConfig& cfg,
@@ -1667,14 +2044,19 @@ void GlRaceRenderer::render_race(EngineContext& ctx, int fb_w, int fb_h, const E
             // Bitmap panels and sprites used the indexed palette blend. Map
             // just their captions through the same fit to the final target.
             for (const MenuCaptions* text : {&results, &pause}) {
-                if (text->lines.empty()) continue;
+                if (text->lines.empty() && text->sprites.empty()) continue;
                 auto region = layout;
                 region.canvas = text->dst;
                 frame.canvas = to_pixel_rect(resolved_canvas(region, fb_w, fb_h));
                 frame.width = text->width;
                 frame.height = text->height;
-                if (text->foreground.empty()) menus_->render_text(frame, text->lines);
-                else draw_menu_foreground(ctx, frame, text->foreground, text);
+                if (text->foreground.empty()) {
+                    if (!text->sprites.empty())
+                        menus_->render_premultiplied_sprites(frame, text->sprites);
+                    if (!text->lines.empty()) menus_->render_text(frame, text->lines);
+                } else {
+                    draw_menu_foreground(ctx, frame, text->foreground, text);
+                }
             }
         }
         last_stats_.hud_overlay_ms += static_cast<f64>(SDL_GetTicksNS() - resolved) * 1e-6;

@@ -619,6 +619,7 @@ if(RD_BUILD_SDL3)
     target_link_libraries(rd_launcher_ui PUBLIC rd_launcher rd_ui_gl rd_backend_headless PkgConfig::SDL3)
     target_compile_options(rd_launcher_ui PRIVATE ${RD_COMMON_FLAGS})
     add_library(rd_enhanced_sdl STATIC
+        enhanced/src/gl_artwork_store.cpp
         enhanced/src/gl_ui_renderer.cpp
         enhanced/src/gl_race_renderer.cpp
         enhanced/src/hd_in_game_menu_renderer.cpp
@@ -648,7 +649,7 @@ if(RD_BUILD_SDL3)
     add_executable(racing_dynamite_tools
         apps/racing_dynamite_tools/main.cpp
     )
-    target_link_libraries(racing_dynamite_tools PRIVATE rd_mod_tools rd_assets_core rd_enhanced_sdl rd_enhanced rd_ui_gl rd_ui_core rd_backend_headless PkgConfig::SDL3 PkgConfig::CD_DEPS)
+    target_link_libraries(racing_dynamite_tools PRIVATE rd_mod_tools rd_assets_core rd_enhanced_sdl rd_enhanced rd_ui_gl rd_ui_core rd_backend_headless PkgConfig::SDL3 PkgConfig::CD_DEPS PkgConfig::ASSET_DEPS)
     target_compile_options(racing_dynamite_tools PRIVATE ${RD_COMMON_FLAGS})
     target_link_options(racing_dynamite_tools PRIVATE ${RD_LINK_FLAGS})
 endif()

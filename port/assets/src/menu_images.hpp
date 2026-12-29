@@ -8,19 +8,23 @@ namespace rd::assets::detail {
 
 struct Sheet {
     const char* path;
+    const char* palette;
     int width, height;
+    bool opaque = false;
 };
 
 // The registry and exporter use the same IDs, sizes and ordering. Offsets
 // refer to decoded pixels, so the system sheet excludes its PIC header.
 template<class Emit>
 void each_menu_image(Emit emit) {
-    constexpr Sheet logo{"BALTAZAR/DATA/IGN_LOGO.PIC", 173, 57};
-    constexpr Sheet flags{"BALTAZAR/DATA/FLAGGOR.PIC", 61, 636};
-    constexpr Sheet cars{"BALTAZAR/DATA/BILAR.PIC", 186, 671};
-    constexpr Sheet tracks{"BALTAZAR/DATA/TRK_SPR.PIC", 115, 693};
-    constexpr Sheet frame{"BALTAZAR/DATA/CAR_SEL.PIC", 255, 74};
-    constexpr Sheet system{"N_SYSGFX.PIC", 256, 412};
+    constexpr const char* kMenuPalette = "BALTAZAR/DATA/MENU.COL";
+    constexpr Sheet logo{"BALTAZAR/DATA/IGN_LOGO.PIC", kMenuPalette, 173, 57, false};
+    constexpr Sheet flags{"BALTAZAR/DATA/FLAGGOR.PIC", kMenuPalette, 61, 636, false};
+    constexpr Sheet cars{"BALTAZAR/DATA/BILAR.PIC", kMenuPalette, 186, 671, false};
+    constexpr Sheet tracks{"BALTAZAR/DATA/TRK_SPR.PIC", kMenuPalette, 115, 693, false};
+    constexpr Sheet frame{"BALTAZAR/DATA/CAR_SEL.PIC", kMenuPalette, 255, 74, false};
+    constexpr Sheet system{"N_SYSGFX.PIC", kMenuPalette, 256, 412, false};
+    constexpr Sheet trophies{"POKAL.PIC", kMenuPalette, 207, 426, false};
 
     emit({"ui.logo", logo.width, logo.height}, logo, 0);
     for (int i = 0; i < 12; ++i)
@@ -38,6 +42,34 @@ void each_menu_image(Emit emit) {
         emit({"ui.lobby_car." + std::to_string(i), 51, 44}, system, i / 4 * 44 * 256 + i % 4 * 51);
     emit({"ui.credit_logo.0", 253, 58}, system, 0xfb4e - formats::kPicHeaderSize);
     emit({"ui.credit_logo.1", 126, 106}, system, 0x1354e - formats::kPicHeaderSize);
+    emit({"ui.loading_emblem", 61, 58}, system, 0xc1e7 - formats::kPicHeaderSize);
+    for (int i = 0; i < 6; ++i)
+        emit({"ui.rank_badge." + std::to_string(i), 29, 24}, system, (80 + 24 * i) * 256 + 227);
+    emit({"ui.credit_icon", 28, 25}, system, 204);
+    emit({"ui.game_over", 153, 50}, system, 190 * 256);
+
+    constexpr int trophy_top[] = {0, 103, 197, 333};
+    constexpr int trophy_w[] = {61, 61, 69, 61};
+    constexpr int trophy_h[] = {103, 94, 136, 93};
+    for (int tier = 0; tier < 4; ++tier) {
+        for (int place = 0; place < 3; ++place) {
+            emit({"hud.trophy." + std::to_string(tier) + "." + std::to_string(place),
+                  trophy_w[tier], trophy_h[tier]},
+                 trophies, static_cast<std::size_t>(trophy_top[tier]) * 207u + place * trophy_w[tier]);
+        }
+    }
+
+    constexpr Sheet loading_tracks[] = {
+        {"LEVELS/CANADA/CANADA.PIC", "LEVELS/CANADA/CANADA.COL", 320, 200, true},
+        {"LEVELS/USA/USA.PIC", "LEVELS/USA/USA.COL", 320, 200, true},
+        {"LEVELS/CARIB/CARIB.PIC", "LEVELS/CARIB/CARIB.COL", 320, 200, true},
+        {"LEVELS/BRAZIL/BRAZIL.PIC", "LEVELS/BRAZIL/BRAZIL.COL", 320, 200, true},
+        {"LEVELS/AUSTRIA/AUSTRIA.PIC", "LEVELS/AUSTRIA/AUSTRIA.COL", 320, 200, true},
+        {"LEVELS/ICELAND/ICELAND.PIC", "LEVELS/ICELAND/ICELAND.COL", 320, 200, true},
+        {"LEVELS/JAPAN/JAPAN.PIC", "LEVELS/JAPAN/JAPAN.COL", 320, 200, true},
+    };
+    for (int i = 0; i < 7; ++i)
+        emit({"loading.track." + std::to_string(i), 320, 200}, loading_tracks[i], 0);
 }
 
 } // namespace rd::assets::detail

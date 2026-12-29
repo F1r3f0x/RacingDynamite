@@ -219,6 +219,14 @@ void test_partial_pack(const fs::path& root) {
     overrides["ui.track_card.2"] = {{"path", "ui/logo.png"}, {"logical_size", {115, 693}}};
     overrides["ui.flag.0"] = {{"path", "missing.png"}};
     overrides["ui.credit_logo.1"] = {{"path", "ui/logo.png"}};
+    overrides["ui.rank_badge.5"] = {{"path", "ui/logo.png"}, {"logical_size", {29, 24}}};
+    overrides["ui.credit_icon"] = {{"path", "ui/logo.png"}, {"logical_size", {28, 25}}};
+    overrides["ui.game_over"] = {{"path", "ui/logo.png"}, {"logical_size", {153, 50}}};
+    overrides["ui.loading_emblem"] = {{"path", "ui/logo.png"}, {"logical_size", {61, 58}}};
+    overrides["hud.trophy.2.0"] = {{"path", "ui/logo.png"}, {"logical_size", {69, 136}}};
+    overrides["hud.trophy.0.1"] = {{"path", "ui/logo.png"}, {"logical_size", {69, 136}}};
+    overrides["loading.track.6"] = {{"path", "ui/logo.png"}, {"logical_size", {320, 200}}};
+    overrides["loading.track.0"] = {{"path", "ui/logo.png"}, {"logical_size", {640, 480}}};
     overrides["ui.lobby_car.*"] = {{"path", "ui/logo.png"}};
     overrides["ui.flag.12"] = {{"path", "ui/logo.png"}};
     write(lower / "pack.json", base.dump());
@@ -228,12 +236,15 @@ void test_partial_pack(const fs::path& root) {
     options.cli_packs = {lower, higher};
     AssetRegistry registry;
     registry.load(options);
-    require(registry.diagnostics().size() == 2, "only invalid registered IDs should produce warnings");
+    require(registry.diagnostics().size() == 4, "only invalid registered IDs should produce warnings");
     require(!registry.find("ui.flag.12") && !registry.find("ui.lobby_car.*"), "unexpected extra ID");
     for (const auto& spec : rd::assets::menu_images()) {
         const auto* found = registry.find(spec.id);
         const bool replaced = spec.id == "ui.logo" || spec.id == "ui.car_banner.10" ||
-                              spec.id == "ui.credit_logo.1";
+                              spec.id == "ui.credit_logo.1" || spec.id == "ui.rank_badge.5" ||
+                              spec.id == "ui.credit_icon" || spec.id == "ui.game_over" ||
+                              spec.id == "ui.loading_emblem" || spec.id == "hud.trophy.2.0" ||
+                              spec.id == "loading.track.6";
         require(found && found->pixels.front() == (replaced ? 20 : 10), "wrong winner for " + spec.id);
     }
 }
@@ -283,17 +294,20 @@ void test_export(const fs::path& root) {
             "missing source files should not publish a pack");
 
     // Generate coordinate-coded sheets. Their embedded palettes are all black,
-    // so the round trip also checks that MENU.COL supplies the output colors.
-    std::vector<rd::u8> col(rd::formats::kColFileSize);
-    rd::BinaryWriter palette(col);
-    palette.write_u32_le(col.size());
-    palette.write_u32_le(rd::formats::kColSignature);
-    for (int i = 0; i < 256; ++i) {
-        palette.write_u8(i);
-        palette.write_u8(255 - i);
-        palette.write_u8(42);
-    }
-    require(files.write_user_file("BALTAZAR/DATA/MENU.COL", col), "cannot create test palette");
+    // so the round trip also checks that each .COL file supplies the output colors.
+    auto make_col = [&](const std::string& name, int blue_tag) {
+        std::vector<rd::u8> col(rd::formats::kColFileSize);
+        rd::BinaryWriter palette(col);
+        palette.write_u32_le(col.size());
+        palette.write_u32_le(rd::formats::kColSignature);
+        for (int i = 0; i < 256; ++i) {
+            palette.write_u8(i);
+            palette.write_u8(255 - i);
+            palette.write_u8(blue_tag);
+        }
+        require(files.write_user_file(name, col), "cannot create test palette " + name);
+    };
+    make_col("BALTAZAR/DATA/MENU.COL", 42);
     auto sheet = [&](const std::string& name, int width, int height) {
         std::vector<rd::u8> bytes(rd::formats::kPicHeaderSize + width * height);
         rd::BinaryWriter header(bytes);
@@ -312,11 +326,23 @@ void test_export(const fs::path& root) {
     sheet("BALTAZAR/DATA/BILAR.PIC", 186, 671);
     sheet("BALTAZAR/DATA/TRK_SPR.PIC", 115, 693);
     sheet("BALTAZAR/DATA/CAR_SEL.PIC", 255, 74);
-    sheet("N_SYSGFX.PIC", 256, 411);
-    require(!rd::assets::export_menu_assets(files, dest, error) && !fs::exists(dest) &&
-                error.find("N_SYSGFX.PIC") != std::string::npos,
-            "bad final sheet must not leave a partial pack");
     sheet("N_SYSGFX.PIC", 256, 412);
+    sheet("POKAL.PIC", 207, 425);
+    require(!rd::assets::export_menu_assets(files, dest, error) && !fs::exists(dest) &&
+                error.find("POKAL.PIC") != std::string::npos,
+            "bad trophy sheet must not leave a partial pack");
+    sheet("POKAL.PIC", 207, 426);
+    constexpr const char* kTracks[] = {"CANADA", "USA", "CARIB", "BRAZIL",
+                                       "AUSTRIA", "ICELAND", "JAPAN"};
+    for (int t = 0; t < 7; ++t) {
+        const std::string base = std::string("LEVELS/") + kTracks[t] + "/" + kTracks[t];
+        make_col(base + ".COL", 100 + t * 17);
+        if (t < 6) sheet(base + ".PIC", 320, 200);
+    }
+    require(!rd::assets::export_menu_assets(files, dest, error) && !fs::exists(dest) &&
+                error.find("JAPAN.PIC") != std::string::npos,
+            "missing final loading screen must not leave a partial pack");
+    sheet("LEVELS/JAPAN/JAPAN.PIC", 320, 200);
     require(rd::assets::export_menu_assets(files, dest, error), error);
     require(error.empty(), "successful exporter left an error");
     require(!rd::assets::export_menu_assets(files, dest, error), "refuse existing destination");
@@ -325,16 +351,18 @@ void test_export(const fs::path& root) {
     options.cli_packs = {dest};
     AssetRegistry registry;
     registry.load(options);
-    require(rd::assets::menu_images().size() == 46 && registry.diagnostics().empty(),
-            "exported pack or menu catalog is incomplete");
-    auto check = [&](const std::string& id, int w, int h, int left, int top) {
+    require(rd::assets::menu_images().size() == 74 && registry.diagnostics().empty(),
+            "exported pack or artwork catalog is incomplete");
+    auto check = [&](const std::string& id, int w, int h, int left, int top, int blue_tag = 42,
+                     bool opaque = false) {
         const auto* img = registry.find(id);
         require(img && img->width == w && img->height == h, "wrong size for " + id);
         for (int y = 0; y < h; ++y) {
             for (int x = 0; x < w; ++x) {
                 const auto index = (x + left + 13 * (y + top)) & 255;
                 const auto* p = img->pixels.data() + 4 * (x + y * w);
-                if (p[0] != index || p[1] != 255 - index || p[2] != 42 || p[3] != (index ? 255 : 0))
+                const int expected_a = (opaque || index) ? 255 : 0;
+                if (p[0] != index || p[1] != 255 - index || p[2] != blue_tag || p[3] != expected_a)
                     throw std::runtime_error("wrong crop, palette or alpha for " + id);
             }
         }
@@ -351,6 +379,123 @@ void test_export(const fs::path& root) {
     check("ui.car_select_frame", 255, 74, 0, 0);
     check("ui.credit_logo.0", 253, 58, 0, 248);
     check("ui.credit_logo.1", 126, 106, 0, 306);
+    check("ui.loading_emblem", 61, 58, 153, 190);
+    for (int i = 0; i < 6; ++i)
+        check("ui.rank_badge." + std::to_string(i), 29, 24, 227, 80 + 24 * i);
+    check("ui.credit_icon", 28, 25, 204, 0);
+    check("ui.game_over", 153, 50, 0, 190);
+    constexpr int trophy_top[] = {0, 103, 197, 333};
+    constexpr int trophy_w[] = {61, 61, 69, 61};
+    constexpr int trophy_h[] = {103, 94, 136, 93};
+    for (int tier = 0; tier < 4; ++tier) {
+        for (int place = 0; place < 3; ++place) {
+            check("hud.trophy." + std::to_string(tier) + "." + std::to_string(place),
+                  trophy_w[tier], trophy_h[tier], place * trophy_w[tier], trophy_top[tier]);
+        }
+    }
+    for (int t = 0; t < 7; ++t) {
+        check("loading.track." + std::to_string(t), 320, 200, 0, 0, 100 + t * 17, true);
+    }
+}
+
+std::vector<rd::u8> make_synthetic_sfnt(rd::u8 marker) {
+    // Minimal structurally valid SFNT container (6 required tables: head, cmap, hhea, maxp, hmtx, glyf).
+    constexpr const char* kTags[6] = {"head", "cmap", "hhea", "maxp", "hmtx", "glyf"};
+    std::vector<rd::u8> out(12 + 6 * 16 + 6 * 4, 0);
+    // Magic 0x00010000 + numTables=6
+    out[0] = 0x00;
+    out[1] = 0x01;
+    out[2] = 0x00;
+    out[3] = 0x00;
+    out[4] = 0x00;
+    out[5] = 0x06;
+    const std::uint32_t data_base = 12 + 6 * 16;
+    for (std::uint32_t i = 0; i < 6; ++i) {
+        const std::size_t rec = 12 + i * 16;
+        out[rec + 0] = static_cast<rd::u8>(kTags[i][0]);
+        out[rec + 1] = static_cast<rd::u8>(kTags[i][1]);
+        out[rec + 2] = static_cast<rd::u8>(kTags[i][2]);
+        out[rec + 3] = static_cast<rd::u8>(kTags[i][3]);
+        const std::uint32_t off = data_base + i * 4;
+        out[rec + 8] = static_cast<rd::u8>((off >> 24) & 0xFF);
+        out[rec + 9] = static_cast<rd::u8>((off >> 16) & 0xFF);
+        out[rec + 10] = static_cast<rd::u8>((off >> 8) & 0xFF);
+        out[rec + 11] = static_cast<rd::u8>(off & 0xFF);
+        out[rec + 15] = 4; // length = 4
+        out[off] = marker;
+    }
+    return out;
+}
+
+void write_bytes(const fs::path& path, const std::vector<rd::u8>& bytes) {
+    fs::create_directories(path.parent_path());
+    std::ofstream out(path, std::ios::binary);
+    out.write(reinterpret_cast<const char*>(bytes.data()),
+              static_cast<std::streamsize>(bytes.size()));
+    require(out.good(), "failed to write " + path.string());
+}
+
+void test_menu_fonts(const fs::path& root) {
+    require(rd::assets::menu_fonts().size() == 9, "expected 9 menu/UI font slots");
+    const auto base = root / "fonts_test";
+    const auto pack_a = base / "a";
+    const auto pack_b = base / "b";
+    write_bytes(pack_a / "fonts" / "a.ttf", make_synthetic_sfnt(0x11));
+    write_bytes(pack_b / "fonts" / "b.ttf", make_synthetic_sfnt(0x22));
+    write_bytes(pack_b / "fonts" / "bad_magic.ttf", {'N', 'O', 'P', 'E', 0, 0, 0, 0, 0, 0, 0, 0});
+    {
+        auto trunc = make_synthetic_sfnt(0x33);
+        trunc.resize(20);
+        write_bytes(pack_b / "fonts" / "truncated.ttf", trunc);
+    }
+    write(pack_a / "pack.json", R"({
+      "schema_version": 1,
+      "id": "font_a",
+      "overrides": {
+        "font.menu.red_lite": {
+          "path": "fonts/a.ttf",
+          "bevel": { "face": [10, 200, 255], "shine": [180, 255, 255], "shade": [0, 90, 150] }
+        },
+        "font.ui.small": { "path": "fonts/a.ttf" }
+      }
+    })");
+    write(pack_b / "pack.json", R"({
+      "schema_version": 1,
+      "id": "font_b",
+      "overrides": {
+        "font.menu.red_lite": { "path": "fonts/bad_magic.ttf" },
+        "font.menu.blue_lite": { "path": "fonts/b.ttf" },
+        "font.menu.red_dark": { "path": "fonts/truncated.ttf" },
+        "font.menu.red_grey": {
+          "path": "fonts/b.ttf",
+          "bevel": { "face": [300, 0, 0], "shine": [0, 0, 0], "shade": [0, 0, 0] }
+        },
+        "font.ui.mini": { "path": "../a/fonts/a.ttf" }
+      }
+    })");
+
+    PackOptions options;
+    options.cli_packs = {pack_a, pack_b};
+    AssetRegistry registry;
+    registry.load(options);
+
+    // pack_b's bad_magic must fall back to pack_a's valid font + bevel colors.
+    const auto* red_lite = registry.find_font("font.menu.red_lite");
+    require(red_lite && red_lite->ttf_bytes.size() == 132 && red_lite->ttf_bytes[12 + 6 * 16] == 0x11 &&
+                red_lite->bevel_colors &&
+                red_lite->bevel_colors->face == std::array<std::uint8_t, 3>{10, 200, 255} &&
+                red_lite->bevel_colors->shine == std::array<std::uint8_t, 3>{180, 255, 255} &&
+                red_lite->bevel_colors->shade == std::array<std::uint8_t, 3>{0, 90, 150},
+            "valid font.menu.red_lite must survive invalid override in later pack");
+    const auto* blue_lite = registry.find_font("font.menu.blue_lite");
+    require(blue_lite && blue_lite->ttf_bytes[12 + 6 * 16] == 0x22 && !blue_lite->bevel_colors,
+            "pack_b valid font.menu.blue_lite missing");
+    const auto* ui_small = registry.find_font("font.ui.small");
+    require(ui_small && !ui_small->bevel_colors, "pack_a valid font.ui.small missing");
+    require(!registry.find_font("font.menu.red_dark") && !registry.find_font("font.menu.red_grey") &&
+                !registry.find_font("font.ui.mini"),
+            "invalid, out-of-range bevel, and traversal fonts must be rejected");
+    require(registry.diagnostics().size() >= 4, "expected diagnostics for rejected font entries");
 }
 } // namespace
 
@@ -362,7 +507,8 @@ int main() {
         test_partial_pack(tmp.root);
         test_decoded_size(tmp.root);
         test_export(tmp.root);
-        std::cout << "Asset pack order, validation, image budget, fallback and menu export passed\n";
+        test_menu_fonts(tmp.root);
+        std::cout << "Asset pack order, validation, image/font budget, fallback and menu export passed\n";
         return 0;
     } catch (const std::exception& ex) {
         std::cerr << ex.what() << '\n';

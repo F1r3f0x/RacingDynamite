@@ -2,6 +2,7 @@
 
 #include <rd/assets/asset_exporter.hpp>
 #include <rd/core/engine.hpp>
+#include <rd/core/formats/fonts.hpp>
 #include <rd/enhanced/enhanced_clock.hpp>
 #include <rd/enhanced/enhanced_config.hpp>
 #include <rd/enhanced/enhanced_proxies.hpp>
@@ -11,20 +12,27 @@
 #include <rd/mod_tools/offscreen_viewport.hpp>
 #include <rd/mod_tools/track_diagnostics.hpp>
 #include <rd/mod_tools/track_inspector_tool.hpp>
+#include <rd/ui/beveled_font.hpp>
 #include <rd/ui/gl_frame_blitter.hpp>
 
 #include <SDL3/SDL.h>
 #include <imgui.h>
+#include <nlohmann/json.hpp>
+#include <png.h>
 
 #include <algorithm>
 #include <charconv>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
+#include <iomanip>
 #include <iostream>
 #include <memory>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <unistd.h>
 
 namespace {
 
@@ -114,11 +122,160 @@ struct TrackSession {
     }
 };
 
+bool write_rgba_png(const std::filesystem::path& output, int width, int height,
+                    const std::vector<rd::u8>& rgba, std::string& error) {
+    png_image image{};
+    image.version = PNG_IMAGE_VERSION;
+    image.width = static_cast<png_uint_32>(width);
+    image.height = static_cast<png_uint_32>(height);
+    image.format = PNG_FORMAT_RGBA;
+    if (!png_image_write_to_file(&image, output.c_str(), 0, rgba.data(), width * 4, nullptr)) {
+        error = std::string("failed to write PNG ") + output.string() + ": " + image.message;
+        png_image_free(&image);
+        return false;
+    }
+    return true;
+}
+
+std::string codepoint_hex(rd::u32 cp) {
+    std::ostringstream oss;
+    oss << "U+" << std::uppercase << std::hex << std::setw(4) << std::setfill('0') << cp;
+    return oss.str();
+}
+
+bool export_font_sheet_dir(rd::hal::IFileSystem& files, const std::filesystem::path& target,
+                           const std::string& font_ttf, int font_scale, std::string& error) {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    if (fs::exists(target, ec) || ec) {
+        error = "export requires a new directory: " + target.string();
+        return false;
+    }
+    rd::formats::LftFont lft{};
+    const rd::formats::LftFont* lft_ptr = nullptr;
+    std::vector<rd::u8> lft_bytes;
+    if (files.read_file("BALTAZAR/DATA/RED_LITE.LFT", lft_bytes) &&
+        rd::formats::load_lft_font(lft_bytes, lft)) {
+        lft_ptr = &lft;
+    }
+    rd::ui::BeveledFontExport exported{};
+    if (!rd::ui::export_beveled_font_glyphs(lft_ptr, font_ttf, font_scale, exported, &error)) {
+        return false;
+    }
+
+    const fs::path parent = target.has_parent_path() ? target.parent_path() : fs::current_path();
+    if (!fs::is_directory(parent, ec)) {
+        error = "parent directory does not exist: " + parent.string();
+        return false;
+    }
+    const fs::path staging = parent / (".font-export-tmp-" + std::to_string(getpid()));
+    fs::remove_all(staging, ec);
+    auto cleanup_staging = [&] { fs::remove_all(staging, ec); };
+    if (!fs::create_directory(staging, ec)) {
+        error = "cannot create staging directory: " + ec.message();
+        return false;
+    }
+    if (!fs::create_directory(staging / "glyphs", ec)) {
+        cleanup_staging();
+        error = "cannot create glyphs directory: " + ec.message();
+        return false;
+    }
+
+    for (const auto& style : exported.styles) {
+        const fs::path style_dir = staging / "glyphs" / style.name;
+        if (!fs::create_directory(style_dir, ec)) {
+            cleanup_staging();
+            error = "cannot create style directory: " + ec.message();
+            return false;
+        }
+        int max_w = 1;
+        for (const auto& g : style.glyphs) max_w = std::max(max_w, g.width);
+        constexpr int kCols = 16;
+        constexpr int kPad = 8;
+        const int cell_w = max_w + 2 * kPad;
+        const int cell_h = exported.cell_height + 2 * kPad;
+        const int rows = std::max(1, (static_cast<int>(style.glyphs.size()) + kCols - 1) / kCols);
+        const int sheet_w = kCols * cell_w;
+        const int sheet_h = rows * cell_h;
+        std::vector<rd::u8> sheet(static_cast<std::size_t>(sheet_w) * sheet_h * 4u, 0u);
+
+        for (std::size_t idx = 0; idx < style.glyphs.size(); ++idx) {
+            const auto& g = style.glyphs[idx];
+            if (!write_rgba_png(style_dir / (codepoint_hex(g.codepoint) + ".png"), g.width,
+                                g.height, g.rgba, error)) {
+                cleanup_staging();
+                return false;
+            }
+            const int col = static_cast<int>(idx) % kCols;
+            const int row = static_cast<int>(idx) / kCols;
+            const int ox = col * cell_w + (cell_w - g.width) / 2;
+            const int oy = row * cell_h + kPad;
+            for (int y = 0; y < g.height; ++y) {
+                std::memcpy(sheet.data() +
+                                (static_cast<std::size_t>(oy + y) * sheet_w + ox) * 4u,
+                            g.rgba.data() + static_cast<std::size_t>(y) * g.width * 4u,
+                            static_cast<std::size_t>(g.width) * 4u);
+            }
+        }
+        if (!write_rgba_png(staging / ("beveled_" + style.name + "_sheet.png"), sheet_w, sheet_h,
+                            sheet, error)) {
+            cleanup_staging();
+            return false;
+        }
+    }
+
+    nlohmann::ordered_json metrics;
+    metrics["source_ttf"] = exported.source_ttf;
+    metrics["scale"] = exported.scale;
+    metrics["cell_height"] = exported.cell_height;
+    metrics["cap_height"] = exported.cap_height;
+    metrics["baseline"] = exported.baseline;
+    metrics["reference_width"] = exported.reference_width;
+    metrics["space_advance"] = exported.space_advance;
+    auto& styles_json = metrics["styles"] = nlohmann::ordered_json::array();
+    for (const auto& s : exported.styles) styles_json.push_back(s.name);
+    auto& glyphs_json = metrics["glyphs"] = nlohmann::ordered_json::array();
+    for (const auto& g : exported.styles[0].glyphs) {
+        glyphs_json.push_back({
+            {"codepoint", g.codepoint},
+            {"hex", codepoint_hex(g.codepoint)},
+            {"width", g.width},
+            {"height", g.height},
+            {"advance", g.advance},
+            {"sx", g.sx},
+            {"sy", g.sy},
+            {"left", g.left},
+            {"top", g.top},
+            {"source_xmin", g.source_xmin},
+            {"source_ymax", g.source_ymax},
+        });
+    }
+    {
+        std::ofstream out(staging / "metrics.json", std::ios::binary);
+        out << metrics.dump(2) << '\n';
+        if (!out) {
+            cleanup_staging();
+            error = "failed to write metrics.json";
+            return false;
+        }
+    }
+
+    fs::rename(staging, target, ec);
+    if (ec) {
+        cleanup_staging();
+        error = "cannot publish font export directory: " + ec.message();
+        return false;
+    }
+    return true;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
     std::filesystem::path assets = "build/port-assets";
-    std::filesystem::path profile_path, export_dir;
+    std::filesystem::path profile_path, export_dir, export_font_dir;
+    std::string font_ttf;
+    int font_scale = 8;
     rd::i32 initial_track = 0;
     unsigned tick_limit = 0;
     bool vsync = true;
@@ -130,6 +287,20 @@ int main(int argc, char** argv) {
         } else if (arg == "--export-assets" && i + 1 < argc && export_dir.empty() &&
                    argv[i + 1][0] && !std::string_view(argv[i + 1]).starts_with("--")) {
             export_dir = argv[++i];
+        } else if (arg == "--export-font-sheet" && i + 1 < argc && export_font_dir.empty() &&
+                   argv[i + 1][0] && !std::string_view(argv[i + 1]).starts_with("--")) {
+            export_font_dir = argv[++i];
+        } else if (arg == "--font-ttf" && i + 1 < argc) {
+            font_ttf = argv[++i];
+        } else if (arg == "--font-scale" && i + 1 < argc) {
+            const std::string_view val = argv[++i];
+            int s = 0;
+            auto res = std::from_chars(val.data(), val.data() + val.size(), s);
+            if (res.ec != std::errc{} || res.ptr != val.data() + val.size() || s < 2 || s > 12) {
+                std::cerr << "Expected --font-scale 2..12\n";
+                return 2;
+            }
+            font_scale = s;
         } else if (arg == "--profile" && i + 1 < argc) {
             profile_path = argv[++i];
         } else if (arg == "--track" && i + 1 < argc) {
@@ -152,9 +323,15 @@ int main(int argc, char** argv) {
             vsync = false;
         } else {
             std::cerr << "Usage: racing_dynamite_tools [--assets DIR] [--profile DIR] "
-                         "[--track 0..6] [--ticks N] [--no-vsync] [--export-assets NEW_DIR]\n";
+                         "[--track 0..6] [--ticks N] [--no-vsync] [--export-assets NEW_DIR] "
+                         "[--export-font-sheet NEW_DIR [--font-ttf PATH] [--font-scale 2..12]]\n";
             return 2;
         }
+    }
+
+    if (!export_dir.empty() && !export_font_dir.empty()) {
+        std::cerr << "Use either --export-assets or --export-font-sheet, not both.\n";
+        return 2;
     }
 
     const std::filesystem::path data_dir = assets / "data";
@@ -182,7 +359,29 @@ int main(int argc, char** argv) {
             std::cerr << "Menu export failed: " << error << '\n';
             return 1;
         }
-        std::cout << "Exported menu artwork and pack.json to " << export_dir << '\n';
+        std::cout << "Exported 74 artwork PNGs and pack.json to " << export_dir << '\n';
+        return 0;
+    }
+
+    if (!export_font_dir.empty()) {
+        const auto absolute = std::filesystem::absolute(export_font_dir, ec);
+        if (ec) {
+            std::cerr << "Invalid export path: " << ec.message() << '\n';
+            return 1;
+        }
+        const auto relative = std::filesystem::relative(absolute, data_dir, ec);
+        if (ec || relative.empty() || *relative.begin() != "..") {
+            std::cerr << "Choose an export directory outside the retail data directory.\n";
+            return 1;
+        }
+        rd::headless::PosixCaseInsensitiveVfs files(data_dir);
+        std::string error;
+        if (!export_font_sheet_dir(files, export_font_dir, font_ttf, font_scale, error)) {
+            std::cerr << "Font sheet export failed: " << error << '\n';
+            return 1;
+        }
+        std::cout << "Exported beveled font sheets, glyphs and metrics.json to " << export_font_dir
+                  << '\n';
         return 0;
     }
 

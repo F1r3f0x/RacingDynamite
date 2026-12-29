@@ -43,6 +43,10 @@ class GlUiRenderer {
     void set_menu_assets(const rd::ui::MenuAssetBundle* assets);
     void set_hd_fonts(bool enabled) noexcept { hd_fonts_ = enabled; }
     void set_procedural_chrome(bool enabled) noexcept { procedural_chrome_ = enabled; }
+    bool set_font_override(rd::ui::UiFontId id, std::span<const u8> ttf_bytes,
+                           const rd::ui::BevelStyleOverride* style = nullptr);
+    void clear_font_overrides();
+    void set_font_overrides_enabled(bool enabled) noexcept;
 
     void draw_indexed_4_3(int fb_w, int fb_h, u32 width, u32 height, std::span<const u8> pixels,
                           const hal::Palette256& palette, u64 cache_key, MenuFilter filter,

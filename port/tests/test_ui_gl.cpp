@@ -2,6 +2,7 @@
 
 #include <rd/core/gfx/font_system.hpp>
 #include <rd/core/gfx/sprite_atlas.hpp>
+#include <rd/ui/beveled_font.hpp>
 #include <rd/ui/clay_context.hpp>
 #include <rd/ui/clay_gl_renderer.hpp>
 #include <rd/ui/gl_api.hpp>
@@ -25,6 +26,7 @@
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <set>
 #include <span>
@@ -295,6 +297,29 @@ void test_menu_artwork_order(const rd::ui::GlApi& gl, rd::ui::GlIndexedPipeline&
     pipeline.defer_rgba_layer(green.tex, canvas);
     resolve();
     check(14, 16, {0, 128, 0}, "Previous frame leaked into translucent artwork");
+
+    // Verify IgnitionMenuRenderer::render_premultiplied_sprites (premultiplied alpha,
+    // negative-origin canvas clipping and clip_right reveal clipping).
+    rd::ui::IgnitionMenuRenderer menu_renderer;
+    std::string err;
+    require(menu_renderer.init(gl, &err), "IgnitionMenuRenderer premul test init: " + err);
+    gl.BindFramebuffer(GL_FRAMEBUFFER, output.fbo);
+    gl.ClearColor(1.0f, 0.0f, 0.0f, 1.0f);
+    gl.Clear(GL_COLOR_BUFFER_BIT);
+    gl.BindFramebuffer(GL_FRAMEBUFFER, 0);
+    const rd::ui::MenuLayers frame{.fb_w = 32, .fb_h = 32, .target_fbo = output.fbo,
+                                   .canvas = {0, 0, 32, 32}, .width = 32, .height = 32};
+    const rd::ui::MenuSprite sprites[] = {
+        {green.tex, 0.0f, -8.0f, 24.0f, 20.0f, 16}, // Clipped top (<0) and right (clip_right=16)
+        {green.tex, 0.0f, -40.0f, 16.0f, 16.0f, 0}, // Completely off-canvas above top
+    };
+    menu_renderer.render_premultiplied_sprites(frame, sprites);
+    assert_gl_hygiene(gl, "render_premultiplied_sprites");
+    output.read_rgba(pixels);
+    check(8, 6, {127, 128, 0}, "Premultiplied sprite blended incorrectly over red");
+    check(20, 6, {255, 0, 0}, "Premultiplied sprite escaped clip_right");
+    check(8, 16, {255, 0, 0}, "Premultiplied sprite extended past bottom edge");
+    menu_renderer.shutdown();
 }
 
 void run_procedural_fallback_test(const rd::ui::GlApi& gl, rd::ui::GlIndexedPipeline& pipeline) {
@@ -623,10 +648,95 @@ void run_font_atlas_tests(const rd::ui::GlApi& gl, rd::headless::PosixCaseInsens
             "An unavailable bold font must leave retail lettering intact");
     backup_atlas.shutdown();
 
+    // 5. Per-slot beveled font overrides (blue/red independence, toggle, corrupt rejection) + export.
+    {
+        const std::string bold_path = rd::ui::find_default_beveled_ttf();
+        if (!bold_path.empty()) {
+            std::ifstream in(bold_path, std::ios::binary);
+            std::vector<rd::u8> ttf_bytes((std::istreambuf_iterator<char>(in)),
+                                          std::istreambuf_iterator<char>());
+            require(!ttf_bytes.empty(), "Failed to read default bold TTF bytes");
+
+            rd::ui::UiFontAtlas override_atlas;
+            require(override_atlas.init_cpu(&assets) && override_atlas.init_gl(gl),
+                    "override_atlas init failed");
+            const rd::ui::BevelStyleOverride cyan{{0, 240, 255}, {180, 255, 255}, {0, 120, 160}};
+            const rd::ui::BevelStyleOverride magenta{{255, 40, 220}, {255, 180, 255}, {150, 0, 120}};
+            require(override_atlas.set_beveled_font_override(rd::ui::UiFontId::lft_red_lite,
+                                                             ttf_bytes, &cyan),
+                    "set_beveled_font_override(red_lite) failed");
+            require(override_atlas.has_font_overrides(), "has_font_overrides must be true");
+            // Corrupt bytes must fail without clearing the valid red_lite override.
+            const std::vector<rd::u8> corrupt = {0, 1, 2, 3, 4, 5, 6, 7};
+            require(!override_atlas.set_beveled_font_override(rd::ui::UiFontId::lft_red_lite,
+                                                              corrupt, &magenta),
+                    "Corrupt font bytes must be rejected");
+
+            std::vector<rd::ui::GlyphQuad> red_q, blue_q;
+            override_atlas.layout_glyphs(rd::ui::UiFontId::lft_red_lite, 15, 0, 0, 0, "A", red_q,
+                                         TextMode::menu, true);
+            override_atlas.layout_glyphs(rd::ui::UiFontId::lft_blue_lite, 15, 0, 0, 0, "A", blue_q,
+                                         TextMode::menu, true);
+            require(!red_q.empty() && !blue_q.empty() &&
+                        (red_q[0].u0 != blue_q[0].u0 || red_q[0].v0 != blue_q[0].v0),
+                    "Overriding red_lite must not alias blue_lite bevel cells");
+            override_atlas.sync_gpu();
+
+            // Also override blue_lite separately with magenta, then toggle overrides off.
+            require(override_atlas.set_beveled_font_override(rd::ui::UiFontId::lft_blue_lite,
+                                                             ttf_bytes, &magenta),
+                    "set_beveled_font_override(blue_lite) failed");
+            override_atlas.set_font_overrides_enabled(false);
+            red_q.clear();
+            blue_q.clear();
+            override_atlas.layout_glyphs(rd::ui::UiFontId::lft_red_lite, 15, 0, 0, 0, "A", red_q,
+                                         TextMode::menu, true);
+            override_atlas.layout_glyphs(rd::ui::UiFontId::lft_blue_lite, 15, 0, 0, 0, "A", blue_q,
+                                         TextMode::menu, true);
+            require(!red_q.empty() && !blue_q.empty() && red_q[0].u0 == blue_q[0].u0 &&
+                        red_q[0].v0 == blue_q[0].v0,
+                    "Disabling font overrides must restore shared default red/blue bevel cells");
+            override_atlas.sync_gpu();
+            assert_gl_hygiene(gl, "UiFontAtlas font overrides");
+            override_atlas.shutdown();
+
+            // Verify beveled font glyph exporter (lite/dark/grey + ASCII + accents).
+            rd::ui::BeveledFontExport exp{};
+            std::string exp_err;
+            require(rd::ui::export_beveled_font_glyphs(assets.lft_font(rd::ui::UiFontId::lft_red_lite),
+                                                       bold_path, 6, exp, &exp_err),
+                    "export_beveled_font_glyphs failed: " + exp_err);
+            require(exp.styles.size() == 3 && exp.styles[0].name == "lite" &&
+                        exp.cell_height == 90 && exp.styles[0].glyphs.size() >= 90,
+                    "Unexpected beveled font export metadata");
+            bool found_a = false, found_aring = false;
+            for (const auto& g : exp.styles[0].glyphs) {
+                if (g.codepoint == 'A') {
+                    found_a = true;
+                    bool has_gold = false, has_dark = false;
+                    for (std::size_t i = 0; i < g.rgba.size(); i += 4) {
+                        if (g.rgba[i + 3] > 200 && g.rgba[i] > 200 && g.rgba[i + 1] > 180 &&
+                            g.rgba[i + 2] < 80) {
+                            has_gold = true;
+                        }
+                        if (g.rgba[i + 3] > 200 && g.rgba[i] < 20 && g.rgba[i + 1] < 20 &&
+                            g.rgba[i + 2] < 20) {
+                            has_dark = true;
+                        }
+                    }
+                    require(has_gold && has_dark,
+                            "Exported 'A' glyph missing gold bevel or black outline");
+                }
+                if (g.codepoint == 0x00C5) found_aring = true; // Å
+            }
+            require(found_a && found_aring, "Exported font missing 'A' or accented 'Å'");
+        }
+    }
+
     core_fonts.shutdown(core_sprites);
     core_sprites.shutdown();
     std::cout << "  [OK] UiFontAtlas verified (.LFT parity=" << core_w
-              << "px, FreeType2 fallback, Clay integration, 8x8 backup)\n";
+              << "px, FreeType2 fallback, Clay integration, 8x8 backup, overrides & export)\n";
 }
 
 void assert_clay_gl_hygiene(const rd::ui::GlApi& gl, const char* label) {

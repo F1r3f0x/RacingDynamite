@@ -40,7 +40,9 @@ uniform usampler2D uWave;
 uniform bool uHasWave;
 out vec4 FragColor;
 void main() {
-    if (vMode > 2.5) {
+    if (vMode > 3.5) {
+        FragColor = texture(uTex, vUv) * vColor;
+    } else if (vMode > 2.5) {
         vec4 t = texture(uTex, vUv);
         if (all(lessThan(abs(t.rgb - vColor.rgb), vec3(0.5 / 255.0)))) discard;
         FragColor = t;
@@ -1116,6 +1118,61 @@ void IgnitionMenuRenderer::render_text(const MenuLayers& frame, std::span<const 
     verts_.clear();
     for (const auto& cap : captions) append_text(*text_fonts_, frame, cap, true);
     draw_batches(*text_fonts_, frame.fb_w, frame.fb_h, frame.target_fbo, indexed_wave);
+}
+
+void IgnitionMenuRenderer::render_premultiplied_sprites(const MenuLayers& frame,
+                                                        std::span<const MenuSprite> sprites) {
+    if (!gl_ || !prog_ || frame.fb_w <= 0 || frame.fb_h <= 0 || frame.width <= 0 ||
+        frame.height <= 0 || frame.canvas.w <= 0 || frame.canvas.h <= 0 || sprites.empty()) {
+        return;
+    }
+    batches_.clear();
+    verts_.clear();
+    const f32 sx = static_cast<f32>(frame.canvas.w) / static_cast<f32>(frame.width);
+    const f32 sy = static_cast<f32>(frame.canvas.h) / static_cast<f32>(frame.height);
+    const f32 canvas_h = static_cast<f32>(frame.height);
+    for (const auto& sp : sprites) {
+        if (!sp.texture || sp.w <= 0.0f || sp.h <= 0.0f) continue;
+        const f32 clip_r = (sp.clip_right > 0)
+                               ? std::min(static_cast<f32>(frame.width), static_cast<f32>(sp.clip_right))
+                               : static_cast<f32>(frame.width);
+        const f32 cx0 = std::max(sp.x, 0.0f);
+        const f32 cx1 = std::min(sp.x + sp.w, clip_r);
+        const f32 cy0 = std::max(sp.y, 0.0f);
+        const f32 cy1 = std::min(sp.y + sp.h, canvas_h);
+        if (cx1 <= cx0 || cy1 <= cy0) continue;
+        const f32 u0 = (cx0 - sp.x) / sp.w;
+        const f32 u1 = (cx1 - sp.x) / sp.w;
+        const f32 v0 = (cy0 - sp.y) / sp.h;
+        const f32 v1 = (cy1 - sp.y) / sp.h;
+        const f32 gx0 = static_cast<f32>(frame.canvas.x) + cx0 * sx;
+        const f32 gy0 = static_cast<f32>(frame.canvas.y) + cy0 * sy;
+        const f32 gx1 = static_cast<f32>(frame.canvas.x) + cx1 * sx;
+        const f32 gy1 = static_cast<f32>(frame.canvas.y) + cy1 * sy;
+        begin_batch(sp.texture);
+        push_quad(gx0, gy0, gx1, gy1, u0, v0, u1, v1, 1.0f, 1.0f, 1.0f, 1.0f, 4.0f);
+        finish_quads();
+    }
+    if (verts_.empty() || batches_.empty()) return;
+
+    gl_->BindFramebuffer(GL_FRAMEBUFFER, frame.target_fbo);
+    gl_->Viewport(0, 0, frame.fb_w, frame.fb_h);
+    gl_->Disable(GL_SCISSOR_TEST);
+    gl_->Disable(GL_DEPTH_TEST);
+    gl_->Enable(GL_BLEND);
+    gl_->BlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+    gl_->UseProgram(prog_);
+    gl_->Uniform2f(u_screen_, static_cast<f32>(frame.fb_w), static_cast<f32>(frame.fb_h));
+    gl_->Uniform1i(u_tex_, 0);
+    gl_->Uniform1i(u_wave_, 1);
+    gl_->Uniform1i(u_has_wave_, 0);
+    gl_->BindVertexArray(vao_);
+    gl_->BindBuffer(GL_ARRAY_BUFFER, vbo_);
+    gl_->BufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(verts_.size() * sizeof(Vertex)),
+                    verts_.data(), GL_STREAM_DRAW);
+    for (const auto& b : batches_) draw_batch(b.tex, b.first, b.count);
+    gl_->BlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    restore_gl_state();
 }
 
 void IgnitionMenuRenderer::draw_batches(UiFontAtlas& fonts, i32 fb_w, i32 fb_h,

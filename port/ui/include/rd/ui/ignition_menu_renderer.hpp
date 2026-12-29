@@ -48,6 +48,12 @@ struct MenuText {
     } fit{};
 };
 
+struct MenuSprite {
+    GLuint texture = 0;
+    f32 x = 0.0f, y = 0.0f, w = 0.0f, h = 0.0f; // Logical canvas coordinates
+    i32 clip_right = 0; // Exclusive logical right edge, 0 for no clipping
+};
+
 struct IgnitionMenuRenderOptions {
     bool show_logo = true;
     bool show_corners = true;
@@ -129,6 +135,7 @@ class IgnitionMenuRenderer {
     }
     void render_text(const MenuLayers& frame, std::span<const MenuText> captions,
                      GLuint indexed_wave = 0);
+    void render_premultiplied_sprites(const MenuLayers& frame, std::span<const MenuSprite> sprites);
     void render_layers(const MenuLayers& frame);
     void render_indexed_text(GlIndexedPipeline& pipeline, std::span<const u8> pixels,
                              i32 width, i32 height, const PixelRect& canvas,

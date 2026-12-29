@@ -5,6 +5,7 @@
 #include <rd/core/hal/vfs.hpp>
 #include <rd/core/types.hpp>
 #include <rd/enhanced/enhanced_config.hpp>
+#include <rd/enhanced/gl_artwork_store.hpp>
 #include <rd/enhanced/lisa_projection.hpp>
 #include <rd/ui/gl_api.hpp>
 #include <rd/ui/gl_indexed_pipeline.hpp>
@@ -30,6 +31,7 @@ namespace rd::enhanced {
 
 class GlUiRenderer;
 class EnhancedInGameMenu;
+struct CapturedFrame;
 
 // Supplies the indexed scene and page data to the shared Enhanced menu renderer.
 // Strictly read-only on EngineContext (zero core mutation; live switchable to Original 320x200).
@@ -45,6 +47,7 @@ class HdInGameMenuRenderer {
     bool load_assets(hal::IFileSystem& files, std::string* error = nullptr);
     // Upload a private copy. A null image restores this item's indexed sprite.
     void set_artwork_override(std::string_view id, const rd::assets::RgbaImage* image);
+    void set_artwork_store(const GlArtworkStore* store) noexcept;
     void set_artwork_enabled(bool enabled) noexcept;
     void shutdown();
 
@@ -54,6 +57,8 @@ class HdInGameMenuRenderer {
     bool render(GlUiRenderer& ui, EnhancedInGameMenu& menu, const EngineContext& ctx,
                 i32 fb_w, i32 fb_h, const EnhancedConfig& cfg, f64 dt_seconds,
                 GLuint target_fbo = 0, f64 time_seconds = 0.0);
+    bool render_loading(GlUiRenderer& ui, const EngineContext& ctx, const CapturedFrame& frame,
+                        i32 fb_w, i32 fb_h, const EnhancedConfig& cfg, GLuint target_fbo = 0);
 
     bool assets_loaded() const noexcept { return assets_loaded_; }
     rd::ui::GlIndexedPipeline& pipeline() noexcept { return pipeline_; }
@@ -96,8 +101,15 @@ class HdInGameMenuRenderer {
     rd::ui::MenuBandCompositor band_compositor_;
     rd::ui::MenuAssetBundle menu_assets_;
     bool assets_loaded_ = false;
-    std::map<std::string, GLuint, std::less<>> artwork_;
+    GlArtworkStore own_artwork_;
+    const GlArtworkStore* shared_artwork_ = nullptr;
     bool artwork_enabled_ = true;
+
+    GLuint loading_overlay_tex_ = 0;
+    i32 cached_loading_track_ = -1;
+    std::vector<u8> cached_loading_pic_;
+    std::vector<u8> loading_pixels_;
+    std::vector<u8> loading_rgba_;
 
     rd::ui::IndexedOverlaySlot sprite_slot_{};
     rd::ui::IndexedOverlaySlot text_slot_{};

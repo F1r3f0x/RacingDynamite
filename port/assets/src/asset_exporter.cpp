@@ -18,7 +18,7 @@ namespace {
 namespace fs = std::filesystem;
 
 void write_sprite(const fs::path& output, const ImageSpec& spec, const formats::PicImage& sheet,
-                  std::size_t offset, const hal::Palette256& palette) {
+                  std::size_t offset, const hal::Palette256& palette, bool opaque) {
     if (spec.width <= 0 || spec.height <= 0 || offset % sheet.width + spec.width > sheet.width ||
         offset + (spec.height - 1) * sheet.width + spec.width > sheet.pixels.size())
         throw std::runtime_error("invalid source rectangle for " + spec.id);
@@ -36,7 +36,7 @@ void write_sprite(const fs::path& output, const ImageSpec& spec, const formats::
             *dst++ = color.r;
             *dst++ = color.g;
             *dst++ = color.b;
-            *dst++ = index ? 255 : 0;
+            *dst++ = (opaque || index) ? 255 : 0;
         }
     }
     const bool ok = png_image_write_to_file(&image, output.c_str(), 0, pixels.data(), 0, nullptr);
@@ -47,24 +47,33 @@ void write_sprite(const fs::path& output, const ImageSpec& spec, const formats::
 void write_pack(hal::IFileSystem& files, const fs::path& dir) {
     std::vector<u8> bytes;
     hal::Palette256 palette{};
-    if (!files.read_file("BALTAZAR/DATA/MENU.COL", bytes) ||
-        !formats::load_col_palette(bytes, palette))
-        throw std::runtime_error("missing or invalid BALTAZAR/DATA/MENU.COL");
+    std::string_view loaded_palette;
 
     fs::create_directory(dir / "ui");
+    fs::create_directory(dir / "hud");
+    fs::create_directory(dir / "loading");
     nlohmann::ordered_json manifest = {{"schema_version", 1}, {"id", "retail_menu"}};
     auto& overrides = manifest["overrides"];
     formats::PicImage sheet;
-    std::string_view loaded;
+    std::string_view loaded_sheet;
     detail::each_menu_image([&](const ImageSpec& spec, const detail::Sheet& source, std::size_t offset) {
-        if (loaded != source.path) {
+        if (loaded_palette != source.palette) {
+            if (!files.read_file(source.palette, bytes) ||
+                !formats::load_col_palette(bytes, palette))
+                throw std::runtime_error(std::string("missing or invalid ") + source.palette);
+            loaded_palette = source.palette;
+        }
+        if (loaded_sheet != source.path) {
             if (!files.read_file(source.path, bytes) || !formats::load_pic_image(bytes, sheet) ||
                 sheet.width != source.width || sheet.height != source.height)
                 throw std::runtime_error(std::string("missing or invalid ") + source.path);
-            loaded = source.path;
+            loaded_sheet = source.path;
         }
-        const auto path = "ui/" + spec.id.substr(3) + ".png";
-        write_sprite(dir / path, spec, sheet, offset, palette);
+        const auto dot = spec.id.find('.');
+        if (dot == std::string::npos || dot == 0 || dot + 1 >= spec.id.size())
+            throw std::runtime_error("invalid asset id " + spec.id);
+        const auto path = spec.id.substr(0, dot) + "/" + spec.id.substr(dot + 1) + ".png";
+        write_sprite(dir / path, spec, sheet, offset, palette, source.opaque);
         overrides[spec.id] = {{"path", path}, {"logical_size", {spec.width, spec.height}}};
     });
 

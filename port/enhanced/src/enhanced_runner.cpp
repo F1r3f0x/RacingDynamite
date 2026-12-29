@@ -235,6 +235,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
     GlUiRenderer ui_renderer;
     GlRaceRenderer race_renderer;
     HdInGameMenuRenderer hd_menu_renderer;
+    GlArtworkStore artwork_store;
     rd::ui::GlHorizontalWipe menu_wipe;
     struct WipeTargets {
         const GlApi* gl = nullptr;
@@ -303,6 +304,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             window = nullptr;
             gl_ctx = nullptr;
         } else {
+            artwork_store.init(gl_api);
             gl_active = true;
             owns_window = false;
         }
@@ -337,6 +339,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                     SDL_DestroyWindow(window);
                     window = nullptr;
                 } else {
+                    artwork_store.init(gl_api);
                     gl_active = true;
                     owns_window = true;
                 }
@@ -350,10 +353,14 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
         HdInGameMenuRenderer& hd_menu;
         GlRaceRenderer& race;
         GlUiRenderer& ui;
+        GlArtworkStore& artwork;
         SDL_GLContext& gl_ctx;
         SDL_Window*& window;
         bool& owns_window;
         ~Cleanup() {
+            hd_menu.set_artwork_store(nullptr);
+            race.set_artwork_store(nullptr);
+            artwork.shutdown();
             wipe_targets.shutdown();
             menu_wipe.shutdown();
             race.shutdown();
@@ -371,7 +378,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             }
         }
     } cleanup{wipe_targets, menu_wipe, hd_menu_renderer, race_renderer, ui_renderer,
-              gl_ctx, window, owns_window};
+              artwork_store, gl_ctx, window, owns_window};
 
     EnhancedSdlInput sdl_input;
     sdl_input.window = window;
@@ -682,8 +689,28 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
         if (gl_active) {
             for (const auto& spec : rd::assets::menu_images()) {
                 if (const auto* image = pack_assets.find(spec.id))
-                    hd_menu_renderer.set_artwork_override(spec.id, image);
+                    artwork_store.set(spec.id, image);
             }
+            const auto font_ids = rd::assets::menu_fonts();
+            for (std::size_t i = 0; i < font_ids.size(); ++i) {
+                if (const auto* font = pack_assets.find_font(font_ids[i])) {
+                    rd::ui::BevelStyleOverride style{};
+                    const rd::ui::BevelStyleOverride* style_ptr = nullptr;
+                    if (font->bevel_colors) {
+                        style.face = font->bevel_colors->face;
+                        style.shine = font->bevel_colors->shine;
+                        style.shade = font->bevel_colors->shade;
+                        style_ptr = &style;
+                    }
+                    if (!ui_renderer.set_font_override(static_cast<rd::ui::UiFontId>(i),
+                                                       font->ttf_bytes, style_ptr)) {
+                        SDL_Log("Asset pack: cannot load font override %.*s",
+                                static_cast<int>(font_ids[i].size()), font_ids[i].data());
+                    }
+                }
+            }
+            hd_menu_renderer.set_artwork_store(&artwork_store);
+            race_renderer.set_artwork_store(&artwork_store);
         }
     }
     active_cfg_ptr = &enh_profile.config();
@@ -696,7 +723,11 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             classic_cfg.hd_fonts = HdFonts::lft;
         }
         const auto& cfg = classic_graphics ? classic_cfg : enh_profile.config();
-        if (gl_active) hd_menu_renderer.set_artwork_enabled(!classic_graphics);
+        if (gl_active) {
+            hd_menu_renderer.set_artwork_enabled(!classic_graphics);
+            race_renderer.set_artwork_enabled(!classic_graphics);
+            ui_renderer.set_font_overrides_enabled(!classic_graphics);
+        }
         ui_renderer.set_procedural_chrome(cfg.procedural_chrome);
         ui_renderer.set_hd_fonts(cfg.use_hd_fonts());
     };
@@ -1487,9 +1518,13 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                                                      ctx.primary_surface.pixels,
                                                      ctx.primary_surface.palette, classic_key,
                                                      MenuFilter::nearest, wipe_targets.fbo[0]);
+                        race_renderer.set_artwork_enabled(true);
+                        ui_renderer.set_font_overrides_enabled(true);
                         race_renderer.render_race(
                             ctx, fb_w, fb_h, cfg, &interp, alpha_used,
                             RaceRenderTarget{wipe_targets.fbo[1], true, nullptr});
+                        race_renderer.set_artwork_enabled(!classic_graphics);
+                        ui_renderer.set_font_overrides_enabled(!classic_graphics);
                         const GLuint from_tex =
                             race_wipe_to_hd ? wipe_targets.tex[0] : wipe_targets.tex[1];
                         const GLuint to_tex =
@@ -1585,8 +1620,13 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                         drew_hd_menu = render_hd_menu(0);
                     }
                     if (!drew_hd_menu) {
-                        ui_renderer.draw_frame_4_3(fb_w, fb_h, video_proxy.last_frame(),
-                                                   cfg.menu_filter);
+                        if (classic_graphics ||
+                            !hd_menu_renderer.render_loading(ui_renderer, ctx,
+                                                             video_proxy.last_frame(), fb_w, fb_h,
+                                                             cfg, 0)) {
+                            ui_renderer.draw_frame_4_3(fb_w, fb_h, video_proxy.last_frame(),
+                                                       cfg.menu_filter);
+                        }
                     }
                 }
             }

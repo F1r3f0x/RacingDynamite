@@ -23,6 +23,7 @@ using Bytes = std::vector<std::uint8_t>;
 
 constexpr std::size_t kManifestLimit = 256 * 1024;
 constexpr std::size_t kPngLimit = 32 * 1024 * 1024;
+constexpr std::size_t kFontLimit = 16 * 1024 * 1024;
 constexpr std::size_t kMaxPixels = 16 * 1024 * 1024;
 constexpr std::size_t kDecodedLimit = 128 * 1024 * 1024;
 
@@ -133,6 +134,84 @@ RgbaImage read_image(int pack, const ImageSpec& spec, const Json& entry, std::si
     return result;
 }
 
+std::uint16_t read_be16(const std::uint8_t* p) noexcept {
+    return static_cast<std::uint16_t>((static_cast<std::uint16_t>(p[0]) << 8) | p[1]);
+}
+
+std::uint32_t read_be32(const std::uint8_t* p) noexcept {
+    return (static_cast<std::uint32_t>(p[0]) << 24) | (static_cast<std::uint32_t>(p[1]) << 16) |
+           (static_cast<std::uint32_t>(p[2]) << 8) | p[3];
+}
+
+void validate_sfnt(std::span<const std::uint8_t> bytes, const std::string& path) {
+    if (bytes.size() < 12) throw std::runtime_error("truncated font " + path);
+    const std::uint32_t sfnt = read_be32(bytes.data());
+    if (sfnt != 0x00010000u && sfnt != 0x74727565u && sfnt != 0x4F54544Fu)
+        throw std::runtime_error("unsupported font magic in " + path);
+    const std::uint16_t num_tables = read_be16(bytes.data() + 4);
+    if (num_tables == 0 ||
+        static_cast<std::uint64_t>(12) + static_cast<std::uint64_t>(num_tables) * 16u >
+            bytes.size()) {
+        throw std::runtime_error("invalid SFNT table directory in " + path);
+    }
+    bool has_head = false, has_cmap = false, has_hhea = false, has_maxp = false;
+    bool has_hmtx = false, has_outlines = false;
+    for (std::uint16_t i = 0; i < num_tables; ++i) {
+        const std::uint8_t* rec = bytes.data() + 12 + static_cast<std::size_t>(i) * 16;
+        const std::uint32_t tag = read_be32(rec);
+        const std::uint64_t offset = read_be32(rec + 8);
+        const std::uint64_t length = read_be32(rec + 12);
+        if (offset + length > bytes.size())
+            throw std::runtime_error("SFNT table out of bounds in " + path);
+        if (tag == 0x68656164u) has_head = true;      // head
+        else if (tag == 0x636D6170u) has_cmap = true; // cmap
+        else if (tag == 0x68686561u) has_hhea = true; // hhea
+        else if (tag == 0x6D617870u) has_maxp = true; // maxp
+        else if (tag == 0x686D7478u) has_hmtx = true; // hmtx
+        else if (tag == 0x676C7966u || tag == 0x43464620u || tag == 0x43464632u)
+            has_outlines = true; // glyf / CFF / CFF2
+    }
+    if (!has_head || !has_cmap || !has_hhea || !has_maxp || !has_hmtx || !has_outlines)
+        throw std::runtime_error("missing required SFNT tables in " + path);
+}
+
+std::array<std::uint8_t, 3> parse_rgb(const Json& obj, const char* key) {
+    if (!obj.contains(key) || !obj[key].is_array() || obj[key].size() != 3)
+        throw std::runtime_error(std::string("invalid bevel.") + key + " RGB array");
+    std::array<std::uint8_t, 3> out{};
+    for (std::size_t i = 0; i < 3; ++i) {
+        if (!obj[key][i].is_number_integer())
+            throw std::runtime_error(std::string("invalid bevel.") + key + " component");
+        const auto v = obj[key][i].get<std::int64_t>();
+        if (v < 0 || v > 255)
+            throw std::runtime_error(std::string("out-of-range bevel.") + key + " component");
+        out[i] = static_cast<std::uint8_t>(v);
+    }
+    return out;
+}
+
+std::optional<FontBevelColors> parse_bevel_colors(const Json& entry) {
+    if (!entry.contains("bevel")) return std::nullopt;
+    const auto& bevel = entry["bevel"];
+    if (!bevel.is_object()) throw std::runtime_error("expected bevel object");
+    FontBevelColors colors{};
+    colors.face = parse_rgb(bevel, "face");
+    colors.shine = parse_rgb(bevel, "shine");
+    colors.shade = parse_rgb(bevel, "shade");
+    return colors;
+}
+
+FontOverride read_font(int pack, const Json& entry, std::size_t available) {
+    if (!entry.is_object() || !entry.contains("path") || !entry["path"].is_string())
+        throw std::runtime_error("missing font path");
+    auto bevel = parse_bevel_colors(entry);
+    const auto& path = entry["path"].get_ref<const std::string&>();
+    if (available == 0) throw std::runtime_error("pack assets would exceed the 128 MiB budget");
+    auto bytes = read_file(pack, path, std::min(kFontLimit, available));
+    validate_sfnt(bytes, path);
+    return FontOverride{std::move(bytes), bevel};
+}
+
 // A trailing slash would let open() follow a symlink at the pack root.
 fs::path directory_path(const fs::path& path) {
     auto dir = path.lexically_normal();
@@ -189,9 +268,19 @@ std::span<const ImageSpec> menu_images() {
     return images;
 }
 
+std::span<const std::string_view> menu_fonts() {
+    static constexpr std::array<std::string_view, 9> kFonts = {
+        "font.menu.red_lite",  "font.menu.red_dark",  "font.menu.red_grey",
+        "font.menu.blue_lite", "font.menu.blue_dark", "font.menu.blue_grey",
+        "font.ui.small",       "font.ui.mini",        "font.ui.result",
+    };
+    return kFonts;
+}
+
 void AssetRegistry::load(const PackOptions& options) {
     diagnostics_.clear();
     images_.clear();
+    fonts_.clear();
     std::map<std::string, std::vector<fs::path>> enabled;
     for (std::size_t i = 0; i < options.enabled_packs.size(); ++i) {
         const auto& id = options.enabled_packs[i];
@@ -245,6 +334,21 @@ void AssetRegistry::load(const PackOptions& options) {
                     diagnostics_.push_back(path.string() + ": " + spec.id + ": " + e.what());
                 }
             }
+            for (const auto id : menu_fonts()) {
+                const std::string key(id);
+                const auto entry = entries.find(key);
+                if (entry == entries.end()) continue;
+                const auto* previous = find_font(id);
+                const auto available = remaining + (previous ? previous->ttf_bytes.size() : 0);
+                try {
+                    auto font = read_font(pack.fd, *entry, available);
+                    const auto used = font.ttf_bytes.size();
+                    fonts_.insert_or_assign(key, std::move(font));
+                    remaining = available - used;
+                } catch (const std::exception& e) {
+                    diagnostics_.push_back(path.string() + ": " + key + ": " + e.what());
+                }
+            }
         } catch (const std::exception& e) {
             diagnostics_.push_back(path.string() + ": " + e.what());
         }
@@ -265,6 +369,11 @@ void AssetRegistry::load(const PackOptions& options) {
 const RgbaImage* AssetRegistry::find(std::string_view id) const {
     const auto it = images_.find(id);
     return it == images_.end() ? nullptr : &it->second;
+}
+
+const FontOverride* AssetRegistry::find_font(std::string_view id) const {
+    const auto it = fonts_.find(id);
+    return it == fonts_.end() ? nullptr : &it->second;
 }
 
 } // namespace rd::assets
