@@ -356,11 +356,15 @@ void IgnitionMenuRenderer::compute_layout(UiFontAtlas& fonts, const MenuAssetBun
     const bool cursor_on = (std::fmod(std::max(0.0, opts.time_seconds), 0.7) < 0.35);
     constexpr i32 kCenterX = kCanvasW / 2;
 
+    const auto* page = menu.current_page();
+    const auto caption_text = [page](std::string_view text) {
+        return page && page->retail_font_bytes ? std::string(text) : to_upper_ascii(text);
+    };
     const std::string_view raw_tooltip = menu.focused_tooltip();
     const bool has_tooltip = !raw_tooltip.empty();
 
     if (menu.in_confirm_prompt()) {
-        const std::string prompt = to_upper_ascii(menu.confirm_prompt_text());
+        const std::string prompt = caption_text(menu.confirm_prompt_text());
         const i32 pw = measure_320(UiFontId::lft_blue_lite, prompt, true);
         const i32 px = kCenterX - pw / 2;
         const i32 prompt_y = (opts.paused_race_overlay || !opts.show_logo) ? 126 : 136;
@@ -389,7 +393,7 @@ void IgnitionMenuRenderer::compute_layout(UiFontAtlas& fonts, const MenuAssetBun
                 to_fb_rect(choice_x - 14, ty - 2, choice_x + std::max<i32>(20, w) + 16, ty + 17);
             hit_rects_.push_back({i, full, full, {}, {}, {}, {}, false});
         }
-    } else if (const auto* page = menu.current_page(); page != nullptr) {
+    } else if (page) {
         const bool has_banner = !page->top_banner.empty();
         const bool has_items = !page->items.empty();
         const bool has_title = !page->title.empty();
@@ -417,7 +421,7 @@ void IgnitionMenuRenderer::compute_layout(UiFontAtlas& fonts, const MenuAssetBun
             }
 
             if (!has_banner && has_title) {
-                const std::string title_u = to_upper_ascii(page->title);
+                const std::string title_u = caption_text(page->title);
                 const i32 title_y = base_y - 24;
                 captions_.push_back({static_cast<f32>(kCenterX), static_cast<f32>(title_y),
                                      has_lft ? UiFontId::lft_mini : UiFontId::ui_sans, title_u,
@@ -436,7 +440,7 @@ void IgnitionMenuRenderer::compute_layout(UiFontAtlas& fonts, const MenuAssetBun
                 if (item.kind == MenuItemKind::text_field) {
                     return item.display_value();
                 }
-                return to_upper_ascii(item.display_value());
+                return caption_text(item.display_value());
             };
 
             if (!two_col) {
@@ -447,7 +451,7 @@ void IgnitionMenuRenderer::compute_layout(UiFontAtlas& fonts, const MenuAssetBun
                     const UiFontId fid = pick_band_font(focused, item.enabled, false);
                     max_lw = std::max(
                         max_lw,
-                        std::max<i32>(20, measure_320(fid, to_upper_ascii(item.label), true)));
+                        std::max<i32>(20, measure_320(fid, caption_text(item.label), true)));
                 }
                 const i32 left_x = (page->custom_left_x > 0)
                                        ? page->custom_left_x
@@ -457,7 +461,7 @@ void IgnitionMenuRenderer::compute_layout(UiFontAtlas& fonts, const MenuAssetBun
                     const i32 vi = i - start;
                     const bool focused = (i == menu.selected_index());
                     const UiFontId fid = pick_band_font(focused, item.enabled, false);
-                    const std::string lbl = to_upper_ascii(item.label);
+                    const std::string lbl = caption_text(item.label);
                     const i32 lw = measure_320(fid, lbl, true);
                     const i32 band_w = std::max<i32>(20, lw);
                     const i32 ty = base_y + vi * 19;
@@ -481,18 +485,18 @@ void IgnitionMenuRenderer::compute_layout(UiFontAtlas& fonts, const MenuAssetBun
                     const UiFontId rfid = pick_band_font(focused, item.enabled, true);
                     max_left_w = std::max(
                         max_left_w,
-                        std::max<i32>(20, measure_320(lfid, to_upper_ascii(item.label), true)));
+                        std::max<i32>(20, measure_320(lfid, caption_text(item.label), true)));
 
                     const bool val_raw_lft = (item.kind != MenuItemKind::text_field);
                     i32 rw = measure_320(rfid, format_value_text(item, focused), val_raw_lft);
                     if (item.kind == MenuItemKind::cycler) {
                         for (const auto& opt : item.options) {
-                            rw = std::max(rw, measure_320(rfid, to_upper_ascii(opt), true));
+                            rw = std::max(rw, measure_320(rfid, caption_text(opt), true));
                         }
                     } else if (item.kind == MenuItemKind::toggle ||
                                item.kind == MenuItemKind::reorderable_toggle) {
-                        rw = std::max(rw, measure_320(rfid, to_upper_ascii(item.on_label), true));
-                        rw = std::max(rw, measure_320(rfid, to_upper_ascii(item.off_label), true));
+                        rw = std::max(rw, measure_320(rfid, caption_text(item.on_label), true));
+                        rw = std::max(rw, measure_320(rfid, caption_text(item.off_label), true));
                     } else if (item.kind == MenuItemKind::number_field) {
                         rw = std::max(rw,
                                       measure_320(rfid, std::to_string(item.int_max) + "_", true));
@@ -523,7 +527,7 @@ void IgnitionMenuRenderer::compute_layout(UiFontAtlas& fonts, const MenuAssetBun
                     const i32 ty = base_y + vi * 19;
                     const bool focused = (i == menu.selected_index());
                     const UiFontId lfid = pick_band_font(focused, item.enabled, false);
-                    const std::string lbl = to_upper_ascii(item.label);
+                    const std::string lbl = caption_text(item.label);
                     const i32 lw = measure_320(lfid, lbl, true);
                     const i32 left_band_w = std::max<i32>(20, lw);
 
@@ -598,7 +602,7 @@ void IgnitionMenuRenderer::compute_layout(UiFontAtlas& fonts, const MenuAssetBun
             const i32 info_base_y = top_limit + std::max<i32>(0, (320 - top_limit - block_h) / 3);
             for (i32 i = 0; i < count; ++i) {
                 const std::string line_u =
-                    to_upper_ascii(page->info_lines[static_cast<std::size_t>(i)]);
+                    caption_text(page->info_lines[static_cast<std::size_t>(i)]);
                 if (line_u.empty()) continue;
                 const i32 lw = measure_320(UiFontId::lft_blue_lite, line_u, true);
                 const i32 band_w = std::max<i32>(20, lw);
@@ -613,7 +617,7 @@ void IgnitionMenuRenderer::compute_layout(UiFontAtlas& fonts, const MenuAssetBun
         }
 
         if (has_banner) {
-            const std::string banner_u = to_upper_ascii(page->top_banner);
+            const std::string banner_u = caption_text(page->top_banner);
             const i32 bw = measure_320(UiFontId::lft_blue_lite, banner_u, true);
             const i32 bx = kCenterX - bw / 2;
             const i32 by = (has_items && page->custom_base_y == 0) ? (base_y - 34)
@@ -628,8 +632,8 @@ void IgnitionMenuRenderer::compute_layout(UiFontAtlas& fonts, const MenuAssetBun
 
         if (!page->header_label.empty() || !page->header_value.empty()) {
             const i32 hy = opts.show_logo ? 124 : 50;
-            const std::string hl = to_upper_ascii(page->header_label);
-            const std::string hv = to_upper_ascii(page->header_value);
+            const std::string hl = caption_text(page->header_label);
+            const std::string hv = caption_text(page->header_value);
             const i32 lw = hl.empty() ? 0 : std::max<i32>(20, measure_320(UiFontId::lft_red_dark, hl, true));
             const i32 vw = hv.empty() ? 0 : std::max<i32>(20, measure_320(UiFontId::lft_blue_dark, hv, true));
             constexpr i32 kHdrGap = 38;
@@ -676,7 +680,7 @@ void IgnitionMenuRenderer::compute_layout(UiFontAtlas& fonts, const MenuAssetBun
                 const i32 ry = ty0 + static_cast<i32>(r) * 19;
                 for (std::size_t c = 0; c < 3; ++c) {
                     const auto& col = kCols[c];
-                    const std::string txt = to_upper_ascii(page->table_rows[r].cells[c]);
+                    const std::string txt = caption_text(page->table_rows[r].cells[c]);
                     table_col_panels_[c].push_back(
                         {col.band_x - 13, ry / 19, col.band_w, ry % 19 - 12, true});
                     fallback_bands_.push_back(
@@ -691,7 +695,7 @@ void IgnitionMenuRenderer::compute_layout(UiFontAtlas& fonts, const MenuAssetBun
         }
 
         if (!page->bottom_banner.empty()) {
-            const std::string bb_u = to_upper_ascii(page->bottom_banner);
+            const std::string bb_u = caption_text(page->bottom_banner);
             const i32 bw = std::max<i32>(20, measure_320(UiFontId::lft_red_lite, bb_u, true));
             const i32 bx = kCenterX - bw / 2;
             constexpr i32 kBotY = 294;
@@ -706,7 +710,7 @@ void IgnitionMenuRenderer::compute_layout(UiFontAtlas& fonts, const MenuAssetBun
     // Ignition-styled MENUBKG.DAT + MINI.LFT tooltip bar above footer (1-2 lines word-wrapped)
     if (has_tooltip) {
         const UiFontId tip_font = has_lft ? UiFontId::lft_mini : UiFontId::ui_sans;
-        const std::string tip_u = to_upper_ascii(raw_tooltip);
+        const std::string tip_u = caption_text(raw_tooltip);
         constexpr i32 kMaxTooltipW = 396;
         std::vector<std::string> tip_lines;
         if (measure_320(tip_font, tip_u, true) <= kMaxTooltipW) {
@@ -761,18 +765,17 @@ void IgnitionMenuRenderer::compute_layout(UiFontAtlas& fonts, const MenuAssetBun
     if (!opts.notice_text.empty()) {
         captions_.push_back({static_cast<f32>(kCenterX), 8.0f,
                              has_lft ? UiFontId::lft_red_dark : UiFontId::ui_sans,
-                             to_upper_ascii(opts.notice_text), true, true, 1.0f, 0.9f, 0.9f, 1.0f,
+                             caption_text(opts.notice_text), true, true, 1.0f, 0.9f, 0.9f, 1.0f,
                              true});
     }
 
     // Bottom MINI.LFT contextual footer prompt
     std::string footer;
     if (!opts.footer_override.empty()) {
-        footer = to_upper_ascii(opts.footer_override);
-    } else if (const auto* page = menu.current_page();
-               page && !page->footer_hint.empty() && !menu.in_confirm_prompt() &&
+        footer = caption_text(opts.footer_override);
+    } else if (page && !page->footer_hint.empty() && !menu.in_confirm_prompt() &&
                !menu.is_editing() && !menu.is_binding_key()) {
-        footer = to_upper_ascii(page->footer_hint);
+        footer = caption_text(page->footer_hint);
         if (menu.subpage_count() > 1) {
             footer += "   PG " + std::to_string(menu.current_subpage() + 1) + "/" +
                       std::to_string(menu.subpage_count());

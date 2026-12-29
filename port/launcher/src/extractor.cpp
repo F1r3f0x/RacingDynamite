@@ -776,8 +776,10 @@ bool copy_game_directory(const std::filesystem::path& src_dir, const std::filesy
                 if (ec || !sub.is_regular_file(ec)) continue;
                 const auto sub_name = sub.path().filename().string();
                 if (should_skip_game_file(sub_name)) continue;
-                const auto rel = std::filesystem::relative(sub.path(), src_dir, ec);
-                if (!ec) copy_list.emplace_back(sub.path(), data_out / rel);
+                // Preserve the directory entry name even for a symlink to
+                // another tree. relative() would resolve it to a path with '..'.
+                const auto rel = sub.path().lexically_relative(src_dir);
+                copy_list.emplace_back(sub.path(), data_out / rel);
             }
         } else if (entry.is_regular_file(ec)) {
             if (has_target_ext(to_upper_ascii(name))) {
@@ -1192,9 +1194,7 @@ bool extract_gog_installer(const std::filesystem::path& exe_path,
     }
     std::error_code ec;
     const auto tmp_dir = out_dir / ".innoextract_tmp";
-    std::filesystem::remove_all(tmp_dir, ec);
-    std::filesystem::create_directories(tmp_dir, ec);
-    if (ec) {
+    if (!std::filesystem::create_directory(tmp_dir, ec)) {
         res.error = "Cannot create temporary directory for innoextract: " + ec.message();
         return false;
     }
@@ -1402,6 +1402,10 @@ ExtractResult extract_media(const std::filesystem::path& source,
         res.error = "Cannot create output directory " + out_dir.string() + ": " + ec.message();
         return res;
     }
+    if (!std::filesystem::is_empty(out_dir, ec)) {
+        res.error = "Extraction requires an empty directory: " + out_dir.string();
+        return res;
+    }
 
     try {
         switch (probe.kind) {
@@ -1522,12 +1526,6 @@ ExtractResult extract_media(const std::filesystem::path& source,
                     src_data = sub;
                 }
             }
-            if (std::filesystem::equivalent(src_data, data_dir, ec)) {
-                res.data_dir = data_dir;
-                res.ok = true;
-                break;
-            }
-            ec.clear();
             if (!copy_game_directory(src_data, data_dir, res.extracted_files, res.error, progress,
                                      0.05f, 0.60f)) {
                 break;
@@ -1553,17 +1551,50 @@ ExtractResult extract_media(const std::filesystem::path& source,
             res.error = "Unsupported source.";
             break;
         }
+        if (res.ok) {
+            const auto report = validate_assets(out_dir);
+            if (!report.valid) {
+                res.ok = false;
+                res.error = "Incomplete installation. Missing or empty " + report.missing_items.front();
+            } else {
+                emit_progress(progress, 1.0f, "Extraction complete",
+                              std::to_string(res.extracted_files) + " data files, " +
+                                  std::to_string(res.music_tracks) + " audio tracks");
+            }
+        }
     } catch (const std::exception& e) {
         res.ok = false;
         res.error = e.what();
     }
-
-    if (res.ok) {
-        emit_progress(progress, 1.0f, "Extraction complete",
-                      std::to_string(res.extracted_files) + " data files, " +
-                          std::to_string(res.music_tracks) + " audio tracks");
-    }
     return res;
+}
+
+PendingImport::~PendingImport() {
+    std::error_code ec;
+    if (!root_.empty()) std::filesystem::remove_all(root_, ec);
+}
+
+ExtractResult PendingImport::extract(const std::filesystem::path& source,
+                                     const std::filesystem::path& pref_dir,
+                                     ProgressCallback progress) {
+    ExtractResult result;
+    try {
+        if (pref_dir.empty() || !root_.empty()) {
+            result.error = "Cannot start a new installation in this directory.";
+            return result;
+        }
+        std::filesystem::create_directories(pref_dir);
+        auto dest = (pref_dir / "assets-XXXXXX").string();
+        if (!mkdtemp(dest.data())) {
+            result.error = "Cannot create an installation directory in " + pref_dir.string();
+            return result;
+        }
+        root_ = dest;
+        return extract_media(source, root_, std::move(progress));
+    } catch (const std::exception& e) {
+        result.error = e.what();
+        return result;
+    }
 }
 
 } // namespace rd::launcher

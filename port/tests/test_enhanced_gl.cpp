@@ -1,4 +1,5 @@
 #include "headless_backend.hpp"
+#include "../enhanced/src/enhanced_sdl_input.hpp"
 
 #include <rd/core/engine.hpp>
 #include <rd/core/gfx/menu_widgets.h>
@@ -13,6 +14,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cmath>
@@ -32,6 +34,81 @@ namespace {
 
 void require(bool cond, const std::string& msg) {
     if (!cond) throw std::runtime_error(msg);
+}
+
+void test_modal_input_releases() {
+    using namespace rd::enhanced;
+    require(SDL_InitSubSystem(SDL_INIT_GAMEPAD), SDL_GetError());
+    SDL_FlushEvent(SDL_EVENT_JOYSTICK_ADDED);
+    SDL_VirtualJoystickDesc desc;
+    SDL_INIT_INTERFACE(&desc);
+    desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+    desc.nbuttons = 15;
+    desc.axis_mask = (1u << desc.naxes) - 1u;
+    desc.button_mask = (1u << desc.nbuttons) - 1u;
+    const auto pad = SDL_AttachVirtualJoystick(&desc);
+    require(pad && SDL_IsGamepad(pad), "cannot attach test gamepad");
+    EnhancedSdlInput input;
+    EnhancedInputProxy proxy(input);
+    auto pump = [&] {
+        input.pump();
+        proxy.poll();
+    };
+    auto key = [&](SDL_Scancode code, bool down) {
+        SDL_Event event{};
+        event.type = down ? SDL_EVENT_KEY_DOWN : SDL_EVENT_KEY_UP;
+        event.key.scancode = code;
+        event.key.down = down;
+        require(SDL_PushEvent(&event), SDL_GetError());
+        pump();
+    };
+    auto start = [&](bool down) {
+        SDL_Event event{};
+        event.type = down ? SDL_EVENT_GAMEPAD_BUTTON_DOWN : SDL_EVENT_GAMEPAD_BUTTON_UP;
+        event.gbutton.which = pad;
+        event.gbutton.button = SDL_GAMEPAD_BUTTON_START;
+        event.gbutton.down = down;
+        require(SDL_PushEvent(&event), SDL_GetError());
+        pump();
+    };
+    pump();
+    require(input.has_gamepad(0), "virtual gamepad was not detected");
+    rd::hal::KeyEvent event{};
+    for (bool settings : {true, false}) {
+        const auto fn = settings ? SDL_SCANCODE_F2 : SDL_SCANCODE_F10;
+        auto toggled = [&] {
+            return settings ? proxy.consume_settings_toggle() : proxy.consume_free_cam_toggle();
+        };
+        auto set_modal = [&](bool open) {
+            if (settings) proxy.set_settings_open(input.settings_open = open);
+            else proxy.set_free_cam_active(input.free_cam_open = open);
+        };
+        key(SDL_SCANCODE_UP, true);
+        start(true);
+        while (proxy.pop_key_event(event)) {}
+        require(proxy.is_key_held(200) && proxy.is_key_held(1), "missing initial press");
+        key(fn, true);
+        require(toggled(), "missing initial hotkey");
+        set_modal(true);
+        key(fn, false);
+        key(SDL_SCANCODE_UP, false);
+        start(false);
+        while (proxy.pop_key_event(event)) require(!event.pressed, "press leaked to game");
+        set_modal(false);
+        key(fn, true);
+        require(toggled(), "first hotkey after modal was dropped");
+        key(fn, false);
+        key(SDL_SCANCODE_UP, true);
+        start(true);
+        while (proxy.pop_key_event(event)) {}
+        require(proxy.is_key_held(200) && proxy.is_key_held(1), "first key or pad press was dropped");
+        key(SDL_SCANCODE_UP, false);
+        start(false);
+        while (proxy.pop_key_event(event)) {}
+    }
+    require(SDL_DetachVirtualJoystick(pad), SDL_GetError());
+    pump();
 }
 
 struct ResolutionCase {
@@ -170,6 +247,40 @@ void run_track_suite(rd::enhanced::GlRaceRenderer& renderer, const rd::enhanced:
     }
     require(ctx.world.timing.countdown < 0.0 || ctx.world.timing.countdown >= 100.0,
             std::string(tc.name) + " countdown wave did not finish opening");
+
+    if (tc.split) {
+        const auto saved = ctx.world.notifications;
+        ctx.world.notifications = {};
+        rd::enhanced::EnhancedConfig cfg;
+        cfg.resolution_mode = rd::enhanced::ResolutionMode::match_window;
+        auto capture = [&] {
+            std::vector<std::uint8_t> frame(static_cast<std::size_t>(fb_w) * fb_h * 4);
+            renderer.render_race(ctx, fb_w, fb_h, cfg, &interp, 1.0);
+            gl.ReadPixels(0, 0, fb_w, fb_h, GL_RGBA, GL_UNSIGNED_BYTE, frame.data());
+            return frame;
+        };
+        const auto baseline = capture();
+        const auto slot = ctx.world.notify("LAP RECORD", 80, 8, 1);
+        require(slot >= 0 && slot < 5, "could not create split-screen notice");
+        for (int target : {1, 0, -1}) {
+            ctx.world.notifications[slot].target_player = target;
+            const auto frame = capture();
+            int left = 0, right = 0, center = 0;
+            for (int y = 0; y < fb_h; ++y) {
+                for (int x = 0; x < fb_w; ++x) {
+                    const auto i = 4 * (y * fb_w + x);
+                    if (std::memcmp(frame.data() + i, baseline.data() + i, 4) == 0) continue;
+                    if (x < fb_w / 2) ++left;
+                    else ++right;
+                    if (std::abs(x - fb_w / 2) < fb_w / 10) ++center;
+                }
+            }
+            if (target == 1) require(left > 0 && right == 0, "player two notice leaked");
+            if (target == 0) require(right > 0 && left == 0, "player one notice leaked");
+            if (target == -1) require(center > 0, "global notice missing from center");
+        }
+        ctx.world.notifications = saved;
+    }
 
     // Check read-only invariant against ai_random, racer state, physics, and spatial objects
     const rd::u32 seed_before = ctx.world.ai_random;
@@ -900,13 +1011,13 @@ void run_hd_in_game_menu_checks(const rd::enhanced::GlApi& gl, rd::enhanced::GlU
     // 3. All 6 retail languages (0..5) on main menu
     ctx.menu.active_page = 23;
     for (rd::u32 lang = 0; lang < 6; ++lang) {
-        ctx.world.settings.language_id = lang;
+        ctx.menu.values[24][0] = static_cast<rd::i32>(lang);
         while (gl.GetError() != GL_NO_ERROR) {}
         require(hd_menu.render(ctx, 1280, 720, cfg, 0.016, 0),
                 "hd_menu.render failed for language " + std::to_string(lang));
         check_gl_hygiene("hd_menu language");
     }
-    ctx.world.settings.language_id = 0;
+    ctx.menu.values[24][0] = 0;
 
     // 4. Native-resolution offscreen FBO checks at 1080p, 1440p, and 4K (Cover & 4:3)
     constexpr std::array<ResolutionCase, 3> kHdMenuRes = {{
@@ -1226,19 +1337,19 @@ int main(int argc, char** argv) {
     std::error_code ec;
     if (!std::filesystem::is_directory("build/port-assets/data", ec)) {
         std::cout << "rd_enhanced_gl_tests: SKIP (build/port-assets/data not found)\n";
-        return 0;
+        return 77;
     }
 
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         std::cout << "rd_enhanced_gl_tests: SKIP (SDL_Init video failed: " << SDL_GetError()
                   << ")\n";
-        return 0;
+        return 77;
     }
     const char* driver = SDL_GetCurrentVideoDriver();
     if (driver && std::strcmp(driver, "dummy") == 0) {
         SDL_Quit();
         std::cout << "rd_enhanced_gl_tests: SKIP (SDL_VIDEO_DRIVER=dummy has no OpenGL 3.3 context)\n";
-        return 0;
+        return 77;
     }
 
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
@@ -1252,7 +1363,7 @@ int main(int argc, char** argv) {
         SDL_Quit();
         std::cout << "rd_enhanced_gl_tests: SKIP (SDL_CreateWindow failed: " << SDL_GetError()
                   << ")\n";
-        return 0;
+        return 77;
     }
     SDL_GLContext gl_ctx = SDL_GL_CreateContext(window);
     if (!gl_ctx) {
@@ -1260,11 +1371,12 @@ int main(int argc, char** argv) {
         SDL_Quit();
         std::cout << "rd_enhanced_gl_tests: SKIP (SDL_GL_CreateContext failed: " << SDL_GetError()
                   << ")\n";
-        return 0;
+        return 77;
     }
 
     int rc = 0;
     try {
+        test_modal_input_releases();
         rd::enhanced::GlApi gl;
         std::string err;
         require(rd::enhanced::load_gl_api(gl, &err), err);
@@ -1600,6 +1712,24 @@ int main(int argc, char** argv) {
                     mctx.menu.values[24][0] = 0;
 
                     rd::enhanced::EnhancedInGameMenu igm;
+                    mctx.menu.active_page = 23;
+                    for (rd::i32 lang = 0; lang < 6; ++lang) {
+                        mctx.menu.values[24][0] = lang;
+                        require(igm.sync(mctx), "localized main menu sync failed");
+                        const auto* page = igm.controller().current_page();
+                        require(page && page->retail_font_bytes, "retail font encoding lost");
+                        if (lang == 4) {
+                            require(std::any_of(page->items.begin(), page->items.end(),
+                                                [](const auto& item) {
+                                                    return item.label == "INSTbLLNINGAR";
+                                                }), "Swedish menu lost the Ä glyph");
+                        }
+                        require(ui_renderer.draw_in_game_menu_screen(
+                                    hd_menu.pipeline(), hd_menu.backdrop(), hd_menu.band_compositor(),
+                                    1280, 720, igm, rd::ui::BackdropAspect::cover, 0, 0.5),
+                                "localized main menu render failed");
+                    }
+                    mctx.menu.values[24][0] = 0;
                     for (rd::i32 pg : {23, 22, 9, 0}) {
                         mctx.menu.active_page = pg;
                         mctx.menu.selected_item = 0;

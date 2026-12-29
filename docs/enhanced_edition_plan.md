@@ -36,9 +36,9 @@ This document specifies the design, module boundaries, data formats, rendering p
 flowchart TD
     L["Launcher (port/launcher/) - Locate CD or GOG, extract assets and music, validate"] --> MM["Main Menu (port/apps/racing_dynamite/) - Play Original | Play Enhanced | Exit"]
     MM -->|Play Original| ORIG["Original Runner - Unmodified rd::Engine + SDL3 Backend"]
-    MM -->|Play Enhanced| ENH["Enhanced Runner (port/enhanced/) - Fixed 36 Hz Clock Proxy + Input/Video Proxies"]
+    MM -->|Play Enhanced| ENH["Enhanced Runner (port/enhanced/) - Fixed 28 ms Clock Proxy + Input/Video Proxies"]
     ORIG --> CORE["port/core/ (librd_core.a) - UNTOUCHED 36 Hz sim / 72 Hz physics / AI / audio / .BTZ / .GST"]
-    ENH -->|"Drives exact 36 Hz sim ticks"| CORE
+    ENH -->|"Advances active races in 28 ms steps"| CORE
     ENH --> SNAP["Interpolation Snapshotter - prev and curr poses, cameras, .POS, particles, weather"]
     SNAP --> REND["Enhanced GPU Renderer (port/enhanced/) - OpenGL 3.3 Core, arbitrary WxH, Hor+, scaled HUD/Pause/Results, Settings UI"]
     REND --> SDL["SDL3 Backend (port/backends/sdl3/) - Window, OpenGL context, input, gamepad, audio"]
@@ -58,14 +58,14 @@ flowchart TD
 
 `EnhancedRunner` wraps `rd::Engine` via three HAL proxies without modifying `rd_core`:
 
-- **`EnhancedClock` (`hal::IClock`)**: Advances `rd::Engine::tick()` strictly on the exact `1/36 s` (`27,777,778 ns`) simulation boundary while keeping `ctx.world.settings.resolution_mode` synchronized to the active `classic_resolution` (`320×200`, `640×480`, or `800×600`) so instant `F1`/`R3` Original ↔ Enhanced swaps never drop to `320×200`.
-- **`EnhancedVideoProxy` (`hal::IVideoOutput`)**: During menus, intros, CD prompt, and loading screens, forwards `present()` to the GPU presenter; during active races (`ctx.game.in_race == 1`), suppresses `rd_core`'s `320×200` presentation so the OpenGL 3.3 Core renderer owns race rendering exclusively.
-- **`EnhancedInputProxy` (`hal::IInputSource`)**: Forwards keyboard and gamepad state during gameplay, intercepts the instant Original/Enhanced graphics toggle (`F1` / Gamepad `R3`), Enhanced Settings (`F2` / Gamepad `Back`), Performance Overlay (`F3`), Free Cam (`F10`), Debug Overlay (`F11`), and Overlay Screenshot (`F12`), unblocks legacy display keys (`Numpad +`/`-`, `-`/`=`) while Original graphics are active, blocks driving/pause inputs cleanly while `settings_open` or `set_free_cam_active(true)` is active, and freezes `EnhancedClock` while the Enhanced Settings overlay is open.
+- **`EnhancedClock` (`hal::IClock`)**: Advances active races in 28 ms steps. The runner keeps `ctx.world.settings.resolution_mode` synchronized to the active `classic_resolution` (`320×200`, `640×480`, or `800×600`) so instant `F1`/`R3` Original ↔ Enhanced swaps never drop to `320×200`.
+- **`EnhancedVideoProxy` (`hal::IVideoOutput`)** forwards menus, intros, CD prompts and loading screens to the GPU presenter. In active races the GL renderer presents the frame. The runner can also skip duplicate software scene drawing once the texture sampler has finished. It keeps the software HUD logic and restores drawing for Classic, display changes, pauses and wipes.
+- **`EnhancedInputProxy` (`hal::IInputSource`)**: Forwards keyboard and gamepad state during gameplay, intercepts the instant Original/Enhanced graphics toggle (`F1` / Gamepad `R3`), Enhanced Settings (`F2` / Gamepad `Back`), Performance Overlay (`F3`), Free Cam (`F10`), Debug Overlay (`F11`), and Overlay Screenshot (`F12`), unblocks legacy display keys (`Numpad +`/`-`, `-`/`=`) while Original graphics are active, blocks driving/pause inputs cleanly while `settings_open` or `set_free_cam_active(true)` is active, and tracks physical releases while overlays consume input.
 
-Running unmodified `rd_core` at `320×200` guarantees:
+The runner uses the following rules.
 - **Exact RNG & physics parity**: `ai_random` (which `rd_core` touches inside `render_scene` and `draw_hud`), 72 Hz physics (`while (physics_accumulator > 0.5)` in [`driving.cpp`](../port/core/src/race/driving.cpp)), AI decisions, `.GST` ghosts, and LAN multiplayer remain bit-for-bit identical.
 - **Zero exposure to legacy core limits**: `port/core/` never hits its hardcoded `width <= 1400`, `height <= 600`, `rows[600]` ([`lisa_packets.h`](../port/core/include/rd/core/gfx/lisa/lisa_packets.h)), `TriangleEdgeBuffer::kMaxRows = 700` ([`renderer_2d.hpp`](../port/core/include/rd/core/gfx/renderer_2d.hpp)), `transition.cpp` 800×600 cap, or 32-bit vertex transform overflows in [`lisa_transform.cpp`](../port/core/src/gfx/lisa/lisa_transform.cpp).
-- **Read-only rendering guarantee**: The Enhanced renderer accepts `const EngineContext&`, making it compiler-enforced impossible to corrupt simulation state or `LisaSystem`'s private spatial hash grid.
+- **Read-only rendering guarantee**: Rendering must preserve simulation state. The GL tests compare RNG, racer, physics and object state before and after rendering. Font alignment changes are scoped to drawing.
 
 ---
 
@@ -81,6 +81,8 @@ Original and Enhanced share a single `<profile>/` directory (default: SDL3 per-u
 | `<profile>/enhanced_save.json` | Enhanced only | Schema-versioned extension storing future Enhanced-only gameplay save data (new cars, tracks, championships, modes, records) without touching `IGN_WIN.BTZ`. |
 | `<profile>/enhanced_ghosts/` | Enhanced only | Future ghost recordings for Enhanced-only tracks, cars, or modes. |
 | `<pref>/launcher.json` | Launcher | Configured assets path, music/TOC path, detected media source, and validation metadata. |
+
+On profile load Enhanced remembers the two Original display selectors. Every shared save exports those values, including the derived screen size, alongside current records, controls and unlocks. Changes to Classic resolution in Enhanced stay in `enhanced.json`.
 
 All JSON writes use atomic temporary-file + `rename()` replacement matching [`profile.hpp`](../port/apps/racing_dynamite/profile.hpp).
 
@@ -140,7 +142,9 @@ Unknown keys inside `enhanced_save.json` are preserved across saves where possib
 
 ## 4. Integrated Launcher (`port/launcher/`)
 
-The Launcher is compiled into `racing_dynamite` (`rd_launcher`). It auto-opens on startup whenever assets are missing or fail validation, or when `--launcher` is passed explicitly. In developer checkouts, it auto-detects `build/port-assets` if valid; otherwise it defaults extraction to `<pref>/assets`.
+The Launcher is compiled into `racing_dynamite` (`rd_launcher`). Interactive startup opens it when assets are missing or fail validation. The `--launcher` flag always opens it. Startup resolves paths before deciding whether to display the UI, including for `--host`, `--join`, `--race-ghost`, `--debug-socket`, and `--ticks`. An explicit `--assets` takes precedence over a valid installation in `launcher.json`. Development builds also check `build/port-assets` and the legacy `<pref>/assets` location. The saved audio paths apply only to the saved installation. `--music-dir` takes precedence for playback.
+
+The Launcher reads existing asset directories in place. Each extraction creates a separate private directory named `<pref>/assets-XXXXXX` with a unique suffix. The Launcher validates that directory independently and checks the selected files again on Continue. It then saves absolute paths by atomically replacing `<pref>/launcher.json`. A failed save leaves the previous selection intact. Canceling removes only unpublished imports. Previous installations stay on disk, so an interrupted import cannot overwrite an active installation.
 
 ### Supported Media Sources
 
@@ -155,13 +159,13 @@ The Launcher is compiled into `racing_dynamite` (`rd_launcher`). It auto-opens o
 
 ### Asset Validation Checklist
 
-- Required directories and files: `LEVELS/` (all 7 tracks: `CANADA`, `USA`, `CARIB`, `BRAZIL`, `AUSTRIA`, `ICELAND`, `JAPAN`), `CARS/`, `BALTAZAR/`, `FONTS/`, `MENUBKG.DAT`, `N_SYSGFX.PIC`.
+- The required directories `LEVELS/`, `CARS/`, `BALTAZAR/`, and `FONTS/` must contain data. Check for nonempty `MENUBKG.DAT` and `N_SYSGFX.PIC` files and for a nonempty `LEVELS/<track>/<track>.PLC` for each of `CANADA`, `USA`, `CARIB`, `BRAZIL`, `AUSTRIA`, `ICELAND`, and `JAPAN`. This checks the installation layout. It does not decode every resource.
 - Optional SHA-1 integrity verification against known retail / GOG dumps (matching `KNOWN_HASHES` in [`tools/extract_assets.py`](../tools/extract_assets.py)).
 - Soundtrack scan reporting found music tracks and generated `toc.json` status (music remains optional so the game can launch without audio tracks if desired).
 
 ### Launcher UI
 
-- Crisp SDL3/OpenGL UI with native file and folder dialogs (`SDL_ShowOpenFolderDialog`, `SDL_ShowOpenFileDialog`).
+- Native file and folder dialogs (`SDL_ShowOpenFolderDialog`, `SDL_ShowOpenFileDialog`) can finish immediately or after the Launcher closes. The callback owns its response until completion. Manual path entry remains available if SDL cannot open a dialog.
 - Full keyboard and SDL3 gamepad navigation.
 - Live extraction progress bar, validation summary, and direct transition to the Main Menu once assets are ready.
 
@@ -171,7 +175,7 @@ The Launcher is compiled into `racing_dynamite` (`rd_launcher`). It auto-opens o
 
 Once assets are validated, the executable displays a minimal **Main Menu** containing **only three options**:
 
-1. **Play Original** — launches unmodified `rd::Engine` with the faithful SDL3 backend (using `<profile>/IGN_WIN.BTZ` and `<profile>/GHOSTS/`).
+1. **Play Original** — launches unmodified `rd::Engine` with the SDL3 backend (using `<profile>/IGN_WIN.BTZ` and `<profile>/GHOSTS/`). The backend enumerates connected joysticks after the picker closes and ignores duplicate connection events for the same SDL instance ID.
 2. **Play Enhanced** — launches `EnhancedRunner` (`port/enhanced/`) with the OpenGL 3.3 Core GPU renderer and frame interpolation (sharing `<profile>/IGN_WIN.BTZ` and `<profile>/GHOSTS/`, plus `enhanced.json` / `enhanced_save.json`).
 3. **Exit** — closes the application cleanly.
 
@@ -203,7 +207,7 @@ Enhanced Settings exist **only inside Enhanced Edition** and are reachable in tw
 1. **Dedicated shortcut**: **`F2`** (keyboard) or **`Back` / `Select`** (SDL3 gamepad) from Enhanced menus and in-race pause, indicated by a subtle on-screen prompt badge.
 2. **Menu route**: Selecting **Options → Graphics** (`ctx.menu.active_page == 10`) while running in Enhanced Edition.
 
-While open, the overlay freezes `EnhancedClock`, applies supported settings live immediately, and persists changes atomically to `<profile>/enhanced.json`.
+Settings freeze the local simulation in offline play. LAN sessions keep polling peers and advancing race time during settings, local pause and focus loss. The input adapter consumes physical releases in all modes so the next press is recognized. Apply writes `<profile>/enhanced.json` atomically.
 
 | Setting | Options | Notes |
 | :--- | :--- | :--- |
@@ -211,9 +215,9 @@ While open, the overlay freezes `EnhancedClock`, applies supported settings live
 | **Race Resolution** | `Match Window / Native`, presets (`640×480`, `800×600`, `1280×720`, `1600×900`, `1920×1080`, `2560×1080`, `2560×1440`, `3840×2160`), **Custom `W × H`** | Any valid even dimensions supported. `Match Window` dynamically tracks resize events. |
 | **Aspect / FOV** | `Auto (Hor+ Widescreen)`, `4:3` | Hor+ preserves classic vertical FOV and expands horizontal FOV cleanly on 16:9 / 16:10 / 21:9. |
 | **HUD Scale** | `Auto`, `1×`, `2×`, `3×`, `4×` | `Auto = max(1, round(H / 600))`. Integer scaling keeps HUD sprites and bitmap fonts sharp. |
-| **Frame Rate Limit** | `36 (Original)`, `60`, `90`, `120`, `144`, `165`, `240`, `Match Display`, `Unlimited` | Governs render cadence only; simulation stays locked to 36 Hz / 72 Hz physics. |
+| **Frame Rate Limit** | `36 (Original)`, `60`, `90`, `120`, `144`, `165`, `240`, `Match Display`, `Unlimited` | Governs render cadence only. Active races use the same 28 ms step at all render rates. |
 | **VSync** | `Off`, `On`, `Adaptive` | Applied via `SDL_GL_SetSwapInterval`. |
-| **Frame Interpolation** | `On`, `Off` | Smooth high-FPS rendering between 36 Hz simulation steps. |
+| **Frame Interpolation** | `On`, `Off` | Smooth high-FPS rendering between 28 ms simulation steps. |
 | **Menu Scaling Filter** | `Nearest`, `Linear` | Controls filtering for 4:3 pillarboxed 320×200 original menus and `.CDP` intro clips. |
 | **Classic Resolution** | `320×200`, `640×480`, `800×600` | Sets the software resolution used by Original Graphics mode (`F1` / `R3`); updates live when toggled on. |
 | **3D Seam Repair** | `On`, `Off` | Load-time 3D static-track seam stitcher (`TrackSeamStitcher`) that closes 1997 `.MSH` T-junction wedges and narrow open slits (`loop3`/`loop4`/`ribbon`) with live UV sampling and exact painter's-order buckets. Active in Enhanced mode only (`repair_track_seams` in `enhanced.json`, default `On`). |
@@ -281,7 +285,7 @@ Ephemeral session debugging tools (not persisted to `enhanced.json`) designed fo
   - **Sky/Horizon, Corners & Split Divider**: supports all 7 tracks (including CARIB horizon height with `g = 0`), screen corners, and split-screen divider at arbitrary `W × H`.
   - **Wave Transitions**: GPU shader resampling the `405×800` gradient table through `.PAN` to arbitrary `W × H`.
   - **HD In-Game Menus & `.CDP` Intros**: All 25 in-game menu pages (including 3D spinning `MENUCAR.MSH` previews and native-resolution `TEST.PFM` moving backdrop in `Cover` or `4:3` framing) render at native resolution via `HdInGameMenuRenderer` ([`ui_framework_plan.md`](ui_framework_plan.md)), while `.CDP` intros and Original-mode menus present pillarboxed at 4:3 with selectable `Nearest` / `Linear` filtering.
-- **Instant Original ↔ Enhanced Graphics Toggle (`F1` / Gamepad `R3`)**: Unified session-wide toggle across both active races and in-game menus (disabled on Language Selection page `24` and intros; ephemeral, never written to `enhanced.json`). Uses a GPU horizontal cross-wipe (`GlHorizontalWipe`: smooth HD crimson-gold frontier into Enhanced, chunky `160×100` pixelated wipe into Classic), reads `ctx.primary_surface` directly with 0-tick latency (even while paused), preserves the active Original resolution (`320×200`, `640×480`, `800×600`) across in-race swaps without dropping to `320×200`, and unblocks legacy display keys (`Numpad +`/`-`, `-`/`=`) while Original mode is active.
+- **Instant Original ↔ Enhanced Graphics Toggle (`F1` / Gamepad `R3`)**: Unified session-wide toggle across both active races and in-game menus (disabled on Language Selection page `24` and intros; ephemeral, never written to `enhanced.json`). Uses a GPU horizontal cross-wipe (`GlHorizontalWipe`: smooth HD crimson-gold frontier into Enhanced, chunky `160×100` pixelated wipe into Classic), waits for a fresh `ctx.primary_surface` before showing Classic when the previous frame skipped software drawing, preserves the active Original resolution (`320×200`, `640×480`, `800×600`) across in-race swaps without dropping to `320×200`, and unblocks legacy display keys (`Numpad +`/`-`, `-`/`=`) while Original mode is active.
 
 ---
 
@@ -289,14 +293,14 @@ Ephemeral session debugging tools (not persisted to `enhanced.json`) designed fo
 
 ### Decoupled Fixed-Timestep Loop
 
-- **Simulation step**: `EnhancedClock` triggers unmodified `rd::Engine::tick()` strictly at `1/36 s` (`27,777,778 ns`), with catch-up capped at 4 steps per render frame to prevent spiral-of-death. Inside `rd_core`, 72 Hz physics substeps (`0.5` unit) run identically to Original Edition.
+- **Simulation step**: `EnhancedClock` steps by 28,000,000 ns, the smallest integer millisecond step that clears the core timer gate. Each call advances 1.008 game time units at about 35.71 calls per second. Catch-up is capped at four steps per render frame. Inside `rd_core`, 72 Hz physics substeps (`0.5` unit) run identically to Original Edition.
 - **Render step**: executes at the configured target frame rate (`36`–`240`, `Match Display`, or `Unlimited`) using `SDL_GL_SetSwapInterval` when VSync is On/Adaptive and `SDL_DelayPrecise` + short spin-wait when frame-capped with VSync Off.
 - **Input & audio**: SDL3 input polling and `fill_audio()` run every render frame for low input latency and glitch-free sound.
-- **Interpolation factor**: `alpha = interpolation_enabled ? clamp(accumulator_ns / 27777778.0, 0.0, 1.0) : 1.0`, frozen while paused or while the Enhanced Settings overlay is open.
+- **Interpolation factor**: `alpha = interpolation_enabled ? clamp(accumulator_ns / 28000000.0, 0.0, 1.0) : 1.0`, frozen while paused or while the Enhanced Settings overlay is open.
 
 ### Interpolation Snapshot Table
 
-Before each 36 Hz simulation tick, `EnhancedRunner` snapshots `prev`; right after, it snapshots `curr`. During rendering, poses are interpolated read-only (never writing back into `ctx.world` or `ctx.lisa`). Angles use shortest-arc interpolation modulo `3600` tenths-of-a-degree for LISA angles.
+Before each active race tick, `EnhancedRunner` snapshots `prev`; right after, it snapshots `curr`. During rendering, poses are interpolated read-only (never writing back into `ctx.world` or `ctx.lisa`). Angles use shortest-arc interpolation modulo `3600` tenths-of-a-degree for LISA angles.
 
 | Entity | Source State | Interpolated Fields | Discontinuity Snap Rule |
 | :--- | :--- | :--- | :--- |
@@ -336,7 +340,7 @@ Menu animations render smoothly at high FPS in Enhanced mode without altering Or
 6. **Instant Original Graphics Toggle (`F1` / Gamepad `R3`)** *(Implemented)*:
    - Added press-edge `kScanF1` (`59`) interception in `EnhancedInputProxy` and `SDL_GAMEPAD_BUTTON_RIGHT_STICK` (`R3`) handling in `EnhancedSdlInput`.
    - Added `GlUiRenderer::draw_indexed_4_3`, fading top-center `draw_mode_toast`, and stacked pause-menu `[F1 / R3]` hint in `draw_settings_badge`.
-   - Wired zero-latency in-race switching directly from `ctx.primary_surface` (nearest-neighbor 4:3 pillarboxed) while keeping `InterpolationState` snapshots warm, unblocking legacy display keys (`Numpad +`/`-`, `-`/`=`) in Original mode for live `320×200`/`640×480`/`800×600` stepping, and resetting to Enhanced on return to main menu.
+   - Wired in-race switching directly from `ctx.primary_surface` (nearest-neighbor 4:3 pillarboxed) while keeping `InterpolationState` snapshots warm, unblocking legacy display keys (`Numpad +`/`-`, `-`/`=`) in Original mode for live `320×200`/`640×480`/`800×600` stepping, and resetting to Enhanced on return to main menu.
 7. **Renderer Performance Optimization Pass** *(Implemented)*:
    - Fixed the screen-space `all_front` clip-`w` test (`v.w > 0.01f` instead of `kLisaNearW`), eliminating full-viewport fallback snapshots on 2D billboards, rain lines, and points.
    - Replaced the `32×32` tile bitmask with an exact pixel-AABB overlap batcher (`BlendRect` + union-bbox fast-reject) and shared quad `group_id`s so 2-triangle quads never self-split.
@@ -353,7 +357,7 @@ Menu animations render smoothly at high FPS in Enhanced mode without altering Or
 - **Zero-core-touch gate**: `git diff port/core/ decomp/` must be empty.
 - **Native CTest suite (`25` targets / `24` executables)**: Includes all `18` original core/SDL tests plus `rd_launcher_tests`, `rd_enhanced_tests`, `rd_enhanced_gl_tests`, `rd_ui_tests`, `rd_ui_gl_tests`, `rd_mod_tools_tests`, and `rd_mod_tools_gl_tests` (see [testing.md](testing.md)).
 - **Enhanced automated checks**:
-  1. **Physics determinism, Free Cam & input proxy test** (`rd_enhanced_tests`): Runs identical race inputs in Original (`36 Hz`) vs. Enhanced (`144 Hz` interpolated, `1920×1080`) and asserts bit-for-bit identical `RacerState`, `RacerPhysics`, and `.GST` output at every simulation step; also verifies `F1`/`F2`/`F3`/`F10`/`F11`/`F12` press-edge interception, `set_free_cam_active` input blocking, dynamic legacy display key blocking/unblocking, and `FreeCameraController` wrapped angle sync, mouse-look, and basis movement directions.
+  1. **Physics determinism, Free Cam & input proxy test** (`rd_enhanced_tests`): Drives two engine instances with the same 28 ms clock. It compares software drawing to the Enhanced path with four interpolated samples per tick, checks return to Classic drawing, and compares physics, RNG and exported `.GST` bytes. The live network replay checks the two actual runners. This suite also verifies `F1`/`F2`/`F3`/`F10`/`F11`/`F12` press-edge interception, `set_free_cam_active` input blocking, dynamic legacy display key blocking/unblocking, and `FreeCameraController` wrapped angle sync, mouse-look, and basis movement directions.
   2. **Arbitrary resolution, visual-parity, instant toggle & debug overlay/screenshot test** (`rd_enhanced_gl_tests`): Renders all 7 tracks + split-screen across 6 resolutions (`1280×720`, `1920×1080`, `2560×1080`, `2560×1440`, `3840×2160`, `1366×768`) with zero GL/ASan/UBSan errors, Software-vs-GL `800×600` pixel parity checks (`CANADA-t28 MAE=10.32, cyan_seams=0`, `CANADA-t85 MAE=12.43`, `CARIB-t28 MAE=13.26`, `AUSTRIA-t120 MAE=16.20`, `JAPAN-t28 MAE=4.70`), `run_instant_classic_toggle_check` (`Enhanced → 320×200 → 800×600 → Enhanced`, cache-key isolation, black 4:3 pillarboxes, toast/badge, zero GL errors), and `draw_perf_overlay` / `draw_debug_overlay` / `capture_gl_screenshot` live GL checks.
   3. **Interpolation unit tests** (`rd_enhanced_tests`): Shortest-arc wrap (`3590 → 10` through `0`), teleport / wreck recovery / particle respawn / weather-wrap snapping, and paused-frame freeze.
   4. **Launcher & unified profile tests** (`rd_launcher_tests`): ISO-9660/GOG extraction, soundtrack import/`toc.json`, `launcher.json` + `enhanced.json` + `enhanced_save.json` round-trip, and verification that `IGN_WIN.BTZ` remains byte-identical when Enhanced settings/saves change.
@@ -367,7 +371,7 @@ Menu animations render smoothly at high FPS in Enhanced mode without altering Or
 
 ## 11. Recorded Pitfalls & Invariants
 
-1. **`ai_random` touched during rendering**: `rd_core`'s `render_scene` and `draw_hud` consume `ctx.world.ai_random`. Keeping `rd_core`'s `320×200` tick running (while suppressing its `present()`) preserves RNG determinism bit-for-bit.
+1. **Random state during rendering**. While `textures.touch_iteration` is nonzero, `LisaSystem::finish_scene` consumes random numbers. Keep those software passes for both the race and the menu car preview. The race also needs HUD logic every tick. The determinism test checks random state, physics and ghost data across the transition to GL and back to Classic.
 2. **Spatial grid hash invariant**: `LisaSystem::unlink()` hashes `obj.position` into private `cells_`. Never mutate `LisaSpatialObject::position` for interpolation — always interpolate into a separate read-only snapshot structure.
 3. **32-bit projection overflow**: `port/core/src/gfx/lisa/lisa_transform.cpp` overflows `int32_t` in `panorama` mode above `800×600`. Always use 64-bit/`double` projection in `port/enhanced/`.
 4. **4:3 culling fan & `vis_region` pop-in**: `rd_scan_rows` covers a fixed 4:3 frustum fan, and legacy `vis_region` (`option_c`) culls far-side chunks in Hor+ widescreen. Enhanced scans all linked `spatial_objects` with 64-bit frustum culling (far `150,000.0`, padded radius) and no `vis_region` culling.

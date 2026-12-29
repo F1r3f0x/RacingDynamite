@@ -18,14 +18,6 @@
 
 namespace rd::ui {
 
-enum class MenuHitZone : u8 {
-    none = 0,
-    full,
-    label,
-    value_left,
-    value_right,
-};
-
 struct MenuHitRect {
     i32 item_index = -1;
     PixelRect full_rect{};
@@ -35,12 +27,6 @@ struct MenuHitRect {
     PixelRect value_right_half{};
     PixelRect slider_bar_rect{};
     bool is_slider = false;
-};
-
-struct MenuHitResult {
-    i32 item_index = -1;
-    MenuHitZone zone = MenuHitZone::none;
-    f32 slider_t = 0.0f;
 };
 
 struct IgnitionMenuRenderOptions {

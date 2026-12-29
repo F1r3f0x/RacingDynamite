@@ -52,6 +52,7 @@ class Backend final : public hal::IClock,
     void release_keyboard();
     void sync_key(u8 code);
     void recompute_pad_keys();
+    void attach_device(SDL_JoystickID id);
     void device_event(const SDL_Event& event);
     hal::INetworkTransport::Setup edit_endpoint(std::string& endpoint, bool retry);
     bool join_ = false;

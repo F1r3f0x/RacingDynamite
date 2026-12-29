@@ -1,5 +1,6 @@
 #include <rd/launcher/launcher_ui.hpp>
 
+#include "browse_dialog.hpp"
 #include "headless_backend.hpp"
 
 #include <rd/launcher/extractor.hpp>
@@ -13,6 +14,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -21,34 +23,13 @@
 namespace rd::launcher {
 namespace {
 
-struct DialogState {
-    std::mutex mutex;
-    bool pending = false;
-    bool has_result = false;
-    std::string selected_path;
-    std::string error;
-};
-
-void SDLCALL on_dialog_result(void* userdata, const char* const* filelist, int /*filter*/) {
-    auto* state = static_cast<DialogState*>(userdata);
-    std::lock_guard<std::mutex> lock(state->mutex);
-    state->pending = false;
-    state->has_result = true;
-    state->selected_path.clear();
-    state->error.clear();
-    if (!filelist) {
-        state->error = SDL_GetError();
-    } else if (filelist[0]) {
-        state->selected_path = filelist[0];
-    }
-}
-
 struct AsyncExtraction {
     std::mutex mutex;
     bool running = false;
     bool finished = false;
     ExtractProgress progress{};
     ExtractResult result{};
+    std::unique_ptr<PendingImport> candidate;
     std::thread worker;
 
     void join() {
@@ -67,38 +48,33 @@ std::string fit_text(const std::string& text, std::size_t max_chars) {
 
 LauncherUiResult run_launcher_ui(rd::ui::UiHost& host,
                                  const std::filesystem::path& pref_dir,
-                                 const std::filesystem::path& initial_assets_dir,
-                                 const LauncherConfig* existing_config) {
-    LauncherUiResult out{};
-    out.config.schema_version = 1;
-    out.config.assets_dir = initial_assets_dir.empty() ? (pref_dir / "assets") : initial_assets_dir;
-    if (existing_config) {
-        out.config = *existing_config;
-        if (out.config.assets_dir.empty()) {
-            out.config.assets_dir =
-                initial_assets_dir.empty() ? (pref_dir / "assets") : initial_assets_dir;
-        }
-    }
+                                 LauncherConfig selected) {
+    LauncherUiResult out{false, std::move(selected)};
+    std::unique_ptr<PendingImport> selected_import;
 
     if (!host.is_open()) return out;
     host.set_title("Racing Dynamite — Launcher");
     host.set_text_input_active(false);
 
     ValidationReport report = validate_assets(out.config.assets_dir);
-    bool hot_loaded = host.assets().loaded();
+    auto loaded_root = host.assets().loaded() ? out.config.assets_dir : std::filesystem::path{};
     rd::f32 wave_progress = 0.0f;
     bool wave_active = false;
     constexpr rd::f32 kWaveDuration = 0.45f;
 
     auto try_hot_load_assets = [&](bool with_wave) {
-        if (hot_loaded || !report.valid) return;
+        if (!report.valid || loaded_root == out.config.assets_dir) return;
+        if (!loaded_root.empty()) {
+            host.unload_menu_assets();
+            loaded_root.clear();
+        }
         std::error_code ec;
         const auto data_dir = out.config.assets_dir / "data";
         if (!std::filesystem::is_directory(data_dir, ec)) return;
         rd::headless::PosixCaseInsensitiveVfs vfs(data_dir);
         std::string err;
         if (host.load_menu_assets(vfs, &err)) {
-            hot_loaded = true;
+            loaded_root = out.config.assets_dir;
             if (with_wave && host.backdrop().assets_loaded()) {
                 wave_active = true;
                 wave_progress = 0.01f;
@@ -109,8 +85,10 @@ LauncherUiResult run_launcher_ui(rd::ui::UiHost& host,
     if (report.valid) {
         out.config.data_valid = true;
         out.config.music_tracks = report.music_tracks;
-        out.config.music_dir = report.music_dir;
-        out.config.toc_path = report.toc_path;
+        if (out.config.music_dir.empty() && out.config.toc_path.empty()) {
+            out.config.music_dir = report.music_dir;
+            out.config.toc_path = report.toc_path;
+        }
         if (out.config.source_kind.empty()) out.config.source_kind = "existing";
         try_hot_load_assets(false);
     }
@@ -123,7 +101,7 @@ LauncherUiResult run_launcher_ui(rd::ui::UiHost& host,
     bool editing_path = false;
     std::string edit_buf;
 
-    DialogState dialog;
+    BrowseDialog dialog;
     AsyncExtraction extraction;
 
     static constexpr std::array<const char*, 7> kItems = {
@@ -180,7 +158,7 @@ LauncherUiResult run_launcher_ui(rd::ui::UiHost& host,
     auto begin_extract_or_validate = [&] {
         {
             std::lock_guard<std::mutex> lock(extraction.mutex);
-            if (extraction.running) return;
+            if (extraction.running || extraction.finished) return;
         }
         extraction.join();
 
@@ -206,6 +184,11 @@ LauncherUiResult run_launcher_ui(rd::ui::UiHost& host,
 
         const auto direct_check = validate_assets(source_path);
         if (direct_check.valid) {
+            if (selected_import) {
+                std::error_code ec;
+                if (!std::filesystem::equivalent(selected_import->root(), source_path, ec) && !ec)
+                    selected_import.reset();
+            }
             out.config.assets_dir = source_path;
             out.config.music_dir = direct_check.music_dir;
             out.config.toc_path = direct_check.toc_path;
@@ -222,9 +205,8 @@ LauncherUiResult run_launcher_ui(rd::ui::UiHost& host,
             return;
         }
 
-        const auto target_dir =
-            out.config.assets_dir.empty() ? (pref_dir / "assets") : out.config.assets_dir;
         const std::filesystem::path src = source_path;
+        extraction.candidate = std::make_unique<PendingImport>();
         {
             std::lock_guard<std::mutex> lock(extraction.mutex);
             extraction.running = true;
@@ -235,11 +217,12 @@ LauncherUiResult run_launcher_ui(rd::ui::UiHost& host,
         status_line = "Extracting assets...";
         status_is_error = false;
 
-        extraction.worker = std::thread([&extraction, src, target_dir] {
-            auto result = extract_media(src, target_dir, [&extraction](const ExtractProgress& p) {
-                std::lock_guard<std::mutex> lock(extraction.mutex);
-                extraction.progress = p;
-            });
+        extraction.worker = std::thread([&extraction, src, pref_dir] {
+            auto result = extraction.candidate->extract(
+                src, pref_dir, [&extraction](const ExtractProgress& p) {
+                    std::lock_guard<std::mutex> lock(extraction.mutex);
+                    extraction.progress = p;
+                });
             std::lock_guard<std::mutex> lock(extraction.mutex);
             extraction.result = std::move(result);
             extraction.running = false;
@@ -251,28 +234,19 @@ LauncherUiResult run_launcher_ui(rd::ui::UiHost& host,
     auto activate = [&](int index) {
         {
             std::lock_guard<std::mutex> lock(extraction.mutex);
-            if (extraction.running && index != 6) return;
+            if ((extraction.running || extraction.finished) && index != 6) return;
         }
         switch (index) {
-        case 0: {
-            std::lock_guard<std::mutex> lock(dialog.mutex);
-            if (!dialog.pending) {
-                dialog.pending = true;
-                dialog.has_result = false;
-                SDL_ShowOpenFileDialog(on_dialog_result, &dialog, host.window(), kMediaFilters, 2,
-                                       nullptr, false);
-            }
+        case 0:
+            dialog.open([&](SDL_DialogFileCallback done, void* data) {
+                SDL_ShowOpenFileDialog(done, data, host.window(), kMediaFilters, 2, nullptr, false);
+            });
             break;
-        }
-        case 1: {
-            std::lock_guard<std::mutex> lock(dialog.mutex);
-            if (!dialog.pending) {
-                dialog.pending = true;
-                dialog.has_result = false;
-                SDL_ShowOpenFolderDialog(on_dialog_result, &dialog, host.window(), nullptr, false);
-            }
+        case 1:
+            dialog.open([&](SDL_DialogFileCallback done, void* data) {
+                SDL_ShowOpenFolderDialog(done, data, host.window(), nullptr, false);
+            });
             break;
-        }
         case 2: {
             const auto drives = detect_optical_drives();
             if (drives.empty()) {
@@ -292,16 +266,18 @@ LauncherUiResult run_launcher_ui(rd::ui::UiHost& host,
             begin_extract_or_validate();
             break;
         case 5:
+            report = validate_assets(out.config.assets_dir);
             if (report.valid) {
                 out.config.data_valid = true;
                 out.config.music_tracks = report.music_tracks;
-                out.config.music_dir = report.music_dir;
-                out.config.toc_path = report.toc_path;
-                if (out.config.validated_at.empty()) out.config.validated_at = utc_timestamp_now();
+                out.config.validated_at = utc_timestamp_now();
                 std::string save_err;
-                if (!pref_dir.empty()) {
-                    save_launcher_config(pref_dir / "launcher.json", out.config, &save_err);
+                if (!save_launcher_config(pref_dir / "launcher.json", out.config, &save_err)) {
+                    status_line = save_err;
+                    status_is_error = true;
+                    break;
                 }
+                if (selected_import) selected_import->keep();
                 out.ready = true;
                 running = false;
             } else {
@@ -329,25 +305,12 @@ LauncherUiResult run_launcher_ui(rd::ui::UiHost& host,
         last_ns = now_ns;
 
         // Consume async dialog result.
-        {
-            std::string picked, err;
-            bool got = false;
-            {
-                std::lock_guard<std::mutex> lock(dialog.mutex);
-                if (dialog.has_result) {
-                    dialog.has_result = false;
-                    picked = std::move(dialog.selected_path);
-                    err = std::move(dialog.error);
-                    got = true;
-                }
-            }
-            if (got) {
-                if (!err.empty()) {
-                    status_line = "File dialog unavailable: " + err + " (use manual path entry)";
-                    status_is_error = true;
-                } else if (!picked.empty()) {
-                    apply_source_selection(picked);
-                }
+        if (auto result = dialog.poll()) {
+            if (!result->error.empty()) {
+                status_line = "File dialog unavailable: " + result->error + " (use manual path entry)";
+                status_is_error = true;
+            } else if (!result->selected_path.empty()) {
+                apply_source_selection(result->selected_path);
             }
         }
 
@@ -366,20 +329,21 @@ LauncherUiResult run_launcher_ui(rd::ui::UiHost& host,
             if (done) {
                 extraction.join();
                 if (!res.ok) {
+                    extraction.candidate.reset();
                     status_line = res.error.empty() ? "Extraction failed." : res.error;
                     status_is_error = true;
                 } else {
-                    const auto target_dir = out.config.assets_dir.empty() ? (pref_dir / "assets")
-                                                                          : out.config.assets_dir;
-                    report = validate_assets(target_dir);
-                    out.config.assets_dir = target_dir;
-                    out.config.music_dir = res.music_dir.empty() ? report.music_dir : res.music_dir;
-                    out.config.toc_path = res.toc_path.empty() ? report.toc_path : res.toc_path;
-                    out.config.source_kind = media_source_kind_id(res.kind);
-                    out.config.validated_at = utc_timestamp_now();
-                    out.config.data_valid = report.valid;
-                    out.config.music_tracks = report.music_tracks;
-                    if (report.valid) {
+                    auto checked = validate_assets(extraction.candidate->root());
+                    if (checked.valid) {
+                        selected_import = std::move(extraction.candidate);
+                        report = std::move(checked);
+                        out.config.assets_dir = selected_import->root();
+                        out.config.music_dir = report.music_dir;
+                        out.config.toc_path = report.toc_path;
+                        out.config.source_kind = media_source_kind_id(res.kind);
+                        out.config.validated_at = utc_timestamp_now();
+                        out.config.data_valid = true;
+                        out.config.music_tracks = report.music_tracks;
                         status_line = "Ready! Extracted " + std::to_string(res.extracted_files) +
                                       " files, " + std::to_string(report.music_tracks) +
                                       " audio tracks.";
@@ -388,6 +352,7 @@ LauncherUiResult run_launcher_ui(rd::ui::UiHost& host,
                         sync_focus_items(false);
                         focus.set_focused_index(5);
                     } else {
+                        extraction.candidate.reset();
                         status_line = "Extraction finished, but missing required files.";
                         status_is_error = true;
                     }
@@ -400,7 +365,7 @@ LauncherUiResult run_launcher_ui(rd::ui::UiHost& host,
         ExtractProgress prog{};
         {
             std::lock_guard<std::mutex> lock(extraction.mutex);
-            is_extracting = extraction.running;
+            is_extracting = extraction.running || extraction.finished;
             prog = extraction.progress;
         }
         sync_focus_items(is_extracting);

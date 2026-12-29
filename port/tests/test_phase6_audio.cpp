@@ -118,6 +118,32 @@ void short_loop_overrun() {
     CHECK(pcm.front() != 0);
     CHECK(std::ranges::all_of(pcm, [&](i16 value) { return value == pcm.front(); }));
     CHECK(engine.resolve(handle)->loop_remaining < -110);
+
+    // The first three reads are at 0, 14 and 29. Exercise a single
+    // sample, a packed pair and a pair with a tail. The last step can
+    // overshoot both the final one-byte loop and the entire PCM buffer.
+    constexpr u64 step = ((u64{160000} << 28) / 11025) << 4;
+    for (int length : {1, 15, 30}) {
+        AudioEngine finite;
+        CHECK(finite.configure(11025, 2));
+        auto clip = std::make_shared<Sample>();
+        clip->length = length;
+        clip->loop_start = length - 1;
+        clip->loop_length = 1;
+        clip->pcm.assign(length, 23);
+        const i32 loops = length == 1 ? 0 : 2;
+        const auto id = finite.play(clip, {.frequency = 160000, .loop_remaining = loops});
+        CHECK(id);
+        std::array<i16, 220> out{};
+        finite.mix_frames(out);
+        const std::size_t reads = length == 1 ? 1 : length == 15 ? 2 : 3;
+        for (std::size_t i = 0; i < out.size(); ++i)
+            CHECK(out[i] == (i < 2 * reads ? pcm.front() : 0));
+        const auto* voice = finite.resolve(id);
+        CHECK(voice && !voice->frequency && !voice->loop_remaining);
+        CHECK(voice->position_int == (step * reads >> 32) - loops);
+        CHECK(voice->position_frac == u32(step * reads));
+    }
 }
 
 void fragmented_output() {

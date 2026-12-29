@@ -27,8 +27,10 @@ bool load_launcher_config(const std::filesystem::path& path, LauncherConfig& out
 bool save_launcher_config(const std::filesystem::path& path, const LauncherConfig& cfg,
                           std::string* error = nullptr);
 
-std::filesystem::path resolve_default_assets_dir(
+// Resolve once, independently of whether the setup UI or edition picker runs.
+LauncherConfig resolve_launch_config(
     const std::filesystem::path& pref_dir,
+    const std::filesystem::path& explicit_assets,
     const LauncherConfig* saved_cfg,
     const std::filesystem::path& dev_fallback = "build/port-assets");
 

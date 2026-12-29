@@ -720,6 +720,25 @@ void run_ignition_menu_renderer_tests(const rd::ui::GlApi& gl, rd::ui::GlIndexed
         require(backdrop.load_assets(*vfs, &err), "HdMenuBackdrop load_assets failed: " + err);
     }
 
+    if (assets) {
+        // Swedish Ä and ASCII B have different widths in RED_LITE.LFT.
+        MenuPage swedish{};
+        swedish.id = "swedish";
+        swedish.retail_font_bytes = true;
+        swedish.items.resize(1);
+        swedish.items[0].label = "INSTbLLNINGAR";
+        IgnitionMenuController menu;
+        menu.set_pages({swedish}, swedish.id);
+        renderer.ensure_layout(fonts, assets, menu, 480, 360, {});
+        require(renderer.hit_rects().size() == 1, "Swedish menu layout missing");
+        const auto* font = assets->lft_font(UiFontId::lft_red_lite);
+        require(font != nullptr, "missing RED_LITE font");
+        int width = 30; // hit padding is 14 pixels on the left and 16 on the right
+        for (const char ch : swedish.items[0].label) width += font->glyphs[ch - 32].width + 1;
+        require(renderer.hit_rects()[0].label_rect.w == width,
+                "retail menu layout replaced Ä with B");
+    }
+
     // Build single-column page and two-column page with slider & edit cursor
     MenuPage single{};
     single.id = "main";
@@ -1060,7 +1079,7 @@ void run_ignition_menu_renderer_tests(const rd::ui::GlApi& gl, rd::ui::GlIndexed
 int main() {
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         std::cout << "rd_ui_gl_tests: SKIP (SDL_Init video failed: " << SDL_GetError() << ")\n";
-        return 0;
+        return 77;
     }
     const char* driver = SDL_GetCurrentVideoDriver();
     if (driver && std::strcmp(driver, "dummy") == 0) {
@@ -1073,7 +1092,7 @@ int main() {
         if (opened) dummy_host.close();
         SDL_Quit();
         std::cout << "rd_ui_gl_tests: SKIP (SDL_VIDEO_DRIVER=dummy has no OpenGL 3.3 context)\n";
-        return 0;
+        return 77;
     }
 
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
@@ -1086,7 +1105,7 @@ int main() {
     if (!window) {
         SDL_Quit();
         std::cout << "rd_ui_gl_tests: SKIP (SDL_CreateWindow failed: " << SDL_GetError() << ")\n";
-        return 0;
+        return 77;
     }
     SDL_GLContext gl_ctx = SDL_GL_CreateContext(window);
     if (!gl_ctx) {
@@ -1094,10 +1113,11 @@ int main() {
         SDL_Quit();
         std::cout << "rd_ui_gl_tests: SKIP (SDL_GL_CreateContext failed: " << SDL_GetError()
                   << ")\n";
-        return 0;
+        return 77;
     }
 
     int rc = 0;
+    bool missing_assets = false;
     try {
         rd::ui::GlApi gl;
         std::string err;
@@ -1121,12 +1141,13 @@ int main() {
         } else {
             run_clay_gl_renderer_tests(gl, pipeline, nullptr, nullptr);
             run_ignition_menu_renderer_tests(gl, pipeline, nullptr, nullptr);
+            missing_assets = true;
             std::cout << "  [SKIP] Retail asset GL checks (build/port-assets/data not found)\n";
         }
 
         pipeline.shutdown();
-        std::cout << "rd_ui_gl_tests: ALL PASSED (OpenGL " << gl.major_version << "."
-                  << gl.minor_version << ")\n";
+        std::cout << "rd_ui_gl_tests: " << (missing_assets ? "fallback checks" : "retail checks")
+                  << " passed (OpenGL " << gl.major_version << "." << gl.minor_version << ")\n";
     } catch (const std::exception& e) {
         std::cerr << "rd_ui_gl_tests FAILED: " << e.what() << '\n';
         rc = 1;
@@ -1145,5 +1166,5 @@ int main() {
     }
 
     SDL_Quit();
-    return rc;
+    return rc == 0 && missing_assets ? 77 : rc;
 }

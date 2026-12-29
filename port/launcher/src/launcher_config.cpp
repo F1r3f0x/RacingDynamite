@@ -109,16 +109,19 @@ bool load_launcher_config(const std::filesystem::path& path, LauncherConfig& out
 
 bool save_launcher_config(const std::filesystem::path& path, const LauncherConfig& cfg,
                           std::string* error) {
-    nlohmann::ordered_json doc;
-    doc["schema_version"] = 1;
-    doc["assets_dir"] = cfg.assets_dir.string();
-    doc["music_dir"] = cfg.music_dir.string();
-    doc["toc_path"] = cfg.toc_path.string();
-    doc["source_kind"] = cfg.source_kind;
-    doc["validated_at"] = cfg.validated_at;
-    doc["data_valid"] = cfg.data_valid;
-    doc["music_tracks"] = cfg.music_tracks;
     try {
+        const auto absolute_name = [](const std::filesystem::path& p) {
+            return p.empty() ? std::string{} : std::filesystem::absolute(p).string();
+        };
+        nlohmann::ordered_json doc;
+        doc["schema_version"] = 1;
+        doc["assets_dir"] = absolute_name(cfg.assets_dir);
+        doc["music_dir"] = absolute_name(cfg.music_dir);
+        doc["toc_path"] = absolute_name(cfg.toc_path);
+        doc["source_kind"] = cfg.source_kind;
+        doc["validated_at"] = cfg.validated_at;
+        doc["data_valid"] = cfg.data_valid;
+        doc["music_tracks"] = cfg.music_tracks;
         atomic_write_text(path, doc.dump(2) + "\n");
         return true;
     } catch (const std::exception& e) {
@@ -127,18 +130,29 @@ bool save_launcher_config(const std::filesystem::path& path, const LauncherConfi
     }
 }
 
-std::filesystem::path resolve_default_assets_dir(const std::filesystem::path& pref_dir,
-                                                 const LauncherConfig* saved_cfg,
-                                                 const std::filesystem::path& dev_fallback) {
-    if (saved_cfg && !saved_cfg->assets_dir.empty()) {
-        const auto report = validate_assets(saved_cfg->assets_dir);
-        if (report.valid) return saved_cfg->assets_dir;
+LauncherConfig resolve_launch_config(const std::filesystem::path& pref_dir,
+                                     const std::filesystem::path& explicit_assets,
+                                     const LauncherConfig* saved_cfg,
+                                     const std::filesystem::path& dev_fallback) {
+    LauncherConfig config;
+    ValidationReport report;
+    auto select = [&](const std::filesystem::path& root) {
+        config.assets_dir = root;
+        report = validate_assets(root);
+        return report.valid;
+    };
+    if (!explicit_assets.empty()) {
+        select(explicit_assets);
+    } else if (saved_cfg && !saved_cfg->assets_dir.empty() && select(saved_cfg->assets_dir)) {
+        config = *saved_cfg;
+    } else if (dev_fallback.empty() || !select(dev_fallback)) {
+        select(pref_dir / "assets");
     }
-    if (!dev_fallback.empty()) {
-        const auto report = validate_assets(dev_fallback);
-        if (report.valid) return dev_fallback;
-    }
-    return pref_dir / "assets";
+    config.data_valid = report.valid;
+    config.music_tracks = report.music_tracks;
+    // Leave overrides empty for other roots. Both editions watch their
+    // assets/toc.json for media insertion unless --music-dir was supplied.
+    return config;
 }
 
 } // namespace rd::launcher

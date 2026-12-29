@@ -49,7 +49,7 @@ int main() {
     std::error_code ec;
     if (!std::filesystem::is_directory("build/port-assets/data", ec)) {
         std::cout << "rd_mod_tools_gl_tests: SKIP (build/port-assets/data not found)\n";
-        return 0;
+        return 77;
     }
 
     const char* scratch = std::getenv("RACING_BUILD_SCRATCH");
@@ -70,7 +70,7 @@ int main() {
     std::string err;
     if (!host.open(hcfg, &err)) {
         std::cout << "rd_mod_tools_gl_tests: SKIP (" << err << ")\n";
-        return 0;
+        return 77;
     }
 
     int rc = 0;

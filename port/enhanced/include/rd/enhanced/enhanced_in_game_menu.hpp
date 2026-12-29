@@ -10,6 +10,17 @@
 
 namespace rd::enhanced {
 
+// The core polls controls only after its repeat delay. Hold one action for
+// the current page, including direct actions with no highlighted row.
+struct PendingMenuAction {
+    i32 page = -1;
+    i32 row = -1;
+    u8 scan = 0;
+    i32 steps_left = 10;
+
+    u8 next_scan(const MenuState& menu, bool injection_pending) noexcept;
+};
+
 // Headless read-only adapter projecting retail rd_core in-game menu pages (Phase 1: list,
 // option, key-binding, player-name, confirmation, and info pages) into IgnitionMenuController
 // so Enhanced Graphics renders them through IgnitionMenuRenderer (480x360) with mouse support

@@ -466,6 +466,120 @@ void test_launcher_config_roundtrip(const std::filesystem::path& tmp) {
     std::cout << "  [OK] launcher.json atomic round-trip\n";
 }
 
+void test_installation_switch(const std::filesystem::path& tmp) {
+    namespace fs = std::filesystem;
+    using namespace rd::launcher;
+    const auto pref = tmp / "import-pref";
+    const auto config_file = pref / "launcher.json";
+    const auto installed = tmp / "external";
+    const auto image = tmp / "original.iso";
+    write_all_bytes(image, build_synthetic_iso(false));
+    require(extract_media(image, installed).ok);
+    write_all_bytes(installed / "data/N_SYSGFX.PIC", std::vector<rd::u8>(15, 0x42));
+    write_all_bytes(installed / "music/track02.wav", {1, 2, 3});
+    LauncherConfig initial;
+    initial.assets_dir = installed;
+    initial.music_dir = installed / "music";
+    initial.data_valid = true;
+    require(save_launcher_config(config_file, initial));
+
+    auto snapshot = [](const fs::path& dir) {
+        std::map<fs::path, std::vector<rd::u8>> files;
+        for (const auto& entry : fs::recursive_directory_iterator(dir)) {
+            if (entry.is_regular_file())
+                files.emplace(entry.path().lexically_relative(dir), read_all_bytes(entry.path()));
+        }
+        return files;
+    };
+    const auto original_files = snapshot(installed);
+    const auto original_cfg = read_all_bytes(config_file);
+    const auto partial = tmp / "partial";
+    fs::create_directories(partial / "LEVELS");
+    write_all_bytes(partial / "N_SYSGFX.PIC", {});
+    require(!extract_media(partial, installed).ok, "refuse to merge into an existing directory");
+    for (int attempt = 0; attempt < 3; ++attempt) {
+        fs::path abandoned;
+        {
+            PendingImport pending;
+            const auto result = pending.extract(attempt == 0 ? partial : image, pref,
+                [attempt](const ExtractProgress& p) {
+                    if (attempt == 1 && p.stage == "Extracting game data")
+                        throw std::runtime_error("interrupted write");
+                });
+            abandoned = pending.root();
+            require(abandoned.parent_path() == pref && abandoned != installed);
+            require(result.ok == (attempt == 2), "incomplete imports must fail");
+            if (attempt == 1) require(result.error == "interrupted write");
+            if (attempt == 2) {
+                // Even a valid candidate is disposable until Continue succeeds.
+                require(validate_assets(abandoned).valid);
+                write_all_bytes(abandoned / "data/N_SYSGFX.PIC", {});
+                require(!validate_assets(abandoned).valid, "empty system sheet accepted");
+            }
+        }
+        require(!fs::exists(abandoned), "abandoned import leaked");
+        require(snapshot(installed) == original_files, "modified active files on failed import");
+        require(read_all_bytes(config_file) == original_cfg, "modified saved path on failure");
+        LauncherConfig saved;
+        require(load_launcher_config(config_file, saved) && saved == initial);
+        require(resolve_launch_config(pref, {}, &saved).assets_dir == installed);
+    }
+
+    fs::path published;
+    {
+        PendingImport pending;
+        require(pending.extract(image, pref).ok);
+        published = pending.root();
+        auto replacement = resolve_launch_config(pref, published, &initial);
+        require(replacement.data_valid && replacement.assets_dir == published);
+        require(replacement.music_dir.empty() && replacement.toc_path.empty(),
+                "explicit assets inherited stale saved music");
+        require(!save_launcher_config(config_file / "unwritable", replacement));
+        require(read_all_bytes(config_file) == original_cfg);
+        require(save_launcher_config(config_file, replacement));
+        pending.keep();
+    }
+    LauncherConfig saved;
+    require(load_launcher_config(config_file, saved) && saved.assets_dir == published);
+    require(validate_assets(published).valid && snapshot(installed) == original_files);
+    std::cout << "  [OK] Isolated extraction, interruption, cancellation, and installation switch\n";
+}
+
+void test_launch_paths(const std::filesystem::path& tmp) {
+    namespace fs = std::filesystem;
+    using namespace rd::launcher;
+    const auto original_cwd = fs::current_path();
+    const auto pref = tmp / "startup-pref";
+    const auto config_file = pref / "launcher.json";
+    const auto assets = tmp / "selected";
+    const auto dev = tmp / "development";
+    const auto image = tmp / "startup.iso";
+    write_all_bytes(image, build_synthetic_iso(false));
+    require(extract_media(image, assets).ok && extract_media(image, dev).ok);
+    fs::current_path(tmp);
+    LauncherConfig selected;
+    selected.assets_dir = "selected";
+    selected.music_dir = "custom-audio";
+    selected.toc_path = "custom-toc.json";
+    require(save_launcher_config(config_file, selected));
+    fs::create_directory(tmp / "elsewhere");
+    fs::current_path(tmp / "elsewhere");
+    LauncherConfig saved;
+    require(load_launcher_config(config_file, saved));
+    const auto installed = resolve_launch_config(pref, {}, &saved);
+    require(installed.data_valid && installed.assets_dir == assets);
+    require(installed.music_dir == tmp / "custom-audio" && installed.toc_path == tmp / "custom-toc.json");
+    const auto override = resolve_launch_config(pref, dev, &saved);
+    require(override.assets_dir == dev && override.music_dir.empty() && override.toc_path.empty());
+    const auto missing = resolve_launch_config(pref, tmp / "missing", &saved, dev);
+    require(missing.assets_dir == tmp / "missing" && !missing.data_valid);
+    fs::remove(assets / "data/LEVELS/CANADA/CANADA.PLC");
+    const auto fallback = resolve_launch_config(pref, {}, &saved, dev);
+    require(fallback.data_valid && fallback.assets_dir == dev && fallback.music_dir.empty());
+    fs::current_path(original_cwd);
+    std::cout << "  [OK] Launch paths and audio precedence outside the checkout\n";
+}
+
 void test_unified_profile_extension(const std::filesystem::path& tmp) {
     const auto prof_dir = tmp / "unified_profile";
     std::filesystem::create_directories(prof_dir / "GHOSTS");
@@ -561,6 +675,8 @@ int main() {
         test_gog_folder_and_ins(tmp.path);
         test_mounted_dir_and_missing_innoextract(tmp.path);
         test_launcher_config_roundtrip(tmp.path);
+        test_installation_switch(tmp.path);
+        test_launch_paths(tmp.path);
         test_unified_profile_extension(tmp.path);
         test_live_dev_assets();
         std::cout << "rd_launcher_tests: ALL PASSED\n";

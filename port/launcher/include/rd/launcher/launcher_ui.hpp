@@ -18,8 +18,7 @@ struct LauncherUiResult {
 
 LauncherUiResult run_launcher_ui(rd::ui::UiHost& host,
                                  const std::filesystem::path& pref_dir,
-                                 const std::filesystem::path& initial_assets_dir,
-                                 const LauncherConfig* existing_config = nullptr);
+                                 LauncherConfig selected);
 
 } // namespace rd::launcher
 

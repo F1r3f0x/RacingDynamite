@@ -133,6 +133,13 @@ bool is_supported_audio_ext(std::string_view ext_lower) noexcept {
            ext_lower == ".mp3";
 }
 
+bool has_data_file(const std::filesystem::path& dir, std::string_view name_lower) {
+    const auto file = find_child_ci(dir, name_lower, false);
+    std::error_code ec;
+    return !file.empty() && std::filesystem::is_regular_file(file, ec) &&
+           std::filesystem::file_size(file, ec) > 0 && !ec;
+}
+
 bool validate_toc_json(const std::filesystem::path& toc_path, int& out_music_count) {
     std::ifstream input(toc_path);
     if (!input) return false;
@@ -226,7 +233,7 @@ ValidationReport validate_assets(const std::filesystem::path& assets_root) {
     std::filesystem::path levels_dir;
     for (std::size_t i = 0; i < 4; ++i) {
         const auto found = find_child_ci(report.data_dir, kRequiredDirs[i], true);
-        if (found.empty()) {
+        if (found.empty() || std::filesystem::is_empty(found, ec) || ec) {
             report.missing_items.push_back(std::string("data/") + kRequiredDirLabels[i]);
         } else if (i == 0) {
             levels_dir = found;
@@ -241,10 +248,12 @@ ValidationReport validate_assets(const std::filesystem::path& assets_root) {
     };
     if (!levels_dir.empty()) {
         for (std::size_t i = 0; i < 7; ++i) {
-            if (!find_child_ci(levels_dir, kTracks[i], true).empty()) {
+            const auto track = find_child_ci(levels_dir, kTracks[i], true);
+            if (has_data_file(track, std::string(kTracks[i]) + ".plc")) {
                 ++report.tracks_found;
             } else {
-                report.missing_items.push_back(std::string("data/LEVELS/") + kTrackLabels[i] + "/");
+                report.missing_items.push_back(std::string("data/LEVELS/") + kTrackLabels[i] +
+                                               "/" + kTrackLabels[i] + ".PLC");
             }
         }
     }
@@ -252,7 +261,7 @@ ValidationReport validate_assets(const std::filesystem::path& assets_root) {
     static constexpr const char* kRequiredFiles[] = {"menubkg.dat", "n_sysgfx.pic"};
     static constexpr const char* kRequiredFileLabels[] = {"MENUBKG.DAT", "N_SYSGFX.PIC"};
     for (std::size_t i = 0; i < 2; ++i) {
-        if (find_child_ci(report.data_dir, kRequiredFiles[i], false).empty()) {
+        if (!has_data_file(report.data_dir, kRequiredFiles[i])) {
             report.missing_items.push_back(std::string("data/") + kRequiredFileLabels[i]);
         }
     }
@@ -272,9 +281,10 @@ ValidationReport validate_assets(const std::filesystem::path& assets_root) {
     const auto toc_path = assets_root / "toc.json";
     int toc_music_count = 0;
     if (std::filesystem::is_regular_file(toc_path, ec)) {
-        report.toc_path = toc_path;
         report.toc_valid = validate_toc_json(toc_path, toc_music_count);
-        if (!report.toc_valid) {
+        if (report.toc_valid) {
+            report.toc_path = toc_path;
+        } else {
             report.notes.push_back("toc.json exists but could not be validated.");
         }
     }

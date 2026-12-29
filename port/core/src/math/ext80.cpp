@@ -698,7 +698,7 @@ inline u128 atan_frac_q124(u128 x) noexcept {
 }
 
 inline SoftExt80 atan2_q124_pos(bool sy, bool sx, u128 ay, u128 ax) noexcept {
-    // Both ay, ax are positive Q3.124 values.
+    // The larger input is nonzero. Scaling may round the smaller one to zero.
     const bool y_gt_x = (ay > ax);
     const u128 ratio = y_gt_x ? div_frac_q124(ax, ay) : div_frac_q124(ay, ax);
     u128 ang = atan_frac_q124(ratio);
@@ -754,7 +754,9 @@ SoftExt80::SoftExt80(float v) noexcept {
     }
 }
 
-SoftExt80::SoftExt80(long double v) noexcept {
+// Passing by reference lets even instrumented x86 builds copy the binary80
+// representation without a load/store through the x87 register stack.
+SoftExt80::SoftExt80(const long double& v) noexcept {
 #if (defined(__i386__) || defined(__x86_64__)) && LDBL_MANT_DIG == 64
     std::memcpy(&sig, &v, 8);
     std::memcpy(&exp_sign, reinterpret_cast<const char*>(&v) + 8, 2);
@@ -1185,14 +1187,13 @@ SoftExt80 ext80_atan2(SoftExt80 y, SoftExt80 x) noexcept {
     }
     const Unpacked uy = unpack_nonzero(y);
     const Unpacked ux = unpack_nonzero(x);
-    // Avoid Q3.124 underflow/overflow for extreme aspect ratios:
+    // Near zero the angle itself can be too small for Q3.124. Near the
+    // vertical axis the angle is near pi/2, so keep the signed correction
+    // in Q3.124 until the final binary80 rounding in atan2_q124_pos.
     if (uy.exp - ux.exp < -35) {
         const SoftExt80 ratio = ext80_div(ext80_fabs(y), ext80_fabs(x));
         const SoftExt80 mag = sx ? ext80_sub(kPi, ratio) : ratio;
         return sy ? -mag : mag;
-    }
-    if (ux.exp - uy.exp < -35) {
-        return sy ? -kPiHalf : kPiHalf;
     }
     // Scale both |y| and |x| by the same power of two so max(|y|, |x|) is in [0.5, 1).
     const int32_t max_e = (uy.exp > ux.exp) ? uy.exp : ux.exp;

@@ -446,18 +446,38 @@ set_source_files_properties(../decomp/src/random.c PROPERTIES COMPILE_DEFINITION
 set_target_properties(rd_core PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON C_EXTENSIONS OFF)
 target_compile_options(rd_core PUBLIC ${RD_COMMON_FLAGS})
 
-if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|i[3-6]86|x86)$")
+# Match x87_trig.h even when a compiler flag selects a cross target.
+include(CheckCXXSourceCompiles)
+check_cxx_source_compiles("
+    #if !defined(__x86_64__) && !defined(__i386__)
+    #error Not an x86 target
+    #endif
+    int main() { return 0; }
+" RD_TARGET_X86)
+if(RD_TARGET_X86)
     set(RD_SOFT_EXT80_DEFAULT OFF)
 else()
     set(RD_SOFT_EXT80_DEFAULT ON)
 endif()
 option(RD_SOFT_EXT80 "Use portable software IEEE-754 binary80 extended precision" ${RD_SOFT_EXT80_DEFAULT})
+if(NOT RD_TARGET_X86 AND NOT RD_SOFT_EXT80)
+    message(FATAL_ERROR "Non-x86 targets require RD_SOFT_EXT80=ON")
+endif()
 option(RD_FORCE_PORTABLE_U128 "Force portable 64-bit U128 math in SoftExt80 even on 64-bit hosts" OFF)
 if(RD_FORCE_PORTABLE_U128)
     target_compile_definitions(rd_core PRIVATE RD_FORCE_PORTABLE_U128=1)
 endif()
 if(RD_SOFT_EXT80)
     target_compile_definitions(rd_core PUBLIC RD_USE_SOFT_EXT80=1)
+    if(RD_TARGET_X86)
+        # GCC can inline even double-precision fmod as an x87 fprem loop.
+        target_compile_options(rd_core PRIVATE -fno-builtin-fmod)
+        set(RD_X87_AUDIT "${CMAKE_CURRENT_SOURCE_DIR}/check_no_x87.py")
+        set_property(TARGET rd_core APPEND PROPERTY LINK_DEPENDS "${RD_X87_AUDIT}")
+        add_custom_command(TARGET rd_core POST_BUILD
+            COMMAND Python3::Interpreter "${RD_X87_AUDIT}" "$<TARGET_FILE:rd_core>"
+            VERBATIM)
+    endif()
     set(RD_EXT80_UNITS
         obstacle_math.c ghost_capture.c hud_motion.c menu_widgets.c object_matrix.c
         lisa_raster.c spline_c.c transmission.c suspension.c chase_camera.c
@@ -538,6 +558,10 @@ target_link_libraries(rd_headless PRIVATE rd_backend_headless PkgConfig::CD_DEPS
 target_link_options(rd_headless PRIVATE ${RD_LINK_FLAGS})
 
 option(RD_BUILD_SDL3 "Build the native Linux game" OFF)
+option(RD_REQUIRE_GL_TESTS "Fail if the GL test context or retail assets are unavailable" OFF)
+if(RD_REQUIRE_GL_TESTS AND NOT RD_BUILD_SDL3)
+    message(FATAL_ERROR "RD_REQUIRE_GL_TESTS needs RD_BUILD_SDL3=ON")
+endif()
 if(RD_BUILD_SDL3)
     pkg_check_modules(SDL3 REQUIRED IMPORTED_TARGET sdl3>=3.2)
     pkg_check_modules(FREETYPE2 REQUIRED IMPORTED_TARGET freetype2)
@@ -635,25 +659,25 @@ if(RD_BUILD_SDL3)
     target_compile_options(rd_enhanced_gl_tests PRIVATE ${RD_COMMON_FLAGS})
     target_link_options(rd_enhanced_gl_tests PRIVATE ${RD_LINK_FLAGS})
     add_test(NAME rd_enhanced_gl_tests COMMAND rd_enhanced_gl_tests)
-    set_tests_properties(rd_enhanced_gl_tests PROPERTIES
-        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/.."
-        ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy")
     add_executable(rd_ui_gl_tests tests/test_ui_gl.cpp)
     target_link_libraries(rd_ui_gl_tests PRIVATE rd_ui_gl rd_ui_core rd_backend_headless PkgConfig::SDL3 PkgConfig::CD_DEPS)
     target_compile_options(rd_ui_gl_tests PRIVATE ${RD_COMMON_FLAGS})
     target_link_options(rd_ui_gl_tests PRIVATE ${RD_LINK_FLAGS})
     add_test(NAME rd_ui_gl_tests COMMAND rd_ui_gl_tests)
-    set_tests_properties(rd_ui_gl_tests PROPERTIES
-        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/.."
-        ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy")
     add_executable(rd_mod_tools_gl_tests tests/test_mod_tools_gl.cpp)
     target_link_libraries(rd_mod_tools_gl_tests PRIVATE rd_mod_tools rd_enhanced_sdl rd_enhanced rd_ui_gl rd_ui_core rd_backend_headless PkgConfig::SDL3 PkgConfig::CD_DEPS)
     target_compile_options(rd_mod_tools_gl_tests PRIVATE ${RD_COMMON_FLAGS})
     target_link_options(rd_mod_tools_gl_tests PRIVATE ${RD_LINK_FLAGS})
     add_test(NAME rd_mod_tools_gl_tests COMMAND rd_mod_tools_gl_tests)
-    set_tests_properties(rd_mod_tools_gl_tests PROPERTIES
+
+    set(rd_gl_tests rd_enhanced_gl_tests rd_ui_gl_tests rd_mod_tools_gl_tests)
+    set_tests_properties(${rd_gl_tests} PROPERTIES
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/.."
-        ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_AUDIO_DRIVER=dummy")
+        LABELS "opengl"
+        ENVIRONMENT "SDL_AUDIO_DRIVER=dummy")
+    if(NOT RD_REQUIRE_GL_TESTS)
+        set_tests_properties(${rd_gl_tests} PROPERTIES SKIP_RETURN_CODE 77)
+    endif()
 endif()
 
 add_executable(rd_core_tests

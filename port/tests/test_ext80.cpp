@@ -25,6 +25,23 @@ void require(bool ok, const std::string& msg) {
     if (!ok) throw std::runtime_error(msg);
 }
 
+void test_near_vertical() {
+    // At pi/2 the binary80 spacing is 2^-63. For these exact powers of
+    // two, the cubic correction to atan(x) cannot affect rounding.
+    constexpr uint64_t pi_half_sig = 0xc90fdaa22168c235ULL;
+    for (int gap : {34, 35, 36, 40, 60, 63}) {
+        const uint64_t delta = uint64_t{1} << (63 - gap);
+        for (int x_sign : {-1, 1}) {
+            for (int y_sign : {-1, 1}) {
+                const auto angle = rd::ext80_atan2(y_sign, std::ldexp(double(x_sign), -gap));
+                require(angle.exp_sign == (y_sign < 0 ? 0xbfff : 0x3fff) &&
+                        angle.sig == (x_sign < 0 ? pi_half_sig + delta : pi_half_sig - delta),
+                        "near-vertical atan2 at exponent gap " + std::to_string(gap));
+            }
+        }
+    }
+}
+
 #if HAS_HW_X87
 SoftExt80 pack_ld(long double v) {
     SoftExt80 out;
@@ -79,6 +96,8 @@ long double hw_fpatan(long double y, long double x) {
 }
 
 void test_conversions() {
+    constexpr long double precise = 1.0L + 0x1p-63L;
+    require(same_bits(SoftExt80(precise), precise), "long double import lost low significand bits");
     const std::vector<double> dvals = {
         0.0, -0.0, 1.0, -1.0, 0.5, -0.5, 3.141592653589793, -123456.789012345,
         1e-308, -1e-308, 5e-324, -5e-324, 1.7976931348623157e308, -1.7976931348623157e308,
@@ -272,6 +291,16 @@ void test_transcendentals() {
     };
     for (double x : special_angles) check_angle(x);
 
+    // Include ratios where the small input rounds to zero in Q3.124.
+    for (int gap : {35, 36, 40, 63, 64, 65, 123, 124, 125, 500}) {
+        for (double x : {std::ldexp(1.0, -gap), std::ldexp(-1.0, -gap)}) {
+            for (double y : {1.0, -1.0}) {
+                const auto d = ulp_distance(rd::ext80_atan2(y, x), hw_fpatan(y, x));
+                if (d > max_atan2) max_atan2 = d;
+            }
+        }
+    }
+
     std::uniform_real_distribution<double> u_small(-1.0, 1.0);
     std::uniform_real_distribution<double> u_med(-1000.0, 1000.0);
     for (int i = 0; i < 1000; ++i) {
@@ -302,6 +331,7 @@ void test_transcendentals() {
 } // namespace
 
 int main() {
+    test_near_vertical();
 #if HAS_HW_X87
     test_conversions();
     test_arithmetic();

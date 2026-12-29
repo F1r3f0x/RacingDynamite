@@ -20,6 +20,23 @@ bool is_supported_page(i32 page) noexcept {
 
 } // namespace
 
+u8 PendingMenuAction::next_scan(const MenuState& menu, bool injection_pending) noexcept {
+    if (page < 0) return 0;
+    if (menu.active_page != page || menu.pending_callback || menu.editing_name ||
+        menu.binding_key || menu.opening_timer > 0.0 || menu.motion.conflict || steps_left <= 0) {
+        *this = {};
+        return 0;
+    }
+    if (injection_pending || menu.control_delay != 0) return 0;
+    if (row >= 0 && menu.selected_item != row) {
+        --steps_left;
+        return menu.selected_item < row ? EnhancedInputProxy::kScanDown : EnhancedInputProxy::kScanUp;
+    }
+    const u8 action = scan;
+    *this = {};
+    return action;
+}
+
 bool EnhancedInGameMenu::supports_page(const EngineContext& ctx) noexcept {
     if (ctx.game.menu_state != 1 || ctx.game.in_race != 0 || ctx.intro.elapsed != 0.0) {
         return false;
@@ -74,6 +91,7 @@ bool EnhancedInGameMenu::sync(const EngineContext& ctx) {
 
     rd::ui::MenuPage page{};
     page.id = "retail";
+    page.retail_font_bytes = true;
     page.show_logo = show_logo_;
     page.max_visible_rows = 8;
 
@@ -162,7 +180,6 @@ bool EnhancedInGameMenu::sync(const EngineContext& ctx) {
             page.footer_hint = "ESC: LEAVE LOBBY";
         }
         ctrl_.set_pages({std::move(page)}, "retail");
-        if (!page.items.empty()) ctrl_.select_index(0);
         return true;
     }
 

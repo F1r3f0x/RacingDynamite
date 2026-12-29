@@ -40,16 +40,20 @@ All native unit and subsystem tests live in `port/tests/test_*.cpp` and are regi
 
 ### Running the 4-Config CTest Matrix
 
-From the workspace root (`RacingDynamiteProject/`):
+The three tests labeled `opengl` use the current SDL video driver. If the context or required assets are unavailable, the suites exit with code 77. The UI suite runs its fallback checks first when only retail assets are missing. Optional builds report skips. The release matrix below requires all three suites. Use a GL 3.3 Core display or an SDL offscreen driver with working GL support. To run only these tests in an existing SDL3 build, use `python ../run-build-scratch.py -- uvx --offline --from cmake ctest --test-dir port/build-rel -L opengl --output-on-failure` from the checkout.
+
+The matrix checks controller discovery after the picker, inline and late dialog callbacks, failed asset imports, shared display preferences, delayed car-selection clicks, Swedish font bytes and split-screen notice targets. The separate LAN test drives both real runners, including Enhanced Settings and loss of focus.
+
+Run from the checkout (`RacingDynamite-port/`). Some SDL video drivers report leaks even in a program that only opens and closes an empty GL context. On systems with X11 or Xwayland, prefix the command with `SDL_VIDEO_DRIVER=x11` to test that driver with leak detection enabled.
 
 ```sh
-python ./run-build-scratch.py -- bash -lc '
+python ../run-build-scratch.py -- bash -lc '
 set -euo pipefail
-ROOT="$(pwd)/RacingDynamite-port"
+ROOT="$(pwd)"
 run_cfg() {
   local name="$1"; shift
   local dir="$RACING_BUILD_SCRATCH/$name"
-  uvx --offline cmake -S "$ROOT/port" -B "$dir" -G Ninja -DRD_BUILD_SDL3=ON "$@"
+  uvx --offline cmake -S "$ROOT/port" -B "$dir" -G Ninja -DRD_BUILD_SDL3=ON -DRD_REQUIRE_GL_TESTS=ON "$@"
   uvx --offline cmake --build "$dir" -j"$(nproc)"
   uvx --offline --from cmake ctest --test-dir "$dir" --output-on-failure
 }
@@ -84,6 +88,10 @@ run_cfg gcc-rel-soft   -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=gcc   -DCMA
 | **Menus, intro, profiles, saves & modes** | `replay_menu*.py`, `replay_cdp.py`, `replay_intro*.py`, `replay_profile*.py`, `replay_save_trial.py`, `replay_ghost.py`, `replay_single_race.py`, `replay_championship*.py`, `replay_awards.py`, `replay_split_awards.py`, `replay_results*.py`, `replay_standings.py`, `replay_retry.py` |
 | **SDL3 display, focus & multiplayer** | `replay_sdl*.py`, `replay_presentation.py`, `replay_focus.py`, `replay_video_modes.py`, `replay_display_keys.py`, `replay_network_sdl.py`, `replay_lobby.py`, `replay_roster.py`, `replay_packets.py` |
 | **Live synchronized trace & pixel compare** | `replay_opening_clock.py` (drives `rd_camera_tests` against retained Windows captures under `build/live-session/`) |
+
+### Live LAN regression
+
+Use `python ../run-build-scratch.py -- uv run --frozen python -B port/tests/replay_network_sdl.py --executable port/build-rel/racing_dynamite` from the checkout with retail assets in `build/port-assets`. The test uses Xwayland and `xdotool` on isolated displays. It checks race updates on both peers during pause and resume, then checks the Enhanced settings overlay, focus loss and orderly disconnect.
 
 ### Common Replay Commands
 
@@ -141,4 +149,4 @@ done
 
 ## 4. `SoftExt80` Zero-Leak & Zero-x87 Static Audits
 
-When modifying extended-precision paths or Python code generators, verify that `RD_SOFT_EXT80=ON` emits **0** raw `long double` / `*L` / `*l` leaks in generated `.c` files and **0** x87 instructions in `librd_core.a`. See [soft_ext80.md](soft_ext80.md#4-build-test-and-audit-commands) for the exact `grep` and `objdump -d` audit commands.
+When modifying extended-precision paths or Python code generators, verify that `RD_SOFT_EXT80=ON` emits **0** raw `long double` / `*L` / `*l` leaks in generated `.c` files and **0** x87 instructions in `librd_core.a`. The x86 software build automatically runs [check_no_x87.py](../port/check_no_x87.py) with `objdump` or `llvm-objdump` after archiving. The check covers compiler-generated instructions such as `fprem`. See [SoftExt80](soft_ext80.md) for the generated-source check.

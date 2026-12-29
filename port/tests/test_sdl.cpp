@@ -1,6 +1,7 @@
 #include "../backends/headless/headless_backend.hpp"
 #include "sdl_backend.hpp"
 #include "../apps/racing_dynamite/profile.hpp"
+#include "../launcher/src/browse_dialog.hpp"
 #include <rd/core/engine.hpp>
 #include <algorithm>
 #include <filesystem>
@@ -846,6 +847,86 @@ void check_profile_start(const char* path, const char* assets, int expected_cars
     engine.shutdown();
 }
 
+void test_browse_dialog() {
+    rd::launcher::BrowseDialog dialog;
+    dialog.open([](SDL_DialogFileCallback done, void* data) {
+        SDL_SetError("no portal");
+        done(data, nullptr, -1);
+    });
+    auto result = dialog.poll();
+    check(result && result->error == "no portal" && !dialog.poll());
+    SDL_ClearError();
+
+    SDL_DialogFileCallback callback = nullptr;
+    void* userdata = nullptr;
+    auto defer = [&](SDL_DialogFileCallback done, void* data) {
+        callback = done;
+        userdata = data;
+    };
+    dialog.open(defer);
+    check(!dialog.poll());
+    dialog.open([](auto, void*) { check(false); }); // Only one outstanding dialog.
+    const char* paths[] = {"/selected/assets", nullptr};
+    callback(userdata, paths, 0);
+    result = dialog.poll();
+    check(result && result->selected_path == paths[0] && result->error.empty());
+
+    {
+        rd::launcher::BrowseDialog closing;
+        closing.open(defer);
+    }
+    callback(userdata, paths, 0); // No launcher state remains when SDL completes.
+}
+
+SDL_VirtualJoystickDesc virtual_pad() {
+    SDL_VirtualJoystickDesc desc;
+    SDL_INIT_INTERFACE(&desc);
+    desc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
+    desc.naxes = SDL_GAMEPAD_AXIS_COUNT;
+    desc.nbuttons = 15;
+    desc.axis_mask = (1u << SDL_GAMEPAD_AXIS_COUNT) - 1u;
+    desc.button_mask = (1u << 15) - 1u;
+    return desc;
+}
+
+void test_startup_gamepads() {
+    int count = 0;
+    auto* ids = SDL_GetJoysticks(&count);
+    check(ids);
+    SDL_free(ids);
+    if (count != 0) return; // Requires both slots free for virtual devices.
+    const auto desc = virtual_pad();
+    for (const bool picker : {false, true}) {
+        auto id = SDL_AttachVirtualJoystick(&desc);
+        check(id && SDL_IsGamepad(id));
+        if (picker) {
+            auto* pad = SDL_OpenGamepad(id);
+            check(pad);
+            SDL_Event event;
+            while (SDL_PollEvent(&event)) {}
+            SDL_CloseGamepad(pad);
+        }
+        rd::sdl::Backend backend;
+        check(backend.open() && backend.has_gamepad(0));
+        backend.poll();
+        check(backend.axes(0).present && !backend.axes(1).present);
+        const auto second = SDL_AttachVirtualJoystick(&desc);
+        check(second && second != id);
+        backend.poll();
+        check(backend.has_gamepad(1));
+        check(SDL_DetachVirtualJoystick(id));
+        backend.poll();
+        check(!backend.axes(0).present && backend.has_gamepad(1));
+        id = SDL_AttachVirtualJoystick(&desc);
+        check(id);
+        backend.poll();
+        check(backend.has_gamepad(0) && backend.has_gamepad(1));
+        check(SDL_DetachVirtualJoystick(id) && SDL_DetachVirtualJoystick(second));
+        backend.poll();
+        check(!backend.axes(0).present && !backend.axes(1).present);
+    }
+}
+
 void test() {
     rd::sdl::Backend backend;
     check(backend.open());
@@ -856,6 +937,16 @@ void test() {
     check(backend.queued_audio_bytes() == 0);
     // Ignore any physical controllers already present on this machine.
     SDL_FlushEvent(SDL_EVENT_JOYSTICK_ADDED);
+    int connected = 0;
+    auto* devices = SDL_GetJoysticks(&connected);
+    check(devices);
+    for (int i = 0; i < connected; ++i) {
+        SDL_Event removed{};
+        removed.type = SDL_EVENT_JOYSTICK_REMOVED;
+        removed.jdevice.which = devices[i];
+        check(SDL_PushEvent(&removed));
+    }
+    SDL_free(devices);
     SDL_Event event{};
     event.type = SDL_EVENT_KEY_DOWN;
     event.key.down = true;
@@ -1045,13 +1136,7 @@ void test() {
 
     // Modern SDL3 Gamepad default mapping: triggers, D-Pad, axial-filtered Left Stick Y,
     // Start/Back shortcuts, and context-aware confirmation / results advance hints.
-    SDL_VirtualJoystickDesc gdesc;
-    SDL_INIT_INTERFACE(&gdesc);
-    gdesc.type = SDL_JOYSTICK_TYPE_GAMEPAD;
-    gdesc.naxes = SDL_GAMEPAD_AXIS_COUNT;
-    gdesc.nbuttons = 15;
-    gdesc.axis_mask = (1u << SDL_GAMEPAD_AXIS_COUNT) - 1u;
-    gdesc.button_mask = (1u << 15) - 1u;
+    const auto gdesc = virtual_pad();
     auto gid = SDL_AttachVirtualJoystick(&gdesc);
     check(gid != 0 && SDL_IsGamepad(gid));
     auto* vpad = SDL_OpenJoystick(gid);
@@ -1242,6 +1327,8 @@ int main(int argc, char** argv) {
         live_race(argv[2], argv[3], nullptr, "championship", argc >= 5 ? std::stoi(argv[4]) : 0,
                   argc == 6 ? argv[5] : nullptr);
     } else {
+        test_browse_dialog();
+        test_startup_gamepads();
         test();
     }
     SDL_Quit();

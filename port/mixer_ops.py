@@ -17,6 +17,7 @@ def kernel(source, header):
     # Windows packing rules or the process-wide mutable scratch instance.
     types = header[header.index('typedef struct AudioMixerBinding'):header.index('#pragma pack(pop)', header.index('typedef struct AudioMixerBinding'))]
     types = types.replace('volatile ', '').replace('SoundVoice', 'Voice').replace('uint8_t *', 'const uint8_t *')
+    types = types.replace('const uint8_t *sample_position;', 'uint32_t sample_index;')
     entry, mix, chunk, row = [body(source, name) for name in FUNCTIONS[:4]]
     mix = mix.replace('(SoundVoice *)voice', 'voice').replace('const volatile SoundSample', 'const formats::SoundSampleData')
     mix = mix.replace('voice->sample;', 'voice->sample.get();').replace('sample->data', 'sample->pcm.data()')
@@ -52,87 +53,59 @@ def kernel(source, header):
     mix = mix.replace('if (g_mixerVoiceScratch.requested_count < (int32_t)chunk)',
                       'if (uint32_t(g_mixerVoiceScratch.requested_count) < chunk)')
     mix = mix.replace('chunk = low + (high != 0);', 'chunk = low == UINT32_MAX ? low : low + (high != 0);')
+    # Advance by complete samples. The original scratch used two byte advances.
+    mix = mix[:mix.index('        /* Two separate byte advances')] + """
+        g_mixerVoiceScratch.destination += chunk;
+""" + mix[mix.index('        g_mixerVoiceScratch.requested_count = (int32_t)'):]
     # Gain is an index relative to row zero. The host table needs no special alignment.
     chunk = chunk.replace('(int32_t)(uintptr_t)binding->volume_table >> 1', '0')
-    chunk = chunk.replace('volatile uintptr_t', 'uintptr_t').replace('(uint8_t *)', '(const uint8_t *)')
+    # A step can overshoot even a one-byte loop by several samples. Carry the
+    # integer position through empty chunks until the kernel has wrapped it.
+    chunk = chunk.replace('    volatile uintptr_t source;\n', '')
+    chunk = chunk[:chunk.index('    source =')] + """
+    row.sample_index = voice->position_int;
+""" + chunk[chunk.index('    row.output ='):]
+    chunk = chunk[:chunk.index('    voice->position_int =')] + """
+    voice->position_int = row.sample_index;
+""" + chunk[chunk.index('    voice->position_frac ='):]
     row = """{
-    const uint8_t *source = cursor->sample_position;
+    const uint8_t *const pcm = g_mixerVoiceScratch.source_base;
+    uint32_t index = cursor->sample_index;
     int16_t *out = cursor->output;
     const uint32_t table = cursor->table_half_index & 0xffffff00u;
-    const uint16_t *const lut =
-        reinterpret_cast<const uint16_t *>(g_mixerVoiceScratch.binding->volume_table) + table;
+    const int16_t *const lut = g_mixerVoiceScratch.binding->volume_table + table;
     const uint32_t step = g_mixerVoiceScratch.step_fraction;
     const uint32_t whole = g_mixerVoiceScratch.step_integer;
     uint32_t phase = cursor->fraction;
-    int32_t count = (int32_t)cursor->count;
+    uint32_t count = cursor->count;
 
-    if (count >= 2) {
-        uint32_t first = lut[*source];
+    auto next_sample = [&]() -> uint16_t {
+        const uint16_t sample = uint16_t(lut[pcm[index]]);
         phase += step;
-        source += whole + (phase < step);
-        uint32_t second = lut[*source];
-        phase += step;
-        source += whole + (phase < step);
-        uint32_t pair = second << 16;
+        index += whole + (phase < step);
+        return sample;
+    };
+
+    // Keep the original packed carry. After an odd chunk the output may
+    // only be two-byte aligned, and its storage always contains int16_t.
+    while (count >= 2) {
+        const uint32_t first = next_sample();
+        const uint32_t second = next_sample();
+        uint32_t pair;
+        std::memcpy(&pair, out, sizeof pair);
+        pair += first | (second << 16);
+        std::memcpy(out, &pair, sizeof pair);
+        out += 2;
         count -= 2;
-
-        if ((uintptr_t(out) & 3u) == 0) {
-            uint32_t *out32 = reinterpret_cast<uint32_t *>(out);
-            while (count >= 2) {
-                pair |= first;
-                first = lut[*source];
-                phase += step;
-                source += whole + (phase < step);
-                *out32++ += pair;
-                second = lut[*source];
-                phase += step;
-                source += whole + (phase < step);
-                pair = second << 16;
-                count -= 2;
-            }
-            pair |= first;
-            *out32++ += pair;
-            out = reinterpret_cast<int16_t *>(out32);
-        } else {
-            while (count >= 2) {
-                pair |= first;
-                first = lut[*source];
-                phase += step;
-                source += whole + (phase < step);
-                write_pair(out, read_pair(out) + pair);
-                out += 2;
-                second = lut[*source];
-                phase += step;
-                source += whole + (phase < step);
-                pair = second << 16;
-                count -= 2;
-            }
-            pair |= first;
-            write_pair(out, read_pair(out) + pair);
-            out += 2;
-        }
     }
-
-    /* The original tail tests the signed value after subtracting two,
-     * which also admits INT_MIN and INT_MIN + 1 after wraparound. */
-    if ((int32_t)((uint32_t)count - 2) >= -1) {
-        const uint16_t sample = lut[*source];
-        phase += step;
-        source += whole + (phase < step);
-        *out = int16_t(uint16_t(*out) + sample);
-    }
-    cursor->sample_position = source;
+    if (count)
+        *out = int16_t(uint16_t(*out) + next_sample());
+    cursor->sample_index = index;
     cursor->fraction = phase;
 }"""
     return types + '''
 struct Kernel {
     AudioMixScratch g_mixerVoiceScratch{};
-    // An odd loop length can leave the next pair only two-byte aligned.
-    static u32 read_pair(const i16* p) { return u16(p[0]) | (u32(u16(p[1])) << 16); }
-    static void write_pair(i16* p, u32 pair) {
-        p[0] = i16(pair);
-        p[1] = i16(pair >> 16);
-    }
     void Audio_MixSampleRow(AudioMixRowCursor* cursor) ''' + row + '''
     void Audio_MixVoiceChunk(Voice* voice, const AudioMixerBinding* binding, const u8* source_data) ''' + chunk + '''
     void Audio_MixVoiceKernel(Voice* voice, i16* output, i32 count, const AudioMixerBinding* binding) ''' + mix + '''

@@ -757,11 +757,6 @@ void GlRaceRenderer::draw_hud_viewport(EngineContext& ctx, std::size_t view_idx,
                                       ctx.platform.race_paused, &local_seed);
 
     const auto& inst = w.instruments[tier];
-    const auto& sys = ctx.fonts.system_fonts;
-    const std::array<i32, 9> hud_fonts = {
-        inst[0], inst[1], inst[2], sys[0], sys[1], sys[4], sys[3], sys[6], sys[7],
-    };
-
     const i32 gear = static_cast<i32>(r.gear_frame);
     const HudBgCacheKey bg_key{
         true,
@@ -811,7 +806,7 @@ void GlRaceRenderer::draw_hud_viewport(EngineContext& ctx, std::size_t view_idx,
                 blit_hud_rect(vw, vh, hud_bg_, sheet, h, d.handle, d.x, d.y);
             } else {
                 draw_text_readonly(ctx.fonts, ctx.sprites, renderer, d.label,
-                                   hud_fonts[d.handle >= 23 ? 1 : 0], d.x, d.y, 0);
+                                   inst[d.handle >= 23 ? 1 : 0], d.x, d.y, 0);
             }
         }
 
@@ -884,24 +879,7 @@ void GlRaceRenderer::draw_hud_viewport(EngineContext& ctx, std::size_t view_idx,
     pipeline_.draw_scene_batch(direct_verts_, false);
     direct_verts_.clear();
 
-    // Foreground HUD layer: dial hub, speed digits, boost bezel (rect 27), turbo icon, road sign,
-    // pursue bar, start lights, finish panel, notices (matches port/core/src/race/hud.cpp order)
-    const i32 nlayout = tier ? 7 : 6;
-    const RdNoticeView nviews[2] = {{0, vw, vh}, {0, vw, vh}};
-    RdRaceTextPosition npos[5]{};
-    rd_notice_draw(w.notifications.data(), nviews, vw, nlayout, npos);
-    u64 notices_hash = 14695981039346656037ull;
-    for (std::size_t i = 0; i < w.notifications.size(); ++i) {
-        if (!npos[i].visible) continue;
-        notices_hash = (notices_hash ^ static_cast<u64>(i + 1)) * 1099511628211ull;
-        notices_hash = (notices_hash ^ static_cast<u64>(npos[i].x)) * 1099511628211ull;
-        notices_hash = (notices_hash ^ static_cast<u64>(npos[i].y)) * 1099511628211ull;
-        for (char ch : w.notifications[i].text) {
-            if (!ch) break;
-            notices_hash = (notices_hash ^ static_cast<u8>(ch)) * 1099511628211ull;
-        }
-    }
-
+    // Notices span both HUDs and are composed after the two foregrounds.
     const HudFgCacheKey fg_key{
         true,
         w.track.index,
@@ -922,7 +900,6 @@ void GlRaceRenderer::draw_hud_viewport(EngineContext& ctx, std::size_t view_idx,
         r.has_quit_or_finished != 0,
         w.timing.finish,
         (w.settings.game_mode == 3) ? w.timing.elapsed : 0.0,
-        notices_hash,
     };
 
     if (!(fg_key == hud_fg_keys_[slot_idx]) || hud_fg_tex_[slot_idx].w != vw ||
@@ -936,7 +913,7 @@ void GlRaceRenderer::draw_hud_viewport(EngineContext& ctx, std::size_t view_idx,
         blit_hud_rect(vw, vh, hud_fg_, sheet, h, 26, bounds.dial_right + coords[7],
                       bounds.dial_bottom + coords[8]);
         draw_text_readonly(ctx.fonts, ctx.sprites, renderer,
-                           RacerState::speed_text(w.physics[view_idx].speed), hud_fonts[2],
+                           RacerState::speed_text(w.physics[view_idx].speed), inst[2],
                            vw + h.text[6], vh + h.text[7], 0);
         blit_hud_rect(vw, vh, hud_fg_, sheet, h, 27, bounds.right + coords[13],
                       bounds.bottom + coords[14]);
@@ -995,16 +972,59 @@ void GlRaceRenderer::draw_hud_viewport(EngineContext& ctx, std::size_t view_idx,
             }
         }
 
-        for (std::size_t i = 0; i < w.notifications.size(); ++i) {
-            if (!npos[i].visible) continue;
-            draw_text_readonly(ctx.fonts, ctx.sprites, renderer, w.notifications[i].text,
-                               hud_fonts[nlayout + 1], npos[i].x, npos[i].y, 1);
-        }
-
         pipeline_.upload_overlay_slot(hud_fg_tex_[slot_idx], hud_fg_, vw, vh);
         hud_fg_keys_[slot_idx] = fg_key;
     }
     pipeline_.draw_overlay_slot(to_pixel_rect(hud_dst), hud_fg_tex_[slot_idx], 3);
+}
+
+void GlRaceRenderer::draw_notices(EngineContext& ctx, const EnhancedViewportLayout& layout,
+                                   HudScale scale) {
+    const auto& w = ctx.world;
+    if (!w.replay.ghost.records.empty() ||
+        std::none_of(w.notifications.begin(), w.notifications.end(),
+                     [](const auto& n) { return n.active == 1; })) return;
+
+    // Race_DrawNotifications uses one coordinate system for both players and
+    // global messages. Player 0 occupies the right half in split screen.
+    const auto& canvas = layout.canvas;
+    const i32 s = compute_hud_scale(canvas.h, scale);
+    const i32 width = std::max(1, canvas.w / s);
+    const i32 height = std::max(1, canvas.h / s);
+    const i32 font = select_hud_tier(w.raster, layout.views[0].w / s, height) ? 7 : 6;
+    RdNoticeView views[2]{};
+    for (i32 v = 0; v < layout.view_count; ++v) {
+        const auto& vp = layout.views[v];
+        views[v] = {(vp.x - canvas.x) / s, (vp.x + vp.w - canvas.x) / s, height};
+    }
+    RdRaceTextPosition pos[5]{};
+    rd_notice_draw(w.notifications.data(), views, width, font, pos);
+    i32 top = height;
+    for (const auto& p : pos) {
+        if (p.visible) top = std::min(top, std::max(0, p.y));
+    }
+    if (top == height) return;
+
+    // Upload only the strip occupied by visible text. Moving an unchanged
+    // notice between players must not reuse a cached HUD from the old target.
+    const i32 rows = height - top;
+    overlay_scratch_.assign(static_cast<std::size_t>(width) * rows, 0);
+    gfx::Renderer2D renderer;
+    if (!renderer.configure(overlay_scratch_.data(), width, width, rows, 8)) return;
+    renderer.set_render_lookup(id_lut_.data());
+    for (std::size_t i = 0; i < w.notifications.size(); ++i) {
+        const auto& n = w.notifications[i];
+        const i32 target = n.target_player;
+        if (!pos[i].visible || target < -1 || target >= layout.view_count) continue;
+        const i32 left = target < 0 ? 0 : views[target].left;
+        const i32 right = target < 0 ? width : views[target].right;
+        if (!renderer.set_clip(left, 0, right, rows)) continue;
+        draw_text_readonly(ctx.fonts, ctx.sprites, renderer, n.text, ctx.fonts.system_fonts[font],
+                           pos[i].x, pos[i].y - top, 1);
+    }
+    const RectI dst{canvas.x, canvas.y + top * s, width * s, rows * s};
+    pipeline_.draw_overlay_buffer(to_pixel_rect(dst), misc_overlay_tex_, overlay_scratch_,
+                                  width, rows, 3);
 }
 
 void GlRaceRenderer::draw_results_overlay(EngineContext& ctx, const RectI& canvas) {
@@ -1242,6 +1262,7 @@ void GlRaceRenderer::render_race(EngineContext& ctx, int fb_w, int fb_h, const E
 
     if (target.draw_hud) {
         const u64 t_ov_start = SDL_GetTicksNS();
+        draw_notices(ctx, layout, cfg.hud_scale);
         const bool use_interp = (interp != nullptr) && interp->ready();
         const f64 cd = use_interp ? interp->interpolated_countdown(alpha) : w.timing.countdown;
         if (cd >= 0.0 && cd < 100.0) {

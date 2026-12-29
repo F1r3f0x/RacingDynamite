@@ -1,5 +1,6 @@
 #include <rd/enhanced/enhanced_runner.hpp>
 
+#include "enhanced_sdl_input.hpp"
 #include "headless_backend.hpp"
 #include "profile.hpp"
 #include "tcp_transport.hpp"
@@ -32,7 +33,6 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
-#include <deque>
 #include <fstream>
 #include <iostream>
 #include <memory>
@@ -41,18 +41,6 @@
 
 namespace rd::enhanced {
 namespace {
-
-u8 sdl_to_pc_scan(SDL_Scancode key) noexcept {
-    static constexpr u8 codes[] = {
-        0,   0,  0,  0,  30,  48, 46, 32,  18, 33,  34,  35,  23,  36,  37,  38,  50,  49,  24,  25,  16,
-        19,  31, 20, 22, 47,  17, 45, 21,  44, 2,   3,   4,   5,   6,   7,   8,   9,   10,  11,  28,  1,
-        14,  15, 57, 12, 13,  26, 27, 43,  43, 39,  40,  41,  51,  52,  53,  58,  59,  60,  61,  62,  63,
-        64,  65, 66, 67, 68,  87, 88, 183, 70, 197, 210, 199, 201, 211, 207, 209, 205, 203, 208, 200, 69,
-        181, 55, 74, 78, 156, 79, 80, 81,  75, 76,  77,  71,  72,  73,  82,  83,  86,  221};
-    static constexpr u8 modifiers[] = {29, 42, 56, 219, 157, 54, 184, 220};
-    if (key >= SDL_SCANCODE_LCTRL && key <= SDL_SCANCODE_RGUI) return modifiers[key - SDL_SCANCODE_LCTRL];
-    return unsigned(key) < std::size(codes) ? codes[key] : 0;
-}
 
 void capture_tga(const std::filesystem::path& root, unsigned& sequence,
                  std::span<const rd::u8> bytes) {
@@ -70,476 +58,6 @@ void capture_tga(const std::filesystem::path& root, unsigned& sequence,
         return;
     }
 }
-
-struct UiHints {
-    bool results_advance = false;
-    bool confirm_prompt = false;
-    u8 confirm_yes_scan = 21;
-};
-
-class EnhancedSdlInput final : public hal::IInputSource {
-  public:
-    SDL_Window* window = nullptr;
-    bool active = true;
-    bool quit = false;
-    bool settings_open = false;
-    bool free_cam_open = false;
-    bool in_game_menu_mouse_active = false;
-    bool core_key_or_pad_activity = false;
-    bool back_toggles_settings = true;
-    bool gamepad_toggle_requested = false;
-    bool gamepad_graphics_toggle_requested = false;
-    bool fullscreen_toggle_requested = false;
-    bool f2_toggle_requested = false;
-    bool f3_toggle_requested = false;
-    bool f10_toggle_requested = false;
-    bool f11_toggle_requested = false;
-    bool f12_screenshot_requested = false;
-    bool free_cam_reset_requested = false;
-    float mouse_rel_x = 0.0f;
-    float mouse_rel_y = 0.0f;
-    float mouse_wheel_y = 0.0f;
-    struct FreeCamKeys {
-        bool w = false, s = false, a = false, d = false;
-        bool up = false, down = false, left = false, right = false;
-        bool e = false, space = false, q = false, c = false;
-        bool lshift = false, rshift = false, lctrl = false, rctrl = false;
-    } fc_keys{};
-    UiHints ui_hints{};
-    std::vector<MenuInput> menu_inputs;
-    std::vector<char> menu_digits;
-    struct MouseEvent {
-        float x = 0, y = 0;
-        bool clicked = false;
-    };
-    std::vector<MouseEvent> mouse_events;
-
-    ~EnhancedSdlInput() override {
-        for (auto& d : devices_) d.close();
-    }
-
-    void open_initial_devices() {
-        int count = 0;
-        SDL_JoystickID* ids = SDL_GetJoysticks(&count);
-        if (!ids) return;
-        for (int i = 0; i < count; ++i) {
-            attach_device(ids[i]);
-        }
-        SDL_free(ids);
-    }
-
-    bool has_gamepad(u32 index) const noexcept {
-        return index < devices_.size() && devices_[index].pad != nullptr;
-    }
-
-    bool any_gamepad() const noexcept {
-        for (const auto& d : devices_) {
-            if (d.pad) return true;
-        }
-        return false;
-    }
-
-    void pump() {
-        SDL_Event e;
-        while (SDL_PollEvent(&e)) {
-            switch (e.type) {
-            case SDL_EVENT_QUIT:
-            case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
-                quit = true;
-                break;
-            case SDL_EVENT_WINDOW_FOCUS_GAINED:
-                active = true;
-                if (free_cam_open && !settings_open && window) {
-                    SDL_SetWindowRelativeMouseMode(window, true);
-                }
-                break;
-            case SDL_EVENT_WINDOW_FOCUS_LOST:
-                active = false;
-                fullscreen_chord_ = {};
-                stick_dir_ = {};
-                fc_keys = {};
-                mouse_rel_x = 0.0f;
-                mouse_rel_y = 0.0f;
-                mouse_wheel_y = 0.0f;
-                if (free_cam_open && window) {
-                    SDL_SetWindowRelativeMouseMode(window, false);
-                }
-                for (auto& d : devices_) d.button_scans = {};
-                recompute_pad_keys();
-                for (unsigned i = 1; i < keys_.size(); ++i) set_key(u8(i), false);
-                break;
-            case SDL_EVENT_WINDOW_ENTER_FULLSCREEN:
-                SDL_HideCursor();
-                break;
-            case SDL_EVENT_WINDOW_LEAVE_FULLSCREEN:
-                SDL_ShowCursor();
-                break;
-            case SDL_EVENT_JOYSTICK_ADDED:
-                attach_device(e.jdevice.which);
-                break;
-            case SDL_EVENT_JOYSTICK_REMOVED:
-                for (auto& d : devices_) {
-                    if (d.id == e.jdevice.which) {
-                        d.close();
-                        recompute_pad_keys();
-                    }
-                }
-                break;
-            case SDL_EVENT_KEY_DOWN:
-            case SDL_EVENT_KEY_UP:
-                handle_key_event(e.key);
-                break;
-            case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
-            case SDL_EVENT_GAMEPAD_BUTTON_UP:
-                handle_pad_button(e.gbutton);
-                break;
-            case SDL_EVENT_GAMEPAD_AXIS_MOTION:
-                if (settings_open && active) handle_pad_axis(e.gaxis);
-                break;
-            case SDL_EVENT_MOUSE_MOTION:
-                if ((settings_open || in_game_menu_mouse_active) && active && window) {
-                    int ww = 1, wh = 1, pw = 1, ph = 1;
-                    SDL_GetWindowSize(window, &ww, &wh);
-                    SDL_GetWindowSizeInPixels(window, &pw, &ph);
-                    const float sx = ww > 0 ? float(pw) / float(ww) : 1.0f;
-                    const float sy = wh > 0 ? float(ph) / float(wh) : 1.0f;
-                    mouse_events.push_back({e.motion.x * sx, e.motion.y * sy, false});
-                } else if (free_cam_open && !settings_open && active) {
-                    mouse_rel_x += e.motion.xrel;
-                    mouse_rel_y += e.motion.yrel;
-                }
-                break;
-            case SDL_EVENT_MOUSE_WHEEL:
-                if (free_cam_open && !settings_open && active) {
-                    mouse_wheel_y += e.wheel.y;
-                }
-                break;
-            case SDL_EVENT_MOUSE_BUTTON_DOWN:
-                if ((settings_open || in_game_menu_mouse_active) && active && window &&
-                    e.button.button == SDL_BUTTON_LEFT) {
-                    int ww = 1, wh = 1, pw = 1, ph = 1;
-                    SDL_GetWindowSize(window, &ww, &wh);
-                    SDL_GetWindowSizeInPixels(window, &pw, &ph);
-                    const float sx = ww > 0 ? float(pw) / float(ww) : 1.0f;
-                    const float sy = wh > 0 ? float(ph) / float(wh) : 1.0f;
-                    mouse_events.push_back({e.button.x * sx, e.button.y * sy, true});
-                }
-                break;
-            default:
-                break;
-            }
-        }
-    }
-
-    void release_all_keys() {
-        fullscreen_chord_ = {};
-        stick_dir_ = {};
-        for (auto& d : devices_) d.button_scans = {};
-        recompute_pad_keys();
-        for (unsigned i = 1; i < keys_.size(); ++i) set_key(u8(i), false);
-        events_.clear();
-        menu_inputs.clear();
-        menu_digits.clear();
-        mouse_events.clear();
-        gamepad_toggle_requested = false;
-        gamepad_graphics_toggle_requested = false;
-        f2_toggle_requested = false;
-        f3_toggle_requested = false;
-        f10_toggle_requested = false;
-        f11_toggle_requested = false;
-        f12_screenshot_requested = false;
-        free_cam_reset_requested = false;
-        fc_keys = {};
-        mouse_rel_x = 0.0f;
-        mouse_rel_y = 0.0f;
-        mouse_wheel_y = 0.0f;
-    }
-
-    void poll() override {}
-
-    bool pop_key_event(hal::KeyEvent& out) override {
-        if (events_.empty()) return false;
-        out = events_.front();
-        events_.pop_front();
-        return true;
-    }
-
-    bool is_key_held(u8 scan) const noexcept override { return effective_keys_[scan]; }
-
-    hal::AnalogAxes axes(u32 index) const noexcept override {
-        if (index >= devices_.size() || !devices_[index].id) return {};
-        const auto& d = devices_[index];
-        if (!d.pad) {
-            auto axis = [&](int i) {
-                const int raw = SDL_GetJoystickAxis(d.stick, i);
-                return std::abs(raw) < 4096 ? 0.f : raw / (raw < 0 ? 32768.f : 32767.f);
-            };
-            auto button = [&](int i) { return SDL_GetJoystickButton(d.stick, i); };
-            const float y = axis(1);
-            return {axis(0), std::max(0.f, -y), std::max(0.f, y),
-                    u32(button(0)) | (u32(button(1)) << 1), true};
-        }
-        auto rescale_stick = [](int raw) noexcept -> f32 {
-            constexpr int dead = 4915;
-            const int mag = std::abs(raw);
-            if (mag < dead) return 0.f;
-            const float max_mag = raw < 0 ? 32768.f : 32767.f;
-            const float norm = (float(mag) - float(dead)) / (max_mag - float(dead));
-            return std::clamp(raw < 0 ? -norm : norm, -1.f, 1.f);
-        };
-        auto rescale_trigger = [](int raw) noexcept -> f32 {
-            constexpr int dead = 2621;
-            if (raw < dead) return 0.f;
-            return std::clamp((float(raw) - float(dead)) / (32767.f - float(dead)), 0.f, 1.f);
-        };
-        auto btn = [&](SDL_GamepadButton b) { return SDL_GetGamepadButton(d.pad, b); };
-        const f32 lx = rescale_stick(SDL_GetGamepadAxis(d.pad, SDL_GAMEPAD_AXIS_LEFTX));
-        const f32 ly = rescale_stick(SDL_GetGamepadAxis(d.pad, SDL_GAMEPAD_AXIS_LEFTY));
-        const bool dpad_l = btn(SDL_GAMEPAD_BUTTON_DPAD_LEFT);
-        const bool dpad_r = btn(SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
-        const bool dpad_u = btn(SDL_GAMEPAD_BUTTON_DPAD_UP);
-        const bool dpad_d = btn(SDL_GAMEPAD_BUTTON_DPAD_DOWN);
-        f32 steer = lx;
-        if (dpad_l != dpad_r) steer = dpad_l ? -1.f : 1.f;
-        f32 stick_up = 0.f, stick_down = 0.f;
-        if (std::abs(ly) > 0.35f && std::abs(ly) >= std::abs(lx) * 0.6f) {
-            const f32 mag = std::clamp((std::abs(ly) - 0.35f) / 0.65f, 0.f, 1.f);
-            if (ly < 0.f) stick_up = mag;
-            else stick_down = mag;
-        }
-        const f32 rt = rescale_trigger(SDL_GetGamepadAxis(d.pad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER));
-        const f32 lt = rescale_trigger(SDL_GetGamepadAxis(d.pad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER));
-        const f32 throttle = std::max({rt, dpad_u ? 1.f : 0.f, stick_up});
-        const f32 brake = std::max({lt, dpad_d ? 1.f : 0.f, stick_down});
-        u32 buttons = 0;
-        if (!ui_hints.confirm_prompt) {
-            const bool b0 = btn(SDL_GAMEPAD_BUTTON_SOUTH) || btn(SDL_GAMEPAD_BUTTON_WEST) ||
-                            btn(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
-            const bool b1 = btn(SDL_GAMEPAD_BUTTON_EAST) || btn(SDL_GAMEPAD_BUTTON_NORTH) ||
-                            btn(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER);
-            buttons = u32(b0) | (u32(b1) << 1);
-        }
-        return {steer, throttle, brake, buttons, true};
-    }
-
-    bool quit_requested() const noexcept override { return quit; }
-
-  private:
-    struct Device {
-        SDL_JoystickID id = 0;
-        SDL_Gamepad* pad = nullptr;
-        SDL_Joystick* stick = nullptr;
-        std::array<u8, SDL_GAMEPAD_BUTTON_COUNT> button_scans{};
-        void close() {
-            if (pad) SDL_CloseGamepad(pad);
-            else if (stick) SDL_CloseJoystick(stick);
-            *this = {};
-        }
-    };
-
-    std::array<Device, 2> devices_{};
-    std::array<bool, 2> fullscreen_chord_{};
-    std::array<int, 2> stick_dir_{};
-    std::array<bool, 256> keys_{};
-    std::array<bool, 256> pad_keys_{};
-    std::array<bool, 256> effective_keys_{};
-    std::deque<hal::KeyEvent> events_;
-
-    void attach_device(SDL_JoystickID id) {
-        for (auto& d : devices_) {
-            if (d.id == id) return;
-        }
-        for (auto& d : devices_) {
-            if (d.id) continue;
-            if (SDL_IsGamepad(id)) d.pad = SDL_OpenGamepad(id);
-            if (!d.pad) d.stick = SDL_OpenJoystick(id);
-            if (d.pad || d.stick) d.id = id;
-            break;
-        }
-    }
-
-    void sync_key(u8 code) {
-        if (!code) return;
-        const bool next = keys_[code] || pad_keys_[code];
-        if (effective_keys_[code] == next) return;
-        effective_keys_[code] = next;
-        events_.push_back({code, next});
-    }
-
-    void set_key(u8 code, bool down) {
-        if (!code || keys_[code] == down) return;
-        keys_[code] = down;
-        sync_key(code);
-    }
-
-    void recompute_pad_keys() {
-        std::array<bool, 256> next{};
-        for (const auto& d : devices_) {
-            if (!d.pad) continue;
-            for (u8 code : d.button_scans) {
-                if (code) next[code] = true;
-            }
-        }
-        for (unsigned code = 1; code < next.size(); ++code) {
-            if (pad_keys_[code] == next[code]) continue;
-            pad_keys_[code] = next[code];
-            sync_key(u8(code));
-        }
-    }
-
-    void handle_key_event(const SDL_KeyboardEvent& k) {
-        if (!active) return;
-        if (k.scancode == SDL_SCANCODE_RETURN || k.scancode == SDL_SCANCODE_KP_ENTER) {
-            auto& armed = fullscreen_chord_[k.scancode == SDL_SCANCODE_KP_ENTER];
-            if (k.down && !k.repeat && (k.mod & SDL_KMOD_ALT)) armed = true;
-            if (armed) {
-                if (!k.down) {
-                    armed = false;
-                    fullscreen_toggle_requested = true;
-                }
-                return;
-            }
-        }
-        if (k.down && k.scancode == SDL_SCANCODE_F4 && (k.mod & SDL_KMOD_ALT)) {
-            quit = true;
-            return;
-        }
-        if (settings_open) {
-            if (!k.down) return;
-            const auto sc = k.scancode;
-            if (sc == SDL_SCANCODE_F2 && !k.repeat) {
-                f2_toggle_requested = true;
-            } else if (sc == SDL_SCANCODE_F3 && !k.repeat) {
-                f3_toggle_requested = true;
-            } else if (sc == SDL_SCANCODE_F11 && !k.repeat) {
-                f11_toggle_requested = true;
-            } else if (sc == SDL_SCANCODE_F12 && !k.repeat) {
-                f12_screenshot_requested = true;
-            } else if (sc == SDL_SCANCODE_UP || sc == SDL_SCANCODE_W) {
-                menu_inputs.push_back(MenuInput::up);
-            } else if (sc == SDL_SCANCODE_DOWN || sc == SDL_SCANCODE_S) {
-                menu_inputs.push_back(MenuInput::down);
-            } else if (sc == SDL_SCANCODE_LEFT || sc == SDL_SCANCODE_A) {
-                menu_inputs.push_back(MenuInput::left);
-            } else if (sc == SDL_SCANCODE_RIGHT || sc == SDL_SCANCODE_D) {
-                menu_inputs.push_back(MenuInput::right);
-            } else if ((sc == SDL_SCANCODE_RETURN || sc == SDL_SCANCODE_KP_ENTER ||
-                        sc == SDL_SCANCODE_SPACE) && !k.repeat) {
-                menu_inputs.push_back(MenuInput::confirm);
-            } else if (sc == SDL_SCANCODE_ESCAPE && !k.repeat) {
-                menu_inputs.push_back(MenuInput::cancel);
-            } else if (sc == SDL_SCANCODE_BACKSPACE) {
-                menu_inputs.push_back(MenuInput::backspace);
-            } else if (sc == SDL_SCANCODE_PAGEUP) {
-                menu_inputs.push_back(MenuInput::page_prev);
-            } else if (sc == SDL_SCANCODE_PAGEDOWN) {
-                menu_inputs.push_back(MenuInput::page_next);
-            } else if (sc >= SDL_SCANCODE_1 && sc <= SDL_SCANCODE_0) {
-                menu_digits.push_back(char('0' + (sc - SDL_SCANCODE_1 + 1) % 10));
-            } else if (sc >= SDL_SCANCODE_KP_1 && sc <= SDL_SCANCODE_KP_0) {
-                menu_digits.push_back(char('0' + (sc - SDL_SCANCODE_KP_1 + 1) % 10));
-            }
-            return;
-        }
-        if (free_cam_open) {
-            const auto sc = k.scancode;
-            if (sc == SDL_SCANCODE_W) fc_keys.w = k.down;
-            else if (sc == SDL_SCANCODE_S) fc_keys.s = k.down;
-            else if (sc == SDL_SCANCODE_A) fc_keys.a = k.down;
-            else if (sc == SDL_SCANCODE_D) fc_keys.d = k.down;
-            else if (sc == SDL_SCANCODE_UP) fc_keys.up = k.down;
-            else if (sc == SDL_SCANCODE_DOWN) fc_keys.down = k.down;
-            else if (sc == SDL_SCANCODE_LEFT) fc_keys.left = k.down;
-            else if (sc == SDL_SCANCODE_RIGHT) fc_keys.right = k.down;
-            else if (sc == SDL_SCANCODE_E) fc_keys.e = k.down;
-            else if (sc == SDL_SCANCODE_SPACE) fc_keys.space = k.down;
-            else if (sc == SDL_SCANCODE_Q) fc_keys.q = k.down;
-            else if (sc == SDL_SCANCODE_C) fc_keys.c = k.down;
-            else if (sc == SDL_SCANCODE_LSHIFT) fc_keys.lshift = k.down;
-            else if (sc == SDL_SCANCODE_RSHIFT) fc_keys.rshift = k.down;
-            else if (sc == SDL_SCANCODE_LCTRL) fc_keys.lctrl = k.down;
-            else if (sc == SDL_SCANCODE_RCTRL) fc_keys.rctrl = k.down;
-            else if (sc == SDL_SCANCODE_R && k.down && !k.repeat) {
-                free_cam_reset_requested = true;
-            }
-            if ((sc == SDL_SCANCODE_F1 || sc == SDL_SCANCODE_F2 || sc == SDL_SCANCODE_F3 ||
-                 sc == SDL_SCANCODE_F10 || sc == SDL_SCANCODE_F11 || sc == SDL_SCANCODE_F12) &&
-                !k.repeat) {
-                set_key(sdl_to_pc_scan(sc), k.down);
-            }
-            return;
-        }
-        if (!k.repeat) {
-            if (k.down) core_key_or_pad_activity = true;
-            set_key(sdl_to_pc_scan(k.scancode), k.down);
-        }
-    }
-
-    void handle_pad_button(const SDL_GamepadButtonEvent& b) {
-        if (!active || b.button >= SDL_GAMEPAD_BUTTON_COUNT) return;
-        const auto btn = b.button;
-        if (settings_open) {
-            if (!b.down) return;
-            if (btn == SDL_GAMEPAD_BUTTON_DPAD_UP) menu_inputs.push_back(MenuInput::up);
-            else if (btn == SDL_GAMEPAD_BUTTON_DPAD_DOWN) menu_inputs.push_back(MenuInput::down);
-            else if (btn == SDL_GAMEPAD_BUTTON_DPAD_LEFT) menu_inputs.push_back(MenuInput::left);
-            else if (btn == SDL_GAMEPAD_BUTTON_DPAD_RIGHT) menu_inputs.push_back(MenuInput::right);
-            else if (btn == SDL_GAMEPAD_BUTTON_SOUTH || btn == SDL_GAMEPAD_BUTTON_START)
-                menu_inputs.push_back(MenuInput::confirm);
-            else if (btn == SDL_GAMEPAD_BUTTON_EAST) menu_inputs.push_back(MenuInput::cancel);
-            else if (btn == SDL_GAMEPAD_BUTTON_LEFT_SHOULDER)
-                menu_inputs.push_back(MenuInput::page_prev);
-            else if (btn == SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER)
-                menu_inputs.push_back(MenuInput::page_next);
-            else if (btn == SDL_GAMEPAD_BUTTON_BACK) gamepad_toggle_requested = true;
-            return;
-        }
-        if (b.down && btn == SDL_GAMEPAD_BUTTON_RIGHT_STICK) {
-            gamepad_graphics_toggle_requested = true;
-            return;
-        }
-        if (b.down && btn == SDL_GAMEPAD_BUTTON_BACK && back_toggles_settings) {
-            gamepad_toggle_requested = true;
-            return;
-        }
-        if (b.down) core_key_or_pad_activity = true;
-        for (auto& d : devices_) {
-            if (d.id != b.which || !d.pad) continue;
-            if (b.down) {
-                u8 mapped = 0;
-                if (btn == SDL_GAMEPAD_BUTTON_START) mapped = 1;
-                else if (btn == SDL_GAMEPAD_BUTTON_BACK) mapped = 15;
-                else if (btn == SDL_GAMEPAD_BUTTON_SOUTH) {
-                    if (ui_hints.confirm_prompt) mapped = ui_hints.confirm_yes_scan;
-                    else if (ui_hints.results_advance) mapped = 28;
-                } else if (btn == SDL_GAMEPAD_BUTTON_EAST) {
-                    if (ui_hints.confirm_prompt) mapped = 49;
-                }
-                d.button_scans[btn] = mapped;
-            } else {
-                d.button_scans[btn] = 0;
-            }
-            recompute_pad_keys();
-            break;
-        }
-    }
-
-    void handle_pad_axis(const SDL_GamepadAxisEvent& a) {
-        if (a.axis == SDL_GAMEPAD_AXIS_LEFTY) {
-            const int dir = a.value < -16000 ? -1 : (a.value > 16000 ? 1 : 0);
-            if (dir != 0 && dir != stick_dir_[1]) {
-                menu_inputs.push_back(dir < 0 ? MenuInput::up : MenuInput::down);
-            }
-            stick_dir_[1] = dir;
-        } else if (a.axis == SDL_GAMEPAD_AXIS_LEFTX) {
-            const int dir = a.value < -16000 ? -1 : (a.value > 16000 ? 1 : 0);
-            if (dir != 0 && dir != stick_dir_[0]) {
-                menu_inputs.push_back(dir < 0 ? MenuInput::left : MenuInput::right);
-            }
-            stick_dir_[0] = dir;
-        }
-    }
-};
 
 class EnhancedSdlAudio final : public hal::IAudioOutput {
   public:
@@ -1149,6 +667,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
         profile_path.empty() || !std::filesystem::exists(profile_path / "IGN_WIN.BTZ");
     rd::sdl::Profile profile(profile_path);
     profile.load(engine);
+    profile.preserve_original_display(ctx.menu);
 
     EnhancedProfileExtension enh_profile(profile_path);
     std::string enh_err;
@@ -1191,15 +710,17 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
     EnhancedInGameMenu enhanced_in_game_menu;
     InterpolationState interp;
     bool settings_open = false;
+    const auto current_tick_mode = [&] {
+        return tick_mode(opts.net && opts.net->active(),
+                         ctx.game.in_race && ctx.world.timing.active,
+                         ctx.platform.race_paused, settings_open, sdl_input.active || opts.tick_limit);
+    };
     bool opened_from_page_10 = false;
     bool pending_exit_page_10 = false;
     int exit_page_10_guard = 0;
     i32 last_mouse_menu_page = -1;
     i32 last_mouse_hover_row = -1;
-    i32 pending_mouse_target_row = -1;
-    i32 pending_mouse_target_page = -1;
-    u8 pending_mouse_action_scan = 0;
-    i32 pending_mouse_steps = 0;
+    PendingMenuAction pending_mouse;
     std::string status_msg;
     u64 status_until_ns = 0;
     f64 settings_time_s = 0.0;
@@ -1249,10 +770,11 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                 ctx.platform.race_paused != 0 && ctx.world.settings.multiplayer_mode != 3 &&
                 ctx.world.settings.multiplayer_mode != 4) {
                 clock.set_frozen(true);
+                ctx.services.skip_software_race_render = false;
                 if (engine.tick()) {
                     if (++race_surface_generation == 0) race_surface_generation = 1;
                 }
-                clock.set_frozen(settings_open || !sdl_input.active);
+                clock.set_frozen(current_tick_mode() == TickMode::frozen);
             }
         }
     };
@@ -1380,7 +902,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
         settings_open = open;
         sdl_input.settings_open = open;
         input_proxy.set_settings_open(open);
-        clock.set_frozen(open || !sdl_input.active);
+        clock.set_frozen(current_tick_mode() == TickMode::frozen);
         sdl_input.menu_inputs.clear();
         sdl_input.menu_digits.clear();
         sdl_input.mouse_events.clear();
@@ -1469,6 +991,9 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
 
         sdl_input.pump();
         if (sdl_input.quit) break;
+        input_proxy.set_window_active(sdl_input.active);
+        // Drain releases even when Settings consumes presses and no core tick runs.
+        input_proxy.poll();
 
         if (sdl_input.fullscreen_toggle_requested) {
             sdl_input.fullscreen_toggle_requested = false;
@@ -1479,7 +1004,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             apply_config(cfg, true);
         }
 
-        if (!sdl_input.active && !opts.tick_limit) {
+        if (!sdl_input.active && current_tick_mode() == TickMode::frozen) {
             clock.set_frozen(true);
             if (debug) debug->poll(ctx);
             SDL_WaitEventTimeout(nullptr, debug ? 16 : 100);
@@ -1489,8 +1014,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
 
         bool screenshot_requested = false;
         if (settings_open) {
-            pending_mouse_target_row = -1;
-            pending_mouse_action_scan = 0;
+            pending_mouse = {};
             last_mouse_hover_row = -1;
             bool close = sdl_input.f2_toggle_requested || sdl_input.gamepad_toggle_requested;
             sdl_input.f2_toggle_requested = false;
@@ -1583,7 +1107,6 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             if (close) set_settings_open(false, false, !played_close_sfx);
         } else {
             // Check F1 / R3 instant graphics toggle and F2 / Gamepad Back settings toggle
-            input_proxy.poll();
             const bool gfx_toggle = input_proxy.consume_graphics_toggle() ||
                                     sdl_input.gamepad_graphics_toggle_requested;
             sdl_input.gamepad_graphics_toggle_requested = false;
@@ -1668,8 +1191,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             if (sdl_input.core_key_or_pad_activity ||
                 ctx.menu.active_page != last_mouse_menu_page || !sdl_input.in_game_menu_mouse_active) {
                 sdl_input.core_key_or_pad_activity = false;
-                pending_mouse_target_row = -1;
-                pending_mouse_action_scan = 0;
+                pending_mouse = {};
                 if (ctx.menu.active_page != last_mouse_menu_page) {
                     last_mouse_menu_page = ctx.menu.active_page;
                     last_mouse_hover_row = -1;
@@ -1685,13 +1207,13 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                     SDL_GetWindowSizeInPixels(window, &fb_w, &fb_h);
                     for (const auto& me : sdl_input.mouse_events) {
                         if (enhanced_in_game_menu.is_info_page()) {
-                            if (me.clicked && !input_proxy.has_injected_events()) {
-                                input_proxy.inject_key_tap(EnhancedInputProxy::kScanEnter);
+                            if (me.clicked) {
+                                pending_mouse = {ctx.menu.active_page, -1, EnhancedInputProxy::kScanEnter};
                             }
                             continue;
                         }
                         if (enhanced_in_game_menu.is_car_select_page()) {
-                            if (me.clicked && !input_proxy.has_injected_events()) {
+                            if (me.clicked) {
                                 rd::ui::PixelRect c = ui_renderer.in_game_menu_canvas();
                                 if (c.w <= 0 || c.h <= 0) {
                                     const i32 unit = std::max<i32>(1, std::min(fb_w / 4, fb_h / 3));
@@ -1700,7 +1222,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                                 }
                                 const u8 scan = EnhancedInGameMenu::hit_test_car_select_click(
                                     c.x, c.y, c.w, c.h, me.x, me.y);
-                                if (scan != 0) input_proxy.inject_key_tap(scan);
+                                if (scan != 0) pending_mouse = {ctx.menu.active_page, -1, scan};
                             }
                             continue;
                         }
@@ -1715,18 +1237,12 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                                 hit.item_index, hit.zone == rd::ui::MenuHitZone::value_left);
                             if (scan != 0) {
                                 last_mouse_hover_row = hit.item_index;
-                                pending_mouse_target_row = hit.item_index;
-                                pending_mouse_target_page = ctx.menu.active_page;
-                                pending_mouse_action_scan = scan;
-                                pending_mouse_steps = 10;
+                                pending_mouse = {ctx.menu.active_page, hit.item_index, scan};
                             }
                         } else if (hit.item_index != last_mouse_hover_row) {
                             last_mouse_hover_row = hit.item_index;
                             if (hit.item_index != ctx.menu.selected_item) {
-                                pending_mouse_target_row = hit.item_index;
-                                pending_mouse_target_page = ctx.menu.active_page;
-                                pending_mouse_action_scan = 0;
-                                pending_mouse_steps = 10;
+                                pending_mouse = {ctx.menu.active_page, hit.item_index, 0};
                             }
                         }
                     }
@@ -1761,13 +1277,13 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             free_cam.step_movement(fwd, rgt, vert, static_cast<f64>(dt_ns) * 1e-9, boost, slow);
         }
 
-        clock.set_frozen(settings_open || !sdl_input.active);
+        const auto mode = current_tick_mode();
+        clock.set_frozen(mode == TickMode::frozen);
 
         const u64 t_sim_start = SDL_GetTicksNS();
         i32 sim_steps_this_frame = 0;
-        if (!settings_open) {
-            const bool race_timed =
-                ctx.game.in_race != 0 && ctx.world.timing.active && ctx.platform.race_paused == 0;
+        if (mode != TickMode::frozen) {
+            const bool race_timed = mode == TickMode::race;
             if (race_timed && !was_racing_timed) {
                 clock.enter_race_mode();
             }
@@ -1780,35 +1296,26 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                     } else if (ctx.menu.control_delay == 0 && !input_proxy.has_injected_events()) {
                         input_proxy.inject_key_tap(EnhancedInputProxy::kScanEsc);
                     }
-                } else if (pending_mouse_target_row >= 0 && !input_proxy.has_injected_events()) {
-                    if (ctx.menu.active_page != pending_mouse_target_page ||
-                        ctx.menu.pending_callback != 0 || ctx.menu.editing_name ||
-                        ctx.menu.binding_key || pending_mouse_steps <= 0) {
-                        pending_mouse_target_row = -1;
-                        pending_mouse_action_scan = 0;
-                    } else if (ctx.menu.control_delay == 0) {
-                        if (ctx.menu.selected_item != pending_mouse_target_row) {
-                            --pending_mouse_steps;
-                            input_proxy.inject_key_tap(
-                                ctx.menu.selected_item < pending_mouse_target_row
-                                    ? EnhancedInputProxy::kScanDown
-                                    : EnhancedInputProxy::kScanUp);
-                        } else {
-                            pending_mouse_target_row = -1;
-                            if (pending_mouse_action_scan != 0) {
-                                input_proxy.inject_key_tap(pending_mouse_action_scan);
-                                pending_mouse_action_scan = 0;
-                            }
-                        }
-                    }
+                } else if (const u8 scan = pending_mouse.next_scan(
+                               ctx.menu, input_proxy.has_injected_events())) {
+                    input_proxy.inject_key_tap(scan);
                 }
                 if (ctx.game.race_load_stage == 2) {
                     sync_core_classic_resolution(enh_profile.config().classic_resolution, false);
                 }
                 clamp_core_race_display();
-                const bool racing_before = ctx.game.in_race != 0 && ctx.world.timing.active &&
-                                           ctx.platform.race_paused == 0;
-                if (racing_before) interp.capture_before_tick(ctx);
+                // Keep the software side live during wipes. The initial Lisa
+                // texture passes consume RNG even when their pixels are hidden.
+                const bool hd = gl_active && !classic_graphics;
+                ctx.services.skip_software_race_render =
+                    hd && !race_wipe_active && is_gpu_race_active() &&
+                    EnhancedVideoProxy::can_skip_race_raster(ctx);
+                const auto* models = ctx.menu_graphics.models.get();
+                ctx.services.skip_software_menu_3d =
+                    hd && initial_main_menu_wipe_done && !menu_wipe_active &&
+                    hd_menu_renderer.assets_loaded() && HdInGameMenuRenderer::can_render_hd(ctx) &&
+                    models && models->scene.textures.touch_iteration == 0;
+                if (current_tick_mode() == TickMode::race) interp.capture_before_tick(ctx);
                 if (!engine.tick()) {
                     if (!sdl_input.quit && !ctx.menu.exit_requested) {
                         throw std::runtime_error("Frame failed " + ctx.world.load_error);
@@ -1846,16 +1353,16 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
 
             if (opts.tick_limit) {
                 if (race_timed) clock.advance_one_race_step();
-                else if (ctx.platform.race_paused == 0) clock.advance_realtime_ns(kMenuTickNs);
+                else if (mode == TickMode::realtime) clock.advance_realtime_ns(kMenuTickNs);
                 run_one_tick();
             } else if (race_timed) {
                 const int steps = clock.accumulate_race_ns(dt_ns);
-                for (int s = 0; s < steps && running && !settings_open; ++s) {
+                for (int s = 0; s < steps && running && current_tick_mode() == TickMode::race; ++s) {
                     clock.advance_one_race_step();
                     if (!run_one_tick()) break;
                 }
             } else {
-                if (ctx.platform.race_paused == 0) clock.advance_realtime_ns(dt_ns);
+                if (mode == TickMode::realtime) clock.advance_realtime_ns(dt_ns);
                 menu_accum_ns += std::min(dt_ns, kMenuTickNs * 4);
                 if (menu_accum_ns >= kMenuTickNs) {
                     menu_accum_ns %= kMenuTickNs;
@@ -1880,6 +1387,13 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
         sdl_audio.fill_audio(engine);
         const f64 audio_ms = static_cast<f64>(SDL_GetTicksNS() - t_aud_start) * 1e-6;
         if (debug) debug->poll(ctx);
+
+        // An occluded Wayland window can wait indefinitely for a frame callback.
+        // Keep the LAN simulation and audio running without a blocking swap.
+        if (!sdl_input.active && !opts.tick_limit) {
+            SDL_WaitEventTimeout(nullptr, 12);
+            continue;
+        }
 
         // Update rolling performance metrics (EMA + 120-frame ring buffer)
         const f64 dt_ms = static_cast<f64>(dt_ns) * 1e-6;
@@ -1932,13 +1446,16 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                     ctx.primary_surface.height > 0 ? static_cast<u32>(ctx.primary_surface.height) : 0u;
                 const u64 classic_key =
                     (1ull << 62) | (race_surface_generation & ((1ull << 62) - 1ull));
-                const bool freeze_interp = settings_open || ctx.platform.race_paused != 0 ||
+                const bool freeze_interp = current_tick_mode() != TickMode::race ||
                                            !enh_profile.config().interpolation ||
                                            opts.tick_limit != 0;
                 alpha_used = freeze_interp ? 1.0 : clock.interpolation_alpha(true);
 
+                // A toggle can arrive between simulation ticks. Continue to
+                // display HD until a tick has populated the Classic buffer.
+                const bool classic_ready = !ctx.services.skip_software_race_render;
                 bool drew_race_wipe = false;
-                if (race_wipe_active) {
+                if (race_wipe_active && classic_ready) {
                     race_wipe_t +=
                         static_cast<f32>(std::clamp(dt_s, 0.0, 0.05)) / kModeToggleWipeDuration;
                     if (race_wipe_t >= 1.0f) {
@@ -1962,7 +1479,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                 }
 
                 if (!drew_race_wipe) {
-                    if (classic_graphics) {
+                    if (classic_graphics && classic_ready) {
                         ui_renderer.draw_indexed_4_3(fb_w, fb_h, sw, sh, ctx.primary_surface.pixels,
                                                      ctx.primary_surface.palette, classic_key,
                                                      MenuFilter::nearest);
@@ -1986,7 +1503,9 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                 if (!settings_open) {
                     settings_time_s += dt_s;
                 }
-                const bool want_hd = (!classic_graphics && HdInGameMenuRenderer::can_render_hd(ctx));
+                const bool classic_ready = !ctx.menu_graphics.gpu_menu_active;
+                const bool want_hd = (!classic_graphics || !classic_ready) &&
+                                     HdInGameMenuRenderer::can_render_hd(ctx);
                 const auto b_aspect =
                     (cfg.menu_backdrop_aspect == MenuBackdropAspect::aspect_4_3)
                         ? rd::ui::BackdropAspect::aspect_4_3
@@ -2040,7 +1559,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                 }
 
                 bool drew_cross_wipe = false;
-                if (menu_wipe_active) {
+                if (menu_wipe_active && classic_ready) {
                     menu_wipe_t += static_cast<f32>(std::clamp(dt_s, 0.0, 0.05)) / menu_wipe_duration;
                     if (menu_wipe_t >= 1.0f || !HdInGameMenuRenderer::can_render_hd(ctx)) {
                         menu_wipe_active = false;

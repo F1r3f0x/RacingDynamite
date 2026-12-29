@@ -251,6 +251,8 @@ struct MenuHitRect {
 ```
 
 - **Mouse hover**: Moves focus silently (no SFX spam).
+- For retail pages, keep one pending mouse action until the core input queue is clear and `control_delay` is zero. This includes Car Select and info pages. Cancel the action when the page changes or a keyboard or controller command takes over.
+- Preserve the retail font bytes in captions, banners, values and table rows during layout and drawing. For example, Swedish `b` selects the Ä glyph in the retail font.
 - **Mouse click**:
   - `subpage` / `action` / `confirm_action` → confirms.
   - `cycler` / `toggle` → left half of blue band decrements (`-1`), right half increments (`+1`), label clicks increment (`+1`).

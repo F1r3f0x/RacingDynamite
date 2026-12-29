@@ -10,6 +10,10 @@
 #include <functional>
 #include <vector>
 
+namespace rd {
+struct EngineContext;
+}
+
 namespace rd::enhanced {
 
 struct CapturedFrame {
@@ -27,6 +31,7 @@ class EnhancedVideoProxy final : public hal::IVideoOutput {
     bool set_mode(u32 width, u32 height) override;
     void present(const hal::FrameView& frame) override;
 
+    static bool can_skip_race_raster(const EngineContext& ctx) noexcept;
     void set_in_race(bool in_race) noexcept { in_race_ = in_race; }
     void set_suppress_race_present(bool suppress) noexcept { suppress_race_present_ = suppress; }
     void set_on_present(PresentCallback cb) { on_present_ = std::move(cb); }
@@ -73,6 +78,7 @@ class EnhancedInputProxy final : public hal::IInputSource {
     void set_block_legacy_display_keys(bool block) noexcept { block_legacy_display_keys_ = block; }
     void set_settings_open(bool open) noexcept;
     void set_free_cam_active(bool active) noexcept;
+    void set_window_active(bool active) noexcept;
 
     void inject_key_tap(u8 pc_scancode);
     bool has_injected_events() const noexcept { return !injected_.empty(); }
@@ -95,6 +101,7 @@ class EnhancedInputProxy final : public hal::IInputSource {
     bool block_legacy_display_keys_ = true;
     bool settings_open_ = false;
     bool free_cam_active_ = false;
+    bool window_active_ = true;
     bool f1_held_ = false;
     bool graphics_toggle_requested_ = false;
     bool f2_held_ = false;
@@ -108,7 +115,9 @@ class EnhancedInputProxy final : public hal::IInputSource {
     bool f12_held_ = false;
     bool screenshot_requested_ = false;
 
-    bool core_input_blocked() const noexcept { return settings_open_ || free_cam_active_; }
+    bool core_input_blocked() const noexcept {
+        return settings_open_ || free_cam_active_ || !window_active_;
+    }
     void release_held_core_keys() noexcept;
     std::array<bool, 256> core_held_{};
     std::array<bool, 256> injected_pressed_batch_{};

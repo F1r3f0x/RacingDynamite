@@ -15,6 +15,8 @@ Share progress, unlocks, best times, and ghosts between Original and Enhanced Ed
 
 ## Tricky Aspects
 
+- Enhanced must keep the Original display values from profile load. Save shared progress and controls with the original resolution and both screen size fields. Keep changes to the Enhanced Classic display in the sidecar.
+
 - **Atomic writes**: Write `.BTZ`, `.GST`, and all JSON sidecars to a temporary file, then replace the target with `rename()`. This prevents corrupt saves on crash.
 - **Safe ghost reset**: `Profile::store(..., reset=true)` pins `<profile>/GHOSTS` with `open(..., O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC | O_PATH)`. It removes the 7 retail ghost filenames with `unlinkat()` in `ghost_reset_order` so symlink redirection cannot delete outside files.
 - **Never extend `IGN_WIN.BTZ`**: Put every new setting or progression field in `enhanced.json` or `enhanced_save.json`. Do not use binary `.BTZ` padding or unread slots.

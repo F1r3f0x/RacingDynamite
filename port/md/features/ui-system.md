@@ -16,6 +16,11 @@ Keep all player-facing UIs authentic to *Ignition* on one persistent SDL3 + Open
 
 ## Tricky Aspects
 
+- Keep the menu hit result and zone in the headless menu interface. Settings code must compile without SDL or GL headers.
+- Keep the retail font bytes when you measure and draw retail menu text. For example, the Swedish font uses `b` for Ä. Convert only plain UI labels to uppercase.
+- Keep one mouse action for the active page until the control delay is zero and the input queue is empty. Cancel it on a page change, a conflicting key or gamepad event, or a blocked menu.
+- Draw a personal race notice only in the target viewport. Draw a global notice once across the full race canvas.
+
 - Use `GlHorizontalWipe` for `F1`/`R3` Original ↔ Enhanced swaps (smooth HD frontier into Enhanced, chunky `160x100` wipe into Classic). Use `kWaveFrag` for race and game-exit transitions; menu-to-menu and Enhanced Settings subpage switches are instant to match retail *Ignition*.
 - `Play Original` closes `UiHost` and starts the unmodified `rd::sdl::Backend` + `rd_core`. `Play Enhanced` reuses `UiHost`.
 - Opening Enhanced Settings from `Options -> Graphics` (page 10) queues at most one synthetic `Esc` tap inside `run_one_tick()` (guarded by `!has_injected_events()`) and lets `rd_core` play the single entry/exit confirm SFX. Opening Enhanced Settings in Classic Graphics mode still advances `HdMenuBackdrop` via `draw_settings_screen(...)` so the menu background stays live.

@@ -17,6 +17,9 @@ Keep builds reproducible, warning-clean, and storage-safe across Clang, GCC, San
 
 ## Tricky Aspects
 
+- Run the three GL tests with the system video driver. Use exit code 77 when the required display or assets are unavailable. For release checks use `-DRD_REQUIRE_GL_TESTS=ON` with SDL3. A skipped GL test must fail this check. The UI suite still runs fallback graphics without retail assets and reports the missing retail coverage as a skip. Keep leak detection enabled on the X11 sanitizer run.
+- Get the target from the compiler for the standalone Ninja build. Select software arithmetic on non-x86 targets and compile the required adapters as C++.
+
 - When `SoftExt80` compiles the 19 generated `.c` units as C++20, pass `-idirafter decomp/include` so `decomp/include/stdint.h` does not shadow system C++ headers. Also pass GCC C++20 compatibility defines (`_Static_assert`, `_Alignas`, `_Thread_local`).
 - `run-build-scratch.py` is a periodic launcher guard, not an OS or Btrfs kernel quota. Keep build commands in the foreground so scratch cleanup runs reliably.
 

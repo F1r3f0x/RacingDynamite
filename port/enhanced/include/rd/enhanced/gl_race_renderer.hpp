@@ -95,7 +95,6 @@ class GlRaceRenderer {
         bool has_quit_or_finished = false;
         f64 timing_finish = 0.0;
         f64 timing_elapsed = 0.0;
-        u64 notices_hash = 0;
 
         bool operator==(const HudFgCacheKey&) const = default;
     };
@@ -135,6 +134,7 @@ class GlRaceRenderer {
                                const gfx::LisaCamera* camera_override = nullptr);
     void draw_hud_viewport(EngineContext& ctx, std::size_t view_idx, const RectI& vp,
                            HudScale hud_scale_setting, const InterpolationState* interp, f64 alpha);
+    void draw_notices(EngineContext& ctx, const EnhancedViewportLayout& layout, HudScale scale);
     void draw_results_overlay(EngineContext& ctx, const RectI& canvas);
     void draw_corners_overlay(EngineContext& ctx, const RectI& canvas, HudScale hud_scale_setting);
     void draw_pause_overlay(const EngineContext& ctx, const RectI& canvas);

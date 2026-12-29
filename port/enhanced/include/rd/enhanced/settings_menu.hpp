@@ -3,7 +3,6 @@
 
 #include <rd/enhanced/enhanced_config.hpp>
 #include <rd/ui/ignition_menu.hpp>
-#include <rd/ui/ignition_menu_renderer.hpp>
 
 #include <string>
 #include <string_view>

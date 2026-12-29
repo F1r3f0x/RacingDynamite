@@ -1,8 +1,18 @@
 #include <rd/enhanced/enhanced_proxies.hpp>
 
+#include <rd/core/context.hpp>
+
 #include <cstring>
 
 namespace rd::enhanced {
+
+bool EnhancedVideoProxy::can_skip_race_raster(const EngineContext& ctx) noexcept {
+    // LisaSystem::finish_scene advances the simulation RNG during texture
+    // sampling. Keep those passes, including after a new batch of mipmaps.
+    return ctx.lisa.textures.touch_iteration == 0 && !ctx.platform.race_paused &&
+           !ctx.world.raster.display_dirty && ctx.world.settings.screen_size == 0 &&
+           ctx.world.replay.ghost.records.empty();
+}
 
 bool EnhancedVideoProxy::set_mode(u32 width, u32 height) {
     mode_width_ = width;
@@ -38,11 +48,18 @@ void EnhancedVideoProxy::present(const hal::FrameView& frame) {
 
 void EnhancedInputProxy::release_held_core_keys() noexcept {
     forwarded_.clear();
+    injected_.clear();
+    injected_pressed_batch_.fill(false);
     for (unsigned code = 1; code < core_held_.size(); ++code) {
         if (core_held_[code]) {
             injected_.push_back({static_cast<u8>(code), false});
         }
     }
+}
+
+void EnhancedInputProxy::set_window_active(bool active) noexcept {
+    if (!active && !core_input_blocked()) release_held_core_keys();
+    window_active_ = active;
 }
 
 void EnhancedInputProxy::set_settings_open(bool open) noexcept {

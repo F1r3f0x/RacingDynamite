@@ -54,9 +54,28 @@ std::vector<std::filesystem::path> detect_optical_drives();
 
 SourceProbe probe_source(const std::filesystem::path& source);
 
+// The destination must be new or empty. Never merge two installations.
 ExtractResult extract_media(const std::filesystem::path& source,
                             const std::filesystem::path& out_dir,
                             ProgressCallback progress = {});
+
+// Own only a unique directory created by this import. Keep it on disk once
+// launcher.json has been successfully replaced. Cancel and failure clean it up.
+class PendingImport {
+    std::filesystem::path root_;
+
+public:
+    PendingImport() = default;
+    PendingImport(const PendingImport&) = delete;
+    PendingImport& operator=(const PendingImport&) = delete;
+    ~PendingImport();
+
+    ExtractResult extract(const std::filesystem::path& source,
+                          const std::filesystem::path& pref_dir,
+                          ProgressCallback progress = {});
+    const std::filesystem::path& root() const noexcept { return root_; }
+    void keep() noexcept { root_.clear(); }
+};
 
 } // namespace rd::launcher
 

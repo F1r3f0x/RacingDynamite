@@ -11,6 +11,20 @@
 
 namespace rd::ui {
 
+enum class MenuHitZone : u8 {
+    none = 0,
+    full,
+    label,
+    value_left,
+    value_right,
+};
+
+struct MenuHitResult {
+    i32 item_index = -1;
+    MenuHitZone zone = MenuHitZone::none;
+    f32 slider_t = 0.0f;
+};
+
 // Maps 1:1 to retail Ignition menu SFX slots via Engine::play_menu_sound(slot, 65000, 22000):
 // confirm -> 0, move -> 1, error -> 2.
 enum class MenuSoundEvent : u8 {
@@ -131,6 +145,8 @@ struct MenuPage {
     i32 custom_base_y = 0;
     i32 table_base_y = 0;
     std::vector<MenuItem> items;
+    // Retail labels are already encoded for .LFT (e.g. Swedish 'b' is Ä).
+    bool retail_font_bytes = false;
 
     bool uses_two_columns() const noexcept;
 };

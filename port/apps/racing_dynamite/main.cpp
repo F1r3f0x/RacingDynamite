@@ -7,7 +7,6 @@
 #include <rd/enhanced/enhanced_save.hpp>
 #include <rd/launcher/launcher_config.hpp>
 #include <rd/launcher/launcher_ui.hpp>
-#include <rd/launcher/validator.hpp>
 #include <rd/ui/ui_host.hpp>
 #include <algorithm>
 #include <cerrno>
@@ -46,11 +45,9 @@ void capture(const std::filesystem::path& root, unsigned& sequence, std::span<co
 }
 
 int run(int argc, char** argv) {
-    std::filesystem::path assets = "build/port-assets", music_dir, ghost, socket, profile_path;
-    std::filesystem::path toc_override, music_override;
+    std::filesystem::path explicit_assets, music_dir, ghost, socket, profile_path;
     bool intro = true;
     bool perf_overlay = false;
-    bool assets_explicit = false;
     bool force_launcher = false;
     bool net_configured = false;
     std::optional<rd::app::MainMenuChoice> requested_mode;
@@ -88,8 +85,7 @@ int run(int argc, char** argv) {
         else if (arg == "--profile" && i + 1 < argc)
             profile_path = argv[++i];
         else if (arg == "--assets" && i + 1 < argc) {
-            assets = argv[++i];
-            assets_explicit = true;
+            explicit_assets = argv[++i];
         } else if (arg == "--music-dir" && i + 1 < argc)
             music_dir = argv[++i];
         else if (arg == "--race-ghost" && i + 1 < argc)
@@ -135,35 +131,30 @@ int run(int argc, char** argv) {
     };
 
     const bool scripted = (limit > 0 || !ghost.empty() || !socket.empty() || net_configured);
-    if (!scripted || force_launcher) {
-        const auto pref_dir = default_profile();
-        rd::launcher::LauncherConfig saved_cfg{};
-        std::string cfg_err;
-        const bool have_cfg =
-            rd::launcher::load_launcher_config(pref_dir / "launcher.json", saved_cfg, &cfg_err);
-        if (!assets_explicit) {
-            assets = rd::launcher::resolve_default_assets_dir(
-                pref_dir, have_cfg ? &saved_cfg : nullptr, "build/port-assets");
-        }
-        const auto report = rd::launcher::validate_assets(assets);
-        if (force_launcher || !report.valid) {
-            if (!ensure_ui_host("Racing Dynamite — Launcher", report.valid ? assets : std::filesystem::path{})) {
-                return 1;
-            }
-            const auto ui_res = rd::launcher::run_launcher_ui(
-                ui_host, pref_dir, assets, have_cfg ? &saved_cfg : nullptr);
-            if (!ui_res.ready) {
-                ui_host.close();
-                return 0;
-            }
-            assets = ui_res.config.assets_dir;
-            toc_override = ui_res.config.toc_path;
-            music_override = ui_res.config.music_dir;
-        } else if (have_cfg && !assets_explicit) {
-            toc_override = saved_cfg.toc_path;
-            music_override = saved_cfg.music_dir;
-        }
+    std::filesystem::path pref_dir;
+    rd::launcher::LauncherConfig saved_cfg;
+    if (explicit_assets.empty()) {
+        pref_dir = default_profile();
+        std::string error;
+        if (!rd::launcher::load_launcher_config(pref_dir / "launcher.json", saved_cfg, &error))
+            std::cerr << error << '\n';
     }
+    auto config = rd::launcher::resolve_launch_config(pref_dir, explicit_assets, &saved_cfg);
+    if (force_launcher || (!scripted && !config.data_valid)) {
+        if (pref_dir.empty()) pref_dir = default_profile();
+        if (!ensure_ui_host("Racing Dynamite — Launcher",
+                            config.data_valid ? config.assets_dir : std::filesystem::path{}))
+            return 1;
+        const auto result = rd::launcher::run_launcher_ui(ui_host, pref_dir, config);
+        if (!result.ready) {
+            ui_host.close();
+            return 0;
+        }
+        config = result.config;
+    }
+    const auto& assets = config.assets_dir;
+    const auto& toc_override = config.toc_path;
+    const auto& music_override = config.music_dir;
 
     rd::app::MainMenuChoice edition = rd::app::MainMenuChoice::play_original;
     if (requested_mode.has_value()) {

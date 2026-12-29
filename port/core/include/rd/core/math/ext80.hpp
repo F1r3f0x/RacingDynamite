@@ -18,7 +18,7 @@ struct SoftExt80 {
 
     SoftExt80(double v) noexcept;
     SoftExt80(float v) noexcept;
-    SoftExt80(long double v) noexcept;
+    SoftExt80(const long double& v) noexcept;
     SoftExt80(bool v) noexcept;
     SoftExt80(char v) noexcept;
     SoftExt80(signed char v) noexcept;

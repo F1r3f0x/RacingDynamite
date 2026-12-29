@@ -6,17 +6,20 @@ Provide modern display features (arbitrary resolutions, Hor+ widescreen, high FP
 
 ## Design Decisions
 
-- **Zero-core-touch**: `EnhancedRunner` wraps `rd::Engine` externally via `EnhancedClock`, `EnhancedVideoProxy`, and `EnhancedInputProxy`. The renderer accepts `const EngineContext&` so the compiler blocks writes to simulation state.
+- **Zero-core-touch**: `EnhancedRunner` wraps `rd::Engine` externally via `EnhancedClock`, `EnhancedVideoProxy`, and `EnhancedInputProxy`. The renderer must preserve simulation state. Tests check that drawing does not change the random seed, vehicles, or objects.
 - **Bit-exact `GL_RG8UI` pipeline**: OpenGL 3.3 Core renders indexed color and shade data. Shaders resolve palettes and `.SHD`/`.PAN` lookup tables on the GPU to preserve 1997 art fidelity.
-- **Fixed 36 Hz simulation + interpolation**: `EnhancedClock` steps `rd::Engine::tick()` on exact `1/36 s` boundaries (`27,777,778 ns`). `InterpolationState` snapshots previous and current poses, cameras, `.POS` objects, particles, and weather.
+- **Race clock and interpolation**. The core uses 36 time units per second. `EnhancedClock` advances in 28 ms steps. This is the shortest whole millisecond interval that gives the core at least one time unit per step (1.008 units). `InterpolationState` saves the previous and current poses, cameras, `.POS` objects, particles, and weather.
 - **Original in-race HUD policy**: Enhanced Edition keeps the 1997 in-race HUD, pause, and results panels, integer-scaled via `HUD Scale`. Do not replace the in-race HUD.
-- **Instant `F1` / Gamepad `R3` toggle**: Switches between Original and Enhanced graphics in 0 ticks during races and in-game menus (disabled on Language Selection page `24` and intros). This toggle is session-only and never writes to `enhanced.json`.
+- **Graphics toggle**. `F1` or Gamepad `R3` switches between Original and Enhanced graphics during races and in-game menus, except on Language Selection page `24` and during intros. Never advance the simulation for a switch. If the software surface is stale, wait for the next regular software frame. The toggle lasts for this session and never writes to `enhanced.json`.
 
 ## Tricky Aspects
 
-- `rd_core` updates `ai_random` inside `render_scene` and `draw_hud`. Stepping unmodified `rd_core` prevents RNG divergence.
+- Keep software scene drawing while `textures.touch_iteration` is nonzero. This pass uses the race random number generator. After it ends, skip duplicate software drawing in stable GL views. Keep the HUD logic active. Restore software drawing before a wipe, Classic view, or paused display refresh.
+- Use the HD menu path only when the renderer has the assets. Keep the initial software frame for the first wipe. Wait for a fresh software frame before drawing the Classic side of a switch.
 - Keep `ctx.world.settings.resolution_mode` synced with `classic_resolution` (`320x200`, `640x480`, `800x600`). Otherwise `F1`/`R3` swaps downgrade Classic mode to `320x200`. Unblock `Numpad +`/`-` and `-`/`=` while Original graphics are active.
-- Freeze `EnhancedClock` while Enhanced Settings is open. Block driving and pause inputs during Settings and Free Cam (`F10`).
+- In a local game, stop the race clock during pause, in Enhanced Settings, or when the window loses focus. Continue to poll the local pause menu.
+- In a LAN race (modes 3 and 4), continue the race clock and packet exchange during pause, in Enhanced Settings, and when the window loses focus. Let the core process the pause menu as in Original Edition.
+- Block driving and pause inputs during Settings, Free Cam (`F10`), and focus loss. Process keyboard and gamepad releases in all modes so the next press works.
 - `TrackSeamStitcher` repairs load-time 3D track cracks (controlled by `repair_track_seams`) without modifying retail track files.
 
 ## References

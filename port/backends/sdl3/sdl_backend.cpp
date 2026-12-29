@@ -47,6 +47,12 @@ bool Backend::open() {
     if (!SDL_CreateWindowAndRenderer("Racing Dynamite", 960, 720, SDL_WINDOW_RESIZABLE, &window_,
                                      &renderer_))
         return false;
+    // The launcher or edition picker can consume SDL's initial device events.
+    int count = 0;
+    if (auto* ids = SDL_GetJoysticks(&count)) {
+        for (int i = 0; i < count; ++i) attach_device(ids[i]);
+        SDL_free(ids);
+    }
     // Audio_InitSoundSystem returns success with sound disabled on device failure.
     if (!SDL_WasInit(SDL_INIT_AUDIO) && !SDL_InitSubSystem(SDL_INIT_AUDIO)) return true;
     const SDL_AudioSpec spec{SDL_AUDIO_S16, 2, int(sample_rate())};
@@ -285,17 +291,22 @@ void Backend::release_keyboard() {
     fullscreen_chord_ = {};
 }
 
+void Backend::attach_device(SDL_JoystickID id) {
+    for (const auto& d : devices_)
+        if (d.id == id) return;
+    for (auto& d : devices_) {
+        if (d.id) continue;
+        if (SDL_IsGamepad(id)) d.pad = SDL_OpenGamepad(id);
+        if (!d.pad) d.stick = SDL_OpenJoystick(id);
+        if (d.pad || d.stick) d.id = id;
+        break;
+    }
+}
+
 void Backend::device_event(const SDL_Event& e) {
     switch (e.type) {
     case SDL_EVENT_JOYSTICK_ADDED:
-        for (auto& d : devices_) {
-            if (d.id) continue;
-            auto id = e.jdevice.which;
-            if (SDL_IsGamepad(id)) d.pad = SDL_OpenGamepad(id);
-            if (!d.pad) d.stick = SDL_OpenJoystick(id);
-            if (d.pad || d.stick) d.id = id;
-            break;
-        }
+        attach_device(e.jdevice.which);
         break;
     case SDL_EVENT_JOYSTICK_REMOVED:
         for (auto& d : devices_) {

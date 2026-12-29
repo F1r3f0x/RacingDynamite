@@ -6,16 +6,18 @@ Ship one player executable (`racing_dynamite`) that validates or extracts retail
 
 ## Design Decisions
 
-- **Startup flow**: Run Launcher only when assets are missing/invalid or `--launcher` is set. Then show the Pre-Game Main Menu (`Play Original`, `Play Enhanced`, `Exit`). `--mode original|enhanced` skips the Main Menu.
+- **Startup flow**: Resolve the asset and audio paths before you select a UI. Run Launcher when interactive startup cannot find valid assets or when `--launcher` is set. Then show the Pre-Game Main Menu (`Play Original`, `Play Enhanced`, `Exit`). `--mode original|enhanced` skips the Main Menu. Scripted runs skip both menus unless you request Launcher.
 - **Settings isolation**: Keep Enhanced Settings strictly inside Enhanced Edition (`F2`, Gamepad `Back`, or `Options -> Graphics`). Never show them in the Pre-Game Main Menu or Original Edition.
-- **Read-only retail media**: `port/launcher/` extracts from Retail CD, ISO-9660, CUE+BIN, or GOG installers into `assets_dir` and validates files. Never modify original installation media.
+- **Read-only retail media**: Use an existing asset directory in place for reads only. Extract Retail CD, ISO-9660, CUE+BIN, or GOG files to a new private directory under the SDL preference directory. Check the new files separately. When the user selects Continue, replace `launcher.json` atomically. Keep the previous installation. Remove only the new import if the operation fails or the user cancels it.
 - **Music without a physical CD**: Stream `.flac`, `.ogg`, `.wav`, or `.mp3` via `libsndfile` using `<assets>/toc.json` or `--music-dir`. Folder mode builds a CD TOC automatically.
 - **Multiplayer**: Direct LAN/loopback TCP (`--host`/`--join` or the Network Game dialog) replaces DirectPlay without changing core race packet rules.
 
 ## Tricky Aspects
 
 - Screenshot files (`IGN%d.TGA`) in `main.cpp` use `wbx` exclusive create loops so new sessions do not overwrite earlier captures even though the original counter starts at `IGN0.TGA`.
-- `resolve_default_assets_dir` checks explicit `--assets`, then saved `launcher.json`, then falls back to `build/port-assets` for local development.
+- Use `--assets` first, then a valid installation from `launcher.json`, then `build/port-assets` for local development. Use saved audio paths only with the saved installation. Use `--music-dir` first for audio.
+- Let the file dialog callback finish during the SDL call or after the Launcher closes. Keep the callback data valid until completion.
+- When Original Edition starts, read the list of connected joysticks. The Main Menu can consume the initial SDL events. Register each SDL device ID only once.
 
 ## References
 

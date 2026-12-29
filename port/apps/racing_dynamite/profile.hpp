@@ -5,6 +5,7 @@
 #include <fcntl.h>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <system_error>
 #include <unistd.h>
 
@@ -12,6 +13,22 @@ namespace rd::sdl {
 class Profile {
     using Path = std::filesystem::path;
     Path root_;
+    struct DisplayPreferences {
+        i32 resolution;
+        i32 viewport;
+    };
+    std::optional<DisplayPreferences> original_display_;
+
+    MenuState::SettingsImage settings_image(const MenuState& menu) const {
+        if (!original_display_) return menu.export_settings();
+        // Export derives screen_size from the inverted viewport selector. Keep
+        // both fields consistent without changing the live race/menu state.
+        auto shared = menu;
+        shared.values[10][0] = original_display_->resolution;
+        shared.values[10][1] = original_display_->viewport;
+        return shared.export_settings();
+    }
+
     Path ghost(std::size_t i) const { return root_ / "GHOSTS" / rd_ghost_filename(i); }
 
     static std::vector<u8> read(const Path& path, std::size_t size) {
@@ -54,9 +71,15 @@ public:
                 throw std::runtime_error("Invalid ghost " + ghost(i).string());
     }
 
+    // Enhanced has a separate display configuration. Pin only the Original
+    // display choices after load, so all later saves still share new progress.
+    void preserve_original_display(const MenuState& menu) {
+        original_display_ = DisplayPreferences{menu.values[10][0], menu.values[10][1]};
+    }
+
     void store(Engine& engine, bool reset = false) const {
         if (root_.empty()) return;
-        save(root_ / "IGN_WIN.BTZ", engine.context().menu.export_settings());
+        save(root_ / "IGN_WIN.BTZ", settings_image(engine.context().menu));
         if (reset) {
             // Pin the selected directory for all seven calls. Never follow a
             // redirected GHOSTS directory or remove a directory as a save.

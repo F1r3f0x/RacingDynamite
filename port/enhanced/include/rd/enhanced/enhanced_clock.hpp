@@ -6,6 +6,17 @@
 
 namespace rd::enhanced {
 
+// A local pause still polls menu input. A LAN overlay must keep servicing
+// peers even while the user changes settings or switches windows.
+enum class TickMode { frozen, realtime, local_pause, race };
+
+constexpr TickMode tick_mode(bool lan, bool race_active, bool paused,
+                             bool settings_open, bool window_active) noexcept {
+    if (!lan && (settings_open || !window_active)) return TickMode::frozen;
+    if (!race_active) return TickMode::realtime;
+    return paused && !lan ? TickMode::local_pause : TickMode::race;
+}
+
 class EnhancedClock final : public hal::IClock {
   public:
     // Smallest integer millisecond step where rd_timer_delta triggers (28 * 0.036 = 1.008 >= 1.0).

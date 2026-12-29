@@ -64,7 +64,53 @@ std::vector<rd::u8> read_all_bytes(const std::filesystem::path& p) {
                                std::istreambuf_iterator<char>());
 }
 
+void test_shared_display_preferences() {
+    ScopedTempDir tmp("original_display");
+    rd::sdl::Profile original(tmp.path);
+    rd::EngineContext ctx;
+    rd::Engine engine(ctx);
+    require(engine.init());
+    ctx.menu.values[10][0] = 2;
+    ctx.menu.values[10][1] = 1;
+    original.store(engine);
+    rd::sdl::Profile enhanced(tmp.path);
+    enhanced.load(engine);
+    enhanced.preserve_original_display(ctx.menu);
+    ctx.world.settings = ctx.menu.apply_settings();
+    ctx.world.settings.resolution_mode = 0;
+    ctx.world.settings.screen_size = 0;
+    ctx.world.racers.resize(1);
+    require(ctx.menu.sync_race_settings(ctx.world));
+    ctx.world.settings.track_records[0][0].times[0] = 12345;
+    ctx.menu.sync_records(ctx.world.settings);
+    enhanced.store(engine);
+    require(ctx.menu.values[10][0] == 0 && ctx.menu.values[10][1] == 3,
+            "saving the shared profile changed the live Enhanced display");
+    original.load(engine);
+    const auto& saved = ctx.menu.saved_settings();
+    require(saved.resolution_mode == 2 && saved.screen_size == 2 && saved.menu_lap_count == 1,
+            "Enhanced teardown overwrote Original display values");
+    require(saved.track_records[0][0].times[0] == 12345, "shared record was lost");
+    engine.shutdown();
+}
+
 void test_enhanced_clock() {
+    using rd::enhanced::tick_mode;
+    using rd::enhanced::TickMode;
+    for (bool paused : {false, true}) {
+        for (bool settings : {false, true}) {
+            for (bool focus : {false, true}) {
+                require(tick_mode(true, true, paused, settings, focus) == TickMode::race,
+                        "LAN race must keep stepping with any local overlay");
+                const auto local = settings || !focus ? TickMode::frozen :
+                                   paused ? TickMode::local_pause : TickMode::race;
+                require(tick_mode(false, true, paused, settings, focus) == local,
+                        "local race time or pause controls gated incorrectly");
+            }
+        }
+    }
+    require(tick_mode(false, false, false, false, true) == TickMode::realtime);
+    require(tick_mode(true, false, false, true, false) == TickMode::realtime);
     rd::enhanced::EnhancedClock clock;
     require(clock.monotonic_ms() == 0 && clock.monotonic_ns() == 0);
     require(rd::enhanced::EnhancedClock::kRaceStepMs == 28);
@@ -106,7 +152,7 @@ void test_enhanced_clock() {
     clock.advance_realtime_ns(20'000'000ull);
     require(clock.monotonic_ms() == frozen_ms + 20);
 
-    std::cout << "  [OK] EnhancedClock 28ms/36Hz stepping, catch-up cap, alpha, and freeze\n";
+    std::cout << "  [OK] EnhancedClock 28 ms stepping, catch-up cap, alpha, and freeze\n";
 }
 
 void test_video_proxy() {
@@ -292,6 +338,21 @@ void test_input_proxy() {
     require(proxy.pop_key_event(ev) && ev.pc_scancode == 1 && ev.pressed);
     require(!proxy.pop_key_event(ev), "tap release must wait for next batch");
     require(proxy.pop_key_event(ev) && ev.pc_scancode == 1 && !ev.pressed);
+
+    // A LAN race keeps polling the core while the window is inactive.
+    upstream.push_key({200, true});
+    proxy.poll();
+    require(proxy.pop_key_event(ev) && ev.pc_scancode == 200 && ev.pressed);
+    proxy.inject_key_tap(28);
+    proxy.set_window_active(false);
+    require(!proxy.is_key_held(200) && !proxy.axes(0).present);
+    require(proxy.pop_key_event(ev) && ev.pc_scancode == 200 && !ev.pressed);
+    require(!proxy.pop_key_event(ev), "focus loss must discard pending menu taps");
+    proxy.set_settings_open(true);
+    proxy.set_window_active(true);
+    require(!proxy.axes(0).present, "returning focus must not unblock Settings");
+    proxy.set_settings_open(false);
+    require(proxy.axes(0).present);
 
     std::cout << "  [OK] EnhancedInputProxy F2 intercept, legacy key block, F12 pass, release & inject\n";
 }
@@ -971,6 +1032,7 @@ void test_physics_determinism_original_vs_enhanced() {
 
     SimInstance orig(false);
     SimInstance enh(true);
+    int skipped_frames = 0;
     rd::enhanced::InterpolationState interp;
     rd::enhanced::EnhancedConfig enh_cfg;
     enh_cfg.resolution_mode = rd::enhanced::ResolutionMode::custom;
@@ -984,6 +1046,8 @@ void test_physics_determinism_original_vs_enhanced() {
         orig.clock.advance_one_race_step();
         enh.clock.advance_one_race_step();
         interp.capture_before_tick(enh.ctx);
+        enh.ctx.services.skip_software_race_render =
+            rd::enhanced::EnhancedVideoProxy::can_skip_race_raster(enh.ctx);
         require(orig.engine.tick(), "orig countdown failed: " + orig.ctx.world.load_error);
         require(enh.engine.tick(), "enh countdown failed: " + enh.ctx.world.load_error);
         interp.capture_after_tick(enh.ctx);
@@ -998,6 +1062,12 @@ void test_physics_determinism_original_vs_enhanced() {
 
     // Run 150 active driving steps (~4.2s), checking bit-for-bit identical physics on every step
     for (int step = 0; step < 150; ++step) {
+        // Exercise both directions of the live Classic switch against the
+        // software baseline, including restoration of render-only grid links.
+        enh.ctx.services.skip_software_race_render =
+            (step < 60 || step >= 90) &&
+            rd::enhanced::EnhancedVideoProxy::can_skip_race_raster(enh.ctx);
+        if (enh.ctx.services.skip_software_race_render) ++skipped_frames;
         const bool want_accel = true;
         if (want_accel != accel_held) {
             orig.raw_input.push_key({200, want_accel}); // Up arrow
@@ -1026,7 +1096,7 @@ void test_physics_determinism_original_vs_enhanced() {
         require(enh.engine.tick(), "enh tick failed: " + enh.ctx.world.load_error);
         interp.capture_after_tick(enh.ctx);
 
-        // Simulate 144 Hz (4 render frames per 36 Hz sim step) read-only interpolation evaluation
+        // Sample four read-only render poses per 28 ms simulation step.
         const auto layout = rd::enhanced::compute_viewport_layout(1920, 1080, enh_cfg, false);
         for (double alpha : {0.0, 0.25, 0.5, 0.75}) {
             const auto cam = interp.interpolated_camera(0, alpha);
@@ -1069,16 +1139,17 @@ void test_physics_determinism_original_vs_enhanced() {
         peak_speed = std::max(peak_speed, std::abs(p0.speed));
     }
 
+    require(skipped_frames > 0, "no active GPU-only race ticks were exercised");
     require(orig.ctx.world.replay.captured.size() == enh.ctx.world.replay.captured.size() &&
                 orig.ctx.world.replay.captured.size() > 50,
             "captured ghost record count diverged or too small: " +
                 std::to_string(orig.ctx.world.replay.captured.size()));
     require(orig.engine.export_trial() == enh.engine.export_trial(),
-            "exported .GST bytes diverged between Original 36Hz and Enhanced 144Hz");
+            "exported .GST bytes diverged between software and interpolated runs");
     require(peak_speed > 5.0, "car must actually accelerate during determinism test (peak_speed=" +
                                   std::to_string(peak_speed) + ")");
 
-    std::cout << "  [OK] Physics determinism: Original 36Hz vs Enhanced 144Hz bit-for-bit identical (150 driving steps, peak_speed="
+    std::cout << "  [OK] Physics determinism: software and interpolated runs bit-for-bit identical (150 driving steps, peak_speed="
               << peak_speed << ", gst_records=" << orig.ctx.world.replay.captured.size() << ")\n";
 }
 
@@ -1492,6 +1563,58 @@ void test_track_seam_stitcher() {
     }
 
     std::cout << "  [OK] TrackSeamStitcher (loop3/loop4, hollow cap & back-wall reject, interval dedup, op21 bias, retail)\n";
+}
+
+void test_delayed_car_click() {
+    using namespace rd::enhanced;
+    PendingMenuAction pending{17, -1, EnhancedInputProxy::kScanEnter};
+    rd::MenuState menu;
+    menu.active_page = 17;
+    require(pending.next_scan(menu, true) == 0);
+    menu.active_page = 16;
+    require(pending.next_scan(menu, false) == 0 && pending.page == -1,
+            "a queued click crossed a page change");
+    if (!std::filesystem::is_directory("build/port-assets/data")) return;
+
+    EnhancedClock clock;
+    EnhancedVideoProxy video;
+    rd::headless::HeadlessInputSource raw;
+    EnhancedInputProxy input(raw);
+    rd::headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
+    rd::EngineContext ctx;
+    ctx.services.clock = &clock;
+    ctx.services.video = &video;
+    ctx.services.input = &input;
+    ctx.services.vfs = &files;
+    rd::Engine engine(ctx);
+    require(engine.init());
+    ctx.intro.requested = false;
+    auto step = [&] {
+        if (const auto scan = pending.next_scan(ctx.menu, input.has_injected_events())) {
+            input.inject_key_tap(scan);
+        }
+        clock.advance_realtime_ns(16'000'000);
+        require(engine.tick(), "car selection menu tick failed");
+    };
+    for (int i = 0; i < 12; ++i) step();
+    for (const auto scan : {28, 28, 208, 28}) {
+        input.inject_key_tap(scan);
+        step();
+        step();
+    }
+    require(ctx.menu.active_page == 17, "failed to enter car selection");
+    auto click = [&](float x) {
+        pending = {ctx.menu.active_page, -1,
+                   EnhancedInGameMenu::hit_test_car_select_click(160, 0, 960, 720, x, 520)};
+    };
+    click(900);
+    for (int i = 0; i < 7; ++i) step();
+    require(ctx.menu.control_delay > 0 && !input.has_injected_events());
+    click(640);
+    for (int i = 0; i < 25; ++i) step();
+    require(ctx.menu.active_page == 15 && pending.page == -1,
+            "a quick confirmation click must survive the car change delay");
+    engine.shutdown();
 }
 
 void test_enhanced_in_game_menu() {
@@ -2138,6 +2261,32 @@ void test_skip_software_menu_3d() {
     require(!ref_m.scene.draw_commands.empty(), "ref draw_menu_models must emit software draw commands");
     require(skip.present_count == skip_presents_at_main, "skip flip_menu must remain suppressed on page 17");
 
+    // An actual runner must keep the initial texture-sampling passes. Check
+    // the transition once all of them have run, then switch back to Classic.
+    MenuHarness live(false);
+    auto live_step = [&] {
+        auto& c = live.ctx;
+        c.services.skip_software_menu_3d =
+            c.menu_graphics.models && c.menu_graphics.models->scene.textures.touch_iteration == 0;
+        live.clock.advance_realtime_ns(16'000'000ull);
+        require(live.engine.tick(), "live menu tick failed");
+    };
+    for (int i = 0; i < 12; ++i) live_step();
+    for (int i = 0; i < 3; ++i) {
+        live.input.inject_key_tap(28);
+        live_step();
+        live_step();
+    }
+    for (int i = 0; i < 110; ++i) live_step();
+    require(live.ctx.menu.active_page == 17 && live.ctx.menu_graphics.gpu_menu_active,
+            "menu software pass still active after texture sampling");
+    const int before_classic = live.present_count;
+    live.ctx.services.skip_software_menu_3d = false;
+    live.clock.advance_realtime_ns(16'000'000ull);
+    require(live.engine.tick() && !live.ctx.menu_graphics.gpu_menu_active &&
+                live.present_count > before_classic, "Classic menu buffer did not refresh");
+    live.engine.shutdown();
+
     ref.engine.shutdown();
     skip.engine.shutdown();
     std::cout << "  [OK] skip_software_menu_3d (backdrop parity, identity overlay, model poses, flip suppression)\n";
@@ -2577,12 +2726,14 @@ void test_skip_render_only_grid_links() {
 int main() {
     try {
         ScopedTempDir tmp("suite");
+        test_shared_display_preferences();
         test_enhanced_clock();
         test_video_proxy();
         test_input_proxy();
         test_free_camera_controller();
         test_settings_menu_and_btz_safety(tmp.path);
         test_network_dialog_state();
+        test_delayed_car_click();
         test_enhanced_in_game_menu();
         test_engine_page_10_intercept();
         test_lut_blend_fitter();

@@ -35,9 +35,9 @@ Racing Dynamite combines an 803/803 pure C89 Windows oracle (`decomp/`) of *Igni
 ## File Index
 
 - [features/core-engine.md](features/core-engine.md): OS-free C++20 engine, HAL boundaries, C adapters, and 80-bit math rules
-- [features/enhanced-edition.md](features/enhanced-edition.md): zero-core-touch HAL proxies, GL_RG8UI renderer, Hor+, interpolation, and F1/R3 toggle
-- [features/ui-system.md](features/ui-system.md): Clay and Ignition-native menus, HD TEST.PFM backdrop, transitions, and ImGui mod tools isolation
-- [features/launcher-and-shell.md](features/launcher-and-shell.md): single executable flow, read-only media extraction, audio streaming, and main menu boundaries
-- [data/profiles-and-saves.md](data/profiles-and-saves.md): unified profile layout, untouched .BTZ/.GST compatibility, atomic writes, and JSON sidecars
+- [features/enhanced-edition.md](features/enhanced-edition.md): zero-core-touch HAL proxies, GL_RG8UI renderer, Hor+, network timing, input transitions, interpolation, and F1/R3 toggle
+- [features/ui-system.md](features/ui-system.md): Clay and Ignition-native menus, retail font bytes, mouse input, HUD notices, HD TEST.PFM backdrop, and mod tools isolation
+- [features/launcher-and-shell.md](features/launcher-and-shell.md): single executable flow, safe import, asset selection, controller startup, and main menu boundaries
+- [data/profiles-and-saves.md](data/profiles-and-saves.md): unified profile layout, Original display settings, .BTZ/.GST compatibility, atomic writes, and JSON sidecars
 - [infrastructure/decomp-oracle.md](infrastructure/decomp-oracle.md): frozen 803/803 Windows C89 oracle invariants and VC4.2 qualification rules
-- [infrastructure/build-and-testing.md](infrastructure/build-and-testing.md): CMake/Ninja sync, storage-guarded scratch builds, CTest matrix, and replay suites
+- [infrastructure/build-and-testing.md](infrastructure/build-and-testing.md): compiler targets, guarded builds, required GL tests, and replay suites

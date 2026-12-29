@@ -32,7 +32,8 @@ python ../run-build-scratch.py -- sh -ec '
 ```
 
 - **CMake**: Pass `-DRD_BUILD_SDL3=ON` to build the same `racing_dynamite` target with CMake (see [docs/testing.md](docs/testing.md)).
-- **Software 80-bit math (`SoftExt80`)**: Auto-enabled on ARM/non-x86; opt in on `x86_64` with `--soft-ext80` (Ninja) or `-DRD_SOFT_EXT80=ON` (CMake).
+- Both build systems select `SoftExt80` for non-x86 compiler targets. On x86 you can select it with `--soft-ext80` (Ninja) or `-DRD_SOFT_EXT80=ON` (CMake). The x86 software build uses `objdump` or `llvm-objdump` to check the core archive for x87 instructions.
+- For release verification, add `-DRD_REQUIRE_GL_TESTS=ON` to the SDL3 CMake build. CTest runs the three `opengl` suites with the system video driver and fails if they cannot run. See [the test matrix](docs/testing.md).
 
 ### Music from Disk (Optional)
 
@@ -57,12 +58,16 @@ Launch with `port/build-rel/racing_dynamite` (recommended Release build for Enha
 
 - `--launcher`: Force-open the CD/GOG Launcher setup UI even if assets are already valid.
 - `--mode original|enhanced`: Bypass the Main Menu and launch the specified edition directly.
-- `--assets DIR`: Override the default `build/port-assets` root.
+- `--assets DIR` takes priority over the saved installation in `launcher.json` and the local `build/port-assets` fallback. This also applies to scripted, ghost and LAN launches.
 - `--music-dir DIR`: Stream soundtrack tracks from a folder without `toc.json`.
 - `--profile DIR`: Use an isolated settings and ghost profile directory.
 - `--no-intro`: Skip the 6 intro clips on startup.
 - `--race-ghost FILE`: Drive against a recorded `.GST` ghost (e.g. `build/ghosts/original/MOOSEJAW.GST`).
 - `--host IPv4:PORT` / `--join IPv4:PORT`: Bypass the Network Game dialog to connect directly.
+
+The launcher reads existing asset folders in place. Each import uses a new private directory under the SDL preferences folder. Select **Continue** to activate a validated import. Canceling or failing an import leaves the previous installation intact. Successful reimports keep previous installations on disk.
+
+Both editions share records, unlocks and ghosts. Enhanced keeps its display choices separate and preserves Original’s resolution and viewport on race exit. In a LAN race, the simulation continues during local pause, Enhanced Settings and focus loss. Enhanced skips duplicate software drawing after texture sampling finishes. Switching back to Original graphics uses the next fresh software frame without advancing the simulation for the switch.
 
 ### Controls
 
@@ -79,7 +84,7 @@ Launch with `port/build-rel/racing_dynamite` (recommended Release build for Enha
 | **B (`Circle`) / Y (`Triangle`) / LB (`L1`)** | Rear view (or Brake in Mode 3 / Shift Down in Mode 2) | **B**: Back / `No` on confirmation prompts |
 | **Start (`Menu` / `Options`)** | Pause / resume race | Skip intro / cancel / back (`Esc`) |
 | **Back (`View` / `Select`)** | Open Enhanced Settings (Enhanced Edition) | Cycle results camera (`Tab`) / Enhanced Settings |
-| **R3 (Right Stick Click)** | Instant Original ↔ Enhanced graphics toggle (Enhanced Edition) | Instant Original ↔ Enhanced graphics toggle (except Language Selection) |
+| **R3 (Right Stick Click)** | Original ↔ Enhanced graphics toggle (Enhanced Edition) | Original ↔ Enhanced graphics toggle (except Language Selection) |
 
 ## Documentation
 
