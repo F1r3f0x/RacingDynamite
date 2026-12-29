@@ -4,11 +4,19 @@
 #include <cstdint>
 #include <filesystem>
 #include <map>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
 
 namespace rd::assets {
+
+struct ImageSpec {
+    std::string id;
+    int width, height;
+};
+
+std::span<const ImageSpec> menu_images();
 
 struct RgbaImage {
     int width = 0;
@@ -31,11 +39,7 @@ class AssetRegistry {
     const std::vector<std::string>& diagnostics() const { return diagnostics_; }
 
   private:
-    struct ImageEntry {
-        std::size_t order;
-        RgbaImage image;
-    };
-    std::map<std::string, ImageEntry, std::less<>> images_;
+    std::map<std::string, RgbaImage, std::less<>> images_;
     std::vector<std::string> diagnostics_;
 };
 

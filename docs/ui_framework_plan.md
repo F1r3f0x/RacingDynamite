@@ -135,7 +135,7 @@ Centralizes loading (via `PosixCaseInsensitiveVfs` pre-game, or borrowing direct
 
 ### Menu and overlay layers
 
-Enhanced Edition can replace the retail logo with [`ui.logo`](asset_pack_architecture.md#active-phase-1-format). The indexed menu pass marks the logo rectangle and retains the background indices. Later sprites can cover those marks. At resolve the shader composites the PNG over the remaining marked pixels, using the indexed wave light level when needed. Use this path only on the Enhanced side of a graphics switch. The edition picker retains its own retail artwork.
+Enhanced Edition loads [menu artwork packs](asset_pack_architecture.md#active-menu-pack-format) after the profile. The renderer keeps each replacement in its original position in the draw order. A separate RGBA layer holds the artwork while the indexed pass retains backdrop colors and marks coverage. Later draws cover earlier sprites. Resolve applies wave lighting and the active palette. Use the same layer for the Enhanced side of a graphics switch. The edition picker retains retail artwork.
 
 - **Controller layout** – The edition picker, Settings, network dialog and retail pages `0..23` use `IgnitionMenuController` and a centered `480×360` layout. Changing HD CHROME or HD FONTS preserves the hit rectangles.
 - **Shared layers** – After the indexed scene resolves, `IgnitionMenuRenderer::render_layers` draws the requested band groups, foreground, corners, iris and notices in order. `MenuLayers` supplies the logical size, viewport and target FBO. Language Selection, idle credits and race menus can use their own scene coordinates. See [procedural chrome](asset_pack_architecture.md#52-procedural-hd-chrome-proceduralchromerenderer).

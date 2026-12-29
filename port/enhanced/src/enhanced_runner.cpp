@@ -679,7 +679,12 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
         for (const auto& message : pack_assets.diagnostics()) {
             std::cerr << "Asset pack: " << message << '\n';
         }
-        if (gl_active) hd_menu_renderer.set_logo_override(pack_assets.find("ui.logo"));
+        if (gl_active) {
+            for (const auto& spec : rd::assets::menu_images()) {
+                if (const auto* image = pack_assets.find(spec.id))
+                    hd_menu_renderer.set_artwork_override(spec.id, image);
+            }
+        }
     }
     active_cfg_ptr = &enh_profile.config();
     // Settings, the network dialog and the HD side of a wipe can still draw in Classic.
@@ -691,7 +696,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             classic_cfg.hd_fonts = HdFonts::lft;
         }
         const auto& cfg = classic_graphics ? classic_cfg : enh_profile.config();
-        if (gl_active) hd_menu_renderer.set_logo_override_enabled(!classic_graphics);
+        if (gl_active) hd_menu_renderer.set_artwork_enabled(!classic_graphics);
         ui_renderer.set_procedural_chrome(cfg.procedural_chrome);
         ui_renderer.set_hd_fonts(cfg.use_hd_fonts());
     };
@@ -1547,9 +1552,9 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                         ui_renderer.draw_frame_4_3(fb_w, fb_h, video_proxy.last_frame(),
                                                    cfg.menu_filter, wipe_targets.fbo[0]);
                         // The HD side of a switch to Classic still uses the pack artwork.
-                        hd_menu_renderer.set_logo_override_enabled(true);
+                        hd_menu_renderer.set_artwork_enabled(true);
                         const bool drew_hd = render_hd_menu(wipe_targets.fbo[1]);
-                        hd_menu_renderer.set_logo_override_enabled(!classic_graphics);
+                        hd_menu_renderer.set_artwork_enabled(!classic_graphics);
                         if (drew_hd) {
                             const GLuint from_tex =
                                 classic_graphics ? wipe_targets.tex[1] : wipe_targets.tex[0];

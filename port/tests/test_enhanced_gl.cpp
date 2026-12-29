@@ -1177,7 +1177,7 @@ void check_logo_override(const rd::enhanced::GlApi& gl, rd::enhanced::HdInGameMe
             return read();
         };
         const auto retail = capture();
-        hd.set_logo_override(&logo);
+        hd.set_artwork_override("ui.logo", &logo);
         const auto replacement = capture();
         int removed = 0;
         for (int y = 0; y < h; ++y) {
@@ -1196,9 +1196,9 @@ void check_logo_override(const rd::enhanced::GlApi& gl, rd::enhanced::HdInGameMe
         }
         require(removed > 100, "Logo transparency probe missed the retail artwork");
         require(!has_non_black(capture(true), w, 0, h, 0, w), "ui.logo escaped closed iris");
-        hd.set_logo_override_enabled(false);
+        hd.set_artwork_enabled(false);
         require(capture() == retail, "Disabling ui.logo did not restore the retail image");
-        hd.set_logo_override_enabled(true);
+        hd.set_artwork_enabled(true);
         require(capture() == replacement, "Re-enabling ui.logo lost the replacement");
         require(draw(chrome, true, false) && read() == replacement,
                 "HD fonts changed the logo");
@@ -1209,7 +1209,7 @@ void check_logo_override(const rd::enhanced::GlApi& gl, rd::enhanced::HdInGameMe
         require(rd_menu_notify(&ctx.menu.notices, "NOTICE", 60.0), "Cannot queue logo notice");
         require(capture() != idle, "ui.logo covered the notice layer");
         ctx.menu.notices = {};
-        hd.set_logo_override(nullptr);
+        hd.set_artwork_override("ui.logo", nullptr);
         require(capture() != idle, "Idle credits did not use ui.logo");
         ctx.menu.idle_time = 0;
         require(capture() == retail, "Clearing ui.logo did not restore the retail image");
@@ -1217,11 +1217,128 @@ void check_logo_override(const rd::enhanced::GlApi& gl, rd::enhanced::HdInGameMe
     ctx.menu.active_page = 24;
     require(draw(true, true, false), "Cannot draw Language Selection");
     const auto languages = read();
-    hd.set_logo_override(&logo);
+    hd.set_artwork_override("ui.logo", &logo);
     require(draw(true, true, false) && read() == languages, "ui.logo appeared on Language Selection");
-    hd.set_logo_override(nullptr);
+    hd.set_artwork_override("ui.logo", nullptr);
     require(logo.pixels == original, "Logo upload changed the source image");
     ctx.menu = saved;
+}
+
+void check_menu_artwork(const rd::enhanced::GlApi& gl, rd::enhanced::HdInGameMenuRenderer& hd,
+                        rd::EngineContext& ctx, const auto& draw) {
+    using rd::assets::RgbaImage;
+    using rd::ui::PixelRect;
+    const RgbaImage pink{1, 1, {231, 29, 181, 255}}, mint{1, 1, {29, 205, 173, 255}},
+                    blue{1, 1, {31, 71, 239, 255}};
+    auto& m = ctx.menu;
+    const auto saved = m;
+    auto render = [&](bool hd_style = true, bool closed = false) {
+        require(draw(hd_style, hd_style, closed), "Menu artwork render failed");
+        check_menu_gl(gl, "Menu artwork page " + std::to_string(m.active_page));
+    };
+    // Probe top-down screen coordinates on the 1280x720 test surface.
+    auto read = [&](PixelRect r) {
+        std::vector<rd::u8> pixels(r.w * r.h * 4);
+        gl.ReadPixels(r.x, 720 - r.y - r.h, r.w, r.h, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+        return pixels;
+    };
+    auto at = [&](int x, int y, const RgbaImage& marker) {
+        return read({x, y, 1, 1}) == marker.pixels;
+    };
+
+    m.active_page = 16;
+    m.motion = {};
+    m.car_map[0] = 4;
+    m.car_map[1] = 2;
+    m.values[16][0] = 0;
+    render();
+    constexpr PixelRect scene{265, 32, 752, 624};
+    const auto retail = read(scene);
+    hd.set_artwork_override("ui.logo", &mint);
+    hd.set_artwork_override("ui.car_banner.4", &pink);
+    hd.set_artwork_override("ui.car_select_frame", &blue);
+    render();
+    require(at(640, 96, mint) && at(640, 268, pink) && at(280, 402, blue),
+            "Car Select did not combine logo, mapped banner and frame");
+    const auto stats = read({410, 183, 125, 155});
+    for (std::size_t i = 0; i < stats.size(); i += 4) {
+        if (std::memcmp(stats.data() + i, pink.pixels.data(), 3))
+            throw std::runtime_error("HD stat labels covered the replacement banner");
+    }
+    require(count_distinct_colors(read({590, 490, 100, 60})) > 10,
+            "Replacement selection frame covered the 3D car");
+    hd.set_artwork_enabled(false);
+    render();
+    require(read(scene) == retail, "Classic did not restore all Car Select artwork");
+    hd.set_artwork_enabled(true);
+    m.active_page = 17;
+    m.values[17][0] = 1;
+    m.preview_slot = 0;
+    m.motion.car = 80;
+    render(false);
+    require(at(640, 96, mint) && at(515, 268, pink) && !at(495, 268, pink),
+            "Moving car banner ignored the outgoing mapped slot or half scale");
+    m.motion.car = 160;
+    render(false);
+    require(!at(640, 268, pink), "Replacement car banner flashed at zero scale");
+
+    // Slot 0 is the second image in TRK_SPR.PIC. Its origin is (57.5,57.5), not the center.
+    m.active_page = 15;
+    m.selected_item = 0;
+    hd.set_artwork_override("ui.track_card.0", &blue);
+    render();
+    require(at(750, 208, blue) && at(1050, 515, blue) && !at(900, 530, blue),
+            "Track card used the wrong slot or origin");
+    m.selected_item = 1;
+    m.motion.track = 100;
+    render();
+    require(at(825, 300, blue) && !at(815, 300, blue) && !at(900, 465, blue),
+            "Moving track card ignored preview_slot or half scale");
+    render(true, true);
+    require(!has_non_black(read(scene), scene.w, 0, scene.h, 0, scene.w),
+            "Replacement artwork escaped the closed iris");
+    m.motion.track = 200;
+    render();
+    const auto midpoint = read({750, 210, 300, 300});
+    m.preview_slot = 1;
+    render();
+    require(!at(900, 388, blue) && read({750, 210, 300, 300}) == midpoint,
+            "Retail or replacement track card flashed at zero scale");
+
+    // rd_menu_flags draws languages 0, 2, 3 and 4, adding six to the selected index.
+    m.active_page = 24;
+    m.values[24][0] = 0;
+    render(false);
+    constexpr PixelRect third_flag{652, 266, 183, 191};
+    const auto untouched = read(third_flag);
+    hd.set_artwork_override("ui.flag.6", &pink);
+    hd.set_artwork_override("ui.flag.2", &mint);
+    hd.set_artwork_override("ui.flag.8", &blue);
+    render(false);
+    require(at(330, 360, pink) && at(535, 360, mint) && read(third_flag) == untouched,
+            "Language flags lost selected, unselected or retail fallback artwork");
+    m.values[24][0] = 2;
+    render();
+    require(!at(330, 360, pink) && at(535, 360, blue), "Flag selection did not update");
+
+    m.active_page = 23;
+    m.idle_time = 1260.0; // First logo card, one interval after the 1080-tick idle threshold.
+    hd.set_artwork_override("ui.credit_logo.0", &pink);
+    render();
+    require(at(640, 100, mint) && at(640, 450, pink), "Missing simultaneous credit and menu logos");
+    auto roster = saved.saved_settings();
+    roster.num_racers = 1;
+    roster.driver_types[0] = 0;
+    roster.player_car_ids[0] = 4;
+    require(m.load_settings(rd::formats::save_btz_settings(roster)), "Cannot load artwork test roster");
+    m.active_page = 14;
+    hd.set_artwork_override("ui.lobby_car.4", &blue);
+    render();
+    require(at(640, 368, blue) && !at(640, 96, mint), "Incorrect lobby car or unexpected logo");
+
+    for (const auto& spec : rd::assets::menu_images()) hd.set_artwork_override(spec.id, nullptr);
+    check_menu_gl(gl, "Clearing menu artwork");
+    m = saved;
 }
 
 void run_hd_in_game_menu_checks(const rd::enhanced::GlApi& gl, rd::enhanced::GlUiRenderer& ui) {
@@ -1394,6 +1511,7 @@ void run_hd_in_game_menu_checks(const rd::enhanced::GlApi& gl, rd::enhanced::GlU
             require(car_colors.size() > 10,
                     "Page 16 central pedestal lacks 3D car colors (expected >10, got " +
                         std::to_string(car_colors.size()) + ")");
+            check_menu_artwork(gl, hd_menu, ctx, draw_hd);
         }
     }
 
@@ -1513,7 +1631,7 @@ void run_hd_in_game_menu_checks(const rd::enhanced::GlApi& gl, rd::enhanced::GlU
     gl.GenTextures(1, &tex);
     // F1 renders the HD side of the wipe into an offscreen target.
     const rd::assets::RgbaImage marker{1, 1, {29, 205, 173, 255}};
-    hd_menu.set_logo_override(&marker);
+    hd_menu.set_artwork_override("ui.logo", &marker);
     for (const auto& res : kHdMenuRes) {
         gl.BindTexture(GL_TEXTURE_2D, tex);
         gl.TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, res.w, res.h, 0, GL_RGBA, GL_UNSIGNED_BYTE,
@@ -1558,7 +1676,7 @@ void run_hd_in_game_menu_checks(const rd::enhanced::GlApi& gl, rd::enhanced::GlU
         require(!has_non_black(edge, 64, 0, 64, 0, 64),
                 std::string("HD menu 4:3 left pillarbox is not black at ") + res.name);
     }
-    hd_menu.set_logo_override(nullptr);
+    hd_menu.set_artwork_override("ui.logo", nullptr);
     gl.DeleteFramebuffers(1, &fbo);
     gl.DeleteTextures(1, &tex);
 

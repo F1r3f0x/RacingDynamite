@@ -1,5 +1,6 @@
 #include "headless_backend.hpp"
 
+#include <rd/assets/asset_exporter.hpp>
 #include <rd/core/engine.hpp>
 #include <rd/enhanced/enhanced_clock.hpp>
 #include <rd/enhanced/enhanced_config.hpp>
@@ -117,7 +118,7 @@ struct TrackSession {
 
 int main(int argc, char** argv) {
     std::filesystem::path assets = "build/port-assets";
-    std::filesystem::path profile_path;
+    std::filesystem::path profile_path, export_dir;
     rd::i32 initial_track = 0;
     unsigned tick_limit = 0;
     bool vsync = true;
@@ -126,6 +127,9 @@ int main(int argc, char** argv) {
         const std::string_view arg = argv[i];
         if (arg == "--assets" && i + 1 < argc) {
             assets = argv[++i];
+        } else if (arg == "--export-assets" && i + 1 < argc && export_dir.empty() &&
+                   argv[i + 1][0] && !std::string_view(argv[i + 1]).starts_with("--")) {
+            export_dir = argv[++i];
         } else if (arg == "--profile" && i + 1 < argc) {
             profile_path = argv[++i];
         } else if (arg == "--track" && i + 1 < argc) {
@@ -148,7 +152,7 @@ int main(int argc, char** argv) {
             vsync = false;
         } else {
             std::cerr << "Usage: racing_dynamite_tools [--assets DIR] [--profile DIR] "
-                         "[--track 0..6] [--ticks N] [--no-vsync]\n";
+                         "[--track 0..6] [--ticks N] [--no-vsync] [--export-assets NEW_DIR]\n";
             return 2;
         }
     }
@@ -158,6 +162,28 @@ int main(int argc, char** argv) {
     if (!std::filesystem::is_directory(data_dir, ec)) {
         std::cerr << "Assets data directory not found: " << data_dir.string() << '\n';
         return 1;
+    }
+
+    // Export uses only the read-only game data. It needs no window or player profile.
+    if (!export_dir.empty()) {
+        const auto absolute = std::filesystem::absolute(export_dir, ec);
+        if (ec) {
+            std::cerr << "Invalid export path: " << ec.message() << '\n';
+            return 1;
+        }
+        const auto relative = std::filesystem::relative(absolute, data_dir, ec);
+        if (ec || relative.empty() || *relative.begin() != "..") {
+            std::cerr << "Choose an export directory outside the retail data directory.\n";
+            return 1;
+        }
+        rd::headless::PosixCaseInsensitiveVfs files(data_dir);
+        std::string error;
+        if (!rd::assets::export_menu_assets(files, export_dir, error)) {
+            std::cerr << "Menu export failed: " << error << '\n';
+            return 1;
+        }
+        std::cout << "Exported menu artwork and pack.json to " << export_dir << '\n';
+        return 0;
     }
 
     if (profile_path.empty() && tick_limit == 0) {

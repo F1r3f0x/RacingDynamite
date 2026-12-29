@@ -102,9 +102,13 @@ class GlIndexedPipeline {
     void draw_overlay_buffer(const PixelRect& dst, IndexedOverlaySlot& slot,
                              std::span<const u8> pixels, i32 tex_w, i32 tex_h, i32 lut_row = 3);
 
-    // One premultiplied RGBA layer per menu frame. Keep the palette backdrop
-    // for transparent pixels and let subsequent indexed draws cover the layer.
+    // Draw premultiplied menu sprites in painter order. Keep the indexed
+    // backdrop separate until resolve so the iris also shades the artwork.
+    // After begin_frame, check preparation before skipping an indexed sprite.
+    bool prepare_rgba_layers();
     void defer_rgba_layer(GLuint texture, const PixelRect& dst);
+    void defer_rgba_quad(GLuint texture, const PixelRect& clip,
+                         const std::array<f32, 8>& screen_xy);
 
     // For HD captions over bitmap menus, return the indexed texture with the wave
     // light level in the high bits of its coverage channel. Valid until the next draw.
@@ -170,6 +174,14 @@ class GlIndexedPipeline {
     GLint overlay_u_dst_idx_ = -1;
     GLint overlay_u_lut_row_ = -1;
 
+    // Native-resolution menu artwork. Allocated only on first use.
+    GLuint rgba_prog_ = 0;
+    GLuint rgba_mark_prog_ = 0;
+    GLuint rgba_fbo_ = 0;
+    GLuint rgba_tex_ = 0;
+    bool rgba_active_ = false;
+    bool rgba_failed_ = false;
+
     // GPU wave transition program
     GLuint wave_prog_ = 0;
     GLuint wave_vao_ = 0;
@@ -194,9 +206,7 @@ class GlIndexedPipeline {
     GLint resolve_u_filter_linear_ = -1;
     GLint resolve_u_overlay_ = -1;
     GLint resolve_u_rgba_ = -1;
-    GLint resolve_u_rgba_rect_ = -1;
-    GLuint rgba_layer_ = 0; // Borrowed until resolve.
-    PixelRect rgba_rect_{};
+    GLint resolve_u_has_rgba_ = -1;
 
     // Paired RG8UI framebuffers
     GLuint idx_fbo_ = 0;
@@ -240,6 +250,7 @@ class GlIndexedPipeline {
     IndexedPipelineCounters counters_{};
 
     bool ensure_fbos(i32 w, i32 h);
+    void bind_overlay_quad(const PixelRect& clip, const std::array<f32, 8>& screen_xy);
     GLuint dst_read_tex() const noexcept;
     void snapshot_rect(i32 gl_x0, i32 gl_y0, i32 gl_x1, i32 gl_y1);
     void flush_opaque();

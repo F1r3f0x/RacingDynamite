@@ -6,7 +6,7 @@ Keep all player-facing UIs authentic to *Ignition* on one persistent SDL3 + Open
 
 ## Design Decisions
 
-- The Enhanced logo uses the [pack rules](asset-packs.md). Keep the backdrop visible through transparent pixels. Draw later menu content and transitions over the logo. Do not load packs in the pre-game picker.
+- Enhanced menu images use the [pack rules](asset-packs.md). Keep the backdrop visible through transparent pixels. Keep later indexed content and transitions above the images. Transform each card with its preview. Use the stat labels in a replacement car banner. Do not load packs in the pre-game picker.
 
 - **Headless vs GPU split**: `rd_ui_core` has zero SDL or OpenGL dependencies (Clay arena, `FocusManager`, `IgnitionMenuController`, widget builders) so layout and input test headlessly. `rd_ui_gl` owns `UiHost`, `GlIndexedPipeline`, `GlFrameBlitter`, `HdMenuBackdrop`, `UiFontAtlas`, `MenuBandCompositor`, `ProceduralChromeRenderer`, `ClayGlRenderer`, `IgnitionMenuRenderer`, `MenuSfxPlayer`, and `GlHorizontalWipe`.
 - **Authentic *Ignition* menu grammar**: `IgnitionMenu` and `IgnitionMenuRenderer` drive player menus (Pre-Game Main Menu, Enhanced Settings, Enhanced Network Dialog, retail in-game menus via `EnhancedInGameMenu`, and future pack menus). They use a `480x360` 4:3 square-pixel logical canvas (`2x`/`3x`/`4x`/`6x` integer scaling at 720p/1080p/1440p/4K), left-aligned stepped bands at a 19-unit pitch (single-column, two-column label/action rows, and confirmation choices), full-page option measurement for zero-overlap two-column layout, one or two lines of `MINI.LFT` help text above the footer, and retail SFX slots `0`/`1`/`2`.

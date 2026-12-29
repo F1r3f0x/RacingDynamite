@@ -1,4 +1,5 @@
 #include <rd/assets/asset_registry.hpp>
+#include "menu_images.hpp"
 
 #include <nlohmann/json.hpp>
 #include <png.h>
@@ -23,12 +24,7 @@ using Bytes = std::vector<std::uint8_t>;
 constexpr std::size_t kManifestLimit = 256 * 1024;
 constexpr std::size_t kPngLimit = 32 * 1024 * 1024;
 constexpr std::size_t kMaxPixels = 16 * 1024 * 1024;
-// Register only images with a renderer. Unknown IDs cannot trigger file reads.
-struct ImageSpec {
-    const char* id;
-    int width, height;
-};
-constexpr ImageSpec kImages[] = {{"ui.logo", 173, 57}};
+constexpr std::size_t kDecodedLimit = 128 * 1024 * 1024;
 
 constexpr int kDirectoryFlags = O_RDONLY | O_NOFOLLOW | O_DIRECTORY | O_CLOEXEC;
 
@@ -107,7 +103,7 @@ Json read_manifest(int pack) {
     return doc;
 }
 
-RgbaImage read_image(int pack, const ImageSpec& spec, const Json& entry) {
+RgbaImage read_image(int pack, const ImageSpec& spec, const Json& entry, std::size_t available) {
     if (!entry.contains("path") || !entry["path"].is_string())
         throw std::runtime_error("missing image path");
     if (entry.contains("logical_size")) {
@@ -128,6 +124,8 @@ RgbaImage read_image(int pack, const ImageSpec& spec, const Json& entry) {
         image.width > kMaxPixels / image.height)
         throw std::runtime_error("invalid PNG dimensions for " + path);
     image.format = PNG_FORMAT_RGBA;
+    if (PNG_IMAGE_SIZE(image) > available)
+        throw std::runtime_error("decoded images would exceed the 128 MiB budget");
     RgbaImage result{static_cast<int>(image.width), static_cast<int>(image.height),
                      Bytes(PNG_IMAGE_SIZE(image))};
     if (!png_image_finish_read(&image, nullptr, result.pixels.data(), 0, nullptr))
@@ -180,51 +178,69 @@ void scan_root(const fs::path& root, Visit visit, std::vector<std::string>& diag
 }
 } // namespace
 
+std::span<const ImageSpec> menu_images() {
+    static const auto images = [] {
+        std::vector<ImageSpec> specs;
+        detail::each_menu_image([&](ImageSpec spec, const detail::Sheet&, std::size_t) {
+            specs.push_back(std::move(spec));
+        });
+        return specs;
+    }();
+    return images;
+}
+
 void AssetRegistry::load(const PackOptions& options) {
     diagnostics_.clear();
     images_.clear();
-    struct Installed {
-        std::size_t order;
-        int seen_in = 0;
-    };
-    std::map<std::string, Installed> enabled;
+    std::map<std::string, std::vector<fs::path>> enabled;
     for (std::size_t i = 0; i < options.enabled_packs.size(); ++i) {
         const auto& id = options.enabled_packs[i];
-        if (valid_id(id)) enabled[id] = {i};
+        if (valid_id(id)) enabled.try_emplace(id);
         else diagnostics_.push_back("invalid enabled pack id at index " + std::to_string(i));
     }
 
-    // Scan each directory once. The configured order outranks the discovery
-    // order. For equal IDs, the last valid folder in a root wins, profile last.
-    int layer = 1;
-    auto apply = [&](int parent, const fs::path& name, const fs::path& path) {
+    // Keep discovery separate so the configured order also determines which
+    // assets fit the budget. Avoid holding one open descriptor per directory.
+    auto discover = [&](int parent, const fs::path& name, const fs::path& path) {
         try {
             File pack(openat(parent, name.c_str(), kDirectoryFlags));
             if (pack.fd < 0) throw std::runtime_error("cannot open pack directory without symlinks");
             const auto doc = read_manifest(pack.fd);
             const auto& id = doc["id"].get_ref<const std::string&>();
-            std::size_t order = options.enabled_packs.size();
-            if (parent != AT_FDCWD) {
-                auto it = enabled.find(id);
-                if (it == enabled.end()) return;
-                auto& candidate = it->second;
-                if (candidate.seen_in == layer)
-                    diagnostics_.push_back(path.string() + ": duplicate pack id " + id);
-                candidate.seen_in = layer;
-                order = candidate.order;
-            }
+            auto it = enabled.find(id);
+            if (it == enabled.end()) return;
+            auto& dirs = it->second;
+            if (!dirs.empty() && dirs.back().parent_path() == path.parent_path())
+                diagnostics_.push_back(path.string() + ": duplicate pack id " + id);
+            dirs.push_back(path);
+        } catch (const std::exception& e) {
+            diagnostics_.push_back(path.string() + ": " + e.what());
+        }
+    };
+
+    std::size_t remaining = kDecodedLimit;
+    auto apply = [&](const fs::path& path, std::string_view expected_id = {}) {
+        try {
+            File parent(expected_id.empty() ? -1 : open(path.parent_path().c_str(), kDirectoryFlags));
+            File pack(expected_id.empty() ? open(directory_path(path).c_str(), kDirectoryFlags)
+                                          : openat(parent.fd, path.filename().c_str(), kDirectoryFlags));
+            if (pack.fd < 0) throw std::runtime_error("cannot open pack directory without symlinks");
+            const auto doc = read_manifest(pack.fd);
+            if (!expected_id.empty() && doc["id"].get_ref<const std::string&>() != expected_id)
+                throw std::runtime_error("pack id changed during discovery");
             if (!doc.contains("overrides") || !doc["overrides"].is_object())
                 throw std::runtime_error("expected an overrides object");
             const auto& entries = doc["overrides"];
-            for (const auto& spec : kImages) {
+            for (const auto& spec : menu_images()) {
                 const auto entry = entries.find(spec.id);
                 if (entry == entries.end()) continue;
-                const auto winner = images_.find(spec.id);
-                if (winner != images_.end() && winner->second.order > order) continue;
-                // A bad candidate must not discard an earlier valid asset.
+                const auto* previous = find(spec.id);
+                const auto available = remaining + (previous ? previous->pixels.size() : 0);
                 try {
-                    auto image = read_image(pack.fd, spec, *entry);
-                    images_.insert_or_assign(spec.id, ImageEntry{order, std::move(image)});
+                    auto image = read_image(pack.fd, spec, *entry, available);
+                    const auto used = image.pixels.size();
+                    images_.insert_or_assign(spec.id, std::move(image));
+                    remaining = available - used;
                 } catch (const std::exception& e) {
                     diagnostics_.push_back(path.string() + ": " + spec.id + ": " + e.what());
                 }
@@ -234,19 +250,21 @@ void AssetRegistry::load(const PackOptions& options) {
         }
     };
     if (!enabled.empty()) {
-        scan_root(options.app_packs, apply, diagnostics_);
-        ++layer;
-        scan_root(options.profile_packs, apply, diagnostics_);
-        for (const auto& [id, pack] : enabled) {
-            if (!pack.seen_in) diagnostics_.push_back("enabled pack not found: " + id);
+        scan_root(options.app_packs, discover, diagnostics_);
+        scan_root(options.profile_packs, discover, diagnostics_);
+        for (const auto& id : options.enabled_packs) {
+            const auto it = enabled.find(id);
+            if (it == enabled.end()) continue;
+            if (it->second.empty()) diagnostics_.push_back("enabled pack not found: " + id);
+            for (const auto& path : it->second) apply(path, id);
         }
     }
-    for (const auto& dir : options.cli_packs) apply(AT_FDCWD, directory_path(dir), dir);
+    for (const auto& dir : options.cli_packs) apply(dir);
 }
 
 const RgbaImage* AssetRegistry::find(std::string_view id) const {
     const auto it = images_.find(id);
-    return it == images_.end() ? nullptr : &it->second.image;
+    return it == images_.end() ? nullptr : &it->second;
 }
 
 } // namespace rd::assets

@@ -13,7 +13,9 @@
 #include <rd/ui/menu_band_compositor.hpp>
 
 #include <array>
+#include <map>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace rd::assets {
@@ -41,8 +43,9 @@ class HdInGameMenuRenderer {
 
     bool init(const rd::ui::GlApi& api, std::string* error = nullptr);
     bool load_assets(hal::IFileSystem& files, std::string* error = nullptr);
-    void set_logo_override(const rd::assets::RgbaImage* image);
-    void set_logo_override_enabled(bool enabled) noexcept;
+    // Upload a private copy. A null image restores this item's indexed sprite.
+    void set_artwork_override(std::string_view id, const rd::assets::RgbaImage* image);
+    void set_artwork_enabled(bool enabled) noexcept;
     void shutdown();
 
     static bool can_render_hd(const EngineContext& ctx) noexcept;
@@ -74,13 +77,15 @@ class HdInGameMenuRenderer {
 
     static constexpr i32 kNumBuckets = 2048;
 
+    GLuint artwork(std::string_view id) const noexcept;
+    GLuint indexed_artwork(std::string_view prefix, i32 index) const;
     void draw_menu_sprite_mapped(const EngineContext& ctx, const RdMenuSprite& sp,
                                  const rd::ui::PixelRect& ui_canvas, f32 canvas_w, f32 canvas_h,
-                                 f32 dst_x, f32 dst_y, f32 scale_x, f32 scale_y, i32 lut_row = 3);
+                                 f32 dst_x, f32 dst_y, f32 scale_x, f32 scale_y, GLuint replacement);
     void draw_raw_sprite_mapped(std::span<const u8> sheet, i32 width, i32 height, i32 stride,
                                 f32 origin_x, f32 origin_y, f32 center_x, f32 center_y,
                                 f32 scale_x, f32 scale_y, f32 angle, f32 canvas_w, f32 canvas_h,
-                                const rd::ui::PixelRect& ui_canvas, i32 lut_row = 3);
+                                const rd::ui::PixelRect& ui_canvas, GLuint replacement);
     void render_menu_cars_3d_mapped(const EngineContext& ctx, const rd::ui::PixelRect& ui_canvas,
                                     f64 sx_map, f64 sy_map, f64 x_off, f64 y_off, f64 canvas_w,
                                     f64 canvas_h);
@@ -91,8 +96,8 @@ class HdInGameMenuRenderer {
     rd::ui::MenuBandCompositor band_compositor_;
     rd::ui::MenuAssetBundle menu_assets_;
     bool assets_loaded_ = false;
-    GLuint logo_texture_ = 0;
-    bool logo_enabled_ = true;
+    std::map<std::string, GLuint, std::less<>> artwork_;
+    bool artwork_enabled_ = true;
 
     rd::ui::IndexedOverlaySlot sprite_slot_{};
     rd::ui::IndexedOverlaySlot text_slot_{};

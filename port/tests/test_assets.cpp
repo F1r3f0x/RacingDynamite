@@ -1,4 +1,8 @@
+#include "headless_backend.hpp"
+#include <rd/assets/asset_exporter.hpp>
 #include <rd/assets/asset_registry.hpp>
+#include <rd/core/formats/images.hpp>
+#include <rd/core/formats/palette_lut.hpp>
 
 #include <nlohmann/json.hpp>
 #include <png.h>
@@ -45,11 +49,11 @@ Json manifest(const std::string& id, const std::string& path = "ui/logo.png") {
     return {{"schema_version", 1}, {"id", id}, {"overrides", {{"ui.logo", {{"path", path}}}}}};
 }
 
-void image(const fs::path& file, std::uint8_t red, unsigned width = 2) {
+void image(const fs::path& file, std::uint8_t red, unsigned width = 2, unsigned height = 1) {
     png_image png{};
     png.version = PNG_IMAGE_VERSION;
     png.width = width;
-    png.height = 1;
+    png.height = height;
     png.format = PNG_FORMAT_RGBA;
     std::vector<std::uint8_t> pixels(PNG_IMAGE_SIZE(png), 0);
     pixels[0] = red;
@@ -199,6 +203,155 @@ void test_validation(const fs::path& root) {
     registry.load(options);
     require(!registry.find("ui.logo") && !registry.diagnostics().empty(), "symlinked root");
 }
+
+void test_partial_pack(const fs::path& root) {
+    const auto lower = root / "lower";
+    const auto higher = root / "higher";
+    pack(lower, "base", 10);
+    pack(higher, "partial", 20);
+    auto base = manifest("base");
+    auto partial = manifest("partial");
+    for (const auto& spec : rd::assets::menu_images()) {
+        base["overrides"][spec.id] = {{"path", "ui/logo.png"}, {"logical_size", {spec.width, spec.height}}};
+    }
+    auto& overrides = partial["overrides"];
+    overrides["ui.car_banner.10"] = {{"path", "ui/logo.png"}, {"logical_size", {186, 61}}};
+    overrides["ui.track_card.2"] = {{"path", "ui/logo.png"}, {"logical_size", {115, 693}}};
+    overrides["ui.flag.0"] = {{"path", "missing.png"}};
+    overrides["ui.credit_logo.1"] = {{"path", "ui/logo.png"}};
+    overrides["ui.lobby_car.*"] = {{"path", "ui/logo.png"}};
+    overrides["ui.flag.12"] = {{"path", "ui/logo.png"}};
+    write(lower / "pack.json", base.dump());
+    write(higher / "pack.json", partial.dump());
+
+    PackOptions options;
+    options.cli_packs = {lower, higher};
+    AssetRegistry registry;
+    registry.load(options);
+    require(registry.diagnostics().size() == 2, "only invalid registered IDs should produce warnings");
+    require(!registry.find("ui.flag.12") && !registry.find("ui.lobby_car.*"), "unexpected extra ID");
+    for (const auto& spec : rd::assets::menu_images()) {
+        const auto* found = registry.find(spec.id);
+        const bool replaced = spec.id == "ui.logo" || spec.id == "ui.car_banner.10" ||
+                              spec.id == "ui.credit_logo.1";
+        require(found && found->pixels.front() == (replaced ? 20 : 10), "wrong winner for " + spec.id);
+    }
+}
+
+void test_decoded_size(const fs::path& root) {
+    PackOptions options;
+    options.app_packs = root / "budget";
+    options.enabled_packs = {"small", "large"};
+    // Discovery visits A before Z. The configured order must apply Z first.
+    auto large = options.app_packs / "A";
+    auto small = options.app_packs / "Z";
+    pack(small, "small", 30);
+    auto base = manifest("small");
+    base["overrides"]["ui.flag.0"] = {{"path", "ui/logo.png"}};
+    base["overrides"]["ui.flag.1"] = {{"path", "ui/logo.png"}};
+    write(small / "pack.json", base.dump());
+    fs::create_directories(large / "ui");
+    auto doc = manifest("large");
+    doc["overrides"]["ui.flag.0"] = {{"path", "ui/logo.png"}};
+    write(large / "pack.json", doc.dump());
+    // Each image is 64 MiB decoded. The second one would leave no room for flag 1.
+    image(large / "ui/logo.png", 40, 4096, 4096);
+    AssetRegistry registry;
+    registry.load(options);
+    const auto* logo = registry.find("ui.logo");
+    const auto* flag = registry.find("ui.flag.0");
+    require(logo && logo->width == 4096 && logo->pixels.front() == 40, "first large image rejected");
+    require(flag && flag->pixels.front() == 30 && registry.find("ui.flag.1"),
+            "memory limit discarded a previous image");
+    require(registry.diagnostics().size() == 1 &&
+                registry.diagnostics().front().find("ui.flag.0") != std::string::npos,
+            "memory limit must identify the affected image");
+    base["overrides"].erase("ui.flag.1");
+    write(small / "pack.json", base.dump());
+    registry.load(options);
+    flag = registry.find("ui.flag.0");
+    require(flag && flag->width == 4096 && registry.diagnostics().empty(),
+            "replaced images must release their share of the budget");
+}
+
+void test_export(const fs::path& root) {
+    const auto data = root / "data";
+    const auto dest = root / "export";
+    rd::headless::PosixCaseInsensitiveVfs files(data);
+    std::string error;
+    require(!rd::assets::export_menu_assets(files, dest, error) && !error.empty() && !fs::exists(dest),
+            "missing source files should not publish a pack");
+
+    // Generate coordinate-coded sheets. Their embedded palettes are all black,
+    // so the round trip also checks that MENU.COL supplies the output colors.
+    std::vector<rd::u8> col(rd::formats::kColFileSize);
+    rd::BinaryWriter palette(col);
+    palette.write_u32_le(col.size());
+    palette.write_u32_le(rd::formats::kColSignature);
+    for (int i = 0; i < 256; ++i) {
+        palette.write_u8(i);
+        palette.write_u8(255 - i);
+        palette.write_u8(42);
+    }
+    require(files.write_user_file("BALTAZAR/DATA/MENU.COL", col), "cannot create test palette");
+    auto sheet = [&](const std::string& name, int width, int height) {
+        std::vector<rd::u8> bytes(rd::formats::kPicHeaderSize + width * height);
+        rd::BinaryWriter header(bytes);
+        header.write_u32_le(bytes.size());
+        header.write_u16_le(rd::formats::kPicMagic);
+        header.write_u16_le(width);
+        header.write_u16_le(height);
+        bytes[18] = 8;
+        for (int y = 0; y < height; ++y)
+            for (int x = 0; x < width; ++x)
+                bytes[rd::formats::kPicHeaderSize + y * width + x] = (x + 13 * y) & 255;
+        require(files.write_user_file(name, bytes), "cannot create " + name);
+    };
+    sheet("BALTAZAR/DATA/IGN_LOGO.PIC", 173, 57);
+    sheet("BALTAZAR/DATA/FLAGGOR.PIC", 61, 636);
+    sheet("BALTAZAR/DATA/BILAR.PIC", 186, 671);
+    sheet("BALTAZAR/DATA/TRK_SPR.PIC", 115, 693);
+    sheet("BALTAZAR/DATA/CAR_SEL.PIC", 255, 74);
+    sheet("N_SYSGFX.PIC", 256, 411);
+    require(!rd::assets::export_menu_assets(files, dest, error) && !fs::exists(dest) &&
+                error.find("N_SYSGFX.PIC") != std::string::npos,
+            "bad final sheet must not leave a partial pack");
+    sheet("N_SYSGFX.PIC", 256, 412);
+    require(rd::assets::export_menu_assets(files, dest, error), error);
+    require(error.empty(), "successful exporter left an error");
+    require(!rd::assets::export_menu_assets(files, dest, error), "refuse existing destination");
+
+    PackOptions options;
+    options.cli_packs = {dest};
+    AssetRegistry registry;
+    registry.load(options);
+    require(rd::assets::menu_images().size() == 46 && registry.diagnostics().empty(),
+            "exported pack or menu catalog is incomplete");
+    auto check = [&](const std::string& id, int w, int h, int left, int top) {
+        const auto* img = registry.find(id);
+        require(img && img->width == w && img->height == h, "wrong size for " + id);
+        for (int y = 0; y < h; ++y) {
+            for (int x = 0; x < w; ++x) {
+                const auto index = (x + left + 13 * (y + top)) & 255;
+                const auto* p = img->pixels.data() + 4 * (x + y * w);
+                if (p[0] != index || p[1] != 255 - index || p[2] != 42 || p[3] != (index ? 255 : 0))
+                    throw std::runtime_error("wrong crop, palette or alpha for " + id);
+            }
+        }
+    };
+    check("ui.logo", 173, 57, 0, 0);
+    for (int i = 0; i < 12; ++i) {
+        check("ui.flag." + std::to_string(i), 61, 53, 0, i * 53);
+        check("ui.lobby_car." + std::to_string(i), 51, 44, (i % 4) * 51, (i / 4) * 44);
+    }
+    for (int i = 0; i < 11; ++i) check("ui.car_banner." + std::to_string(i), 186, 61, 0, 61 * i);
+    constexpr int track_rows[] = {1, 2, 3, 6, 4, 0, 5};
+    for (int i = 0; i < 7; ++i)
+        check("ui.track_card." + std::to_string(i), 115, 99, 0, 99 * track_rows[i]);
+    check("ui.car_select_frame", 255, 74, 0, 0);
+    check("ui.credit_logo.0", 253, 58, 0, 248);
+    check("ui.credit_logo.1", 126, 106, 0, 306);
+}
 } // namespace
 
 int main() {
@@ -206,7 +359,10 @@ int main() {
         TestDirectory tmp;
         test_order(tmp.root);
         test_validation(tmp.root);
-        std::cout << "Asset pack order, PNG decoding, validation and fallback passed\n";
+        test_partial_pack(tmp.root);
+        test_decoded_size(tmp.root);
+        test_export(tmp.root);
+        std::cout << "Asset pack order, validation, image budget, fallback and menu export passed\n";
         return 0;
     } catch (const std::exception& ex) {
         std::cerr << ex.what() << '\n';

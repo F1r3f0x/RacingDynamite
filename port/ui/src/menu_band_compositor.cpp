@@ -61,7 +61,7 @@ bool MenuBandCompositor::composite_bands(GlIndexedPipeline& pipeline, const Menu
 
 void MenuBandCompositor::composite_logo(GlIndexedPipeline& pipeline, const MenuAssetBundle& assets,
                                         const PixelRect& dst_rect, i32 lut_row) {
-    if (logo_texture_) {
+    if (logo_texture_ && pipeline.prepare_rgba_layers()) {
         pipeline.defer_rgba_layer(logo_texture_, dst_rect);
         return;
     }

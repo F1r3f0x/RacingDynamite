@@ -179,6 +179,29 @@ void main() {
 }
 )GLSL";
 
+// Dual-source blending is core in GL 3.3. GL_ONE, GL_SRC1_ALPHA implements
+// premultiplied source-over only where a previous sprite is still visible.
+// Indexed content and the frame clear invalidate old pixels via coverage.
+const char* kRgbaFrag = R"GLSL(#version 330 core
+in vec2 vUv;
+uniform sampler2D uSprite;
+uniform usampler2D uIdxTex;
+layout(location = 0, index = 0) out vec4 color;
+layout(location = 0, index = 1) out vec4 factor;
+void main() {
+    color = texture(uSprite, vUv);
+    uint coverage = texelFetch(uIdxTex, ivec2(gl_FragCoord.xy), 0).g & 3u;
+    factor = vec4(coverage == 3u ? 1.0 - color.a : 0.0);
+}
+)GLSL";
+
+const char* kRgbaMarkFrag = R"GLSL(#version 330 core
+layout(location = 0) out uvec2 FragOut;
+void main() {
+    FragOut = uvec2(0u, 3u);
+}
+)GLSL";
+
 const char* kWaveFrag = R"GLSL(#version 330 core
 in vec2 vUv;
 uniform usampler2D uGrad;
@@ -220,7 +243,7 @@ in vec2 vUv;
 uniform usampler2D uIdxTex;
 uniform sampler2D uPalette;
 uniform sampler2D uRgba;
-uniform ivec4 uRgbaRect;
+uniform bool uHasRgba;
 uniform ivec2 uSrcSize;
 uniform ivec4 uCanvasGl;
 uniform ivec2 uDividerX;
@@ -237,11 +260,8 @@ vec3 sample_resolved(ivec2 p) {
     }
     uvec2 pixel = texelFetch(uIdxTex, p, 0).rg;
     vec3 bg = texelFetch(uPalette, ivec2(int(pixel.r), 0), 0).rgb;
-    if (uRgbaRect.z == 0 || (pixel.g & 3u) != 3u) return bg;
-    vec2 stepUV = 1.0 / vec2(uRgbaRect.zw);
-    vec2 uv = (vec2(p - uRgbaRect.xy) + 0.5) * stepUV;
-    uv.y = 1.0 - uv.y;
-    vec4 fg = textureGrad(uRgba, uv, vec2(stepUV.x, 0.0), vec2(0.0, -stepUV.y));
+    if (!uHasRgba || (pixel.g & 3u) != 3u) return bg;
+    vec4 fg = texelFetch(uRgba, p, 0);
     // The indexed backdrop already includes MENU.TAB. Apply the same light
     // as the HD caption shader to the foreground alone.
     float light = max(0.0, 1.0 - float(pixel.g >> 2u) / 6.0);
@@ -282,6 +302,10 @@ void GlIndexedPipeline::shutdown() {
     if (idx_tex_) gl_->DeleteTextures(1, &idx_tex_);
     if (snap_fbo_) gl_->DeleteFramebuffers(1, &snap_fbo_);
     if (snap_tex_) gl_->DeleteTextures(1, &snap_tex_);
+    if (rgba_fbo_) gl_->DeleteFramebuffers(1, &rgba_fbo_);
+    if (rgba_tex_) gl_->DeleteTextures(1, &rgba_tex_);
+    if (rgba_prog_) gl_->DeleteProgram(rgba_prog_);
+    if (rgba_mark_prog_) gl_->DeleteProgram(rgba_mark_prog_);
     if (sheets_tex_) gl_->DeleteTextures(1, &sheets_tex_);
     if (palette_tex_) gl_->DeleteTextures(1, &palette_tex_);
     if (luts_tex_) gl_->DeleteTextures(1, &luts_tex_);
@@ -310,7 +334,9 @@ void GlIndexedPipeline::shutdown() {
     idx_fbo_ = idx_tex_ = snap_fbo_ = snap_tex_ = 0;
     idx_w_ = idx_h_ = 0;
     sheets_tex_ = palette_tex_ = luts_tex_ = 0;
-    wave_tex_ = rgba_layer_ = 0;
+    wave_tex_ = 0;
+    rgba_fbo_ = rgba_tex_ = rgba_prog_ = rgba_mark_prog_ = 0;
+    rgba_active_ = rgba_failed_ = false;
     total_layers_ = 0;
     palette_valid_ = false;
     scissor_enabled_ = false;
@@ -410,7 +436,7 @@ bool GlIndexedPipeline::init(const GlApi& api, std::string* error) {
     resolve_u_filter_linear_ = api.GetUniformLocation(resolve_prog_, "uFilterLinear");
     resolve_u_overlay_ = api.GetUniformLocation(resolve_prog_, "uOverlay");
     resolve_u_rgba_ = api.GetUniformLocation(resolve_prog_, "uRgba");
-    resolve_u_rgba_rect_ = api.GetUniformLocation(resolve_prog_, "uRgbaRect");
+    resolve_u_has_rgba_ = api.GetUniformLocation(resolve_prog_, "uHasRgba");
     make_quad_vao(resolve_vao_, resolve_vbo_);
 
     api.PixelStorei(GL_UNPACK_ALIGNMENT, 1);
@@ -474,6 +500,10 @@ bool GlIndexedPipeline::init(const GlApi& api, std::string* error) {
 bool GlIndexedPipeline::ensure_fbos(i32 w, i32 h) {
     if (w <= 0 || h <= 0) return false;
     if (idx_fbo_ && snap_fbo_ && idx_w_ == w && idx_h_ == h) return true;
+    if (rgba_fbo_) gl_->DeleteFramebuffers(1, &rgba_fbo_);
+    if (rgba_tex_) gl_->DeleteTextures(1, &rgba_tex_);
+    rgba_fbo_ = rgba_tex_ = 0;
+    rgba_failed_ = false;
     if (idx_fbo_) {
         gl_->DeleteFramebuffers(1, &idx_fbo_);
         idx_fbo_ = 0;
@@ -525,7 +555,7 @@ bool GlIndexedPipeline::ensure_fbos(i32 w, i32 h) {
 
 bool GlIndexedPipeline::begin_frame(i32 render_w, i32 render_h) {
     if (!gl_ || !ensure_fbos(render_w, render_h)) return false;
-    rgba_layer_ = 0;
+    rgba_active_ = false;
     gl_->BindFramebuffer(GL_FRAMEBUFFER, idx_fbo_);
     gl_->Disable(GL_DEPTH_TEST);
     gl_->Disable(GL_BLEND);
@@ -1028,6 +1058,7 @@ void GlIndexedPipeline::draw_overlay_quad_transformed(const PixelRect& clip_rect
     const i32 cy0 = std::max<i32>(0, clip_rect.y);
     const i32 cx1 = std::min<i32>(idx_w_, clip_rect.x + clip_rect.w);
     const i32 cy1 = std::min<i32>(idx_h_, clip_rect.y + clip_rect.h);
+    if (cx1 <= cx0 || cy1 <= cy0) return;
     const i32 bx0 = std::clamp<i32>(static_cast<i32>(std::floor(min_x)), cx0, cx1);
     const i32 by0 = std::clamp<i32>(static_cast<i32>(std::floor(min_y)), cy0, cy1);
     const i32 bx1 = std::clamp<i32>(static_cast<i32>(std::ceil(max_x)), bx0, cx1);
@@ -1037,10 +1068,32 @@ void GlIndexedPipeline::draw_overlay_quad_transformed(const PixelRect& clip_rect
     sync_dst_for_blend(bx0, idx_h_ - by1, bx1, idx_h_ - by0);
 
     gl_->BindFramebuffer(GL_FRAMEBUFFER, idx_fbo_);
+    bind_overlay_quad(clip_rect, screen_xy);
+    gl_->Disable(GL_BLEND);
+    gl_->UseProgram(overlay_prog_);
+    gl_->ActiveTexture(GL_TEXTURE4);
+    gl_->BindTexture(GL_TEXTURE_2D, slot.tex);
+    gl_->Uniform1i(overlay_u_tex_, 4);
+    gl_->ActiveTexture(GL_TEXTURE1);
+    gl_->BindTexture(GL_TEXTURE_2D_ARRAY, luts_tex_);
+    gl_->Uniform1i(overlay_u_luts_, 1);
+    gl_->ActiveTexture(GL_TEXTURE2);
+    gl_->BindTexture(GL_TEXTURE_2D, dst_read_tex());
+    gl_->Uniform1i(overlay_u_dst_idx_, 2);
+    gl_->Uniform1i(overlay_u_lut_row_, lut_row);
+
+    gl_->DrawArrays(GL_TRIANGLES, 0, 6);
+    ++counters_.draw_calls;
+    disable_scissor();
+    gl_->BindVertexArray(0);
+    gl_->ActiveTexture(GL_TEXTURE0);
+}
+
+void GlIndexedPipeline::bind_overlay_quad(const PixelRect& clip, const std::array<f32, 8>& screen_xy) {
     gl_->Viewport(0, 0, idx_w_, idx_h_);
     gl_->Enable(GL_SCISSOR_TEST);
     scissor_enabled_ = true;
-    gl_->Scissor(cx0, idx_h_ - cy1, std::max<i32>(0, cx1 - cx0), std::max<i32>(0, cy1 - cy0));
+    gl_->Scissor(clip.x, idx_h_ - clip.y - clip.h, clip.w, clip.h);
 
     auto to_ndc_x = [&](f32 x) { return (x / static_cast<f32>(idx_w_)) * 2.0f - 1.0f; };
     auto to_ndc_y = [&](f32 y) { return 1.0f - (y / static_cast<f32>(idx_h_)) * 2.0f; };
@@ -1058,27 +1111,9 @@ void GlIndexedPipeline::draw_overlay_quad_transformed(const PixelRect& clip_rect
         nx3, ny3, 0.0f, 1.0f,
     };
 
-    gl_->Disable(GL_BLEND);
-    gl_->UseProgram(overlay_prog_);
-    gl_->ActiveTexture(GL_TEXTURE4);
-    gl_->BindTexture(GL_TEXTURE_2D, slot.tex);
-    gl_->Uniform1i(overlay_u_tex_, 4);
-    gl_->ActiveTexture(GL_TEXTURE1);
-    gl_->BindTexture(GL_TEXTURE_2D_ARRAY, luts_tex_);
-    gl_->Uniform1i(overlay_u_luts_, 1);
-    gl_->ActiveTexture(GL_TEXTURE2);
-    gl_->BindTexture(GL_TEXTURE_2D, dst_read_tex());
-    gl_->Uniform1i(overlay_u_dst_idx_, 2);
-    gl_->Uniform1i(overlay_u_lut_row_, lut_row);
-
     gl_->BindVertexArray(overlay_vao_);
     gl_->BindBuffer(GL_ARRAY_BUFFER, overlay_vbo_);
     gl_->BufferSubData(GL_ARRAY_BUFFER, 0, sizeof(quad), quad);
-    gl_->DrawArrays(GL_TRIANGLES, 0, 6);
-    ++counters_.draw_calls;
-    disable_scissor();
-    gl_->BindVertexArray(0);
-    gl_->ActiveTexture(GL_TEXTURE0);
 }
 
 void GlIndexedPipeline::draw_overlay_buffer(const PixelRect& dst, IndexedOverlaySlot& slot,
@@ -1092,17 +1127,86 @@ void GlIndexedPipeline::draw_overlay_buffer(const PixelRect& dst, IndexedOverlay
     draw_overlay_slot(dst, slot, lut_row);
 }
 
+bool GlIndexedPipeline::prepare_rgba_layers() {
+    if (rgba_fbo_) return true;
+    if (!gl_ || !idx_fbo_ || rgba_failed_) return false;
+    if (!rgba_prog_) {
+        std::string error;
+        rgba_prog_ = link_gl_program(*gl_, kQuadVert, kRgbaFrag, &error);
+        if (rgba_prog_) rgba_mark_prog_ = link_gl_program(*gl_, kQuadVert, kRgbaMarkFrag, &error);
+        if (!rgba_mark_prog_) {
+            SDL_Log("Cannot draw menu artwork: %s", error.c_str());
+            if (rgba_prog_) gl_->DeleteProgram(rgba_prog_);
+            rgba_prog_ = 0;
+            rgba_failed_ = true;
+            return false;
+        }
+        gl_->UseProgram(rgba_prog_);
+        gl_->Uniform1i(gl_->GetUniformLocation(rgba_prog_, "uSprite"), 0);
+        gl_->Uniform1i(gl_->GetUniformLocation(rgba_prog_, "uIdxTex"), 1);
+        gl_->UseProgram(0);
+    }
+
+    gl_->ActiveTexture(GL_TEXTURE0);
+    gl_->GenTextures(1, &rgba_tex_);
+    gl_->BindTexture(GL_TEXTURE_2D, rgba_tex_);
+    gl_->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    gl_->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    gl_->TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, idx_w_, idx_h_, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    gl_->BindTexture(GL_TEXTURE_2D, 0);
+    gl_->GenFramebuffers(1, &rgba_fbo_);
+    gl_->BindFramebuffer(GL_FRAMEBUFFER, rgba_fbo_);
+    gl_->FramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, rgba_tex_, 0);
+    const GLenum status = gl_->CheckFramebufferStatus(GL_FRAMEBUFFER);
+    gl_->BindFramebuffer(GL_FRAMEBUFFER, idx_fbo_);
+    if (status != GL_FRAMEBUFFER_COMPLETE) {
+        SDL_Log("Cannot allocate %dx%d menu artwork target (GL status %u, error %u)",
+                idx_w_, idx_h_, status, gl_->GetError());
+        gl_->DeleteFramebuffers(1, &rgba_fbo_);
+        gl_->DeleteTextures(1, &rgba_tex_);
+        rgba_fbo_ = rgba_tex_ = 0;
+        rgba_failed_ = true;
+        return false;
+    }
+    return true;
+}
+
 void GlIndexedPipeline::defer_rgba_layer(GLuint texture, const PixelRect& dst) {
-    if (!gl_ || !texture || dst.w <= 0 || dst.h <= 0) return;
-    rgba_layer_ = texture;
-    rgba_rect_ = dst;
-    // Only mark G. R keeps the backdrop index. A later sprite writes ordinary
-    // coverage at its visible pixels, including indexed notices over the logo.
-    set_viewport_top_down(dst, true);
+    const f32 x = static_cast<f32>(dst.x), y = static_cast<f32>(dst.y);
+    const f32 right = x + dst.w, bottom = y + dst.h;
+    defer_rgba_quad(texture, dst, {x, y, right, y, right, bottom, x, bottom});
+}
+
+void GlIndexedPipeline::defer_rgba_quad(GLuint texture, const PixelRect& clip,
+                                        const std::array<f32, 8>& screen_xy) {
+    if (!texture || clip.w <= 0 || clip.h <= 0 || !prepare_rgba_layers()) return;
+    gl_->BindFramebuffer(GL_FRAMEBUFFER, rgba_fbo_);
+    bind_overlay_quad(clip, screen_xy);
+    gl_->UseProgram(rgba_prog_);
+    gl_->ActiveTexture(GL_TEXTURE0);
+    gl_->BindTexture(GL_TEXTURE_2D, texture);
+    gl_->ActiveTexture(GL_TEXTURE1);
+    gl_->BindTexture(GL_TEXTURE_2D, idx_tex_);
+    gl_->Enable(GL_BLEND);
+    gl_->BlendFunc(GL_ONE, GL_SRC1_ALPHA);
+    gl_->DrawArrays(GL_TRIANGLES, 0, 6);
+    gl_->Disable(GL_BLEND);
+    gl_->BlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    gl_->BindTexture(GL_TEXTURE_2D, 0);
+    gl_->ActiveTexture(GL_TEXTURE0);
+    gl_->BindTexture(GL_TEXTURE_2D, 0);
+
+    // Rasterize the same triangles and scissor. Marking a bounding box here
+    // would revive stale pixels at the corners of a rotated sprite.
+    gl_->BindFramebuffer(GL_FRAMEBUFFER, idx_fbo_);
+    gl_->UseProgram(rgba_mark_prog_);
     gl_->ColorMask(GL_FALSE, GL_TRUE, GL_FALSE, GL_FALSE);
-    clear_viewport(0, 3);
+    gl_->DrawArrays(GL_TRIANGLES, 0, 6);
     gl_->ColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    gl_->BindVertexArray(0);
     disable_scissor();
+    counters_.draw_calls += 2;
+    rgba_active_ = true;
 }
 
 GLuint GlIndexedPipeline::draw_wave_overlay(const PixelRect& canvas, f32 progress, bool retain_light) {
@@ -1135,7 +1239,7 @@ GLuint GlIndexedPipeline::draw_wave_overlay(const PixelRect& canvas, f32 progres
     gl_->Uniform1i(wave_u_dst_idx_, 2);
     gl_->Uniform2f(wave_u_canvas_, static_cast<f32>(canvas.w), static_cast<f32>(canvas.h));
     gl_->Uniform1f(wave_u_progress_, progress);
-    gl_->Uniform1i(wave_u_retain_light_, retain_light || rgba_layer_ != 0);
+    gl_->Uniform1i(wave_u_retain_light_, retain_light || rgba_active_);
 
     gl_->BindVertexArray(wave_vao_);
     gl_->BindBuffer(GL_ARRAY_BUFFER, wave_vbo_);
@@ -1222,15 +1326,14 @@ void GlIndexedPipeline::resolve(const ResolveParams& params) {
     gl_->Uniform4i(resolve_u_canvas_gl_, c_gl_x0, c_gl_y0, c_gl_x1, c_gl_y1);
     gl_->Uniform2i(resolve_u_divider_x_, params.divider_x0, params.divider_x1);
     gl_->Uniform1i(resolve_u_filter_linear_, exact_int ? 0 : 1);
-    if (!overlay && rgba_layer_) {
+    const bool use_rgba = !overlay && rgba_active_;
+    gl_->Uniform1i(resolve_u_has_rgba_, use_rgba);
+    if (use_rgba) {
         gl_->ActiveTexture(GL_TEXTURE2);
-        gl_->BindTexture(GL_TEXTURE_2D, rgba_layer_);
+        gl_->BindTexture(GL_TEXTURE_2D, rgba_tex_);
         gl_->Uniform1i(resolve_u_rgba_, 2);
-        gl_->Uniform4i(resolve_u_rgba_rect_, rgba_rect_.x, idx_h_ - rgba_rect_.y - rgba_rect_.h,
-                       rgba_rect_.w, rgba_rect_.h);
     } else {
         gl_->Uniform1i(resolve_u_rgba_, 1); // Same sampler type as the palette.
-        gl_->Uniform4i(resolve_u_rgba_rect_, 0, 0, 0, 0);
     }
 
     gl_->BindVertexArray(resolve_vao_);
@@ -1240,7 +1343,7 @@ void GlIndexedPipeline::resolve(const ResolveParams& params) {
     ++counters_.draw_calls;
 
     // Enforce strict 4-pass GL state hygiene on exit
-    if (!overlay && rgba_layer_) gl_->BindTexture(GL_TEXTURE_2D, 0);
+    if (use_rgba) gl_->BindTexture(GL_TEXTURE_2D, 0);
     if (overlay) gl_->Viewport(0, 0, params.dst_w, params.dst_h);
     gl_->BindVertexArray(0);
     gl_->Disable(GL_SCISSOR_TEST);

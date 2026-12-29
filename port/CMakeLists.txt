@@ -498,9 +498,12 @@ endif()
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(CD_DEPS REQUIRED IMPORTED_TARGET sndfile nlohmann_json)
 pkg_check_modules(ASSET_DEPS REQUIRED IMPORTED_TARGET libpng>=1.6 nlohmann_json)
-add_library(rd_assets_core STATIC assets/src/asset_registry.cpp)
+add_library(rd_assets_core STATIC
+    assets/src/asset_registry.cpp
+    assets/src/asset_exporter.cpp
+)
 target_include_directories(rd_assets_core PUBLIC assets/include)
-target_link_libraries(rd_assets_core PRIVATE PkgConfig::ASSET_DEPS)
+target_link_libraries(rd_assets_core PUBLIC rd_core PRIVATE PkgConfig::ASSET_DEPS)
 target_compile_options(rd_assets_core PRIVATE ${RD_COMMON_FLAGS})
 
 add_library(rd_launcher STATIC
@@ -645,7 +648,7 @@ if(RD_BUILD_SDL3)
     add_executable(racing_dynamite_tools
         apps/racing_dynamite_tools/main.cpp
     )
-    target_link_libraries(racing_dynamite_tools PRIVATE rd_mod_tools rd_enhanced_sdl rd_enhanced rd_ui_gl rd_ui_core rd_backend_headless PkgConfig::SDL3 PkgConfig::CD_DEPS)
+    target_link_libraries(racing_dynamite_tools PRIVATE rd_mod_tools rd_assets_core rd_enhanced_sdl rd_enhanced rd_ui_gl rd_ui_core rd_backend_headless PkgConfig::SDL3 PkgConfig::CD_DEPS)
     target_compile_options(racing_dynamite_tools PRIVATE ${RD_COMMON_FLAGS})
     target_link_options(racing_dynamite_tools PRIVATE ${RD_LINK_FLAGS})
 endif()
@@ -689,10 +692,11 @@ if(RD_BUILD_SDL3)
 endif()
 
 add_executable(rd_assets_tests tests/test_assets.cpp)
-target_link_libraries(rd_assets_tests PRIVATE rd_assets_core PkgConfig::ASSET_DEPS)
+target_link_libraries(rd_assets_tests PRIVATE rd_assets_core rd_backend_headless PkgConfig::ASSET_DEPS)
 target_compile_options(rd_assets_tests PRIVATE ${RD_COMMON_FLAGS})
 target_link_options(rd_assets_tests PRIVATE ${RD_LINK_FLAGS})
 add_test(NAME rd_assets_tests COMMAND rd_assets_tests)
+set_tests_properties(rd_assets_tests PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/..")
 
 add_executable(rd_core_tests
     tests/test_core.cpp

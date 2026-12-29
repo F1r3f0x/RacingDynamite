@@ -1,6 +1,6 @@
 # Asset Pack, HD Override & Mod Content Architecture
 
-The Enhanced Edition loads optional presentation assets by semantic ID. The first supported image is `ui.logo`. Procedural menu chrome and beveled fonts already work without packs. Sections 2 and 9 distinguish the active format from the proposed catalog and later phases.
+The Enhanced Edition loads optional presentation assets by semantic ID. The first part of Phase 3 supports 46 menu images, including the Phase 1 logo. The tools executable can export them from a local installation. Procedural menu chrome and beveled fonts already work without packs. Sections 2 and 9 distinguish the active format from the proposed catalog and later phases.
 
 **Play Original** never opens a pack. A graphics switch changes the presentation of the current game. It cannot undo data loaded into a running simulation. Keep all presentation overrides outside the engine file system. Custom tracks and cars require an isolated session in Phase 7. Phases 1–6 keep `port/core/` and `decomp/` unchanged.
 
@@ -36,7 +36,7 @@ The Enhanced Edition loads optional presentation assets by semantic ID. The firs
 4. Apply each `--pack DIR` in argument order. Each path names a pack directory directly. These session overrides work without a profile and are never written to `enhanced.json`.
 5. The last valid replacement wins **per asset**. Missing, unreadable, unsupported or malformed entries leave the previous valid image in effect. With no valid candidate, use the same indexed retail path as a launch without packs. Later phases must resolve explicit IDs before sheet or wildcard entries within a pack.
 
-### Active Phase 1 format
+### Active menu pack format
 
 Place this `pack.json` beside a `ui/` directory containing your PNG.
 
@@ -45,19 +45,22 @@ Place this `pack.json` beside a `ui/` directory containing your PNG.
   "schema_version": 1,
   "id": "studio_logo",
   "overrides": {
-    "ui.logo": { "path": "ui/logo.png", "logical_size": [173, 57] }
+    "ui.logo": { "path": "ui/logo.png", "logical_size": [173, 57] },
+    "ui.car_banner.4": { "path": "ui/car_banner.4.png" },
+    "ui.track_card.0": { "path": "ui/track_card.0.png" }
   }
 }
 ```
 
 - Require schema version 1 and an ID of 1–64 ASCII letters, digits, dots, underscores or hyphens. Exclude `.` and `..`. Use a relative path with forward slashes. Open regular files only. Reject absolute paths, empty path components, `.` and `..` components, backslashes, colons, embedded NULs and symbolic links in a pack.
 - Limit the manifest to 256 KiB and 32 levels of nesting. Limit each PNG to 32 MiB on disk, 8192 pixels per dimension and 16,777,216 pixels total. Check dimensions before allocating RGBA8 output.
-- `logical_size` is optional. If present it must equal `[173, 57]`. Actual pixel dimensions can differ. Use a matching aspect ratio to avoid stretching. Keep the original anchor, visibility rules and logical footprint.
-- Only `overrides.ui.logo` has an active handler. Additional asset types, styling, filters and gameplay entries below are future designs. Pack data cannot change player settings. Restart Enhanced Edition to load changes. The F2 reset preserves this list.
+- Limit the retained RGBA8 images to 128 MiB across the active stack. Process each pack in catalog order. Replacing an image releases its previous share of the budget. An over-budget image leaves the previous valid selection in effect.
+- `logical_size` is optional and must match the [catalog](#41-menus--system-ui) if present. Actual pixel dimensions can differ. Use the original aspect ratio to avoid stretching.
+- Use explicit IDs and a `path` object for each sprite. Unknown IDs do not trigger file reads. Wildcards, sheet declarations, fonts and the other extensions below are future designs. Pack data cannot change player settings. Restart Enhanced Edition to load changes. The F2 reset preserves the selected list of packs.
 
 ### Pack Directory Layout
 
-Phase 1 reads plain directories. This layout reserves directories for later phases. A future archive source must enforce the same input limits.
+The reader supports plain directories. This layout reserves directories for later phases. A future archive source must enforce the same input limits.
 
 ```text
 <pack_root>/
@@ -201,7 +204,7 @@ flowchart TD
     MENU --> SWITCH
 ```
 
-The Enhanced runner reads the profile and command-line options before the first menu draw. Its registry owns decoded images until upload. Upload once per session with premultiplied alpha and mipmaps. If the GPU cannot accept the selected image, log a warning and keep the retail logo. A renderer can use a replacement without modifying `ctx.menu_graphics` or `ctx.primary_surface`. Play Original never constructs a pack registry.
+The Enhanced runner reads the profile and command-line options before the first menu draw. Its registry owns decoded images until upload. Each image uses its own texture. Upload once per session with premultiplied alpha and mipmaps. If the GPU cannot accept the selected image, log a warning and keep the retail sprite. A renderer can use a replacement without modifying `ctx.menu_graphics` or `ctx.primary_surface`. Play Original never constructs a pack registry.
 
 Reserve `LayeredVfs` for a future explicitly selected custom-content session. Allow only validated files in the chosen slot. A general `raw/` directory must never shadow retail files. Provide case-insensitive lookup, deterministic directory entries with correct file types, bounded size queries and reads, and no writes. Keep save and texture-cache paths separate. Create the session before the first affected engine load. Return to retail by discarding the session and reloading retail state.
 
@@ -211,31 +214,33 @@ All new libraries, executables, and tests are registered in **both** [`port/CMak
 
 | Module / Directory | Target | Dependencies | Responsibility |
 | :--- | :--- | :--- | :--- |
-| `port/assets/` | `rd_assets_core` | `nlohmann_json`, `libpng` | Folder discovery, bounded validation, ordered resolution and PNG decoding. |
+| `port/assets/` | `rd_assets_core` | `rd_core`, `nlohmann_json`, `libpng` | Folder discovery, bounded validation, ordered resolution, PNG decoding and menu export. |
 | `port/enhanced/` | `rd_enhanced` | `rd_core`, `rd_ui_core` | Headless configuration and profile persistence. |
-| `port/enhanced/` | `rd_enhanced_sdl` | `rd_enhanced`, `rd_assets_core`, `rd_ui_gl`, SDL3 | Load the registry and render the menu logo. Keep GPU resources on the rendering thread. |
+| `port/enhanced/` | `rd_enhanced_sdl` | `rd_enhanced`, `rd_assets_core`, `rd_ui_gl`, SDL3 | Load the registry and render menu artwork. Keep GPU resources on the rendering thread. |
 | `port/ui/` | `rd_ui_gl` | SDL3, OpenGL, FreeType | Shared menu layers, chrome, fonts and transitions. No pack discovery. |
-| `port/tests/` | `rd_assets_tests` | `rd_assets_core`, libpng | Generated packs, image decoding, validation, order and fallback without a display. |
+| `port/tests/` | `rd_assets_tests` | `rd_assets_core`, `rd_backend_headless`, libpng | Generated packs, decoding, validation, order, fallback and export round trips without a display. |
 | `port/tests/` | `rd_enhanced_tests`, `rd_enhanced_gl_tests` | Enhanced libraries | Settings persistence and rendered menu checks. |
 
-In Phase 3, share GPU caching and ordered compositing between SDL consumers as needed. Keep the exporter logic headless. Dispatch `racing_dynamite_tools --export-assets` before creating ImGui or a GL context.
+The tools executable dispatches `--export-assets` before creating ImGui, a profile or a GL context. The shared [image catalog](../port/assets/src/menu_images.hpp) supplies logical dimensions and source rectangles for the registry and exporter.
 
 ---
 
-## 4. Semantic asset catalog (planned except for `ui.logo`)
+## 4. Semantic asset catalog
 
 Every visual, font, texture, audio, and video asset inventoried from the retail disc receives a stable semantic Asset ID. Retail dimensions reflect the original files inspected from `IGN_WIN.EXE` assets (see [`formats/pic.md`](formats/pic.md), [`formats/menubkg_dat.md`](formats/menubkg_dat.md), [`formats/lft.md`](formats/lft.md), [`formats/cdp.md`](formats/cdp.md), and [`formats/tex_tab.md`](formats/tex_tab.md)).
 
 ### 4.1 Menus & System UI
 
+The first seven rows are available for override and export. All other entries in Section 4 are planned. The flag index identifies a sprite in the sheet. Use indices 0–5 for dim flags and 6–11 for selected flags. The game decides which flags are visible.
+
 | Semantic Asset ID | Retail Source File | Original Dimensions | Where Used |
 | :--- | :--- | :--- | :--- |
 | `ui.logo` | `BALTAZAR/DATA/IGN_LOGO.PIC` | `173×57` | Main/in-game menu header logo |
 | `ui.flag.{0..11}` | `BALTAZAR/DATA/FLAGGOR.PIC` | `61×53` ea. (`61×636` sheet) | Language selection screen (page `24`) |
-| `ui.car_banner.{0..10}` | `BALTAZAR/DATA/BILAR.PIC` | `186×671` sliced (`rd_menu_image(0, id)`) | Car selection banners (pages `16`/`17`) |
-| `ui.track_card.{0..6}` | `BALTAZAR/DATA/TRK_SPR.PIC` | `115×693` sliced (`rd_menu_image(1, slot)`) | Track selection cards (page `15`) |
+| `ui.car_banner.{0..10}` | `BALTAZAR/DATA/BILAR.PIC` | `186×61` per car (`rd_menu_image(0, id)`) | Car selection banners (pages `16`/`17`) |
+| `ui.track_card.{0..6}` | `BALTAZAR/DATA/TRK_SPR.PIC` | `115×99` per slot (`rd_menu_image(1, slot)`) | Track selection cards (page `15`) |
 | `ui.car_select_frame` | `BALTAZAR/DATA/CAR_SEL.PIC` | `255×74` | Car selection foreground frame |
-| `ui.lobby_car.{0..11}` | `N_SYSGFX.PIC` (`0x34e`, 4×3 grid) | `51×44` ea. | Multiplayer lobby & results car icons |
+| `ui.lobby_car.{0..11}` | `N_SYSGFX.PIC` (`0x34e`, 4×3 grid) | `51×44` ea. | Multiplayer lobby icons. Results artwork is planned. |
 | `ui.credit_logo.{0..1}` | `N_SYSGFX.PIC` (`0xfb4e`, `0x1354e`) | `253×58`, `126×106` | Idle credits screen logos |
 | `ui.loading_emblem` | `N_SYSGFX.PIC` (`0xc1e7`) | `61×58` | Track loading screen emblem |
 | `ui.rank_badge.{0..5}` | `N_SYSGFX.PIC` (`x=227, y=80+24*i`) | `29×24` ea. | Race results rank badges (`1st`–`6th`) |
@@ -307,8 +312,9 @@ Because [`GlIndexedPipeline`](../port/ui/include/rd/ui/gl_indexed_pipeline.hpp) 
 
 Preserve painter order, viewport clipping and transitions across both formats. Flattening all indexed layers and then drawing only replacements on top would let a replacement dial cover the needle. Sort or composite the **whole affected stack**, including indexed fallbacks.
 
-- For `ui.logo`, mark the destination in the two low coverage bits of the indexed buffer with value 3. Preserve the backdrop index. Later opaque draws replace the marker. At resolve, sample the premultiplied RGBA texture only at marked pixels. Draw the RGBA image over the background at display resolution before later content, using the original visibility and layout. Alpha must reveal the backdrop. Match the indexed wave when HD CHROME is off and the procedural iris when it is on. Keep the original indexed path if the logo is absent.
-- For other artwork, use explicit compositing boundaries or carry coverage through the indexed scene to resolve. Keep car and track previews in order. Specify whether card labels are baked into a replacement before drawing dynamic stat labels.
+- Allocate one RGBA8 target on the first replacement draw at each resolution. Blend premultiplied sprites in draw order. Mark each clipped quad in the low two bits of the indexed coverage channel with value 3. Keep the backdrop index unchanged. Later indexed draws replace the marker. Only pixels that still have the marker contribute to a subsequent RGBA blend or the final resolve. Apply indexed wave lighting to those pixels with bitmap chrome. Use the procedural iris when HD CHROME is on. The no-pack path requires no extra target.
+- Use the same mapped coordinates and pivot for a replacement and its original. Select banners by mapped car ID and track cards by game slot. The seven track slots correspond to zero-based sheet rows `1, 2, 3, 6, 4, 0, 5`. During a change follow `preview_slot` and the core scale, including the zero-scale midpoint. Draw the car preview above its frame and keep lobby names above car images.
+- Treat replacement banners as complete artwork with stat labels and gauges included. Generate HD stat labels only on the retail banner. A partial pack may therefore mix custom and retail banners without doubling labels.
 - Draw each HUD viewport independently in the order background, dial, needle and turbo, hub and digits, then foreground overlays. Keep Pause and Results above the HUD. Verify a dial-only override with moving needles, split screen and bitmap pause panels.
 - In loading screens, treat the opaque background and transparent loading emblem separately. Preserve loading progress and the current fallback when only one is supplied.
 - Keep overlays within the appropriate wipe target. Restore the caller's framebuffer, viewport, scissor, blend, depth, texture and VAO state at pass boundaries.
@@ -323,7 +329,7 @@ Preserve painter order, viewport clipping and transitions across both formats. F
 
 In Enhanced Edition, [`GlUiRenderer`](../port/enhanced/src/gl_ui_renderer.cpp) owns one [`IgnitionMenuRenderer`](../port/ui/src/ignition_menu_renderer.cpp). Its `render_layers` method draws the requested layers into the resolved target in order. Bands come first, followed by foreground content, rounded corners, the iris and active notices. This also applies to offscreen wipe targets.
 
-- **Controller pages** include Enhanced Settings, the network dialog and retail pages `0..23`. [`HdInGameMenuRenderer`](../port/enhanced/src/hd_in_game_menu_renderer.cpp) supplies the indexed scene and uses the same controller path for all 24 retail pages. The backdrop and showcase hooks finish before resolve. A replacement logo uses the coverage marker described above. Captions and sliders follow the capsules. For bitmap glyphs, the foreground shader removes the matching retail band fill. Settings over a paused race omits the logo and corners.
+- **Controller pages** include Enhanced Settings, the network dialog and retail pages `0..23`. [`HdInGameMenuRenderer`](../port/enhanced/src/hd_in_game_menu_renderer.cpp) supplies the indexed scene and uses the same controller path for all 24 retail pages. The backdrop and showcase hooks finish before resolve. Replacement artwork uses the coverage marker described above. Captions and sliders follow the capsules. For bitmap glyphs, the foreground shader removes the matching retail band fill. Settings over a paused race omits the logo and corners.
 - **Language Selection and idle credits** retain their `320×200` positions on a 4:3 canvas. `HdInGameMenuRenderer` draws the flags or credits artwork into the indexed scene. It submits credit rows, foreground text, corners, iris and notices to the shared renderer.
 - **Race menus** use [`GlRaceRenderer`](../port/enhanced/src/gl_race_renderer.cpp) to supply Pause, quit and restart confirmations, Results and retry choices. The shared renderer places capsules below labels, icons and scores. It respects the row reveal in Results and draws the race corners and iris. The HUD retains its retail fonts, sprites and scale.
 - **Hints and toasts** use Clay layout. `ClayGlRenderer` borrows the menu's chrome renderer for `ignition_pill` commands and multiplies the capsule opacity by the toast fade.
@@ -334,7 +340,7 @@ In Enhanced Edition, [`GlUiRenderer`](../port/enhanced/src/gl_ui_renderer.cpp) o
 
 The pre-game picker, menu captions, credits, Pause, Results, hints and toasts share this style. The renderer measures each line with the original `.LFT` advances and accent codes. It scales standard HD text and letter spacing together to 92% around the center of each line. The shared menu controller uses 104% for focused option descriptions and footer instructions. The renderer measures tooltips at this size before wrapping them to one or two lines, then sizes the blue band to each line. Long lines fit within 396 logical units for tooltips and 444 for footers. Columns, line spacing, button capsules, hit rectangles and reveal boundaries keep their original positions. Race menus use the zero extra spacing set by `rd_font_menu`. Editable lowercase letters and punctuation have separate cells from the retail accents. Missing shapes fall back to retail glyphs. With HD FONTS forced on and HD CHROME off, the final indexed wave pass saves the light level above the two coverage bits of the `RG8UI` texture. The menu shader uses that level to shade letters and sliders before it draws notices. Both HD settings work without a pack. Original Graphics bypasses both, including on wipe targets.
 
-On both Car Select pages, each of the eleven 186×61 cards in `BILAR.PIC` already contains ACC, TURBO, SPEED and GRIP. When a beveled font is available and active, the renderer copies the selected card and fills each label area with the background color from the same row. It fits the scaled glyphs to 92% of the original area’s width and height, aligned to the right and centered vertically. The fit uses the visible glyph bounds on both axes so the scale applies once. The labels scale with the preview. The gauges and vehicle logos keep their original pixels. HD FONTS OFF and the bitmap fallback use the unmodified card. At the midpoint of a car change, the card and its labels shrink to zero together.
+For retail artwork on both Car Select pages, each of the eleven 186×61 cards in `BILAR.PIC` already contains ACC, TURBO, SPEED and GRIP. When a beveled font is available and active, the renderer copies the selected card and fills each label area with the background color from the same row. It fits the scaled glyphs to 92% of the original area’s width and height, aligned to the right and centered vertically. The fit uses the visible glyph bounds on both axes so the scale applies once. The labels scale with the preview. The gauges and vehicle logos keep their original pixels. HD FONTS OFF and the bitmap fallback use the unmodified card. At the midpoint of a car change, the card and its labels shrink to zero together.
 
 Phase 3 adds rank badges and trophies with the other pack artwork. Their retail sprites remain in use.
 
@@ -393,9 +399,13 @@ Any future expansion must be gated behind an explicit opt-in Enhanced config str
 
 ---
 
-## 8. Planned authoring tools, asset exporter and hot reload (`port/mod_tools/`)
+## 8. Menu exporter and planned authoring tools
 
-1. **Retail Template Exporter (`racing_dynamite_tools --export-assets OUT_DIR`)**:
+Run `racing_dynamite_tools --assets build/port-assets --export-assets build/menu-pack` from the checkout. Choose a new directory outside the installation's `data/` tree. The exporter reads `MENU.COL` and six sprite sheets and writes 46 PNGs into `ui/` plus a schema-1 manifest with ID `retail_menu`. Palette index zero is transparent for this menu set. It publishes the whole directory only after all writes succeed. An existing directory is never overwritten. Start Enhanced with `--pack build/menu-pack` to preview the result. Give edited packs their own IDs.
+
+Future authoring work includes the following features.
+
+1. **Additional export categories**
    - Read retail files through `PosixCaseInsensitiveVfs`. Export per-asset PNGs and a matching manifest. Use the active HUD source rectangles for the 16 high-tier signs. Tile 15 starts at (168, 168) and measures 56 by 56. A complete 4 by 4 grid covers 224 by 224 pixels.
    - Choose the palette and alpha rule for each use. Keep index zero opaque on loading screens and opaque texture draws. Discard it only for cutouts. Preserve the source index or a separate mask when a page has several uses. Test a round trip for each material type.
    - Artists and AI/pixel-art upscalers can drop in `2×`/`4×`/`8×` replacements without decoding `.PIC`, `.LFT`, or packed byte offsets.
@@ -416,7 +426,7 @@ Any future expansion must be gated behind an explicit opt-in Enhanced config str
 | :--- | :--- | :--- |
 | **1. Foundation and logo** | Implemented `rd_assets_core`, ordered profile and CLI discovery, bounded folder and PNG reads, `ui.logo` in Enhanced menus. | Test collisions, saved order, two CLI packs, corrupt overrides, traversal and symlinks, transparency, chrome modes, iris, Classic bypass and restoration. Build with CMake and standalone Ninja. |
 | **2. Chrome and fonts** | Implemented SDF capsules, corners, iris, beveled text and live choices. | Keep the UI, Enhanced and GL regressions for both styles, Pause, Results and graphics switches. |
-| **3. Menu artwork and tools** | Cards, flags, badges, trophies, loading artwork and fonts. Add the exporter, pack manager and inspector incrementally. | Test fallback, crop and alpha round trips, mixed layers, reordering and failed reloads. |
+| **3. Menu artwork and tools** | Implemented the 46 menu sprites and their exporter. Remaining work includes badges, trophies, loading artwork, fonts, pack manager, inspector and hot reload. | Test fallback, crop and alpha round trips, mixed layers, reordering and failed reloads. |
 | **4. HUD** | Dial, gears, signs, countdown and finish sprites. | Check per-viewport ordering, pause, moving needles and high-tier sign bounds. |
 | **5. Media** | Explicit soundtrack and sample adapters, synchronized intro sequences. | Verify actual playback, fallback, fades, clip boundaries, skip and handoff. |
 | **6. Scene textures** | Mixed RGBA and indexed pages and sub-rectangles. | Check scene-specific materials, no-pack parity, 1080p to 4K and frame times. |
@@ -432,5 +442,5 @@ Run release and sanitizer tests for each change. Keep generated test packs in th
 2. **GL 3.3 Core state hygiene**. Restore the caller's target after offscreen passes. Restore the default framebuffer and clean GL state at the end of the frame.
 3. **Resolution-independent logical coordinates** – Controller pages use `480×360` square-pixel units. Other callers pass their scene rectangle and logical dimensions to `render_layers`. Keep retail page geometry and race overlays aligned with their source viewport.
 4. **Preserve dynamic lighting & transition effects**: Weather darkening, lightning flashes, `MENU.TAB` translucency, and circle/iris wave wipes must be passed as uniforms/masks to the appropriate composition and scene shaders so HD assets integrate naturally rather than looking pasted over the scene.
-5. **Security & path-traversal validation in `pack.json`**: Reject absolute paths, `..` traversal components, and symlinks escaping a pack or profile root (matching [`profile.hpp`](../port/apps/racing_dynamite/profile.hpp) conventions). Enforce bounded PNG dimensions (e.g., `<= 8192×8192`) and bounded file sizes before allocation.
+5. **Security & path-traversal validation in `pack.json`**: Reject absolute paths, `..` traversal components, and symlinks escaping a pack or profile root (matching [`profile.hpp`](../port/apps/racing_dynamite/profile.hpp) conventions). Enforce the byte, dimension and pixel limits in Section 2 before allocation.
 6. **Dual build wiring & storage hygiene**: Register all new sources, libraries, and tests in **both** [`port/CMakeLists.txt`](../port/CMakeLists.txt) and [`port/configure_ninja.py`](../port/configure_ninja.py). Keep exported retail PNGs, user packs, and large binary assets out of Git to honor the workspace storage discipline.

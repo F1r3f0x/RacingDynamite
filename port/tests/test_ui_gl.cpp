@@ -248,6 +248,55 @@ void test_procedural_chrome_renderer(const rd::ui::GlApi& gl) {
     std::cout << "  [OK] Procedural chrome at 1080p, 1440p and 4K (bands, corners, iris)\n";
 }
 
+void test_menu_artwork_order(const rd::ui::GlApi& gl, rd::ui::GlIndexedPipeline& pipeline) {
+    OffscreenTarget output, red, green;
+    require(output.create(gl, 32, 32) && red.create(gl, 1, 1) && green.create(gl, 1, 1),
+            "Menu artwork test targets");
+    auto fill = [&](const OffscreenTarget& target, float r, float g, float a) {
+        gl.BindFramebuffer(GL_FRAMEBUFFER, target.fbo);
+        gl.ClearColor(r, g, 0.0f, a);
+        gl.Clear(GL_COLOR_BUFFER_BIT);
+        gl.BindFramebuffer(GL_FRAMEBUFFER, 0);
+    };
+    fill(red, 1, 0, 1);
+    fill(green, 0, 0.5f, 0.5f); // Premultiplied green.
+    rd::hal::Palette256 palette{};
+    palette[1] = {0, 0, 255};
+    constexpr rd::ui::PixelRect canvas{0, 0, 32, 32};
+    auto stripe = [&](int x) {
+        pipeline.set_viewport_top_down({x, 0, 3, 32}, true);
+        pipeline.clear_viewport(1, 2);
+        pipeline.disable_scissor();
+    };
+    std::vector<rd::u8> pixels;
+    auto resolve = [&] {
+        pipeline.resolve({.dst_w = 32, .dst_h = 32, .canvas = canvas, .target_fbo = output.fbo});
+        output.read_rgba(pixels);
+        assert_gl_hygiene(gl, "menu artwork composition");
+    };
+    auto check = [&](int x, int y, std::array<int, 3> expected, const char* label) {
+        const auto rgb = pixel_at(pixels, 32, 32, x, y);
+        for (int i = 0; i < 3; ++i) require(std::abs(rgb[i] - expected[i]) <= 1, label);
+    };
+    require(pipeline.begin_frame(32, 32) && pipeline.prepare_rgba_layers(), "Menu RGBA layer");
+    pipeline.sync_palette(palette);
+    pipeline.defer_rgba_layer(red.tex, canvas);
+    stripe(17);
+    pipeline.defer_rgba_quad(green.tex, {0, 0, 22, 32}, {16, 4, 28, 16, 16, 28, 4, 16});
+    stripe(9);
+    resolve();
+    check(14, 16, {127, 128, 0}, "Overlapping pack images lost alpha");
+    check(18, 16, {0, 128, 127}, "Covered artwork reappeared through an indexed sprite");
+    check(10, 16, {0, 0, 255}, "Later indexed layer did not cover artwork");
+    check(23, 16, {255, 0, 0}, "Transformed artwork escaped its clip");
+    check(6, 6, {255, 0, 0}, "Rotated artwork filled the bounding rectangle");
+
+    require(pipeline.begin_frame(32, 32), "Menu RGBA second frame");
+    pipeline.defer_rgba_layer(green.tex, canvas);
+    resolve();
+    check(14, 16, {0, 128, 0}, "Previous frame leaked into translucent artwork");
+}
+
 void run_procedural_fallback_test(const rd::ui::GlApi& gl, rd::ui::GlIndexedPipeline& pipeline) {
     rd::ui::HdMenuBackdrop backdrop;
     std::string err;
@@ -1568,6 +1617,7 @@ int main() {
         rd::ui::GlIndexedPipeline pipeline;
         require(pipeline.init(gl, &err), err);
 
+        test_menu_artwork_order(gl, pipeline);
         run_procedural_fallback_test(gl, pipeline);
         run_horizontal_wipe_tests(gl);
         test_procedural_chrome_renderer(gl);

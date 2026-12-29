@@ -162,35 +162,51 @@ bool HdInGameMenuRenderer::load_assets(hal::IFileSystem& files, std::string* err
     return true;
 }
 
-void HdInGameMenuRenderer::set_logo_override_enabled(bool enabled) noexcept {
-    logo_enabled_ = enabled;
-    band_compositor_.set_logo_texture(enabled ? logo_texture_ : 0);
+GLuint HdInGameMenuRenderer::artwork(std::string_view id) const noexcept {
+    if (!artwork_enabled_) return 0;
+    const auto it = artwork_.find(id);
+    return it == artwork_.end() ? 0 : it->second;
 }
 
-void HdInGameMenuRenderer::set_logo_override(const rd::assets::RgbaImage* image) {
+GLuint HdInGameMenuRenderer::indexed_artwork(std::string_view prefix, i32 index) const {
+    if (!artwork_enabled_ || artwork_.empty()) return 0;
+    return artwork(std::string(prefix) + std::to_string(index));
+}
+
+void HdInGameMenuRenderer::set_artwork_enabled(bool enabled) noexcept {
+    artwork_enabled_ = enabled;
+    band_compositor_.set_logo_texture(artwork("ui.logo"));
+}
+
+void HdInGameMenuRenderer::set_artwork_override(std::string_view id,
+                                               const rd::assets::RgbaImage* image) {
     if (!gl_) return;
-    band_compositor_.set_logo_texture(0);
-    if (logo_texture_) gl_->DeleteTextures(1, &logo_texture_);
-    logo_texture_ = 0;
+    if (const auto it = artwork_.find(id); it != artwork_.end()) {
+        if (id == "ui.logo") band_compositor_.set_logo_texture(0);
+        gl_->DeleteTextures(1, &it->second);
+        artwork_.erase(it);
+    }
     if (!image) return;
+    const std::string key(id);
     GLint limit = 0;
     gl_->GetIntegerv(GL_MAX_TEXTURE_SIZE, &limit);
     if (image->width <= 0 || image->height <= 0 || image->width > limit || image->height > limit ||
         image->pixels.size() != std::size_t(image->width) * image->height * 4) {
-        SDL_Log("Cannot upload ui.logo with dimensions %dx%d", image->width, image->height);
+        SDL_Log("Cannot upload %s with dimensions %dx%d", key.c_str(), image->width, image->height);
         return;
     }
 
     // Filter transparent edges without letting the RGB of transparent pixels
-    // bleed into the logo. The registry retains the original straight alpha.
+    // bleed into the sprite. The registry retains the original straight alpha.
     auto rgba = image->pixels;
     for (std::size_t i = 0; i < rgba.size(); i += 4) {
         for (int c = 0; c < 3; ++c)
             rgba[i + c] = static_cast<u8>((rgba[i + c] * rgba[i + 3] + 127) / 255);
     }
     gl_->ActiveTexture(GL_TEXTURE0);
-    gl_->GenTextures(1, &logo_texture_);
-    gl_->BindTexture(GL_TEXTURE_2D, logo_texture_);
+    GLuint texture = 0;
+    gl_->GenTextures(1, &texture);
+    gl_->BindTexture(GL_TEXTURE_2D, texture);
     gl_->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     gl_->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     gl_->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
@@ -200,17 +216,20 @@ void HdInGameMenuRenderer::set_logo_override(const rd::assets::RgbaImage* image)
     gl_->GenerateMipmap(GL_TEXTURE_2D);
     gl_->BindTexture(GL_TEXTURE_2D, 0);
     if (const GLenum error = gl_->GetError(); error != GL_NO_ERROR) {
-        SDL_Log("Cannot upload ui.logo (GL error %u)", error);
-        gl_->DeleteTextures(1, &logo_texture_);
-        logo_texture_ = 0;
+        SDL_Log("Cannot upload %s (GL error %u)", key.c_str(), error);
+        gl_->DeleteTextures(1, &texture);
+        return;
     }
-    set_logo_override_enabled(logo_enabled_);
+    artwork_.emplace(key, texture);
+    if (id == "ui.logo") band_compositor_.set_logo_texture(artwork(id));
 }
 
 void HdInGameMenuRenderer::shutdown() {
     if (gl_) {
-        set_logo_override(nullptr);
-        logo_enabled_ = true;
+        band_compositor_.set_logo_texture(0);
+        for (const auto& [id, texture] : artwork_) gl_->DeleteTextures(1, &texture);
+        artwork_.clear();
+        artwork_enabled_ = true;
         pipeline_.delete_overlay_slot(text_slot_);
         pipeline_.delete_overlay_slot(sprite_slot_);
         band_compositor_.shutdown(pipeline_);
@@ -240,12 +259,13 @@ bool HdInGameMenuRenderer::can_toggle_graphics(const EngineContext& ctx) noexcep
 void HdInGameMenuRenderer::draw_menu_sprite_mapped(const EngineContext& ctx, const RdMenuSprite& sp,
                                                    const rd::ui::PixelRect& ui_canvas,
                                                    f32 canvas_w, f32 canvas_h, f32 dst_x, f32 dst_y,
-                                                   f32 scale_x, f32 scale_y, i32 lut_row) {
+                                                   f32 scale_x, f32 scale_y, GLuint replacement) {
     if (!sp.handle) return;
+    if (replacement && !pipeline_.prepare_rgba_layers()) replacement = 0;
     i32 sw = 0, sh = 0;
     f32 ox = 0.0f, oy = 0.0f;
-    const bool replace = logo_enabled_ && logo_texture_ && sp.handle == ctx.menu_graphics.logo;
-    if (!extract_sprite(ctx.sprites, sp.handle, sprite_scratch_, sw, sh, ox, oy, replace)) return;
+    if (!extract_sprite(ctx.sprites, sp.handle, sprite_scratch_, sw, sh, ox, oy, replacement != 0))
+        return;
 
     const f32 sx = static_cast<f32>(ui_canvas.w) / canvas_w;
     const f32 sy = static_cast<f32>(ui_canvas.h) / canvas_h;
@@ -257,11 +277,11 @@ void HdInGameMenuRenderer::draw_menu_sprite_mapped(const EngineContext& ctx, con
         std::max<i32>(1, static_cast<i32>(std::lround(static_cast<f32>(sw) * scale_x * sx))),
         std::max<i32>(1, static_cast<i32>(std::lround(static_cast<f32>(sh) * scale_y * sy))),
     };
-    if (replace) {
-        pipeline_.defer_rgba_layer(logo_texture_, dst);
+    if (replacement) {
+        pipeline_.defer_rgba_layer(replacement, dst);
     } else {
         pipeline_.upload_overlay_slot(sprite_slot_, sprite_scratch_, sw, sh);
-        pipeline_.draw_overlay_slot(dst, sprite_slot_, lut_row);
+        pipeline_.draw_overlay_slot(dst, sprite_slot_, 3);
     }
 }
 
@@ -270,22 +290,12 @@ void HdInGameMenuRenderer::draw_raw_sprite_mapped(std::span<const u8> sheet, i32
                                                   f32 center_x, f32 center_y, f32 scale_x,
                                                   f32 scale_y, f32 angle, f32 canvas_w,
                                                   f32 canvas_h, const rd::ui::PixelRect& ui_canvas,
-                                                  i32 lut_row) {
+                                                  GLuint replacement) {
     if (width <= 0 || height <= 0 || stride < width) return;
     if (sheet.size() < static_cast<std::size_t>(height - 1) * static_cast<std::size_t>(stride) +
                            static_cast<std::size_t>(width)) {
         return;
     }
-    if (stride != width) {
-        sprite_scratch_.resize(static_cast<std::size_t>(width) * height);
-        for (i32 y = 0; y < height; ++y) {
-            std::memcpy(sprite_scratch_.data() + static_cast<std::size_t>(y) * width,
-                        sheet.data() + static_cast<std::size_t>(y) * stride, width);
-        }
-        sheet = sprite_scratch_;
-    }
-    pipeline_.upload_overlay_slot(sprite_slot_, sheet, width, height);
-
     const f32 sx = static_cast<f32>(ui_canvas.w) / canvas_w;
     const f32 sy = static_cast<f32>(ui_canvas.h) / canvas_h;
     const f32 cx = static_cast<f32>(ui_canvas.x) + center_x * sx;
@@ -304,7 +314,21 @@ void HdInGameMenuRenderer::draw_raw_sprite_mapped(std::span<const u8> sheet, i32
         screen_xy[static_cast<std::size_t>(i * 2)] = cx + rx * sx;
         screen_xy[static_cast<std::size_t>(i * 2 + 1)] = cy + ry * sy;
     }
-    pipeline_.draw_overlay_quad_transformed(ui_canvas, sprite_slot_, screen_xy, lut_row);
+    if (replacement && pipeline_.prepare_rgba_layers()) {
+        pipeline_.defer_rgba_quad(replacement, ui_canvas, screen_xy);
+        return;
+    }
+
+    if (stride != width) {
+        sprite_scratch_.resize(static_cast<std::size_t>(width) * height);
+        for (i32 y = 0; y < height; ++y) {
+            std::memcpy(sprite_scratch_.data() + static_cast<std::size_t>(y) * width,
+                        sheet.data() + static_cast<std::size_t>(y) * stride, width);
+        }
+        sheet = sprite_scratch_;
+    }
+    pipeline_.upload_overlay_slot(sprite_slot_, sheet, width, height);
+    pipeline_.draw_overlay_quad_transformed(ui_canvas, sprite_slot_, screen_xy, 3);
 }
 
 void HdInGameMenuRenderer::render_menu_cars_3d_mapped(const EngineContext& ctx,
@@ -520,13 +544,14 @@ void HdInGameMenuRenderer::draw_track_preview_480(const EngineContext& ctx,
         return;
     }
     const auto req = rd_menu_preview_sprite(g.preview, 1, m.preview_timer());
-    const f32 anim_scale = req.transformed ? (req.scale > 0.001f ? req.scale : 1.0f) : 1.0f;
+    const f32 anim_scale = req.transformed ? req.scale : 1.0f;
+    if (anim_scale <= 0.001f) return;
     const f32 ang = req.transformed ? req.angle : 0.0f;
     draw_raw_sprite_mapped(std::span<const u8>(g.tracks).subspan(art.offset), art.width, art.height,
                            art.stride, static_cast<f32>(art.origin_x) / 256.0f,
                            static_cast<f32>(art.origin_y) / 256.0f, 370.0f, 194.0f,
                            1.35f * anim_scale, 1.62f * anim_scale, ang, 480.0f, 360.0f, ui_canvas,
-                           3);
+                           indexed_artwork("ui.track_card.", slot));
 }
 
 void HdInGameMenuRenderer::draw_car_select_480(const EngineContext& ctx,
@@ -550,7 +575,10 @@ void HdInGameMenuRenderer::draw_car_select_480(const EngineContext& ctx,
         constexpr f32 cx = 240.0f, cy = 134.0f;
         const f32 sx = 1.45f * scale, sy = 1.74f * scale;
         const f32 ox = art.origin_x / 256.0f, oy = art.origin_y / 256.0f;
-        if (hd_labels && art.width == 186 && art.height == 61 && art.stride == art.width) {
+        // Replacement banners carry their own labels and gauges.
+        GLuint banner = indexed_artwork("ui.car_banner.", car_id);
+        if (banner && !pipeline_.prepare_rgba_layers()) banner = 0;
+        if (!banner && hd_labels && art.width == 186 && art.height == 61 && art.stride == art.width) {
             // All eleven BILAR.PIC cards contain these four English labels. Sample
             // the clear column between the text and meters to preserve each row's
             // background color. Only the private copy loses the bitmap lettering.
@@ -576,11 +604,11 @@ void HdInGameMenuRenderer::draw_car_select_480(const EngineContext& ctx,
             card = sprite_scratch_;
         }
         draw_raw_sprite_mapped(card, art.width, art.height, art.stride, ox, oy, cx, cy, sx, sy,
-                               req.angle, 480.0f, 360.0f, ui_canvas, 3);
+                               req.angle, 480.0f, 360.0f, ui_canvas, banner);
     }
 
     draw_menu_sprite_mapped(ctx, rd_menu_sprite(g.selection, 32, 122), ui_canvas, 480.0f, 360.0f,
-                            55.0f, 196.0f, 1.45f, 1.74f, 3);
+                            55.0f, 196.0f, 1.45f, 1.74f, artwork("ui.car_select_frame"));
     render_menu_cars_3d_mapped(ctx, ui_canvas, 1.45, 1.74, 55.0 - 32.0 * 1.45, 196.0 - 122.0 * 1.74,
                                480.0, 360.0);
 
@@ -617,7 +645,8 @@ void HdInGameMenuRenderer::draw_lobby_showcase_480(const EngineContext& ctx,
         const f32 y_480 = 184.0f + static_cast<f32>(ly - 105) * 1.74f;
         if (car < g.lobby_cars.size()) {
             draw_menu_sprite_mapped(ctx, rd_menu_sprite(g.lobby_cars[car], lx, ly), ui_canvas,
-                                    480.0f, 360.0f, x_480, y_480, 1.45f, 1.74f, 3);
+                                    480.0f, 360.0f, x_480, y_480, 1.45f, 1.74f,
+                                    indexed_artwork("ui.lobby_car.", static_cast<i32>(car)));
         }
         const auto& name_arr =
             (i == 0) ? settings.player1_custom_name
@@ -696,19 +725,25 @@ bool HdInGameMenuRenderer::render(GlUiRenderer& ui, EnhancedInGameMenu& menu,
         pipeline_.sync_luts({menu_tab, menu_tab, menu_tab, menu_tab});
         pipeline_.clear_viewport(0, 0);
     }
-    auto draw_sprite = [&](const RdMenuSprite& sp) {
+    auto draw_sprite = [&](const RdMenuSprite& sp, GLuint replacement) {
         draw_menu_sprite_mapped(ctx, sp, ui_canvas, 320.0f, 200.0f, sp.x / 256.0f, sp.y / 256.0f,
-                                1.0f, 1.0f);
+                                1.0f, 1.0f, replacement);
     };
-    if (layers & RD_MENU_LOGO) draw_sprite(rd_menu_sprite(g.logo, 75, 2));
+    if (layers & RD_MENU_LOGO) draw_sprite(rd_menu_sprite(g.logo, 75, 2), artwork("ui.logo"));
     if (idle) {
         if (credits.sprite >= 1 && credits.sprite <= 2) {
-            draw_sprite(rd_menu_sprite(g.credit_logos[credits.sprite - 1], 160, 125));
+            draw_sprite(rd_menu_sprite(g.credit_logos[credits.sprite - 1], 160, 125),
+                        indexed_artwork("ui.credit_logo.", credits.sprite - 1));
         }
     } else {
         RdMenuSprite flags[4]{};
         rd_menu_flags(flags, g.flags.data(), lang);
-        for (const auto& flag : flags) draw_sprite(flag);
+        for (const auto& flag : flags) {
+            // The game selects the bright or dim sprite and skips unused languages.
+            const auto it = std::find(g.flags.begin(), g.flags.end(), flag.handle);
+            const i32 index = static_cast<i32>(it - g.flags.begin());
+            draw_sprite(flag, indexed_artwork("ui.flag.", index));
+        }
     }
 
     std::array<rd::ui::MenuBandRow, 4> credit_rows{}; // Heading and up to three names.

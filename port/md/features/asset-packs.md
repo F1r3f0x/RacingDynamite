@@ -13,6 +13,14 @@ Load optional artwork for Enhanced Edition. Keep the game file system, simulatio
 - Phase 1 supports `ui.logo`. Keep its logical size of 173 by 57. Draw it at display resolution in the Enhanced game menu. Keep its position, layer order and transitions. Use the original image in the software view.
 - Keep the pack reader free of SDL and OpenGL. Test it with generated images and temporary packs. Test the graphics path with and without a replacement.
 
+## Phase 3 menu artwork
+
+- Support the logo, 12 flags, 11 car banners, 7 track cards, the car selection frame, 12 lobby car images and 2 credit logos. Select each image by its retail index. Use the car ID after mapping the selected slot. Use the preview slot during a change. Hide the card when the scale is zero.
+- Keep the position, origin, rotation, scale, clipping, draw order and transition of each image. Show replacement images together. Keep the original sprite when its replacement is absent. Keep the original images in Original Graphics.
+- A replacement car banner includes the four stat labels. Do not draw a second set of labels on it. Keep the HD labels for retail banners.
+- Limit total decoded image memory. Report an invalid replacement and keep the previous valid image.
+- Export the supported retail images and a matching manifest to a new directory with `racing_dynamite_tools --export-assets DIR`. Use the menu palette and the source rectangles from the game. Keep index zero transparent for these sprites. Do not start the editor, open a profile or overwrite existing work. Keep generated art outside Git.
+
 ## Reference
 
 See the [asset pack architecture](../../../docs/asset_pack_architecture.md) for the file format and later phases.

@@ -232,11 +232,13 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
     png_flags = subprocess.check_output(['pkg-config', '--cflags', 'libpng >= 1.6'], text=True).strip()
     png_libs = subprocess.check_output(['pkg-config', '--libs', 'libpng >= 1.6'], text=True).strip()
     asset_include = f'-I{PORT_ROOT}/assets/include'
-    for src in ['assets/src/asset_registry.cpp', 'tests/test_assets.cpp']:
+    asset_srcs = ['assets/src/asset_registry.cpp', 'assets/src/asset_exporter.cpp']
+    for src in asset_srcs + ['tests/test_assets.cpp']:
         lines.append(f'build {obj_name(src)}: cxx {PORT_ROOT}/{src}')
         lines.append(f'  cxxflags = $cxxflags {asset_include} {png_flags}')
-    lines.append(f'build librd_assets_core.a: ar {obj_name("assets/src/asset_registry.cpp")}')
-    lines.append(f'build rd_assets_tests: link {obj_name("tests/test_assets.cpp")} librd_assets_core.a')
+    asset_objs = ' '.join(obj_name(src) for src in asset_srcs)
+    lines.append(f'build librd_assets_core.a: ar {asset_objs}')
+    lines.append(f'build rd_assets_tests: link {obj_name("tests/test_assets.cpp")} librd_assets_core.a librd_backend_headless.a librd_core.a')
     lines.append(f'  ldflags = $ldflags {png_libs}')
 
     for src in CORE_SRCS + HEADLESS_SRCS + LAUNCHER_SRCS + ENHANCED_SRCS + UI_CORE_SRCS + MOD_TOOLS_CORE_SRCS + APP_SRCS + TEST_SRCS:
@@ -322,7 +324,8 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
         imgui_inc = f'-isystem {PORT_ROOT}/third_party/imgui -isystem {PORT_ROOT}/third_party/imgui/backends'
         for src in mod_tools_srcs + ['apps/racing_dynamite_tools/main.cpp', 'tests/test_mod_tools_gl.cpp']:
             lines.append(f'build {obj_name(src)}: cxx {PORT_ROOT}/{src}')
-            lines.append(f'  cxxflags = $cxxflags {imgui_inc} {cflags}')
+            extra_inc = asset_include if src == 'apps/racing_dynamite_tools/main.cpp' else ''
+            lines.append(f'  cxxflags = $cxxflags {imgui_inc} {cflags} {extra_inc}')
         mod_tools_objs = ' '.join(obj_name(s) for s in mod_tools_srcs)
         lines.append(f'build librd_mod_tools.a: ar {mod_tools_objs}')
         lines.append(f'build racing_dynamite_tools: link {obj_name("apps/racing_dynamite_tools/main.cpp")} librd_mod_tools.a librd_mod_tools_core.a librd_imgui.a librd_enhanced_sdl.a librd_assets_core.a librd_enhanced.a librd_ui_gl.a librd_ui_core.a librd_backend_headless.a librd_core.a')

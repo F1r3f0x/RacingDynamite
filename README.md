@@ -62,7 +62,7 @@ Launch with `port/build-rel/racing_dynamite` (recommended Release build for Enha
 - `--assets DIR` takes priority over the saved installation in `launcher.json` and the local `build/port-assets` fallback. This also applies to scripted, ghost and LAN launches.
 - `--music-dir DIR`: Stream soundtrack tracks from a folder without `toc.json`.
 - `--profile DIR`: Use an isolated settings and ghost profile directory.
-- `--pack DIR` loads a [menu logo pack](#enhanced-menu-logo-packs) for this Enhanced session. Repeat the option to apply packs in order.
+- `--pack DIR` loads a [menu artwork pack](#enhanced-menu-artwork-packs) for this Enhanced session. Repeat the option to apply packs in order.
 - `--no-intro`: Skip the 6 intro clips on startup.
 - `--race-ghost FILE`: Drive against a recorded `.GST` ghost (e.g. `build/ghosts/original/MOOSEJAW.GST`).
 - `--host IPv4:PORT` / `--join IPv4:PORT`: Bypass the Network Game dialog to connect directly.
@@ -80,9 +80,24 @@ The pre-game edition picker uses both HD effects. Original Graphics and Play Ori
 
 Both editions share records, unlocks and ghosts. Enhanced keeps its display choices separate and preserves Original’s resolution and viewport on race exit. In a LAN race, the simulation continues during local pause, Enhanced Settings and focus loss. Enhanced skips duplicate software drawing after texture sampling finishes. Switching back to Original graphics uses the next fresh software frame without advancing the simulation for the switch.
 
-### Enhanced menu logo packs
+### Enhanced menu artwork packs
 
-Enhanced Edition can replace the menu logo with a PNG. Create a directory with a `logo.png` and this `pack.json` file. The image can have transparency. A 692×228 image gives four times the original resolution on each axis.
+Enhanced Edition accepts 46 menu images as PNGs. You can replace the logo, language flags, car banners and selection frame, track cards, multiplayer lobby cars and credit logos. Each replacement is optional.
+
+To start with the original images, build `racing_dynamite_tools` and export to a **new directory** outside the retail data folder. The exporter runs without a display or profile.
+
+```sh
+python ../run-build-scratch.py -- sh -ec '
+  python port/configure_ninja.py --build-dir port/build-rel --no-sanitizers
+  ninja -C port/build-rel -j6 racing_dynamite_tools racing_dynamite
+'
+port/build-rel/racing_dynamite_tools --assets build/port-assets --export-assets build/menu-pack
+port/build-rel/racing_dynamite --mode enhanced --pack build/menu-pack
+```
+
+The exporter writes `pack.json` and individual PNGs in `ui/`. Keep exported game artwork local. Edit the images you want, remove unused entries from `overrides` and restart Enhanced Edition. For a car banner, include the stat labels in your image. The game adds beveled labels only to retail banners.
+
+For a single logo, put `logo.png` beside this `pack.json` file. A transparent 692×228 PNG gives four times the original resolution on each axis.
 
 ```json
 {
@@ -94,7 +109,7 @@ Enhanced Edition can replace the menu logo with a PNG. Create a directory with a
 
 Try it once with `port/build-rel/racing_dynamite --mode enhanced --pack /path/to/my_logo`. For a persistent choice, put the pack directory in `<profile>/packs/` or in `packs/` beside the executable. Add `"enabled_packs": ["my_logo"]` to the existing `enhanced.json` object and restart Enhanced Edition. An empty list disables installed packs.
 
-The last valid entry wins. Command-line packs take precedence over the saved list. Invalid files produce a diagnostic and fall back to the preceding valid image or the retail logo. Original Graphics and Play Original retain retail art. Only `ui.logo` is supported in this phase. See [the format and roadmap](docs/asset_pack_architecture.md#active-phase-1-format).
+The last valid entry wins. Command-line packs take precedence over the saved list. Invalid files produce a diagnostic and fall back to the preceding valid image or the retail sprite. Original Graphics and Play Original retain retail art. See [the pack format and supported IDs](docs/asset_pack_architecture.md#active-menu-pack-format).
 
 ### Controls
 
