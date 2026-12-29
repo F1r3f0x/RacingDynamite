@@ -1,13 +1,12 @@
 # Validation workflow measurements
 
-## Current behavior and historical measurements
+> **Historical reference.** These measurements cover the former byte-matching verifier. See the [Windows workflow](../workflow.md) for current verification commands and defaults.
 
-The sections below are chronological checkpoints, not current rollout instructions.
-Statements that qualification is pending or the default is serial describe those
-checkpoints. Current commands and defaults are maintained in [workflow.md](workflow.md):
-automatic selection requires current full-shadow qualification, standalone
-verification and completion both default to four workers.
-Use `uv run tools/verify_matching.py --full --workers 4` to force the full suite.
+## Historical measurements
+
+At this checkpoint, automatic selection required full-shadow qualification.
+Standalone verification and completion used four workers by default.
+The full run used `uv run tools/verify_matching.py --full --workers 4`.
 
 The 2026-10-29 review verified a qualified run with 31 executed and 73 retained
 contracts; both the run and its qualification had no changed checkout inputs.

@@ -101,6 +101,7 @@ Both editions share records, unlocks and ghosts. Enhanced keeps its display choi
 - [Testing & verification guide](docs/testing.md)
 - [Windows gameplay smoke tests & ghost diffing](docs/game_smoke.md)
 - [Windows C89 build & verification workflow](docs/workflow.md)
+- [Windows tools and historical byte-matching reports](tools/README.md) — use `python tools/port_status.py` for current qualification counts.
 - [Symbol rename remediation](docs/symbol_renames.md)
 - [Ignition technical documentation (engine, formats & Ghidra notes)](docs/README.md)
 

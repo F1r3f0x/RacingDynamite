@@ -1,5 +1,7 @@
 # High-level C/C++ matching campaign
 
+> **Historical reference.** This document describes the former byte-matching campaign. For current C qualification, follow the [Windows workflow](../workflow.md).
+
 The final target remains a source-built, byte-identical authenticated IGN_WIN.EXE.
 The primary source milestone is now compiler-generated C/C++ matching. Existing
 assembly bodies remain valuable, protected instruction references; they do not
@@ -24,7 +26,7 @@ and unresolved linkage explicitly. A separate source/linkage trial must explain 
 change and validate actual emitted symbols and original ABI/address evidence.
 Never guess decorated-name correspondences or globally flip the frontend. Adoption
 requires the full code/data/frame/link and preservation gates for that owner and
-its dependencies. See [the current evidence ledger](ghidra/windows_language_hypotheses.md).
+its dependencies. See [the current evidence ledger](../ghidra/windows_language_hypotheses.md).
 
 ## Accounting and preservation
 
@@ -93,7 +95,7 @@ claim. Frontend hypotheses never alter this assembly-use classification.
    the smallest eligible original function (RVA breaks ties) among the 70 recorded
    as `different` at `d25c1c7b`. Declare its owner and inspect instructions and
    callers. State the open question. If behavior is uncertain, compare one path
-   using the [Phase A instructions](workflow.md#phase-a-functions-smallest-to-largest).
+   using the [Phase A instructions](../legacy_byte_workflow.md#phase-a-functions-smallest-to-largest).
    Use its first unexplained effect to select a source hypothesis. If the effects
    agree, identify the instruction or allocation a compiler experiment should change.
    Identify an observation that distinguishes the first unexplained
@@ -107,7 +109,7 @@ claim. Frontend hypotheses never alter this assembly-use classification.
    register choice, stack placement, volatile read order or x87 rounding/spilling.
 4. Predeclare evidence, frozen source, compiler/type assumptions, the first mismatch
    and a predicted instruction/allocation change using the
-   [experiment commands](workflow.md#predeclared-recovery-experiments). Test one
+   [experiment commands](../legacy_byte_workflow.md#predeclared-recovery-experiments). Test one
    C/C++ source, frontend or linkage hypothesis in complete owners. Separate setup
    failures, instruction changes, local identities, relocations, data and frames.
    Identical output closes that hypothesis, not the function. Record shared blockers
@@ -169,21 +171,21 @@ our accepted baseline throughout Phase A.
 The first selected C++ table-walk owner adds two cases without retiring earlier
 coverage. Its C linkage, complete C parent preservation and native source frame
 are qualified separately from historical language. See
-[the current core evidence](ghidra/windows_graphics_table_walk_cpp.md).
+[the current core evidence](../ghidra/windows_graphics_table_walk_cpp.md).
 
 The native close-post case adds the23rd case across the same14 owners, retaining
 all22 earlier cases and the bounded compiler controls. The unchanged G5 profile
 now emits the protected21-byte call and natural original FPO106 from ordinary C.
-See [the current close-post recovery](ghidra/windows_platform_post_close_matching.md).
+See [the current close-post recovery](../ghidra/windows_platform_post_close_matching.md).
 
 The explicit state-word lifetime adds the24th case across the same14 owners,
 retaining all23 prior cases and bounded controls. The unchanged C/G5 owner emits
 the native60-byte media/state initializer without assembly, code/data/frame
-changes or new address bindings. See [the state-loop recovery](ghidra/windows_platform_init_state_matching.md).
+changes or new address bindings. See [the state-loop recovery](../ghidra/windows_platform_init_state_matching.md).
 
 Network list cleanup adds the25th calibration case across15 owners without
 retiring the previous24. Complete C matches preserve both native loop schedules,
 all20 network functions and natural FPO140C. The unchanged copied-header control
 explains earlier caller register regressions; retain production header paths in
 source-only experiments and control any changed include context separately.
-See [the cleanup recovery](ghidra/windows_network_dialog_lists_matching.md).
+See [the cleanup recovery](../ghidra/windows_network_dialog_lists_matching.md).

@@ -12,6 +12,11 @@
 - Use `.githooks/pre-commit` (`tools/workflow.py check --staged`). Set `RACING_FORCE_FULL_GATE=1` for a full replay.
 - Keep retained proof files under `build/`. Prune unreferenced scratch proofs only with `python tools/port_retention.py --prune`.
 
+## Progress and historical records
+
+- Use `python tools/port_status.py` to check the qualified commit. Add `--baseline` to see the original import.
+- Use the [historical dashboard instructions](../../../tools/README.md#historical-byte-matching-dashboard) only in a separate copy of `archive/byte-matching`. The old tools require the source annotations from that revision. These reports cannot verify a C port.
+
 ## Tricky Aspects
 
 - VC4.2 `/O2` code generation depends on declaration and symbol ordering pins in `decomp/code_order.json` and `docs/symbol_renames.md`.

@@ -165,9 +165,11 @@ This guide covers the engine and asset formats of *Ignition* (1997). The port ta
 | [Audio sample envelope reciprocal, RVA `0x58240`](ports/audio-reciprocal.md) | Unsigned reciprocal, the original short-sample divide fault, publication order and the native envelope builder. |
 | [Audio unsigned high product, RVA `0x65DC0`](ports/audio-high-product.md) | High32 result, preserved cdecl state, unchanged locked shift support and a native real priority-sort caller using synthetic voices. |
 
-The port tracks inherited pure C implementations and reviewed behavioral acceptances. Run `python tools/port_status.py` from the repository root for the qualified commit's counts. [All reviewed verdicts](../tracking/behavior/) · [Current workflow](workflow.md) · [Porting goal](goal_prompt.md)
+The port tracks inherited pure C implementations and reviewed behavioral acceptances. Run `python tools/port_status.py` from the repository root for the qualified commit's counts. [All reviewed verdicts](../tracking/behavior/) · [Current workflow](workflow.md)
 
-Earlier milestones and tooling decisions are documented in the [historical roadmap](roadmap.md) and [Windows tooling audit](tooling_audit.md).
+### Historical Windows reconstruction notes
+
+The [roadmap](roadmap.md) and [tooling audit](tooling_audit.md) describe earlier milestones. The [C/C++ matching campaign](archive/legacy_c_first_matching.md) and [validation measurements](archive/validation_optimization.md) document the retired byte-matching workflow.
 
 ## 3. Documentation Directory
 
