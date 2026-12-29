@@ -5,6 +5,7 @@
 #include "profile.hpp"
 #include "tcp_transport.hpp"
 
+#include <rd/assets/asset_registry.hpp>
 #include <rd/core/engine.hpp>
 #include <rd/enhanced/debug_overlay.hpp>
 #include <rd/enhanced/enhanced_clock.hpp>
@@ -664,14 +665,35 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
         throw std::runtime_error("Enhanced profile load failed: " + enh_err);
     }
     enh_profile.ensure_ghosts_dir();
+    if (!enh_profile.config().enabled_packs.empty() || !opts.cli_packs.empty()) {
+        // The menu renderer uploads its own copy. Release decoded PNGs after setup.
+        rd::assets::AssetRegistry pack_assets;
+        rd::assets::PackOptions packs;
+        if (const auto* base = SDL_GetBasePath()) {
+            packs.app_packs = std::filesystem::path(base) / "packs";
+        }
+        if (!profile_path.empty()) packs.profile_packs = profile_path / "packs";
+        packs.enabled_packs = enh_profile.config().enabled_packs;
+        packs.cli_packs = opts.cli_packs;
+        pack_assets.load(packs);
+        for (const auto& message : pack_assets.diagnostics()) {
+            std::cerr << "Asset pack: " << message << '\n';
+        }
+        if (gl_active) hd_menu_renderer.set_logo_override(pack_assets.find("ui.logo"));
+    }
     active_cfg_ptr = &enh_profile.config();
     // Settings, the network dialog and the HD side of a wipe can still draw in Classic.
-    const auto menu_chrome_enabled = [&] {
-        return !classic_graphics && enh_profile.config().procedural_chrome;
-    };
+    EnhancedConfig classic_cfg;
     const auto sync_menu_style = [&] {
-        ui_renderer.set_procedural_chrome(menu_chrome_enabled());
-        ui_renderer.set_hd_fonts(!classic_graphics && enh_profile.config().use_hd_fonts());
+        if (classic_graphics) {
+            classic_cfg = enh_profile.config();
+            classic_cfg.procedural_chrome = false;
+            classic_cfg.hd_fonts = HdFonts::lft;
+        }
+        const auto& cfg = classic_graphics ? classic_cfg : enh_profile.config();
+        if (gl_active) hd_menu_renderer.set_logo_override_enabled(!classic_graphics);
+        ui_renderer.set_procedural_chrome(cfg.procedural_chrome);
+        ui_renderer.set_hd_fonts(cfg.use_hd_fonts());
     };
     sync_menu_style();
 
@@ -1431,9 +1453,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             bool drew_menu_settings_screen = false;
             f64 alpha_used = 1.0;
             const u64 t_ren_start = SDL_GetTicksNS();
-            auto cfg = enh_profile.config();
-            cfg.procedural_chrome = menu_chrome_enabled();
-            if (classic_graphics) cfg.hd_fonts = HdFonts::lft;
+            const auto& cfg = classic_graphics ? classic_cfg : enh_profile.config();
             if (gpu_race_active) {
                 menu_wipe_state = MenuWipe::none;
                 const f64 dt_s = static_cast<f64>(dt_ns) * 1e-9;
@@ -1526,7 +1546,11 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                     } else if (wipe_targets.ensure(gl_api, fb_w, fb_h)) {
                         ui_renderer.draw_frame_4_3(fb_w, fb_h, video_proxy.last_frame(),
                                                    cfg.menu_filter, wipe_targets.fbo[0]);
-                        if (render_hd_menu(wipe_targets.fbo[1])) {
+                        // The HD side of a switch to Classic still uses the pack artwork.
+                        hd_menu_renderer.set_logo_override_enabled(true);
+                        const bool drew_hd = render_hd_menu(wipe_targets.fbo[1]);
+                        hd_menu_renderer.set_logo_override_enabled(!classic_graphics);
+                        if (drew_hd) {
                             const GLuint from_tex =
                                 classic_graphics ? wipe_targets.tex[1] : wipe_targets.tex[0];
                             const GLuint to_tex =

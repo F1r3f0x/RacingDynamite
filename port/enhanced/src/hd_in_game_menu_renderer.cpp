@@ -1,5 +1,6 @@
 #include <rd/enhanced/hd_in_game_menu_renderer.hpp>
 
+#include <rd/assets/asset_registry.hpp>
 #include <rd/core/foundation/chunk_reader.hpp>
 #include <rd/core/gfx/lisa/lisa_scene.h>
 #include <rd/core/gfx/lisa/object_matrix.h>
@@ -68,7 +69,8 @@ void blit_lft_string(std::span<u8> dst, i32 dst_w, i32 dst_h, i32 x, i32 y,
 }
 
 bool extract_sprite(const gfx::SpriteAtlas& sprites, gfx::SpriteHandleId handle,
-                    std::vector<u8>& out, i32& out_w, i32& out_h, f32& out_ox, f32& out_oy) {
+                    std::vector<u8>& out, i32& out_w, i32& out_h, f32& out_ox, f32& out_oy,
+                    bool metrics_only) {
     const auto* rec = sprites.get_handle(handle);
     if (!rec) return false;
     const auto img = sprites.get_image(rec->image_id);
@@ -77,6 +79,7 @@ bool extract_sprite(const gfx::SpriteAtlas& sprites, gfx::SpriteHandleId handle,
     out_h = img.height;
     out_ox = static_cast<f32>(rec->origin_x) / 256.0f;
     out_oy = static_cast<f32>(rec->origin_y) / 256.0f;
+    if (metrics_only) return true;
     out.resize(static_cast<std::size_t>(out_w) * static_cast<std::size_t>(out_h));
     if (img.atlas_page) {
         for (i32 y = 0; y < out_h; ++y) {
@@ -159,8 +162,55 @@ bool HdInGameMenuRenderer::load_assets(hal::IFileSystem& files, std::string* err
     return true;
 }
 
+void HdInGameMenuRenderer::set_logo_override_enabled(bool enabled) noexcept {
+    logo_enabled_ = enabled;
+    band_compositor_.set_logo_texture(enabled ? logo_texture_ : 0);
+}
+
+void HdInGameMenuRenderer::set_logo_override(const rd::assets::RgbaImage* image) {
+    if (!gl_) return;
+    band_compositor_.set_logo_texture(0);
+    if (logo_texture_) gl_->DeleteTextures(1, &logo_texture_);
+    logo_texture_ = 0;
+    if (!image) return;
+    GLint limit = 0;
+    gl_->GetIntegerv(GL_MAX_TEXTURE_SIZE, &limit);
+    if (image->width <= 0 || image->height <= 0 || image->width > limit || image->height > limit ||
+        image->pixels.size() != std::size_t(image->width) * image->height * 4) {
+        SDL_Log("Cannot upload ui.logo with dimensions %dx%d", image->width, image->height);
+        return;
+    }
+
+    // Filter transparent edges without letting the RGB of transparent pixels
+    // bleed into the logo. The registry retains the original straight alpha.
+    auto rgba = image->pixels;
+    for (std::size_t i = 0; i < rgba.size(); i += 4) {
+        for (int c = 0; c < 3; ++c)
+            rgba[i + c] = static_cast<u8>((rgba[i + c] * rgba[i + 3] + 127) / 255);
+    }
+    gl_->ActiveTexture(GL_TEXTURE0);
+    gl_->GenTextures(1, &logo_texture_);
+    gl_->BindTexture(GL_TEXTURE_2D, logo_texture_);
+    gl_->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    gl_->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    gl_->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    gl_->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    gl_->TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, image->width, image->height, 0, GL_RGBA,
+                    GL_UNSIGNED_BYTE, rgba.data());
+    gl_->GenerateMipmap(GL_TEXTURE_2D);
+    gl_->BindTexture(GL_TEXTURE_2D, 0);
+    if (const GLenum error = gl_->GetError(); error != GL_NO_ERROR) {
+        SDL_Log("Cannot upload ui.logo (GL error %u)", error);
+        gl_->DeleteTextures(1, &logo_texture_);
+        logo_texture_ = 0;
+    }
+    set_logo_override_enabled(logo_enabled_);
+}
+
 void HdInGameMenuRenderer::shutdown() {
     if (gl_) {
+        set_logo_override(nullptr);
+        logo_enabled_ = true;
         pipeline_.delete_overlay_slot(text_slot_);
         pipeline_.delete_overlay_slot(sprite_slot_);
         band_compositor_.shutdown(pipeline_);
@@ -194,9 +244,9 @@ void HdInGameMenuRenderer::draw_menu_sprite_mapped(const EngineContext& ctx, con
     if (!sp.handle) return;
     i32 sw = 0, sh = 0;
     f32 ox = 0.0f, oy = 0.0f;
-    if (!extract_sprite(ctx.sprites, sp.handle, sprite_scratch_, sw, sh, ox, oy)) return;
+    const bool replace = logo_enabled_ && logo_texture_ && sp.handle == ctx.menu_graphics.logo;
+    if (!extract_sprite(ctx.sprites, sp.handle, sprite_scratch_, sw, sh, ox, oy, replace)) return;
 
-    pipeline_.upload_overlay_slot(sprite_slot_, sprite_scratch_, sw, sh);
     const f32 sx = static_cast<f32>(ui_canvas.w) / canvas_w;
     const f32 sy = static_cast<f32>(ui_canvas.h) / canvas_h;
     const f32 cx = static_cast<f32>(ui_canvas.x) + dst_x * sx;
@@ -207,7 +257,12 @@ void HdInGameMenuRenderer::draw_menu_sprite_mapped(const EngineContext& ctx, con
         std::max<i32>(1, static_cast<i32>(std::lround(static_cast<f32>(sw) * scale_x * sx))),
         std::max<i32>(1, static_cast<i32>(std::lround(static_cast<f32>(sh) * scale_y * sy))),
     };
-    pipeline_.draw_overlay_slot(dst, sprite_slot_, lut_row);
+    if (replace) {
+        pipeline_.defer_rgba_layer(logo_texture_, dst);
+    } else {
+        pipeline_.upload_overlay_slot(sprite_slot_, sprite_scratch_, sw, sh);
+        pipeline_.draw_overlay_slot(dst, sprite_slot_, lut_row);
+    }
 }
 
 void HdInGameMenuRenderer::draw_raw_sprite_mapped(std::span<const u8> sheet, i32 width, i32 height,

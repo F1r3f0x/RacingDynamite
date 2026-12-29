@@ -5,6 +5,7 @@
 
 #include <filesystem>
 #include <string>
+#include <vector>
 
 namespace rd::enhanced {
 
@@ -100,6 +101,7 @@ struct EnhancedConfig {
     ClassicResolution classic_resolution = ClassicResolution::res_320x200;
     bool repair_track_seams = true;
     bool perf_overlay = false;
+    std::vector<std::string> enabled_packs;
 
     bool use_hd_fonts() const noexcept {
         if (hd_fonts == HdFonts::auto_select) return procedural_chrome;

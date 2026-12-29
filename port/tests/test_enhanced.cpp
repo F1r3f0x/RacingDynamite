@@ -364,6 +364,8 @@ void test_settings_menu_and_btz_safety(const std::filesystem::path& tmp) {
     require(cfg.procedural_chrome, "HD CHROME must default to ON");
     require(cfg.hd_fonts == HdFonts::auto_select && cfg.use_hd_fonts(),
             "HD FONTS must default to AUTO with HD CHROME enabled");
+    require(cfg.enabled_packs.empty(), "installed packs must be opt-in");
+    cfg.enabled_packs = {"z_base", "a_override"};
     menu.open(cfg, false, false);
     require(menu.current_page_id() == "hub", "settings menu must open on hub page");
     require(menu.row_count() == 6, "hub page must have 6 rows");
@@ -509,8 +511,8 @@ void test_settings_menu_and_btz_safety(const std::filesystem::path& tmp) {
     menu.handle_input(rd::enhanced::MenuInput::confirm);
     menu.handle_input(rd::enhanced::MenuInput::left); // select YES
     r = menu.handle_input(rd::enhanced::MenuInput::confirm);
-    require(r.live_apply && r.save_requested && menu.working_config() == rd::enhanced::EnhancedConfig{},
-            "reset_defaults YES must reset and request save");
+    require(r.live_apply && r.save_requested && menu.working_config() == cfg,
+            "reset_defaults YES must reset settings, preserve pack selection and request save");
     require(menu.working_config().repair_track_seams, "repair_track_seams must default to true");
 
     // Verify explicit OFF values persist independently of HD CHROME.
@@ -562,6 +564,8 @@ void test_settings_menu_and_btz_safety(const std::filesystem::path& tmp) {
     require(!reloaded.procedural_chrome, "procedural_chrome=false must persist in enhanced.json");
     require(reloaded.hd_fonts == HdFonts::beveled_ttf && reloaded.use_hd_fonts(),
             "hd_fonts=beveled_ttf must persist in enhanced.json");
+    require(reloaded.enabled_packs == cfg.enabled_packs,
+            "enabled_packs must preserve user priority order in enhanced.json");
     require(read_all_bytes(tmp / "IGN_WIN.BTZ") == btz_before, "IGN_WIN.BTZ modified by Enhanced save");
 
     // Older profiles can omit graphics options and include the legacy menu_ui_mode.
@@ -574,7 +578,9 @@ void test_settings_menu_and_btz_safety(const std::filesystem::path& tmp) {
         legacy_cfg.menu_backdrop_aspect = rd::enhanced::MenuBackdropAspect::aspect_4_3;
         legacy_cfg.procedural_chrome = false;
         legacy_cfg.hd_fonts = HdFonts::lft;
+        legacy_cfg.enabled_packs = cfg.enabled_packs;
         require(rd::enhanced::load_enhanced_config(legacy_path, legacy_cfg, &err), err);
+        require(legacy_cfg.enabled_packs.empty(), "missing enabled_packs must default to an empty list");
         require(legacy_cfg.procedural_chrome, "missing procedural_chrome must default to true");
         require(legacy_cfg.hd_fonts == HdFonts::auto_select && legacy_cfg.use_hd_fonts(),
                 "missing hd_fonts must default to AUTO");
@@ -585,6 +591,11 @@ void test_settings_menu_and_btz_safety(const std::filesystem::path& tmp) {
         require(rd::enhanced::load_enhanced_config(legacy_path, legacy_cfg, &err), err);
         require(legacy_cfg.hd_fonts == HdFonts::auto_select && !legacy_cfg.use_hd_fonts(),
                 "unknown hd_fonts must fall back to AUTO");
+
+        std::ofstream(legacy_path) << R"({"enabled_packs":["z_base",false,42,"a_override"]})";
+        require(rd::enhanced::load_enhanced_config(legacy_path, legacy_cfg, &err), err);
+        require(legacy_cfg.enabled_packs == cfg.enabled_packs,
+                "ignore non-string pack entries without dropping other IDs");
     }
 
     // Back (hub row 5) closes menu and saves if dirty

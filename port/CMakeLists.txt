@@ -497,6 +497,12 @@ endif()
 
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(CD_DEPS REQUIRED IMPORTED_TARGET sndfile nlohmann_json)
+pkg_check_modules(ASSET_DEPS REQUIRED IMPORTED_TARGET libpng>=1.6 nlohmann_json)
+add_library(rd_assets_core STATIC assets/src/asset_registry.cpp)
+target_include_directories(rd_assets_core PUBLIC assets/include)
+target_link_libraries(rd_assets_core PRIVATE PkgConfig::ASSET_DEPS)
+target_compile_options(rd_assets_core PRIVATE ${RD_COMMON_FLAGS})
+
 add_library(rd_launcher STATIC
     launcher/src/launcher_config.cpp
     launcher/src/validator.cpp
@@ -616,7 +622,7 @@ if(RD_BUILD_SDL3)
         enhanced/src/enhanced_runner.cpp
     )
     target_include_directories(rd_enhanced_sdl PUBLIC enhanced/include PRIVATE apps/racing_dynamite)
-    target_link_libraries(rd_enhanced_sdl PUBLIC rd_enhanced rd_ui_gl rd_backend_headless PkgConfig::SDL3)
+    target_link_libraries(rd_enhanced_sdl PUBLIC rd_enhanced rd_assets_core rd_ui_gl rd_backend_headless PkgConfig::SDL3)
     target_compile_options(rd_enhanced_sdl PRIVATE ${RD_COMMON_FLAGS})
     add_executable(racing_dynamite
         apps/racing_dynamite/main.cpp
@@ -681,6 +687,12 @@ if(RD_BUILD_SDL3)
         set_tests_properties(${rd_gl_tests} PROPERTIES SKIP_RETURN_CODE 77)
     endif()
 endif()
+
+add_executable(rd_assets_tests tests/test_assets.cpp)
+target_link_libraries(rd_assets_tests PRIVATE rd_assets_core PkgConfig::ASSET_DEPS)
+target_compile_options(rd_assets_tests PRIVATE ${RD_COMMON_FLAGS})
+target_link_options(rd_assets_tests PRIVATE ${RD_LINK_FLAGS})
+add_test(NAME rd_assets_tests COMMAND rd_assets_tests)
 
 add_executable(rd_core_tests
     tests/test_core.cpp

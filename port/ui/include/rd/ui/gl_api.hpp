@@ -15,6 +15,7 @@ struct GlApi {
     void(APIENTRY* ClearColor)(GLfloat r, GLfloat g, GLfloat b, GLfloat a) = nullptr;
     void(APIENTRY* Clear)(GLbitfield mask) = nullptr;
     void(APIENTRY* ClearBufferuiv)(GLenum buffer, GLint drawbuffer, const GLuint* value) = nullptr;
+    void(APIENTRY* ColorMask)(GLboolean red, GLboolean green, GLboolean blue, GLboolean alpha) = nullptr;
     void(APIENTRY* Enable)(GLenum cap) = nullptr;
     void(APIENTRY* Disable)(GLenum cap) = nullptr;
     void(APIENTRY* BlendFunc)(GLenum sfactor, GLenum dfactor) = nullptr;

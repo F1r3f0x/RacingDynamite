@@ -1,6 +1,7 @@
 #include "headless_backend.hpp"
 #include "../enhanced/src/enhanced_sdl_input.hpp"
 
+#include <rd/assets/asset_registry.hpp>
 #include <rd/core/engine.hpp>
 #include <rd/core/formats/persistence_formats.hpp>
 #include <rd/core/gfx/menu_widgets.h>
@@ -1141,6 +1142,88 @@ void check_car_stat_labels(const rd::enhanced::GlApi& gl, rd::EngineContext& ctx
     ctx.menu = saved;
 }
 
+void check_logo_override(const rd::enhanced::GlApi& gl, rd::enhanced::HdInGameMenuRenderer& hd,
+                         rd::EngineContext& ctx, const auto& draw) {
+    // At 1280x720 the 173x57 logo is 346x114 pixels on the 480x360 controller.
+    // Single-pixel stripes check that neither the retail sprite nor its palette
+    // is used to resample this texture. The other strips exercise both alpha cases.
+    constexpr int w = 346, h = 114;
+    rd::assets::RgbaImage logo{w, h, std::vector<rd::u8>(w * h * 4)};
+    for (int y = 0; y < h; ++y) {
+        for (int x = 0; x < w; ++x) {
+            auto* pixel = logo.pixels.data() + (y * w + x) * 4;
+            pixel[0] = x & 1 ? 227 : 27;
+            pixel[1] = y < h / 2 ? 41 : 193;
+            pixel[2] = 213;
+            pixel[3] = x < 114 ? 0 : x < 230 ? 255 : 128;
+        }
+    }
+    const auto original = logo.pixels;
+    const auto saved = ctx.menu;
+    auto read = [&] {
+        std::vector<rd::u8> pixels(w * h * 4);
+        gl.ReadPixels(466, 720 - 40 - h, w, h, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+        GLint mask[4]{};
+        gl.GetIntegerv(GL_COLOR_WRITEMASK, mask);
+        require(mask[0] && mask[1] && mask[2] && mask[3], "Logo leaked GL color mask");
+        check_menu_gl(gl, "ui.logo");
+        return pixels;
+    };
+    hd.backdrop().render(hd.pipeline(), 1280, 720, rd::ui::BackdropAspect::cover);
+    const auto backdrop = read();
+    for (bool chrome : {false, true}) {
+        auto capture = [&](bool closed = false) {
+            require(draw(chrome, false, closed), "Logo menu render failed");
+            return read();
+        };
+        const auto retail = capture();
+        hd.set_logo_override(&logo);
+        const auto replacement = capture();
+        int removed = 0;
+        for (int y = 0; y < h; ++y) {
+            for (int x = 0; x < w; ++x) {
+                const int src = (y * w + x) * 4, dst = ((h - 1 - y) * w + x) * 4;
+                const int alpha = logo.pixels[src + 3];
+                for (int c = 0; c < 3; ++c) {
+                    const int expected = (logo.pixels[src + c] * alpha +
+                                          backdrop[dst + c] * (255 - alpha) + 127) / 255;
+                    if (std::abs(replacement[dst + c] - expected) > 2)
+                        throw std::runtime_error("ui.logo scale, orientation or alpha error at " +
+                                                 std::to_string(x) + "," + std::to_string(y));
+                    if (!alpha && retail[dst + c] != backdrop[dst + c]) ++removed;
+                }
+            }
+        }
+        require(removed > 100, "Logo transparency probe missed the retail artwork");
+        require(!has_non_black(capture(true), w, 0, h, 0, w), "ui.logo escaped closed iris");
+        hd.set_logo_override_enabled(false);
+        require(capture() == retail, "Disabling ui.logo did not restore the retail image");
+        hd.set_logo_override_enabled(true);
+        require(capture() == replacement, "Re-enabling ui.logo lost the replacement");
+        require(draw(chrome, true, false) && read() == replacement,
+                "HD fonts changed the logo");
+
+        // Idle credits use the 320x200 scene. A notice overlaps the logo here.
+        ctx.menu.idle_time = 2770.0;
+        const auto idle = capture();
+        require(rd_menu_notify(&ctx.menu.notices, "NOTICE", 60.0), "Cannot queue logo notice");
+        require(capture() != idle, "ui.logo covered the notice layer");
+        ctx.menu.notices = {};
+        hd.set_logo_override(nullptr);
+        require(capture() != idle, "Idle credits did not use ui.logo");
+        ctx.menu.idle_time = 0;
+        require(capture() == retail, "Clearing ui.logo did not restore the retail image");
+    }
+    ctx.menu.active_page = 24;
+    require(draw(true, true, false), "Cannot draw Language Selection");
+    const auto languages = read();
+    hd.set_logo_override(&logo);
+    require(draw(true, true, false) && read() == languages, "ui.logo appeared on Language Selection");
+    hd.set_logo_override(nullptr);
+    require(logo.pixels == original, "Logo upload changed the source image");
+    ctx.menu = saved;
+}
+
 void run_hd_in_game_menu_checks(const rd::enhanced::GlApi& gl, rd::enhanced::GlUiRenderer& ui) {
     rd::enhanced::HdInGameMenuRenderer hd_menu;
     std::string err;
@@ -1255,6 +1338,7 @@ void run_hd_in_game_menu_checks(const rd::enhanced::GlApi& gl, rd::enhanced::GlU
     check_menu_iris(gl, ui, "Main menu", draw_hd, {.row = 0});
     ctx.menu.pending_callback = 0;
     ctx.menu.transition_timers = {};
+    check_logo_override(gl, hd_menu, ctx, draw_hd);
 
     // 2. Render representative pages (including Car Select page 16 with 3D MENUCAR.MSH)
     //    and verify read-only EngineContext invariant.
@@ -1427,6 +1511,9 @@ void run_hd_in_game_menu_checks(const rd::enhanced::GlApi& gl, rd::enhanced::GlU
     GLuint fbo = 0, tex = 0;
     gl.GenFramebuffers(1, &fbo);
     gl.GenTextures(1, &tex);
+    // F1 renders the HD side of the wipe into an offscreen target.
+    const rd::assets::RgbaImage marker{1, 1, {29, 205, 173, 255}};
+    hd_menu.set_logo_override(&marker);
     for (const auto& res : kHdMenuRes) {
         gl.BindTexture(GL_TEXTURE_2D, tex);
         gl.TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, res.w, res.h, 0, GL_RGBA, GL_UNSIGNED_BYTE,
@@ -1450,7 +1537,11 @@ void run_hd_in_game_menu_checks(const rd::enhanced::GlApi& gl, rd::enhanced::GlU
         gl.BindFramebuffer(GL_FRAMEBUFFER, fbo);
         gl.PixelStorei(GL_PACK_ALIGNMENT, 4);
         gl.ReadPixels(8, res.h / 2 - 32, 64, 64, GL_RGBA, GL_UNSIGNED_BYTE, edge.data());
+        std::array<rd::u8, 4> center{};
+        gl.ReadPixels(res.w / 2, res.h - res.h / 8, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, center.data());
         gl.BindFramebuffer(GL_FRAMEBUFFER, 0);
+        require(std::equal(center.begin(), center.end(), marker.pixels.begin()),
+                std::string("Offscreen ui.logo missing at ") + res.name);
         require(has_non_black(edge, 64, 0, 64, 0, 64),
                 std::string("HD menu Cover left edge is black at ") + res.name);
 
@@ -1467,6 +1558,7 @@ void run_hd_in_game_menu_checks(const rd::enhanced::GlApi& gl, rd::enhanced::GlU
         require(!has_non_black(edge, 64, 0, 64, 0, 64),
                 std::string("HD menu 4:3 left pillarbox is not black at ") + res.name);
     }
+    hd_menu.set_logo_override(nullptr);
     gl.DeleteFramebuffers(1, &fbo);
     gl.DeleteTextures(1, &tex);
 

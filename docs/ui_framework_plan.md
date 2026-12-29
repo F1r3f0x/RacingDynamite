@@ -135,6 +135,8 @@ Centralizes loading (via `PosixCaseInsensitiveVfs` pre-game, or borrowing direct
 
 ### Menu and overlay layers
 
+Enhanced Edition can replace the retail logo with [`ui.logo`](asset_pack_architecture.md#active-phase-1-format). The indexed menu pass marks the logo rectangle and retains the background indices. Later sprites can cover those marks. At resolve the shader composites the PNG over the remaining marked pixels, using the indexed wave light level when needed. Use this path only on the Enhanced side of a graphics switch. The edition picker retains its own retail artwork.
+
 - **Controller layout** – The edition picker, Settings, network dialog and retail pages `0..23` use `IgnitionMenuController` and a centered `480×360` layout. Changing HD CHROME or HD FONTS preserves the hit rectangles.
 - **Shared layers** – After the indexed scene resolves, `IgnitionMenuRenderer::render_layers` draws the requested band groups, foreground, corners, iris and notices in order. `MenuLayers` supplies the logical size, viewport and target FBO. Language Selection, idle credits and race menus can use their own scene coordinates. See [procedural chrome](asset_pack_architecture.md#52-procedural-hd-chrome-proceduralchromerenderer).
 - **Clay labels** – `ClayGlRenderer` draws an `ignition_pill` command behind each hint or toast. In HD mode it flushes pending geometry, fits a capsule to the Clay box, then restores the target, blending and clip for the text. The toast opacity applies to both the band and glyphs.

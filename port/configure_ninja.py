@@ -229,6 +229,16 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
     def obj_name(src):
         return 'obj/' + src.replace('/', '__').replace('.cpp', '.o')
 
+    png_flags = subprocess.check_output(['pkg-config', '--cflags', 'libpng >= 1.6'], text=True).strip()
+    png_libs = subprocess.check_output(['pkg-config', '--libs', 'libpng >= 1.6'], text=True).strip()
+    asset_include = f'-I{PORT_ROOT}/assets/include'
+    for src in ['assets/src/asset_registry.cpp', 'tests/test_assets.cpp']:
+        lines.append(f'build {obj_name(src)}: cxx {PORT_ROOT}/{src}')
+        lines.append(f'  cxxflags = $cxxflags {asset_include} {png_flags}')
+    lines.append(f'build librd_assets_core.a: ar {obj_name("assets/src/asset_registry.cpp")}')
+    lines.append(f'build rd_assets_tests: link {obj_name("tests/test_assets.cpp")} librd_assets_core.a')
+    lines.append(f'  ldflags = $ldflags {png_libs}')
+
     for src in CORE_SRCS + HEADLESS_SRCS + LAUNCHER_SRCS + ENHANCED_SRCS + UI_CORE_SRCS + MOD_TOOLS_CORE_SRCS + APP_SRCS + TEST_SRCS:
         if src == 'core/src/audio/sample_banks.cpp':
             lines.append(f'build {obj_name(src)}: cxx {PORT_ROOT}/{src} | sample_banks.inc')
@@ -281,6 +291,8 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
         for src in sdl + ['tests/test_sdl.cpp', 'tests/test_enhanced_gl.cpp', 'tests/test_ui_gl.cpp']:
             lines.append(f'build {obj_name(src)}: cxx {PORT_ROOT}/{src}')
             extra_inc = f' -I{PORT_ROOT}/apps/racing_dynamite' if src.startswith('enhanced/') else ''
+            if src.startswith('enhanced/') or src == 'tests/test_enhanced_gl.cpp':
+                extra_inc += f' {asset_include}'
             lines.append(f'  cxxflags = $cxxflags -I{PORT_ROOT}/backends/sdl3{extra_inc} {cflags}')
         tests = obj_name('tests/test_sdl.cpp')
         gl_tests = obj_name('tests/test_enhanced_gl.cpp')
@@ -293,13 +305,13 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
         lines.append(f'  ldflags = $ldflags {libs}')
         lines.append(f'build librd_launcher_ui.a: ar {obj_name(sdl[1])}')
         lines.append(f'build librd_enhanced_sdl.a: ar {obj_name(sdl[2])} {obj_name(sdl[3])} {obj_name(sdl[4])} {obj_name(sdl[5])}')
-        lines.append(f'build rd_enhanced_gl_tests: link {gl_tests} librd_enhanced_sdl.a librd_enhanced.a librd_ui_gl.a librd_ui_core.a librd_backend_headless.a librd_core.a')
-        lines.append(f'  ldflags = $ldflags {libs} {ft_libs}')
+        lines.append(f'build rd_enhanced_gl_tests: link {gl_tests} librd_enhanced_sdl.a librd_assets_core.a librd_enhanced.a librd_ui_gl.a librd_ui_core.a librd_backend_headless.a librd_core.a')
+        lines.append(f'  ldflags = $ldflags {libs} {ft_libs} {png_libs}')
         lines.append(f'build rd_ui_gl_tests: link {ui_gl_tests} librd_ui_gl.a librd_ui_core.a librd_backend_headless.a librd_core.a')
         lines.append(f'  ldflags = $ldflags {libs} {ft_libs}')
         app_objs = f'{obj_name(sdl[0])} {obj_name(sdl[6])} {obj_name(sdl[7])}'
-        lines.append(f'build racing_dynamite: link {app_objs} librd_launcher_ui.a librd_enhanced_sdl.a librd_launcher.a librd_enhanced.a librd_ui_gl.a librd_ui_core.a librd_backend_headless.a librd_core.a')
-        lines.append(f'  ldflags = $ldflags {libs} {ft_libs}')
+        lines.append(f'build racing_dynamite: link {app_objs} librd_launcher_ui.a librd_enhanced_sdl.a librd_assets_core.a librd_launcher.a librd_enhanced.a librd_ui_gl.a librd_ui_core.a librd_backend_headless.a librd_core.a')
+        lines.append(f'  ldflags = $ldflags {libs} {ft_libs} {png_libs}')
 
         mod_tools_srcs = [
             'mod_tools/src/imgui_host.cpp',
@@ -313,10 +325,10 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
             lines.append(f'  cxxflags = $cxxflags {imgui_inc} {cflags}')
         mod_tools_objs = ' '.join(obj_name(s) for s in mod_tools_srcs)
         lines.append(f'build librd_mod_tools.a: ar {mod_tools_objs}')
-        lines.append(f'build racing_dynamite_tools: link {obj_name("apps/racing_dynamite_tools/main.cpp")} librd_mod_tools.a librd_mod_tools_core.a librd_imgui.a librd_enhanced_sdl.a librd_enhanced.a librd_ui_gl.a librd_ui_core.a librd_backend_headless.a librd_core.a')
-        lines.append(f'  ldflags = $ldflags {libs} {ft_libs}')
-        lines.append(f'build rd_mod_tools_gl_tests: link {obj_name("tests/test_mod_tools_gl.cpp")} librd_mod_tools.a librd_mod_tools_core.a librd_imgui.a librd_enhanced_sdl.a librd_enhanced.a librd_ui_gl.a librd_ui_core.a librd_backend_headless.a librd_core.a')
-        lines.append(f'  ldflags = $ldflags {libs} {ft_libs}')
+        lines.append(f'build racing_dynamite_tools: link {obj_name("apps/racing_dynamite_tools/main.cpp")} librd_mod_tools.a librd_mod_tools_core.a librd_imgui.a librd_enhanced_sdl.a librd_assets_core.a librd_enhanced.a librd_ui_gl.a librd_ui_core.a librd_backend_headless.a librd_core.a')
+        lines.append(f'  ldflags = $ldflags {libs} {ft_libs} {png_libs}')
+        lines.append(f'build rd_mod_tools_gl_tests: link {obj_name("tests/test_mod_tools_gl.cpp")} librd_mod_tools.a librd_mod_tools_core.a librd_imgui.a librd_enhanced_sdl.a librd_assets_core.a librd_enhanced.a librd_ui_gl.a librd_ui_core.a librd_backend_headless.a librd_core.a')
+        lines.append(f'  ldflags = $ldflags {libs} {ft_libs} {png_libs}')
 
     lines += ['rule race_c', '  command = python3 $in $out']
     lines.append(f'build sample_banks.inc: race_c {PORT_ROOT}/sample_banks.py {PORT_ROOT.parent}/decomp/src/audio.c')
@@ -508,7 +520,7 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
     lines.append(f'build rd_enhanced_tests: link {obj_name(TEST_SRCS[17])} librd_enhanced.a librd_ui_core.a librd_backend_headless.a librd_core.a')
     lines.append(f'build rd_ui_tests: link {obj_name(TEST_SRCS[18])} librd_ui_core.a librd_backend_headless.a librd_core.a')
     lines.append(f'build rd_mod_tools_tests: link {obj_name(TEST_SRCS[19])} librd_mod_tools_core.a librd_backend_headless.a librd_core.a')
-    lines.append('default rd_headless rd_core_tests rd_ext80_tests rd_phase4_tests rd_phase5_tests rd_phase5b_tests rd_raster_tests rd_audio_tests rd_input_tests rd_road_tests rd_vehicle_tests rd_scene_tests rd_ground_tests rd_timing_tests rd_camera_tests rd_dynamics_tests rd_ai_tests rd_launcher_tests rd_enhanced_tests rd_ui_tests rd_mod_tools_tests')
+    lines.append('default rd_headless rd_assets_tests rd_core_tests rd_ext80_tests rd_phase4_tests rd_phase5_tests rd_phase5b_tests rd_raster_tests rd_audio_tests rd_input_tests rd_road_tests rd_vehicle_tests rd_scene_tests rd_ground_tests rd_timing_tests rd_camera_tests rd_dynamics_tests rd_ai_tests rd_launcher_tests rd_enhanced_tests rd_ui_tests rd_mod_tools_tests')
     lines.append('')
 
     if soft_ext80:

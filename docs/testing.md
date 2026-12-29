@@ -6,7 +6,7 @@ Always wrap build and test commands with the workspace storage-guarded launcher 
 
 ---
 
-## 1. Native C++20 CTest Suite (`25` tests / `24` executables)
+## 1. Native C++20 CTest Suite (`26` tests / `25` executables)
 
 All native unit and subsystem tests live in `port/tests/test_*.cpp` and are registered in [`port/CMakeLists.txt`](../port/CMakeLists.txt):
 
@@ -14,6 +14,7 @@ All native unit and subsystem tests live in `port/tests/test_*.cpp` and are regi
 | :--- | :--- | :--- |
 | `rd_sdl_tests` | `port/tests/test_sdl.cpp` | SDL3 backend, window/surface lifecycle, profiles, settings, virtual joystick + SDL3 gamepad default mapping (triggers, D-Pad, axial filter, Start/Back, UI hints), intro/race/results flow |
 | `rd_sdl_no_device` | `port/tests/test_sdl.cpp` (`--no-device`) | Headless/no-audio-device startup and safe fallback |
+| `rd_assets_tests` | `port/tests/test_assets.cpp` | Headless pack discovery, saved and CLI order, duplicate IDs, PNG alpha and size limits, unsafe paths, symlinks and fallback. Requires libpng 1.6 and nlohmann_json. |
 | `rd_core_tests` | `port/tests/test_core.cpp` | Portable types, 32-bit pool handles, misaligned `BinaryReader`/`BinaryWriter`, engine lifecycle, CD TOC, menu settings/navigation |
 | `rd_ext80_tests` | `port/tests/test_ext80.cpp` | `SoftExt80` IEEE-754 binary80 vs hardware x87 (`0` ULP conversions/arithmetic/sqrt/floor/ceil, `<=1` ULP trig, 66-bit `pi/2` signatures, `320×200 p=13` and `640×480 p=5` wave boundaries, drift angle) |
 | `rd_phase4_tests` | `port/tests/test_phase4_formats.cpp` | Foundation utilities, math, synthetic formats, and retail asset readers (`.TEX`, `.MSH`, `.3DS`, `.PLC`, `.SPL`, `.LFT`, `.FNT`, `.CDP`, `.BTZ`, `.GST`) |
@@ -37,6 +38,12 @@ All native unit and subsystem tests live in `port/tests/test_*.cpp` and are regi
 | `rd_ui_gl_tests` | `port/tests/test_ui_gl.cpp` | OpenGL 3.3 Core `GlIndexedPipeline`, `HdMenuBackdrop` (`TEST.PFM` at `720p`–`4K` Cover & `4:3`), `UiFontAtlas` (`.LFT` + FreeType2), `MenuBandCompositor`, `ProceduralChromeRenderer` (1080p, 1440p, 4K, offscreen readback and GL cleanup), `ClayGlRenderer`, and `GlHorizontalWipe` (smooth HD & pixelated retro passes) |
 | `rd_mod_tools_tests` | `port/tests/test_mod_tools.cpp` | Headless `track_diagnostics` (`.PLC` placement summaries, `.MSH`/`.SRF`/`.TRI` statistics, road-sequence validation warnings) and `ModToolRegistry` |
 | `rd_mod_tools_gl_tests` | `port/tests/test_mod_tools_gl.cpp` | Dear ImGui `ImGuiHost` docking lifecycle, offscreen `GlRaceRenderer` RGBA8 FBO viewport (`OffscreenViewport`), and `TrackSceneInspectorTool` smoke test |
+
+### Enhanced asset packs
+
+Run `python ../run-build-scratch.py -- sh -ec 'ninja -C port/build-rel rd_assets_tests && port/build-rel/rd_assets_tests'` after regenerating the standalone Ninja tree. The suite creates temporary images and manifests. It does not require a display or retail data. The SDL3 build also checks logo placement, transparent and partially transparent pixels, iris blackout and retail restoration in `rd_enhanced_gl_tests`. Configuration tests in `rd_enhanced_tests` cover save and reload of the ordered pack IDs.
+
+For an interactive check, use [two different logo packs](../README.md#enhanced-menu-logo-packs). Put the first in the profile, enable its ID, then start Enhanced with `--pack` pointing to the second. On the main menu, switch to Original Graphics with F1 and back. Check for the retail logo and then the second logo. Restart without `--pack` to see the saved logo. Verify the same behavior with bitmap chrome.
 
 ### HD CHROME and HD FONTS checks
 

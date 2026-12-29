@@ -1,8 +1,8 @@
 # Asset Pack, HD Override & Mod Content Architecture
 
-This document specifies the design, manifest schema, dual resolution architecture (`LayeredVfs` + semantic `AssetRegistry`), renderer integration bridging `GL_RG8UI` indexed rendering and `RGBA8` true-color overrides, procedural HD chrome shaders, audio/intro override hooks, additive custom content rules, authoring tools, and phased implementation roadmap for adding new and high-resolution assets to **Racing Dynamite** (Enhanced Edition).
+The Enhanced Edition loads optional presentation assets by semantic ID. The first supported image is `ui.logo`. Procedural menu chrome and beveled fonts already work without packs. Sections 2 and 9 distinguish the active format from the proposed catalog and later phases.
 
-> **Phase 2 menu chrome and beveled fonts are implemented**, including Pause and Results. HD badges, trophies and pack infrastructure remain planned. Phases 1–5 preserve the **zero-core-touch invariant** (`git diff port/core/ decomp/` empty). Phase 6 describes the limits on single-slot custom content and the optional core changes needed for larger rosters. **Play Original** remains unaffected. **`F1` / Gamepad `R3`** bypasses HD and pack overrides whenever Original Graphics is active.
+**Play Original** never opens a pack. A graphics switch changes the presentation of the current game. It cannot undo data loaded into a running simulation. Keep all presentation overrides outside the engine file system. Custom tracks and cars require an isolated session in Phase 7. Phases 1–6 keep `port/core/` and `decomp/` unchanged.
 
 ---
 
@@ -13,7 +13,7 @@ This document specifies the design, manifest schema, dual resolution architectur
 1. **2D UI, Menus, HUD, Loading Screens & Fonts** — High-resolution `RGBA8` PNG sprites and sheets (`IGN_LOGO`, car banners, track cards, flags, lobby icons, badges, trophies, HUD dials/gears/signs/start lights, track loading backdrops) plus `.TTF`/`.OTF` fonts with styled metallic bevel rendering.
 2. **Procedural HD Chrome** — Analytical GLSL signed-distance-field (SDF) replacements for `MENUBKG.DAT` stepped pill bands, `N_SYSGFX.PIC` quarter-circle rounded screen corners, and the `800×405` `Game_InitViewGradientTable` wave transition table — crisp at any resolution without upscaling bitmaps.
 3. **3D Textures (`.TEX` Overrides)** — True-color `RGBA8` page and sub-rect overrides for `MENUCAR.TEX`, `TEST.PFM` menu backdrop banks (`BALTAZAR/DATA/TEXTURES/*.TEX`), race vehicle sheets (`CARS/CARS.TEX`), shared effects (`GENERAL/*.TEX`), and circuit texture banks (`LEVELS/<TRACK>/<TRACK>.TEX`).
-4. **Audio & Intro Videos** — `.WAV`/`.FLAC`/`.OGG` SFX and soundtrack overrides decoded via `libsndfile` + `LayeredVfs`, plus HD intro clip overrides replacing the six `320×200` `IGN*.CDP` animations while keeping `rd_core` timing, skip inputs, SFX, and fades synchronized.
+4. **Audio & Intro Videos** — `.WAV`/`.FLAC`/`.OGG` SFX and soundtrack overrides decoded by separate music and sample adapters, plus HD intro clip overrides replacing the six `320×200` `IGN*.CDP` animations while keeping `rd_core` timing, skip inputs, SFX, and fades synchronized.
 5. **Additive Gameplay Content** — New custom tracks and custom cars declared through the same `pack.json` manifest, storing records and ghosts in `<profile>/enhanced_save.json` (`"custom_content"`) and `<profile>/enhanced_ghosts/` without modifying `IGN_WIN.BTZ`.
 
 ### Core Architectural Invariants
@@ -21,8 +21,8 @@ This document specifies the design, manifest schema, dual resolution architectur
 - **Read-only retail installation**: Extracted retail game files (`launcher.json` `assets_dir`) are never modified, overwritten, or repackaged.
 - **Unified pack format**: Both **built-in / bundled packs** (`<app>/packs/`) and **user / community mod packs** (`<profile>/packs/`) share the exact same `pack.json` manifest format, validation rules, and layered priority resolution.
 - **Per-asset fallback**: A partial pack that overrides only one logo, one road-sign sheet, or one track texture page seamlessly falls back to retail assets for every other Asset ID.
-- **Zero new heavy dependencies**: Reuses libraries already present and verified in the port build (`nlohmann_json 3.12`, `libpng 1.6`, `freetype2 26.7`, `libsndfile 1.2`, `SDL3 3.4`, OpenGL 3.3 Core).
-- **Strict Classic isolation**: **Play Original** never mounts Enhanced asset packs. Inside Enhanced Edition, toggling **`F1` / Gamepad `R3`** into Original Graphics bypasses `AssetRegistry`, procedural chrome, HD fonts, HD intros, and RGBA 3D textures so the frame matches `ctx.primary_surface` identically.
+- Keep `rd_assets_core` free of SDL and OpenGL. Link `libpng` and `nlohmann_json` explicitly in both build systems.
+- In Original Graphics use the indexed software surface. Apply pack images only on the Enhanced side of a wipe. The pre-game picker and launcher have no pack dependency at runtime.
 
 ---
 
@@ -30,25 +30,38 @@ This document specifies the design, manifest schema, dual resolution architectur
 
 ### Discovery Roots & Resolution Precedence
 
-Packs are discovered from four roots and stacked from **lowest** to **highest** precedence (higher priority overrides lower priority per Asset ID and per VFS relative path):
+1. Start with retail artwork. With an empty `enabled_packs` list, skip installed pack discovery.
+2. Index immediate child directories of `<executable directory>/packs/` and `<profile>/packs/` by their case-sensitive manifest IDs. A valid profile copy has precedence over an application copy of the same ID. Within one root, later directory names in byte order have precedence. Report duplicates within a root.
+3. Apply `enabled_packs` in the saved order, lowest to highest. This order also applies across roots. A manifest's `priority` cannot change it. Missing IDs produce a warning. An installed pack is never enabled just because it exists.
+4. Apply each `--pack DIR` in argument order. Each path names a pack directory directly. These session overrides work without a profile and are never written to `enhanced.json`.
+5. The last valid replacement wins **per asset**. Missing, unreadable, unsupported or malformed entries leave the previous valid image in effect. With no valid candidate, use the same indexed retail path as a launch without packs. Later phases must resolve explicit IDs before sheet or wildcard entries within a pack.
 
-| Priority Layer | Root | Purpose | Enabled In |
-| :--- | :--- | :--- | :--- |
-| **1 (Lowest)** | `assets_dir` (`launcher.json` / `--assets`) | Extracted retail 1997 game data (strictly read-only). | Original + Enhanced |
-| **2** | `<app>/packs/` | Built-in / bundled packs (e.g., `builtin_procedural_chrome`, optional first-party HD packs). | Enhanced only |
-| **3** | `<profile>/packs/` | User-installed / community mod packs, enabled and ordered via `enhanced.json` `"enabled_packs"`. | Enhanced only |
-| **4 (Highest)** | `--pack DIR` (repeatable CLI flag) | Developer / test override packs mounted last without editing `enhanced.json`. | Enhanced only |
+### Active Phase 1 format
 
-Within the same root, ties break by manifest `"priority"` (ascending: higher integer wins), then lexicographically by `"id"` for deterministic resolution.
+Place this `pack.json` beside a `ui/` directory containing your PNG.
+
+```json
+{
+  "schema_version": 1,
+  "id": "studio_logo",
+  "overrides": {
+    "ui.logo": { "path": "ui/logo.png", "logical_size": [173, 57] }
+  }
+}
+```
+
+- Require schema version 1 and an ID of 1–64 ASCII letters, digits, dots, underscores or hyphens. Exclude `.` and `..`. Use a relative path with forward slashes. Open regular files only. Reject absolute paths, empty path components, `.` and `..` components, backslashes, colons, embedded NULs and symbolic links in a pack.
+- Limit the manifest to 256 KiB and 32 levels of nesting. Limit each PNG to 32 MiB on disk, 8192 pixels per dimension and 16,777,216 pixels total. Check dimensions before allocating RGBA8 output.
+- `logical_size` is optional. If present it must equal `[173, 57]`. Actual pixel dimensions can differ. Use a matching aspect ratio to avoid stretching. Keep the original anchor, visibility rules and logical footprint.
+- Only `overrides.ui.logo` has an active handler. Additional asset types, styling, filters and gameplay entries below are future designs. Pack data cannot change player settings. Restart Enhanced Edition to load changes. The F2 reset preserves this list.
 
 ### Pack Directory Layout
 
-Initially, every pack is a plain directory containing `pack.json` and referenced assets. Reading is abstracted behind an `IPackSource` interface (`exists`, `read_file`, `list_dir`) so a `.zip` / `.rdpack` archive backend can be added later without changing `AssetRegistry` or any renderer:
+Phase 1 reads plain directories. This layout reserves directories for later phases. A future archive source must enforce the same input limits.
 
 ```text
 <pack_root>/
 ├── pack.json              # Required manifest (schema_version = 1)
-├── raw/                   # Optional 1:1 LayeredVfs retail-path overrides (.WAV, .PAT, .COL, .MSH, .SRF, ...)
 ├── ui/                    # Menu/system RGBA8 PNGs (IGN_LOGO, flags, car banners, track cards, badges)
 ├── hud/                   # Race HUD RGBA8 PNGs (dial, gears, signs, start lights, trophies, podium banners)
 ├── loading/               # Track loading backdrops (loading.track.0..6)
@@ -60,7 +73,7 @@ Initially, every pack is a plain directory containing `pack.json` and referenced
 └── cars/                  # Optional additive custom car bundles + <CAR>.json sidecars
 ```
 
-### `pack.json` Manifest Schema
+### Proposed extended `pack.json` example
 
 ```json
 {
@@ -70,13 +83,6 @@ Initially, every pack is a plain directory containing `pack.json` and referenced
   "version": "1.0.0",
   "author": "Author Name",
   "description": "High-resolution UI, HUD, textures, audio, and custom content example.",
-  "priority": 100,
-  "style_flags": {
-    "procedural_chrome": true,
-    "analytical_wave": true,
-    "prefer_beveled_ttf": false
-  },
-  "vfs_overrides": "raw/",
   "overrides": {
     "ui.logo": {
       "path": "ui/ign_logo.png",
@@ -125,8 +131,8 @@ Initially, every pack is a plain directory containing `pack.json` and referenced
     }
   },
   "audio": {
-    "music.track.02": "audio/music/track02.flac",
-    "sfx.cars.cooper.00_a": "audio/sfx/cooper_idle_hq.wav"
+    "audio.music.track.02": "audio/music/track02.flac",
+    "audio.sfx.cars.cooper.00_a": "audio/sfx/cooper_idle_hq.wav"
   },
   "video": {
     "video.intro.ign1": {
@@ -161,11 +167,11 @@ Initially, every pack is a plain directory containing `pack.json` and referenced
 
 ### New `enhanced.json` Fields
 
-[`EnhancedConfig`](../port/enhanced/include/rd/enhanced/enhanced_config.hpp) reads and writes `procedural_chrome` and `hd_fonts` in schema version 1. Missing keys use the defaults below. Unrecognized font modes also select `auto`. The `enabled_packs` and `hd_textures` fields are planned.
+[`EnhancedConfig`](../port/enhanced/include/rd/enhanced/enhanced_config.hpp) reads and writes `enabled_packs`, `procedural_chrome` and `hd_fonts` in schema version 1. Missing keys use the defaults below. Unrecognized font modes also select `auto`. The `hd_textures` field is planned for Phase 6.
 
 ```json
 {
-  "enabled_packs": ["builtin_procedural_chrome", "example_hd_pack"],
+  "enabled_packs": ["studio_logo", "example_hd_pack"],
   "procedural_chrome": true,
   "hd_textures": true,
   "hd_fonts": "auto"
@@ -174,45 +180,30 @@ Initially, every pack is a plain directory containing `pack.json` and referenced
 
 | Field | Values | Default | Behavior |
 | :--- | :--- | :--- | :--- |
-| `"enabled_packs"` | `string[]` (pack IDs, lowest → highest priority) | `["builtin_procedural_chrome"]` | Controls active packs and explicit override order. |
+| `"enabled_packs"` | `string[]` (pack IDs, lowest → highest priority) | `[]` | Controls active packs and explicit override order. |
 | `"procedural_chrome"` | `bool` | `true` | Live **Enhanced Settings → GRAPHICS → HD CHROME** switch for menu and race capsules, hints, toasts, rounded corners and the iris. Works without a pack. |
 | `"hd_textures"` | `bool` | `true` | Enables the `RgbaSceneRenderer` path whenever active packs supply `RGBA8` `.TEX` overrides for the current scene. |
 | `"hd_fonts"` | `"auto"` \| `"lft"` \| `"beveled_ttf"` | `"auto"` | Live **GRAPHICS → HD FONTS** choice. AUTO follows HD CHROME. OFF selects `.LFT` bitmaps. ON requests beveled FreeType text regardless of chrome. |
 
 ---
 
-## 3. Dual Resolution Architecture & Module Map
+## 3. Presentation assets and gameplay data
 
 ```mermaid
 flowchart TD
-    PACKS["Pack Roots (app/packs, profile/packs, --pack)"] --> PM["PackManager (manifest scan, order, validation)"]
-    RETAIL["Retail assets_dir (read-only)"] --> LVFS["LayeredVfs (hal::IFileSystem)"]
-    PM -->|"raw/ VFS layers"| LVFS
-    PM -->|"semantic overrides"| REG["AssetRegistry (rd_assets_core - zero SDL/GL)"]
-
-    ORIG["Play Original / F1 Classic"] -->|"Bypass packs completely"| RETAIL_DIRECT["Direct PosixCaseInsensitiveVfs + ctx.primary_surface"]
-
-    ENH["EnhancedRunner (port/enhanced/)"] --> LVFS
-    ENH --> REG
-    LVFS -->|"1:1 .WAV/.PAT/.COL/.MSH/.SRF/.TRI"| CORE["port/core/ (librd_core.a) - UNTOUCHED"]
-    REG --> CACHE["GpuAssetCache (RGBA8 mipmaps, LRU, hot-reload)"]
-    CACHE --> OVL["HdOverlayPass (post-resolve RGBA8 quads + iris mask)"]
-    CACHE --> RGBA3D["RgbaSceneRenderer (opt-in when HD .TEX active)"]
-    ENH --> UI["GlUiRenderer"]
-    UI --> MENU["IgnitionMenuRenderer"]
-    MENU --> PROC["rd_ui_gl ProceduralChromeRenderer (SDF bands, corners, wave)"]
-    ENH --> PIPE["GlIndexedPipeline (bit-exact GL_RG8UI default path)"]
-    PIPE --> OVL
-    PIPE -->|"resolved menu or race scene"| MENU
-    RGBA3D --> OVL
-    OVL --> CLAY["ClayGlRenderer (port/ui/)"]
-    CLAY --> IMGUI["ImGuiHost (racing_dynamite_tools only)"]
+    PACKS["Ordered directories"] --> REG["AssetRegistry in rd_assets_core"]
+    REG --> MENU["Enhanced menu artwork"]
+    REG --> FUTURE["Future HUD, texture and media adapters"]
+    RETAIL["Read-only retail files"] --> CORE["Engine"]
+    CORE --> CLASSIC["Indexed software surface"]
+    CORE --> MENU
+    CLASSIC --> SWITCH["F1 or R3 presentation switch"]
+    MENU --> SWITCH
 ```
 
-### Why Both `LayeredVfs` and `AssetRegistry` Are Required
+The Enhanced runner reads the profile and command-line options before the first menu draw. Its registry owns decoded images until upload. Upload once per session with premultiplied alpha and mipmaps. If the GPU cannot accept the selected image, log a warning and keep the retail logo. A renderer can use a replacement without modifying `ctx.menu_graphics` or `ctx.primary_surface`. Play Original never constructs a pack registry.
 
-1. **`LayeredVfs`** implements [`rd::hal::IFileSystem`](../port/core/include/rd/core/hal/vfs.hpp) on top of [`PosixCaseInsensitiveVfs`](../port/backends/headless/headless_backend.hpp). It transparently serves **format-compatible retail overrides** — `.WAV`/`.PAT` audio, `music/track02..08.{flac,ogg,wav}`, `.COL` palettes, or custom retail-format `.MSH`/`.PLC`/`.SRF`/`.TRI` track files — with zero changes to `port/core/`.
-2. **`AssetRegistry`** resolves modern **true-color HD assets** (`RGBA8` PNGs, `.TTF`/`.OTF` fonts, HD intro sequences, and additive content metadata) by **stable semantic Asset IDs**. This insulates artists and mod authors from fragile 1997 byte offsets (such as `0xfb4e` inside `N_SYSGFX.PIC`, `rd_menu_image()` slices in `BILAR.PIC`/`TRK_SPR.PIC`, `rd_hud_layouts` pixel rectangles, or `999`/`0x567e`/`0x56d7` offsets inside `N_SYSG_2.PIC`) and lets the renderer distinguish indexed retail bitmaps from true-color `RGBA8` replacements.
+Reserve `LayeredVfs` for a future explicitly selected custom-content session. Allow only validated files in the chosen slot. A general `raw/` directory must never shadow retail files. Provide case-insensitive lookup, deterministic directory entries with correct file types, bounded size queries and reads, and no writes. Keep save and texture-cache paths separate. Create the session before the first affected engine load. Return to retail by discarding the session and reloading retail state.
 
 ### Module & Build-Target Map
 
@@ -220,16 +211,18 @@ All new libraries, executables, and tests are registered in **both** [`port/CMak
 
 | Module / Directory | Target | Dependencies | Responsibility |
 | :--- | :--- | :--- | :--- |
-| `port/assets/` *(headless)* | `rd_assets_core` (STATIC) | `rd_core`, `nlohmann_json`, `libpng` | `IPackSource` (`FolderPackSource`), `PackManager`, `pack.json` validation, `LayeredVfs`, semantic `AssetRegistry`, PNG decoder, and retail template exporter logic. **Zero SDL/GL dependency** (fully headless-testable). |
-| `port/assets/` *(SDL3 + GL3)* | `rd_assets_gl` (STATIC) | `rd_assets_core`, `rd_ui_gl`, `SDL3`, `freetype2` | `GpuAssetCache` (lazy `RGBA8` upload, mipmaps, anisotropy, hot-reload), `HdOverlayPass` (ordered post-resolve quads with wave/iris mask uniforms) and `IIntroClipSource`. |
-| `port/ui/` | `rd_ui_gl` | SDL3, OpenGL 3.3 Core | `IgnitionMenuRenderer::render_layers` coordinates the foreground with `ProceduralChromeRenderer` bands, corners and iris in the resolved framebuffer. |
-| `port/enhanced/` | `rd_enhanced` / `rd_enhanced_sdl` | `rd_assets_gl` *(new)* | Wires `AssetRegistry` into `HdInGameMenuRenderer`, `GlRaceRenderer` (including native Pause/Results + `RgbaSceneRenderer`), and `EnhancedRunner` (loading screens, intros, `F2` pack manager). |
-| `port/mod_tools/` | `racing_dynamite_tools` | `rd_mod_tools`, `rd_assets_gl` | Adds `--export-assets OUT_DIR` CLI template exporter and dockable **Asset Pack Inspector** (`IModTool`) with texture preview and one-click hot-reload. |
-| `port/tests/` | `rd_assets_tests`, `rd_assets_gl_tests` | `rd_assets_core` / `rd_assets_gl` | CTest suites verifying manifest parsing, priority stacking, path-traversal rejection, `LayeredVfs`, per-asset fallback, procedural SDF rendering, iris masking, and `F1`/`R3` bypass. |
+| `port/assets/` | `rd_assets_core` | `nlohmann_json`, `libpng` | Folder discovery, bounded validation, ordered resolution and PNG decoding. |
+| `port/enhanced/` | `rd_enhanced` | `rd_core`, `rd_ui_core` | Headless configuration and profile persistence. |
+| `port/enhanced/` | `rd_enhanced_sdl` | `rd_enhanced`, `rd_assets_core`, `rd_ui_gl`, SDL3 | Load the registry and render the menu logo. Keep GPU resources on the rendering thread. |
+| `port/ui/` | `rd_ui_gl` | SDL3, OpenGL, FreeType | Shared menu layers, chrome, fonts and transitions. No pack discovery. |
+| `port/tests/` | `rd_assets_tests` | `rd_assets_core`, libpng | Generated packs, image decoding, validation, order and fallback without a display. |
+| `port/tests/` | `rd_enhanced_tests`, `rd_enhanced_gl_tests` | Enhanced libraries | Settings persistence and rendered menu checks. |
+
+In Phase 3, share GPU caching and ordered compositing between SDL consumers as needed. Keep the exporter logic headless. Dispatch `racing_dynamite_tools --export-assets` before creating ImGui or a GL context.
 
 ---
 
-## 4. Complete Semantic Asset ID Catalog
+## 4. Semantic asset catalog (planned except for `ui.logo`)
 
 Every visual, font, texture, audio, and video asset inventoried from the retail disc receives a stable semantic Asset ID. Retail dimensions reflect the original files inspected from `IGN_WIN.EXE` assets (see [`formats/pic.md`](formats/pic.md), [`formats/menubkg_dat.md`](formats/menubkg_dat.md), [`formats/lft.md`](formats/lft.md), [`formats/cdp.md`](formats/cdp.md), and [`formats/tex_tab.md`](formats/tex_tab.md)).
 
@@ -270,7 +263,7 @@ Enhanced Edition selects tier 2 (`800×600` `H_` assets) where available via `se
 | `hud.gear.{0..8}` | `H_PAN2.PIC` (rects `4..12`) | `256×320` sheet | Gear indicator (`R`, `N`, `1`–`7` frames) |
 | `hud.label.{lap,time,pos}` | `H_PAN1.PIC` (rects `0..2`) | `256×256` sheet | Race readout label plates |
 | `hud.start_light.{0..3}` | `N_PANGFX.PIC` (rect `33` base) | `227×271` sheet | Starting countdown light sequence |
-| `hud.sign.{0..15}` | `H_SIGNS.PIC` (4×4 grid) | `64×64` ea. (`256×256` sheet) | Turn, jump, fork & wrong-way road signs |
+| `hud.sign.{0..15}` | `H_SIGNS.PIC` (4×4 grid) | `56×56` each, top-left `224×224` of the `256×256` high-tier sheet | Turn, jump, fork & wrong-way road signs |
 | `hud.podium_banner.{0..2}` | `N_SYSG_2.PIC` (`999`, `0x567e`, `0x56d7`) | `89×84` ea. (`242×172` sheet) | In-race 1st / 2nd / 3rd finish banners |
 | `hud.trophy.{0..3}.{0..2}` | `POKAL.PIC` (4 leagues × 3 places) | `61×93` to `69×136` ea. (`207×426` sheet) | Championship podium & award trophies |
 | `hud.pursue.{bar,car.*}` | Pursue progress sprites (`N_SYSGFX.PIC`) | Various | Pursue mode progress bar & racer markers |
@@ -300,8 +293,8 @@ Both **whole-page overrides** (drop-in `1024×1024` / `2048×2048` PNG replacing
 
 | Semantic Asset ID Pattern | Retail Source File | Format | Override Mechanism |
 | :--- | :--- | :--- | :--- |
-| `audio.music.track.{02..08}` | `music/track02..08.flac` (from CD/GOG) | Red Book audio | `LayeredVfs` / `pack.json` `"audio"` → `TocCdAudio` (`libsndfile`) |
-| `audio.sfx.<bank>.<name>` | `CARS/*/SOUND/*`, `LEVELS/*/SOUND/*`, menu banks | `.WAV` / `.PAT` PCM | `LayeredVfs` or `pack.json` `"audio"` → `SampleBanks` (`libsndfile`) |
+| `audio.music.track.{02..08}` | `music/track02..08.flac` (from CD/GOG) | Red Book audio | Music resolver for track probing and playback |
+| `audio.sfx.<bank>.<name>` | `CARS/*/SOUND/*`, `LEVELS/*/SOUND/*`, menu banks | `.WAV` / `.PAT` PCM | Sample decoder and bank adapter |
 | `video.intro.{ign1,ign2,ign3_0,ign3_1,ign3_2,ign3_3}` | `BALTAZAR/DATA/IGN*.CDP` (522 total frames) | `320×200` 8-bit RLE | `IIntroClipSource` (PNG sequence or future video codec) |
 
 ---
@@ -310,16 +303,15 @@ Both **whole-page overrides** (drop-in `1024×1024` / `2048×2048` PNG replacing
 
 Because [`GlIndexedPipeline`](../port/ui/include/rd/ui/gl_indexed_pipeline.hpp) stores 8-bit palette indices in `GL_RG8UI` until `resolve()`, true-color HD `RGBA8` PNGs and anti-aliased fonts cannot pass through `GL_RG8UI` without losing color fidelity and smooth alpha edges. The integration handles all three rendering tiers cleanly while preserving the 4-pass GL state contract from [`ui_framework_plan.md`](ui_framework_plan.md#strict-4-pass-gl-state-contract).
 
-### 5.1 2D UI, Menus, Loading Screens, HUD, Pause & Results (`HdOverlayPass`)
+### 5.1 Mixed indexed and RGBA layers
 
-Keep `GlIndexedPipeline` untouched for all un-overridden retail sprites and LUT compositing, and add an ordered post-resolve **`HdOverlayPass`** running after `GlIndexedPipeline::resolve()` (strict GL state order: **`GlIndexedPipeline` → `GlFrameBlitter` → `HdOverlayPass` / `ClayGlRenderer` → `ImGuiHost`**):
+Preserve painter order, viewport clipping and transitions across both formats. Flattening all indexed layers and then drawing only replacements on top would let a replacement dial cover the needle. Sort or composite the **whole affected stack**, including indexed fallbacks.
 
-- **Per-item override dispatch**: At each draw site in [`HdInGameMenuRenderer`](../port/enhanced/include/rd/enhanced/hd_in_game_menu_renderer.hpp) and [`GlRaceRenderer`](../port/enhanced/src/gl_race_renderer.cpp):
-  - If `AssetRegistry` has an `RGBA8` override for that Asset ID, **skip** writing the sprite into the `GL_RG8UI` scratch buffer and push a sorted `HdQuad` (layer index, logical `320×200` or HUD viewport rect, pivot/origin, rotation angle, scale, tint/alpha, linear mipmapped texture handle).
-  - If no override exists, execute the exact existing `GL_RG8UI` path unchanged.
-- **Wave & iris mask synchronization**: Supply the active wave/iris transition progress (`m.opening_timer` / `m.pending_callback` / countdown wave) to `HdOverlayPass`'s fragment shader so HD logos, banners, and cards are clipped and darkened identically during *Ignition*'s circle wave transitions instead of floating above them.
-- **Pause and Results artwork** – The bands and beveled text already render at framebuffer resolution. Future `HdOverlayPass` work adds pack fonts, rank badges and trophies to the same foreground. Read `ctx.world.pause` and `ctx.world.results` without modifying their contents.
-- **HD track loading screens**: In `EnhancedRunner`, check `AssetRegistry` for `loading.track.<track_index>` (plus `ui.loading_emblem`) before falling back to `GlFrameBlitter::draw_frame_4_3()`.
+- For `ui.logo`, mark the destination in the two low coverage bits of the indexed buffer with value 3. Preserve the backdrop index. Later opaque draws replace the marker. At resolve, sample the premultiplied RGBA texture only at marked pixels. Draw the RGBA image over the background at display resolution before later content, using the original visibility and layout. Alpha must reveal the backdrop. Match the indexed wave when HD CHROME is off and the procedural iris when it is on. Keep the original indexed path if the logo is absent.
+- For other artwork, use explicit compositing boundaries or carry coverage through the indexed scene to resolve. Keep car and track previews in order. Specify whether card labels are baked into a replacement before drawing dynamic stat labels.
+- Draw each HUD viewport independently in the order background, dial, needle and turbo, hub and digits, then foreground overlays. Keep Pause and Results above the HUD. Verify a dial-only override with moving needles, split screen and bitmap pause panels.
+- In loading screens, treat the opaque background and transparent loading emblem separately. Preserve loading progress and the current fallback when only one is supplied.
+- Keep overlays within the appropriate wipe target. Restore the caller's framebuffer, viewport, scissor, blend, depth, texture and VAO state at pass boundaries.
 
 ### 5.2 Procedural HD Chrome (`ProceduralChromeRenderer`)
 
@@ -331,7 +323,7 @@ Keep `GlIndexedPipeline` untouched for all un-overridden retail sprites and LUT 
 
 In Enhanced Edition, [`GlUiRenderer`](../port/enhanced/src/gl_ui_renderer.cpp) owns one [`IgnitionMenuRenderer`](../port/ui/src/ignition_menu_renderer.cpp). Its `render_layers` method draws the requested layers into the resolved target in order. Bands come first, followed by foreground content, rounded corners, the iris and active notices. This also applies to offscreen wipe targets.
 
-- **Controller pages** include Enhanced Settings, the network dialog and retail pages `0..23`. [`HdInGameMenuRenderer`](../port/enhanced/src/hd_in_game_menu_renderer.cpp) supplies the indexed scene and uses the same controller path for all 24 retail pages. The backdrop, logo and showcase hooks finish before resolve. Captions and sliders follow the capsules. For bitmap glyphs, the foreground shader removes the matching retail band fill. Settings over a paused race omits the logo and corners.
+- **Controller pages** include Enhanced Settings, the network dialog and retail pages `0..23`. [`HdInGameMenuRenderer`](../port/enhanced/src/hd_in_game_menu_renderer.cpp) supplies the indexed scene and uses the same controller path for all 24 retail pages. The backdrop and showcase hooks finish before resolve. A replacement logo uses the coverage marker described above. Captions and sliders follow the capsules. For bitmap glyphs, the foreground shader removes the matching retail band fill. Settings over a paused race omits the logo and corners.
 - **Language Selection and idle credits** retain their `320×200` positions on a 4:3 canvas. `HdInGameMenuRenderer` draws the flags or credits artwork into the indexed scene. It submits credit rows, foreground text, corners, iris and notices to the shared renderer.
 - **Race menus** use [`GlRaceRenderer`](../port/enhanced/src/gl_race_renderer.cpp) to supply Pause, quit and restart confirmations, Results and retry choices. The shared renderer places capsules below labels, icons and scores. It respects the row reveal in Results and draws the race corners and iris. The HUD retains its retail fonts, sprites and scale.
 - **Hints and toasts** use Clay layout. `ClayGlRenderer` borrows the menu's chrome renderer for `ignition_pill` commands and multiplies the capsule opacity by the toast fade.
@@ -344,7 +336,7 @@ The pre-game picker, menu captions, credits, Pause, Results, hints and toasts sh
 
 On both Car Select pages, each of the eleven 186×61 cards in `BILAR.PIC` already contains ACC, TURBO, SPEED and GRIP. When a beveled font is available and active, the renderer copies the selected card and fills each label area with the background color from the same row. It fits the scaled glyphs to 92% of the original area’s width and height, aligned to the right and centered vertically. The fit uses the visible glyph bounds on both axes so the scale applies once. The labels scale with the preview. The gauges and vehicle logos keep their original pixels. HD FONTS OFF and the bitmap fallback use the unmodified card. At the midpoint of a car change, the card and its labels shrink to zero together.
 
-**Remaining Phase 2 work** covers HD rank badges and trophies. Their retail sprites remain in use.
+Phase 3 adds rank badges and trophies with the other pack artwork. Their retail sprites remain in use.
 
 ### 5.3 True-Color 3D `.TEX` Overrides (`RgbaSceneRenderer`)
 
@@ -355,8 +347,8 @@ Because `GlIndexedPipeline` rasterizes 3D triangles into `GL_RG8UI` and performs
   - Identical 64-bit Hor+ projection and frustum culling ([`lisa_projection.cpp`](../port/enhanced/src/lisa_projection.cpp)).
   - Identical `16,384`-bucket painter's order and [`TrackSeamStitcher`](../port/enhanced/include/rd/enhanced/track_seam_stitcher.hpp).
   - **Per-page hybrid binding**: overridden pages bind mipmapped, anisotropically filtered `RGBA8` textures (with optional sub-rect patch compositing at load time onto an upscaled page copy); un-overridden pages bind retail indexed pixels resolved through the live `256×1` palette texture (supporting partial HD texture packs seamlessly).
-  - **Analytic LUT-to-RGB shading & blending**: `.TAB` Gouraud shading becomes RGB brightness modulation; `.SHD` / `transparency` opcodes (`7`, `8`, `18`, `19`, `20`, `22`, `23`) extend and reuse [`fit_lut_blend_table()`](../port/enhanced/include/rd/enhanced/lut_blend.hpp) via `glBlendFunc(GL_ONE, GL_SRC_ALPHA)` (and alpha-cutout discard); live rain darkening and lightning flashes apply as a global RGB color-grade uniform derived from palette delta.
-- **`F1` / `R3` Classic toggle**: Unaffected — Classic mode always presents `ctx.primary_surface` directly via `GlFrameBlitter`.
+  - Use each renderer's existing material `mode` and `lut_id`. Race opcodes 18 and 22 use cutouts, 19 and 23 use `.SHD`, and 8 uses `.PAN`. Menu cars use transparency for 19 and 23. Retain a source-index texture for the LUT row and coverage when the color image is RGBA. Use [the affine blend fit](../port/enhanced/include/rd/enhanced/lut_blend.hpp) only for compatible rows. Test opaque index zero, cutouts, shaded and translucent materials under weather and lightning.
+- The Original side of an F1 or R3 switch uses the software surface via `GlUiRenderer::draw_indexed_4_3`.
 
 ---
 
@@ -364,10 +356,9 @@ Because `GlIndexedPipeline` rasterizes 3D triangles into `GL_RG8UI` and performs
 
 ### Soundtrack & SFX
 
-- Both [`TocCdAudio`](../port/backends/headless/headless_backend.hpp) and [`SampleBanks`](../port/core/include/rd/core/audio/sample_banks.hpp) already load through `hal::IFileSystem` and `libsndfile`.
-- Mounting `LayeredVfs` in Enhanced mode immediately enables:
-  - Drop-in replacement of `music/track02..08.{flac,ogg,wav}` and `CARS/`/`LEVELS/` `.WAV`/`.PAT` SFX via a pack's `raw/` directory.
-  - Semantic remapping via `pack.json` `"audio"` entries (decoding high-sample-rate `.WAV`/`.FLAC`/`.OGG` through `libsndfile` into `formats::SoundSampleData` without touching `port/core/`).
+[`TocCdAudio`](../port/backends/headless/cd_audio.cpp) probes and streams native paths with `sf_open`. Route both operations through the same selected track source. Resolve `audio.music.track.02` through `.08` per track and fall back to the configured music directory or TOC. Keep explicit music-source options authoritative. Confirm that selection, duration and playback agree after a failed override.
+
+[Sample groups](../port/core/src/formats/audio_formats.cpp) enumerate `.WAV`, `.PAT`, `.XI` and `.RW8` files through the game file system. A separate Enhanced adapter must decode supported replacements with bounded sample counts and convert them to a supported representation before bank loading. Preserve rates, loops, bank order and sample IDs. Do not mount arbitrary raw files. Verify actual mixed samples and fallback for corrupt inputs. F1 changes graphics only.
 
 ### HD Intro Clips (`IGN1.CDP` … `IGN3_3.CDP`)
 
@@ -375,7 +366,7 @@ Add an `IIntroClipSource` hook checked by `EnhancedRunner` while `ctx.intro.elap
 
 - **Zero-dependency default backend**: `PngSequenceIntroSource` — reads numbered `RGBA8` PNG frames from the pack directory (`frame_0000.png`, …) with a small ring buffer of decoded frames.
 - **Optional future codec backend**: `IIntroClipSource` keeps a clean seam for adding a lightweight video decoder (e.g., `pl_mpeg`, `libtheora`, or `dav1d`) later without coupling the core asset layer to any codec library.
-- **Exact `rd_core` synchronization**: Frame selection tracks `ctx.intro.clip` and `ctx.intro.frame`, while `rd_core` continues to own skip inputs, audio playback, white/black palette fades (`rd_menu_fade`), and transition into the Main Menu.
+- Follow the [core intro clock](../port/core/src/menu/intro.cpp). `frame` counts decoded frames across all clips. At a boundary `clip` already names the next clip while the last image of the previous clip remains visible. For positive counts map `frame - 1` through the cumulative clip lengths to a zero-based image. Keep the initial blank frame and the final same-tick menu handoff. Apply the equivalent palette fade to RGBA. Test both sides of every boundary, skipped frames and player skip. Do not advance a second video clock.
 
 ---
 
@@ -383,11 +374,12 @@ Add an `IIntroClipSource` hook checked by `EnhancedRunner` while `ctx.intro.elap
 
 Building on [`track_architecture_and_editor.md`](track_architecture_and_editor.md) and [`EnhancedSave::custom_content()`](../port/enhanced/include/rd/enhanced/enhanced_save.hpp):
 
-### Tier A — Zero-Core-Touch Single-Slot Mounting (Phases 6a)
+### Tier A — Isolated single-slot sessions (Phase 7)
 
-- Packs declare `"tracks"` (compiled `.MSH`/`.PLC`/`.SRF`/`.TRI`/`.POS`/`.TEX`/`.COL`/`.TAB`/`.SHD`/`.PAN`/`.PIC` + `base_theme: 0..6` + `track.json`) and `"cars"` (`.MSH`/`.TEX` + handling metadata + `car.json`).
-- Enhanced Edition mounts the selected custom track on demand into a retail slot through `LayeredVfs` while keeping all vanilla constraints (`≤ 51,200 × 51,200` world box, `Y ≤ 1,800`, `≤ 500–550` `.PLC` objects for unmodified `rd_core` safety).
-- Leaderboard times, unlocks, and 32-bit ghost recordings persist strictly under `<profile>/enhanced_save.json` (`"custom_content"`) and `<profile>/enhanced_ghosts/` — `IGN_WIN.BTZ` stays byte-identical.
+- Validate each track's compiled files, metadata, theme, references and geometry against [the track constraints](track_architecture_and_editor.md). Mount only the declared slot. Keep custom sessions out of retail multiplayer and ghost comparisons. F1 shows the software view of the selected content. Return to retail by starting a clean retail session.
+- The [vehicle loader](../port/core/src/race/vehicles.cpp) expects one shared `CARS.PLC` and `CARS.MSH` bank with bodies and wheels for all eleven cars. Rebuild offsets and placements for the selected slot, preserve the other ten and keep compiled base handling. Treat custom handling as a separate future engine change.
+- Before any custom load, isolate all live progress, best times and ghosts by content ID and version, track and car. Route imports, race results, settings saves, resets and shutdown to `enhanced_save.json` and `enhanced_ghosts/`. Never merge custom state into the retail profile. Compare `IGN_WIN.BTZ` and every `GHOSTS/*.GST` byte before and after a best time, reset, exit, restart and return to retail. Test two packs using the same slot.
+- [Ghost capture](../port/core/include/rd/core/formats/ghost_capture.h) currently records 16-bit poses. Defer 32-bit recording until a full-precision capture path and versioned format exist. Widening a stored value cannot recover missing precision.
 
 ### Tier B — Expanded Roster Beyond 7 Tracks / 11 Cars (Future Optional Core Extension)
 
@@ -401,10 +393,11 @@ Any future expansion must be gated behind an explicit opt-in Enhanced config str
 
 ---
 
-## 8. Authoring Tooling, Asset Exporter & Hot-Reload (`port/mod_tools/`)
+## 8. Planned authoring tools, asset exporter and hot reload (`port/mod_tools/`)
 
 1. **Retail Template Exporter (`racing_dynamite_tools --export-assets OUT_DIR`)**:
-   - Reads the user's extracted retail files via `PosixCaseInsensitiveVfs` and exports every UI sprite, sliced banner/card/icon, HUD tier-2 sheet/rect, road sign tile, podium banner, trophy, loading screen, `.LFT` glyph sheet, and `.TEX` page as cleanly named `RGBA8` PNGs (with transparent alpha from palette index `0`), alongside a pre-populated `pack.json` skeleton matching Section 4's Asset IDs.
+   - Read retail files through `PosixCaseInsensitiveVfs`. Export per-asset PNGs and a matching manifest. Use the active HUD source rectangles for the 16 high-tier signs. Tile 15 starts at (168, 168) and measures 56 by 56. A complete 4 by 4 grid covers 224 by 224 pixels.
+   - Choose the palette and alpha rule for each use. Keep index zero opaque on loading screens and opaque texture draws. Discard it only for cutouts. Preserve the source index or a separate mask when a page has several uses. Test a round trip for each material type.
    - Artists and AI/pixel-art upscalers can drop in `2×`/`4×`/`8×` replacements without decoding `.PIC`, `.LFT`, or packed byte offsets.
    - Exported retail PNGs are generated locally by the user and **never** committed to Git.
 2. **In-Game Pack Manager (`F2` Enhanced Settings → Asset Packs)**:
@@ -413,7 +406,7 @@ Any future expansion must be gated behind an explicit opt-in Enhanced config str
 3. **Mod Tools Inspector (`racing_dynamite_tools` — `AssetPackInspectorTool : IModTool`)**:
    - Lists every registered Asset ID, shows the winning pack (or `retail fallback`), dimensions, and override format.
    - Displays live `RGBA8` texture previews and `pack.json` validation warnings.
-   - Provides a one-click **Reload Packs** button (`GpuAssetCache::invalidate_all()`) for instant artist iteration without restarting the app.
+   - On **Reload Packs**, rediscover and validate the manifest stack, decode images and prepare GPU resources. Swap the complete set at a frame boundary. Keep the previous valid set on failure. Require a new session for gameplay changes.
 
 ---
 
@@ -421,20 +414,23 @@ Any future expansion must be gated behind an explicit opt-in Enhanced config str
 
 | Phase | Scope | Verification Gate |
 | :--- | :--- | :--- |
-| **Phase 1** | `rd_assets_core`: `IPackSource` (`FolderPackSource`), `PackManager`, `pack.json` parser/validator, `LayeredVfs`, semantic `AssetRegistry`, PNG decoder, and `--export-assets` template exporter. Dual CMake + Ninja wiring. | `rd_assets_tests` passes in `build-san` & `build-rel` (priority stacking, partial fallback, path-traversal rejection, `LayeredVfs`, exporter round-trip); `git diff port/core/ decomp/` empty. |
-| **Phase 2** | **Implemented** shared SDF bands, analytical corners and iris, beveled FreeType text, live HD CHROME and HD FONTS settings and Original Graphics bypass. **Remaining** HD badges and trophies. | `rd_ui_gl_tests` checks 1080p, 1440p and 4K rendering and GL cleanup. `rd_enhanced_tests` checks persistence and live changes. `rd_enhanced_gl_tests` checks glyphs, both render paths, blackout, notices, Pause confirmations and Results reveal. Run Release and ASan/UBSan builds. |
-| **Phase 3** | `GpuAssetCache` + `HdOverlayPass` wired into `HdInGameMenuRenderer`, `GlRaceRenderer::draw_hud_viewport`, and `EnhancedRunner` loading screens (with wave/iris masking). | Partial-pack override + fallback GL tests, iris-wipe clipping check, and `F1`/`R3` instant bypass test (`run_instant_classic_toggle_check`). |
-| **Phase 4** | Audio overrides (`LayeredVfs` + `pack.json` `"audio"` via `libsndfile`) and `IIntroClipSource` (`PngSequenceIntroSource` synced to `ctx.intro.clip`/`frame` & `rd_menu_fade`). | Audio bank/music override tests and synthetic frame-sequence intro sync/skip tests pass in `build-san` & `build-rel`. |
-| **Phase 5** | `RgbaSceneRenderer` opt-in 3D `RGBA8` pipeline supporting whole-page and sub-rect `.TEX` overrides across `MENUCAR.TEX`, `TEST.PFM`, and race tracks (hybrid per-page fallback + `fit_lut_blend_table` shading). | Partial HD `.TEX` fallback GL test across `1080p`/`1440p`/`4K`, zero-override bit-exact `GL_RG8UI` parity unchanged, and recorded `rd_enhanced_gl_tests --bench` frame-time check. |
-| **Phase 6** | Additive Tier A custom track/car mounting (`enhanced_save.json` + `enhanced_ghosts/` isolation), `F2` **Asset Packs** submenu, and `racing_dynamite_tools` **Asset Pack Inspector** with live hot-reload. | Custom track mount test confirms `IGN_WIN.BTZ` remains byte-identical; hot-reload runs leak-free under ASan/UBSan; full CTest suite + `pre-commit` pass. |
+| **1. Foundation and logo** | Implemented `rd_assets_core`, ordered profile and CLI discovery, bounded folder and PNG reads, `ui.logo` in Enhanced menus. | Test collisions, saved order, two CLI packs, corrupt overrides, traversal and symlinks, transparency, chrome modes, iris, Classic bypass and restoration. Build with CMake and standalone Ninja. |
+| **2. Chrome and fonts** | Implemented SDF capsules, corners, iris, beveled text and live choices. | Keep the UI, Enhanced and GL regressions for both styles, Pause, Results and graphics switches. |
+| **3. Menu artwork and tools** | Cards, flags, badges, trophies, loading artwork and fonts. Add the exporter, pack manager and inspector incrementally. | Test fallback, crop and alpha round trips, mixed layers, reordering and failed reloads. |
+| **4. HUD** | Dial, gears, signs, countdown and finish sprites. | Check per-viewport ordering, pause, moving needles and high-tier sign bounds. |
+| **5. Media** | Explicit soundtrack and sample adapters, synchronized intro sequences. | Verify actual playback, fallback, fades, clip boundaries, skip and handoff. |
+| **6. Scene textures** | Mixed RGBA and indexed pages and sub-rectangles. | Check scene-specific materials, no-pack parity, 1080p to 4K and frame times. |
+| **7. Custom sessions** | Validated slot mounting, car bank assembly and isolated progress. | Verify unchanged retail saves and ghosts across the full lifecycle, and every unaffected car. |
+
+Run release and sanitizer tests for each change. Keep generated test packs in the guarded scratch directory. Register tests in both build systems.
 
 ---
 
 ## 10. Recorded Pitfalls & Architectural Invariants
 
-1. **Zero-core-touch & `F1`/`R3` instant Classic bypass**: Never mutate `ctx.primary_surface`, `ctx.menu_graphics`, `ctx.world`, or `IGN_WIN.BTZ` when resolving or rendering HD overrides. When `classic_graphics` is enabled, bypass `AssetRegistry`, `ProceduralChromeRenderer`, `HdOverlayPass`, `RgbaSceneRenderer`, and `IIntroClipSource` completely.
-2. **4-pass GL 3.3 Core state hygiene**: Every pass boundary (including post-resolve menu chrome) must explicitly restore `BindFramebuffer(0)`, viewport, `GL_SCISSOR_TEST`, `GL_DEPTH_TEST`, `GL_BLEND`, VAO `0`, and `GL_TEXTURE0` with texture 2D unbound.
+1. **Zero-core-touch & `F1`/`R3` instant Classic bypass**: Never mutate `ctx.primary_surface`, `ctx.menu_graphics`, `ctx.world`, or `IGN_WIN.BTZ` when resolving or rendering HD overrides. Bypass all visual overrides on the Original side of a switch. During the wipe the Enhanced side can still use its own artwork.
+2. **GL 3.3 Core state hygiene**. Restore the caller's target after offscreen passes. Restore the default framebuffer and clean GL state at the end of the frame.
 3. **Resolution-independent logical coordinates** – Controller pages use `480×360` square-pixel units. Other callers pass their scene rectangle and logical dimensions to `render_layers`. Keep retail page geometry and race overlays aligned with their source viewport.
-4. **Preserve dynamic lighting & transition effects**: Weather darkening, lightning flashes, `MENU.TAB` translucency, and circle/iris wave wipes must be passed as uniforms/masks to `HdOverlayPass` and `RgbaSceneRenderer` so HD assets integrate naturally rather than looking pasted over the scene.
+4. **Preserve dynamic lighting & transition effects**: Weather darkening, lightning flashes, `MENU.TAB` translucency, and circle/iris wave wipes must be passed as uniforms/masks to the appropriate composition and scene shaders so HD assets integrate naturally rather than looking pasted over the scene.
 5. **Security & path-traversal validation in `pack.json`**: Reject absolute paths, `..` traversal components, and symlinks escaping a pack or profile root (matching [`profile.hpp`](../port/apps/racing_dynamite/profile.hpp) conventions). Enforce bounded PNG dimensions (e.g., `<= 8192×8192`) and bounded file sizes before allocation.
 6. **Dual build wiring & storage hygiene**: Register all new sources, libraries, and tests in **both** [`port/CMakeLists.txt`](../port/CMakeLists.txt) and [`port/configure_ninja.py`](../port/configure_ninja.py). Keep exported retail PNGs, user packs, and large binary assets out of Git to honor the workspace storage discipline.

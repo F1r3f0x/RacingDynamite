@@ -102,6 +102,10 @@ class GlIndexedPipeline {
     void draw_overlay_buffer(const PixelRect& dst, IndexedOverlaySlot& slot,
                              std::span<const u8> pixels, i32 tex_w, i32 tex_h, i32 lut_row = 3);
 
+    // One premultiplied RGBA layer per menu frame. Keep the palette backdrop
+    // for transparent pixels and let subsequent indexed draws cover the layer.
+    void defer_rgba_layer(GLuint texture, const PixelRect& dst);
+
     // For HD captions over bitmap menus, return the indexed texture with the wave
     // light level in the high bits of its coverage channel. Valid until the next draw.
     GLuint draw_wave_overlay(const PixelRect& canvas, f32 progress, bool retain_light = false);
@@ -189,6 +193,10 @@ class GlIndexedPipeline {
     GLint resolve_u_divider_x_ = -1;
     GLint resolve_u_filter_linear_ = -1;
     GLint resolve_u_overlay_ = -1;
+    GLint resolve_u_rgba_ = -1;
+    GLint resolve_u_rgba_rect_ = -1;
+    GLuint rgba_layer_ = 0; // Borrowed until resolve.
+    PixelRect rgba_rect_{};
 
     // Paired RG8UI framebuffers
     GLuint idx_fbo_ = 0;

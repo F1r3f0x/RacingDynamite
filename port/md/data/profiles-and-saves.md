@@ -8,7 +8,7 @@ Share progress, unlocks, best times, and ghosts between Original and Enhanced Ed
 
 - `<profile>/IGN_WIN.BTZ`: untouched 1,431-byte version-30 retail binary settings, unlocks, key bindings, and records (Original + Enhanced).
 - `<profile>/GHOSTS/*.GST`: untouched 302,412-byte Time Trial ghosts for the 7 retail tracks (Original + Enhanced).
-- `<profile>/enhanced.json`: versioned (`schema_version = 1`) display, frame-rate, interpolation, and rendering settings (Enhanced only).
+- `<profile>/enhanced.json`: versioned (`schema_version = 1`) display, frame-rate, interpolation, rendering settings and the ordered `enabled_packs` list (Enhanced only). Do not save command-line pack paths.
 - `<profile>/enhanced_save.json`: versioned (`schema_version = 1`) future Enhanced progression (`unlocks`, `track_records`, `championships`, `custom_content`) (Enhanced only).
 - `<profile>/enhanced_ghosts/`: ghost directory for future Enhanced-only tracks and cars (Enhanced only).
 - `<pref>/launcher.json`: versioned (`schema_version = 1`) asset root, music/TOC paths, source kind, and validation timestamp (Launcher).

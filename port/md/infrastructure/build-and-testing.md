@@ -15,6 +15,8 @@ Keep builds reproducible, warning-clean, and storage-safe across Clang, GCC, San
   3. Static zero-x87 audit on `librd_core.a` when `SoftExt80` is enabled.
   4. `.githooks/pre-commit` (`tools/workflow.py check --staged`) for `decomp/` qualification.
 
+- Build `rd_assets_core` and `rd_assets_tests` with libpng and nlohmann_json. Run the tests without SDL or a display. Keep pack fixtures in the test scratch directory.
+
 ## Tricky Aspects
 
 - Run the three GL tests with the system video driver. Use exit code 77 when the required display or assets are unavailable. For release checks use `-DRD_REQUIRE_GL_TESTS=ON` with SDL3. A skipped GL test must fail this check. The UI suite still runs fallback graphics without retail assets and reports the missing retail coverage as a skip. Keep leak detection enabled on the X11 sanitizer run.

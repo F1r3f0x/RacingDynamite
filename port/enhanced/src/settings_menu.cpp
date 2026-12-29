@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace rd::enhanced {
@@ -392,7 +393,10 @@ MenuStepResult EnhancedSettingsMenu::apply_event(const rd::ui::MenuStepEvent& ev
 
     if (ev.action_triggered) {
         if (ev.action_id == "reset_defaults") {
-            cfg_ = EnhancedConfig{};
+            // The settings pages do not manage the installed pack selection.
+            EnhancedConfig defaults;
+            defaults.enabled_packs = std::move(cfg_.enabled_packs);
+            cfg_ = std::move(defaults);
             dirty_ = false;
             sync_items_from_config();
             res.live_apply = true;

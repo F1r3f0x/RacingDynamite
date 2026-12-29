@@ -41,6 +41,7 @@ bool load_gl_api(GlApi& api, std::string* error) {
     RD_LOAD_GL(ClearColor);
     RD_LOAD_GL(Clear);
     RD_LOAD_GL(ClearBufferuiv);
+    RD_LOAD_GL(ColorMask);
     RD_LOAD_GL(Enable);
     RD_LOAD_GL(Disable);
     RD_LOAD_GL(BlendFunc);

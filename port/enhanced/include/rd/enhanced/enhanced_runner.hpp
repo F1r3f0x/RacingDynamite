@@ -3,6 +3,7 @@
 
 #include <filesystem>
 #include <functional>
+#include <vector>
 
 namespace rd::headless {
 class TcpTransport;
@@ -20,6 +21,7 @@ struct EnhancedRunOptions {
     std::filesystem::path toc_override;
     std::filesystem::path music_override;
     std::filesystem::path profile_path;
+    std::vector<std::filesystem::path> cli_packs;
     std::filesystem::path ghost_path;
     std::filesystem::path debug_socket;
     bool intro = true;

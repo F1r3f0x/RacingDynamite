@@ -17,7 +17,7 @@ Racing Dynamite is a pure C reconstruction of the Windows version of *Ignition* 
 ### Prerequisites
 
 - **Assets**: Extract the retail game assets (and optional music) into `build/port-assets/data` — see [running the SDL3 game](docs/portable_cpp_plan.md#running-the-sdl3-game).
-- **Build tools & libraries**: SDL3, `freetype2`, `libsndfile`, `nlohmann_json`, `pkg-config`, Clang or GCC, Python 3, and Ninja (or CMake).
+- **Build tools & libraries**: SDL3, `freetype2`, `libsndfile`, `libpng` 1.6 or later, `nlohmann_json`, `pkg-config`, Clang or GCC, Python 3, and Ninja (or CMake).
 - **Optional HD menu lettering** uses a bold sans-serif font installed on Linux. If the face or a glyph is unavailable, the game uses the original bitmap lettering.
 
 ### Build
@@ -62,6 +62,7 @@ Launch with `port/build-rel/racing_dynamite` (recommended Release build for Enha
 - `--assets DIR` takes priority over the saved installation in `launcher.json` and the local `build/port-assets` fallback. This also applies to scripted, ghost and LAN launches.
 - `--music-dir DIR`: Stream soundtrack tracks from a folder without `toc.json`.
 - `--profile DIR`: Use an isolated settings and ghost profile directory.
+- `--pack DIR` loads a [menu logo pack](#enhanced-menu-logo-packs) for this Enhanced session. Repeat the option to apply packs in order.
 - `--no-intro`: Skip the 6 intro clips on startup.
 - `--race-ghost FILE`: Drive against a recorded `.GST` ghost (e.g. `build/ghosts/original/MOOSEJAW.GST`).
 - `--host IPv4:PORT` / `--join IPv4:PORT`: Bypass the Network Game dialog to connect directly.
@@ -78,6 +79,22 @@ Press `F2` and open **GRAPHICS** to change menus, including Pause, confirmations
 The pre-game edition picker uses both HD effects. Original Graphics and Play Original bypass them. The race HUD keeps its original fonts, sprites and scale. See the [menu rendering details](docs/asset_pack_architecture.md#52-procedural-hd-chrome-proceduralchromerenderer).
 
 Both editions share records, unlocks and ghosts. Enhanced keeps its display choices separate and preserves Original’s resolution and viewport on race exit. In a LAN race, the simulation continues during local pause, Enhanced Settings and focus loss. Enhanced skips duplicate software drawing after texture sampling finishes. Switching back to Original graphics uses the next fresh software frame without advancing the simulation for the switch.
+
+### Enhanced menu logo packs
+
+Enhanced Edition can replace the menu logo with a PNG. Create a directory with a `logo.png` and this `pack.json` file. The image can have transparency. A 692×228 image gives four times the original resolution on each axis.
+
+```json
+{
+  "schema_version": 1,
+  "id": "my_logo",
+  "overrides": { "ui.logo": { "path": "logo.png" } }
+}
+```
+
+Try it once with `port/build-rel/racing_dynamite --mode enhanced --pack /path/to/my_logo`. For a persistent choice, put the pack directory in `<profile>/packs/` or in `packs/` beside the executable. Add `"enabled_packs": ["my_logo"]` to the existing `enhanced.json` object and restart Enhanced Edition. An empty list disables installed packs.
+
+The last valid entry wins. Command-line packs take precedence over the saved list. Invalid files produce a diagnostic and fall back to the preceding valid image or the retail logo. Original Graphics and Play Original retain retail art. Only `ui.logo` is supported in this phase. See [the format and roadmap](docs/asset_pack_architecture.md#active-phase-1-format).
 
 ### Controls
 

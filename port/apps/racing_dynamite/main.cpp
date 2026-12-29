@@ -17,6 +17,8 @@
 #include <iostream>
 #include <memory>
 #include <optional>
+#include <utility>
+#include <vector>
 
 namespace {
 std::filesystem::path default_profile() {
@@ -46,6 +48,7 @@ void capture(const std::filesystem::path& root, unsigned& sequence, std::span<co
 
 int run(int argc, char** argv) {
     std::filesystem::path explicit_assets, music_dir, ghost, socket, profile_path;
+    std::vector<std::filesystem::path> cli_packs;
     bool intro = true;
     bool perf_overlay = false;
     bool force_launcher = false;
@@ -84,6 +87,9 @@ int run(int argc, char** argv) {
             socket = argv[++i];
         else if (arg == "--profile" && i + 1 < argc)
             profile_path = argv[++i];
+        else if (arg == "--pack" && i + 1 < argc && argv[i + 1][0] &&
+                 !std::string_view(argv[i + 1]).starts_with("--"))
+            cli_packs.emplace_back(argv[++i]);
         else if (arg == "--assets" && i + 1 < argc) {
             explicit_assets = argv[++i];
         } else if (arg == "--music-dir" && i + 1 < argc)
@@ -97,7 +103,7 @@ int run(int argc, char** argv) {
             if (result.ec != std::errc{} || result.ptr != end || !limit) return 2;
         } else {
             std::cerr << "Usage: racing_dynamite [--launcher] [--mode original|enhanced] [--perf-overlay] [--host IPv4:PORT | --join IPv4:PORT] [--debug-socket PATH] [--assets DIR] [--music-dir DIR] [--profile DIR] [--no-intro] "
-                         "[--race-ghost FILE] [--ticks N]\n";
+                         "[--pack DIR]... [--race-ghost FILE] [--ticks N]\n";
             return 2;
         }
     }
@@ -175,6 +181,7 @@ int run(int argc, char** argv) {
         opts.toc_override = toc_override;
         opts.music_override = music_override;
         opts.profile_path = profile_path;
+        opts.cli_packs = std::move(cli_packs);
         opts.ghost_path = ghost;
         opts.debug_socket = socket;
         opts.intro = intro;

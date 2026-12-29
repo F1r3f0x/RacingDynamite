@@ -16,6 +16,10 @@
 #include <string>
 #include <vector>
 
+namespace rd::assets {
+struct RgbaImage;
+}
+
 namespace rd::ui {
 struct MenuText;
 }
@@ -37,6 +41,8 @@ class HdInGameMenuRenderer {
 
     bool init(const rd::ui::GlApi& api, std::string* error = nullptr);
     bool load_assets(hal::IFileSystem& files, std::string* error = nullptr);
+    void set_logo_override(const rd::assets::RgbaImage* image);
+    void set_logo_override_enabled(bool enabled) noexcept;
     void shutdown();
 
     static bool can_render_hd(const EngineContext& ctx) noexcept;
@@ -85,6 +91,8 @@ class HdInGameMenuRenderer {
     rd::ui::MenuBandCompositor band_compositor_;
     rd::ui::MenuAssetBundle menu_assets_;
     bool assets_loaded_ = false;
+    GLuint logo_texture_ = 0;
+    bool logo_enabled_ = true;
 
     rd::ui::IndexedOverlaySlot sprite_slot_{};
     rd::ui::IndexedOverlaySlot text_slot_{};

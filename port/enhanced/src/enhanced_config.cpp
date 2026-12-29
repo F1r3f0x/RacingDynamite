@@ -254,6 +254,11 @@ bool load_enhanced_config(const std::filesystem::path& path, EnhancedConfig& out
         if (doc.contains("perf_overlay") && doc["perf_overlay"].is_boolean()) {
             cfg.perf_overlay = doc["perf_overlay"].get<bool>();
         }
+        if (doc.contains("enabled_packs") && doc["enabled_packs"].is_array()) {
+            for (const auto& id : doc["enabled_packs"]) {
+                if (id.is_string()) cfg.enabled_packs.push_back(id.get<std::string>());
+            }
+        }
         sanitize(cfg);
         out = cfg;
         return true;
@@ -285,6 +290,7 @@ bool save_enhanced_config(const std::filesystem::path& path, const EnhancedConfi
     doc["classic_resolution"] = to_string(clean.classic_resolution);
     doc["repair_track_seams"] = clean.repair_track_seams;
     doc["perf_overlay"] = clean.perf_overlay;
+    doc["enabled_packs"] = clean.enabled_packs;
     try {
         atomic_write_text(path, doc.dump(2) + "\n");
         return true;

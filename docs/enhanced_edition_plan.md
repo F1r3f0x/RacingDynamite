@@ -121,10 +121,13 @@ All JSON writes use atomic temporary-file + `rename()` replacement matching [`pr
   "menu_backdrop_aspect": "cover",
   "procedural_chrome": true,
   "hd_fonts": "auto",
+  "enabled_packs": [],
   "classic_resolution": "320x200",
   "perf_overlay": false
 }
 ```
+
+The ordered `enabled_packs` array selects installed [Enhanced artwork packs](asset_pack_architecture.md#active-phase-1-format). Its default is empty. The last valid replacement wins. Repeated `--pack DIR` options apply after the saved choices for one session. Reset Defaults on the existing settings pages preserves this list.
 
 #### `<profile>/enhanced_save.json`
 

@@ -208,10 +208,10 @@ void main() {
     uint lighting = texelFetch(uGrad, ivec2(colIdx, rowIdx), 0).r;
     uvec2 dst = texelFetch(uDstIdx, ivec2(gl_FragCoord.xy), 0).rg;
     uint outIdx = texelFetch(uLuts, ivec3(int(dst.r), int(lighting), 3), 0).r;
-    // The wave is the final indexed pass for HD text. Preserve coverage in the
-    // low bits and combine the opening and closing masks when both are active.
+    // Keep deferred artwork (coverage 3) under both opening and closing masks.
     uint light = uRetainLight ? min(20u, (dst.g >> 2u) + lighting) : 0u;
-    FragOut = uvec2(outIdx, 2u | (light << 2u));
+    uint coverage = (dst.g & 3u) == 3u ? 3u : 2u;
+    FragOut = uvec2(outIdx, coverage | (light << 2u));
 }
 )GLSL";
 
@@ -219,6 +219,8 @@ const char* kResolveFrag = R"GLSL(#version 330 core
 in vec2 vUv;
 uniform usampler2D uIdxTex;
 uniform sampler2D uPalette;
+uniform sampler2D uRgba;
+uniform ivec4 uRgbaRect;
 uniform ivec2 uSrcSize;
 uniform ivec4 uCanvasGl;
 uniform ivec2 uDividerX;
@@ -233,8 +235,17 @@ vec3 sample_resolved(ivec2 p) {
     if (p.x >= uDividerX.x && p.x < uDividerX.y) {
         return vec3(0.0);
     }
-    uint idx = texelFetch(uIdxTex, p, 0).r;
-    return texelFetch(uPalette, ivec2(int(idx), 0), 0).rgb;
+    uvec2 pixel = texelFetch(uIdxTex, p, 0).rg;
+    vec3 bg = texelFetch(uPalette, ivec2(int(pixel.r), 0), 0).rgb;
+    if (uRgbaRect.z == 0 || (pixel.g & 3u) != 3u) return bg;
+    vec2 stepUV = 1.0 / vec2(uRgbaRect.zw);
+    vec2 uv = (vec2(p - uRgbaRect.xy) + 0.5) * stepUV;
+    uv.y = 1.0 - uv.y;
+    vec4 fg = textureGrad(uRgba, uv, vec2(stepUV.x, 0.0), vec2(0.0, -stepUV.y));
+    // The indexed backdrop already includes MENU.TAB. Apply the same light
+    // as the HD caption shader to the foreground alone.
+    float light = max(0.0, 1.0 - float(pixel.g >> 2u) / 6.0);
+    return bg * (1.0 - fg.a) + fg.rgb * light;
 }
 
 void main() {
@@ -299,7 +310,7 @@ void GlIndexedPipeline::shutdown() {
     idx_fbo_ = idx_tex_ = snap_fbo_ = snap_tex_ = 0;
     idx_w_ = idx_h_ = 0;
     sheets_tex_ = palette_tex_ = luts_tex_ = 0;
-    wave_tex_ = 0;
+    wave_tex_ = rgba_layer_ = 0;
     total_layers_ = 0;
     palette_valid_ = false;
     scissor_enabled_ = false;
@@ -398,6 +409,8 @@ bool GlIndexedPipeline::init(const GlApi& api, std::string* error) {
     resolve_u_divider_x_ = api.GetUniformLocation(resolve_prog_, "uDividerX");
     resolve_u_filter_linear_ = api.GetUniformLocation(resolve_prog_, "uFilterLinear");
     resolve_u_overlay_ = api.GetUniformLocation(resolve_prog_, "uOverlay");
+    resolve_u_rgba_ = api.GetUniformLocation(resolve_prog_, "uRgba");
+    resolve_u_rgba_rect_ = api.GetUniformLocation(resolve_prog_, "uRgbaRect");
     make_quad_vao(resolve_vao_, resolve_vbo_);
 
     api.PixelStorei(GL_UNPACK_ALIGNMENT, 1);
@@ -512,6 +525,7 @@ bool GlIndexedPipeline::ensure_fbos(i32 w, i32 h) {
 
 bool GlIndexedPipeline::begin_frame(i32 render_w, i32 render_h) {
     if (!gl_ || !ensure_fbos(render_w, render_h)) return false;
+    rgba_layer_ = 0;
     gl_->BindFramebuffer(GL_FRAMEBUFFER, idx_fbo_);
     gl_->Disable(GL_DEPTH_TEST);
     gl_->Disable(GL_BLEND);
@@ -1078,6 +1092,19 @@ void GlIndexedPipeline::draw_overlay_buffer(const PixelRect& dst, IndexedOverlay
     draw_overlay_slot(dst, slot, lut_row);
 }
 
+void GlIndexedPipeline::defer_rgba_layer(GLuint texture, const PixelRect& dst) {
+    if (!gl_ || !texture || dst.w <= 0 || dst.h <= 0) return;
+    rgba_layer_ = texture;
+    rgba_rect_ = dst;
+    // Only mark G. R keeps the backdrop index. A later sprite writes ordinary
+    // coverage at its visible pixels, including indexed notices over the logo.
+    set_viewport_top_down(dst, true);
+    gl_->ColorMask(GL_FALSE, GL_TRUE, GL_FALSE, GL_FALSE);
+    clear_viewport(0, 3);
+    gl_->ColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+    disable_scissor();
+}
+
 GLuint GlIndexedPipeline::draw_wave_overlay(const PixelRect& canvas, f32 progress, bool retain_light) {
     if (!gl_ || canvas.w <= 0 || canvas.h <= 0) return 0;
     const i32 gl_x0 = canvas.x;
@@ -1108,7 +1135,7 @@ GLuint GlIndexedPipeline::draw_wave_overlay(const PixelRect& canvas, f32 progres
     gl_->Uniform1i(wave_u_dst_idx_, 2);
     gl_->Uniform2f(wave_u_canvas_, static_cast<f32>(canvas.w), static_cast<f32>(canvas.h));
     gl_->Uniform1f(wave_u_progress_, progress);
-    gl_->Uniform1i(wave_u_retain_light_, retain_light);
+    gl_->Uniform1i(wave_u_retain_light_, retain_light || rgba_layer_ != 0);
 
     gl_->BindVertexArray(wave_vao_);
     gl_->BindBuffer(GL_ARRAY_BUFFER, wave_vbo_);
@@ -1195,6 +1222,16 @@ void GlIndexedPipeline::resolve(const ResolveParams& params) {
     gl_->Uniform4i(resolve_u_canvas_gl_, c_gl_x0, c_gl_y0, c_gl_x1, c_gl_y1);
     gl_->Uniform2i(resolve_u_divider_x_, params.divider_x0, params.divider_x1);
     gl_->Uniform1i(resolve_u_filter_linear_, exact_int ? 0 : 1);
+    if (!overlay && rgba_layer_) {
+        gl_->ActiveTexture(GL_TEXTURE2);
+        gl_->BindTexture(GL_TEXTURE_2D, rgba_layer_);
+        gl_->Uniform1i(resolve_u_rgba_, 2);
+        gl_->Uniform4i(resolve_u_rgba_rect_, rgba_rect_.x, idx_h_ - rgba_rect_.y - rgba_rect_.h,
+                       rgba_rect_.w, rgba_rect_.h);
+    } else {
+        gl_->Uniform1i(resolve_u_rgba_, 1); // Same sampler type as the palette.
+        gl_->Uniform4i(resolve_u_rgba_rect_, 0, 0, 0, 0);
+    }
 
     gl_->BindVertexArray(resolve_vao_);
     gl_->BindBuffer(GL_ARRAY_BUFFER, resolve_vbo_);
@@ -1203,6 +1240,7 @@ void GlIndexedPipeline::resolve(const ResolveParams& params) {
     ++counters_.draw_calls;
 
     // Enforce strict 4-pass GL state hygiene on exit
+    if (!overlay && rgba_layer_) gl_->BindTexture(GL_TEXTURE_2D, 0);
     if (overlay) gl_->Viewport(0, 0, params.dst_w, params.dst_h);
     gl_->BindVertexArray(0);
     gl_->Disable(GL_SCISSOR_TEST);

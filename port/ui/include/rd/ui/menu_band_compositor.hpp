@@ -22,6 +22,8 @@ class MenuBandCompositor {
     bool init(GlIndexedPipeline& pipeline);
     void shutdown(GlIndexedPipeline& pipeline);
     void invalidate_asset_cache() noexcept;
+    // The caller owns the premultiplied texture. Zero selects the retail logo.
+    void set_logo_texture(GLuint texture) noexcept { logo_texture_ = texture; }
 
     bool composite_bands(GlIndexedPipeline& pipeline, const MenuAssetBundle& assets,
                          const PixelRect& dst_rect, i32 logical_w, i32 logical_h,
@@ -37,6 +39,7 @@ class MenuBandCompositor {
     bool initialized_ = false;
     IndexedOverlaySlot band_slot_{};
     IndexedOverlaySlot logo_slot_{};
+    GLuint logo_texture_ = 0;
     std::array<IndexedOverlaySlot, 4> corner_slots_{};
     bool logo_uploaded_ = false;
     bool corners_uploaded_ = false;

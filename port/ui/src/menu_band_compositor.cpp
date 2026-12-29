@@ -20,6 +20,7 @@ bool MenuBandCompositor::init(GlIndexedPipeline& pipeline) {
 
 void MenuBandCompositor::shutdown(GlIndexedPipeline& pipeline) {
     if (!initialized_) return;
+    logo_texture_ = 0;
     pipeline.delete_overlay_slot(band_slot_);
     pipeline.delete_overlay_slot(logo_slot_);
     for (auto& s : corner_slots_) pipeline.delete_overlay_slot(s);
@@ -60,6 +61,10 @@ bool MenuBandCompositor::composite_bands(GlIndexedPipeline& pipeline, const Menu
 
 void MenuBandCompositor::composite_logo(GlIndexedPipeline& pipeline, const MenuAssetBundle& assets,
                                         const PixelRect& dst_rect, i32 lut_row) {
+    if (logo_texture_) {
+        pipeline.defer_rgba_layer(logo_texture_, dst_rect);
+        return;
+    }
     if (!initialized_ || !assets.loaded() || assets.logo().empty() || dst_rect.w <= 0 ||
         dst_rect.h <= 0) {
         return;

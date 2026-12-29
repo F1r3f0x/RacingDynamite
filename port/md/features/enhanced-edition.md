@@ -12,6 +12,8 @@ Provide modern display features (arbitrary resolutions, Hor+ widescreen, high FP
 - **Original in-race HUD policy**: Keep the 1997 in-race HUD and its integer scale. Limit the corner radius to the size of the HUD corners so they do not hide the text. With HD CHROME on, draw the race menu bands, corners and iris at framebuffer resolution. Use the core pause and results state for each item. Keep the retail labels, score data, selection state and reveal timing. Use the shared font atlas for HD menu text. Store the HD FONTS choice in `enhanced.json` as `hd_fonts` with values `auto`, `lft` or `beveled_ttf`. With HD CHROME off or in Original Graphics, keep the indexed panels and transitions.
 - **Graphics toggle**. `F1` or Gamepad `R3` switches between Original and Enhanced graphics during races and in-game menus, except on Language Selection page `24` and during intros. Never advance the simulation for a switch. If the software surface is stale, wait for the next regular software frame. The toggle lasts for this session and never writes to `enhanced.json`.
 
+Use [asset packs](asset-packs.md) only on the Enhanced side of a graphics switch. Keep the retail logo for Original Graphics.
+
 ## Tricky Aspects
 
 - Keep software scene drawing while `textures.touch_iteration` is nonzero. This pass uses the race random number generator. After it ends, skip duplicate software drawing in stable GL views. Keep the HUD logic active. Restore software drawing before a wipe, Classic view, or paused display refresh.
