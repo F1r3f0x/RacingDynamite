@@ -55,21 +55,35 @@ class UiFontAtlas {
     void set_dpi_scale(f32 scale) noexcept;
     f32 dpi_scale() const noexcept { return dpi_scale_; }
 
-    // Per-slot pack font overrides for beveled menu/UI fonts (UiFontId 0..8).
+    // Per-slot pack font overrides for beveled menu/UI fonts (UiFontId 0..8) and
+    // in-race HUD fonts (slots 9..11: hud.pos, hud.speed, hud.yellow).
     // Empty ttf_bytes clears the override for id. Returns false on invalid/non-scalable font
     // without disturbing the previous valid override.
+    static constexpr std::size_t kHudFontOverrideCount = 3;
+    static constexpr std::size_t kTotalFontOverrideCount =
+        static_cast<std::size_t>(LftFontSlot::count) + kHudFontOverrideCount;
+
     struct FontSlotOverride {
         std::span<const u8> ttf_bytes;
         std::optional<BevelStyleOverride> style;
     };
     bool set_beveled_font_override(UiFontId id, std::span<const u8> ttf_bytes,
                                    const BevelStyleOverride* style = nullptr);
-    bool replace_beveled_font_overrides(
-        const std::array<FontSlotOverride, static_cast<std::size_t>(LftFontSlot::count)>& slots,
-        std::string* error = nullptr);
+    bool set_hud_font_override(i32 hud_slot, std::span<const u8> ttf_bytes,
+                               const BevelStyleOverride* style = nullptr);
+    bool replace_beveled_font_overrides(std::span<const FontSlotOverride> slots,
+                                        std::string* error = nullptr);
     void clear_beveled_font_overrides();
     void set_font_overrides_enabled(bool enabled) noexcept;
     bool has_font_overrides() const noexcept;
+    bool has_hud_font_override(i32 hud_slot) const noexcept;
+    u64 font_override_generation() const noexcept { return font_override_gen_; }
+
+    // Rasterize a single-line in-race HUD text string using the overridden HUD TTF
+    // (hud_slot: 0 = pos, 1 = speed, 2 = yellow) into premultiplied RGBA8 pixels.
+    bool render_hud_text_rgba(i32 hud_slot, std::string_view text, i32 target_w, i32 target_h,
+                              i32 raster_scale, std::vector<u8>& out_rgba, i32& out_w,
+                              i32& out_h) const;
 
     // Optional GPU atlas initialization & upload.
     bool init_gl(const GlApi& api, std::string* error = nullptr);
@@ -162,6 +176,7 @@ class UiFontAtlas {
     GLuint bevel_tex_ = 0;
     bool bevel_packed_ = false;
     bool font_overrides_enabled_ = true;
+    u64 font_override_gen_ = 1;
     i32 bevel_atlas_size_ = kBevelAtlasSize;
     std::vector<u8> bevel_rgba_;
 

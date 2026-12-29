@@ -143,17 +143,18 @@ u64 make_ft_key(u8 face_idx, u16 px_size, u32 codepoint) noexcept {
 
 struct UiFontAtlas::FtState {
     static constexpr std::size_t kLftCount = static_cast<std::size_t>(LftFontSlot::count);
+    static constexpr std::size_t kTotalCount = UiFontAtlas::kTotalFontOverrideCount;
     FT_Library lib = nullptr;
     FT_Face faces[3]{}; // sans, mono, menu bold
     u16 active_px[2] = {0, 0};
-    std::array<std::vector<u8>, kLftCount> override_bytes{};
-    std::array<FT_Face, kLftCount> override_faces{};
-    std::array<std::optional<BevelStyleOverride>, kLftCount> override_styles{};
+    std::array<std::vector<u8>, kTotalCount> override_bytes{};
+    std::array<FT_Face, kTotalCount> override_faces{};
+    std::array<std::optional<BevelStyleOverride>, kTotalCount> override_styles{};
 
     ~FtState() { release(); }
 
     void release_overrides() {
-        for (std::size_t i = 0; i < kLftCount; ++i) {
+        for (std::size_t i = 0; i < kTotalCount; ++i) {
             if (override_faces[i]) {
                 FT_Done_Face(override_faces[i]);
                 override_faces[i] = nullptr;
@@ -275,6 +276,7 @@ bool UiFontAtlas::set_beveled_font_override(UiFontId id, std::span<const u8> ttf
         ft_->override_bytes[slot].clear();
         ft_->override_styles[slot].reset();
         bevel_packed_ = false;
+        ++font_override_gen_;
         return true;
     }
     if (!ft_->lib && FT_Init_FreeType(&ft_->lib) != 0) return false;
@@ -304,16 +306,61 @@ bool UiFontAtlas::set_beveled_font_override(UiFontId id, std::span<const u8> ttf
     if (style) ft_->override_styles[slot] = *style;
     else ft_->override_styles[slot].reset();
     bevel_packed_ = false;
+    ++font_override_gen_;
     return true;
 }
 
-bool UiFontAtlas::replace_beveled_font_overrides(
-    const std::array<FontSlotOverride, static_cast<std::size_t>(LftFontSlot::count)>& slots,
-    std::string* error) {
+bool UiFontAtlas::set_hud_font_override(i32 hud_slot, std::span<const u8> ttf_bytes,
+                                        const BevelStyleOverride* style) {
+    if (hud_slot < 0 || static_cast<std::size_t>(hud_slot) >= kHudFontOverrideCount) return false;
+    const std::size_t slot = FtState::kLftCount + static_cast<std::size_t>(hud_slot);
     if (!ft_) ft_ = std::make_unique<FtState>();
+    if (ttf_bytes.empty()) {
+        if (ft_->override_faces[slot]) {
+            FT_Done_Face(ft_->override_faces[slot]);
+            ft_->override_faces[slot] = nullptr;
+        }
+        ft_->override_bytes[slot].clear();
+        ft_->override_styles[slot].reset();
+        ++font_override_gen_;
+        return true;
+    }
+    if (!ft_->lib && FT_Init_FreeType(&ft_->lib) != 0) return false;
+    std::vector<u8> copy(ttf_bytes.begin(), ttf_bytes.end());
+    FT_Face face = nullptr;
+    if (FT_New_Memory_Face(ft_->lib, copy.data(), static_cast<FT_Long>(copy.size()), 0, &face) !=
+            0 ||
+        !face || !FT_IS_SCALABLE(face)) {
+        if (face) FT_Done_Face(face);
+        return false;
+    }
+    if (ft_->override_faces[slot]) {
+        FT_Done_Face(ft_->override_faces[slot]);
+        ft_->override_faces[slot] = nullptr;
+    }
+    ft_->override_bytes[slot] = std::move(copy);
+    FT_Done_Face(face);
+    face = nullptr;
+    if (FT_New_Memory_Face(ft_->lib, ft_->override_bytes[slot].data(),
+                           static_cast<FT_Long>(ft_->override_bytes[slot].size()), 0, &face) != 0 ||
+        !face) {
+        ft_->override_bytes[slot].clear();
+        return false;
+    }
+    ft_->override_faces[slot] = face;
+    if (style) ft_->override_styles[slot] = *style;
+    else ft_->override_styles[slot].reset();
+    ++font_override_gen_;
+    return true;
+}
+
+bool UiFontAtlas::replace_beveled_font_overrides(std::span<const FontSlotOverride> slots,
+                                                 std::string* error) {
+    if (!ft_) ft_ = std::make_unique<FtState>();
+    const std::size_t count = std::min(slots.size(), FtState::kTotalCount);
     bool any_non_empty = false;
-    for (const auto& s : slots) {
-        if (!s.ttf_bytes.empty()) {
+    for (std::size_t i = 0; i < count; ++i) {
+        if (!slots[i].ttf_bytes.empty()) {
             any_non_empty = true;
             break;
         }
@@ -323,9 +370,9 @@ bool UiFontAtlas::replace_beveled_font_overrides(
         return false;
     }
 
-    std::array<std::vector<u8>, FtState::kLftCount> staged_bytes{};
-    std::array<FT_Face, FtState::kLftCount> staged_faces{};
-    std::array<std::optional<BevelStyleOverride>, FtState::kLftCount> staged_styles{};
+    std::array<std::vector<u8>, FtState::kTotalCount> staged_bytes{};
+    std::array<FT_Face, FtState::kTotalCount> staged_faces{};
+    std::array<std::optional<BevelStyleOverride>, FtState::kTotalCount> staged_styles{};
 
     auto cleanup_staged = [&] {
         for (FT_Face& f : staged_faces) {
@@ -336,7 +383,7 @@ bool UiFontAtlas::replace_beveled_font_overrides(
         }
     };
 
-    for (std::size_t i = 0; i < FtState::kLftCount; ++i) {
+    for (std::size_t i = 0; i < count; ++i) {
         if (slots[i].ttf_bytes.empty()) continue;
         staged_bytes[i].assign(slots[i].ttf_bytes.begin(), slots[i].ttf_bytes.end());
         FT_Face face = nullptr;
@@ -355,12 +402,13 @@ bool UiFontAtlas::replace_beveled_font_overrides(
     // Release old faces before swapping/destroying old byte buffers.
     // std::vector::swap preserves heap pointers so staged FT_Faces stay valid.
     ft_->release_overrides();
-    for (std::size_t i = 0; i < FtState::kLftCount; ++i) {
+    for (std::size_t i = 0; i < FtState::kTotalCount; ++i) {
         ft_->override_bytes[i].swap(staged_bytes[i]);
         ft_->override_faces[i] = staged_faces[i];
         ft_->override_styles[i] = staged_styles[i];
     }
     bevel_packed_ = false;
+    ++font_override_gen_;
     return true;
 }
 
@@ -369,12 +417,16 @@ void UiFontAtlas::clear_beveled_font_overrides() {
     if (!has_font_overrides()) return;
     ft_->release_overrides();
     bevel_packed_ = false;
+    ++font_override_gen_;
 }
 
 void UiFontAtlas::set_font_overrides_enabled(bool enabled) noexcept {
     if (font_overrides_enabled_ == enabled) return;
     font_overrides_enabled_ = enabled;
-    if (has_font_overrides()) bevel_packed_ = false;
+    if (has_font_overrides()) {
+        bevel_packed_ = false;
+        ++font_override_gen_;
+    }
 }
 
 bool UiFontAtlas::has_font_overrides() const noexcept {
@@ -383,6 +435,81 @@ bool UiFontAtlas::has_font_overrides() const noexcept {
         if (f != nullptr) return true;
     }
     return false;
+}
+
+bool UiFontAtlas::has_hud_font_override(i32 hud_slot) const noexcept {
+    if (!font_overrides_enabled_ || !ft_ || hud_slot < 0 ||
+        static_cast<std::size_t>(hud_slot) >= kHudFontOverrideCount) {
+        return false;
+    }
+    return ft_->override_faces[FtState::kLftCount + static_cast<std::size_t>(hud_slot)] != nullptr;
+}
+
+bool UiFontAtlas::render_hud_text_rgba(i32 hud_slot, std::string_view text, i32 target_w,
+                                       i32 target_h, i32 raster_scale, std::vector<u8>& out_rgba,
+                                       i32& out_w, i32& out_h) const {
+    out_w = 0;
+    out_h = 0;
+    out_rgba.clear();
+    if (!has_hud_font_override(hud_slot) || text.empty() || target_w <= 0 || target_h <= 0) {
+        return false;
+    }
+    const std::size_t slot = FtState::kLftCount + static_cast<std::size_t>(hud_slot);
+    FT_Face face = ft_->override_faces[slot];
+    if (!face || FT_Set_Pixel_Sizes(face, 0, 128) != 0) return false;
+
+    const i32 scale = std::clamp(raster_scale, 1, 4);
+    out_w = std::clamp(target_w * scale, 1, 2048);
+    out_h = std::clamp(target_h * scale, 1, 512);
+    const i32 stride = out_w * 4;
+    out_rgba.assign(static_cast<std::size_t>(out_h) * static_cast<std::size_t>(stride), 0u);
+
+    BevelStyleOverride style{};
+    if (ft_->override_styles[slot]) {
+        style = *ft_->override_styles[slot];
+    } else if (hud_slot == 1) {
+        // font.hud.speed: crisp cyan-white digital readout
+        style.face = {220, 248, 255};
+        style.shine = {255, 255, 255};
+        style.shade = {70, 155, 210};
+    } else {
+        // font.hud.pos & font.hud.yellow: warm Ignition gold
+        style.face = {255, 232, 0};
+        style.shine = {255, 255, 160};
+        style.shade = {215, 130, 0};
+    }
+
+    const i32 ref_h = (out_h < 28) ? 8 : ((out_h < 42) ? 12 : 15);
+    const UiFontId style_id =
+        (ref_h == 8) ? UiFontId::lft_mini
+                     : ((ref_h == 12) ? UiFontId::lft_small : UiFontId::lft_red_lite);
+    const i32 bevel_scale = std::max(
+        1, static_cast<i32>(std::lround(static_cast<f32>(out_h) / static_cast<f32>(ref_h))));
+
+    // Distribute width proportionally across characters (spaces take half a cell).
+    f32 total_units = 0.0f;
+    for (char c : text) total_units += (c == ' ') ? 0.45f : 1.0f;
+    if (total_units <= 0.0f) return false;
+    const f32 unit_w = static_cast<f32>(out_w) / total_units;
+    const i32 ref_w = std::max(4, static_cast<i32>(std::lround(unit_w)));
+
+    f32 cursor = 0.0f;
+    bool any_drawn = false;
+    for (char raw : text) {
+        const f32 w_f = (raw == ' ') ? (unit_w * 0.45f) : unit_w;
+        const i32 x0 = std::clamp(static_cast<i32>(std::floor(cursor)), 0, out_w);
+        const i32 x1 = std::clamp(static_cast<i32>(std::ceil(cursor + w_f)), x0, out_w);
+        cursor += w_f;
+        const unsigned char ch = static_cast<unsigned char>(raw);
+        if (ch <= 32 || x1 <= x0) continue;
+        const i32 cw = x1 - x0;
+        if (raster_beveled_glyph(face, style_id, ch, false, bevel_scale, cw, out_h, ref_w,
+                                 out_rgba.data() + static_cast<std::size_t>(x0) * 4u, stride,
+                                 &style)) {
+            any_drawn = true;
+        }
+    }
+    return any_drawn;
 }
 
 void UiFontAtlas::pack_lft_assets(const MenuAssetBundle* assets) {
@@ -470,8 +597,8 @@ bool UiFontAtlas::has_beveled_fonts() const noexcept {
     if (!lft_loaded_ || !ft_) return false;
     if (ft_->faces[2] && FT_IS_SCALABLE(ft_->faces[2])) return true;
     if (font_overrides_enabled_) {
-        for (FT_Face f : ft_->override_faces) {
-            if (f && FT_IS_SCALABLE(f)) return true;
+        for (std::size_t i = 0; i < FtState::kLftCount; ++i) {
+            if (ft_->override_faces[i] && FT_IS_SCALABLE(ft_->override_faces[i])) return true;
         }
     }
     return false;

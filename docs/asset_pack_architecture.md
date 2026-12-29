@@ -1,6 +1,6 @@
 # Asset Pack, HD Override & Mod Content Architecture
 
-The Enhanced Edition loads optional presentation assets by semantic ID. Phase 3 currently supports 74 menu, results, trophy and track loading images plus 9 custom menu/UI font overrides (`font.menu.*`, `font.ui.*`). The tools executable can export all 74 images as well as beveled HD font glyph sheets, and `tools/export_beveled_ttf.py` builds installable `.ttf` fonts from them. Procedural menu chrome and beveled fonts already work without packs. Sections 2 and 9 distinguish the active format from the proposed catalog and later phases.
+The Enhanced Edition loads optional presentation assets by semantic ID. Phases 3–4 support 128 menu, results, trophy, loading, and in-race HUD images plus 12 custom menu/UI/HUD font overrides (`font.menu.*`, `font.ui.*`, `font.hud.*`). The tools executable can export all 128 images as well as beveled HD font glyph sheets, and `tools/export_beveled_ttf.py` builds installable `.ttf` fonts from them. Procedural menu chrome and beveled fonts already work without packs. Sections 2 and 9 distinguish the active format from the proposed catalog and later phases.
 
 **Play Original** never opens a pack. A graphics switch changes the presentation of the current game. It cannot undo data loaded into a running simulation. Keep all presentation overrides outside the engine file system. Custom tracks and cars require an isolated session in Phase 7. Phases 1–6 keep `port/core/` and `decomp/` unchanged.
 
@@ -231,7 +231,7 @@ Every visual, font, texture, audio, and video asset inventoried from the retail 
 
 ### 4.1 Menus & System UI
 
-The first eleven rows (plus `loading.track.{0..6}` in Section 4.2 and `hud.trophy.{0..3}.{0..2}` in Section 4.3 — 74 images total) are available for override and export. All other entries in Section 4 are planned. The flag index identifies a sprite in the sheet. Use indices 0–5 for dim flags and 6–11 for selected flags. The game decides which flags are visible.
+The first eleven rows (plus `loading.track.{0..6}` in Section 4.2 and all 66 HUD & trophy entries in Section 4.3 — 128 images total) are available for override and export. All other entries in Section 4 are planned. The flag index identifies a sprite in the sheet. Use indices 0–5 for dim flags and 6–11 for selected flags. The game decides which flags are visible.
 
 | Semantic Asset ID | Retail Source File | Original Dimensions | Where Used |
 | :--- | :--- | :--- | :--- |
@@ -271,18 +271,18 @@ Enhanced Edition selects tier 2 (`800×600` `H_` assets) where available via `se
 | `hud.sign.{0..15}` | `H_SIGNS.PIC` (4×4 grid) | `56×56` each, top-left `224×224` of the `256×256` high-tier sheet | Turn, jump, fork & wrong-way road signs |
 | `hud.podium_banner.{0..2}` | `N_SYSG_2.PIC` (`999`, `0x567e`, `0x56d7`) | `89×84` ea. (`242×172` sheet) | In-race 1st / 2nd / 3rd finish banners |
 | `hud.trophy.{0..3}.{0..2}` | `POKAL.PIC` (4 leagues × 3 places) | `61×93` to `69×136` ea. (`207×426` sheet) | Championship podium & award trophies |
-| `hud.pursue.{bar,car.*}` | Pursue progress sprites (`N_SYSGFX.PIC`) | Various | Pursue mode progress bar & racer markers |
+| `hud.pursue.bar`, `hud.pursue.leader`, `hud.pursue.car.{0..11}` | `H_PAN2.PIC` (`7×300`), `N_PANGFX.PIC` (`17×12`, `12×17`) | `7×300`, `17×12`, `12×17` | Pursue mode progress bar, leader marker & racer icons |
 
 ### 4.4 Fonts
 
-The first three rows (9 semantic IDs: `font.menu.{red_lite,red_dark,red_grey,blue_lite,blue_dark,blue_grey}` and `font.ui.{small,mini,result}`) are active for `.TTF`/`.OTF` overrides with optional `"bevel": {"face": [r,g,b], "shine": [r,g,b], "shade": [r,g,b]}` color overrides. `font.hud.*` remains planned for Phase 4.
+All 12 semantic font IDs (`font.menu.{red_lite,red_dark,red_grey,blue_lite,blue_dark,blue_grey}`, `font.ui.{small,mini,result}`, and `font.hud.{pos,speed,yellow}`) are active for `.TTF`/`.OTF` overrides with optional `"bevel": {"face": [r,g,b], "shine": [r,g,b], "shade": [r,g,b]}` color overrides.
 
 | Semantic Asset ID | Retail Source File | Original Height | Override Options |
 | :--- | :--- | :--- | :--- |
 | `font.menu.{red_lite,red_dark,red_grey}` | `BALTAZAR/DATA/RED_*.LFT` | `15 px` | Active: `.TTF`/`.OTF` + optional metallic bevel RGB style |
 | `font.menu.{blue_lite,blue_dark,blue_grey}` | `BALTAZAR/DATA/BLUE*.LFT` | `15 px` | Active: `.TTF`/`.OTF` + optional metallic bevel RGB style |
 | `font.ui.{small,mini,result}` | `FONTS/{SMALL,MINI,RESULT}.LFT` | `12 / 8 / 10 px` | Active: `.TTF`/`.OTF` + optional metallic bevel RGB style |
-| `font.hud.{pos,speed,yellow}` | `FONTS/{POS,SPEED,YELLOW}_H.LFT` | `66 / 29 / 24 px` | Planned (Phase 4): Upscaled `.LFT` PNG atlas **or** `.TTF`/`.OTF` + bevel/outline |
+| `font.hud.{pos,speed,yellow}` | `FONTS/{POS,SPEED,YELLOW}_H.LFT` | `66 / 29 / 24 px` | Active: `.TTF`/`.OTF` + optional metallic bevel RGB style |
 
 ### 4.5 3D Texture Banks
 
@@ -403,7 +403,7 @@ Any future expansion must be gated behind an explicit opt-in Enhanced config str
 
 ## 8. Menu exporter and planned authoring tools
 
-Run `racing_dynamite_tools --assets build/port-assets --export-assets build/menu-pack` from the checkout. Choose a new directory outside the installation's `data/` tree. The exporter reads `MENU.COL`, `POKAL.PIC`, six menu/system sheets and the seven track `.COL`/`.PIC` pairs, writing 74 PNGs into `ui/`, `hud/` and `loading/` plus a schema-1 manifest with ID `retail_menu`. Palette index zero is transparent for `ui/` and `hud/` sprites and opaque (`alpha = 255`) for `loading/track.{0..6}.png`. It publishes the whole directory only after all writes succeed. An existing directory is never overwritten. Start Enhanced with `--pack build/menu-pack` to preview the result. Give edited packs their own IDs.
+Run `racing_dynamite_tools --assets build/port-assets --export-assets build/menu-pack` from the checkout. Choose a new directory outside the installation's `data/` tree. The exporter reads `MENU.COL`, `POKAL.PIC`, six menu/system sheets, five HUD sheets (`H_PAN1.PIC`, `H_PAN2.PIC`, `N_PANGFX.PIC`, `H_SIGNS.PIC`, `N_SYSG_2.PIC`), and the seven track `.COL`/`.PIC` pairs, writing 128 PNGs into `ui/`, `hud/` and `loading/` plus a schema-1 manifest with ID `retail_menu`. Palette index zero is transparent for `ui/` and `hud/` sprites and opaque (`alpha = 255`) for `loading/track.{0..6}.png`. It publishes the whole directory only after all writes succeed. An existing directory is never overwritten. Start Enhanced with `--pack build/menu-pack` to preview the result. Give edited packs their own IDs.
 
 For standalone beveled HD fonts, run `racing_dynamite_tools --assets build/port-assets --export-font-sheet NEW_DIR` (headless contact sheets, per-glyph RGBA PNGs, and `metrics.json`) or `python3 tools/export_beveled_ttf.py --out-dir build/ignition-fonts [--all-styles] [--keep-sheets]` to build installable `IgnitionHD-Beveled.ttf` (color `CBDT`/`CBLC` with monochrome `glyf` fallback) and `IgnitionHD-Mono.ttf` (vector outlines with Ignition retail proportions). Keep generated fonts outside Git.
 
@@ -417,10 +417,10 @@ Future authoring work includes the following features.
 2. **In-Game Pack Manager (`F2` Enhanced Settings → Asset Packs)** *(implemented)*:
    - Discovers valid packs across application and profile `packs/` directories (`discover_packs`), enables/disables and reorders them (`Enter` to toggle, `Left`/`Right` to reorder, later wins), and saves `"enabled_packs"` atomically to `<profile>/enhanced.json`.
    - Provides live **Reload Packs** via atomic frame-boundary staging (`reload_enhanced_packs` in `pack_reloader.cpp`), swapping `GlArtworkStore` and `UiFontAtlas` overrides only when staging succeeds and preserving the previous valid set on failure.
-3. **Mod Tools Inspector (`racing_dynamite_tools` — `AssetPackInspectorTool : IModTool`)** *(planned)*:
-   - Lists every registered Asset ID, shows the winning pack (or `retail fallback`), dimensions, and override format.
-   - Displays live `RGBA8` texture previews and `pack.json` validation warnings.
-   - On **Reload Packs**, rediscover and validate the manifest stack, decode images and prepare GPU resources. Swap the complete set at a frame boundary. Keep the previous valid set on failure. Require a new session for gameplay changes.
+3. **Mod Tools Inspector (`racing_dynamite_tools` — `AssetPackInspectorTool : IModTool`)** *(implemented)*:
+   - Lists every registered Asset ID (128 images + 12 fonts), shows the winning pack (or `retail fallback`), decoded/logical dimensions or byte size, and bevel color swatches.
+   - Displays live `RGBA8` texture previews and `pack.json` validation warnings, supports `--pack DIR` on the CLI, and lets artists toggle/reorder discovered packs.
+   - On **Reload Packs**, rediscovers and validates the manifest stack, decodes images and prepares GPU preview textures, swapping atomically and keeping the previous valid set on failure.
 
 ---
 
@@ -430,8 +430,8 @@ Future authoring work includes the following features.
 | :--- | :--- | :--- |
 | **1. Foundation and logo** | Implemented `rd_assets_core`, ordered profile and CLI discovery, bounded folder and PNG reads, `ui.logo` in Enhanced menus. | Test collisions, saved order, two CLI packs, corrupt overrides, traversal and symlinks, transparency, chrome modes, iris, Classic bypass and restoration. Build with CMake and standalone Ninja. |
 | **2. Chrome and fonts** | Implemented SDF capsules, corners, iris, beveled text and live choices. | Keep the UI, Enhanced and GL regressions for both styles, Pause, Results and graphics switches. |
-| **3. Menu artwork and tools** | Implemented 74 menu, results, trophy and loading images, 9 custom menu/UI font overrides (`font.menu.*`, `font.ui.*`), artwork & beveled font exporters, `.ttf` builder (`tools/export_beveled_ttf.py`), in-game Pack Manager (`F2` → Asset Packs) and atomic frame-boundary hot reload. Remaining work: Mod Tools inspector panel. | Test fallback, crop and alpha round trips, mixed layers, custom font bevels, discovery, reordering and failed reloads. |
-| **4. HUD** | Dial, gears, signs, countdown and finish sprites. | Check per-viewport ordering, pause, moving needles and high-tier sign bounds. |
+| **3. Menu artwork and tools** | Complete: 74 menu, results, trophy and loading images, 9 custom menu/UI font overrides (`font.menu.*`, `font.ui.*`), artwork & beveled font exporters, `.ttf` builder (`tools/export_beveled_ttf.py`), in-game Pack Manager (`F2` → Asset Packs), atomic frame-boundary hot reload, and Mod Tools `AssetPackInspectorTool`. | Test fallback, crop and alpha round trips, mixed layers, custom font bevels, discovery, provenance, reordering and failed reloads. |
+| **4. HUD** | Complete: 54 in-race HUD sprites (`hud.dial`, `hud.dial_hub`, `hud.boost_bezel`, `hud.turbo_icon.*`, `hud.gear.*`, `hud.label.*`, `hud.start_light.*`, `hud.sign.*`, `hud.podium_banner.*`, `hud.pursue.{bar,leader,car.*}`) and 3 custom HUD fonts (`font.hud.{pos,speed,yellow}`) with live hot reload and Mod Tools inspection. | Verified per-viewport ordering, pause over HUD, moving needles over overridden dial, transparent centers, high-tier sign bounds (`hud.sign.15`), scaled podium banners, pursue bar/cars, HUD-off, Classic restore, and HUD font overrides. |
 | **5. Media** | Explicit soundtrack and sample adapters, synchronized intro sequences. | Verify actual playback, fallback, fades, clip boundaries, skip and handoff. |
 | **6. Scene textures** | Mixed RGBA and indexed pages and sub-rectangles. | Check scene-specific materials, no-pack parity, 1080p to 4K and frame times. |
 | **7. Custom sessions** | Validated slot mounting, car bank assembly and isolated progress. | Verify unchanged retail saves and ghosts across the full lifecycle, and every unaffected car. |

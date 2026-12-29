@@ -5,6 +5,7 @@
 #include <rd/enhanced/enhanced_config.hpp>
 #include <rd/enhanced/enhanced_proxies.hpp>
 #include <rd/enhanced/gl_race_renderer.hpp>
+#include <rd/mod_tools/asset_pack_inspector_tool.hpp>
 #include <rd/mod_tools/imgui_host.hpp>
 #include <rd/mod_tools/mod_tool.hpp>
 #include <rd/mod_tools/offscreen_viewport.hpp>
@@ -18,6 +19,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <memory>
 #include <set>
@@ -188,9 +190,91 @@ int main() {
             }
         }
 
-        // 3. Full Dear ImGui dockspace + TrackSceneInspectorTool frame with ImGui::Image
+        // 3. Full Dear ImGui dockspace + TrackSceneInspectorTool + AssetPackInspectorTool frames
+        const auto packs_root = ini_dir / "packs";
+        const auto pack_a = packs_root / "pack_a";
+        const auto pack_b = packs_root / "pack_b";
+        auto write_1x1_png = [](const std::filesystem::path& path, rd::u8 r, rd::u8 g, rd::u8 b) {
+            auto crc32 = [](const rd::u8* data, std::size_t len) -> rd::u32 {
+                rd::u32 c = 0xFFFFFFFFu;
+                for (std::size_t i = 0; i < len; ++i) {
+                    c ^= data[i];
+                    for (int k = 0; k < 8; ++k) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
+                }
+                return c ^ 0xFFFFFFFFu;
+            };
+            auto push_be32 = [](std::vector<rd::u8>& v, rd::u32 x) {
+                v.push_back(static_cast<rd::u8>((x >> 24) & 0xFF));
+                v.push_back(static_cast<rd::u8>((x >> 16) & 0xFF));
+                v.push_back(static_cast<rd::u8>((x >> 8) & 0xFF));
+                v.push_back(static_cast<rd::u8>(x & 0xFF));
+            };
+            auto push_chunk = [&](std::vector<rd::u8>& v, const char tag[4],
+                                  const std::vector<rd::u8>& payload) {
+                push_be32(v, static_cast<rd::u32>(payload.size()));
+                const std::size_t start = v.size();
+                v.insert(v.end(), tag, tag + 4);
+                v.insert(v.end(), payload.begin(), payload.end());
+                push_be32(v, crc32(v.data() + start, v.size() - start));
+            };
+            std::vector<rd::u8> png = {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
+            push_chunk(png, "IHDR", {0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0});
+            const rd::u8 raw[5] = {0, r, g, b, 255};
+            rd::u32 s1 = 1, s2 = 0;
+            for (rd::u8 x : raw) {
+                s1 = (s1 + x) % 65521u;
+                s2 = (s2 + s1) % 65521u;
+            }
+            std::vector<rd::u8> z = {0x78, 0x01, 0x01, 0x05, 0x00, 0xFA, 0xFF,
+                                     raw[0], raw[1], raw[2], raw[3], raw[4]};
+            push_be32(z, (s2 << 16) | s1);
+            push_chunk(png, "IDAT", z);
+            push_chunk(png, "IEND", {});
+            std::filesystem::create_directories(path.parent_path());
+            std::ofstream out(path, std::ios::binary);
+            out.write(reinterpret_cast<const char*>(png.data()),
+                      static_cast<std::streamsize>(png.size()));
+            require(out.good(), "failed to write test PNG");
+        };
+        write_1x1_png(pack_a / "ui" / "logo.png", 255, 0, 255);
+        write_1x1_png(pack_b / "ui" / "logo.png", 0, 255, 192);
+        {
+            std::ofstream m1(pack_a / "pack.json", std::ios::binary);
+            m1 << R"({"schema_version":1,"id":"pack_a","name":"Pack A","overrides":{"ui.logo":{"path":"ui/logo.png"}}})";
+            std::ofstream m2(pack_b / "pack.json", std::ios::binary);
+            m2 << R"({"schema_version":1,"id":"pack_b","name":"Pack B","overrides":{"ui.logo":{"path":"ui/logo.png"}}})";
+        }
+
+        rd::assets::PackOptions popts;
+        popts.profile_packs = packs_root;
+        popts.enabled_packs = {"pack_a", "pack_b"};
+
         rd::mod_tools::ModToolRegistry registry;
         registry.add(std::make_unique<rd::mod_tools::TrackSceneInspectorTool>());
+        auto pack_inspector = std::make_unique<rd::mod_tools::AssetPackInspectorTool>();
+        auto* pack_inspector_ptr = pack_inspector.get();
+        pack_inspector_ptr->init(gl, popts);
+        require(pack_inspector_ptr->reload(false), "AssetPackInspectorTool initial reload failed");
+        require(pack_inspector_ptr->discovered_packs().size() == 2 &&
+                    pack_inspector_ptr->active_image_count() == 1 &&
+                    pack_inspector_ptr->preview_texture("ui.logo") != 0,
+                "AssetPackInspectorTool initial state mismatch");
+        const auto* logo_origin = pack_inspector_ptr->registry().find_origin("ui.logo");
+        require(logo_origin && logo_origin->pack_id == "pack_b",
+                "AssetPackInspectorTool expected pack_b to win ui.logo");
+        // Corrupt pack_b manifest and verify reload(true) keeps previous valid texture & origin.
+        {
+            std::ofstream bad(pack_b / "pack.json", std::ios::binary | std::ios::trunc);
+            bad << "{ invalid json";
+        }
+        require(!pack_inspector_ptr->reload(true) && !pack_inspector_ptr->last_reload_ok() &&
+                    !pack_inspector_ptr->diagnostics().empty(),
+                "AssetPackInspectorTool must fail reload on corrupt manifest");
+        require(pack_inspector_ptr->preview_texture("ui.logo") != 0 &&
+                    pack_inspector_ptr->registry().find_origin("ui.logo") != nullptr &&
+                    pack_inspector_ptr->registry().find_origin("ui.logo")->pack_id == "pack_b",
+                "AssetPackInspectorTool must preserve previous valid state on failed reload");
+        registry.add(std::move(pack_inspector));
         registry.notify_track_loaded(ctx, stats);
 
         bool classic_preview = false, show_hud = false, sim_paused = true, step_one = false;
@@ -221,11 +305,12 @@ int main() {
             check_gl_hygiene("ImGuiHost end_frame");
         }
 
+        pack_inspector_ptr->shutdown();
         engine.shutdown();
         viewport.shutdown();
         frame_blitter.shutdown();
         race_renderer.shutdown();
-        std::cout << "  [OK] ImGuiHost, OffscreenViewport (Enhanced + Classic), and TrackSceneInspectorTool verified\n";
+        std::cout << "  [OK] ImGuiHost, OffscreenViewport (Enhanced + Classic), TrackSceneInspectorTool and AssetPackInspectorTool verified\n";
         std::cout << "rd_mod_tools_gl_tests: ALL PASSED (OpenGL " << gl.major_version << "."
                   << gl.minor_version << ")\n";
     } catch (const std::exception& e) {

@@ -227,6 +227,10 @@ void test_partial_pack(const fs::path& root) {
     overrides["hud.trophy.0.1"] = {{"path", "ui/logo.png"}, {"logical_size", {69, 136}}};
     overrides["loading.track.6"] = {{"path", "ui/logo.png"}, {"logical_size", {320, 200}}};
     overrides["loading.track.0"] = {{"path", "ui/logo.png"}, {"logical_size", {640, 480}}};
+    overrides["hud.dial"] = {{"path", "ui/logo.png"}, {"logical_size", {157, 130}}};
+    overrides["hud.sign.15"] = {{"path", "ui/logo.png"}, {"logical_size", {56, 56}}};
+    overrides["hud.podium_banner.2"] = {{"path", "ui/logo.png"}, {"logical_size", {89, 84}}};
+    overrides["hud.dial_hub"] = {{"path", "ui/logo.png"}, {"logical_size", {99, 99}}};
     overrides["ui.lobby_car.*"] = {{"path", "ui/logo.png"}};
     overrides["ui.flag.12"] = {{"path", "ui/logo.png"}};
     write(lower / "pack.json", base.dump());
@@ -236,7 +240,7 @@ void test_partial_pack(const fs::path& root) {
     options.cli_packs = {lower, higher};
     AssetRegistry registry;
     registry.load(options);
-    require(registry.diagnostics().size() == 4, "only invalid registered IDs should produce warnings");
+    require(registry.diagnostics().size() == 5, "only invalid registered IDs should produce warnings");
     require(!registry.find("ui.flag.12") && !registry.find("ui.lobby_car.*"), "unexpected extra ID");
     for (const auto& spec : rd::assets::menu_images()) {
         const auto* found = registry.find(spec.id);
@@ -244,7 +248,8 @@ void test_partial_pack(const fs::path& root) {
                               spec.id == "ui.credit_logo.1" || spec.id == "ui.rank_badge.5" ||
                               spec.id == "ui.credit_icon" || spec.id == "ui.game_over" ||
                               spec.id == "ui.loading_emblem" || spec.id == "hud.trophy.2.0" ||
-                              spec.id == "loading.track.6";
+                              spec.id == "loading.track.6" || spec.id == "hud.dial" ||
+                              spec.id == "hud.sign.15" || spec.id == "hud.podium_banner.2";
         require(found && found->pixels.front() == (replaced ? 20 : 10), "wrong winner for " + spec.id);
     }
 }
@@ -343,6 +348,14 @@ void test_export(const fs::path& root) {
                 error.find("JAPAN.PIC") != std::string::npos,
             "missing final loading screen must not leave a partial pack");
     sheet("LEVELS/JAPAN/JAPAN.PIC", 320, 200);
+    sheet("H_PAN1.PIC", 256, 256);
+    sheet("H_PAN2.PIC", 256, 320);
+    sheet("N_PANGFX.PIC", 227, 271);
+    sheet("H_SIGNS.PIC", 256, 256);
+    require(!rd::assets::export_menu_assets(files, dest, error) && !fs::exists(dest) &&
+                error.find("N_SYSG_2.PIC") != std::string::npos,
+            "missing final HUD sheet must not leave a partial pack");
+    sheet("N_SYSG_2.PIC", 242, 172);
     require(rd::assets::export_menu_assets(files, dest, error), error);
     require(error.empty(), "successful exporter left an error");
     require(!rd::assets::export_menu_assets(files, dest, error), "refuse existing destination");
@@ -351,7 +364,7 @@ void test_export(const fs::path& root) {
     options.cli_packs = {dest};
     AssetRegistry registry;
     registry.load(options);
-    require(rd::assets::menu_images().size() == 74 && registry.diagnostics().empty(),
+    require(rd::assets::menu_images().size() == 128 && registry.diagnostics().empty(),
             "exported pack or artwork catalog is incomplete");
     auto check = [&](const std::string& id, int w, int h, int left, int top, int blue_tag = 42,
                      bool opaque = false) {
@@ -396,6 +409,32 @@ void test_export(const fs::path& root) {
     for (int t = 0; t < 7; ++t) {
         check("loading.track." + std::to_string(t), 320, 200, 0, 0, 100 + t * 17, true);
     }
+    check("hud.label.lap", 161, 24, 0, 0);
+    check("hud.label.time", 129, 24, 0, 24);
+    check("hud.label.pos", 64, 24, 0, 48);
+    check("hud.dial", 157, 130, 0, 72);
+    check("hud.dial_hub", 29, 29, 0, 202);
+    check("hud.boost_bezel", 45, 111, 161, 88);
+    check("hud.turbo_icon.0", 45, 44, 161, 0);
+    check("hud.turbo_icon.1", 45, 44, 161, 44);
+    for (int i = 0; i < 9; ++i) {
+        check("hud.gear." + std::to_string(i), 45, 76, i < 5 ? 45 * i : 45 * (i - 5),
+              i < 5 ? 56 : 132);
+    }
+    check("hud.pursue.bar", 7, 300, 225, 0);
+    for (int i = 0; i < 4; ++i) {
+        check("hud.start_light." + std::to_string(i), 104, 33, 123, 139 + 33 * i);
+    }
+    check("hud.pursue.leader", 17, 12, 9, 207);
+    for (int i = 0; i < 12; ++i) {
+        check("hud.pursue.car." + std::to_string(i), 12, 17, 9 + (i / 4) * 12, 139 + (i % 4) * 17);
+    }
+    for (int i = 0; i < 16; ++i) {
+        check("hud.sign." + std::to_string(i), 56, 56, (i % 4) * 56, (i / 4) * 56);
+    }
+    check("hud.podium_banner.0", 89, 84, 153, 0);
+    check("hud.podium_banner.1", 89, 84, 0, 88);
+    check("hud.podium_banner.2", 89, 84, 89, 88);
 }
 
 std::vector<rd::u8> make_synthetic_sfnt(rd::u8 marker) {
@@ -436,7 +475,7 @@ void write_bytes(const fs::path& path, const std::vector<rd::u8>& bytes) {
 }
 
 void test_menu_fonts(const fs::path& root) {
-    require(rd::assets::menu_fonts().size() == 9, "expected 9 menu/UI font slots");
+    require(rd::assets::menu_fonts().size() == 12, "expected 12 menu/UI/HUD font slots");
     const auto base = root / "fonts_test";
     const auto pack_a = base / "a";
     const auto pack_b = base / "b";
@@ -456,7 +495,12 @@ void test_menu_fonts(const fs::path& root) {
           "path": "fonts/a.ttf",
           "bevel": { "face": [10, 200, 255], "shine": [180, 255, 255], "shade": [0, 90, 150] }
         },
-        "font.ui.small": { "path": "fonts/a.ttf" }
+        "font.ui.small": { "path": "fonts/a.ttf" },
+        "font.hud.pos": { "path": "fonts/a.ttf" },
+        "font.hud.speed": {
+          "path": "fonts/a.ttf",
+          "bevel": { "face": [0, 240, 255], "shine": [255, 255, 255], "shade": [0, 120, 180] }
+        }
       }
     })");
     write(pack_b / "pack.json", R"({
@@ -470,7 +514,8 @@ void test_menu_fonts(const fs::path& root) {
           "path": "fonts/b.ttf",
           "bevel": { "face": [300, 0, 0], "shine": [0, 0, 0], "shade": [0, 0, 0] }
         },
-        "font.ui.mini": { "path": "../a/fonts/a.ttf" }
+        "font.ui.mini": { "path": "../a/fonts/a.ttf" },
+        "font.hud.yellow": { "path": "fonts/b.ttf" }
       }
     })");
 
@@ -492,6 +537,15 @@ void test_menu_fonts(const fs::path& root) {
             "pack_b valid font.menu.blue_lite missing");
     const auto* ui_small = registry.find_font("font.ui.small");
     require(ui_small && !ui_small->bevel_colors, "pack_a valid font.ui.small missing");
+    const auto* hud_pos = registry.find_font("font.hud.pos");
+    const auto* hud_speed = registry.find_font("font.hud.speed");
+    const auto* hud_yellow = registry.find_font("font.hud.yellow");
+    require(hud_pos && !hud_pos->bevel_colors, "pack_a valid font.hud.pos missing");
+    require(hud_speed && hud_speed->bevel_colors &&
+                hud_speed->bevel_colors->face == std::array<std::uint8_t, 3>{0, 240, 255},
+            "pack_a valid font.hud.speed bevel colors missing");
+    require(hud_yellow && hud_yellow->ttf_bytes[12 + 6 * 16] == 0x22,
+            "pack_b valid font.hud.yellow missing");
     require(!registry.find_font("font.menu.red_dark") && !registry.find_font("font.menu.red_grey") &&
                 !registry.find_font("font.ui.mini"),
             "invalid, out-of-range bevel, and traversal fonts must be rejected");
@@ -533,11 +587,20 @@ void test_discover_packs(const fs::path& root) {
             "cli pack discovery mismatch");
     require(diag.size() >= 2, "expected diagnostics for broken json and symlinked pack");
 
-    // Verify AssetRegistry::failed_pack_count() distinguishes missing/corrupt packs from clean loads.
+    // Verify AssetRegistry::failed_pack_count() and find_origin() provenance.
     opts.enabled_packs = {"shared_id"};
     AssetRegistry reg;
     reg.load(opts);
     require(reg.failed_pack_count() == 0, "clean load must have failed_pack_count == 0");
+    const auto* orig = reg.find_origin("ui.logo");
+    require(orig && orig->pack_id == "cli_only" && orig->relative_path == "ui/logo.png",
+            "CLI pack must win ui.logo origin over installed pack");
+    require(!reg.find_origin("ui.game_over"), "unoverridden asset must have null origin");
+    opts.cli_packs.clear();
+    reg.load(opts);
+    orig = reg.find_origin("ui.logo");
+    require(orig && orig->pack_id == "shared_id" && orig->pack_path == prof / "p_shared",
+            "profile pack must win ui.logo origin over app pack");
     opts.enabled_packs = {"missing_pack_id"};
     reg.load(opts);
     require(reg.failed_pack_count() == 1, "missing enabled pack must increment failed_pack_count");

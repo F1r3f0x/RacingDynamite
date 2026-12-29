@@ -45,10 +45,10 @@ class GlUiRenderer {
     void set_procedural_chrome(bool enabled) noexcept { procedural_chrome_ = enabled; }
     bool set_font_override(rd::ui::UiFontId id, std::span<const u8> ttf_bytes,
                            const rd::ui::BevelStyleOverride* style = nullptr);
-    bool replace_font_overrides(
-        const std::array<rd::ui::UiFontAtlas::FontSlotOverride,
-                         static_cast<std::size_t>(rd::ui::LftFontSlot::count)>& slots,
-        std::string* error = nullptr);
+    bool set_hud_font_override(i32 hud_slot, std::span<const u8> ttf_bytes,
+                               const rd::ui::BevelStyleOverride* style = nullptr);
+    bool replace_font_overrides(std::span<const rd::ui::UiFontAtlas::FontSlotOverride> slots,
+                                std::string* error = nullptr);
     void clear_font_overrides();
     void set_font_overrides_enabled(bool enabled) noexcept;
 

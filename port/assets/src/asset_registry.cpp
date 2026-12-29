@@ -269,10 +269,11 @@ std::span<const ImageSpec> menu_images() {
 }
 
 std::span<const std::string_view> menu_fonts() {
-    static constexpr std::array<std::string_view, 9> kFonts = {
+    static constexpr std::array<std::string_view, 12> kFonts = {
         "font.menu.red_lite",  "font.menu.red_dark",  "font.menu.red_grey",
         "font.menu.blue_lite", "font.menu.blue_dark", "font.menu.blue_grey",
         "font.ui.small",       "font.ui.mini",        "font.ui.result",
+        "font.hud.pos",        "font.hud.speed",      "font.hud.yellow",
     };
     return kFonts;
 }
@@ -281,6 +282,7 @@ void AssetRegistry::load(const PackOptions& options) {
     diagnostics_.clear();
     images_.clear();
     fonts_.clear();
+    origins_.clear();
     failed_pack_count_ = 0;
     std::map<std::string, std::vector<fs::path>> enabled;
     for (std::size_t i = 0; i < options.enabled_packs.size(); ++i) {
@@ -316,7 +318,8 @@ void AssetRegistry::load(const PackOptions& options) {
                                           : openat(parent.fd, path.filename().c_str(), kDirectoryFlags));
             if (pack.fd < 0) throw std::runtime_error("cannot open pack directory without symlinks");
             const auto doc = read_manifest(pack.fd);
-            if (!expected_id.empty() && doc["id"].get_ref<const std::string&>() != expected_id)
+            const auto& pack_id = doc["id"].get_ref<const std::string&>();
+            if (!expected_id.empty() && pack_id != expected_id)
                 throw std::runtime_error("pack id changed during discovery");
             if (!doc.contains("overrides") || !doc["overrides"].is_object())
                 throw std::runtime_error("expected an overrides object");
@@ -330,6 +333,9 @@ void AssetRegistry::load(const PackOptions& options) {
                     auto image = read_image(pack.fd, spec, *entry, available);
                     const auto used = image.pixels.size();
                     images_.insert_or_assign(spec.id, std::move(image));
+                    origins_.insert_or_assign(
+                        spec.id,
+                        AssetOrigin{pack_id, path, (*entry)["path"].get<std::string>()});
                     remaining = available - used;
                 } catch (const std::exception& e) {
                     diagnostics_.push_back(path.string() + ": " + spec.id + ": " + e.what());
@@ -345,6 +351,8 @@ void AssetRegistry::load(const PackOptions& options) {
                     auto font = read_font(pack.fd, *entry, available);
                     const auto used = font.ttf_bytes.size();
                     fonts_.insert_or_assign(key, std::move(font));
+                    origins_.insert_or_assign(
+                        key, AssetOrigin{pack_id, path, (*entry)["path"].get<std::string>()});
                     remaining = available - used;
                 } catch (const std::exception& e) {
                     diagnostics_.push_back(path.string() + ": " + key + ": " + e.what());
@@ -444,6 +452,11 @@ const RgbaImage* AssetRegistry::find(std::string_view id) const {
 const FontOverride* AssetRegistry::find_font(std::string_view id) const {
     const auto it = fonts_.find(id);
     return it == fonts_.end() ? nullptr : &it->second;
+}
+
+const AssetOrigin* AssetRegistry::find_origin(std::string_view id) const {
+    const auto it = origins_.find(id);
+    return it == origins_.end() ? nullptr : &it->second;
 }
 
 } // namespace rd::assets

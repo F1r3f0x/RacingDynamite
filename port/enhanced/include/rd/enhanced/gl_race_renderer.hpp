@@ -80,6 +80,8 @@ class GlRaceRenderer {
         i32 pursuit_remaining = 0;
         f64 countdown = 0.0;
         i32 gear = -1;
+        u32 artwork_mask = 0;
+        u64 font_gen = 0;
 
         bool operator==(const HudBgCacheKey&) const = default;
     };
@@ -102,8 +104,20 @@ class GlRaceRenderer {
         bool has_quit_or_finished = false;
         f64 timing_finish = 0.0;
         f64 timing_elapsed = 0.0;
+        u64 artwork_mask = 0;
+        u64 font_gen = 0;
 
         bool operator==(const HudFgCacheKey&) const = default;
+    };
+
+    struct HudTextSlot {
+        GLuint tex = 0;
+        i32 hud_slot = -1;
+        u64 font_gen = 0;
+        i32 target_w = 0;
+        i32 target_h = 0;
+        i32 raster_scale = 0;
+        std::string text;
     };
 
     rd::ui::GlIndexedPipeline pipeline_;
@@ -119,6 +133,8 @@ class GlRaceRenderer {
     OverlayTexSlot misc_overlay_tex_{};
     std::array<HudBgCacheKey, 2> hud_bg_keys_{};
     std::array<HudFgCacheKey, 2> hud_fg_keys_{};
+    std::array<std::array<HudTextSlot, 8>, 2> hud_text_slots_{};
+    std::vector<u8> hud_text_rgba_;
 
     // Reusable per-frame buffers
     std::vector<u8> id_lut_;
@@ -160,6 +176,8 @@ class GlRaceRenderer {
     GLuint artwork(std::string_view id) const noexcept;
     GLuint indexed_artwork(std::string_view prefix, i32 index) const;
     GLuint trophy_artwork(i32 tier, i32 place) const;
+    GLuint hud_text_texture(std::size_t view_slot, std::size_t text_slot, i32 hud_font_slot,
+                            std::string_view text, i32 target_w, i32 target_h, i32 raster_scale);
     void defer_indexed_sprites(const RectI& dst, i32 logical_w, i32 logical_h,
                                std::span<const ui::MenuSprite> sprites,
                                const RectI* clip_override = nullptr);

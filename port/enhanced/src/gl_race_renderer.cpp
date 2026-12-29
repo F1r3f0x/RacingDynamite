@@ -190,7 +190,14 @@ void GlRaceRenderer::shutdown() {
         for (auto& s : hud_fg_tex_) pipeline_.delete_overlay_slot(s);
         for (auto& s : corner_tex_) pipeline_.delete_overlay_slot(s);
         pipeline_.delete_overlay_slot(misc_overlay_tex_);
+        for (auto& view_slots : hud_text_slots_) {
+            for (auto& ts : view_slots) {
+                if (ts.tex) pipeline_.gl()->DeleteTextures(1, &ts.tex);
+            }
+        }
     }
+    hud_text_slots_ = {};
+    hud_text_rgba_.clear();
     menus_ = nullptr;
     standalone_menus_.reset();
     pipeline_.shutdown();
@@ -228,6 +235,49 @@ GLuint GlRaceRenderer::trophy_artwork(i32 tier, i32 place) const {
     if (!artwork_enabled_) return 0;
     if (const GLuint own = own_artwork_.find_trophy(tier, place)) return own;
     return shared_artwork_ ? shared_artwork_->find_trophy(tier, place) : 0;
+}
+
+GLuint GlRaceRenderer::hud_text_texture(std::size_t view_slot, std::size_t text_slot,
+                                        i32 hud_font_slot, std::string_view text, i32 target_w,
+                                        i32 target_h, i32 raster_scale) {
+    if (!artwork_enabled_ || !menus_ || !pipeline_.gl()) return 0;
+    const auto* atlas = menus_->font_atlas();
+    if (!atlas || !atlas->has_hud_font_override(hud_font_slot)) return 0;
+    if (view_slot >= hud_text_slots_.size() || text_slot >= hud_text_slots_[view_slot].size()) {
+        return 0;
+    }
+    auto& slot = hud_text_slots_[view_slot][text_slot];
+    const u64 gen = atlas->font_override_generation();
+    if (slot.tex && slot.hud_slot == hud_font_slot && slot.font_gen == gen &&
+        slot.target_w == target_w && slot.target_h == target_h &&
+        slot.raster_scale == raster_scale && slot.text == text) {
+        return slot.tex;
+    }
+    i32 out_w = 0, out_h = 0;
+    if (!atlas->render_hud_text_rgba(hud_font_slot, text, target_w, target_h, raster_scale,
+                                     hud_text_rgba_, out_w, out_h) ||
+        out_w <= 0 || out_h <= 0) {
+        return 0;
+    }
+    const auto* gl = pipeline_.gl();
+    if (!slot.tex) gl->GenTextures(1, &slot.tex);
+    gl->ActiveTexture(GL_TEXTURE0);
+    gl->BindTexture(GL_TEXTURE_2D, slot.tex);
+    gl->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    gl->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    gl->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    gl->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    gl->PixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    gl->TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, out_w, out_h, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                   hud_text_rgba_.data());
+    gl->BindTexture(GL_TEXTURE_2D, 0);
+    slot.hud_slot = hud_font_slot;
+    slot.font_gen = gen;
+    slot.target_w = target_w;
+    slot.target_h = target_h;
+    slot.raster_scale = raster_scale;
+    slot.text.assign(text);
+    return slot.tex;
 }
 
 bool GlRaceRenderer::init(const GlApi& api, std::string* error, ui::IgnitionMenuRenderer* menus) {
@@ -862,6 +912,103 @@ void GlRaceRenderer::draw_hud_viewport(EngineContext& ctx, std::size_t view_idx,
 
     const auto& inst = w.instruments[tier];
     const i32 gear = static_cast<i32>(r.gear_frame);
+    const auto* font_atlas = (artwork_enabled_ && menus_) ? menus_->font_atlas() : nullptr;
+    const u64 font_gen = font_atlas ? font_atlas->font_override_generation() : 0u;
+    bool has_hud_pos_font = font_atlas && font_atlas->has_hud_font_override(0);
+    bool has_hud_speed_font = font_atlas && font_atlas->has_hud_font_override(1);
+    bool has_hud_yellow_font = font_atlas && font_atlas->has_hud_font_override(2);
+
+    auto hud_text_size = [&](i32 font_id, std::string_view str, i32& out_w, i32& out_h) {
+        out_w = label_width(ctx.fonts, str, font_id);
+        out_h = (font_id >= 0 && static_cast<std::size_t>(font_id) < ctx.fonts.fonts.size())
+                    ? ctx.fonts.fonts[static_cast<std::size_t>(font_id)].height
+                    : 12;
+        if (out_h <= 0) out_h = 12;
+    };
+
+    // Pass A: Background HUD layer (readout labels, readout text, speedometer dial, gear).
+    // Compute readouts and sprite overrides unconditionally so RGBA quads emit even on cache hits.
+    const RdHudTimes times{r.completed_laps, r.current_standing_rank, r.has_quit_or_finished,
+                           r.finish_position, r.race_time_snapshot, r.lap_elapsed,
+                           {r.splits[0], r.splits[1], r.splits[2]}};
+    RdHudReadout draws[8]{};
+    const i32 readout_count = rd_hud_readouts(
+        draws, &times, tier, bounds.left, bounds.top, bounds.bottom, w.settings.game_mode,
+        static_cast<i32>(w.racers.size()), w.replay.opponent_pose() != nullptr,
+        w.pursuit.remaining, w.timing.countdown);
+
+    std::array<GLuint, 3> tex_label{
+        artwork("hud.label.lap"),
+        artwork("hud.label.time"),
+        artwork("hud.label.pos"),
+    };
+    GLuint tex_dial = artwork("hud.dial");
+    GLuint tex_gear = (gear >= 0 && gear <= 8) ? indexed_artwork("hud.gear.", gear) : 0;
+
+    u32 bg_art_mask = 0;
+    for (i32 i = 0; i < 3; ++i) {
+        if (tex_label[i]) bg_art_mask |= (1u << i);
+    }
+    if (tex_dial) bg_art_mask |= (1u << 3);
+    if (tex_gear) bg_art_mask |= (1u << 4);
+    if (has_hud_pos_font) bg_art_mask |= (1u << 5);
+    if (has_hud_yellow_font) bg_art_mask |= (1u << 6);
+
+    if (bg_art_mask != 0 && !pipeline_.prepare_rgba_layers()) {
+        bg_art_mask = 0;
+        tex_label = {};
+        tex_dial = 0;
+        tex_gear = 0;
+        has_hud_pos_font = false;
+        has_hud_yellow_font = false;
+    }
+
+    std::vector<ui::MenuSprite> bg_back_sprites;
+    std::vector<ui::MenuSprite> bg_text_sprites;
+    std::array<bool, 8> bg_text_overridden{};
+    if (bg_art_mask != 0) {
+        std::size_t bg_text_slot = 0;
+        for (i32 i = 0; i < readout_count; ++i) {
+            const auto& d = draws[i];
+            if (d.handle < 3) {
+                if (tex_label[d.handle]) {
+                    const i32* rect = h.rectangles + d.handle * 4;
+                    bg_back_sprites.push_back({tex_label[d.handle], static_cast<f32>(d.x),
+                                               static_cast<f32>(d.y), static_cast<f32>(rect[2]),
+                                               static_cast<f32>(rect[3]), 0});
+                }
+            } else {
+                const bool is_pos = (d.handle >= 23);
+                if ((is_pos && has_hud_pos_font) || (!is_pos && has_hud_yellow_font)) {
+                    i32 tw = 0, th = 0;
+                    hud_text_size(inst[is_pos ? 1 : 0], d.label, tw, th);
+                    if (tw > 0 && th > 0 && bg_text_slot < 7) {
+                        if (const GLuint t = hud_text_texture(slot_idx, bg_text_slot++,
+                                                              is_pos ? 0 : 2, d.label, tw, th,
+                                                              std::max(S, 2))) {
+                            bg_text_sprites.push_back({t, static_cast<f32>(d.x),
+                                                       static_cast<f32>(d.y), static_cast<f32>(tw),
+                                                       static_cast<f32>(th), 0});
+                            bg_text_overridden[i] = true;
+                        }
+                    }
+                }
+            }
+        }
+        if (tex_dial) {
+            const i32* rect = h.rectangles + 3 * 4;
+            bg_back_sprites.push_back({tex_dial, static_cast<f32>(bounds.dial_right + coords[5]),
+                                       static_cast<f32>(bounds.dial_bottom + coords[6]),
+                                       static_cast<f32>(rect[2]), static_cast<f32>(rect[3]), 0});
+        }
+        if (tex_gear && gear >= 0 && gear <= 8) {
+            const i32* rect = h.rectangles + (4 + gear) * 4;
+            bg_back_sprites.push_back({tex_gear, static_cast<f32>(bounds.right + coords[3]),
+                                       static_cast<f32>(bounds.bottom + coords[4]),
+                                       static_cast<f32>(rect[2]), static_cast<f32>(rect[3]), 0});
+        }
+    }
+
     const HudBgCacheKey bg_key{
         true,
         w.track.index,
@@ -885,9 +1032,10 @@ void GlRaceRenderer::draw_hud_viewport(EngineContext& ctx, std::size_t view_idx,
         w.pursuit.remaining,
         w.timing.countdown,
         gear,
+        bg_art_mask,
+        (has_hud_pos_font || has_hud_yellow_font) ? font_gen : 0u,
     };
 
-    // Background HUD layer: readouts, speedometer dial, gear (rect 27 boost bezel goes in hud_fg_!)
     if (!(bg_key == hud_bg_keys_[slot_idx]) || hud_bg_tex_[slot_idx].w != vw ||
         hud_bg_tex_[slot_idx].h != vh) {
         hud_bg_.assign(buf_size, 0);
@@ -896,34 +1044,32 @@ void GlRaceRenderer::draw_hud_viewport(EngineContext& ctx, std::size_t view_idx,
         }
         renderer.set_render_lookup(id_lut_.data());
 
-        const RdHudTimes times{r.completed_laps, r.current_standing_rank, r.has_quit_or_finished,
-                               r.finish_position, r.race_time_snapshot, r.lap_elapsed,
-                               {r.splits[0], r.splits[1], r.splits[2]}};
-        RdHudReadout draws[8]{};
-        const i32 readout_count = rd_hud_readouts(
-            draws, &times, tier, bounds.left, bounds.top, bounds.bottom, w.settings.game_mode,
-            static_cast<i32>(w.racers.size()), w.replay.opponent_pose() != nullptr,
-            w.pursuit.remaining, w.timing.countdown);
         for (i32 i = 0; i < readout_count; ++i) {
             const auto& d = draws[i];
             if (d.handle < 3) {
-                blit_hud_rect(vw, vh, hud_bg_, sheet, h, d.handle, d.x, d.y);
-            } else {
+                if (!tex_label[d.handle]) {
+                    blit_hud_rect(vw, vh, hud_bg_, sheet, h, d.handle, d.x, d.y);
+                }
+            } else if (!bg_text_overridden[i]) {
                 draw_text_readonly(ctx.fonts, ctx.sprites, renderer, d.label,
                                    inst[d.handle >= 23 ? 1 : 0], d.x, d.y, 0);
             }
         }
 
-        blit_hud_rect(vw, vh, hud_bg_, sheet, h, 3, bounds.dial_right + coords[5],
-                      bounds.dial_bottom + coords[6]);
-        if (gear >= 0 && gear <= 8) {
+        if (!tex_dial) {
+            blit_hud_rect(vw, vh, hud_bg_, sheet, h, 3, bounds.dial_right + coords[5],
+                          bounds.dial_bottom + coords[6]);
+        }
+        if (gear >= 0 && gear <= 8 && !tex_gear) {
             blit_hud_rect(vw, vh, hud_bg_, tier == 2 ? w.raster.wide_gears : sheet, h, 4 + gear,
                           bounds.right + coords[3], bounds.bottom + coords[4]);
         }
         pipeline_.upload_overlay_slot(hud_bg_tex_[slot_idx], hud_bg_, vw, vh);
         hud_bg_keys_[slot_idx] = bg_key;
     }
+    if (!bg_back_sprites.empty()) defer_indexed_sprites(hud_dst, vw, vh, bg_back_sprites, &vp);
     pipeline_.draw_overlay_slot(to_pixel_rect(hud_dst), hud_bg_tex_[slot_idx], 3);
+    if (!bg_text_sprites.empty()) defer_indexed_sprites(hud_dst, vw, vh, bg_text_sprites, &vp);
 
     // Vector speedometer needle & turbo bar rendered directly at native viewport resolution
     pipeline_.set_viewport_top_down(to_pixel_rect(vp), true);
@@ -983,6 +1129,164 @@ void GlRaceRenderer::draw_hud_viewport(EngineContext& ctx, std::size_t view_idx,
     pipeline_.draw_scene_batch(direct_verts_, false);
     direct_verts_.clear();
 
+    // Pass C: Foreground HUD layer (dial hub, speed readout, boost bezel, turbo icon,
+    // warning signs, pursue overlay, start lights, podium banner).
+    RdProgressDraw pdraws[18]{};
+    i32 pcount = 0;
+    if (w.settings.game_mode == 3 && w.raster.result_sprites && w.racers.size() <= 8) {
+        RdProgressCar cars[8]{};
+        for (std::size_t i = 0; i < w.racers.size(); ++i) {
+            const auto& car = w.racers[i];
+            cars[i] = {static_cast<i32>(w.players[i].car_model_id), car.road_section_index,
+                       car.current_standing_rank, car.has_quit_or_finished, car.finish_position,
+                       car.elimination_frame};
+        }
+        pcount = rd_progress_draw(&w.raster.progress, cars, static_cast<i32>(w.racers.size()),
+                                  static_cast<i32>(view_idx), 0, 0, tier,
+                                  static_cast<i32>(w.track.splines.size()), w.timing.elapsed,
+                                  pdraws);
+    }
+
+    RdFinishDraw finish{};
+    if (w.raster.result_sprites) {
+        RdFinishHud local_fh = w.finish_hud;
+        u32 local_seed_fg = local_seed;
+        finish = rd_finish_draw(&local_fh, static_cast<i32>(view_idx), w.settings.game_mode,
+                                static_cast<i32>(w.racers.size()), r.finish_position,
+                                r.has_quit_or_finished, w.timing.finish, 0, vw, bounds.top,
+                                bounds.bottom, &local_seed_fg);
+    }
+
+    GLuint tex_hub = artwork("hud.dial_hub");
+    GLuint tex_bezel = artwork("hud.boost_bezel");
+    GLuint tex_turbo =
+        (r.turbo_icon == 0 || r.turbo_icon == 1) ? indexed_artwork("hud.turbo_icon.", r.turbo_icon)
+                                                 : 0;
+    const bool has_sign = (r.sign_tile >= 0 && r.sign_tile < 16 && tier >= 0 && tier < 3 &&
+                           !w.raster.signs[tier].empty());
+    GLuint tex_sign = has_sign ? indexed_artwork("hud.sign.", r.sign_tile) : 0;
+    const bool has_start = (r.start_panel >= 0 && r.start_panel < 4 && !w.raster.normal_panel.empty());
+    GLuint tex_start = has_start ? indexed_artwork("hud.start_light.", r.start_panel) : 0;
+    GLuint tex_podium = (w.raster.result_sprites && finish.place >= 1 && finish.place <= 3)
+                            ? indexed_artwork("hud.podium_banner.", finish.place - 1)
+                            : 0;
+
+    const auto speed_str = RacerState::speed_text(w.physics[view_idx].speed);
+    i32 speed_tw = 0, speed_th = 0;
+    GLuint tex_speed = 0;
+    if (has_hud_speed_font) {
+        hud_text_size(inst[2], speed_str, speed_tw, speed_th);
+        if (speed_tw > 0 && speed_th > 0) {
+            tex_speed =
+                hud_text_texture(slot_idx, 7, 1, speed_str, speed_tw, speed_th, std::max(S, 2));
+        }
+    }
+
+    struct PursueOverride {
+        GLuint tex = 0;
+        f32 w = 0.0f;
+        f32 h = 0.0f;
+        bool back = false;
+    };
+    std::array<PursueOverride, 18> p_ov{};
+    u64 fg_art_mask = 0;
+    if (tex_hub) fg_art_mask |= (1ull << 0);
+    if (tex_bezel) fg_art_mask |= (1ull << 1);
+    if (tex_turbo) fg_art_mask |= (1ull << 2);
+    if (tex_sign) fg_art_mask |= (1ull << 3);
+    if (tex_start) fg_art_mask |= (1ull << 4);
+    if (tex_podium) fg_art_mask |= (1ull << 5);
+    if (tex_speed) fg_art_mask |= (1ull << 6);
+
+    if (pcount > 0) {
+        const GLuint tex_bar = artwork("hud.pursue.bar");
+        const GLuint tex_leader = artwork("hud.pursue.leader");
+        for (i32 i = 0; i < pcount; ++i) {
+            const u32 sp = pdraws[i].sprite;
+            if (sp == w.raster.progress.short_bar && tex_bar) {
+                p_ov[i] = {tex_bar, 7.0f, 120.0f, true};
+                fg_art_mask |= (1ull << (8 + i));
+            } else if (sp == w.raster.progress.tall_bar && tex_bar) {
+                p_ov[i] = {tex_bar, 7.0f, 300.0f, true};
+                fg_art_mask |= (1ull << (8 + i));
+            } else if (sp == w.raster.progress.leader && tex_leader) {
+                p_ov[i] = {tex_leader, 17.0f, 12.0f, false};
+                fg_art_mask |= (1ull << (8 + i));
+            } else {
+                for (i32 c = 0; c < 12; ++c) {
+                    if (sp == w.raster.progress.cars[c]) {
+                        if (const GLuint tc = indexed_artwork("hud.pursue.car.", c)) {
+                            p_ov[i] = {tc, 12.0f, 17.0f, false};
+                            fg_art_mask |= (1ull << (8 + i));
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+    }
+
+    if (fg_art_mask != 0 && !pipeline_.prepare_rgba_layers()) {
+        fg_art_mask = 0;
+        tex_hub = tex_bezel = tex_turbo = tex_sign = tex_start = tex_podium = tex_speed = 0;
+        p_ov = {};
+        has_hud_speed_font = false;
+    }
+
+    std::vector<ui::MenuSprite> fg_back_sprites;
+    std::vector<ui::MenuSprite> fg_front_sprites;
+    if (fg_art_mask != 0) {
+        if (tex_hub) {
+            const i32* rect = h.rectangles + 26 * 4;
+            fg_back_sprites.push_back({tex_hub, static_cast<f32>(bounds.dial_right + coords[7]),
+                                       static_cast<f32>(bounds.dial_bottom + coords[8]),
+                                       static_cast<f32>(rect[2]), static_cast<f32>(rect[3]), 0});
+        }
+        if (tex_bezel) {
+            const i32* rect = h.rectangles + 27 * 4;
+            fg_back_sprites.push_back({tex_bezel, static_cast<f32>(bounds.right + coords[13]),
+                                       static_cast<f32>(bounds.bottom + coords[14]),
+                                       static_cast<f32>(rect[2]), static_cast<f32>(rect[3]), 0});
+        }
+        if (tex_turbo) {
+            const i32* rect = h.rectangles + (28 + r.turbo_icon) * 4;
+            fg_back_sprites.push_back({tex_turbo, static_cast<f32>(bounds.right + coords[15]),
+                                       static_cast<f32>(bounds.bottom + coords[16]),
+                                       static_cast<f32>(rect[2]), static_cast<f32>(rect[3]), 0});
+        }
+        for (i32 i = 0; i < pcount; ++i) {
+            if (!p_ov[i].tex) continue;
+            ui::MenuSprite sp{p_ov[i].tex, static_cast<f32>(pdraws[i].x) / 256.0f,
+                              static_cast<f32>(pdraws[i].y) / 256.0f, p_ov[i].w, p_ov[i].h, 0};
+            if (p_ov[i].back) fg_back_sprites.push_back(sp);
+            else fg_front_sprites.push_back(sp);
+        }
+        if (tex_sign) {
+            const i32* srect = h.rectangles + 136;
+            fg_front_sprites.push_back({tex_sign, static_cast<f32>(vw / 2 - srect[2] / 2),
+                                        static_cast<f32>(bounds.top + coords[27]),
+                                        static_cast<f32>(srect[2]), static_cast<f32>(srect[3]), 0});
+        }
+        if (tex_start) {
+            const i32* srect = h.rectangles + 132;
+            fg_front_sprites.push_back({tex_start, static_cast<f32>(vw / 2 - coords[24] / 2),
+                                        static_cast<f32>(bounds.top + coords[25]),
+                                        static_cast<f32>(srect[2]), static_cast<f32>(srect[3]), 0});
+        }
+        if (tex_podium) {
+            const f32 sc = finish.scale ? finish.scale : 1.0f;
+            fg_front_sprites.push_back({tex_podium,
+                                        static_cast<f32>(finish.x) / 256.0f - 44.0f * sc,
+                                        static_cast<f32>(finish.y) / 256.0f - 42.0f * sc,
+                                        89.0f * sc, 84.0f * sc, 0});
+        }
+        if (tex_speed) {
+            fg_front_sprites.push_back({tex_speed, static_cast<f32>(vw + h.text[6]),
+                                        static_cast<f32>(vh + h.text[7]),
+                                        static_cast<f32>(speed_tw), static_cast<f32>(speed_th), 0});
+        }
+    }
+
     // Notices span both HUDs and are composed after the two foregrounds.
     const HudFgCacheKey fg_key{
         true,
@@ -1004,6 +1308,8 @@ void GlRaceRenderer::draw_hud_viewport(EngineContext& ctx, std::size_t view_idx,
         r.has_quit_or_finished != 0,
         w.timing.finish,
         (w.settings.game_mode == 3) ? w.timing.elapsed : 0.0,
+        fg_art_mask,
+        has_hud_speed_font ? font_gen : 0u,
     };
 
     if (!(fg_key == hud_fg_keys_[slot_idx]) || hud_fg_tex_[slot_idx].w != vw ||
@@ -1014,19 +1320,23 @@ void GlRaceRenderer::draw_hud_viewport(EngineContext& ctx, std::size_t view_idx,
         }
         renderer.set_render_lookup(id_lut_.data());
 
-        blit_hud_rect(vw, vh, hud_fg_, sheet, h, 26, bounds.dial_right + coords[7],
-                      bounds.dial_bottom + coords[8]);
-        draw_text_readonly(ctx.fonts, ctx.sprites, renderer,
-                           RacerState::speed_text(w.physics[view_idx].speed), inst[2],
-                           vw + h.text[6], vh + h.text[7], 0);
-        blit_hud_rect(vw, vh, hud_fg_, sheet, h, 27, bounds.right + coords[13],
-                      bounds.bottom + coords[14]);
-        if (r.turbo_icon == 0 || r.turbo_icon == 1) {
+        if (!tex_hub) {
+            blit_hud_rect(vw, vh, hud_fg_, sheet, h, 26, bounds.dial_right + coords[7],
+                          bounds.dial_bottom + coords[8]);
+        }
+        if (!tex_speed) {
+            draw_text_readonly(ctx.fonts, ctx.sprites, renderer, speed_str, inst[2],
+                               vw + h.text[6], vh + h.text[7], 0);
+        }
+        if (!tex_bezel) {
+            blit_hud_rect(vw, vh, hud_fg_, sheet, h, 27, bounds.right + coords[13],
+                          bounds.bottom + coords[14]);
+        }
+        if ((r.turbo_icon == 0 || r.turbo_icon == 1) && !tex_turbo) {
             blit_hud_rect(vw, vh, hud_fg_, sheet, h, 28 + r.turbo_icon, bounds.right + coords[15],
                           bounds.bottom + coords[16]);
         }
-        if (r.sign_tile >= 0 && r.sign_tile < 16 && tier >= 0 && tier < 3 &&
-            !w.raster.signs[tier].empty()) {
+        if (has_sign && !tex_sign) {
             const i32* srect = h.rectangles + 136;
             blit_identity(vw, vh, hud_fg_, w.raster.signs[tier], h.sign_pitch,
                           srect[0] + (r.sign_tile % 4) * srect[2],
@@ -1034,52 +1344,33 @@ void GlRaceRenderer::draw_hud_viewport(EngineContext& ctx, std::size_t view_idx,
                           vw / 2 - srect[2] / 2, bounds.top + coords[27]);
         }
 
-        if (w.settings.game_mode == 3 && w.raster.result_sprites && w.racers.size() <= 8) {
-            RdProgressCar cars[8]{};
-            for (std::size_t i = 0; i < w.racers.size(); ++i) {
-                const auto& car = w.racers[i];
-                cars[i] = {static_cast<i32>(w.players[i].car_model_id), car.road_section_index,
-                           car.current_standing_rank, car.has_quit_or_finished, car.finish_position,
-                           car.elimination_frame};
-            }
-            RdProgressDraw pdraws[18]{};
-            const i32 pcount = rd_progress_draw(&w.raster.progress, cars,
-                                                static_cast<i32>(w.racers.size()),
-                                                static_cast<i32>(view_idx), 0, 0, tier,
-                                                static_cast<i32>(w.track.splines.size()),
-                                                w.timing.elapsed, pdraws);
-            for (i32 i = 0; i < pcount; ++i) {
+        for (i32 i = 0; i < pcount; ++i) {
+            if (!p_ov[i].tex) {
                 renderer.draw_sprite(*w.raster.result_sprites, pdraws[i].sprite,
                                      {pdraws[i].x, pdraws[i].y});
             }
         }
 
-        if (r.start_panel >= 0 && r.start_panel < 4 && !w.raster.normal_panel.empty()) {
+        if (has_start && !tex_start) {
             const i32* srect = h.rectangles + 132;
             blit_identity(vw, vh, hud_fg_, w.raster.normal_panel, rd_hud_layouts[1].pitch, srect[0],
                           srect[1] + r.start_panel * srect[3], srect[2], srect[3],
                           vw / 2 - coords[24] / 2, bounds.top + coords[25]);
         }
 
-        if (w.raster.result_sprites) {
-            RdFinishHud local_fh = w.finish_hud;
-            const auto finish = rd_finish_draw(&local_fh, static_cast<i32>(view_idx),
-                                               w.settings.game_mode,
-                                               static_cast<i32>(w.racers.size()), r.finish_position,
-                                               r.has_quit_or_finished, w.timing.finish, 0, vw,
-                                               bounds.top, bounds.bottom, &local_seed);
-            if (finish.place >= 1 && finish.place <= 3) {
-                const gfx::SpriteTransform tf{finish.scale, 0.0f};
-                renderer.draw_sprite(*w.raster.result_sprites,
-                                     w.raster.finish_panels[finish.place - 1],
-                                     {finish.x, finish.y}, finish.scale ? &tf : nullptr);
-            }
+        if (w.raster.result_sprites && finish.place >= 1 && finish.place <= 3 && !tex_podium) {
+            const gfx::SpriteTransform tf{finish.scale, 0.0f};
+            renderer.draw_sprite(*w.raster.result_sprites,
+                                 w.raster.finish_panels[finish.place - 1], {finish.x, finish.y},
+                                 finish.scale ? &tf : nullptr);
         }
 
         pipeline_.upload_overlay_slot(hud_fg_tex_[slot_idx], hud_fg_, vw, vh);
         hud_fg_keys_[slot_idx] = fg_key;
     }
+    if (!fg_back_sprites.empty()) defer_indexed_sprites(hud_dst, vw, vh, fg_back_sprites, &vp);
     pipeline_.draw_overlay_slot(to_pixel_rect(hud_dst), hud_fg_tex_[slot_idx], 3);
+    if (!fg_front_sprites.empty()) defer_indexed_sprites(hud_dst, vw, vh, fg_front_sprites, &vp);
 }
 
 void GlRaceRenderer::draw_notices(EngineContext& ctx, const EnhancedViewportLayout& layout,

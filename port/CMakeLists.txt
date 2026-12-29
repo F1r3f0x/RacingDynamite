@@ -642,6 +642,7 @@ if(RD_BUILD_SDL3)
         mod_tools/src/offscreen_viewport.cpp
         mod_tools/src/mod_tool.cpp
         mod_tools/src/track_inspector_tool.cpp
+        mod_tools/src/asset_pack_inspector_tool.cpp
     )
     target_include_directories(rd_mod_tools PUBLIC mod_tools/include)
     target_link_libraries(rd_mod_tools PUBLIC rd_mod_tools_core rd_imgui rd_enhanced_sdl rd_ui_gl rd_backend_headless PkgConfig::SDL3)

@@ -32,6 +32,12 @@ struct FontOverride {
     std::optional<FontBevelColors> bevel_colors;
 };
 
+struct AssetOrigin {
+    std::string pack_id;
+    std::filesystem::path pack_path;
+    std::string relative_path;
+};
+
 struct RgbaImage {
     int width = 0;
     int height = 0;
@@ -70,12 +76,14 @@ class AssetRegistry {
     // The registry owns the returned pixels and font bytes until the next load.
     const RgbaImage* find(std::string_view id) const;
     const FontOverride* find_font(std::string_view id) const;
+    const AssetOrigin* find_origin(std::string_view id) const;
     const std::vector<std::string>& diagnostics() const { return diagnostics_; }
     std::size_t failed_pack_count() const noexcept { return failed_pack_count_; }
 
   private:
     std::map<std::string, RgbaImage, std::less<>> images_;
     std::map<std::string, FontOverride, std::less<>> fonts_;
+    std::map<std::string, AssetOrigin, std::less<>> origins_;
     std::vector<std::string> diagnostics_;
     std::size_t failed_pack_count_ = 0;
 };

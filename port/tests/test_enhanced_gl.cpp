@@ -198,7 +198,8 @@ void check_label_fonts(const std::vector<rd::u8>& lft, const std::vector<rd::u8>
 }
 
 void check_race_menu_chrome(rd::Engine& engine, rd::enhanced::EnhancedClock& clock,
-                            rd::enhanced::GlRaceRenderer& renderer, const rd::enhanced::GlApi& gl,
+                            rd::enhanced::GlRaceRenderer& renderer,
+                            rd::enhanced::GlUiRenderer& ui_renderer, const rd::enhanced::GlApi& gl,
                             bool has_bold) {
     constexpr int width = 1280, height = 720;
     auto& ctx = engine.context();
@@ -604,10 +605,173 @@ void check_race_menu_chrome(rd::Engine& engine, rd::enhanced::EnhancedClock& clo
         world.settings.game_mode = mode;
         ctx.game.championship_credits = credits;
         std::cout << "  [OK] Race Results, Championship Awards, Game Over, Retry and Pause artwork overrides verified\n";
+
+        // Phase 4: In-Race HUD artwork (54 sprites) & HUD font overrides (font.hud.{pos,speed,yellow}).
+        {
+            const auto saved_r0 = world.racers[0];
+            const auto saved_p0_speed = world.physics[0].speed;
+            const auto saved_finish = world.timing.finish;
+            const auto saved_finish_hud = world.finish_hud;
+            const auto saved_mode = world.settings.game_mode;
+
+            world.results.page = 0;
+            ctx.platform.race_paused = 0;
+            world.settings.game_mode = 0;
+            world.racers[0].has_quit_or_finished = 0;
+            world.racers[0].gear_frame = 2.0;
+            world.racers[0].turbo_icon = 0;
+            world.racers[0].sign_tile = 15;
+            world.racers[0].start_panel = 1;
+            world.racers[0].needle_angle = 40.0;
+            world.physics[0].speed = 148.0;
+            world.timing.finish = 0.0;
+
+            auto count_color = [&](const std::vector<rd::u8>& buf, std::array<rd::u8, 3> target,
+                                   int tol = 12) {
+                std::size_t n = 0;
+                for (std::size_t i = 0; i + 3 < buf.size(); i += 4) {
+                    if (std::abs(int(buf[i]) - int(target[0])) <= tol &&
+                        std::abs(int(buf[i + 1]) - int(target[1])) <= tol &&
+                        std::abs(int(buf[i + 2]) - int(target[2])) <= tol) {
+                        ++n;
+                    }
+                }
+                return n;
+            };
+
+            clear_all();
+            const auto base_hud = capture(true);
+            const std::size_t base_pink = count_color(base_hud, {255, 0, 255});
+            const std::size_t base_mint = count_color(base_hud, {0, 255, 192});
+            const std::size_t base_blue = count_color(base_hud, {0, 128, 255});
+
+            // 1. Dial-only override: pink dial visible, moving needle still draws on top, retail hub still draws on top.
+            renderer.set_artwork_override("hud.dial", &pink);
+            const auto dial_a = capture(true);
+            require(count_color(dial_a, {255, 0, 255}) > base_pink + 2000,
+                    "hud.dial override did not render");
+            world.racers[0].needle_angle = 190.0;
+            const auto dial_b = capture(true);
+            require(dial_a != dial_b,
+                    "Moving vector needle must draw on top of overridden hud.dial");
+
+            // 2. Hollow dial override: transparent center shows scene rather than retail dial.
+            renderer.set_artwork_override("hud.dial", &hollow);
+            const auto dial_hollow = capture(true);
+            require(count_color(dial_hollow, {255, 0, 255}) > base_pink + 400 &&
+                        dial_hollow != dial_a,
+                    "Hollow hud.dial override did not preserve transparent center");
+
+            // 3. Labels, gear, hub, boost bezel, turbo icon, warning sign (15), start light (1).
+            renderer.set_artwork_override("hud.dial", &pink);
+            renderer.set_artwork_override("hud.dial_hub", &mint);
+            renderer.set_artwork_override("hud.gear.2", &blue);
+            renderer.set_artwork_override("hud.boost_bezel", &mint);
+            renderer.set_artwork_override("hud.turbo_icon.0", &blue);
+            renderer.set_artwork_override("hud.sign.15", &pink);
+            renderer.set_artwork_override("hud.start_light.1", &mint);
+            renderer.set_artwork_override("hud.label.lap", &blue);
+            renderer.set_artwork_override("hud.label.time", &blue);
+            const auto multi_hud = capture(true);
+            require(count_color(multi_hud, {255, 0, 255}) > base_pink + 3000 &&
+                        count_color(multi_hud, {0, 255, 192}) > base_mint + 1500 &&
+                        count_color(multi_hud, {0, 128, 255}) > base_blue + 1500,
+                    "In-race HUD sprite overrides missing");
+
+            // 4. HUD-off snapshot must suppress all HUD sprite overrides.
+            const auto hud_off = capture(true, HdFonts::lft, false);
+            require(count_color(hud_off, {255, 0, 255}) <= base_pink + 20 &&
+                        count_color(hud_off, {0, 255, 192}) <= base_mint + 20,
+                    "draw_hud=false must suppress HUD sprite overrides");
+
+            // 5. Disabling artwork restores exact baseline.
+            renderer.set_artwork_enabled(false);
+            world.racers[0].needle_angle = 40.0;
+            const auto classic_hud = capture(true);
+            require(classic_hud == base_hud,
+                    "set_artwork_enabled(false) must restore exact retail HUD");
+            renderer.set_artwork_enabled(true);
+
+            // 6. Pause over overridden HUD renders cleanly without GL errors.
+            ctx.platform.race_paused = 1;
+            const auto paused_hud = capture(true);
+            require(paused_hud != multi_hud, "Pause overlay must render on top of overridden HUD");
+            ctx.platform.race_paused = 0;
+
+            // 7. Podium banner override (scaled finish banner).
+            clear_all();
+            world.racers[0].has_quit_or_finished = 1;
+            world.racers[0].finish_position = 1;
+            world.timing.finish = 10.0;
+            world.finish_hud.age[0] = 10;
+            world.finish_hud.frames[0] = 15;
+            renderer.set_artwork_override("hud.podium_banner.0", &pink);
+            const auto podium_hud = capture(true);
+            require(count_color(podium_hud, {255, 0, 255}) > base_pink + 500,
+                    "hud.podium_banner.0 override did not render");
+            world.racers[0].has_quit_or_finished = 0;
+            world.timing.finish = 0.0;
+            world.finish_hud = saved_finish_hud;
+
+            // 8. Pursue progress bar + car override.
+            clear_all();
+            if (world.raster.load_progress_sprites()) {
+                world.settings.game_mode = 3;
+                const auto pursue_base = capture(true);
+                renderer.set_artwork_override("hud.pursue.bar", &mint);
+                renderer.set_artwork_override("hud.pursue.car." + std::to_string(world.players[0].car_model_id),
+                                              &pink);
+                const auto pursue_ov = capture(true);
+                require(count_color(pursue_ov, {0, 255, 192}) > count_color(pursue_base, {0, 255, 192}) + 50 &&
+                            count_color(pursue_ov, {255, 0, 255}) > count_color(pursue_base, {255, 0, 255}) + 20,
+                        "Pursue HUD bar/car overrides did not render");
+                world.settings.game_mode = 0;
+            }
+
+            // 9. In-race HUD font override (font.hud.speed) + disable restore.
+            clear_all();
+            if (const std::string bold_path = rd::ui::find_default_beveled_ttf(); !bold_path.empty()) {
+                std::ifstream fin(bold_path, std::ios::binary);
+                std::vector<rd::u8> ttf_bytes((std::istreambuf_iterator<char>(fin)),
+                                              std::istreambuf_iterator<char>());
+                const rd::ui::BevelStyleOverride cyan{{0, 240, 255}, {180, 255, 255}, {0, 120, 160}};
+                auto count_cyan = [](const std::vector<rd::u8>& buf) {
+                    std::size_t n = 0;
+                    for (std::size_t i = 0; i + 3 < buf.size(); i += 4) {
+                        if (buf[i] < 60 && buf[i + 1] > 150 && buf[i + 2] > 180) ++n;
+                    }
+                    return n;
+                };
+                const std::size_t base_cyan = count_cyan(base_hud);
+                require(ui_renderer.set_hud_font_override(1, ttf_bytes, &cyan),
+                        "GlUiRenderer::set_hud_font_override(speed) failed");
+                const auto speed_hud = capture(true);
+                const std::size_t ov_cyan = count_cyan(speed_hud);
+                require(ov_cyan > base_cyan + 20 && speed_hud != base_hud,
+                        "font.hud.speed override did not render on race HUD (base_cyan=" +
+                            std::to_string(base_cyan) + ", ov_cyan=" + std::to_string(ov_cyan) +
+                            ")");
+                ui_renderer.set_font_overrides_enabled(false);
+                const auto speed_restored = capture(true);
+                require(speed_restored == base_hud,
+                        "Disabling font overrides must restore exact retail HUD speed text");
+                ui_renderer.set_hud_font_override(1, {});
+                ui_renderer.set_font_overrides_enabled(true);
+            }
+
+            clear_all();
+            world.racers[0] = saved_r0;
+            world.physics[0].speed = saved_p0_speed;
+            world.timing.finish = saved_finish;
+            world.finish_hud = saved_finish_hud;
+            world.settings.game_mode = saved_mode;
+            std::cout << "  [OK] Phase 4 in-race HUD artwork (54 sprites) and HUD font overrides verified\n";
+        }
     }
 }
 
-void run_track_suite(rd::enhanced::GlRaceRenderer& renderer, const rd::enhanced::GlApi& gl,
+void run_track_suite(rd::enhanced::GlRaceRenderer& renderer,
+                     rd::enhanced::GlUiRenderer& ui_renderer, const rd::enhanced::GlApi& gl,
                      SDL_Window* window, const TrackCase& tc, bool has_bold) {
     rd::enhanced::EnhancedClock clock;
     rd::enhanced::EnhancedVideoProxy video;
@@ -821,7 +985,7 @@ void run_track_suite(rd::enhanced::GlRaceRenderer& renderer, const rd::enhanced:
 
     // Regression check: championship award page text renders in GL at 1280x800 + auto HUD scale
     if (tc.index == 0 && !tc.split) {
-        check_race_menu_chrome(engine, clock, renderer, gl, has_bold);
+        check_race_menu_chrome(engine, clock, renderer, ui_renderer, gl, has_bold);
         ctx.platform.race_paused = 0;
         ctx.world.results.page = 7;
         ctx.world.results.award_tier = 0;
@@ -2543,7 +2707,7 @@ int main(int argc, char** argv) {
             const bool has_bold = ui_renderer.menu_renderer().has_beveled_fonts();
             std::cout << "  HD FONTS " << (has_bold ? "beveled" : ".LFT fallback") << '\n';
             for (const auto& tc : kTracks) {
-                run_track_suite(renderer, gl, window, tc, has_bold);
+                run_track_suite(renderer, ui_renderer, gl, window, tc, has_bold);
             }
             run_visual_parity_checks(renderer, gl);
             run_seam_stitcher_gl_check(renderer, gl);

@@ -38,6 +38,14 @@ Load optional artwork for Enhanced Edition. Keep the game file system, simulatio
 - Provide an `ASSET PACKS` subpage under `F2` Enhanced Settings to enable, disable and reorder installed packs (later wins), save `enabled_packs` atomically to `<profile>/enhanced.json`, and trigger live `RELOAD PACKS`.
 - Perform hot reload atomically at a frame boundary: stage all decoded images into a temporary `GlArtworkStore` and stage all custom font faces in `UiFontAtlas`, then swap the complete set into the active renderers only when staging succeeds. Keep the previous valid set intact and report a notice if reload fails.
 - Preserve Original Graphics and Play Original isolation across live reloads.
+- Provide `AssetPackInspectorTool` in `racing_dynamite_tools` (with repeatable `--pack DIR`) to inspect all 74 image IDs and 9 font IDs, show winning pack vs. retail fallback and dimensions/sizes, preview active `RGBA8` textures live, display manifest/load warnings, toggle/reorder discovered packs, and reload atomically while keeping the previous valid set on failure.
+
+## Phase 4 in-race HUD artwork and fonts
+
+- Support 54 in-race HUD sprite IDs (128 active images total): `hud.dial`, `hud.dial_hub`, `hud.boost_bezel`, `hud.turbo_icon.{0..1}`, `hud.gear.{0..8}`, `hud.label.{lap,time,pos}`, `hud.start_light.{0..3}`, `hud.sign.{0..15}`, `hud.podium_banner.{0..2}`, `hud.pursue.bar`, `hud.pursue.leader`, and `hud.pursue.car.{0..11}`.
+- Support 3 in-race HUD font IDs (12 active fonts total): `font.hud.pos`, `font.hud.speed`, and `font.hud.yellow` (`.ttf`/`.otf` with optional `"bevel"` RGB colors).
+- Keep per-viewport painter order in `GlRaceRenderer`: background labels, dial, gears and readout digits; moving vector speedometer needle and turbo bar; dial hub, boost bezel, turbo icon, pursue bar, speed digits, pursue car markers and leader, road signs, countdown lights and finish podium banners; then Pause, Results, corners and countdown iris on top.
+- Support partial packs (such as dial-only or pursue-bar-only overrides), split-screen viewport clipping, zero RGBA target allocation when no overrides are active, and Original Graphics / Play Original isolation. Export all 128 PNGs with `racing_dynamite_tools --export-assets` using `MENU.COL` and transparent index zero for `hud/`.
 
 ## Reference
 

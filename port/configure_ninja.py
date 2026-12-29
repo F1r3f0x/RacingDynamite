@@ -321,11 +321,12 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
             'mod_tools/src/offscreen_viewport.cpp',
             'mod_tools/src/mod_tool.cpp',
             'mod_tools/src/track_inspector_tool.cpp',
+            'mod_tools/src/asset_pack_inspector_tool.cpp',
         ]
         imgui_inc = f'-isystem {PORT_ROOT}/third_party/imgui -isystem {PORT_ROOT}/third_party/imgui/backends'
         for src in mod_tools_srcs + ['apps/racing_dynamite_tools/main.cpp', 'tests/test_mod_tools_gl.cpp']:
             lines.append(f'build {obj_name(src)}: cxx {PORT_ROOT}/{src}')
-            extra_inc = f'{asset_include} {png_flags}' if src == 'apps/racing_dynamite_tools/main.cpp' else ''
+            extra_inc = f'{asset_include} {png_flags}' if src == 'apps/racing_dynamite_tools/main.cpp' else asset_include
             lines.append(f'  cxxflags = $cxxflags {imgui_inc} {cflags} {extra_inc}')
         mod_tools_objs = ' '.join(obj_name(s) for s in mod_tools_srcs)
         lines.append(f'build librd_mod_tools.a: ar {mod_tools_objs}')

@@ -130,6 +130,7 @@ class IgnitionMenuRenderer {
                         const IgnitionMenuRenderOptions& opts);
 
     void set_font_atlas(UiFontAtlas& fonts) noexcept { text_fonts_ = &fonts; }
+    const UiFontAtlas* font_atlas() const noexcept { return text_fonts_; }
     bool has_beveled_fonts() const noexcept {
         return text_fonts_ && text_fonts_->has_beveled_fonts();
     }

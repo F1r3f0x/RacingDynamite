@@ -717,6 +717,38 @@ void run_font_atlas_tests(const rd::ui::GlApi& gl, rd::headless::PosixCaseInsens
             require(override_atlas.replace_beveled_font_overrides(empty_batch, &batch_err) &&
                         !override_atlas.has_font_overrides(),
                     "Empty batch font replace must clear all overrides");
+
+            // Phase 4: In-race HUD font overrides (slots 0=pos, 1=speed, 2=yellow).
+            const rd::u64 gen0 = override_atlas.font_override_generation();
+            require(override_atlas.set_hud_font_override(1, ttf_bytes, &cyan) &&
+                        override_atlas.has_hud_font_override(1) &&
+                        !override_atlas.has_hud_font_override(0) &&
+                        override_atlas.font_override_generation() > gen0,
+                    "set_hud_font_override(speed) failed");
+            std::vector<rd::u8> hud_rgba;
+            rd::i32 hud_w = 0, hud_h = 0;
+            require(override_atlas.render_hud_text_rgba(1, "128", 48, 16, 2, hud_rgba, hud_w,
+                                                        hud_h) &&
+                        hud_w == 96 && hud_h == 32 &&
+                        hud_rgba.size() == static_cast<std::size_t>(hud_w) * hud_h * 4u,
+                    "render_hud_text_rgba(speed) failed");
+            std::size_t hud_cyan = 0;
+            for (std::size_t i = 0; i + 3 < hud_rgba.size(); i += 4) {
+                if (hud_rgba[i] < 80 && hud_rgba[i + 1] > 150 && hud_rgba[i + 2] > 180 &&
+                    hud_rgba[i + 3] > 128) {
+                    ++hud_cyan;
+                }
+            }
+            require(hud_cyan > 100, "render_hud_text_rgba(speed) missing cyan pixels");
+            override_atlas.set_font_overrides_enabled(false);
+            require(!override_atlas.has_hud_font_override(1) &&
+                        !override_atlas.render_hud_text_rgba(1, "128", 48, 16, 2, hud_rgba, hud_w,
+                                                             hud_h),
+                    "Disabling font overrides must suppress HUD font rendering");
+            override_atlas.set_font_overrides_enabled(true);
+            require(override_atlas.set_hud_font_override(1, {}) &&
+                        !override_atlas.has_hud_font_override(1),
+                    "Clearing HUD font override failed");
             override_atlas.shutdown();
 
             // Verify beveled font glyph exporter (lite/dark/grey + ASCII + accents).

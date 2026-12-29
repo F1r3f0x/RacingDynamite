@@ -82,7 +82,7 @@ Both editions share records, unlocks and ghosts. Enhanced keeps its display choi
 
 ### Enhanced menu artwork packs
 
-Enhanced Edition accepts 74 menu, results, trophy and loading images as PNGs. You can replace the logo, language flags, car banners and selection frame, track cards, lobby and results cars, credit logos, rank badges, credit icon, game-over banner, championship trophies, track loading screens and the loading emblem. Each replacement is optional.
+Enhanced Edition accepts 128 menu, results, trophy, loading, and in-race HUD images as PNGs. You can replace the logo, language flags, car banners and selection frame, track cards, lobby and results cars, credit logos, rank badges, credit icon, game-over banner, championship trophies, track loading screens, the loading emblem, and all in-race HUD sprites (speedometer dial/hub, gears, boost bezel, turbo icons, readout labels, road signs, start lights, podium banners, and pursue progress bar/markers). Each replacement is optional.
 
 To start with the original images, build `racing_dynamite_tools` and export to a **new directory** outside the retail data folder. The exporter runs without a display or profile.
 
@@ -97,7 +97,7 @@ port/build-rel/racing_dynamite --mode enhanced --pack build/menu-pack
 
 The exporter writes `pack.json` and individual PNGs in `ui/`, `hud/` and `loading/`. Keep exported game artwork local. Edit the images you want, remove unused entries from `overrides` and restart Enhanced Edition. For a car banner, include the stat labels in your image. The game adds beveled labels only to retail banners.
 
-Packs can also override the 9 menu and UI fonts (`font.menu.{red_lite,red_dark,red_grey,blue_lite,blue_dark,blue_grey}` and `font.ui.{small,mini,result}`) with any `.ttf` or `.otf` file plus an optional `"bevel": {"face": [r,g,b], "shine": [r,g,b], "shade": [r,g,b]}` color table. To export installable standalone `.ttf` fonts of the upscaled Ignition HD lettering (both color beveled `IgnitionHD-Beveled.ttf` and vector `IgnitionHD-Mono.ttf`), run:
+Packs can also override all 12 menu, UI, and in-race HUD fonts (`font.menu.{red_lite,red_dark,red_grey,blue_lite,blue_dark,blue_grey}`, `font.ui.{small,mini,result}`, and `font.hud.{pos,speed,yellow}`) with any `.ttf` or `.otf` file plus an optional `"bevel": {"face": [r,g,b], "shine": [r,g,b], "shade": [r,g,b]}` color table. To export installable standalone `.ttf` fonts of the upscaled Ignition HD lettering (both color beveled `IgnitionHD-Beveled.ttf` and vector `IgnitionHD-Mono.ttf`), run:
 
 ```sh
 python3 tools/export_beveled_ttf.py --out-dir build/ignition-fonts --all-styles --keep-sheets
@@ -113,7 +113,7 @@ For a single logo, put `logo.png` beside this `pack.json` file. A transparent 69
 }
 ```
 
-Try it once with `port/build-rel/racing_dynamite --mode enhanced --pack /path/to/my_logo`. For a persistent choice, put the pack directory in `<profile>/packs/` or in `packs/` beside the executable, then open **F2 → Asset Packs** in Enhanced Edition to toggle packs (`Enter`), reorder priority (`Left`/`Right`, later wins), save to `enhanced.json`, and **Reload Packs** live without restarting. Failed reloads preserve the previous valid pack set. You can also edit `"enabled_packs"` directly in `enhanced.json`. An empty list disables installed packs.
+Try it once with `port/build-rel/racing_dynamite --mode enhanced --pack /path/to/my_logo` (or inspect live overrides and validation warnings with `port/build-rel/racing_dynamite_tools --pack /path/to/my_logo`). For a persistent choice, put the pack directory in `<profile>/packs/` or in `packs/` beside the executable, then open **F2 → Asset Packs** in Enhanced Edition to toggle packs (`Enter`), reorder priority (`Left`/`Right`, later wins), save to `enhanced.json`, and **Reload Packs** live without restarting. Failed reloads preserve the previous valid pack set. You can also edit `"enabled_packs"` directly in `enhanced.json`. An empty list disables installed packs.
 
 The last valid entry wins. Command-line packs take precedence over the saved list. Invalid files produce a diagnostic and fall back to the preceding valid image or the retail sprite. Original Graphics and Play Original retain retail art. See [the pack format and supported IDs](docs/asset_pack_architecture.md#active-menu-pack-format).
 

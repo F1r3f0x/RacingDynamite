@@ -249,10 +249,13 @@ bool GlUiRenderer::set_font_override(rd::ui::UiFontId id, std::span<const u8> tt
     return font_atlas_.set_beveled_font_override(id, ttf_bytes, style);
 }
 
+bool GlUiRenderer::set_hud_font_override(i32 hud_slot, std::span<const u8> ttf_bytes,
+                                         const rd::ui::BevelStyleOverride* style) {
+    return font_atlas_.set_hud_font_override(hud_slot, ttf_bytes, style);
+}
+
 bool GlUiRenderer::replace_font_overrides(
-    const std::array<rd::ui::UiFontAtlas::FontSlotOverride,
-                     static_cast<std::size_t>(rd::ui::LftFontSlot::count)>& slots,
-    std::string* error) {
+    std::span<const rd::ui::UiFontAtlas::FontSlotOverride> slots, std::string* error) {
     return font_atlas_.replace_beveled_font_overrides(slots, error);
 }
 

@@ -70,6 +70,56 @@ void each_menu_image(Emit emit) {
     };
     for (int i = 0; i < 7; ++i)
         emit({"loading.track." + std::to_string(i), 320, 200}, loading_tracks[i], 0);
+
+    // Phase 4: In-race HUD artwork (54 sprites across 5 retail sheets; 128 total active images).
+    constexpr Sheet hud_pan1{"H_PAN1.PIC", kMenuPalette, 256, 256, false};
+    constexpr Sheet hud_pan2{"H_PAN2.PIC", kMenuPalette, 256, 320, false};
+    constexpr Sheet hud_normal{"N_PANGFX.PIC", kMenuPalette, 227, 271, false};
+    constexpr Sheet hud_signs{"H_SIGNS.PIC", kMenuPalette, 256, 256, false};
+    constexpr Sheet hud_podium{"N_SYSG_2.PIC", kMenuPalette, 242, 172, false};
+
+    emit({"hud.label.lap", 161, 24}, hud_pan1, 0);
+    emit({"hud.label.time", 129, 24}, hud_pan1, 24u * 256u);
+    emit({"hud.label.pos", 64, 24}, hud_pan1, 48u * 256u);
+    emit({"hud.dial", 157, 130}, hud_pan1, 72u * 256u);
+    emit({"hud.dial_hub", 29, 29}, hud_pan1, 202u * 256u);
+    emit({"hud.boost_bezel", 45, 111}, hud_pan1, 88u * 256u + 161u);
+    emit({"hud.turbo_icon.0", 45, 44}, hud_pan1, 161u);
+    emit({"hud.turbo_icon.1", 45, 44}, hud_pan1, 44u * 256u + 161u);
+
+    for (int i = 0; i < 9; ++i) {
+        const std::size_t gx = static_cast<std::size_t>(i < 5 ? 45 * i : 45 * (i - 5));
+        const std::size_t gy = static_cast<std::size_t>(i < 5 ? 56 : 132);
+        emit({"hud.gear." + std::to_string(i), 45, 76}, hud_pan2, gy * 256u + gx);
+    }
+    emit({"hud.pursue.bar", 7, 300}, hud_pan2, 225u);
+
+    for (int i = 0; i < 4; ++i) {
+        emit({"hud.start_light." + std::to_string(i), 104, 33}, hud_normal,
+             static_cast<std::size_t>(139 + 33 * i) * 227u + 123u);
+    }
+    emit({"hud.pursue.leader", 17, 12}, hud_normal, 0xbae4u - formats::kPicHeaderSize);
+    for (int i = 0; i < 12; ++i) {
+        const std::size_t row = static_cast<std::size_t>(i / 4);
+        const std::size_t col = static_cast<std::size_t>(i % 4);
+        emit({"hud.pursue.car." + std::to_string(i), 12, 17}, hud_normal,
+             (0x7e98u - formats::kPicHeaderSize) + row * 12u + col * 0xf13u);
+    }
+
+    for (int i = 0; i < 16; ++i) {
+        const std::size_t sx = static_cast<std::size_t>((i % 4) * 56);
+        const std::size_t sy = static_cast<std::size_t>((i / 4) * 56);
+        emit({"hud.sign." + std::to_string(i), 56, 56}, hud_signs, sy * 256u + sx);
+    }
+
+    constexpr std::size_t podium_offsets[] = {
+        999u - formats::kPicHeaderSize,
+        0x567eu - formats::kPicHeaderSize,
+        0x56d7u - formats::kPicHeaderSize,
+    };
+    for (int i = 0; i < 3; ++i) {
+        emit({"hud.podium_banner." + std::to_string(i), 89, 84}, hud_podium, podium_offsets[i]);
+    }
 }
 
 } // namespace rd::assets::detail

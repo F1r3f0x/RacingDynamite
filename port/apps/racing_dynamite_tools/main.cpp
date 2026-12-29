@@ -1,12 +1,14 @@
 #include "headless_backend.hpp"
 
 #include <rd/assets/asset_exporter.hpp>
+#include <rd/assets/asset_registry.hpp>
 #include <rd/core/engine.hpp>
 #include <rd/core/formats/fonts.hpp>
 #include <rd/enhanced/enhanced_clock.hpp>
 #include <rd/enhanced/enhanced_config.hpp>
 #include <rd/enhanced/enhanced_proxies.hpp>
 #include <rd/enhanced/gl_race_renderer.hpp>
+#include <rd/mod_tools/asset_pack_inspector_tool.hpp>
 #include <rd/mod_tools/imgui_host.hpp>
 #include <rd/mod_tools/mod_tool.hpp>
 #include <rd/mod_tools/offscreen_viewport.hpp>
@@ -274,6 +276,7 @@ bool export_font_sheet_dir(rd::hal::IFileSystem& files, const std::filesystem::p
 int main(int argc, char** argv) {
     std::filesystem::path assets = "build/port-assets";
     std::filesystem::path profile_path, export_dir, export_font_dir;
+    std::vector<std::filesystem::path> cli_packs;
     std::string font_ttf;
     int font_scale = 8;
     rd::i32 initial_track = 0;
@@ -303,6 +306,9 @@ int main(int argc, char** argv) {
             font_scale = s;
         } else if (arg == "--profile" && i + 1 < argc) {
             profile_path = argv[++i];
+        } else if (arg == "--pack" && i + 1 < argc && argv[i + 1][0] &&
+                   !std::string_view(argv[i + 1]).starts_with("--")) {
+            cli_packs.emplace_back(argv[++i]);
         } else if (arg == "--track" && i + 1 < argc) {
             const std::string_view val = argv[++i];
             int t = 0;
@@ -323,7 +329,8 @@ int main(int argc, char** argv) {
             vsync = false;
         } else {
             std::cerr << "Usage: racing_dynamite_tools [--assets DIR] [--profile DIR] "
-                         "[--track 0..6] [--ticks N] [--no-vsync] [--export-assets NEW_DIR] "
+                         "[--pack DIR]... [--track 0..6] [--ticks N] [--no-vsync] "
+                         "[--export-assets NEW_DIR] "
                          "[--export-font-sheet NEW_DIR [--font-ttf PATH] [--font-scale 2..12]]\n";
             return 2;
         }
@@ -359,7 +366,7 @@ int main(int argc, char** argv) {
             std::cerr << "Menu export failed: " << error << '\n';
             return 1;
         }
-        std::cout << "Exported 74 artwork PNGs and pack.json to " << export_dir << '\n';
+        std::cout << "Exported 128 artwork PNGs and pack.json to " << export_dir << '\n';
         return 0;
     }
 
@@ -439,6 +446,23 @@ int main(int argc, char** argv) {
 
     rd::mod_tools::ModToolRegistry registry;
     registry.add(std::make_unique<rd::mod_tools::TrackSceneInspectorTool>());
+    rd::assets::PackOptions pack_options;
+    if (const auto* base = SDL_GetBasePath()) {
+        pack_options.app_packs = std::filesystem::path(base) / "packs";
+    }
+    if (!profile_path.empty()) {
+        pack_options.profile_packs = profile_path / "packs";
+        rd::enhanced::EnhancedConfig saved_cfg{};
+        if (rd::enhanced::load_enhanced_config(profile_path / "enhanced.json", saved_cfg)) {
+            pack_options.enabled_packs = std::move(saved_cfg.enabled_packs);
+        }
+    }
+    pack_options.cli_packs = cli_packs;
+    auto pack_inspector = std::make_unique<rd::mod_tools::AssetPackInspectorTool>();
+    auto* pack_inspector_ptr = pack_inspector.get();
+    pack_inspector_ptr->init(host.gl(), pack_options);
+    pack_inspector_ptr->reload(false);
+    registry.add(std::move(pack_inspector));
 
     std::unique_ptr<TrackSession> session;
     rd::mod_tools::TrackStats stats{};
@@ -469,7 +493,8 @@ int main(int argc, char** argv) {
     };
 
     if (!load_track_into_session(requested_track)) {
-        viewport.shutdown();
+        pack_inspector_ptr->shutdown();
+    viewport.shutdown();
         frame_blitter.shutdown();
         race_renderer.shutdown();
         host.close();
@@ -558,6 +583,9 @@ int main(int argc, char** argv) {
                 if (ImGui::MenuItem("Reload Track")) {
                     load_track_into_session(active_track);
                 }
+                if (ImGui::MenuItem("Reload Asset Packs")) {
+                    pack_inspector_ptr->reload(true);
+                }
                 if (ImGui::MenuItem("Exit", "Alt+F4")) {
                     running = false;
                 }
@@ -611,6 +639,7 @@ int main(int argc, char** argv) {
                   << " renderer=opengl33\n";
     }
 
+    pack_inspector_ptr->shutdown();
     viewport.shutdown();
     frame_blitter.shutdown();
     race_renderer.shutdown();

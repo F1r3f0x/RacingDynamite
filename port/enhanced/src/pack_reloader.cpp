@@ -32,7 +32,7 @@ PackReloadResult reload_enhanced_packs(const GlApi& gl, const rd::assets::PackOp
         }
     }
 
-    constexpr std::size_t kFontCount = static_cast<std::size_t>(rd::ui::LftFontSlot::count);
+    constexpr std::size_t kFontCount = rd::ui::UiFontAtlas::kTotalFontOverrideCount;
     std::array<rd::ui::UiFontAtlas::FontSlotOverride, kFontCount> font_slots{};
     const auto font_ids = rd::assets::menu_fonts();
     std::size_t font_count = 0;
