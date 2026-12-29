@@ -138,6 +138,21 @@ MenuBackdropAspect parse_menu_backdrop_aspect(std::string_view s) noexcept {
     return MenuBackdropAspect::cover;
 }
 
+std::string_view to_string(HdFonts fonts) noexcept {
+    switch (fonts) {
+    case HdFonts::auto_select: return "auto";
+    case HdFonts::lft: return "lft";
+    case HdFonts::beveled_ttf: return "beveled_ttf";
+    }
+    return "auto";
+}
+
+HdFonts parse_hd_fonts(std::string_view s) noexcept {
+    if (s == "lft") return HdFonts::lft;
+    if (s == "beveled_ttf") return HdFonts::beveled_ttf;
+    return HdFonts::auto_select;
+}
+
 std::string_view to_string(ClassicResolution res) noexcept {
     switch (res) {
     case ClassicResolution::res_320x200: return "320x200";
@@ -223,6 +238,12 @@ bool load_enhanced_config(const std::filesystem::path& path, EnhancedConfig& out
             cfg.menu_backdrop_aspect =
                 parse_menu_backdrop_aspect(doc["menu_backdrop_aspect"].get<std::string>());
         }
+        if (doc.contains("procedural_chrome") && doc["procedural_chrome"].is_boolean()) {
+            cfg.procedural_chrome = doc["procedural_chrome"].get<bool>();
+        }
+        if (doc.contains("hd_fonts") && doc["hd_fonts"].is_string()) {
+            cfg.hd_fonts = parse_hd_fonts(doc["hd_fonts"].get<std::string>());
+        }
         if (doc.contains("classic_resolution") && doc["classic_resolution"].is_string()) {
             cfg.classic_resolution =
                 parse_classic_resolution(doc["classic_resolution"].get<std::string>());
@@ -259,6 +280,8 @@ bool save_enhanced_config(const std::filesystem::path& path, const EnhancedConfi
     doc["interpolation"] = clean.interpolation;
     doc["menu_filter"] = to_string(clean.menu_filter);
     doc["menu_backdrop_aspect"] = to_string(clean.menu_backdrop_aspect);
+    doc["procedural_chrome"] = clean.procedural_chrome;
+    doc["hd_fonts"] = to_string(clean.hd_fonts);
     doc["classic_resolution"] = to_string(clean.classic_resolution);
     doc["repair_track_seams"] = clean.repair_track_seams;
     doc["perf_overlay"] = clean.perf_overlay;

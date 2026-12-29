@@ -577,8 +577,10 @@ if(RD_BUILD_SDL3)
         ui/src/hd_menu_backdrop.cpp
         ui/src/ignition_menu_renderer.cpp
         ui/src/menu_band_compositor.cpp
+        ui/src/procedural_chrome.cpp
         ui/src/menu_sfx_player.cpp
         ui/src/ui_font_atlas.cpp
+        ui/src/beveled_font.cpp
         ui/src/clay_gl_renderer.cpp
         ui/src/ui_host.cpp
     )

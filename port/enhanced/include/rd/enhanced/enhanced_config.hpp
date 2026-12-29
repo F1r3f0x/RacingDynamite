@@ -60,6 +60,12 @@ enum class MenuBackdropAspect {
     aspect_4_3 = 1,
 };
 
+enum class HdFonts {
+    auto_select,
+    lft,
+    beveled_ttf,
+};
+
 enum class ClassicResolution {
     res_320x200 = 0,
     res_640x480 = 1,
@@ -89,9 +95,16 @@ struct EnhancedConfig {
     bool interpolation = true;
     MenuFilter menu_filter = MenuFilter::nearest;
     MenuBackdropAspect menu_backdrop_aspect = MenuBackdropAspect::cover;
+    bool procedural_chrome = true;
+    HdFonts hd_fonts = HdFonts::auto_select;
     ClassicResolution classic_resolution = ClassicResolution::res_320x200;
     bool repair_track_seams = true;
     bool perf_overlay = false;
+
+    bool use_hd_fonts() const noexcept {
+        if (hd_fonts == HdFonts::auto_select) return procedural_chrome;
+        return hd_fonts == HdFonts::beveled_ttf;
+    }
 
     bool operator==(const EnhancedConfig&) const = default;
 };

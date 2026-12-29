@@ -186,6 +186,7 @@ uniform usampler2DArray uLuts;
 uniform usampler2D uDstIdx;
 uniform vec2 uCanvas;
 uniform float uProgress;
+uniform bool uRetainLight;
 layout (location = 0) out uvec2 FragOut;
 void main() {
     float px = vUv.x * uCanvas.x;
@@ -205,9 +206,12 @@ void main() {
     int rowIdx = clamp(int(shift * (400.0 / max(1.0, halfW))), 0, 404);
     int colIdx = clamp(int(400.0 + (px - halfW) * (400.0 / max(1.0, halfW))), 0, 799);
     uint lighting = texelFetch(uGrad, ivec2(colIdx, rowIdx), 0).r;
-    uint dstIdx = texelFetch(uDstIdx, ivec2(gl_FragCoord.xy), 0).r;
-    uint outIdx = texelFetch(uLuts, ivec3(int(dstIdx), int(lighting), 3), 0).r;
-    FragOut = uvec2(outIdx, 2u);
+    uvec2 dst = texelFetch(uDstIdx, ivec2(gl_FragCoord.xy), 0).rg;
+    uint outIdx = texelFetch(uLuts, ivec3(int(dst.r), int(lighting), 3), 0).r;
+    // The wave is the final indexed pass for HD text. Preserve coverage in the
+    // low bits and combine the opening and closing masks when both are active.
+    uint light = uRetainLight ? min(20u, (dst.g >> 2u) + lighting) : 0u;
+    FragOut = uvec2(outIdx, 2u | (light << 2u));
 }
 )GLSL";
 
@@ -219,6 +223,7 @@ uniform ivec2 uSrcSize;
 uniform ivec4 uCanvasGl;
 uniform ivec2 uDividerX;
 uniform int uFilterLinear;
+uniform bool uOverlay;
 out vec4 FragColor;
 
 vec3 sample_resolved(ivec2 p) {
@@ -233,7 +238,11 @@ vec3 sample_resolved(ivec2 p) {
 }
 
 void main() {
-    if (uFilterLinear == 0) {
+    if (uOverlay) {
+        uint idx = texture(uIdxTex, vUv).r;
+        if (idx == 0u) discard;
+        FragColor = texelFetch(uPalette, ivec2(int(idx), 0), 0);
+    } else if (uFilterLinear == 0) {
         ivec2 p = clamp(ivec2(floor(vUv * vec2(uSrcSize))), ivec2(0), uSrcSize - ivec2(1));
         FragColor = vec4(sample_resolved(p), 1.0);
     } else {
@@ -377,6 +386,7 @@ bool GlIndexedPipeline::init(const GlApi& api, std::string* error) {
     wave_u_dst_idx_ = api.GetUniformLocation(wave_prog_, "uDstIdx");
     wave_u_canvas_ = api.GetUniformLocation(wave_prog_, "uCanvas");
     wave_u_progress_ = api.GetUniformLocation(wave_prog_, "uProgress");
+    wave_u_retain_light_ = api.GetUniformLocation(wave_prog_, "uRetainLight");
     make_quad_vao(wave_vao_, wave_vbo_);
 
     resolve_prog_ = link_gl_program(api, kQuadVert, kResolveFrag, error);
@@ -387,6 +397,7 @@ bool GlIndexedPipeline::init(const GlApi& api, std::string* error) {
     resolve_u_canvas_gl_ = api.GetUniformLocation(resolve_prog_, "uCanvasGl");
     resolve_u_divider_x_ = api.GetUniformLocation(resolve_prog_, "uDividerX");
     resolve_u_filter_linear_ = api.GetUniformLocation(resolve_prog_, "uFilterLinear");
+    resolve_u_overlay_ = api.GetUniformLocation(resolve_prog_, "uOverlay");
     make_quad_vao(resolve_vao_, resolve_vbo_);
 
     api.PixelStorei(GL_UNPACK_ALIGNMENT, 1);
@@ -1067,8 +1078,8 @@ void GlIndexedPipeline::draw_overlay_buffer(const PixelRect& dst, IndexedOverlay
     draw_overlay_slot(dst, slot, lut_row);
 }
 
-void GlIndexedPipeline::draw_wave_overlay(const PixelRect& canvas, f32 progress) {
-    if (!gl_ || canvas.w <= 0 || canvas.h <= 0) return;
+GLuint GlIndexedPipeline::draw_wave_overlay(const PixelRect& canvas, f32 progress, bool retain_light) {
+    if (!gl_ || canvas.w <= 0 || canvas.h <= 0) return 0;
     const i32 gl_x0 = canvas.x;
     const i32 gl_y0 = idx_h_ - (canvas.y + canvas.h);
     const i32 gl_x1 = canvas.x + canvas.w;
@@ -1097,6 +1108,7 @@ void GlIndexedPipeline::draw_wave_overlay(const PixelRect& canvas, f32 progress)
     gl_->Uniform1i(wave_u_dst_idx_, 2);
     gl_->Uniform2f(wave_u_canvas_, static_cast<f32>(canvas.w), static_cast<f32>(canvas.h));
     gl_->Uniform1f(wave_u_progress_, progress);
+    gl_->Uniform1i(wave_u_retain_light_, retain_light);
 
     gl_->BindVertexArray(wave_vao_);
     gl_->BindBuffer(GL_ARRAY_BUFFER, wave_vbo_);
@@ -1105,10 +1117,14 @@ void GlIndexedPipeline::draw_wave_overlay(const PixelRect& canvas, f32 progress)
     ++counters_.draw_calls;
     gl_->BindVertexArray(0);
     gl_->ActiveTexture(GL_TEXTURE0);
+    return retain_light ? idx_tex_ : 0;
 }
 
 void GlIndexedPipeline::resolve(const ResolveParams& params) {
     if (!gl_ || params.dst_w <= 0 || params.dst_h <= 0 || idx_w_ <= 0 || idx_h_ <= 0) return;
+    const bool overlay = params.overlay.tex != 0;
+    if (overlay && (params.overlay.w <= 0 || params.overlay.h <= 0 ||
+                    params.canvas.w <= 0 || params.canvas.h <= 0)) return;
 
     gl_->BindFramebuffer(GL_FRAMEBUFFER, params.target_fbo);
     gl_->Disable(GL_SCISSOR_TEST);
@@ -1125,7 +1141,11 @@ void GlIndexedPipeline::resolve(const ResolveParams& params) {
     f32 u0 = 0.0f, u1 = 1.0f, v0 = 0.0f, v1 = 1.0f;
     bool exact_int = false;
 
-    if (!params.cover_crop) {
+    if (overlay) {
+        gl_->Viewport(params.canvas.x, params.dst_h - params.canvas.y - params.canvas.h,
+                      params.canvas.w, params.canvas.h);
+        std::swap(v0, v1);
+    } else if (!params.cover_crop) {
         const f64 s = std::min(static_cast<f64>(params.dst_w) / std::max(1, idx_w_),
                                static_cast<f64>(params.dst_h) / std::max(1, idx_h_));
         const i32 dw = std::max(1, static_cast<i32>(std::lround(idx_w_ * s)));
@@ -1165,7 +1185,8 @@ void GlIndexedPipeline::resolve(const ResolveParams& params) {
 
     gl_->UseProgram(resolve_prog_);
     gl_->ActiveTexture(GL_TEXTURE0);
-    gl_->BindTexture(GL_TEXTURE_2D, idx_tex_);
+    gl_->BindTexture(GL_TEXTURE_2D, overlay ? params.overlay.tex : idx_tex_);
+    gl_->Uniform1i(resolve_u_overlay_, overlay ? 1 : 0);
     gl_->Uniform1i(resolve_u_idx_tex_, 0);
     gl_->ActiveTexture(GL_TEXTURE1);
     gl_->BindTexture(GL_TEXTURE_2D, palette_tex_);
@@ -1182,11 +1203,13 @@ void GlIndexedPipeline::resolve(const ResolveParams& params) {
     ++counters_.draw_calls;
 
     // Enforce strict 4-pass GL state hygiene on exit
+    if (overlay) gl_->Viewport(0, 0, params.dst_w, params.dst_h);
     gl_->BindVertexArray(0);
     gl_->Disable(GL_SCISSOR_TEST);
     gl_->Disable(GL_DEPTH_TEST);
     gl_->Disable(GL_BLEND);
     gl_->ActiveTexture(GL_TEXTURE0);
+    gl_->BindTexture(GL_TEXTURE_2D, 0);
     gl_->BindFramebuffer(GL_FRAMEBUFFER, 0);
 }
 

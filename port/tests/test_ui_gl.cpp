@@ -12,12 +12,14 @@
 #include <rd/ui/ignition_menu_renderer.hpp>
 #include <rd/ui/menu_assets.hpp>
 #include <rd/ui/menu_band_compositor.hpp>
+#include <rd/ui/procedural_chrome.hpp>
 #include <rd/ui/ui_font_atlas.hpp>
 #include <rd/ui/ui_host.hpp>
 #include <rd/ui/widgets.hpp>
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -25,6 +27,7 @@
 #include <filesystem>
 #include <iostream>
 #include <set>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -43,6 +46,17 @@ void assert_gl_hygiene(const rd::ui::GlApi& gl, const char* label) {
     gl.GetIntegerv(GL_SCISSOR_TEST, &scissor);
     require(active_tex == GL_TEXTURE0 && bound_fbo == 0 && scissor == 0,
             std::string(label) + ": GL state hygiene violated");
+}
+
+void assert_chrome_gl_hygiene(const rd::ui::GlApi& gl, const char* label) {
+    assert_gl_hygiene(gl, label);
+    GLint blend = -1, depth = -1, vao = -1, texture = -1;
+    gl.GetIntegerv(GL_BLEND, &blend);
+    gl.GetIntegerv(GL_DEPTH_TEST, &depth);
+    gl.GetIntegerv(GL_VERTEX_ARRAY_BINDING, &vao);
+    gl.GetIntegerv(GL_TEXTURE_BINDING_2D, &texture);
+    require(blend == 0 && depth == 0 && vao == 0 && texture == 0,
+            std::string(label) + ": leaked blend, depth, VAO or texture binding");
 }
 
 struct OffscreenTarget {
@@ -75,6 +89,13 @@ struct OffscreenTarget {
         return ok;
     }
 
+    void clear(float grey) const {
+        gl->BindFramebuffer(GL_FRAMEBUFFER, fbo);
+        gl->ClearColor(grey, grey, grey, 1.0f);
+        gl->Clear(GL_COLOR_BUFFER_BIT);
+        gl->BindFramebuffer(GL_FRAMEBUFFER, 0);
+    }
+
     void read_rgba(std::vector<std::uint8_t>& out) const {
         out.resize(static_cast<std::size_t>(w) * static_cast<std::size_t>(h) * 4u);
         gl->BindFramebuffer(GL_FRAMEBUFFER, fbo);
@@ -94,6 +115,19 @@ struct OffscreenTarget {
 
     ~OffscreenTarget() { destroy(); }
 };
+
+// GL readback starts at the bottom left. Menu layout starts at the top left.
+std::array<rd::u8, 3> pixel_at(const std::vector<rd::u8>& rgba, int w, int h, int x, int y) {
+    const auto i = (static_cast<std::size_t>(h - 1 - y) * w + x) * 4u;
+    return {rgba.at(i), rgba.at(i + 1), rgba.at(i + 2)};
+}
+
+bool all_black(std::span<const rd::u8> rgba) {
+    for (std::size_t i = 0; i < rgba.size(); i += 4) {
+        if (rgba[i] || rgba[i + 1] || rgba[i + 2]) return false;
+    }
+    return true;
+}
 
 std::size_t count_distinct_colors(const std::vector<std::uint8_t>& rgba, int w, int h, int x0,
                                   int y0, int x1, int y1) {
@@ -125,6 +159,93 @@ bool has_non_black(const std::vector<std::uint8_t>& rgba, int w, int y0, int y1,
         }
     }
     return false;
+}
+
+void test_procedural_chrome_renderer(const rd::ui::GlApi& gl) {
+    using namespace rd::ui;
+    ProceduralChromeRenderer chrome;
+    std::string err;
+    require(chrome.init(gl, &err), err);
+    constexpr SdfBandCapsule rows[] = {
+        {90.0f, 250.0f, 100.0f, false},
+        {90.0f, 180.0f, 119.0f, true},
+        {90.0f, 180.0f, 138.0f, true},
+    };
+    std::vector<rd::u8> rgba;
+    for (int scale : {3, 4, 6}) {
+        const int w = 640 * scale, h = 360 * scale;
+        const PixelRect screen{0, 0, w, h};
+        const PixelRect canvas{80 * scale, 0, 480 * scale, h};
+        OffscreenTarget target;
+        require(target.create(gl, w, h), "Failed to create chrome target");
+        auto prepare = [&](float grey) {
+            target.clear(grey);
+            // A stale scissor must not clip the pass. Check cleanup even from a dirty state.
+            gl.Enable(GL_SCISSOR_TEST);
+            gl.Scissor(0, 0, 1, 1);
+            gl.Enable(GL_DEPTH_TEST);
+            gl.BindTexture(GL_TEXTURE_2D, target.tex);
+            gl.ActiveTexture(GL_TEXTURE1);
+        };
+        auto sample = [&](int x, int y) { return pixel_at(rgba, w, h, x, y); };
+        auto band = [&](int x, int y) {
+            return sample(canvas.x + x * scale + scale / 2, y * scale);
+        };
+
+        prepare(0.0f);
+        chrome.draw_band_group(w, h, canvas, 480, 360, rows, target.fbo);
+        assert_chrome_gl_hygiene(gl, "SDF bands");
+        target.read_rgba(rgba);
+        const auto red = band(130, 100), blue = band(130, 119);
+        require(red[0] > 120 && red[2] < 50 && blue[2] > 120 && blue[0] < 50,
+                "Stacked capsules must have a crimson top and cobalt bottom");
+        require(band(220, 100)[0] > 120 && band(220, 119)[2] == 0,
+                "Lower capsule must step in at the right edge");
+        require(band(77, 100)[1] > 200 && band(78, 100)[1] < 50 && band(79, 100)[1] > 200,
+                "Expected white/black/white rim at 13 units before the text");
+        // At 19-unit pitch the radius-11 caps recede between rows. The rims overlap
+        // by three units across the common span, with a black stripe down the middle.
+        for (int y : {109, 128}) {
+            auto contact = [&](int x, int dy = 0) {
+                return sample(canvas.x + x * scale + scale / 2, (y + dy) * scale + scale / 2);
+            };
+            require(contact(80)[1] == 0 && contact(83)[1] > 180,
+                    "Adjacent capsule ends must curve inward at the left edge");
+            require(contact(130, -1)[1] > 180 && contact(130)[1] < 50 && contact(130, 1)[1] > 180,
+                    "Expected a white/black/white stripe where the capsules touch");
+        }
+        require(band(189, 112)[1] > 180 && band(192, 112)[1] == 0 &&
+                    band(189, 128)[1] == 0 && band(192, 138)[1] > 180,
+                "Stepped and equal-width rows must retain individual right caps");
+
+        prepare(1.0f);
+        chrome.draw_corners(w, h, screen, h / 12.0f, target.fbo);
+        assert_chrome_gl_hygiene(gl, "SDF corners");
+        target.read_rgba(rgba);
+        require(sample(0, 0)[0] == 0 && sample(w - 1, h - 1)[0] == 0 &&
+                    sample(w / 2, h / 2)[0] == 255,
+                "Corner mask must black out the corners and preserve the center");
+        const auto shadow = sample(w / 2, 2)[0];
+        require(shadow > 100 && shadow < 240, "Missing inner edge vignette");
+
+        prepare(1.0f);
+        chrome.draw_wave_mask(w, h, screen, 30.0f, target.fbo);
+        assert_chrome_gl_hygiene(gl, "Open SDF iris");
+        target.read_rgba(rgba);
+        // At progress 30 the horizontal radius is 45% of the screen width.
+        const auto feather = sample(w * 92 / 100, h / 2)[0];
+        require(sample(w / 2, h / 2)[0] == 255 && sample(0, 0)[0] == 0 &&
+                    feather > 50 && feather < 200,
+                "Expected an open center, feathered ellipse and black exterior");
+
+        prepare(1.0f);
+        chrome.draw_wave_mask(w, h, screen, 0.0f, target.fbo);
+        assert_chrome_gl_hygiene(gl, "Closed SDF iris");
+        target.read_rgba(rgba);
+        require(all_black(rgba), "Closed SDF iris leaked pixels at " + std::to_string(h) + "p");
+    }
+    chrome.shutdown();
+    std::cout << "  [OK] Procedural chrome at 1080p, 1440p and 4K (bands, corners, iris)\n";
 }
 
 void run_procedural_fallback_test(const rd::ui::GlApi& gl, rd::ui::GlIndexedPipeline& pipeline) {
@@ -310,6 +431,86 @@ void run_font_atlas_tests(const rd::ui::GlApi& gl, rd::headless::PosixCaseInsens
     }
     require(saw_ft_or_bmp, "Lowercase/brackets in LFT run must fall back to FreeType/8x8");
 
+    // Scale the visible HD text about each line center, retaining the retail layout metrics.
+    using rd::ui::TextMode;
+    using rd::ui::UiFontId;
+    const GLuint lft = atlas.lft_texture();
+    const bool beveled = atlas.has_beveled_fonts();
+    GLuint bevel = 0;
+    auto check_scaled = [&](const rd::ui::GlyphQuad& cell, const rd::ui::GlyphQuad& ink,
+                            float cx, float cy) {
+        const float scale = beveled ? 0.92f : 1.0f;
+        auto matches = [&](float original, float actual, float center) {
+            return std::abs(actual - (center + (original - center) * scale)) < 0.001f;
+        };
+        require(matches(cell.x0, ink.x0, cx) && matches(cell.x1, ink.x1, cx) &&
+                    matches(cell.y0, ink.y0, cy) && matches(cell.y1, ink.y1, cy),
+                "Only HD text should scale to 92% about the measured line center");
+    };
+    for (auto id : {UiFontId::lft_red_lite, UiFontId::lft_red_dark, UiFontId::lft_red_grey,
+                    UiFontId::lft_blue_lite, UiFontId::lft_blue_dark, UiFontId::lft_blue_grey,
+                    UiFontId::lft_small, UiFontId::lft_mini, UiFontId::lft_result}) {
+        const auto px = atlas.menu_font_size(id);
+        const std::string_view text = id == UiFontId::lft_result ? "A 123\nGO!" : "A 123\nabcdeFGH!";
+        std::vector<rd::ui::GlyphQuad> retail;
+        atlas.layout_glyphs(id, px, 0, 0, 0, text, retail, TextMode::menu);
+        quads.clear();
+        atlas.layout_glyphs(id, px, 0, 0, 0, text, quads, TextMode::menu, true);
+        require(quads.size() == retail.size() && !quads.empty(), "HD font lost retail glyphs");
+        if (!bevel) bevel = quads.front().texture;
+        require(bevel && ((bevel != lft) == beveled), "Incorrect HD font selection");
+        const auto newline = text.find('\n');
+        auto measure = [&](std::string_view line) {
+            return atlas.measure_text(id, px, 0, 0, line, TextMode::menu);
+        };
+        const float first = measure(text.substr(0, newline)).width;
+        const float second = measure(text.substr(newline + 1)).width;
+        const auto size = measure(text);
+        require(size.width == std::max(first, second) && size.height == 2 * px &&
+                    retail.front().y0 == 0 && retail.back().y0 == px,
+                "HD font changed menu measurements or row spacing");
+        for (std::size_t i = 0; i < quads.size(); ++i) {
+            const auto& cell = retail[i];
+            require(cell.texture == lft && quads[i].texture == bevel, "Wrong menu glyph texture");
+            check_scaled(cell, quads[i], (cell.y0 == 0 ? first : second) * 0.5f,
+                         cell.y0 + px * 0.5f);
+        }
+    }
+    const auto red = UiFontId::lft_red_lite;
+    if (beveled) {
+        quads.clear();
+        atlas.layout_glyphs(red, 15, 0, 0, 0, "a", quads, TextMode::menu, true);
+        const auto accent = quads.at(0);
+        constexpr std::string_view edit = "a[F2]%";
+        const auto px = atlas.menu_font_size(red);
+        atlas.layout_glyphs(red, px, 0, 11, 17, edit, quads, TextMode::ui, true);
+        require(quads.size() == 7 && (quads[0].u0 != quads[1].u0 || quads[0].v0 != quads[1].v0),
+                "Editable lowercase a must not use the retail Å cell");
+        require(quads[0].x0 == accent.x0 && quads[0].y0 == accent.y0,
+                "Appending UI text rescaled the previous line");
+        for (const auto& q : quads) require(q.texture == bevel, "Unstyled menu punctuation");
+        const float advance = atlas.measure_text(red, px, 0, 0, "a", TextMode::ui).width;
+        const float width = atlas.measure_text(red, px, 0, 0, edit, TextMode::ui).width;
+        check_scaled({11, 17, 11 + advance, 17.0f + px}, quads[1], 11 + width * 0.5f, 17 + px * 0.5f);
+    }
+    // rd_font_menu resets extra spacing to zero and the race font skips absent parentheses.
+    core_fonts.fonts[static_cast<std::size_t>(core_id)].extra_spacing = 0;
+    constexpr std::string_view prompt = "RESTART? (Y/N)";
+    const auto race_width = core_fonts.get_text_width(prompt, core_id);
+    require(atlas.measure_text(red, 15, 0, 0, prompt, TextMode::race).width == race_width,
+            "HD confirmation must use the race font advances");
+    std::vector<rd::ui::GlyphQuad> race_retail;
+    atlas.layout_glyphs(red, 15, 0, 0, 0, prompt, race_retail, TextMode::race);
+    quads.clear();
+    atlas.layout_glyphs(red, 15, 0, 0, 0, prompt, quads, TextMode::race, true);
+    require(!race_retail.empty() && race_retail.back().x1 == race_width &&
+                quads.size() == race_retail.size(), "HD confirmation lost retail glyphs or advances");
+    for (std::size_t i = 0; i < quads.size(); ++i) {
+        check_scaled(race_retail[i], quads[i], race_width * 0.5f, atlas.menu_font_size(red) * 0.5f);
+    }
+    atlas.sync_gpu();
+    assert_gl_hygiene(gl, "HD glyph upload");
+
     // 3. Clay_SetMeasureTextFunction integration
     rd::ui::ClayContext clay;
     require(clay.init(1280.0f, 720.0f), "ClayContext::init failed");
@@ -345,7 +546,8 @@ void run_font_atlas_tests(const rd::ui::GlApi& gl, rd::headless::PosixCaseInsens
 
     // 4. Zero-failure embedded 8x8 backup when TTF paths do not exist
     rd::ui::UiFontAtlas backup_atlas;
-    require(backup_atlas.init_cpu(nullptr, "/nonexistent/sans.ttf", "/nonexistent/mono.ttf"),
+    require(backup_atlas.init_cpu(nullptr, "/nonexistent/sans.ttf", "/nonexistent/mono.ttf",
+                                  "/nonexistent/bold.ttf"),
             "Backup UiFontAtlas::init_cpu failed");
     require(!backup_atlas.has_freetype_sans() && !backup_atlas.has_freetype_mono(),
             "Nonexistent TTF paths must disable FreeType faces");
@@ -360,6 +562,16 @@ void run_font_atlas_tests(const rd::ui::GlApi& gl, rd::headless::PosixCaseInsens
     require(!quads.empty() && quads[0].texture == backup_atlas.bitmap8_texture(),
             "8x8 backup must emit bitmap8_texture quads");
     assert_gl_hygiene(gl, "UiFontAtlas 8x8 backup");
+    backup_atlas.set_menu_assets(&assets);
+    quads.clear();
+    backup_atlas.layout_glyphs(red, 15, 0, 0, 0, sample, quads, TextMode::menu, true);
+    const auto& bitmap_p = assets.lft_font(red)->glyphs['P' - 32];
+    require(!backup_atlas.has_beveled_fonts() && !quads.empty() &&
+                quads.front().texture == backup_atlas.lft_texture() &&
+                quads.front().x0 == 0 && quads.front().y0 == 0 &&
+                quads.front().x1 == bitmap_p.width && quads.front().y1 == bitmap_p.height &&
+                quads.back().x1 + 1 == ui_1x.width,
+            "An unavailable bold font must leave retail lettering intact");
     backup_atlas.shutdown();
 
     core_fonts.shutdown(core_sprites);
@@ -720,6 +932,138 @@ void run_ignition_menu_renderer_tests(const rd::ui::GlApi& gl, rd::ui::GlIndexed
         require(backdrop.load_assets(*vfs, &err), "HdMenuBackdrop load_assets failed: " + err);
     }
 
+    if (fonts.has_beveled_fonts()) {
+        // At 6x, find the straight interiors of H without assuming a particular bold face.
+        OffscreenTarget target;
+        require(target.create(gl, 360, 96), "Failed to create HD lettering target");
+        target.clear(0);
+        renderer.set_font_atlas(fonts);
+        const MenuText letters[] = {{0, 0, UiFontId::lft_red_lite, "H"},
+                                    {20, 0, UiFontId::lft_red_dark, "H"},
+                                    {40, 0, UiFontId::lft_red_grey, "H"}};
+        renderer.render_text({.fb_w = 360, .fb_h = 96, .target_fbo = target.fbo,
+                              .canvas = {0, 0, 360, 96}, .width = 60, .height = 16}, letters);
+        assert_gl_hygiene(gl, "HD lettering");
+        std::vector<rd::u8> rgba;
+        target.read_rgba(rgba);
+        auto flat_stem = [&](int x0, int r, int g, int b) {
+            int columns = 0;
+            for (int x = x0; x < x0 + 120; ++x) {
+                const auto [r0, g0, b0] = pixel_at(rgba, 360, 96, x, 18);
+                if (std::max({std::abs(r0 - r), std::abs(g0 - g), std::abs(b0 - b)}) > 10) continue;
+                int y = 19;
+                for (; y < 66; ++y) {
+                    const auto [rr, gg, bb] = pixel_at(rgba, 360, 96, x, y);
+                    if (std::max({std::abs(rr - r0), std::abs(gg - g0), std::abs(bb - b0)}) > 2) break;
+                }
+                if (y == 66) ++columns;
+            }
+            return columns >= 3;
+        };
+        require(flat_stem(0, 255, 241, 0), "Focused letters need a solid bright yellow face");
+        require(flat_stem(120, 220, 183, 0), "Inactive letters need a solid darker yellow face");
+        require(flat_stem(240, 138, 138, 142), "Disabled letters must stay gray");
+
+        // MINI has unusually wide M/V cells. Compare their visible ink to H at 11x.
+        const auto mini = UiFontId::lft_mini;
+        const MenuText caps[] = {{0, 0, mini, "H"}, {8, 0, mini, "I"},
+                                 {16, 0, mini, "M"}, {24, 0, mini, "V"}};
+        target.clear(0);
+        renderer.render_text({.fb_w = 360, .fb_h = 96, .target_fbo = target.fbo,
+                              .canvas = {0, 0, 352, 88}, .width = 32, .height = 8}, caps);
+        assert_gl_hygiene(gl, "MINI capitals");
+        target.read_rgba(rgba);
+        int widths[4]{}, h_stems = 0, i_stem = 0;
+        for (int i = 0; i < 4; ++i) {
+            int left = 88, right = -1;
+            for (int y = 0; y < 88; ++y) {
+                for (int x = 0; x < 88; ++x) {
+                    const auto rgb = pixel_at(rgba, 360, 96, i * 88 + x, y);
+                    if (rgb[0] < 120 || rgb[1] < 80) continue;
+                    left = std::min(left, x);
+                    right = std::max(right, x);
+                    if (i == 0 && y == 36) ++h_stems; // Above the crossbar.
+                    if (i == 1 && y == 49) ++i_stem;  // Between the serifs.
+                }
+            }
+            require(right > left, "Missing MINI capital");
+            widths[i] = right - left + 1;
+        }
+        require(std::max(widths[2], widths[3]) <= 1.45f * widths[0], "MINI M or V is too wide");
+        require(h_stems > 0 && std::abs(2 * i_stem - h_stems) <= h_stems / 3,
+                "MINI I stem differs from H");
+    }
+
+    if (assets) {
+        // Use the same MINI.LFT text in all three positions to isolate the help scale.
+        constexpr int scale = 4, w = 480 * scale, h = 360 * scale;
+        OffscreenTarget target;
+        require(target.create(gl, w, h), "Failed to create menu help target");
+        MenuPage page;
+        page.id = "help";
+        page.custom_base_y = 140;
+        page.items.resize(1);
+        page.items[0].label = "DISPLAY";
+        page.title = page.footer_hint = page.items[0].tooltip = "HELP WITH MENU SETTINGS";
+        IgnitionMenuController menu;
+        std::vector<rd::u8> rgba;
+        auto draw = [&](bool hd) {
+            menu.set_pages({page}, page.id);
+            target.clear(0);
+            IgnitionMenuRenderOptions opts{};
+            opts.show_logo = opts.show_corners = false;
+            opts.procedural_chrome = true;
+            opts.hd_fonts = hd;
+            opts.target_fbo = target.fbo;
+            require(renderer.render_overlay(fonts, assets, menu, w, h, opts), "Menu help render failed");
+            assert_gl_hygiene(gl, "Menu help");
+            target.read_rgba(rgba);
+            return renderer.hit_rects().at(0).full_rect;
+        };
+        auto ink = [&](int top, int bottom) {
+            int left = w, right = -1, first = h, last = -1;
+            for (int y = top * scale; y < bottom * scale; ++y) {
+                for (int x = 0; x < w; ++x) {
+                    const auto [r, g, b] = pixel_at(rgba, w, h, x, y);
+                    if (r < 120 || g < 80 || r < b + 60) continue;
+                    left = std::min(left, x);
+                    right = std::max(right, x);
+                    first = std::min(first, y);
+                    last = std::max(last, y);
+                }
+            }
+            require(right > left && std::abs(left + right - w) <= 3 * scale,
+                    "Menu help missing or off center");
+            return PixelRect{left, first, right - left + 1, last - first + 1};
+        };
+        PixelRect bitmap_hit{};
+        const float advance = fonts.measure_text(UiFontId::lft_mini, 8, 0, 0, page.title).width;
+        for (bool hd : {false, true}) {
+            const auto hit = draw(hd);
+            if (!hd) bitmap_hit = hit;
+            require(hit.x == bitmap_hit.x && hit.y == bitmap_hit.y &&
+                        hit.w == bitmap_hit.w && hit.h == bitmap_hit.h, "Help changed the row hit target");
+            const bool enlarged = hd && fonts.has_beveled_fonts();
+            const auto title = ink(110, 130);
+            require(std::abs(title.w - advance * scale * (enlarged ? 0.92f : 1.0f)) < 5 * scale,
+                    "Larger help text changed the ordinary title size");
+            for (const auto help : {ink(290, 330), ink(335, 360)}) {
+                const float ratio = enlarged ? 1.04f / 0.92f : 1.0f;
+                // The fitted line includes the final advance and rounds to whole logical pixels.
+                require(std::abs(help.w - title.w * ratio) <= 2.5f * scale &&
+                            (!enlarged || help.h > title.h), "Incorrect tooltip or footer size");
+            }
+        }
+        if (fonts.has_beveled_fonts()) {
+            page.items[0].tooltip = page.footer_hint = std::string(80, 'H');
+            page.items.push_back(page.items.front());
+            page.max_visible_rows = 1; // Include the automatic page number in the footer.
+            draw(true);
+            require(ink(285, 330).w <= 396 * scale && ink(335, 360).w <= 444 * scale,
+                    "Long HD tooltip or paginated footer exceeded its width limit");
+        }
+    }
+
     if (assets) {
         // Swedish Ä and ASCII B have different widths in RED_LITE.LFT.
         MenuPage swedish{};
@@ -874,6 +1218,104 @@ void run_ignition_menu_renderer_tests(const rd::ui::GlApi& gl, rd::ui::GlIndexed
         require(renderer.render_overlay(fonts, assets, menu, w, h, opts),
                 "render_overlay (paused confirm) failed");
         assert_gl_hygiene(gl, "IgnitionMenuRenderer::render_overlay(paused)");
+    }
+
+    if (assets) {
+        constexpr int w = 1280, h = 720, scale = h / 360;
+        OffscreenTarget target;
+        require(target.create(gl, w, h), "Failed to create procedural menu target");
+        std::vector<rd::u8> rgba;
+        menu.set_pages({twocol}, "opts");
+        IgnitionMenuRenderOptions opts{};
+        opts.procedural_chrome = true;
+        opts.target_fbo = target.fbo;
+        // Remove all indexed content. Both the bands and the .LFT labels must survive.
+        opts.after_captions_hook = [](GlIndexedPipeline& scene, const PixelRect&) {
+            scene.clear_viewport(0, 0);
+        };
+        auto draw_screen = [&] {
+            require(renderer.render_screen(pipeline, backdrop, bands, fonts, assets, menu, w, h,
+                                           opts),
+                    "Procedural menu screen failed");
+            assert_chrome_gl_hygiene(gl, "Procedural menu screen");
+            target.read_rgba(rgba);
+        };
+        auto check_body = [&] {
+            const auto& label = renderer.hit_rects().at(0).label_rect;
+            const auto& value = renderer.hit_rects().at(0).value_rect;
+            const auto& bar = renderer.hit_rects().at(1).slider_bar_rect;
+            const int mid = label.y + label.h / 2;
+            const auto red = pixel_at(rgba, w, h, label.x + 8 * scale, mid);
+            const auto blue = pixel_at(rgba, w, h, value.x + 8 * scale, mid);
+            require(red[0] > red[2] + 80 && blue[2] > blue[0] + 80,
+                    "Missing procedural label or value band");
+            // At mid-height the fill is uniform. Only the DISPLAY glyphs add more colors.
+            require(count_distinct_colors(rgba, w, h, label.x + 14 * scale, h - 1 - mid,
+                                          label.x + label.w - 16 * scale, h - mid) > 3,
+                    "Missing .LFT caption above the procedural band");
+            // The opaque red fill baked into DISPLAY's D must reveal the glass beneath it.
+            const auto& glyph = assets->lft_font(UiFontId::lft_red_lite)->glyphs['D' - 32];
+            const auto fill = std::find(glyph.pixels.begin(), glyph.pixels.end(), 0xFD);
+            require(fill != glyph.pixels.end(), "Missing retail glyph fill");
+            const int pos = static_cast<int>(fill - glyph.pixels.begin());
+            const int x = label.x + (14 + pos % glyph.width) * scale;
+            const int y = label.y + (2 + pos / glyph.width) * scale;
+            require(pixel_at(rgba, w, h, x, y) == pixel_at(rgba, w, h, label.x + 13 * scale, y),
+                    "Retail glyph fill obscured the translucent band");
+            const auto gold = pixel_at(rgba, w, h, bar.x + 5, bar.y + bar.h / 2);
+            require(gold[0] > 180 && gold[1] > 120 && gold[2] < 80,
+                    "Missing lit slider above the procedural band");
+        };
+        draw_screen();
+        check_body();
+        for (bool paused : {false, true}) {
+            target.clear(1.0f);
+            opts.paused_race_overlay = paused;
+            require(renderer.render_overlay(fonts, assets, menu, w, h, opts),
+                    "Procedural menu overlay failed");
+            assert_chrome_gl_hygiene(gl, "Procedural menu overlay");
+            target.read_rgba(rgba);
+            check_body();
+            require(pixel_at(rgba, w, h, 0, 0)[0] == (paused ? 255 : 0),
+                    "Paused overlay must preserve corners and normal overlay must round them");
+        }
+
+        opts.paused_race_overlay = false;
+        opts.after_captions_hook = {};
+        opts.wave_active = true;
+        opts.wave_progress = 0.0f;
+        draw_screen();
+        require(all_black(rgba), "Closed procedural menu iris leaked pixels");
+        target.clear(1.0f);
+        require(renderer.render_overlay(fonts, assets, menu, w, h, opts),
+                "Procedural overlay with closed iris failed");
+        assert_chrome_gl_hygiene(gl, "Closed procedural overlay iris");
+        target.read_rgba(rgba);
+        require(all_black(rgba), "Closed procedural overlay iris leaked pixels");
+        opts.notice_text = "NOTICE BANNER";
+        draw_screen();
+        const auto body_bytes = static_cast<std::size_t>(w) * (h - 32 * scale) * 4u;
+        require(all_black(std::span(rgba).first(body_bytes)) && !all_black(rgba),
+                "Only the top notice should remain visible over a closed iris");
+
+        opts.procedural_chrome = false;
+        opts.hd_fonts = true;
+        draw_screen();
+        require(all_black(std::span(rgba).first(body_bytes)) && !all_black(rgba),
+                "The bitmap iris must mask HD text and leave notices visible");
+
+        // A horizontal scan through the clear area below the buttons crosses both
+        // edges of the iris. Forcing HD text must leave every bitmap wave pixel there intact.
+        opts.notice_text = {};
+        opts.hd_fonts = false;
+        opts.wave_progress = 25.0f;
+        draw_screen();
+        const auto before = rgba;
+        opts.hd_fonts = true;
+        draw_screen();
+        const auto scan = static_cast<std::size_t>(h - 1 - 270 * scale) * w * 4;
+        require(std::equal(before.begin() + scan, before.begin() + scan + w * 4,
+                           rgba.begin() + scan), "HD text changed the indexed wave");
     }
 
     // 4) Tooltips (1-line and 2-line), top_banner, info_lines, 8-row page, and closed iris wave
@@ -1128,6 +1570,7 @@ int main() {
 
         run_procedural_fallback_test(gl, pipeline);
         run_horizontal_wipe_tests(gl);
+        test_procedural_chrome_renderer(gl);
 
         std::error_code ec;
         if (std::filesystem::is_directory("build/port-assets/data", ec)) {

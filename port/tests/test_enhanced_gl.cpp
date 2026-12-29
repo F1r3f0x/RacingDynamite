@@ -2,7 +2,10 @@
 #include "../enhanced/src/enhanced_sdl_input.hpp"
 
 #include <rd/core/engine.hpp>
+#include <rd/core/formats/persistence_formats.hpp>
 #include <rd/core/gfx/menu_widgets.h>
+#include <rd/core/input/menu_session.h>
+#include <rd/core/results_c.h>
 #include <rd/enhanced/enhanced_clock.hpp>
 #include <rd/enhanced/enhanced_config.hpp>
 #include <rd/enhanced/enhanced_proxies.hpp>
@@ -167,8 +170,207 @@ bool has_non_black(const std::vector<std::uint8_t>& rgba, int w, int y0, int y1,
     return false;
 }
 
+using rd::enhanced::HdFonts;
+
+// Compare only the label interior in two 1280x720 captures with identical chrome.
+// Look for newly rendered ink so that simply dropping the old glyphs cannot pass.
+void check_label_fonts(const std::vector<rd::u8>& lft, const std::vector<rd::u8>& hd,
+                       rd::ui::PixelRect box, bool has_bold, const std::string& label) {
+    require(box.x >= 0 && box.y >= 0 && box.w > 0 && box.h > 0 &&
+                box.x + box.w <= 1280 && box.y + box.h <= 720, label + " invalid label bounds");
+    int changed = 0, ink = 0;
+    for (int y = box.y; y < box.y + box.h; ++y) {
+        for (int x = box.x; x < box.x + box.w; ++x) {
+            const auto i = static_cast<std::size_t>((719 - y) * 1280 + x) * 4;
+            if (std::memcmp(lft.data() + i, hd.data() + i, 3) == 0) continue;
+            ++changed;
+            if (hd[i] > 120 && hd[i + 1] > 80) ++ink;
+        }
+    }
+    if (has_bold) {
+        require(changed > 16 && ink > 5, label + " missing HD text at the retail label position (" +
+                    std::to_string(changed) + " changed pixels, " + std::to_string(ink) + " lit)");
+    } else {
+        require(changed == 0, label + " failed to fall back to .LFT");
+    }
+}
+
+void check_race_menu_chrome(rd::Engine& engine, rd::enhanced::EnhancedClock& clock,
+                            rd::enhanced::GlRaceRenderer& renderer, const rd::enhanced::GlApi& gl,
+                            bool has_bold) {
+    constexpr int width = 1280, height = 720;
+    auto& ctx = engine.context();
+    auto& world = ctx.world;
+    world.settings.language_id = 0;
+    rd::enhanced::EnhancedConfig cfg;
+    cfg.resolution_mode = rd::enhanced::ResolutionMode::match_window;
+    auto capture = [&](bool chrome, HdFonts fonts = HdFonts::lft, bool hud = true) {
+        cfg.procedural_chrome = chrome;
+        cfg.hd_fonts = fonts;
+        renderer.render_race(ctx, width, height, cfg, nullptr, 1.0, {.draw_hud = hud});
+        GLint active = 0;
+        gl.GetIntegerv(GL_ACTIVE_TEXTURE, &active);
+        require(active == GL_TEXTURE0, "Race menu leaked active texture");
+        for (GLenum state : {GL_FRAMEBUFFER_BINDING, GL_VERTEX_ARRAY_BINDING, GL_TEXTURE_BINDING_2D,
+                             GL_SCISSOR_TEST, GL_BLEND, GL_DEPTH_TEST}) {
+            GLint value = -1;
+            gl.GetIntegerv(state, &value);
+            require(value == 0, "Race menu leaked GL state " + std::to_string(state));
+        }
+        std::vector<rd::u8> pixels(width * height * 4);
+        gl.ReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+        require(gl.GetError() == GL_NO_ERROR, "Race menu GL error");
+        return pixels;
+    };
+    auto pixel = [](const auto& pixels, int x, int y) {
+        const auto i = static_cast<std::size_t>((height - 1 - y) * width + x) * 4;
+        return std::array{pixels.at(i), pixels.at(i + 1), pixels.at(i + 2)};
+    };
+    auto check_capsule = [&](const auto& bitmap, const auto& hd, const auto& beveled,
+                             int x, int mid, int text_w, int scale, const std::string& label) {
+        const int edge = x + scale / 2;
+        require(pixel(hd, edge, mid)[1] > 200 && pixel(hd, edge + scale, mid)[1] < 50 &&
+                    pixel(hd, edge + 2 * scale, mid)[1] > 200 &&
+                    pixel(bitmap, edge + 2 * scale, mid)[1] < 50,
+                label + " must switch from the retail cap to a white/black/white HD rim");
+        // Check the gold ink of the selected .LFT label at its original coordinates.
+        const auto& gold = ctx.primary_surface.palette[world.raster.panel_lookup[216u << 8]];
+        int matches = 0;
+        for (int dy = -6; dy <= 6; ++dy) {
+            for (int dx = 13; dx < 13 + text_w; ++dx) {
+                const auto ink = pixel(bitmap, edge + dx * scale, mid + dy * scale);
+                if (ink == std::array{gold.r, gold.g, gold.b} &&
+                    ink == pixel(hd, edge + dx * scale, mid + dy * scale)) ++matches;
+            }
+        }
+        require(matches > 10, label + " lost its retail text above the HD band");
+        for (int dx = 0; dx < 3 * scale; ++dx) {
+            require(pixel(hd, x + dx, mid) == pixel(beveled, x + dx, mid),
+                    label + " changed its cap with HD FONTS");
+        }
+        check_label_fonts(hd, beveled, {x + 13 * scale, mid - 6 * scale, text_w * scale, 13 * scale},
+                          has_bold, label);
+    };
+
+    // Let the core build the real pause layer, including both confirmation dialogs.
+    ctx.platform.race_paused = 1;
+    constexpr const char* prompts[] = {"CONTINUE", "QUIT? (Y/N)", "RESTART? (Y/N)"};
+    for (int prompt : {0, 1, 2}) {
+        world.pause.prompt = prompt;
+        clock.advance_one_race_step();
+        require(engine.tick() && ctx.platform.race_paused && world.pause.prompt == prompt,
+                "Failed to prepare pause menu");
+        const auto scratch = world.pause.scratch;
+        require(scratch.size() >= 0x25800 + 320 * 100, "Missing core pause layer");
+        const auto layer = scratch.begin() + 0x25800;
+        auto occupied = [](rd::u8 index) { return index != 0; };
+        const auto first = std::find_if(layer, scratch.end(), occupied);
+        require(first != scratch.end(), "Empty core pause layer");
+        const auto last = std::find_if(scratch.rbegin(), scratch.rend(), occupied).base() - 1;
+        constexpr int scale = 3; // 1280x720 uses a centered 3x crop of the 320-wide layer.
+        const int top = (first - layer) / 320, bottom = (last - layer) / 320;
+        const int y0 = (height - (bottom - top + 1) * scale) / 2 - top * scale;
+        const int text_w = ctx.fonts.get_text_width(prompts[prompt], ctx.fonts.system_fonts[1]);
+        const int x = (width - 320 * scale) / 2 + (prompt ? 148 - text_w / 2 : 57) * scale;
+        const auto bitmap = capture(false);
+        const auto hd = capture(true);
+        const int row_mid = y0 + 19 * scale + scale / 2;
+        const auto beveled = capture(true, HdFonts::beveled_ttf);
+        check_capsule(bitmap, hd, beveled, x, row_mid, text_w, scale, prompts[prompt]);
+        if (!prompt) {
+            require(capture(true, HdFonts::auto_select) == beveled &&
+                        capture(false, HdFonts::auto_select) == bitmap,
+                    "Pause AUTO fonts must follow HD CHROME");
+            check_label_fonts(bitmap, capture(false, HdFonts::beveled_ttf),
+                              {x + 13 * scale, row_mid - 6 * scale, text_w * scale, 13 * scale},
+                              has_bold, "Pause with bitmap chrome");
+            const int contact = y0 + 29 * scale;
+            require(pixel(hd, x + 6 * scale + 1, contact)[1] > 180 &&
+                        pixel(hd, x + 8 * scale + 1, contact)[1] < 50,
+                    "Continue and Restart must retain separate rounded ends");
+            require(capture(false, HdFonts::lft, false) == capture(true, HdFonts::beveled_ttf, false),
+                    "Pause leaked into HUD-off view");
+
+            // The countdown iris hides the race while Pause remains in front of it.
+            const auto countdown = world.timing.countdown;
+            world.timing.countdown = 0.0;
+            const auto closed = capture(true);
+            const auto closed_hd = capture(true, HdFonts::beveled_ttf);
+            world.timing.countdown = countdown;
+            require(has_non_black(hd, width, 80, 180, 100, 300) &&
+                        !has_non_black(closed, width, 80, 180, 100, 300),
+                    "Paused countdown iris did not mask the race");
+            check_capsule(bitmap, closed, closed_hd, x, row_mid, text_w, scale, "Pause over countdown");
+        }
+        require(scratch == world.pause.scratch, "GL modified the core pause layer");
+    }
+
+    ctx.platform.race_paused = 0;
+    world.pause.prompt = 0;
+    world.results.page = 1;
+    world.results.reveal_width = 319;
+    world.racers[0].has_quit_or_finished = 1;
+    world.racers[0].finish_position = 1;
+    world.racers[0].race_time_snapshot = 42.5;
+    world.players[0].driver_name = {'A', 'C', 'E', 0};
+    require(engine.render_race_frame(), "Failed to prepare race results");
+    const auto layer = world.raster.result_layer;
+    const auto bitmap = capture(false);
+    const auto hd = capture(true);
+    // rd_results_blit centers the 320-wide first-place row at y=80 on a 640x480 board.
+    const auto board = rd_board_layout(false, false);
+    const int x0 = (width - 320) / 2, mid = (height - 480) / 2 + 80;
+    const auto beveled = capture(true, HdFonts::beveled_ttf);
+    check_capsule(bitmap, hd, beveled, x0 + board.name_x, mid, board.name_width, 1, "Results name");
+    check_capsule(bitmap, hd, beveled, x0 + board.score_x, mid, board.score_width, 1, "Results time");
+    world.results.reveal_width = 160;
+    const auto partial = capture(true, HdFonts::beveled_ttf);
+    const auto reference = capture(false);
+    for (int x = world.results.reveal_width; x < 270; ++x) {
+        require(pixel(partial, x0 + x, mid) == pixel(reference, x0 + x, mid),
+                "HD results capsule escaped the row reveal");
+    }
+    require(capture(false, HdFonts::lft, false) == capture(true, HdFonts::beveled_ttf, false),
+            "Results leaked into HUD-off view");
+    require(layer == world.raster.result_layer, "GL modified the core results layer");
+
+    const auto mode = world.settings.game_mode;
+    const auto credits = ctx.game.championship_credits;
+    world.settings.game_mode = 0;
+    // The two-player championship board has a variable-height 320-wide layer.
+    require(world.racers.size() >= 2, "Missing second championship driver");
+    world.racers[1].finish_position = 2;
+    world.players[1].driver_name = {'B', 'O', 'B', 0};
+    world.results.page = 8;
+    require(engine.render_race_frame(), "Failed to prepare championship totals");
+    const int sh = ctx.primary_surface.height;
+    const int board_scale = std::min(width / 320, height / sh);
+    const int name_x = (width - 320 * board_scale) / 2 + 100 * board_scale;
+    const int name_y = (height - sh * board_scale) / 2 + (sh / 2 - sh / 8 - 4) * board_scale;
+    check_capsule(capture(false), capture(true), capture(true, HdFonts::beveled_ttf),
+                  name_x, name_y + board_scale / 2, 45, board_scale, "Championship name");
+
+    world.results.page = 7;
+    world.results.award_tier = -1;
+    world.results.selection = 0;
+    world.racers[0].finish_position = 4;
+    ctx.game.championship_credits = 1;
+    require(engine.render_race_frame(), "Failed to prepare championship retry");
+    const auto retry_layer = ctx.menu_graphics.panel_layer;
+    // Rows 30..169 of the 320-wide layer are centered at 4x, with RETRY at (50, 99).
+    constexpr int retry_scale = 4;
+    const int retry_mid = (height - 140 * retry_scale) / 2 + (99 - 30) * retry_scale + 2;
+    check_capsule(capture(false), capture(true), capture(true, HdFonts::beveled_ttf),
+                  50 * retry_scale, retry_mid,
+                  ctx.fonts.get_text_width("RETRY", world.hud_fonts[4]), retry_scale, "Retry");
+    require(retry_layer == ctx.menu_graphics.panel_layer, "GL modified the retry layer");
+    world.settings.game_mode = mode;
+    ctx.game.championship_credits = credits;
+    std::cout << "  [OK] Race pause, confirmation, results and retry chrome with HUD-off snapshots\n";
+}
+
 void run_track_suite(rd::enhanced::GlRaceRenderer& renderer, const rd::enhanced::GlApi& gl,
-                     SDL_Window* window, const TrackCase& tc) {
+                     SDL_Window* window, const TrackCase& tc, bool has_bold) {
     rd::enhanced::EnhancedClock clock;
     rd::enhanced::EnhancedVideoProxy video;
     video.set_suppress_race_present(true);
@@ -381,6 +583,7 @@ void run_track_suite(rd::enhanced::GlRaceRenderer& renderer, const rd::enhanced:
 
     // Regression check: championship award page text renders in GL at 1280x800 + auto HUD scale
     if (tc.index == 0 && !tc.split) {
+        check_race_menu_chrome(engine, clock, renderer, gl, has_bold);
         ctx.platform.race_paused = 0;
         ctx.world.results.page = 7;
         ctx.world.results.award_tier = 0;
@@ -696,6 +899,7 @@ void run_instant_classic_toggle_check(rd::enhanced::GlRaceRenderer& renderer,
     require(count_distinct_colors(rgba) > 16, "enhanced frame lacks color variety");
 
     // 2. Instant switch to Original Graphics (320x200) + toast + badge
+    ui.set_hd_fonts(false);
     const rd::u64 key1 = (1ull << 62) | 1ull;
     ui.draw_indexed_4_3(kW, kH, 320, 200, ctx.primary_surface.pixels, ctx.primary_surface.palette,
                         key1, rd::enhanced::MenuFilter::nearest);
@@ -744,7 +948,8 @@ void run_instant_classic_toggle_check(rd::enhanced::GlRaceRenderer& renderer,
     require(read_region_colors(240, 100, kW - 240, kH - 100) > 16,
             "classic 800x600 center lacks race colors");
 
-    // 4. Instant toggle back to Enhanced + toast + 16-row settings overlay smoke test
+    // 4. Instant toggle back to Enhanced + toast + settings overlay smoke test
+    ui.set_hd_fonts(cfg.use_hd_fonts());
     renderer.render_race(ctx, kW, kH, cfg, &interp, 1.0);
     ui.draw_mode_toast(kW, kH, "ENHANCED GRAPHICS  [F1]", false, 0.5f);
     gl.ReadPixels(0, 0, kW, kH, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
@@ -793,6 +998,149 @@ void run_instant_classic_toggle_check(rd::enhanced::GlRaceRenderer& renderer,
     std::cout << "  [OK] Instant classic graphics toggle (Enhanced -> 320x200 -> 640x480 -> 800x600 -> Enhanced)\n";
 }
 
+void check_menu_gl(const rd::enhanced::GlApi& gl, const std::string& label) {
+    GLint active = 0, fbo = 0, scissor = 0, vao = 0;
+    gl.GetIntegerv(GL_ACTIVE_TEXTURE, &active);
+    gl.GetIntegerv(GL_FRAMEBUFFER_BINDING, &fbo);
+    gl.GetIntegerv(GL_SCISSOR_TEST, &scissor);
+    gl.GetIntegerv(GL_VERTEX_ARRAY_BINDING, &vao);
+    require(gl.GetError() == GL_NO_ERROR && active == GL_TEXTURE0 && fbo == 0 &&
+                scissor == 0 && vao == 0, label + " GL state hygiene check failed");
+}
+
+struct MenuFontProbe {
+    int row = -1;
+    rd::ui::PixelRect box{};
+    bool expect_different_chrome = true;
+};
+
+void check_menu_iris(const rd::enhanced::GlApi& gl, rd::enhanced::GlUiRenderer& ui,
+                     const std::string& label, const auto& draw, MenuFontProbe probe = {}) {
+    std::vector<rd::u8> pixels(1280u * 720u * 4u), bitmap, lft;
+    gl.PixelStorei(GL_PACK_ALIGNMENT, 4);
+    for (bool procedural : {false, true}) {
+        for (bool fonts : {false, true}) {
+            if (fonts && !procedural && probe.row < 0 && !probe.box.w) continue;
+            const auto mode = label + (procedural ? " HD chrome" : " bitmap") +
+                              (fonts ? " HD fonts" : " .LFT");
+            auto capture = [&](bool closed) {
+                require(draw(procedural, fonts, closed), mode + " render failed");
+                gl.ReadPixels(0, 0, 1280, 720, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+                check_menu_gl(gl, mode);
+            };
+            capture(false);
+            require(has_non_black(pixels, 1280, 0, 720, 0, 1280), mode + " rendered blank");
+            if (probe.row >= 0) {
+                const auto& hits = ui.menu_renderer().hit_rects();
+                auto hit = std::find_if(hits.begin(), hits.end(), [&](const auto& h) {
+                    return h.item_index == probe.row;
+                });
+                require(hit != hits.end(), mode + " missing row");
+                const auto r = hit->label_rect;
+                // The 2x hit target adds 14 and 16 logical pixels beside the caption.
+                const rd::ui::PixelRect box{r.x + 28, r.y + 4, r.w - 60, r.h - 8};
+                if (!probe.box.w) probe.box = box;
+                require(probe.box.x == box.x && probe.box.y == box.y &&
+                            probe.box.w == box.w && probe.box.h == box.h,
+                        mode + " changed the label hit target");
+            }
+            if (!fonts) {
+                if (!procedural) bitmap = pixels;
+                else if (probe.expect_different_chrome) {
+                    require(pixels != bitmap, label + " ignored HD CHROME");
+                }
+                lft = pixels;
+            } else if (probe.box.w) {
+                check_label_fonts(lft, pixels, probe.box, ui.menu_renderer().has_beveled_fonts(), mode);
+            }
+
+            capture(true);
+            for (std::size_t i = 0; i < pixels.size(); i += 4) {
+                if (pixels[i] || pixels[i + 1] || pixels[i + 2]) {
+                    throw std::runtime_error(mode + " closing iris leaked at pixel " +
+                                             std::to_string(i / 4));
+                }
+            }
+        }
+    }
+}
+
+void check_car_stat_labels(const rd::enhanced::GlApi& gl, rd::EngineContext& ctx, bool has_bold,
+                           const auto& draw) {
+    // Read only the card centered at (640, 268), excluding the footer and the 3D cars.
+    constexpr int w = 544, h = 216;
+    const auto saved = ctx.menu;
+    const auto& g = ctx.menu_graphics;
+    const auto cars = g.cars;
+    const auto& gold = g.palette[g.shade.at(215u << 8)];
+    ctx.menu.car_map[0] = 0;
+    ctx.menu.car_map[1] = 1;
+    for (int page : {16, 17}) {
+        ctx.menu.active_page = page;
+        ctx.menu.preview_slot = 0;
+        auto capture = [&](bool fonts, bool closed = false) {
+            const auto before = ctx.menu;
+            require(draw(page == 16, fonts, closed), "Car Select render failed");
+            require(g.cars == cars && ctx.menu.active_page == page &&
+                        ctx.menu.motion.car == before.motion.car &&
+                        ctx.menu.preview_slot == before.preview_slot && ctx.menu.values == before.values,
+                    "Car Select modified BILAR.PIC or preview state");
+            std::vector<rd::u8> pixels(w * h * 4);
+            gl.ReadPixels(640 - w / 2, 720 - 268 - h / 2, w, h, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+            check_menu_gl(gl, "Car Select");
+            return pixels;
+        };
+        for (int timer : {0, 80}) {
+            ctx.menu.motion.car = timer;
+            ctx.menu.values[page][0] = timer ? 1 : 0; // The outgoing preview still shows car 0.
+            const auto retail = capture(false);
+            const auto hd = capture(true);
+            if (!has_bold) require(hd == retail, "Car Select must fall back to BILAR.PIC");
+            const double scale = timer ? 0.5 : 1.0;
+            // At half scale, mip filtering blends thin yellow strokes with their outline.
+            const int min_red = timer ? 210 : 245;
+            const int min_green = timer ? 185 : 220;
+            // Sample the centers of the source texels at full and half scale.
+            constexpr const char* labels[] = {"ACC", "TURBO", "SPEED", "GRIP"};
+            for (int row = 0; row < 4; ++row) {
+                int original = 0, retained = 0, bright = 0;
+                for (int sy = 7 + 11 * row; sy < 17 + 11 * row; ++sy) {
+                    const int y = int(h / 2 + (sy + 0.5 - 30.5) * 3.48 * scale);
+                    for (int sx = 16; sx < 56; ++sx) {
+                        const int x = int(w / 2 + (sx + 0.5 - 93) * 2.9 * scale);
+                        const int i = ((h - 1 - y) * w + x) * 4;
+                        const auto& color = g.palette[g.shade.at(cars.at(sy * 186 + sx) << 8)];
+                        require(retail[i] == color.r && retail[i + 1] == color.g && retail[i + 2] == color.b,
+                                "HD FONTS off must preserve the original BILAR.PIC labels");
+                        if (retail[i] == gold.r && retail[i + 1] == gold.g && retail[i + 2] == gold.b) {
+                            ++original;
+                            if (!std::memcmp(retail.data() + i, hd.data() + i, 3)) ++retained;
+                        }
+                        if (hd[i] > min_red && hd[i + 1] > min_green && hd[i + 2] < 35) ++bright;
+                    }
+                }
+                require(original > 5 && (!has_bold || (bright > 5 && retained <= 2)),
+                        std::string("Missing or doubled Car Select label ") + labels[row] +
+                            " on page " + std::to_string(page) + " at timer " + std::to_string(timer));
+            }
+            const int bars = int(w / 2 + (60 - 93) * 2.9 * scale);
+            for (int y = 0; y < h; ++y) {
+                const int i = (y * w + bars) * 4;
+                require(!std::memcmp(retail.data() + i, hd.data() + i, (w - bars) * 4),
+                        "HD labels changed the stat bars or car badge");
+            }
+        }
+        const auto closed = capture(true, true);
+        require(count_distinct_colors(closed) == 1 && closed[0] + closed[1] + closed[2] == 0,
+                "Moving car stats escaped the closed iris");
+        ctx.menu.motion.car = 160;
+        const auto hidden = capture(false);
+        ctx.menu.preview_slot = 1;
+        require(hidden == capture(true), "Car card or text flashed at zero scale");
+    }
+    ctx.menu = saved;
+}
+
 void run_hd_in_game_menu_checks(const rd::enhanced::GlApi& gl, rd::enhanced::GlUiRenderer& ui) {
     rd::enhanced::HdInGameMenuRenderer hd_menu;
     std::string err;
@@ -804,6 +1152,8 @@ void run_hd_in_game_menu_checks(const rd::enhanced::GlApi& gl, rd::enhanced::GlU
     rd::enhanced::EnhancedInputProxy input(raw_input);
     rd::headless::PosixCaseInsensitiveVfs vfs("build/port-assets/data");
     require(hd_menu.load_assets(vfs, &err), "HdInGameMenuRenderer::load_assets failed: " + err);
+    ui.set_menu_assets(&hd_menu.menu_assets());
+    rd::enhanced::EnhancedInGameMenu menu;
 
     rd::EngineContext ctx;
     ctx.services.clock = &clock;
@@ -831,28 +1181,80 @@ void run_hd_in_game_menu_checks(const rd::enhanced::GlApi& gl, rd::enhanced::GlU
         require(engine.tick(), "hd menu opening wave tick failed: " + ctx.world.load_error);
     }
 
-    auto check_gl_hygiene = [&](const char* label) {
-        GLint active_tex = 0, bound_fbo = 0, scissor = 0, vao = 0;
-        gl.GetIntegerv(GL_ACTIVE_TEXTURE, &active_tex);
-        gl.GetIntegerv(GL_FRAMEBUFFER_BINDING, &bound_fbo);
-        gl.GetIntegerv(GL_SCISSOR_TEST, &scissor);
-        gl.GetIntegerv(GL_VERTEX_ARRAY_BINDING, &vao);
-        require(gl.GetError() == GL_NO_ERROR && active_tex == GL_TEXTURE0 && bound_fbo == 0 &&
-                    scissor == 0 && vao == 0,
-                std::string(label) + ": GL state hygiene check failed");
+    // Enhanced hints and toasts follow both switches. Classic uses retail art.
+    auto capture_hint = [&](bool toast, bool classic, bool chrome, bool fonts = false) {
+        ui.set_procedural_chrome(chrome);
+        ui.set_hd_fonts(fonts && !classic);
+        gl.ClearColor(0, 0, 0, 1);
+        gl.Clear(GL_COLOR_BUFFER_BIT);
+        if (toast) ui.draw_mode_toast(1280, 720, "GRAPHICS", classic, 1.0f);
+        else ui.draw_settings_badge(1280, 720, false, true, classic);
+        std::vector<rd::u8> pixels(1280u * 720u * 4u);
+        gl.ReadPixels(0, 0, 1280, 720, GL_RGBA, GL_UNSIGNED_BYTE, pixels.data());
+        check_menu_gl(gl, toast ? "graphics toast" : "settings hint");
+        require(count_distinct_colors(pixels) > 2, "Missing hint content");
+        return pixels;
     };
+    for (bool toast : {false, true}) {
+        const auto lft = capture_hint(toast, false, true);
+        require(lft != capture_hint(toast, false, false),
+                toast ? "Enhanced toast ignored HD CHROME" : "Enhanced hints ignored HD CHROME");
+        const auto box = toast ? rd::ui::PixelRect{580, 22, 120, 16}
+                               : rd::ui::PixelRect{1040, 684, 196, 16};
+        check_label_fonts(lft, capture_hint(toast, false, true, true), box,
+                          ui.menu_renderer().has_beveled_fonts(), toast ? "Toast" : "F2 hint");
+        require(capture_hint(toast, true, true) == capture_hint(toast, true, false),
+                toast ? "Classic toast changed with HD CHROME" : "Classic hints changed with HD CHROME");
+    }
+    ui.set_procedural_chrome(true);
+    ui.set_hd_fonts(true);
 
     // 1. Default framebuffer render at 1280x720 + live Enhanced <-> Original switch
     rd::enhanced::EnhancedConfig cfg{};
     cfg.menu_backdrop_aspect = rd::enhanced::MenuBackdropAspect::cover;
     while (gl.GetError() != GL_NO_ERROR) {}
-    require(hd_menu.render(ctx, 1280, 720, cfg, 0.016, 0), "hd_menu.render(FBO 0) failed");
-    check_gl_hygiene("hd_menu default FBO");
+    require(hd_menu.render(ui, menu, ctx, 1280, 720, cfg, 0.016, 0), "hd_menu.render(FBO 0) failed");
+    check_menu_gl(gl, "hd_menu default FBO");
 
     ui.draw_frame_4_3(1280, 720, video.last_frame(), cfg.menu_filter);
     require(gl.GetError() == GL_NO_ERROR, "classic fallback after HD menu failed");
-    require(hd_menu.render(ctx, 1280, 720, cfg, 0.016, 0), "HD menu after classic fallback failed");
-    check_gl_hygiene("hd_menu round-trip");
+    require(hd_menu.render(ui, menu, ctx, 1280, 720, cfg, 0.016, 0), "HD menu after classic fallback failed");
+    check_menu_gl(gl, "hd_menu round-trip");
+
+    // Page 24 already has a black background, so its open corners may look identical.
+    auto draw_hd = [&](bool procedural, bool fonts, bool closed) {
+        cfg.procedural_chrome = procedural;
+        cfg.hd_fonts = fonts ? HdFonts::beveled_ttf : HdFonts::lft;
+        ctx.menu.pending_callback = closed ? 2 : 0;
+        ctx.menu.transition_timers[1] = closed ? 28.8 : 0.0;
+        return hd_menu.render(ui, menu, ctx, 1280, 720, cfg, 0.0);
+    };
+    // The 320x200 safe area puts the language prompt at logical y=191.
+    check_menu_iris(gl, ui, "Language Selection", draw_hd,
+                    {.box = {400, 687, 480, 32}, .expect_different_chrome = false});
+    require(rd_menu_notify(&ctx.menu.notices, "NOTICE", 60.0), "failed to queue menu notice");
+    std::vector<rd::u8> notice_lft(1280u * 720u * 4u);
+    require(draw_hd(true, false, true), "page 24 retail notice render failed");
+    gl.ReadPixels(0, 0, 1280, 720, GL_RGBA, GL_UNSIGNED_BYTE, notice_lft.data());
+    check_menu_gl(gl, "page 24 retail notice");
+    require(draw_hd(true, true, true), "page 24 notice render failed");
+    check_menu_gl(gl, "page 24 notice");
+    std::vector<std::uint8_t> rgba(1280u * 720u * 4u);
+    gl.ReadPixels(0, 0, 1280, 720, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+    require(has_non_black(rgba, 1280, 640, 702, 500, 780) &&
+                !has_non_black(rgba, 1280, 0, 630, 0, 1280),
+            "page 24 notice must remain above the closed iris at top center");
+    check_label_fonts(notice_lft, rgba, {500, 20, 280, 60},
+                      ui.menu_renderer().has_beveled_fonts(), "Page 24 notice");
+    ctx.menu.notices = {};
+    ctx.menu.active_page = 23;
+    ctx.menu.idle_time = 2770.0;
+    // Card ten has a left-aligned heading at (24, 74).
+    check_menu_iris(gl, ui, "Idle credits", draw_hd, {.box = {232, 267, 200, 51}});
+    ctx.menu.idle_time = 0.0;
+    check_menu_iris(gl, ui, "Main menu", draw_hd, {.row = 0});
+    ctx.menu.pending_callback = 0;
+    ctx.menu.transition_timers = {};
 
     // 2. Render representative pages (including Car Select page 16 with 3D MENUCAR.MSH)
     //    and verify read-only EngineContext invariant.
@@ -861,7 +1263,6 @@ void run_hd_in_game_menu_checks(const rd::enhanced::GlApi& gl, rd::enhanced::GlU
         for (int i = 0; i < 11; ++i) ctx.menu.car_map[static_cast<std::size_t>(i)] = i;
     }
     constexpr std::array<int, 9> kPages = {24, 23, 22, 21, 15, 16, 19, 3, 14};
-    std::vector<std::uint8_t> rgba(1280u * 720u * 4u);
     for (int page : kPages) {
         ctx.menu.active_page = page;
         clock.advance_realtime_ns(16'000'000ull);
@@ -880,9 +1281,9 @@ void run_hd_in_game_menu_checks(const rd::enhanced::GlApi& gl, rd::enhanced::GlU
                                      : ctx.lisa.spatial_objects[0].position;
 
         while (gl.GetError() != GL_NO_ERROR) {}
-        require(hd_menu.render(ctx, 1280, 720, cfg, 0.016, 0),
+        require(hd_menu.render(ui, menu, ctx, 1280, 720, cfg, 0.016, 0),
                 "hd_menu.render failed on page " + std::to_string(page));
-        check_gl_hygiene("hd_menu page");
+        check_menu_gl(gl, "hd_menu page");
         require(ctx.menu.active_page == page_before && ctx.menu.selections == sel_before &&
                     (ctx.lisa.spatial_objects.empty() ||
                      ctx.lisa.spatial_objects[0].position == obj0_before),
@@ -893,14 +1294,11 @@ void run_hd_in_game_menu_checks(const rd::enhanced::GlApi& gl, rd::enhanced::GlU
         require(count_distinct_colors(rgba) > 20,
                 "HD menu page " + std::to_string(page) + " lacks color variety");
 
-        // Regression check on Car Select (page 16): 3D spinning MENUCAR.MSH must be centered
-        // inside the middle red pedestal (y ~ 158/200 of ui_canvas), not dropped to the bottom edge.
+        // The 480x360 controller places the middle pedestal near (240, 260).
+        // At 1280x720 its GL center is (640, 200), inside the spinning MENUCAR.MSH.
         if (page == 16) {
-            // At 1280x720, 4:3 ui_canvas is x=160..1120 (w=960), y=0..720 (h=720).
-            // Center of middle red circle is (160, 158) in 320x200 -> screen (640, 568.8) top-down
-            // -> GL bottom-up y = 720 - 569 = 151. Sample [590..690] x [125..185] (upper/mid circle).
             std::set<std::uint32_t> car_colors;
-            for (int y = 125; y <= 185; y += 2) {
+            for (int y = 170; y <= 230; y += 2) {
                 for (int x = 590; x <= 690; x += 2) {
                     const std::size_t off = (static_cast<std::size_t>(y) * 1280 + x) * 4u;
                     const std::uint32_t c = (std::uint32_t(rgba[off]) << 16) |
@@ -915,9 +1313,10 @@ void run_hd_in_game_menu_checks(const rd::enhanced::GlApi& gl, rd::enhanced::GlU
         }
     }
 
-    // 2b. Regression check on Track Select (page 15): .LFT menu text and its baked red/blue
-    //     cell background must be masked cleanly by the circular iris wave transition during
-    //     both closing (menu -> race) and opening (race -> menu) transitions.
+    check_car_stat_labels(gl, ctx, ui.menu_renderer().has_beveled_fonts(), draw_hd);
+    cfg.procedural_chrome = true;
+
+    // 2b. Both directions of the iris must mask the Track Select labels and capsules.
     {
         ctx.menu.active_page = 15;
         ctx.menu.opening_timer = 0.0;
@@ -943,9 +1342,9 @@ void run_hd_in_game_menu_checks(const rd::enhanced::GlApi& gl, rd::enhanced::GlU
 
         // Baseline: without iris transition, track-name text column [260..430] x [60..480] has bright text.
         while (gl.GetError() != GL_NO_ERROR) {}
-        require(hd_menu.render(ctx, 1280, 720, cfg, 0.016, 0),
+        require(hd_menu.render(ui, menu, ctx, 1280, 720, cfg, 0.016, 0),
                 "page 15 baseline render failed");
-        check_gl_hygiene("page 15 baseline");
+        check_menu_gl(gl, "page 15 baseline");
         gl.PixelStorei(GL_PACK_ALIGNMENT, 4);
         gl.ReadPixels(0, 0, 1280, 720, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
         int base_non_black = 0, base_bright = 0;
@@ -958,9 +1357,9 @@ void run_hd_in_game_menu_checks(const rd::enhanced::GlApi& gl, rd::enhanced::GlU
         ctx.menu.pending_callback = 2;
         ctx.menu.transition_timers[1] = 20.0;
         while (gl.GetError() != GL_NO_ERROR) {}
-        require(hd_menu.render(ctx, 1280, 720, cfg, 0.016, 0),
+        require(hd_menu.render(ui, menu, ctx, 1280, 720, cfg, 0.016, 0),
                 "page 15 closing iris render failed");
-        check_gl_hygiene("page 15 closing iris");
+        check_menu_gl(gl, "page 15 closing iris");
         gl.PixelStorei(GL_PACK_ALIGNMENT, 4);
         gl.ReadPixels(0, 0, 1280, 720, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
         int close_text_nb = 0, close_text_br = 0, close_center_nb = 0, close_center_br = 0;
@@ -988,9 +1387,9 @@ void run_hd_in_game_menu_checks(const rd::enhanced::GlApi& gl, rd::enhanced::GlU
                     std::to_string(open_prog) + ")");
         ctx.menu.opening_timer = open_t;
         while (gl.GetError() != GL_NO_ERROR) {}
-        require(hd_menu.render(ctx, 1280, 720, cfg, 0.016, 0),
+        require(hd_menu.render(ui, menu, ctx, 1280, 720, cfg, 0.016, 0),
                 "page 15 opening iris render failed");
-        check_gl_hygiene("page 15 opening iris");
+        check_menu_gl(gl, "page 15 opening iris");
         gl.PixelStorei(GL_PACK_ALIGNMENT, 4);
         gl.ReadPixels(0, 0, 1280, 720, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
         int open_text_nb = 0, open_text_br = 0, open_center_nb = 0, open_center_br = 0;
@@ -1013,9 +1412,9 @@ void run_hd_in_game_menu_checks(const rd::enhanced::GlApi& gl, rd::enhanced::GlU
     for (rd::u32 lang = 0; lang < 6; ++lang) {
         ctx.menu.values[24][0] = static_cast<rd::i32>(lang);
         while (gl.GetError() != GL_NO_ERROR) {}
-        require(hd_menu.render(ctx, 1280, 720, cfg, 0.016, 0),
+        require(hd_menu.render(ui, menu, ctx, 1280, 720, cfg, 0.016, 0),
                 "hd_menu.render failed for language " + std::to_string(lang));
-        check_gl_hygiene("hd_menu language");
+        check_menu_gl(gl, "hd_menu language");
     }
     ctx.menu.values[24][0] = 0;
 
@@ -1043,9 +1442,9 @@ void run_hd_in_game_menu_checks(const rd::enhanced::GlApi& gl, rd::enhanced::GlU
         // Cover mode: edges outside 4:3 must be non-black
         cfg.menu_backdrop_aspect = rd::enhanced::MenuBackdropAspect::cover;
         while (gl.GetError() != GL_NO_ERROR) {}
-        require(hd_menu.render(ctx, res.w, res.h, cfg, 0.016, fbo),
+        require(hd_menu.render(ui, menu, ctx, res.w, res.h, cfg, 0.016, fbo),
                 std::string("HD menu Cover failed at ") + res.name);
-        check_gl_hygiene("hd_menu Cover FBO");
+        check_menu_gl(gl, "hd_menu Cover FBO");
 
         std::vector<std::uint8_t> edge(static_cast<std::size_t>(64) * 64 * 4u);
         gl.BindFramebuffer(GL_FRAMEBUFFER, fbo);
@@ -1058,9 +1457,9 @@ void run_hd_in_game_menu_checks(const rd::enhanced::GlApi& gl, rd::enhanced::GlU
         // 4:3 mode: pillarbox edge must be pure black
         cfg.menu_backdrop_aspect = rd::enhanced::MenuBackdropAspect::aspect_4_3;
         while (gl.GetError() != GL_NO_ERROR) {}
-        require(hd_menu.render(ctx, res.w, res.h, cfg, 0.016, fbo),
+        require(hd_menu.render(ui, menu, ctx, res.w, res.h, cfg, 0.016, fbo),
                 std::string("HD menu 4:3 failed at ") + res.name);
-        check_gl_hygiene("hd_menu 4:3 FBO");
+        check_menu_gl(gl, "hd_menu 4:3 FBO");
 
         gl.BindFramebuffer(GL_FRAMEBUFFER, fbo);
         gl.ReadPixels(8, res.h / 2 - 32, 64, 64, GL_RGBA, GL_UNSIGNED_BYTE, edge.data());
@@ -1071,6 +1470,7 @@ void run_hd_in_game_menu_checks(const rd::enhanced::GlApi& gl, rd::enhanced::GlU
     gl.DeleteFramebuffers(1, &fbo);
     gl.DeleteTextures(1, &tex);
 
+    ui.set_menu_assets(nullptr);
     hd_menu.shutdown();
     engine.shutdown();
     std::cout << "  [OK] HD In-Game Menu Renderer verified (9 pages incl. 3D MENUCAR, 6 languages, 1080p/1440p/4K Cover & 4:3)\n";
@@ -1381,16 +1781,22 @@ int main(int argc, char** argv) {
         std::string err;
         require(rd::enhanced::load_gl_api(gl, &err), err);
 
-        rd::enhanced::GlRaceRenderer renderer;
-        require(renderer.init(gl, &err), err);
+        rd::headless::PosixCaseInsensitiveVfs vfs("build/port-assets/data");
+        rd::ui::MenuAssetBundle menu_assets;
+        require(menu_assets.load(vfs, &err), "MenuAssetBundle load failed: " + err);
         rd::enhanced::GlUiRenderer ui_renderer;
         require(ui_renderer.init(gl, &err), err);
+        ui_renderer.set_menu_assets(&menu_assets);
+        rd::enhanced::GlRaceRenderer renderer;
+        require(renderer.init(gl, &err, &ui_renderer.menu_renderer()), err);
 
         if (bench_mode) {
             run_benchmark(renderer, gl, window);
         } else {
+            const bool has_bold = ui_renderer.menu_renderer().has_beveled_fonts();
+            std::cout << "  HD FONTS " << (has_bold ? "beveled" : ".LFT fallback") << '\n';
             for (const auto& tc : kTracks) {
-                run_track_suite(renderer, gl, window, tc);
+                run_track_suite(renderer, gl, window, tc, has_bold);
             }
             run_visual_parity_checks(renderer, gl);
             run_seam_stitcher_gl_check(renderer, gl);
@@ -1568,9 +1974,6 @@ int main(int argc, char** argv) {
 
             // Verify IgnitionMenuRenderer-backed GlUiRenderer settings overlay, network dialog & hit-testing
             {
-                rd::headless::PosixCaseInsensitiveVfs vfs("build/port-assets/data");
-                rd::ui::MenuAssetBundle menu_assets;
-                require(menu_assets.load(vfs, &err), "MenuAssetBundle load failed: " + err);
                 ui_renderer.set_menu_assets(&menu_assets);
 
                 rd::enhanced::EnhancedSettingsMenu smenu;
@@ -1690,15 +2093,38 @@ int main(int argc, char** argv) {
                 rd::enhanced::HdInGameMenuRenderer hd_menu;
                 require(hd_menu.init(gl, &err), "HdInGameMenuRenderer init failed: " + err);
                 require(hd_menu.load_assets(vfs, &err), "HdInGameMenuRenderer load_assets failed: " + err);
-                require(ui_renderer.draw_settings_screen(hd_menu.pipeline(), hd_menu.backdrop(),
-                                                         hd_menu.band_compositor(), 1280, 720, smenu,
-                                                         rd::ui::BackdropAspect::cover, 0.0f,
-                                                         "Settings"),
-                        "draw_settings_screen failed");
-                require(ui_renderer.draw_network_screen(hd_menu.pipeline(), hd_menu.backdrop(),
-                                                        hd_menu.band_compositor(), 1280, 720, ndlg,
-                                                        rd::ui::BackdropAspect::cover, 0.0f),
-                        "draw_network_screen failed");
+                require(smenu.enter_page("graphics"), "enter graphics subpage failed");
+                smenu.select_row(4);
+                require(smenu.row_label(smenu.selected_row()) == "HD CHROME" &&
+                            smenu.controller().focused_tooltip() ==
+                                "SHARP VECTOR MENU BANDS / ROUNDED CORNERS / IRIS WAVE",
+                        "HD CHROME label or tooltip missing from retail font checks");
+                smenu.select_row(5);
+                require(smenu.row_count() == 7 && smenu.controller().subpage_count() == 1 &&
+                            smenu.row_label(smenu.selected_row()) == "HD FONTS" &&
+                            smenu.row_value(smenu.selected_row()) == "AUTO",
+                        "Graphics must show seven rows with HD FONTS on row 5");
+                auto draw_graphics = [&](bool procedural, bool fonts, bool closed) {
+                    ui_renderer.set_procedural_chrome(procedural);
+                    ui_renderer.set_hd_fonts(fonts);
+                    // Settings uses zero for an inactive wave. A small positive value closes it.
+                    return ui_renderer.draw_settings_screen(
+                        hd_menu.pipeline(), hd_menu.backdrop(), hd_menu.band_compositor(),
+                        1280, 720, smenu, rd::ui::BackdropAspect::cover, closed ? 0.01f : 0.0f,
+                        closed ? "" : "Settings");
+                };
+                check_menu_iris(gl, ui_renderer, "Graphics settings", draw_graphics, {.row = 5});
+                require(ui_renderer.menu_renderer().hit_rects().size() == 7,
+                        "Graphics must have seven visible hit targets");
+                ndlg.open("127.0.0.1:24700", false, true);
+                auto draw_network = [&](bool procedural, bool fonts, bool closed) {
+                    ui_renderer.set_procedural_chrome(procedural);
+                    ui_renderer.set_hd_fonts(fonts);
+                    return ui_renderer.draw_network_screen(
+                        hd_menu.pipeline(), hd_menu.backdrop(), hd_menu.band_compositor(),
+                        1280, 720, ndlg, rd::ui::BackdropAspect::cover, closed ? 0.01f : 0.0f);
+                };
+                check_menu_iris(gl, ui_renderer, "Network", draw_network, {.row = ndlg.selected_row()});
 
                 // Verify EnhancedInGameMenu rendering & hit-testing on retail pages 23, 22, 9, 0
                 {
@@ -1780,6 +2206,12 @@ int main(int argc, char** argv) {
                         mclk.advance_realtime_ns(16'000'000ull);
                         require(meng.tick(), "Phase 2 opening wave tick failed");
                     }
+                    auto roster = sctx.menu.saved_settings();
+                    roster.num_racers = 1;
+                    roster.driver_types[0] = 0;
+                    roster.player1_custom_name = {'P', 'I', 'L', 'O', 'T'};
+                    require(sctx.menu.load_settings(rd::formats::save_btz_settings(roster)),
+                            "Failed to load lobby driver name");
                     if (sctx.menu.available_cars <= 0) {
                         sctx.menu.available_cars = 7;
                         for (int i = 0; i < 11; ++i) sctx.menu.car_map[static_cast<std::size_t>(i)] = i;
@@ -1787,46 +2219,29 @@ int main(int argc, char** argv) {
                     sctx.menu.values[24][0] = 0;
 
                     rd::enhanced::EnhancedInGameMenu igm2;
-                    std::vector<std::uint8_t> px(1280u * 720u * 4u, 0u);
-                    for (rd::i32 pg : {15, 17, 21, 14}) {
+                    // Use the player entry point for every page, including its scene hooks.
+                    for (rd::i32 pg = 0; pg <= 23; ++pg) {
                         sctx.menu.active_page = pg;
                         sctx.menu.selected_item = 0;
-                        mclk.advance_realtime_ns(16'000'000ull);
-                        require(meng.tick(), "Phase 2 tick failed on page " + std::to_string(pg));
-                        require(igm2.sync(sctx), "Phase 2 sync failed on page " + std::to_string(pg));
-                        std::function<void(rd::ui::GlIndexedPipeline&, const rd::ui::PixelRect&)>
-                            before_hk;
-                        std::function<void(rd::ui::GlIndexedPipeline&, const rd::ui::PixelRect&)>
-                            after_hk;
-                        if (igm2.is_car_select_page()) {
-                            before_hk = [&](rd::ui::GlIndexedPipeline&,
-                                            const rd::ui::PixelRect& uc) {
-                                hd_menu.draw_car_select_480(sctx, uc);
-                            };
-                        } else if (igm2.is_track_select_page()) {
-                            after_hk = [&](rd::ui::GlIndexedPipeline&,
-                                           const rd::ui::PixelRect& uc) {
-                                hd_menu.draw_track_preview_480(sctx, uc);
-                            };
-                        } else if (igm2.is_lobby_page()) {
-                            after_hk = [&](rd::ui::GlIndexedPipeline&,
-                                           const rd::ui::PixelRect& uc) {
-                                hd_menu.draw_lobby_showcase_480(sctx, uc);
-                            };
-                        }
-                        while (gl.GetError() != GL_NO_ERROR) {}
-                        require(ui_renderer.draw_in_game_menu_screen(
-                                    hd_menu.pipeline(), hd_menu.backdrop(),
-                                    hd_menu.band_compositor(), 1280, 720, igm2,
-                                    rd::ui::BackdropAspect::cover, 0, 0.5, before_hk, after_hk),
-                                "Phase 2 draw_in_game_menu_screen failed on page " +
-                                    std::to_string(pg));
-                        require(gl.GetError() == GL_NO_ERROR,
-                                "GL error on Phase 2 page " + std::to_string(pg));
-                        gl.PixelStorei(GL_PACK_ALIGNMENT, 4);
-                        gl.ReadPixels(0, 0, 1280, 720, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
-                        require(has_non_black(px, 1280, 0, 720, 0, 1280),
-                                "Phase 2 page rendered blank: " + std::to_string(pg));
+                        const auto label = "In-game page " + std::to_string(pg);
+                        auto draw_page = [&](bool procedural, bool fonts, bool closed) {
+                            rd::enhanced::EnhancedConfig config;
+                            config.procedural_chrome = procedural;
+                            config.hd_fonts = fonts ? HdFonts::beveled_ttf : HdFonts::lft;
+                            sctx.menu.pending_callback = closed ? 2 : 0;
+                            sctx.menu.transition_timers[1] = closed ? 28.8 : 0.0;
+                            const bool drawn = hd_menu.render(ui_renderer, igm2, sctx, 1280, 720,
+                                                              config, 0.0, 0, 0.5);
+                            require(igm2.wave_active() == closed && igm2.wave_progress() == 0.0f,
+                                    label + " incorrect iris state");
+                            return drawn;
+                        };
+                        // A single driver's name is centered below the car at (240, 222).
+                        MenuFontProbe probe;
+                        if (pg == 14) probe.box = {580, 444, 120, 24};
+                        check_menu_iris(gl, ui_renderer, label, draw_page, probe);
+                        sctx.menu.pending_callback = 0;
+                        sctx.menu.transition_timers = {};
 
                         if (pg == 15) {
                             bool hit_trk = false;
@@ -1849,29 +2264,6 @@ int main(int argc, char** argv) {
                             }
                             require(hit_rec, "hit_test_in_game_menu failed on Best Times (21)");
                         }
-
-                        // Verify closing iris masks showcase sprites & 3D cars on pages 15 and 17
-                        if (pg == 15 || pg == 17) {
-                            sctx.menu.pending_callback = 2;
-                            sctx.menu.transition_timers[1] = 28.8;
-                            require(igm2.sync(sctx) && igm2.wave_active() &&
-                                        igm2.wave_progress() <= 0.0f,
-                                    "closing iris state missing on page " + std::to_string(pg));
-                            require(ui_renderer.draw_in_game_menu_screen(
-                                        hd_menu.pipeline(), hd_menu.backdrop(),
-                                        hd_menu.band_compositor(), 1280, 720, igm2,
-                                        rd::ui::BackdropAspect::cover, 0, 0.5, before_hk, after_hk),
-                                    "closing iris draw failed on page " + std::to_string(pg));
-                            gl.ReadPixels(0, 0, 1280, 720, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
-                            int leaked = 0;
-                            for (std::size_t i = 0; i < px.size(); i += 4) {
-                                if (px[i] > 4 || px[i + 1] > 4 || px[i + 2] > 4) ++leaked;
-                            }
-                            require(leaked == 0,
-                                    "closing iris leaked showcase pixels on page " +
-                                        std::to_string(pg));
-                            sctx.menu.pending_callback = 0;
-                        }
                     }
                     meng.shutdown();
                 }
@@ -1882,8 +2274,8 @@ int main(int argc, char** argv) {
             }
         }
 
-        ui_renderer.shutdown();
         renderer.shutdown();
+        ui_renderer.shutdown();
         std::cout << "rd_enhanced_gl_tests: ALL PASSED (OpenGL " << gl.major_version << "."
                   << gl.minor_version << ")\n";
     } catch (const std::exception& e) {

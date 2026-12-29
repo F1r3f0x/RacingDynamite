@@ -18,6 +18,8 @@
 
 namespace rd::ui {
 
+class ProceduralChromeRenderer;
+
 class ClayGlRenderer {
   public:
     ClayGlRenderer() = default;
@@ -40,7 +42,8 @@ class ClayGlRenderer {
     // onto target_fbo (default 0) with strict GL state hygiene on entry and exit.
     void render_rgba_pass(Clay_RenderCommandArray cmds, UiFontAtlas& font_atlas,
                           const MenuAssetBundle* assets, f32 layout_w, f32 layout_h, i32 fb_w,
-                          i32 fb_h, bool indexed_pass_done, GLuint target_fbo = 0);
+                          i32 fb_h, bool indexed_pass_done, GLuint target_fbo = 0,
+                          ProceduralChromeRenderer* pill_chrome = nullptr, bool hd_fonts = false);
 
   private:
     struct Vertex {

@@ -35,8 +35,8 @@ Racing Dynamite combines an 803/803 pure C89 Windows oracle (`decomp/`) of *Igni
 ## File Index
 
 - [features/core-engine.md](features/core-engine.md): OS-free C++20 engine, HAL boundaries, C adapters, and 80-bit math rules
-- [features/enhanced-edition.md](features/enhanced-edition.md): zero-core-touch HAL proxies, GL_RG8UI renderer, Hor+, network timing, input transitions, interpolation, and F1/R3 toggle
-- [features/ui-system.md](features/ui-system.md): Clay and Ignition-native menus, retail font bytes, mouse input, HUD notices, HD TEST.PFM backdrop, and mod tools isolation
+- [features/enhanced-edition.md](features/enhanced-edition.md): zero-core-touch HAL proxies, GL_RG8UI renderer, race menu text and chrome, Hor+, network timing, input transitions, interpolation, and F1/R3 toggle
+- [features/ui-system.md](features/ui-system.md): Clay and Ignition-native menus, retail font bytes, mouse input, HUD notices, HD capital letter proportions, larger tooltips and footer instructions, Car Select label alignment, HD menu chrome, HD TEST.PFM backdrop, and mod tools isolation
 - [features/launcher-and-shell.md](features/launcher-and-shell.md): single executable flow, safe import, asset selection, controller startup, and main menu boundaries
 - [data/profiles-and-saves.md](data/profiles-and-saves.md): unified profile layout, Original display settings, .BTZ/.GST compatibility, atomic writes, and JSON sidecars
 - [infrastructure/decomp-oracle.md](infrastructure/decomp-oracle.md): Windows C89 oracle rules, VC4.2 qualification, and historical reports

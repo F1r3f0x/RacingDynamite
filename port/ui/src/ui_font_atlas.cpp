@@ -1,7 +1,6 @@
 #include <rd/ui/ui_font_atlas.hpp>
 
-#include <ft2build.h>
-#include FT_FREETYPE_H
+#include "beveled_font.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -118,6 +117,17 @@ constexpr std::array<const char*, 6> kSansCandidates = {
     "/usr/share/fonts/TTF/FiraSans-Medium.ttf",
 };
 
+constexpr std::array kBoldCandidates = {
+    "/usr/share/fonts/liberation/LiberationSans-Bold.ttf",
+    "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf",
+    "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf",
+    "/usr/share/fonts/TTF/DejaVuSans-Bold.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    "/usr/share/fonts/noto/NotoSans-Bold.ttf",
+    "/usr/share/fonts/truetype/noto/NotoSans-Bold.ttf",
+    "/usr/share/fonts/TTF/FiraSans-Bold.ttf",
+};
+
 constexpr std::array<const char*, 4> kMonoCandidates = {
     "/usr/share/fonts/noto/NotoSansMono-Regular.ttf",
     "/usr/share/fonts/TTF/DejaVuSansMono.ttf",
@@ -143,7 +153,7 @@ u64 make_ft_key(u8 face_idx, u16 px_size, u32 codepoint) noexcept {
 
 struct UiFontAtlas::FtState {
     FT_Library lib = nullptr;
-    FT_Face faces[2] = {nullptr, nullptr}; // 0 = sans, 1 = mono
+    FT_Face faces[3]{}; // sans, mono, menu bold
     u16 active_px[2] = {0, 0};
 
     ~FtState() { release(); }
@@ -180,12 +190,15 @@ bool UiFontAtlas::has_freetype_mono() const noexcept {
 void UiFontAtlas::shutdown() {
     if (gl_) {
         if (lft_tex_) gl_->DeleteTextures(1, &lft_tex_);
+        if (bevel_tex_) gl_->DeleteTextures(1, &bevel_tex_);
         if (ft_tex_) gl_->DeleteTextures(1, &ft_tex_);
         if (bitmap8_tex_) gl_->DeleteTextures(1, &bitmap8_tex_);
-        lft_tex_ = ft_tex_ = bitmap8_tex_ = 0;
+        lft_tex_ = bevel_tex_ = ft_tex_ = bitmap8_tex_ = 0;
         gl_ = nullptr;
     }
     if (ft_) ft_->release();
+    bevel_packed_ = false;
+    bevel_rgba_.clear();
     lft_loaded_ = false;
     lft_dirty_ = false;
     ft_dirty_ = false;
@@ -199,7 +212,7 @@ void UiFontAtlas::shutdown() {
 }
 
 bool UiFontAtlas::init_cpu(const MenuAssetBundle* assets, std::string_view sans_ttf_path,
-                           std::string_view mono_ttf_path) {
+                           std::string_view mono_ttf_path, std::string_view bold_ttf_path) {
     if (!ft_) ft_ = std::make_unique<FtState>();
     ft_->release();
     reset_ft_atlas();
@@ -222,9 +235,7 @@ bool UiFontAtlas::init_cpu(const MenuAssetBundle* assets, std::string_view sans_
         };
         try_load(0, sans_ttf_path, kSansCandidates);
         try_load(1, mono_ttf_path, kMonoCandidates);
-        if (!ft_->faces[1] && mono_ttf_path.empty() && ft_->faces[0]) {
-            // If no mono TTF found during auto-search, keep slot 1 null so mono falls back cleanly.
-        }
+        try_load(2, bold_ttf_path, kBoldCandidates);
     }
 
     pack_lft_assets(assets);
@@ -240,6 +251,8 @@ void UiFontAtlas::set_dpi_scale(f32 scale) noexcept {
 }
 
 void UiFontAtlas::pack_lft_assets(const MenuAssetBundle* assets) {
+    bevel_packed_ = false;
+    bevel_rgba_.clear();
     lft_loaded_ = false;
     lft_fonts_ = {};
     if (!assets || !assets->loaded()) {
@@ -318,6 +331,76 @@ void UiFontAtlas::pack_lft_assets(const MenuAssetBundle* assets) {
     lft_dirty_ = true;
 }
 
+bool UiFontAtlas::has_beveled_fonts() const noexcept {
+    return lft_loaded_ && ft_ && ft_->faces[2] && FT_IS_SCALABLE(ft_->faces[2]);
+}
+
+u16 UiFontAtlas::menu_font_size(UiFontId id) const noexcept {
+    if (is_lft_font(id)) {
+        const auto& font = lft_fonts_[static_cast<std::size_t>(id)];
+        if (font.loaded && font.row_height) return font.row_height;
+        if (id == UiFontId::lft_mini) return 8;
+        if (id == UiFontId::lft_small) return 12;
+    }
+    return 15;
+}
+
+void UiFontAtlas::pack_beveled_fonts() {
+    bevel_packed_ = true;
+    if (FT_Set_Pixel_Sizes(ft_->faces[2], 0, 128) != 0) return;
+    constexpr i32 pad = 4; // transparent guard for minification
+    constexpr i32 stride = kBevelAtlasSize * 4;
+    bevel_rgba_.assign(kBevelAtlasSize * stride, 0);
+    i32 x = pad, y = pad, row_h = 0;
+    auto pack = [&](UiFontId id, u8 ch, bool retail, int width, int height) -> BevelCell {
+        const i32 w = width * kBevelScale, h = height * kBevelScale;
+        if (w + 2 * pad > kBevelAtlasSize || h + 2 * pad > kBevelAtlasSize) return {};
+        if (x + w + pad > kBevelAtlasSize) {
+            x = pad;
+            y += row_h + 2 * pad;
+            row_h = 0;
+        }
+        if (y + h + pad > kBevelAtlasSize) return {};
+        const auto& font = lft_fonts_[static_cast<std::size_t>(id)];
+        const i32 reference_width = font.glyphs['H' - 32].width * kBevelScale;
+        if (!raster_beveled_glyph(ft_->faces[2], id, ch, retail, kBevelScale, w, h, reference_width,
+                                   bevel_rgba_.data() + y * stride + x * 4, stride)) return {};
+        BevelCell cell{static_cast<u16>(x), static_cast<u16>(y),
+                       static_cast<u16>(w), static_cast<u16>(h)};
+        x += w + 2 * pad;
+        row_h = std::max(row_h, h);
+        return cell;
+    };
+    for (std::size_t fi = 0; fi < lft_fonts_.size(); ++fi) {
+        auto& font = lft_fonts_[fi];
+        if (!font.loaded) continue;
+        const auto id = static_cast<UiFontId>(fi);
+        // The blue bands use the same lettering. Only the indexed fill differs.
+        const bool blue = id >= UiFontId::lft_blue_lite && id <= UiFontId::lft_blue_grey;
+        const auto* red = blue ? &lft_fonts_[fi - 3] : nullptr;
+        for (std::size_t gi = 0; gi < font.glyphs.size(); ++gi) {
+            auto& g = font.glyphs[gi];
+            if (!g.present) continue;
+            if (red && red->glyphs[gi].width == g.width && red->row_height == g.height) {
+                g.bevel = red->glyphs[gi].bevel;
+            } else {
+                g.bevel = pack(id, static_cast<u8>(gi + 32), true, g.width, g.height);
+            }
+        }
+        // Missing ASCII characters keep the advance of the normal UI fallback face.
+        // Store the images independently so an editable 'a' cannot become a retail Å.
+        if (red) {
+            font.ascii = red->ascii;
+        } else {
+            for (u8 ch = 33; ch <= 126; ++ch) {
+                if (font.glyphs[ch - 32].present && !(ch >= 'a' && ch <= 'z')) continue;
+                const int width = std::max(4, font.row_height * 3 / 4);
+                font.ascii[ch - 32] = pack(id, ch, false, width, font.row_height);
+            }
+        }
+    }
+}
+
 void UiFontAtlas::reset_ft_atlas() {
     ft_r8_.assign(static_cast<std::size_t>(kFtAtlasSize) * kFtAtlasSize, 0u);
     ft_pen_x_ = 1;
@@ -330,9 +413,10 @@ void UiFontAtlas::reset_ft_atlas() {
 bool UiFontAtlas::init_gl(const GlApi& api, std::string* /*error*/) {
     if (gl_) {
         if (lft_tex_) gl_->DeleteTextures(1, &lft_tex_);
+        if (bevel_tex_) gl_->DeleteTextures(1, &bevel_tex_);
         if (ft_tex_) gl_->DeleteTextures(1, &ft_tex_);
         if (bitmap8_tex_) gl_->DeleteTextures(1, &bitmap8_tex_);
-        lft_tex_ = ft_tex_ = bitmap8_tex_ = 0;
+        lft_tex_ = bevel_tex_ = ft_tex_ = bitmap8_tex_ = 0;
     }
     gl_ = &api;
 
@@ -349,6 +433,15 @@ bool UiFontAtlas::init_gl(const GlApi& api, std::string* /*error*/) {
     api.TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kLftAtlasSize, kLftAtlasSize, 0, GL_RGBA,
                    GL_UNSIGNED_BYTE, lft_rgba_.empty() ? nullptr : lft_rgba_.data());
     lft_dirty_ = false;
+
+    api.GenTextures(1, &bevel_tex_);
+    api.BindTexture(GL_TEXTURE_2D, bevel_tex_);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    api.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 3);
+    bevel_packed_ = false;
 
     // 2. FreeType2 R8 atlas
     if (ft_r8_.empty()) reset_ft_atlas();
@@ -403,6 +496,14 @@ void UiFontAtlas::sync_gpu() {
         gl_->TexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, kLftAtlasSize, kLftAtlasSize, GL_RGBA,
                            GL_UNSIGNED_BYTE, lft_rgba_.data());
         lft_dirty_ = false;
+    }
+    if (bevel_tex_ && !bevel_rgba_.empty()) {
+        gl_->PixelStorei(GL_UNPACK_ALIGNMENT, 4);
+        gl_->BindTexture(GL_TEXTURE_2D, bevel_tex_);
+        gl_->TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kBevelAtlasSize, kBevelAtlasSize, 0, GL_RGBA,
+                        GL_UNSIGNED_BYTE, bevel_rgba_.data());
+        gl_->GenerateMipmap(GL_TEXTURE_2D);
+        std::vector<u8>().swap(bevel_rgba_);
     }
     if (ft_dirty_ && ft_tex_ && !ft_r8_.empty()) {
         gl_->PixelStorei(GL_UNPACK_ALIGNMENT, 1);
@@ -485,71 +586,8 @@ const UiFontAtlas::FtGlyphEntry* UiFontAtlas::get_or_raster_ft(u8 face_idx, u16 
 
 Clay_Dimensions UiFontAtlas::measure_text(UiFontId font_id, u16 font_size, u16 letter_spacing,
                                           u16 line_height, std::string_view text,
-                                          bool raw_lft_charset) {
-    const u16 req_px = font_size > 0 ? font_size : 16;
-    const f32 extra_ls = static_cast<f32>(letter_spacing);
-
-    const bool use_lft = is_lft_font(font_id) && lft_loaded_ &&
-                         static_cast<std::size_t>(font_id) < lft_fonts_.size() &&
-                         lft_fonts_[static_cast<std::size_t>(font_id)].loaded;
-    const LftFontEntry* lft =
-        use_lft ? &lft_fonts_[static_cast<std::size_t>(font_id)] : nullptr;
-    const i32 lft_scale =
-        lft ? std::max<i32>(1, static_cast<i32>(std::lround(
-                                   static_cast<f32>(req_px) /
-                                   static_cast<f32>(std::max<u16>(1, lft->row_height)))))
-            : 1;
-    const u8 ft_face_idx = (font_id == UiFontId::ui_mono) ? 1u : 0u;
-
-    f32 cur_w = 0.0f;
-    f32 max_w = 0.0f;
-    f32 max_h = lft ? static_cast<f32>(lft->row_height * lft_scale) : static_cast<f32>(req_px);
-    i32 lines = 1;
-
-    for (std::size_t i = 0; i < text.size(); ++i) {
-        const unsigned char ch = static_cast<unsigned char>(text[i]);
-        if (ch == '\n') {
-            max_w = std::max(max_w, cur_w);
-            cur_w = 0.0f;
-            ++lines;
-            continue;
-        }
-
-        if (lft) {
-            if (ch == ' ') {
-                const i32 sp = static_cast<i32>(static_cast<f64>(lft->height_ref) * 0.35);
-                cur_w += static_cast<f32>(sp * lft_scale) + extra_ls;
-                continue;
-            }
-            const bool is_lower_ascii = (ch >= 'a' && ch <= 'z');
-            static_assert(formats::kLftGlyphCount == 224, "LFT glyph count mismatch");
-            if (ch >= 33 && (!is_lower_ascii || raw_lft_charset)) {
-                const auto& g = lft->glyphs[static_cast<std::size_t>(ch - 32)];
-                if (g.present) {
-                    cur_w += static_cast<f32>((g.width + 1) * lft_scale) + extra_ls;
-                    continue;
-                }
-            }
-        }
-
-        const u16 raster_px = static_cast<u16>(
-            std::clamp<i32>(static_cast<i32>(std::lround(static_cast<f32>(req_px) * dpi_scale_)),
-                            6, 256));
-        const f32 inv_dpi = 1.0f / dpi_scale_;
-        f32 asc = 0.0f, lh = static_cast<f32>(raster_px);
-        if (const FtGlyphEntry* fg = get_or_raster_ft(ft_face_idx, raster_px, ch, asc, lh)) {
-            cur_w += fg->advance * inv_dpi + extra_ls;
-            max_h = std::max(max_h, lh * inv_dpi);
-        } else {
-            const f32 bmp_scale = std::max(1.0f, std::floor(static_cast<f32>(req_px) / 8.0f));
-            cur_w += 8.0f * bmp_scale + extra_ls;
-            max_h = std::max(max_h, 8.0f * bmp_scale);
-        }
-    }
-
-    max_w = std::max(max_w, cur_w);
-    const f32 final_line_h = (line_height > 0) ? static_cast<f32>(line_height) : max_h;
-    return Clay_Dimensions{max_w, final_line_h * static_cast<f32>(lines)};
+                                          TextMode mode) {
+    return text_run(font_id, font_size, letter_spacing, line_height, 0, 0, text, mode, false, nullptr);
 }
 
 Clay_Dimensions UiFontAtlas::clay_measure_text(Clay_StringSlice text,
@@ -571,12 +609,18 @@ Clay_Dimensions UiFontAtlas::clay_measure_text(Clay_StringSlice text,
         return Clay_Dimensions{static_cast<f32>(sv.size()) * 8.0f,
                                static_cast<f32>(font_size > 0 ? font_size : 16)};
     }
-    return self->measure_text(font_id, font_size, letter_spacing, line_height, sv, false);
+    return self->measure_text(font_id, font_size, letter_spacing, line_height, sv);
 }
 
 void UiFontAtlas::layout_glyphs(UiFontId font_id, u16 font_size, u16 letter_spacing, f32 x, f32 y,
                                 std::string_view text, std::vector<GlyphQuad>& out,
-                                bool raw_lft_charset) {
+                                TextMode mode, bool beveled) {
+    text_run(font_id, font_size, letter_spacing, 0, x, y, text, mode, beveled, &out);
+}
+
+Clay_Dimensions UiFontAtlas::text_run(UiFontId font_id, u16 font_size, u16 letter_spacing,
+                                      u16 line_height, f32 x, f32 y, std::string_view text,
+                                      TextMode mode, bool beveled, std::vector<GlyphQuad>* out) {
     const u16 req_px = font_size > 0 ? font_size : 16;
     const f32 extra_ls = static_cast<f32>(letter_spacing);
 
@@ -592,14 +636,46 @@ void UiFontAtlas::layout_glyphs(UiFontId font_id, u16 font_size, u16 letter_spac
             : 1;
     const u8 ft_face_idx = (font_id == UiFontId::ui_mono) ? 1u : 0u;
 
+    const bool use_bevel = beveled && use_lft && has_beveled_fonts();
+    if (use_bevel && !bevel_packed_) pack_beveled_fonts();
+
+    const int glyph_gap = mode == TextMode::race ? 0 : 1;
+    f32 max_w = 0;
+    int lines = 1;
     f32 cx = x;
     f32 cy = y;
     const f32 step_y =
         lft ? static_cast<f32>(lft->row_height * lft_scale) : static_cast<f32>(req_px);
 
+    auto emit_bevel = [&](BevelCell cell, f32 width) {
+        constexpr f32 uv = 1.0f / kBevelAtlasSize;
+        out->push_back({cx, cy, cx + width, cy + step_y, cell.x * uv, cell.y * uv,
+                        (cell.x + cell.w) * uv, (cell.y + cell.h) * uv, bevel_tex_, true});
+    };
+
+    // Preserve retail measurements for layout and hit testing. Scale each complete
+    // line about its own center so letters and the gaps between them shrink together.
+    std::size_t line_start = out ? out->size() : 0;
+    auto finish_line = [&] {
+        max_w = std::max(max_w, cx - x);
+        if (!use_bevel || !out) return;
+        const f32 mid_x = x + (cx - x) * 0.5f;
+        const f32 mid_y = cy + step_y * 0.5f;
+        for (; line_start < out->size(); ++line_start) {
+            auto& q = (*out)[line_start];
+            q.x0 = mid_x + (q.x0 - mid_x) * kHdMenuFontScale;
+            q.x1 = mid_x + (q.x1 - mid_x) * kHdMenuFontScale;
+            q.y0 = mid_y + (q.y0 - mid_y) * kHdMenuFontScale;
+            q.y1 = mid_y + (q.y1 - mid_y) * kHdMenuFontScale;
+        }
+    };
+
+    f32 max_h = step_y;
     for (std::size_t i = 0; i < text.size(); ++i) {
         const unsigned char ch = static_cast<unsigned char>(text[i]);
         if (ch == '\n') {
+            finish_line();
+            ++lines;
             cx = x;
             cy += step_y;
             continue;
@@ -613,17 +689,22 @@ void UiFontAtlas::layout_glyphs(UiFontId font_id, u16 font_size, u16 letter_spac
             }
             const bool is_lower_ascii = (ch >= 'a' && ch <= 'z');
             static_assert(formats::kLftGlyphCount == 224, "LFT glyph count mismatch");
-            if (ch >= 33 && (!is_lower_ascii || raw_lft_charset)) {
+            if (ch >= 33 && (!is_lower_ascii || mode != TextMode::ui)) {
                 const auto& g = lft->glyphs[static_cast<std::size_t>(ch - 32)];
                 if (g.present) {
                     const f32 gw = static_cast<f32>(g.width * lft_scale);
                     const f32 gh = static_cast<f32>(g.height * lft_scale);
-                    out.push_back(GlyphQuad{cx, cy, cx + gw, cy + gh, g.u0, g.v0, g.u1, g.v1,
-                                            lft_tex_, true});
-                    cx += static_cast<f32>((g.width + 1) * lft_scale) + extra_ls;
+                    if (out && use_bevel && g.bevel.w) {
+                        emit_bevel(g.bevel, gw);
+                    } else if (out) {
+                        out->push_back({cx, cy, cx + gw, cy + gh, g.u0, g.v0, g.u1, g.v1,
+                                       lft_tex_, true});
+                    }
+                    cx += static_cast<f32>((g.width + glyph_gap) * lft_scale) + extra_ls;
                     continue;
                 }
             }
+            if (mode == TextMode::race) continue;
         }
 
         const u16 raster_px = static_cast<u16>(
@@ -631,11 +712,15 @@ void UiFontAtlas::layout_glyphs(UiFontId font_id, u16 font_size, u16 letter_spac
                             6, 256));
         const f32 inv_dpi = 1.0f / dpi_scale_;
         f32 asc = 0.0f, lh = static_cast<f32>(raster_px);
+        const auto cell = use_bevel && ch >= 33 && ch <= 126 ? lft->ascii[ch - 32] : BevelCell{};
         if (const FtGlyphEntry* fg = get_or_raster_ft(ft_face_idx, raster_px, ch, asc, lh)) {
-            if (fg->width > 0 && fg->height > 0) {
+            max_h = std::max(max_h, lh * inv_dpi);
+            if (out && cell.w) {
+                emit_bevel(cell, fg->advance * inv_dpi);
+            } else if (out && fg->width > 0 && fg->height > 0) {
                 const f32 gx0 = std::floor((cx + static_cast<f32>(fg->bearing_x) * inv_dpi) * dpi_scale_) * inv_dpi;
                 const f32 gy0 = std::floor((cy + (asc - static_cast<f32>(fg->bearing_y)) * inv_dpi) * dpi_scale_) * inv_dpi;
-                out.push_back(GlyphQuad{gx0, gy0, gx0 + static_cast<f32>(fg->width) * inv_dpi,
+                out->push_back(GlyphQuad{gx0, gy0, gx0 + static_cast<f32>(fg->width) * inv_dpi,
                                         gy0 + static_cast<f32>(fg->height) * inv_dpi, fg->u0,
                                         fg->v0, fg->u1, fg->v1, ft_tex_, false});
             }
@@ -652,13 +737,18 @@ void UiFontAtlas::layout_glyphs(UiFontId font_id, u16 font_size, u16 letter_spac
             const f32 u1 = static_cast<f32>(col * 8 + 8) / 128.0f;
             const f32 v0 = static_cast<f32>(row * 8) / 48.0f;
             const f32 v1 = static_cast<f32>(row * 8 + 8) / 48.0f;
-            if (code != 32) {
-                out.push_back(
+            max_h = std::max(max_h, adv);
+            if (out && cell.w) {
+                emit_bevel(cell, adv);
+            } else if (out && code != 32) {
+                out->push_back(
                     GlyphQuad{cx, cy, cx + adv, cy + adv, u0, v0, u1, v1, bitmap8_tex_, false});
             }
             cx += adv + extra_ls;
         }
     }
+    finish_line();
+    return {max_w, (line_height ? static_cast<f32>(line_height) : max_h) * lines};
 }
 
 } // namespace rd::ui

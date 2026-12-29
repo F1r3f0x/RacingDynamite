@@ -8,57 +8,41 @@ This document specifies the design, module boundaries, native-resolution animate
 
 ## 1. Overview, Goals & Scope Decisions
 
-- **Game & Shell UI — Clay (`clay.h`) + Ignition-styled OpenGL 3.3 Core renderer (`port/ui/`)**:
-  - Migrates custom port UIs (**Media Launcher**, **Pre-Game Main Menu**, **Enhanced Settings Overlay**, **Enhanced Network Game Dialog**, and **Enhanced in-game menus**) to a single persistent SDL3 + OpenGL 3.3 Core window (`UiHost`) using Clay for flexbox layout, clipping, scroll containers, and pointer hit-testing.
-  - Renders authentic *Ignition* visual chrome directly from retail assets: `MENUBKG.DAT` stepped joined bands, `MENU.TAB` LUT-shaded translucency, embossed `.LFT` fonts, `IGN_LOGO.PIC`, `N_SYSGFX.PIC` rounded corners, and GPU wave transitions (`kWaveFrag`).
+- **Player UI** uses one persistent SDL3 + OpenGL 3.3 Core window (`UiHost`) from the Media Launcher through Enhanced Edition. Clay lays out the launcher, hints and toasts. `IgnitionMenuRenderer` handles game menus, including Pause and Results.
+  - HD CHROME defaults to on. Disabling it restores `MENUBKG.DAT` bands, lookup-table shading, `N_SYSGFX.PIC` corners and the indexed wave (`kWaveFrag`).
+  - HD FONTS follows HD CHROME by default. Both bitmap and procedural bands support either font style.
 - **Mod Tools & Editors — Dear ImGui (`port/mod_tools/`)**:
   - Vendors Dear ImGui (`docking` branch) strictly inside an isolated `rd_imgui` / `rd_mod_tools` / `racing_dynamite_tools` stack.
   - Dear ImGui is never linked into **Original Edition** and never used for player-facing game menus.
-- **In-Race UI Policy — Original *Ignition* In-Race Interface Only**:
-  - Enhanced Edition keeps the **100% original *Ignition* in-race interface**: authentic retail HUD sprites, speedometer dial and needle, turbo bar (with bezel rect `27` composited after `rd_hud_bar`), gear indicator, lap/split/position bitmap fonts, road signs, notifications, Pursue progress bar, start lights, Pause, and Results panels via bit-exact `.PAN` LUT compositing, cleanly integer-scaled via `HUD Scale: Auto / 1×–4×`.
-  - No replacement custom race HUD is planned; if an alternate HUD is ever explored later, Original will remain the default.
+- **Race HUD** keeps the retail instruments, fonts, signs, notifications, Pursue progress bar and start lights at the selected integer HUD scale. The turbo bezel (rect `27`) still draws after `rd_hud_bar`. Pause and Results use the shared renderer for optional HD capsules, lettering, corners and iris transitions. The core continues to supply scores, selection and reveal timing.
 - **Instant Original ↔ Enhanced Graphics Toggle (`F1` / Gamepad `R3`)**:
   - Unified session-wide toggle across both active races and in-game menus (disabled on Language Selection page `24` and intros; persists across menu ↔ race within a session without writing to `enhanced.json`).
-  - Preserves 0-tick switching reading `ctx.primary_surface` directly, live `Numpad +`/`-` and `-`/`=` resolution stepping while in Original mode, keeps the active Original resolution (`320×200`/`640×480`/`800×600`) across in-race Original ↔ Enhanced swaps (no downgrade to `320×200`), continuous `InterpolationState` snapshotting, fading mode-switch toast, stacked corner badges, and a GPU horizontal cross-wipe (`rd::ui::GlHorizontalWipe`: smooth HD crimson-gold frontier into Enhanced, chunky `160×100` pixelated wipe into Classic) while preserving Ignition's original circle wave wipe (`kWaveFrag`) on menu transitions.
+  - Preserves 0-tick switching reading `ctx.primary_surface` directly, live `Numpad +`/`-` and `-`/`=` resolution stepping while in Original mode, keeps the active Original resolution (`320×200`/`640×480`/`800×600`) across in-race Original ↔ Enhanced swaps (no downgrade to `320×200`), continuous `InterpolationState` snapshotting, fading mode-switch toast, stacked corner badges, and a GPU horizontal cross-wipe (`rd::ui::GlHorizontalWipe`: smooth HD crimson-gold frontier into Enhanced, chunky `160×100` pixelated wipe into Classic) with a separate iris for race and game transitions.
 - **Zero-Core-Touch Invariant**:
   - `port/core/` (`librd_core.a`) and `decomp/` stay completely untouched. **Play Original** remains faithful to `IGN_WIN.EXE`.
 
 ---
 
-## 2. Current State vs. Target Architecture
+## 2. Rendering architecture
 
-### Current Hand-Rolled UI Paths
-
-Today, custom UI outside `port/core/` uses two separate hand-rolled systems with hardcoded `640×480` logical layouts:
-
-1. **SDL3 2D `SDL_Renderer` + `SDL_RenderDebugText`** (software render driver by default per [`main.cpp`](../port/apps/racing_dynamite/main.cpp)):
-   - **Media Launcher** ([`launcher_ui.cpp`](../port/launcher/src/launcher_ui.cpp)) — own 960×720 window/renderer, `ButtonRect` hit-test arrays, inline text input, native `SDL_ShowOpenFileDialog` / `SDL_ShowOpenFolderDialog`, and async extraction progress bar.
-   - **Pre-Game Main Menu** ([`main_menu.cpp`](../port/apps/racing_dynamite/main_menu.cpp)) — separate 960×720 window/renderer for the 3-button edition picker (`Play Original`, `Play Enhanced`, `Exit`), torn down before launching the chosen edition.
-   - **Network Game Dialog** ([`sdl_backend.cpp`](../port/backends/sdl3/sdl_backend.cpp)) — modal Host/Join IPv4+Port dialog for Original Edition using blocking keyboard-only `SDL_WaitEvent`.
-2. **Custom OpenGL 3.3 Core Quad Batcher** ([`gl_ui_renderer.hpp`](../port/enhanced/include/rd/enhanced/gl_ui_renderer.hpp), [`gl_ui_renderer.cpp`](../port/enhanced/src/gl_ui_renderer.cpp)):
-   - Draws `draw_indexed_4_3` / `draw_frame_4_3`, `draw_settings_badge`, `draw_mode_toast`, `draw_settings_overlay` (`15` rows including `Classic Resolution` and `Perf Overlay`), and `draw_perf_overlay` (`F3` performance & runtime diagnostics with `RaceRenderStats` and 120-frame sparkline) using an embedded 95-character ASCII `8×8` bitmap font atlas (`kFont8x8`), paired with the headless `EnhancedSettingsMenu` state machine ([`settings_menu.hpp`](../port/enhanced/include/rd/enhanced/settings_menu.hpp), [`settings_menu.cpp`](../port/enhanced/src/settings_menu.cpp)).
-
-### Limitations Solved by the Migration
-
-- Eliminates duplicated per-screen event loops and manual `640×480` pixel coordinates.
-- Replaces ASCII-only `8×8` monospace text with retail embossed `.LFT` fonts plus crisp HiDPI `freetype2` fallback for lowercase text, punctuation, and filesystem paths.
-- Adds reusable layout, clipping, scrolling, focus navigation, and widget primitives across every screen.
-- Eliminates window destroy/recreate hops across **Launcher → Main Menu → Enhanced Edition**.
-- Gives **Mod Tools** a proper dockable editor UI (`Dear ImGui`) without polluting game menus or Original Edition.
-
-### Target Architecture
+The launcher and edition picker share `UiHost`. Play Original closes the host and starts the software backend. Play Enhanced keeps the window and context. Its [`GlUiRenderer`](../port/enhanced/src/gl_ui_renderer.cpp) owns the instance of `IgnitionMenuRenderer` used by the game. Both the menu and race scene providers submit procedural layers to that instance. The Dear ImGui host belongs to the separate tools executable.
 
 ```mermaid
 flowchart TD
     APP["racing_dynamite (port/apps/racing_dynamite/)"] --> HOST["UiHost - Single SDL3 + GL 3.3 Core Window (port/ui/)"]
     HOST --> BG["HdMenuBackdrop - Native-Res TEST.PFM + Pre-Asset Fallback (port/ui/)"]
-    HOST --> CLAY["Clay Layout + Ignition Renderer + MENUBKG.DAT / .LFT / FreeType2 (port/ui/)"]
-    CLAY --> LAUNCH["Media Launcher (port/launcher/)"]
-    CLAY --> MM["3-Option Main Menu (Play Original | Play Enhanced | Exit)"]
-    CLAY --> ENH_UI["Enhanced Settings, Toast, Hint Stack & Network Dialog (port/enhanced/)"]
-    CLAY --> HD_MENU["HD In-Game Menus + Original 320x200 Toggle (Phase 5)"]
-    BG --> PIPE["GlIndexedPipeline - Shared GL_RG8UI FBOs, LUT Array, Wave & Resolve"]
-    PIPE --> RACE["GlRaceRenderer (port/enhanced/)"]
+    HOST --> CLAY["ClayGlRenderer for Media Launcher"]
+    HOST --> MM["IgnitionMenuRenderer for edition picker"]
+    ENH --> UI["GlUiRenderer"]
+    UI --> GAME["Shared IgnitionMenuRenderer"]
+    UI --> HINTS["Clay hints and toasts"]
+    HD["HdInGameMenuRenderer"] -->|"scene and rows"| GAME
+    RACE["GlRaceRenderer"] -->|"Pause and Results"| GAME
+    GAME --> CHROME["ProceduralChromeRenderer"]
+    HINTS --> CHROME
+    BG --> PIPE["GlIndexedPipeline"]
+    PIPE --> HD
+    PIPE --> RACE
     HOST --> BLIT["GlFrameBlitter - draw_indexed_4_3 (F1/R3 Original Race & .CDP Intros)"]
     TOOLS["racing_dynamite_tools (port/mod_tools/)"] --> IMGUI["ImGuiHost - Dear ImGui Docking (SDL3 + GL3)"]
     IMGUI --> RACE
@@ -77,7 +61,7 @@ All new libraries, sources, and tests are registered in **both** [`port/CMakeLis
 | `port/third_party/clay/` | Header-only (`clay.h`) | None | Single-header C flexbox layout, clipping, scroll, and pointer hit-test engine. |
 | `port/third_party/imgui/` | `rd_imgui` (STATIC) | `SDL3` | Pinned Dear ImGui (`docking` branch: core + `imgui_impl_sdl3` + `imgui_impl_opengl3`). Never linked into Original Edition. |
 | `port/ui/` *(headless core)* | `rd_ui_core` (STATIC) | `rd_core` | `Clay` arena wrapper (`alignas(std::max_align_t)`), `FocusManager` (keyboard/gamepad/mouse), Ignition widget builders, screen view-models, and asset metadata. **Zero SDL/GL dependency** (headless-testable). |
-| `port/ui/` *(SDL3 + GL3)* | `rd_ui_gl` (STATIC) | `rd_ui_core`, `rd_backend_headless`, `SDL3`, `freetype2` | `UiHost` (unified window/GL context/input), `GlIndexedPipeline`, `GlFrameBlitter`, `HdMenuBackdrop`, `MenuAssetBundle`, `UiFontAtlas` (`.LFT` + FreeType2), and `ClayGlRenderer`. |
+| `port/ui/` *(SDL3 + GL3)* | `rd_ui_gl` (STATIC) | `rd_ui_core`, `rd_backend_headless`, `SDL3`, `freetype2` | `UiHost`, `GlIndexedPipeline`, `GlFrameBlitter`, `HdMenuBackdrop`, `MenuAssetBundle`, `UiFontAtlas`, `IgnitionMenuRenderer`, `ProceduralChromeRenderer` and `ClayGlRenderer`. |
 | `port/mod_tools/` | `rd_mod_tools` (STATIC) + `racing_dynamite_tools` | `rd_imgui`, `rd_enhanced_sdl`, `rd_ui_gl` | `ImGuiHost` docking shell, offscreen `GlRaceRenderer` RGBA8 FBO viewport (`ImGui::Image`), `IModTool` registry, and starter live Track & Scene Inspector. |
 | `port/core/`, `decomp/` | `rd_core` (**untouched**) | — | `git diff port/core/ decomp/` remains strictly empty. |
 
@@ -149,21 +133,18 @@ Centralizes loading (via `PosixCaseInsensitiveVfs` pre-game, or borrowing direct
 - **Branding & previews**: `IGN_LOGO.PIC`, `FLAGGOR.PIC`, `BILAR.PIC`, `TRK_SPR.PIC`, `CAR_SEL.PIC`, and lobby/credit sprites from `N_SYSGFX.PIC`.
 - **Fonts**: Retail `.LFT` fonts (`BLUELITE`, `BLUEDARK`, `BLUEGREY`, `RED_LITE`, `RED_DARK`, `RED_GREY`, `SMALL`, `MINI`, `RESULT` — see [`lft.md`](formats/lft.md)).
 
-### Two-Tier Panel Rendering via Clay `CUSTOM` Commands
+### Menu and overlay layers
 
-Clay computes layout rectangles, spacing, clipping, scrolling, and pointer hit-tests. `ClayGlRenderer` executes Clay draw commands in two coordinated passes:
-
-1. **Indexed *Ignition* Chrome Pass** (composited onto `GL_RG8UI` via `MENU.TAB` before palette resolve):
-   - **`CustomKind::IgnitionBandGroup`**: Groups vertical stacks of menu rows (Pre-Game Main Menu, Enhanced Settings rows, Network Game buttons, and Phase 5 HD menu pages) and renders them through [`rd::gfx::draw_menu_panels()`](../port/core/include/rd/core/gfx/menu_panel.hpp) into an integer-scaled `GL_R8UI` scratch buffer, then composites over the live `HdMenuBackdrop` via `MENU.TAB` — producing authentic curved `32×19` stepped edge joins and translucent shading.
-   - **Classic chrome & transitions**: `IGN_LOGO.PIC` banner, `N_SYSGFX.PIC` 4 rounded screen corners, and GPU wave transitions (`kWaveFrag`) between Launcher → Main Menu → Enhanced Edition.
-2. **True-Color RGBA Overlay Pass** (drawn over the resolved screen):
-   - **`CustomKind::IgnitionCard`**: Beveled metallic containers for wide/scrollable content (Media Launcher status card, progress bar, path editor, missing-file scroll list, mode toast, paused corner hints). Samples `MENUBKG.DAT`'s 24-row scanline fill gradient (bytes `0x9340..0x9357`) mapped through `MENU.COL`, with a matching baked RGB palette fallback before extraction.
+- **Controller layout** – The edition picker, Settings, network dialog and retail pages `0..23` use `IgnitionMenuController` and a centered `480×360` layout. Changing HD CHROME or HD FONTS preserves the hit rectangles.
+- **Shared layers** – After the indexed scene resolves, `IgnitionMenuRenderer::render_layers` draws the requested band groups, foreground, corners, iris and notices in order. `MenuLayers` supplies the logical size, viewport and target FBO. Language Selection, idle credits and race menus can use their own scene coordinates. See [procedural chrome](asset_pack_architecture.md#52-procedural-hd-chrome-proceduralchromerenderer).
+- **Clay labels** – `ClayGlRenderer` draws an `ignition_pill` command behind each hint or toast. In HD mode it flushes pending geometry, fits a capsule to the Clay box, then restores the target, blending and clip for the text. The toast opacity applies to both the band and glyphs.
+- **Media Launcher** – Clay handles the setup card, paths, status and progress. It retains its fallback colors before extraction and can use the retail logo and corner commands after extraction.
 
 ### Hybrid `UiFontAtlas` (`Clay_SetMeasureTextFunction`)
 
-1. **Primary (when assets are loaded)**: Retail embossed `.LFT` fonts parsed via [`FontSystem`](../port/core/include/rd/core/gfx/font_system.hpp) / [`SpriteAtlas`](../port/core/include/rd/core/gfx/sprite_atlas.hpp) and packed into a GPU nearest-filtered atlas scaled by crisp integer steps.
-2. **Secondary / Fallback**: System **`freetype2`** rasterizing a clean sans/mono TTF into a HiDPI `GL_R8` texture atlas — used for the pre-asset Launcher and as an automatic per-glyph fallback whenever an `.LFT` font lacks a character (lowercase letters, `/`, `:`, `_`, `~`, etc.).
-3. **Zero-failure backup**: The existing embedded 95-glyph `8×8` bitmap font if no TTF file is available.
+1. **Retail metrics and bitmaps** come from [`FontSystem`](../port/core/include/rd/core/gfx/font_system.hpp) and [`SpriteAtlas`](../port/core/include/rd/core/gfx/sprite_atlas.hpp). The `.LFT` atlas uses nearest filtering.
+2. **Beveled text** uses FreeType and a bold sans-serif face from the Linux system font directories. [`UiFontAtlas`](../port/ui/src/ui_font_atlas.cpp) keeps `.LFT` advances for layout. Standard HD labels use 92% scale. The menu renderer fits HD tooltips and footer instructions at up to 104%. The atlas preserves accented characters, focus colors and disabled gray. It falls back to retail glyphs when the face or a character is unavailable.
+3. **General UI text** uses a FreeType sans or monospace atlas for the pre-asset Launcher and characters absent from `.LFT`. The embedded `8×8` font provides a final fallback.
 
 ### `UiHost`, `FocusManager` & Shared Widget Kit
 
@@ -188,28 +169,31 @@ The `F1` / Gamepad `R3` toggle implemented in commits `022bc844` / `1bee41c0` st
 | Responsibility | Current Location | Target Owner | Notes |
 | :--- | :--- | :--- | :--- |
 | `draw_indexed_4_3` / `draw_frame_4_3` | [`gl_ui_renderer.cpp`](../port/enhanced/src/gl_ui_renderer.cpp) | **Permanent `GlFrameBlitter`** | Renders any indexed framebuffer 4:3 pillarboxed with pure black borders. Preserves bit-62 cache-key isolation `(1ull << 62) \| (race_surface_generation & ((1ull << 62) - 1ull))` and direct `ctx.primary_surface` 0-tick reads (never `video_proxy.last_frame()`). Used for `F1`/`R3` Original race mode, `.CDP` intros, and classic `320×200` menus. |
-| `draw_settings_overlay` | [`gl_ui_renderer.cpp`](../port/enhanced/src/gl_ui_renderer.cpp) | **Clay `ClayGlRenderer`** | Uses existing `EnhancedSettingsMenu` logic (`16` rows including `Backdrop Framing`, `Classic Resolution`, and `Perf Overlay`) with `MENUBKG.DAT` stepped bands, `.LFT` labels, and subtitle `"Live apply -> enhanced.json  \|  Original: F1 / R3  Perf: F3"`. |
+| `draw_settings_overlay` | [`gl_ui_renderer.cpp`](../port/enhanced/src/gl_ui_renderer.cpp) | `IgnitionMenuRenderer` | Draws translucent SDF or bitmap bands, captions and sliders directly over the paused race. |
 | `draw_perf_overlay` / `draw_debug_overlay` / `capture_gl_screenshot` | [`gl_ui_renderer.cpp`](../port/enhanced/src/gl_ui_renderer.cpp) | **Lightweight GL overlay / readback** | Preserves `F3` live diagnostics (`PerfOverlayData`, `RaceRenderStats`, 120-frame sparkline), `F11` top-right geometry/race debug HUD (`DebugOverlayData`), and `F12` overlay-inclusive PNG backbuffer capture. |
-| `draw_mode_toast` | [`gl_ui_renderer.cpp`](../port/enhanced/src/gl_ui_renderer.cpp) | **Clay `ignition_toast`** | Top-center translucent pill (`1.8 s` duration, `0.5 s` fade; crimson accent for Original, gold for Enhanced). Live-updates when `ctx.primary_surface` dimensions change via `Numpad +`/`-` or `-`/`=`. |
-| `draw_settings_badge` | [`gl_ui_renderer.cpp`](../port/enhanced/src/gl_ui_renderer.cpp) | **Clay `ignition_hint_stack`** | Right-aligned vertical Clay stack showing `[F1]` / `[F1 / R3]` above `[F2]` / `[F2 / Back]` when paused in-race (eliminating manual vertical offsets). |
+| `draw_mode_toast` | [`gl_ui_renderer.cpp`](../port/enhanced/src/gl_ui_renderer.cpp) | Clay `ignition_toast` | Top-center pill with a 1.8 s duration and a 0.5 s fade. Updates when the Classic resolution changes. |
+| `draw_settings_badge` | [`gl_ui_renderer.cpp`](../port/enhanced/src/gl_ui_renderer.cpp) | Clay `ignition_hint_stack` | Right-aligned `F1` / `R3` and `F2` / `Back` hints follow the menu chrome and font settings. |
 
 ### Strict 4-Pass GL State Contract
 
-Four rendering passes share one OpenGL 3.3 Core context: **`GlIndexedPipeline` → `GlFrameBlitter` → `ClayGlRenderer` → `ImGuiHost`**. Every pass enforces strict state hygiene:
+Scene rendering, frame blits and UI overlays share one OpenGL 3.3 Core context. The tools executable also draws `ImGuiHost` after these passes.
 
-- `GlIndexedPipeline::resolve_to_screen()` explicitly restores `BindFramebuffer(0)`, `Disable(GL_SCISSOR_TEST)`, and `ActiveTexture(GL_TEXTURE0)` on exit (fixing the `GL_TEXTURE1` leak left active after palette resolution).
+- `ProceduralChromeRenderer` draws into the resolved target. Each draw leaves the full framebuffer viewport, FBO and VAO zero, texture unit zero with no 2D binding, and blending, depth and scissor tests disabled.
+- `GlIndexedPipeline::resolve()` explicitly restores `BindFramebuffer(0)`, `Disable(GL_SCISSOR_TEST)`, and `ActiveTexture(GL_TEXTURE0)` on exit (fixing the `GL_TEXTURE1` leak left active after palette resolution).
 - `GlFrameBlitter::draw_indexed_4_3()` binds FBO `0`, disables `GL_SCISSOR_TEST` and `GL_DEPTH_TEST`, and activates `GL_TEXTURE0` before binding/uploading `frame_tex_`.
-- `ClayGlRenderer` resets FBO `0`, viewport, `GL_SCISSOR_TEST`, `GL_DEPTH_TEST`, `GL_BLEND`, and `GL_TEXTURE0` on entry, and disables `GL_SCISSOR_TEST` / unbinds VAO on exit so Clay clip regions never leak into `GlFrameBlitter` or `ImGuiHost`.
+- `ClayGlRenderer` binds the requested target, sets the viewport and restores clipping after a capsule draw. It disables scissor and blending and unbinds the VAO, 2D texture and framebuffer on exit.
 
 ### Input, Lifecycle & Persistence Rules
 
 - Preserve [`EnhancedInputProxy`](../port/enhanced/include/rd/enhanced/enhanced_proxies.hpp)'s `kScanF1 = 59` press-edge-only intercept (`f1_held_`, `graphics_toggle_requested_`), `SDL_GAMEPAD_BUTTON_RIGHT_STICK`, and dynamic `set_block_legacy_display_keys(false/true)` forwarding of `Numpad +`/`-` and `-`/`=`.
-- Extend the rule *"discard pending `F1`/`R3` toggles while Enhanced Settings is open"* to **all** modal Clay overlays (Enhanced Settings and Enhanced Network Game Dialog).
+- Discard pending `F1`/`R3` toggles while Enhanced Settings or the network dialog is open.
 - Keep `classic_graphics` ephemeral per session (`false` by default, never persisted to `enhanced.json`): unified across both races and in-game menus (disabled on Language Selection page `24` and intros), persisting across Retry, next Championship round, and menu ↔ race transitions within the session.
 - Preserve the active Original Graphics resolution (`320×200`, `640×480`, or `800×600`) across in-race Original ↔ Enhanced swaps so `ctx.primary_surface` never drops to `320×200` mid-wipe or during Enhanced play (deferring `screen_size = 0` clamping until any active race wipe completes).
 - Keep `InterpolationState` capturing snapshots on every 36 Hz tick while Original Graphics is active so returning to Enhanced resumes smooth high-FPS interpolation with zero stutter.
-- **GPU horizontal cross-wipe (`GlHorizontalWipe`)**: Quintic smootherstep horizontal transition triggered on initial Main Menu (page `23`) load (`0.95 s`, smooth HD crimson-gold frontier) and `F1`/`R3` mode toggles (`0.72 s`, smooth HD into Enhanced / chunky `160×100` pixelated into Classic), while preserving Ignition's original circle wave wipe (`kWaveFrag`) on menu transitions.
-- **New `enhanced.json` field**:
+- **GPU horizontal cross-wipe (`GlHorizontalWipe`)**: Quintic smootherstep horizontal transition triggered on initial Main Menu (page `23`) load (`0.95 s`, smooth HD crimson-gold frontier) and `F1`/`R3` mode toggles (`0.72 s`, smooth HD into Enhanced / chunky `160×100` pixelated into Classic), with a separate iris for race and game transitions.
+- **Menu settings in `enhanced.json`**
+  - `"procedural_chrome": true` enables [analytical menu chrome](asset_pack_architecture.md#52-procedural-hd-chrome-proceduralchromerenderer). The GRAPHICS page changes it live. Original Graphics bypasses it.
+  - `"hd_fonts": "auto"` follows HD CHROME. `"lft"` requests retail lettering and `"beveled_ttf"` requests beveled text. Original Graphics bypasses the preference without changing it.
   - `"menu_backdrop_aspect": "cover" | "4_3"` — framing for the HD `TEST.PFM` moving background (default `"cover"`). In-game menu mode switching is unified under `F1` / `R3` rather than a separate persistent setting.
 
 ---
@@ -255,17 +239,18 @@ Four rendering passes share one OpenGL 3.3 Core context: **`GlIndexedPipeline` �
 
 ### Phase 4 — Migrate All Custom UI Screens
 
-- **Pre-Game Main Menu** ([`main_menu.cpp`](../port/apps/racing_dynamite/main_menu.cpp)): Runs on `UiHost` with live HD `TEST.PFM` backdrop, `IGN_LOGO.PIC`, 3-row `MENUBKG.DAT` stepped band stack (`Play Original`, `Play Enhanced`, `Exit`), `N_SYSGFX.PIC` corners, and wave transition into Enhanced Edition.
+- **Pre-Game Main Menu** ([`main_menu.cpp`](../port/apps/racing_dynamite/main_menu.cpp)) uses `UiHost` and requests three procedural capsules with beveled text. If retail assets are unavailable, the picker uses the fallback backdrop and fonts.
 - **Media Launcher** ([`launcher_ui.cpp`](../port/launcher/src/launcher_ui.cpp)): Runs on the same `UiHost`; uses procedural *Ignition* fallback backdrop + FreeType fonts before extraction, hot-loads `TEST.PFM` + `.LFT` + `MENUBKG.DAT` immediately after extraction completes, keeps native `SDL_ShowOpenFileDialog`/`FolderDialog` and async extraction thread.
-- **Enhanced Settings, Toast & Paused Hint Stack** ([`enhanced_runner.cpp`](../port/enhanced/src/enhanced_runner.cpp)): Reuses `EnhancedSettingsMenu` logic rendered through Clay with `MENUBKG.DAT` bands, `.LFT` labels, `"Live apply -> enhanced.json  |  Original GFX: F1 / R3"` subtitle, `ignition_toast`, and `ignition_hint_stack`.
-- **Enhanced Network Game Dialog**: Wires a Clay *Ignition*-styled Host/Join IPv4+Port dialog into `EnhancedRunner`'s `net.prompt` (closing the current gap where `net.prompt` is only wired for Original Edition in [`main.cpp`](../port/apps/racing_dynamite/main.cpp)).
+- **Enhanced Settings** uses `IgnitionMenuRenderer`. The Clay toast and hint stack follow its HD CHROME and HD FONTS settings.
+- **Enhanced Network Game Dialog** uses the same renderer and graphics preferences as Enhanced Settings.
 - **Window handoff**: Keeps `UiHost` alive across **Launcher → Main Menu → Enhanced Edition**, closing cleanly before instantiating `rd::sdl::Backend` if **Play Original** is selected.
 - **Gate**: All CTest suites (`rd_launcher_tests`, `rd_enhanced_tests`, `rd_enhanced_gl_tests`, `rd_ui_tests`, `rd_sdl_tests`) pass with zero diff in `port/core/` and `decomp/`.
 
 ### Phase 5 — HD Native-Resolution In-Game Enhanced Menus *(with `Original` Option)*
 
-- Implement `HdInGameMenuRenderer` covering all 25 in-game menu pages (`ctx.menu` / `ctx.menu_graphics`) at native resolution using `HdMenuBackdrop`, `MENUBKG.DAT` stepped bands, `.LFT` fonts, `FLAGGOR.PIC`, `BILAR.PIC`, `TRK_SPR.PIC`, `CAR_SEL.PIC`, and HD `MENUCAR.MSH` spinning 3D preview cars rendered on `GlIndexedPipeline`.
-- Wire live **`Backdrop Framing`** (`Cover` / `4:3`) in Enhanced Settings (`enhanced.json`) and unify Original ↔ Enhanced switching across both in-game menus (except Language Selection page `24`) and races via `F1` / Gamepad `R3` with `GlHorizontalWipe` transitions while preserving Ignition's circle wave wipe (`kWaveFrag`).
+- `HdInGameMenuRenderer` supplies the indexed scene, including the `TEST.PFM` backdrop, track and lobby sprites, and spinning `MENUCAR.MSH` previews. Pages `0..23` use the controller path. Page `24` and idle credits supply flag and credits artwork and use the same procedural layer order.
+- `GlRaceRenderer` shares this menu renderer for Pause, confirmations, Results, retry prompts, corners and iris transitions. The indexed path remains available when HD CHROME is off.
+- Keep live backdrop framing (`Cover` / `4:3`). `F1` / Gamepad `R3` triggers a horizontal wipe independent of the iris. Original Graphics bypasses procedural chrome and beveled fonts during the wipe and after it.
 - Keep `rd_core` owning all menu navigation, all 6 languages, keybinding, lobby state, cheat codes, and `.BTZ` saves so switching `Enhanced (HD)` ↔ `Original (320×200)` applies live with identical behavior.
 - **Gate**: Smoke checks confirm every menu page, language, preview car rotation, and live mode switch work cleanly at `1080p` / `1440p` / `4K` and `4:3`.
 

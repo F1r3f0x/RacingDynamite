@@ -41,6 +41,8 @@ class GlUiRenderer {
     void shutdown();
 
     void set_menu_assets(const rd::ui::MenuAssetBundle* assets);
+    void set_hd_fonts(bool enabled) noexcept { hd_fonts_ = enabled; }
+    void set_procedural_chrome(bool enabled) noexcept { procedural_chrome_ = enabled; }
 
     void draw_indexed_4_3(int fb_w, int fb_h, u32 width, u32 height, std::span<const u8> pixels,
                           const hal::Palette256& palette, u64 cache_key, MenuFilter filter,
@@ -76,7 +78,9 @@ class GlUiRenderer {
         std::function<void(rd::ui::GlIndexedPipeline&, const rd::ui::PixelRect&)> before_bands_hook =
             {},
         std::function<void(rd::ui::GlIndexedPipeline&, const rd::ui::PixelRect&)>
-            after_captions_hook = {});
+            after_captions_hook = {},
+        const std::vector<rd::ui::MenuText>* extra_text = nullptr);
+    rd::ui::IgnitionMenuRenderer& menu_renderer() noexcept { return ignition_menu_renderer_; }
     rd::ui::PixelRect in_game_menu_canvas() const noexcept {
         return ignition_menu_renderer_.ui_canvas();
     }
@@ -114,6 +118,8 @@ class GlUiRenderer {
     mutable rd::ui::IgnitionMenuRenderer ignition_menu_renderer_;
     mutable rd::ui::IgnitionMenuController net_menu_ctrl_;
     const rd::ui::MenuAssetBundle* menu_assets_ = nullptr;
+    bool procedural_chrome_ = true;
+    bool hd_fonts_ = true;
 
     mutable int cached_settings_w_ = 0;
     mutable int cached_settings_h_ = 0;
@@ -132,6 +138,7 @@ class GlUiRenderer {
     GLint ui_u_tex_ = -1;
     std::vector<Vertex> vertices_;
 
+    void draw_pill_overlay(Clay_RenderCommandArray cmds, int fb_w, int fb_h, bool classic_graphics);
     void begin_ui();
     void push_rect(float x, float y, float w, float h, float r, float g, float b, float a);
     void push_text(float x, float y, float scale, std::string_view text, float r, float g, float b,

@@ -60,6 +60,8 @@ class GlIndexedPipeline {
         bool cover_crop = false;
         GLuint target_fbo = 0;
         bool clear_target = true;
+        // Resolve a top-down slot into canvas instead of the frame. Index 0 is transparent.
+        IndexedOverlaySlot overlay{};
     };
 
     GlIndexedPipeline() = default;
@@ -100,7 +102,9 @@ class GlIndexedPipeline {
     void draw_overlay_buffer(const PixelRect& dst, IndexedOverlaySlot& slot,
                              std::span<const u8> pixels, i32 tex_w, i32 tex_h, i32 lut_row = 3);
 
-    void draw_wave_overlay(const PixelRect& canvas, f32 progress);
+    // For HD captions over bitmap menus, return the indexed texture with the wave
+    // light level in the high bits of its coverage channel. Valid until the next draw.
+    GLuint draw_wave_overlay(const PixelRect& canvas, f32 progress, bool retain_light = false);
     void resolve(const ResolveParams& params);
 
     void reset_counters() noexcept { counters_ = IndexedPipelineCounters{}; }
@@ -172,6 +176,7 @@ class GlIndexedPipeline {
     GLint wave_u_dst_idx_ = -1;
     GLint wave_u_canvas_ = -1;
     GLint wave_u_progress_ = -1;
+    GLint wave_u_retain_light_ = -1;
 
     // Final palette resolve program
     GLuint resolve_prog_ = 0;
@@ -183,6 +188,7 @@ class GlIndexedPipeline {
     GLint resolve_u_canvas_gl_ = -1;
     GLint resolve_u_divider_x_ = -1;
     GLint resolve_u_filter_linear_ = -1;
+    GLint resolve_u_overlay_ = -1;
 
     // Paired RG8UI framebuffers
     GLuint idx_fbo_ = 0;

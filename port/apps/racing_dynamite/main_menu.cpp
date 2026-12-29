@@ -71,6 +71,8 @@ MainMenuChoice run_main_menu(rd::ui::UiHost& host) {
             host.assets().loaded() ? &host.assets() : nullptr;
 
         rd::ui::IgnitionMenuRenderOptions opts{};
+        opts.procedural_chrome = true;
+        opts.hd_fonts = true;
         opts.show_logo = true;
         opts.show_corners = host.assets().loaded();
         opts.backdrop_aspect = rd::ui::BackdropAspect::cover;

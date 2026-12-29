@@ -9,9 +9,11 @@
 #include <rd/enhanced/perf_stats.hpp>
 #include <rd/enhanced/track_seam_stitcher.hpp>
 #include <rd/ui/gl_indexed_pipeline.hpp>
+#include <rd/ui/ignition_menu_renderer.hpp>
 
 #include <array>
 #include <cstddef>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -31,7 +33,8 @@ class GlRaceRenderer {
     GlRaceRenderer(const GlRaceRenderer&) = delete;
     GlRaceRenderer& operator=(const GlRaceRenderer&) = delete;
 
-    bool init(const GlApi& api, std::string* error = nullptr);
+    bool init(const GlApi& api, std::string* error = nullptr,
+              ui::IgnitionMenuRenderer* menus = nullptr);
     void shutdown();
 
     void render_race(EngineContext& ctx, int fb_w, int fb_h, const EnhancedConfig& cfg,
@@ -100,6 +103,10 @@ class GlRaceRenderer {
     };
 
     rd::ui::GlIndexedPipeline pipeline_;
+    // The player shares one instance with settings, front-end menus and hints.
+    std::unique_ptr<ui::IgnitionMenuRenderer> standalone_menus_;
+    ui::IgnitionMenuRenderer* menus_ = nullptr;
+    std::vector<u8> menu_scratch_;
 
     std::array<OverlayTexSlot, 2> hud_bg_tex_{};
     std::array<OverlayTexSlot, 2> hud_fg_tex_{};
@@ -135,9 +142,19 @@ class GlRaceRenderer {
     void draw_hud_viewport(EngineContext& ctx, std::size_t view_idx, const RectI& vp,
                            HudScale hud_scale_setting, const InterpolationState* interp, f64 alpha);
     void draw_notices(EngineContext& ctx, const EnhancedViewportLayout& layout, HudScale scale);
-    void draw_results_overlay(EngineContext& ctx, const RectI& canvas);
+    struct MenuCaptions {
+        RectI dst{};
+        i32 width = 0, height = 0;
+        std::vector<ui::MenuText> lines;
+        std::span<u8> foreground{};
+    };
+    void draw_results_overlay(EngineContext& ctx, const RectI& canvas, const ui::MenuLayers* hd,
+                              MenuCaptions* captions);
+    void draw_menu_foreground(const EngineContext& ctx, ui::MenuLayers frame, std::span<u8> pixels,
+                              const MenuCaptions* captions);
     void draw_corners_overlay(EngineContext& ctx, const RectI& canvas, HudScale hud_scale_setting);
-    void draw_pause_overlay(const EngineContext& ctx, const RectI& canvas);
+    void draw_pause_overlay(const EngineContext& ctx, const RectI& canvas, const ui::MenuLayers* hd,
+                            MenuCaptions* captions);
 };
 
 } // namespace rd::enhanced

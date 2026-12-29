@@ -177,6 +177,7 @@ bool GlUiRenderer::init(const GlApi& api, std::string* error) {
 
     font_atlas_.init_cpu(menu_assets_);
     if (!font_atlas_.init_gl(api, error)) return false;
+    ignition_menu_renderer_.set_font_atlas(font_atlas_);
 
     if (!clay_.init(1280.0f, 720.0f)) {
         if (error) *error = "GlUiRenderer ClayContext::init failed";
@@ -258,6 +259,16 @@ void GlUiRenderer::draw_frame_4_3(int fb_w, int fb_h, const CapturedFrame& frame
                      frame.generation, filter, target_fbo);
 }
 
+void GlUiRenderer::draw_pill_overlay(Clay_RenderCommandArray cmds, int fb_w, int fb_h,
+                                     bool classic_graphics) {
+    auto* chrome = procedural_chrome_ && !classic_graphics
+                       ? &ignition_menu_renderer_.procedural_chrome()
+                       : nullptr;
+    clay_renderer_.render_rgba_pass(cmds, font_atlas_, menu_assets_, static_cast<float>(fb_w),
+                                    static_cast<float>(fb_h), fb_w, fb_h, false, 0, chrome,
+                                    hd_fonts_ && !classic_graphics);
+}
+
 void GlUiRenderer::draw_settings_badge(int fb_w, int fb_h, bool gamepad_connected,
                                        bool show_graphics_hint, bool classic_graphics,
                                        std::string_view graphics_hint_label) {
@@ -298,9 +309,7 @@ void GlUiRenderer::draw_settings_badge(int fb_w, int fb_h, bool gamepad_connecte
         desc.align_bottom = true;
         rd::ui::ignition_hint_stack(clay_, desc);
     }
-    Clay_RenderCommandArray cmds = clay_.end_layout();
-    clay_renderer_.render_rgba_pass(cmds, font_atlas_, menu_assets_, static_cast<float>(fb_w),
-                                    static_cast<float>(fb_h), fb_w, fb_h, false, 0);
+    draw_pill_overlay(clay_.end_layout(), fb_w, fb_h, classic_graphics);
 }
 
 void GlUiRenderer::draw_mode_toast(int fb_w, int fb_h, std::string_view text, bool classic_graphics,
@@ -323,9 +332,7 @@ void GlUiRenderer::draw_mode_toast(int fb_w, int fb_h, std::string_view text, bo
         desc.font_size = font_px;
         rd::ui::ignition_toast(clay_, desc);
     }
-    Clay_RenderCommandArray cmds = clay_.end_layout();
-    clay_renderer_.render_rgba_pass(cmds, font_atlas_, menu_assets_, static_cast<float>(fb_w),
-                                    static_cast<float>(fb_h), fb_w, fb_h, false, 0);
+    draw_pill_overlay(clay_.end_layout(), fb_w, fb_h, classic_graphics);
 }
 
 void GlUiRenderer::draw_settings_overlay(int fb_w, int fb_h, const EnhancedSettingsMenu& menu,
@@ -333,6 +340,8 @@ void GlUiRenderer::draw_settings_overlay(int fb_w, int fb_h, const EnhancedSetti
                                          f64 time_seconds) {
     if (!gl_ || fb_w <= 0 || fb_h <= 0) return;
     rd::ui::IgnitionMenuRenderOptions opts{};
+    opts.procedural_chrome = procedural_chrome_;
+    opts.hd_fonts = hd_fonts_;
     opts.show_logo = !paused_race_overlay;
     opts.show_corners = !paused_race_overlay && menu_assets_ && menu_assets_->loaded();
     opts.paused_race_overlay = paused_race_overlay;
@@ -355,6 +364,8 @@ bool GlUiRenderer::draw_settings_screen(rd::ui::GlIndexedPipeline& pipeline,
                                         std::string_view status_msg, f64 time_seconds) {
     if (!gl_ || fb_w <= 0 || fb_h <= 0) return false;
     rd::ui::IgnitionMenuRenderOptions opts{};
+    opts.procedural_chrome = procedural_chrome_;
+    opts.hd_fonts = hd_fonts_;
     opts.show_logo = true;
     opts.show_corners = menu_assets_ && menu_assets_->loaded();
     opts.paused_race_overlay = false;
@@ -404,6 +415,8 @@ void GlUiRenderer::draw_network_dialog(int fb_w, int fb_h, const NetworkDialogSt
     if (!gl_ || fb_w <= 0 || fb_h <= 0) return;
     dlg.sync_ignition_menu(net_menu_ctrl_);
     rd::ui::IgnitionMenuRenderOptions opts{};
+    opts.procedural_chrome = procedural_chrome_;
+    opts.hd_fonts = hd_fonts_;
     opts.show_logo = true;
     opts.show_corners = menu_assets_ && menu_assets_->loaded();
     opts.paused_race_overlay = false;
@@ -426,6 +439,8 @@ bool GlUiRenderer::draw_network_screen(rd::ui::GlIndexedPipeline& pipeline,
     if (!gl_ || fb_w <= 0 || fb_h <= 0) return false;
     dlg.sync_ignition_menu(net_menu_ctrl_);
     rd::ui::IgnitionMenuRenderOptions opts{};
+    opts.procedural_chrome = procedural_chrome_;
+    opts.hd_fonts = hd_fonts_;
     opts.show_logo = true;
     opts.show_corners = menu_assets_ && menu_assets_->loaded();
     opts.paused_race_overlay = false;
@@ -465,9 +480,12 @@ bool GlUiRenderer::draw_in_game_menu_screen(
     rd::ui::MenuBandCompositor& bands, int fb_w, int fb_h, const EnhancedInGameMenu& menu,
     rd::ui::BackdropAspect backdrop_aspect, GLuint target_fbo, f64 time_seconds,
     std::function<void(rd::ui::GlIndexedPipeline&, const rd::ui::PixelRect&)> before_bands_hook,
-    std::function<void(rd::ui::GlIndexedPipeline&, const rd::ui::PixelRect&)> after_captions_hook) {
+    std::function<void(rd::ui::GlIndexedPipeline&, const rd::ui::PixelRect&)> after_captions_hook,
+    const std::vector<rd::ui::MenuText>* extra_text) {
     if (!gl_ || fb_w <= 0 || fb_h <= 0) return false;
     rd::ui::IgnitionMenuRenderOptions opts{};
+    opts.procedural_chrome = procedural_chrome_;
+    opts.hd_fonts = hd_fonts_;
     opts.show_logo = menu.show_logo();
     opts.show_corners = menu.show_corners() && menu_assets_ && menu_assets_->loaded();
     opts.paused_race_overlay = false;
@@ -479,6 +497,7 @@ bool GlUiRenderer::draw_in_game_menu_screen(
     opts.target_fbo = target_fbo;
     opts.before_bands_hook = std::move(before_bands_hook);
     opts.after_captions_hook = std::move(after_captions_hook);
+    opts.extra_text = extra_text;
     const bool ok = ignition_menu_renderer_.render_screen(
         pipeline, backdrop, bands, font_atlas_, menu_assets_, menu.controller(), fb_w, fb_h, opts);
     cached_ingame_w_ = fb_w;

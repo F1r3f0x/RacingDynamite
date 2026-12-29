@@ -18,6 +18,7 @@ Racing Dynamite is a pure C reconstruction of the Windows version of *Ignition* 
 
 - **Assets**: Extract the retail game assets (and optional music) into `build/port-assets/data` — see [running the SDL3 game](docs/portable_cpp_plan.md#running-the-sdl3-game).
 - **Build tools & libraries**: SDL3, `freetype2`, `libsndfile`, `nlohmann_json`, `pkg-config`, Clang or GCC, Python 3, and Ninja (or CMake).
+- **Optional HD menu lettering** uses a bold sans-serif font installed on Linux. If the face or a glyph is unavailable, the game uses the original bitmap lettering.
 
 ### Build
 
@@ -66,6 +67,13 @@ Launch with `port/build-rel/racing_dynamite` (recommended Release build for Enha
 - `--host IPv4:PORT` / `--join IPv4:PORT`: Bypass the Network Game dialog to connect directly.
 
 The launcher reads existing asset folders in place. Each import uses a new private directory under the SDL preferences folder. Select **Continue** to activate a validated import. Canceling or failing an import leaves the previous installation intact. Successful reimports keep previous installations on disk.
+
+Press `F2` and open **GRAPHICS** to change menus, including Pause, confirmations, Results, hints and notices. Both settings apply immediately and save in `enhanced.json`.
+
+- **HD CHROME** (`procedural_chrome`) draws menu capsules, rounded corners and iris transitions at display resolution. It defaults to **ON**.
+- **HD FONTS** (`hd_fonts`) draws solid yellow lettering with a thin bevel and black outline. Menu labels use 92% of their original size. Capital letters keep consistent proportions across different menu fonts. Option descriptions and footer instructions use 104% when space allows. The buttons and click areas keep their original positions and sizes. **AUTO** follows HD CHROME by default. Choose **OFF** for the original bitmap letters or **ON** to keep beveled text even with HD CHROME off. Install Liberation Sans Bold or DejaVu Sans Bold if the game falls back to bitmap letters.
+
+The pre-game edition picker uses both HD effects. Original Graphics and Play Original bypass them. The race HUD keeps its original fonts, sprites and scale. See the [menu rendering details](docs/asset_pack_architecture.md#52-procedural-hd-chrome-proceduralchromerenderer).
 
 Both editions share records, unlocks and ghosts. Enhanced keeps its display choices separate and preserves Original’s resolution and viewport on race exit. In a LAN race, the simulation continues during local pause, Enhanced Settings and focus loss. Enhanced skips duplicate software drawing after texture sampling finishes. Switching back to Original graphics uses the next fresh software frame without advancing the simulation for the switch.
 

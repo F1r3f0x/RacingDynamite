@@ -1,6 +1,7 @@
 #include <rd/ui/clay_gl_renderer.hpp>
 
 #include <rd/core/gfx/menu_panel.hpp>
+#include <rd/ui/procedural_chrome.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -127,6 +128,23 @@ PixelRect clay_box_to_fb(const Clay_BoundingBox& bb, f32 layout_w, f32 layout_h,
     const i32 x1 = static_cast<i32>(std::lround((bb.x + bb.width) * sx));
     const i32 y1 = static_cast<i32>(std::lround((bb.y + bb.height) * sy));
     return PixelRect{x0, y0, std::max<i32>(0, x1 - x0), std::max<i32>(0, y1 - y0)};
+}
+
+void draw_chrome_pill(ProceduralChromeRenderer& chrome, const CustomCommand& cc,
+                      const PixelRect& box, const PixelRect& clip, i32 fb_w, i32 fb_h,
+                      GLuint target_fbo) {
+    if (box.w <= 0 || box.h <= 0 || clip.w <= 0 || clip.h <= 0) return;
+    // Fit the 22-unit capsule to the Clay box. Use the clip as the canvas so
+    // the drop shadow can extend beyond the box without leaving the viewport.
+    const f32 scale = 22.0f / box.h;
+    const i32 w = std::max(1, static_cast<i32>(std::lround(clip.w * scale)));
+    const i32 h = std::max(1, static_cast<i32>(std::lround(clip.h * scale)));
+    const f32 sx = static_cast<f32>(w) / clip.w;
+    const f32 sy = static_cast<f32>(h) / clip.h;
+    const SdfBandCapsule pill{(box.x - clip.x) * sx + 13.0f,
+                              (box.x - clip.x + box.w) * sx - 13.0f,
+                              (box.y - clip.y + box.h * 0.5f) * sy, cc.pill_blue};
+    chrome.draw_band_group(fb_w, fb_h, clip, w, h, {&pill, 1}, target_fbo, cc.tint.a / 255.0f);
 }
 
 } // namespace
@@ -643,7 +661,8 @@ void ClayGlRenderer::apply_scissor_top(i32 fb_w, i32 fb_h) {
 void ClayGlRenderer::render_rgba_pass(Clay_RenderCommandArray cmds, UiFontAtlas& font_atlas,
                                       const MenuAssetBundle* assets, f32 layout_w, f32 layout_h,
                                       i32 fb_w, i32 fb_h, bool indexed_pass_done,
-                                      GLuint target_fbo) {
+                                      GLuint target_fbo, ProceduralChromeRenderer* pill_chrome,
+                                      bool hd_fonts) {
     if (!gl_ || !prog_ || fb_w <= 0 || fb_h <= 0 || layout_w <= 0.0f || layout_h <= 0.0f) {
         return;
     }
@@ -666,7 +685,7 @@ void ClayGlRenderer::render_rgba_pass(Clay_RenderCommandArray cmds, UiFontAtlas&
                 : UiFontId::ui_sans;
         const std::size_t first = glyph_scratch_.size();
         font_atlas.layout_glyphs(fid, td.fontSize, td.letterSpacing, cmd.boundingBox.x,
-                                 cmd.boundingBox.y, sv, glyph_scratch_, false);
+                                 cmd.boundingBox.y, sv, glyph_scratch_, TextMode::ui, hd_fonts);
         text_slices_[static_cast<std::size_t>(i)] =
             TextSlice{first, glyph_scratch_.size() - first};
     }
@@ -766,7 +785,19 @@ void ClayGlRenderer::render_rgba_pass(Clay_RenderCommandArray cmds, UiFontAtlas&
                 draw_ignition_card(bb, *cc, assets, layout_w, layout_h);
                 break;
             case CustomKind::ignition_pill:
-                draw_ignition_pill(bb, *cc, assets, layout_w, layout_h);
+                if (pill_chrome) {
+                    flush_batch(layout_w, layout_h);
+                    const auto box = clay_box_to_fb(bb, layout_w, layout_h, fb_w, fb_h);
+                    const auto clip = scissor_stack_.empty() ? PixelRect{0, 0, fb_w, fb_h}
+                                                             : scissor_stack_.back();
+                    draw_chrome_pill(*pill_chrome, *cc, box, clip, fb_w, fb_h, target_fbo);
+                    // The chrome pass resets the target, blending and scissor.
+                    gl_->BindFramebuffer(GL_FRAMEBUFFER, target_fbo);
+                    gl_->Enable(GL_BLEND);
+                    apply_scissor_top(fb_w, fb_h);
+                } else {
+                    draw_ignition_pill(bb, *cc, assets, layout_w, layout_h);
+                }
                 break;
             case CustomKind::ignition_progress:
                 draw_ignition_progress(bb, *cc, layout_w, layout_h);

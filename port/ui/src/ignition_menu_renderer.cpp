@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstring>
+#include <utility>
 
 namespace rd::ui {
 namespace {
@@ -35,9 +36,15 @@ in vec2 vUv;
 in vec4 vColor;
 in float vMode;
 uniform sampler2D uTex;
+uniform usampler2D uWave;
+uniform bool uHasWave;
 out vec4 FragColor;
 void main() {
-    if (vMode > 1.5) {
+    if (vMode > 2.5) {
+        vec4 t = texture(uTex, vUv);
+        if (all(lessThan(abs(t.rgb - vColor.rgb), vec3(0.5 / 255.0)))) discard;
+        FragColor = t;
+    } else if (vMode > 1.5) {
         float a = texture(uTex, vUv).r;
         FragColor = vec4(vColor.rgb, vColor.a * a);
     } else if (vMode > 0.5) {
@@ -46,6 +53,11 @@ void main() {
         FragColor = t * vColor;
     } else {
         FragColor = vColor;
+    }
+    if (uHasWave) {
+        // Retail MENU.TAB uses levels 0..5 for the rim and 20 for blackout.
+        uint level = texelFetch(uWave, ivec2(gl_FragCoord.xy), 0).g >> 2u;
+        FragColor.rgb *= max(0.0, 1.0 - float(level) / 6.0);
     }
 }
 )GLSL";
@@ -181,12 +193,14 @@ bool IgnitionMenuRenderer::init(const GlApi& api, std::string* error) {
     gl_ = &api;
 
     prog_ = link_gl_program(api, kMenuVert, kMenuFrag, error);
-    if (!prog_) {
+    if (!prog_ || !proc_chrome_.init(api, error)) {
         shutdown();
         return false;
     }
     u_screen_ = api.GetUniformLocation(prog_, "uScreen");
     u_tex_ = api.GetUniformLocation(prog_, "uTex");
+    u_wave_ = api.GetUniformLocation(prog_, "uWave");
+    u_has_wave_ = api.GetUniformLocation(prog_, "uHasWave");
 
     api.GenVertexArrays(1, &vao_);
     api.GenBuffers(1, &vbo_);
@@ -217,6 +231,8 @@ bool IgnitionMenuRenderer::init(const GlApi& api, std::string* error) {
 }
 
 void IgnitionMenuRenderer::shutdown() {
+    text_fonts_ = nullptr;
+    proc_chrome_.shutdown();
     if (gl_) {
         if (band_slot_.tex) gl_->DeleteTextures(1, &band_slot_.tex);
         if (text_slot_.tex) gl_->DeleteTextures(1, &text_slot_.tex);
@@ -252,6 +268,7 @@ void IgnitionMenuRenderer::shutdown() {
     merged_layer_.clear();
     text_layer_.clear();
     band_rgba_.clear();
+    capsules_.clear();
     captions_.clear();
     sliders_.clear();
     fallback_bands_.clear();
@@ -319,17 +336,8 @@ void IgnitionMenuRenderer::compute_layout(UiFontAtlas& fonts, const MenuAssetBun
 
     auto measure_320 = [&](UiFontId fid, std::string_view sv, bool raw_lft) -> i32 {
         if (sv.empty()) return 0;
-        u16 px = 15;
-        if (has_lft && is_lft_font(fid)) {
-            if (const auto* lft = assets->lft_font(fid)) {
-                if (lft->spacing > 0) px = lft->spacing;
-            }
-        } else if (fid == UiFontId::lft_mini) {
-            px = 8;
-        } else if (fid == UiFontId::lft_small) {
-            px = 12;
-        }
-        const Clay_Dimensions d = fonts.measure_text(fid, px, 0, 0, sv, raw_lft);
+        const auto mode = raw_lft ? TextMode::menu : TextMode::ui;
+        const auto d = fonts.measure_text(fid, fonts.menu_font_size(fid), 0, 0, sv, mode);
         return static_cast<i32>(std::ceil(d.width));
     };
 
@@ -369,8 +377,8 @@ void IgnitionMenuRenderer::compute_layout(UiFontAtlas& fonts, const MenuAssetBun
         const i32 px = kCenterX - pw / 2;
         const i32 prompt_y = (opts.paused_race_overlay || !opts.show_logo) ? 126 : 136;
         push_band(px, prompt_y, pw, true, true, true);
-        captions_.push_back({static_cast<f32>(px), static_cast<f32>(prompt_y),
-                             UiFontId::lft_blue_lite, prompt, true, false});
+        captions_.push_back({px, prompt_y,
+                             UiFontId::lft_blue_lite, prompt});
 
         static constexpr std::array<const char*, 2> kChoices = {"YES", "NO"};
         i32 max_choice_w = 20;
@@ -387,8 +395,8 @@ void IgnitionMenuRenderer::compute_layout(UiFontAtlas& fonts, const MenuAssetBun
             const i32 w = measure_320(fid, kChoices[static_cast<std::size_t>(i)], true);
             const i32 ty = prompt_y + 38 + i * 19;
             push_band(choice_x, ty, w, false, focused, true);
-            captions_.push_back({static_cast<f32>(choice_x), static_cast<f32>(ty), fid,
-                                 kChoices[static_cast<std::size_t>(i)], true, false});
+            captions_.push_back({choice_x, ty, fid,
+                                 kChoices[static_cast<std::size_t>(i)]});
             const PixelRect full =
                 to_fb_rect(choice_x - 14, ty - 2, choice_x + std::max<i32>(20, w) + 16, ty + 17);
             hit_rects_.push_back({i, full, full, {}, {}, {}, {}, false});
@@ -423,9 +431,9 @@ void IgnitionMenuRenderer::compute_layout(UiFontAtlas& fonts, const MenuAssetBun
             if (!has_banner && has_title) {
                 const std::string title_u = caption_text(page->title);
                 const i32 title_y = base_y - 24;
-                captions_.push_back({static_cast<f32>(kCenterX), static_cast<f32>(title_y),
+                captions_.push_back({kCenterX, title_y,
                                      has_lft ? UiFontId::lft_mini : UiFontId::ui_sans, title_u,
-                                     true, true, 1.0f, 0.88f, 0.35f, 1.0f});
+                                     true, 0, true, 1.0f, 0.88f, 0.35f, 1.0f});
             }
 
             auto format_value_text = [&](const MenuItem& item, bool focused) -> std::string {
@@ -467,7 +475,7 @@ void IgnitionMenuRenderer::compute_layout(UiFontAtlas& fonts, const MenuAssetBun
                     const i32 ty = base_y + vi * 19;
                     push_band(left_x, ty, lw, false, focused, item.enabled);
                     captions_.push_back(
-                        {static_cast<f32>(left_x), static_cast<f32>(ty), fid, lbl, true, false});
+                        {left_x, ty, fid, lbl});
                     const PixelRect full =
                         to_fb_rect(left_x - 14, ty - 2, left_x + band_w + 16, ty + 17);
                     hit_rects_.push_back({i, full, full, {}, {}, {}, {}, false});
@@ -535,7 +543,7 @@ void IgnitionMenuRenderer::compute_layout(UiFontAtlas& fonts, const MenuAssetBun
                         const i32 tx = left_x;
                         push_band(tx, ty, lw, false, focused, item.enabled);
                         captions_.push_back(
-                            {static_cast<f32>(tx), static_cast<f32>(ty), lfid, lbl, true, false});
+                            {tx, ty, lfid, lbl});
                         const PixelRect full =
                             to_fb_rect(tx - 14, ty - 2, tx + left_band_w + 16, ty + 17);
                         hit_rects_.push_back({i, full, full, {}, {}, {}, {}, false});
@@ -544,7 +552,7 @@ void IgnitionMenuRenderer::compute_layout(UiFontAtlas& fonts, const MenuAssetBun
 
                     push_band(left_x, ty, lw, false, focused, item.enabled);
                     captions_.push_back(
-                        {static_cast<f32>(left_x), static_cast<f32>(ty), lfid, lbl, true, false});
+                        {left_x, ty, lfid, lbl});
 
                     const UiFontId rfid = pick_band_font(focused, item.enabled, true);
                     const std::string val = format_value_text(item, focused);
@@ -567,8 +575,8 @@ void IgnitionMenuRenderer::compute_layout(UiFontAtlas& fonts, const MenuAssetBun
                         sliders_.push_back({static_cast<f32>(rx), static_cast<f32>(ty + 3),
                                             static_cast<f32>(bar_w), 9.0f, item.slider_normalized(),
                                             focused, item.enabled});
-                        captions_.push_back({static_cast<f32>(rx + bar_w + 6), static_cast<f32>(ty),
-                                             rfid, val, val_raw_lft, false});
+                        captions_.push_back({rx + bar_w + 6, ty,
+                                             rfid, val, false, 0, val_raw_lft});
                         hit.value_rect = to_fb_rect(rx - 14, ty - 2, rx + val_band_w + 16, ty + 17);
                         hit.slider_bar_rect = to_fb_rect(rx, ty, rx + bar_w, ty + 15);
                         hit.is_slider = true;
@@ -578,8 +586,7 @@ void IgnitionMenuRenderer::compute_layout(UiFontAtlas& fonts, const MenuAssetBun
                         const i32 max_rx = std::max(min_rx, kCanvasW - kRightCap - val_band_w);
                         const i32 rx = std::clamp(right_x, min_rx, max_rx);
                         push_band(rx, ty, vw_text, true, focused, item.enabled);
-                        captions_.push_back({static_cast<f32>(rx), static_cast<f32>(ty), rfid, val,
-                                             val_raw_lft, false});
+                        captions_.push_back({rx, ty, rfid, val, false, 0, val_raw_lft});
                         hit.value_rect = to_fb_rect(rx - 14, ty - 2, rx + val_band_w + 16, ty + 17);
                     }
 
@@ -611,8 +618,8 @@ void IgnitionMenuRenderer::compute_layout(UiFontAtlas& fonts, const MenuAssetBun
                 banner_panels_.push_back({tx - 13, ty / 19, band_w, ty % 19 - 12, true});
                 fallback_bands_.push_back({static_cast<f32>(tx - 10), static_cast<f32>(ty - 2),
                                            static_cast<f32>(band_w + 20), 17.0f, true, true, true});
-                captions_.push_back({static_cast<f32>(tx), static_cast<f32>(ty),
-                                     UiFontId::lft_blue_lite, line_u, true, false});
+                captions_.push_back({tx, ty,
+                                     UiFontId::lft_blue_lite, line_u});
             }
         }
 
@@ -626,8 +633,8 @@ void IgnitionMenuRenderer::compute_layout(UiFontAtlas& fonts, const MenuAssetBun
             banner_panels_.push_back({bx - 13, by / 19, band_w, by % 19 - 12, true});
             fallback_bands_.push_back({static_cast<f32>(bx - 10), static_cast<f32>(by - 2),
                                        static_cast<f32>(band_w + 20), 17.0f, true, true, true});
-            captions_.push_back({static_cast<f32>(bx), static_cast<f32>(by),
-                                 UiFontId::lft_blue_lite, banner_u, true, false});
+            captions_.push_back({bx, by,
+                                 UiFontId::lft_blue_lite, banner_u});
         }
 
         if (!page->header_label.empty() || !page->header_value.empty()) {
@@ -644,23 +651,23 @@ void IgnitionMenuRenderer::compute_layout(UiFontAtlas& fonts, const MenuAssetBun
                 header_left_panels_.push_back({lx - 13, hy / 19, lw, hy % 19 - 12, false});
                 fallback_bands_.push_back({static_cast<f32>(lx - 10), static_cast<f32>(hy - 2),
                                            static_cast<f32>(lw + 20), 17.0f, false, false, true});
-                captions_.push_back({static_cast<f32>(lx), static_cast<f32>(hy),
-                                     UiFontId::lft_red_dark, hl, true, false});
+                captions_.push_back({lx, hy,
+                                     UiFontId::lft_red_dark, hl});
                 header_right_panels_.push_back({vx - 13, hy / 19, vw, hy % 19 - 12, true});
                 fallback_bands_.push_back({static_cast<f32>(vx - 10), static_cast<f32>(hy - 2),
                                            static_cast<f32>(vw + 20), 17.0f, true, false, true});
-                captions_.push_back({static_cast<f32>(vx), static_cast<f32>(hy),
-                                     UiFontId::lft_blue_dark, hv, true, false});
+                captions_.push_back({vx, hy,
+                                     UiFontId::lft_blue_dark, hv});
             } else if (!hl.empty()) {
                 const i32 lx = kCenterX - lw / 2;
                 header_left_panels_.push_back({lx - 13, hy / 19, lw, hy % 19 - 12, false});
-                captions_.push_back({static_cast<f32>(lx), static_cast<f32>(hy),
-                                     UiFontId::lft_red_dark, hl, true, false});
+                captions_.push_back({lx, hy,
+                                     UiFontId::lft_red_dark, hl});
             } else if (!hv.empty()) {
                 const i32 vx = kCenterX - vw / 2;
                 header_right_panels_.push_back({vx - 13, hy / 19, vw, hy % 19 - 12, true});
-                captions_.push_back({static_cast<f32>(vx), static_cast<f32>(hy),
-                                     UiFontId::lft_blue_dark, hv, true, false});
+                captions_.push_back({vx, hy,
+                                     UiFontId::lft_blue_dark, hv});
             }
         }
 
@@ -687,8 +694,8 @@ void IgnitionMenuRenderer::compute_layout(UiFontAtlas& fonts, const MenuAssetBun
                         {static_cast<f32>(col.band_x - 10), static_cast<f32>(ry - 2),
                          static_cast<f32>(col.band_w + 20), 17.0f, true, false, true});
                     if (!txt.empty()) {
-                        captions_.push_back({static_cast<f32>(col.center_x), static_cast<f32>(ry),
-                                             UiFontId::lft_blue_dark, txt, true, true});
+                        captions_.push_back({col.center_x, ry,
+                                             UiFontId::lft_blue_dark, txt, true});
                     }
                 }
             }
@@ -702,18 +709,39 @@ void IgnitionMenuRenderer::compute_layout(UiFontAtlas& fonts, const MenuAssetBun
             bottom_banner_panels_.push_back({bx - 13, kBotY / 19, bw, kBotY % 19 - 12, false});
             fallback_bands_.push_back({static_cast<f32>(bx - 10), static_cast<f32>(kBotY - 2),
                                        static_cast<f32>(bw + 20), 17.0f, false, true, true});
-            captions_.push_back({static_cast<f32>(bx), static_cast<f32>(kBotY),
-                                 UiFontId::lft_red_lite, bb_u, true, false});
+            captions_.push_back({bx, kBotY,
+                                 UiFontId::lft_red_lite, bb_u});
         }
     }
 
-    // Ignition-styled MENUBKG.DAT + MINI.LFT tooltip bar above footer (1-2 lines word-wrapped)
+    // Only option descriptions and footer instructions use the larger HD size.
+    // Measure at the display size so wrapping and the blue band follow the text.
+    const UiFontId help_font = has_lft ? UiFontId::lft_mini : UiFontId::ui_sans;
+    const bool hd_help = has_lft && opts.hd_fonts && fonts.has_beveled_fonts();
+    constexpr f32 kHelpScale = 1.04f;
+    auto help_width = [&](std::string_view text) {
+        const i32 width = measure_320(help_font, text, true);
+        return hd_help ? static_cast<i32>(std::ceil(width * kHelpScale)) : width;
+    };
+    auto add_help = [&](MenuText line, i32 max_width) {
+        i32 width = help_width(line.text);
+        if (hd_help && width > 0) {
+            // Fit unusually long translations and the page number inside the canvas.
+            const f32 row = fonts.menu_font_size(help_font);
+            const f32 height = row * kHelpScale * std::min(1.0f, static_cast<f32>(max_width) / width);
+            width = std::min(width, max_width);
+            line.fit = {kCenterX - width * 0.5f, line.y + (row - height) * 0.5f,
+                        static_cast<f32>(width), height};
+        }
+        captions_.push_back(std::move(line));
+        return width;
+    };
+
     if (has_tooltip) {
-        const UiFontId tip_font = has_lft ? UiFontId::lft_mini : UiFontId::ui_sans;
         const std::string tip_u = caption_text(raw_tooltip);
         constexpr i32 kMaxTooltipW = 396;
         std::vector<std::string> tip_lines;
-        if (measure_320(tip_font, tip_u, true) <= kMaxTooltipW) {
+        if (help_width(tip_u) <= kMaxTooltipW) {
             tip_lines.push_back(tip_u);
         } else {
             std::string cur;
@@ -729,7 +757,7 @@ void IgnitionMenuRenderer::compute_layout(UiFontAtlas& fonts, const MenuAssetBun
                 pos = (end_pos == std::string::npos) ? tip_u.size() : (end_pos + 1);
                 if (tip_lines.empty()) {
                     const std::string cand = cur.empty() ? word : (cur + " " + word);
-                    if (cur.empty() || measure_320(tip_font, cand, true) <= kMaxTooltipW) {
+                    if (cur.empty() || help_width(cand) <= kMaxTooltipW) {
                         cur = cand;
                     } else {
                         tip_lines.push_back(cur);
@@ -749,23 +777,22 @@ void IgnitionMenuRenderer::compute_layout(UiFontAtlas& fonts, const MenuAssetBun
         const i32 first_band_y = (line_count > 1) ? 290 : 302;
         for (i32 li = 0; li < line_count; ++li) {
             const std::string& tl = tip_lines[static_cast<std::size_t>(li)];
-            const i32 tw = measure_320(tip_font, tl, true);
+            const i32 band_y = first_band_y + li * 19;
+            const i32 tw = add_help({kCenterX, band_y + 4, help_font, tl, true, 0, true,
+                                     1.0f, 0.96f, 0.82f, 1.0f}, kMaxTooltipW);
             const i32 band_w = std::max<i32>(20, tw + 8);
             const i32 band_x = kCenterX - band_w / 2;
-            const i32 band_y = first_band_y + li * 19;
             tooltip_panels_.push_back({band_x - 13, band_y / 19, band_w, band_y % 19 - 12, true});
             fallback_bands_.push_back({static_cast<f32>(band_x - 10), static_cast<f32>(band_y - 2),
                                        static_cast<f32>(band_w + 20), 17.0f, true, false, true});
-            captions_.push_back({static_cast<f32>(kCenterX), static_cast<f32>(band_y + 4), tip_font,
-                                 tl, true, true, 1.0f, 0.96f, 0.82f, 1.0f});
         }
     }
 
     // Top-center red notice
     if (!opts.notice_text.empty()) {
-        captions_.push_back({static_cast<f32>(kCenterX), 8.0f,
+        captions_.push_back({kCenterX, 8,
                              has_lft ? UiFontId::lft_red_dark : UiFontId::ui_sans,
-                             caption_text(opts.notice_text), true, true, 1.0f, 0.9f, 0.9f, 1.0f,
+                             caption_text(opts.notice_text), true, 0, true, 1.0f, 0.9f, 0.9f, 1.0f,
                              true});
     }
 
@@ -784,9 +811,9 @@ void IgnitionMenuRenderer::compute_layout(UiFontAtlas& fonts, const MenuAssetBun
         footer = default_footer_text(menu);
     }
     if (!footer.empty()) {
-        captions_.push_back({static_cast<f32>(kCenterX), static_cast<f32>(kCanvasH - 18),
-                             has_lft ? UiFontId::lft_mini : UiFontId::ui_sans, footer, true, true,
-                             1.0f, 1.0f, 1.0f, 0.92f});
+        constexpr i32 kFooterMargin = 18;
+        add_help({kCenterX, kCanvasH - 18, help_font, std::move(footer), true, 0, true,
+                  1.0f, 1.0f, 1.0f, 0.92f}, kCanvasW - 2 * kFooterMargin);
     }
 }
 
@@ -875,41 +902,21 @@ void IgnitionMenuRenderer::ensure_rgba_sprites(const MenuAssetBundle& assets) {
     sprites_uploaded_ = true;
 }
 
-void IgnitionMenuRenderer::render_foreground_pass(UiFontAtlas& fonts,
-                                                  const MenuAssetBundle* assets, i32 fb_w,
-                                                  i32 fb_h, GLuint target_fbo,
-                                                  bool draw_fallback_bands, bool draw_rgba_bands,
-                                                  bool draw_rgba_logo, bool draw_rgba_corners,
+void IgnitionMenuRenderer::render_foreground_pass(UiFontAtlas& fonts, const MenuAssetBundle* assets,
+                                                  i32 fb_w, i32 fb_h,
                                                   const IgnitionMenuRenderOptions& opts,
-                                                  bool skip_indexed_lft) {
+                                                  ForegroundOptions pass) {
     if (!gl_ || !prog_ || fb_w <= 0 || fb_h <= 0) return;
 
-    fonts.sync_gpu();
     const f32 sx = static_cast<f32>(ui_canvas_.w) / static_cast<f32>(kCanvasW);
     const f32 sy = static_cast<f32>(ui_canvas_.h) / static_cast<f32>(kCanvasH);
     const bool has_lft = (assets != nullptr && assets->loaded());
 
-    struct Batch {
-        GLuint tex = 0;
-        std::size_t first = 0;
-        std::size_t count = 0;
-    };
-    std::vector<Batch> batches;
+    batches_.clear();
     verts_.clear();
 
-    auto begin_batch = [&](GLuint tex) {
-        if (batches.empty() || batches.back().tex != tex) {
-            batches.push_back({tex, verts_.size(), 0});
-        }
-    };
-    auto finish_quads = [&]() {
-        if (!batches.empty()) {
-            batches.back().count = verts_.size() - batches.back().first;
-        }
-    };
-
     // 1. Optional RGBA8 bands (overlay mode when assets are loaded)
-    if (draw_rgba_bands && has_lft && !merged_layer_.empty() && band_rgba_tex_) {
+    if (pass.draw_rgba_bands && has_lft && !merged_layer_.empty() && band_rgba_tex_) {
         const auto& pal = assets->menu_palette();
         band_rgba_.assign(static_cast<std::size_t>(kCanvasW) * kCanvasH * 4u, 0u);
         for (std::size_t i = 0; i < static_cast<std::size_t>(kCanvasW) * kCanvasH; ++i) {
@@ -938,7 +945,7 @@ void IgnitionMenuRenderer::render_foreground_pass(UiFontAtlas& fonts,
     }
 
     // 2. Fallback beveled pill bands (pre-asset mode)
-    if (draw_fallback_bands && !fallback_bands_.empty()) {
+    if (pass.draw_fallback_bands && !fallback_bands_.empty()) {
         begin_batch(0);
         for (const auto& b : fallback_bands_) {
             const f32 x0 = static_cast<f32>(ui_canvas_.x) + b.x * sx;
@@ -961,7 +968,7 @@ void IgnitionMenuRenderer::render_foreground_pass(UiFontAtlas& fonts,
     }
 
     // 3. Optional RGBA logo & corners (overlay mode)
-    if (draw_rgba_logo && has_lft && opts.show_logo && logo_rgba_tex_) {
+    if (pass.draw_rgba_logo && has_lft && opts.show_logo && logo_rgba_tex_) {
         ensure_rgba_sprites(*assets);
         const f32 x0 = static_cast<f32>(ui_canvas_.x) + static_cast<f32>(kLogoX) * sx;
         const f32 y0 = static_cast<f32>(ui_canvas_.y) + static_cast<f32>(kLogoY) * sy;
@@ -971,7 +978,7 @@ void IgnitionMenuRenderer::render_foreground_pass(UiFontAtlas& fonts,
         push_quad(x0, y0, x1, y1, 0, 0, 1, 1, 1, 1, 1, 1, 1.0f);
         finish_quads();
     }
-    if (draw_rgba_corners && has_lft && opts.show_corners) {
+    if (pass.draw_rgba_corners && has_lft && opts.show_corners) {
         ensure_rgba_sprites(*assets);
         const i32 cscale = std::max<i32>(1, static_cast<i32>(std::lround(fb_h / 240.0)));
         const f32 sz = static_cast<f32>(20 * cscale);
@@ -988,7 +995,7 @@ void IgnitionMenuRenderer::render_foreground_pass(UiFontAtlas& fonts,
     }
 
     // 4. Stepped metallic/gold slider bars inside right blue bands
-    if (!sliders_.empty()) {
+    if (pass.captions != Captions::notices && !sliders_.empty()) {
         begin_batch(0);
         for (const auto& sl : sliders_) {
             const f32 x0 = static_cast<f32>(ui_canvas_.x) + sl.x * sx;
@@ -1018,43 +1025,104 @@ void IgnitionMenuRenderer::render_foreground_pass(UiFontAtlas& fonts,
         finish_quads();
     }
 
-    // 5. Crisp .LFT + FreeType fallback text pass
+    const MenuLayers frame{.canvas = ui_canvas_, .width = kCanvasW, .height = kCanvasH};
     for (const auto& cap : captions_) {
         if (cap.text.empty()) continue;
-        if (skip_indexed_lft && can_blit_lft_indexed(assets, cap.font, cap.text)) continue;
-        u16 px = 15;
-        if (has_lft && is_lft_font(cap.font)) {
-            if (const auto* lft = assets->lft_font(cap.font)) {
-                if (lft->spacing > 0) px = lft->spacing;
-            }
-        } else if (cap.font == UiFontId::lft_mini) {
-            px = 8;
-        } else if (cap.font == UiFontId::lft_small) {
-            px = 12;
-        }
-        f32 draw_x = cap.x;
-        if (cap.centered) {
-            const Clay_Dimensions d = fonts.measure_text(cap.font, px, 0, 0, cap.text, cap.raw_lft);
-            draw_x -= d.width * 0.5f;
-        }
-        glyph_scratch_.clear();
-        fonts.layout_glyphs(cap.font, px, 0, draw_x, cap.y, cap.text, glyph_scratch_, cap.raw_lft);
-        for (const auto& q : glyph_scratch_) {
-            if (!q.texture) continue;
-            begin_batch(q.texture);
-            const f32 gx0 = static_cast<f32>(ui_canvas_.x) + q.x0 * sx;
-            const f32 gy0 = static_cast<f32>(ui_canvas_.y) + q.y0 * sy;
-            const f32 gx1 = static_cast<f32>(ui_canvas_.x) + q.x1 * sx;
-            const f32 gy1 = static_cast<f32>(ui_canvas_.y) + q.y1 * sy;
-            const f32 mode = q.is_rgba ? 1.0f : 2.0f;
-            push_quad(gx0, gy0, gx1, gy1, q.u0, q.v0, q.u1, q.v1, cap.tint_r, cap.tint_g,
-                      cap.tint_b, cap.tint_a, mode);
-            finish_quads();
-        }
+        if (pass.captions == Captions::body && cap.is_notice) continue;
+        if (pass.captions == Captions::notices && !cap.is_notice) continue;
+        if (pass.skip_indexed_lft && can_blit_lft_indexed(assets, cap.font, cap.text)) continue;
+        append_text(fonts, frame, cap, opts.hd_fonts, opts.procedural_chrome ? assets : nullptr);
     }
+    if (opts.extra_text && pass.captions != Captions::notices) {
+        for (const auto& cap : *opts.extra_text) append_text(fonts, frame, cap, opts.hd_fonts);
+    }
+    draw_batches(fonts, fb_w, fb_h, opts.target_fbo, pass.indexed_wave);
+}
 
-    if (verts_.empty() || batches.empty()) return;
+void IgnitionMenuRenderer::begin_batch(GLuint tex) {
+    if (batches_.empty() || batches_.back().tex != tex) {
+        batches_.push_back({tex, verts_.size(), 0});
+    }
+}
 
+void IgnitionMenuRenderer::finish_quads() {
+    batches_.back().count = verts_.size() - batches_.back().first;
+}
+
+void IgnitionMenuRenderer::append_text(UiFontAtlas& fonts, const MenuLayers& frame,
+                                       const MenuText& cap, bool beveled,
+                                       const MenuAssetBundle* keyed) {
+    const u16 px = fonts.menu_font_size(cap.font);
+    const auto mode = cap.raw_lft ? frame.text_mode : TextMode::ui;
+    f32 sx = static_cast<f32>(frame.canvas.w) / frame.width;
+    f32 sy = static_cast<f32>(frame.canvas.h) / frame.height;
+    f32 origin_x = static_cast<f32>(frame.canvas.x);
+    f32 origin_y = static_cast<f32>(frame.canvas.y);
+    f32 x = static_cast<f32>(cap.x);
+    if (cap.centered && cap.fit.w <= 0) {
+        const auto size = fonts.measure_text(cap.font, px, 0, 0, cap.text, mode);
+        // Race and credits use integer division in the original indexed text pass.
+        x -= beveled ? std::floor(size.width * 0.5f) : size.width * 0.5f;
+    }
+    glyph_scratch_.clear();
+    fonts.layout_glyphs(cap.font, px, 0, x, static_cast<f32>(cap.y), cap.text,
+                        glyph_scratch_, mode, beveled);
+    if (cap.fit.w > 0 && cap.fit.h > 0 && !glyph_scratch_.empty()) {
+        const auto& first = glyph_scratch_.front();
+        // The fitted rectangle already specifies the final HD size on both axes.
+        const f32 width = glyph_scratch_.back().x1 - first.x0;
+        const f32 height = first.y1 - first.y0;
+        if (width <= 0 || height <= 0) return;
+        origin_x += cap.fit.x * sx;
+        origin_y += cap.fit.y * sy;
+        sx *= cap.fit.w / width;
+        sy *= cap.fit.h / height;
+        origin_x -= first.x0 * sx;
+        origin_y -= first.y0 * sy;
+    }
+    for (auto q : glyph_scratch_) {
+        if (!q.texture) continue;
+        if (cap.clip_right > 0 && q.x1 > cap.clip_right) {
+            if (q.x0 >= cap.clip_right) continue;
+            q.u1 = std::lerp(q.u0, q.u1, (cap.clip_right - q.x0) / (q.x1 - q.x0));
+            q.x1 = static_cast<f32>(cap.clip_right);
+        }
+        begin_batch(q.texture);
+        const f32 gx0 = origin_x + q.x0 * sx;
+        const f32 gy0 = origin_y + q.y0 * sy;
+        const f32 gx1 = origin_x + q.x1 * sx;
+        const f32 gy1 = origin_y + q.y1 * sy;
+        if (keyed && q.texture == fonts.lft_texture() && !cap.is_notice &&
+            cap.font <= UiFontId::lft_blue_grey) {
+            // The retail glyphs include the band's solid fill. Keep the glass visible.
+            const bool blue = cap.font >= UiFontId::lft_blue_lite;
+            const auto& key = keyed->menu_palette()[blue ? 0xBC : 0xFD];
+            push_quad(gx0, gy0, gx1, gy1, q.u0, q.v0, q.u1, q.v1, key.r / 255.0f,
+                      key.g / 255.0f, key.b / 255.0f, 1.0f, 3.0f);
+        } else {
+            push_quad(gx0, gy0, gx1, gy1, q.u0, q.v0, q.u1, q.v1, cap.tint_r, cap.tint_g,
+                      cap.tint_b, cap.tint_a, q.is_rgba ? 1.0f : 2.0f);
+        }
+        finish_quads();
+    }
+}
+
+void IgnitionMenuRenderer::render_text(const MenuLayers& frame, std::span<const MenuText> captions,
+                                        GLuint indexed_wave) {
+    if (!gl_ || !has_beveled_fonts() || frame.width <= 0 || frame.height <= 0 || captions.empty()) {
+        return;
+    }
+    batches_.clear();
+    verts_.clear();
+    for (const auto& cap : captions) append_text(*text_fonts_, frame, cap, true);
+    draw_batches(*text_fonts_, frame.fb_w, frame.fb_h, frame.target_fbo, indexed_wave);
+}
+
+void IgnitionMenuRenderer::draw_batches(UiFontAtlas& fonts, i32 fb_w, i32 fb_h,
+                                         GLuint target_fbo, GLuint indexed_wave) {
+    if (verts_.empty() || batches_.empty()) return;
+
+    fonts.sync_gpu();
     gl_->BindFramebuffer(GL_FRAMEBUFFER, target_fbo);
     gl_->Viewport(0, 0, fb_w, fb_h);
     gl_->Disable(GL_SCISSOR_TEST);
@@ -1064,16 +1132,91 @@ void IgnitionMenuRenderer::render_foreground_pass(UiFontAtlas& fonts,
     gl_->UseProgram(prog_);
     gl_->Uniform2f(u_screen_, static_cast<f32>(fb_w), static_cast<f32>(fb_h));
     gl_->Uniform1i(u_tex_, 0);
+    gl_->Uniform1i(u_wave_, 1);
+    gl_->Uniform1i(u_has_wave_, indexed_wave != 0);
+    if (indexed_wave) {
+        gl_->ActiveTexture(GL_TEXTURE1);
+        gl_->BindTexture(GL_TEXTURE_2D, indexed_wave);
+        gl_->ActiveTexture(GL_TEXTURE0);
+    }
     gl_->BindVertexArray(vao_);
     gl_->BindBuffer(GL_ARRAY_BUFFER, vbo_);
     gl_->BufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(verts_.size() * sizeof(Vertex)),
                     verts_.data(), GL_STREAM_DRAW);
 
-    for (const auto& b : batches) {
+    for (const auto& b : batches_) {
         draw_batch(b.tex, b.first, b.count);
     }
 
+    if (indexed_wave) {
+        gl_->ActiveTexture(GL_TEXTURE1);
+        gl_->BindTexture(GL_TEXTURE_2D, 0);
+        gl_->ActiveTexture(GL_TEXTURE0);
+    }
     restore_gl_state();
+}
+
+void IgnitionMenuRenderer::render_layers(const MenuLayers& frame) {
+    const i32 fb_w = frame.fb_w, fb_h = frame.fb_h;
+    if (!gl_ || fb_w <= 0 || fb_h <= 0) return;
+    for (const auto& group : frame.groups) {
+        if (group.rows.empty()) continue;
+        capsules_.clear();
+        for (const auto& row : group.rows) capsules_.push_back(SdfBandCapsule::from_row(row));
+        proc_chrome_.draw_band_group(fb_w, fb_h, frame.canvas, frame.width, frame.height,
+                                     capsules_, frame.target_fbo, 1.0f, group.clip_right);
+    }
+    if (frame.foreground) frame.foreground();
+    if (frame.corners.w > 0 && frame.corners.h > 0) {
+        f32 radius = frame.corners.h / 12.0f;
+        if (frame.corner_radius_limit > 0) radius = std::min(radius, frame.corner_radius_limit);
+        proc_chrome_.draw_corners(fb_w, fb_h, frame.corners, radius, frame.target_fbo);
+    }
+    for (const f32 progress : frame.waves) {
+        proc_chrome_.draw_wave_mask(fb_w, fb_h, frame.wave_canvas, progress, frame.target_fbo);
+    }
+    if (frame.notices) frame.notices();
+}
+
+void IgnitionMenuRenderer::render_indexed_text(GlIndexedPipeline& pipeline, std::span<const u8> pixels,
+                                                i32 width, i32 height, const PixelRect& canvas,
+                                                i32 fb_w, i32 fb_h, GLuint target_fbo) {
+    if (!gl_ || pixels.empty()) return;
+    if (!text_slot_.tex) pipeline.init_overlay_slot(text_slot_);
+    pipeline.upload_overlay_slot(text_slot_, pixels, width, height);
+    pipeline.resolve({.dst_w = fb_w, .dst_h = fb_h, .canvas = canvas, .target_fbo = target_fbo,
+                      .clear_target = false, .overlay = text_slot_});
+}
+
+void IgnitionMenuRenderer::render_procedural_menu(UiFontAtlas& fonts, const MenuAssetBundle* assets,
+                                                  i32 fb_w, i32 fb_h,
+                                                  const IgnitionMenuRenderOptions& opts,
+                                                  const PixelRect& backdrop_canvas, bool overlay) {
+    const MenuBandGroup groups[] = {
+        {left_panels_}, {right_panels_}, {banner_panels_}, {header_left_panels_},
+        {header_right_panels_}, {table_col_panels_[0]}, {table_col_panels_[1]},
+        {table_col_panels_[2]}, {bottom_banner_panels_}, {tooltip_panels_},
+    };
+    const bool wave = opts.wave_active || opts.wave_progress > 0.0f;
+    const bool corners = opts.show_corners && !(overlay && opts.paused_race_overlay);
+    render_layers({
+        .fb_w = fb_w, .fb_h = fb_h, .target_fbo = opts.target_fbo,
+        .canvas = ui_canvas_, .width = kCanvasW, .height = kCanvasH,
+        .groups = groups,
+        .foreground = [&] {
+            render_foreground_pass(fonts, assets, fb_w, fb_h, opts,
+                                   {.draw_rgba_logo = overlay && !opts.paused_race_overlay,
+                                    .captions = wave ? Captions::body : Captions::all});
+        },
+        .corners = corners ? backdrop_canvas : PixelRect{},
+        .wave_canvas = backdrop_canvas,
+        .waves = {&opts.wave_progress, wave ? 1u : 0u},
+        .notices = [&] {
+            if (wave && !opts.notice_text.empty()) {
+                render_foreground_pass(fonts, assets, fb_w, fb_h, opts, {.captions = Captions::notices});
+            }
+        },
+    });
 }
 
 bool IgnitionMenuRenderer::render_screen(GlIndexedPipeline& pipeline, HdMenuBackdrop& backdrop,
@@ -1093,12 +1236,15 @@ bool IgnitionMenuRenderer::render_screen(GlIndexedPipeline& pipeline, HdMenuBack
         gl_->ClearColor(0.04f, 0.05f, 0.08f, 1.0f);
         gl_->Clear(GL_COLOR_BUFFER_BIT);
         backdrop.render_procedural_fallback(fb_w, fb_h, opts.target_fbo);
-        render_foreground_pass(fonts, nullptr, fb_w, fb_h, opts.target_fbo, true, false, false,
-                               false, opts);
+        if (opts.procedural_chrome) {
+            render_procedural_menu(fonts, nullptr, fb_w, fb_h, opts, {0, 0, fb_w, fb_h}, false);
+        } else {
+            render_foreground_pass(fonts, nullptr, fb_w, fb_h, opts, {.draw_fallback_bands = true});
+        }
         return true;
     }
 
-    if (!band_slot_valid_ || band_slot_owner_ != &pipeline) {
+    if (!opts.procedural_chrome && (!band_slot_valid_ || band_slot_owner_ != &pipeline)) {
         if (gl_) {
             if (band_slot_.tex) {
                 gl_->DeleteTextures(1, &band_slot_.tex);
@@ -1145,6 +1291,19 @@ bool IgnitionMenuRenderer::render_screen(GlIndexedPipeline& pipeline, HdMenuBack
         opts.before_bands_hook(pipeline, ui_canvas_);
     }
 
+    GlIndexedPipeline::ResolveParams rparams{};
+    rparams.dst_w = fb_w;
+    rparams.dst_h = fb_h;
+    rparams.canvas = backdrop_canvas;
+    rparams.target_fbo = opts.target_fbo;
+    rparams.clear_target = true;
+    if (opts.procedural_chrome) {
+        if (opts.after_captions_hook) opts.after_captions_hook(pipeline, ui_canvas_);
+        pipeline.resolve(rparams);
+        render_procedural_menu(fonts, assets, fb_w, fb_h, opts, backdrop_canvas, false);
+        return true;
+    }
+
     if (build_merged_band_layer(*assets) && !merged_layer_.empty()) {
         pipeline.draw_overlay_buffer(ui_canvas_, band_slot_, merged_layer_, kCanvasW, kCanvasH, 3);
     }
@@ -1157,14 +1316,14 @@ bool IgnitionMenuRenderer::render_screen(GlIndexedPipeline& pipeline, HdMenuBack
             break;
         }
     }
-    if (has_indexed_body_text) {
+    const bool hd_text = opts.hd_fonts && fonts.has_beveled_fonts();
+    if (!hd_text && has_indexed_body_text) {
         text_layer_.assign(static_cast<std::size_t>(kCanvasW) * kCanvasH, 0u);
         for (const auto& cap : captions_) {
             if (!cap.is_notice && !cap.text.empty() &&
                 can_blit_lft_indexed(assets, cap.font, cap.text)) {
                 blit_lft_indexed(text_layer_, kCanvasW, kCanvasH,
-                                 static_cast<i32>(std::lround(cap.x)),
-                                 static_cast<i32>(std::lround(cap.y)), assets->lft_font(cap.font),
+                                 cap.x, cap.y, assets->lft_font(cap.font),
                                  cap.text, cap.centered);
             }
         }
@@ -1183,8 +1342,16 @@ bool IgnitionMenuRenderer::render_screen(GlIndexedPipeline& pipeline, HdMenuBack
     }
 
     const bool draw_wave = opts.wave_active || opts.wave_progress > 0.0f;
-    if (draw_wave) {
-        pipeline.draw_wave_overlay(backdrop_canvas, opts.wave_progress);
+    const GLuint mask = draw_wave
+        ? pipeline.draw_wave_overlay(backdrop_canvas, opts.wave_progress, hd_text) : 0;
+    if (hd_text) {
+        pipeline.resolve(rparams);
+        render_foreground_pass(fonts, assets, fb_w, fb_h, opts,
+                               {.captions = Captions::body, .indexed_wave = mask});
+        if (!opts.notice_text.empty()) {
+            render_foreground_pass(fonts, assets, fb_w, fb_h, opts, {.captions = Captions::notices});
+        }
+        return true;
     }
 
     // Notices draw over the completed wave transition (matching port/core/src/menu/draw.cpp).
@@ -1201,25 +1368,17 @@ bool IgnitionMenuRenderer::render_screen(GlIndexedPipeline& pipeline, HdMenuBack
             if (cap.is_notice && !cap.text.empty() &&
                 can_blit_lft_indexed(assets, cap.font, cap.text)) {
                 blit_lft_indexed(text_layer_, kCanvasW, kCanvasH,
-                                 static_cast<i32>(std::lround(cap.x)),
-                                 static_cast<i32>(std::lround(cap.y)), assets->lft_font(cap.font),
+                                 cap.x, cap.y, assets->lft_font(cap.font),
                                  cap.text, cap.centered);
             }
         }
         pipeline.draw_overlay_buffer(ui_canvas_, text_slot_, text_layer_, kCanvasW, kCanvasH, 3);
     }
 
-    GlIndexedPipeline::ResolveParams rparams{};
-    rparams.dst_w = fb_w;
-    rparams.dst_h = fb_h;
-    rparams.canvas = backdrop_canvas;
-    rparams.target_fbo = opts.target_fbo;
-    rparams.clear_target = true;
     pipeline.resolve(rparams);
 
     if (!(draw_wave && opts.wave_progress <= 0.01f)) {
-        render_foreground_pass(fonts, assets, fb_w, fb_h, opts.target_fbo, false, false, false,
-                               false, opts, true);
+        render_foreground_pass(fonts, assets, fb_w, fb_h, opts, {.skip_indexed_lft = true});
     }
     return true;
 }
@@ -1231,14 +1390,18 @@ bool IgnitionMenuRenderer::render_overlay(UiFontAtlas& fonts, const MenuAssetBun
     compute_layout(fonts, assets, menu, fb_w, fb_h, opts);
 
     const bool has_assets = (assets != nullptr && assets->loaded());
-    if (has_assets) {
+    if (opts.procedural_chrome) {
+        const PixelRect box =
+            opts.backdrop_aspect == BackdropAspect::cover ? PixelRect{0, 0, fb_w, fb_h} : ui_canvas_;
+        render_procedural_menu(fonts, assets, fb_w, fb_h, opts, box, true);
+    } else if (has_assets) {
         (void)build_merged_band_layer(*assets);
-        render_foreground_pass(fonts, assets, fb_w, fb_h, opts.target_fbo, false, true,
-                               opts.show_logo && !opts.paused_race_overlay,
-                               opts.show_corners && !opts.paused_race_overlay, opts);
+        render_foreground_pass(fonts, assets, fb_w, fb_h, opts,
+                               {.draw_rgba_bands = true,
+                                .draw_rgba_logo = !opts.paused_race_overlay,
+                                .draw_rgba_corners = !opts.paused_race_overlay});
     } else {
-        render_foreground_pass(fonts, nullptr, fb_w, fb_h, opts.target_fbo, true, false, false,
-                               false, opts);
+        render_foreground_pass(fonts, nullptr, fb_w, fb_h, opts, {.draw_fallback_bands = true});
     }
     return true;
 }

@@ -16,9 +16,16 @@
 #include <string>
 #include <vector>
 
+namespace rd::ui {
+struct MenuText;
+}
+
 namespace rd::enhanced {
 
-// Native-resolution HD renderer for all 25 in-game Ignition menu pages + MENUCAR.MSH 3D cars.
+class GlUiRenderer;
+class EnhancedInGameMenu;
+
+// Supplies the indexed scene and page data to the shared Enhanced menu renderer.
 // Strictly read-only on EngineContext (zero core mutation; live switchable to Original 320x200).
 class HdInGameMenuRenderer {
   public:
@@ -35,13 +42,9 @@ class HdInGameMenuRenderer {
     static bool can_render_hd(const EngineContext& ctx) noexcept;
     static bool can_toggle_graphics(const EngineContext& ctx) noexcept;
 
-    bool render(const EngineContext& ctx, i32 fb_w, i32 fb_h, const EnhancedConfig& cfg,
-                f64 dt_seconds, GLuint target_fbo = 0);
-
-    // 480x360 showcase helpers invoked from IgnitionMenuRenderer hooks (Phase 2).
-    void draw_track_preview_480(const EngineContext& ctx, const rd::ui::PixelRect& ui_canvas);
-    void draw_car_select_480(const EngineContext& ctx, const rd::ui::PixelRect& ui_canvas);
-    void draw_lobby_showcase_480(const EngineContext& ctx, const rd::ui::PixelRect& ui_canvas);
+    bool render(GlUiRenderer& ui, EnhancedInGameMenu& menu, const EngineContext& ctx,
+                i32 fb_w, i32 fb_h, const EnhancedConfig& cfg, f64 dt_seconds,
+                GLuint target_fbo = 0, f64 time_seconds = 0.0);
 
     bool assets_loaded() const noexcept { return assets_loaded_; }
     rd::ui::GlIndexedPipeline& pipeline() noexcept { return pipeline_; }
@@ -50,6 +53,13 @@ class HdInGameMenuRenderer {
     const rd::ui::MenuAssetBundle& menu_assets() const noexcept { return menu_assets_; }
 
   private:
+    // 480x360 showcase helpers invoked from IgnitionMenuRenderer hooks (Phase 2).
+    void draw_track_preview_480(const EngineContext& ctx, const rd::ui::PixelRect& ui_canvas);
+    void draw_car_select_480(const EngineContext& ctx, const rd::ui::PixelRect& ui_canvas,
+                             std::vector<rd::ui::MenuText>* hd_labels);
+    void draw_lobby_showcase_480(const EngineContext& ctx, const rd::ui::PixelRect& ui_canvas,
+                                 std::vector<rd::ui::MenuText>* hd_names);
+
     struct BucketTri {
         i32 next = -1;
         rd::ui::IndexedVertex v0, v1, v2;
@@ -58,19 +68,13 @@ class HdInGameMenuRenderer {
 
     static constexpr i32 kNumBuckets = 2048;
 
-    void draw_menu_sprite(const EngineContext& ctx, const RdMenuSprite& sp,
-                          const rd::ui::PixelRect& ui_canvas, i32 lut_row = 3);
     void draw_menu_sprite_mapped(const EngineContext& ctx, const RdMenuSprite& sp,
                                  const rd::ui::PixelRect& ui_canvas, f32 canvas_w, f32 canvas_h,
                                  f32 dst_x, f32 dst_y, f32 scale_x, f32 scale_y, i32 lut_row = 3);
-    void draw_raw_sprite_transformed(std::span<const u8> sheet, i32 width, i32 height, i32 stride,
-                                     f32 origin_x, f32 origin_y, const RdMenuSprite& sp,
-                                     const rd::ui::PixelRect& ui_canvas, i32 lut_row = 3);
     void draw_raw_sprite_mapped(std::span<const u8> sheet, i32 width, i32 height, i32 stride,
                                 f32 origin_x, f32 origin_y, f32 center_x, f32 center_y,
                                 f32 scale_x, f32 scale_y, f32 angle, f32 canvas_w, f32 canvas_h,
                                 const rd::ui::PixelRect& ui_canvas, i32 lut_row = 3);
-    void render_menu_cars_3d(const EngineContext& ctx, const rd::ui::PixelRect& ui_canvas);
     void render_menu_cars_3d_mapped(const EngineContext& ctx, const rd::ui::PixelRect& ui_canvas,
                                     f64 sx_map, f64 sy_map, f64 x_off, f64 y_off, f64 canvas_w,
                                     f64 canvas_h);

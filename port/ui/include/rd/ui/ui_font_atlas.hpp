@@ -17,6 +17,13 @@
 
 namespace rd::ui {
 
+// UI strings have normal lowercase. Menu and race strings use the game's accent slots.
+// Race panels use rd_font_menu advances and skip missing characters.
+enum class TextMode { ui, menu, race };
+
+// Visual size of HD lettering inside the original menu layout and artwork.
+inline constexpr f32 kHdMenuFontScale = 0.92f;
+
 struct GlyphQuad {
     f32 x0 = 0.0f;
     f32 y0 = 0.0f;
@@ -40,7 +47,7 @@ class UiFontAtlas {
 
     // CPU-only init (FreeType2 + optional retail .LFT metrics; works without GL).
     bool init_cpu(const MenuAssetBundle* assets = nullptr, std::string_view sans_ttf_path = {},
-                  std::string_view mono_ttf_path = {});
+                  std::string_view mono_ttf_path = {}, std::string_view bold_ttf_path = {});
     void set_menu_assets(const MenuAssetBundle* assets);
     void set_dpi_scale(f32 scale) noexcept;
     f32 dpi_scale() const noexcept { return dpi_scale_; }
@@ -52,29 +59,38 @@ class UiFontAtlas {
 
     Clay_Dimensions measure_text(UiFontId font_id, u16 font_size, u16 letter_spacing,
                                  u16 line_height, std::string_view text,
-                                 bool raw_lft_charset = false);
+                                 TextMode mode = TextMode::ui);
 
     static Clay_Dimensions clay_measure_text(Clay_StringSlice text, Clay_TextElementConfig* config,
                                              void* user_data);
 
     void layout_glyphs(UiFontId font_id, u16 font_size, u16 letter_spacing, f32 x, f32 y,
                        std::string_view text, std::vector<GlyphQuad>& out,
-                       bool raw_lft_charset = false);
+                       TextMode mode = TextMode::ui, bool beveled = false);
 
     bool has_freetype_sans() const noexcept;
     bool has_freetype_mono() const noexcept;
     bool has_lft_fonts() const noexcept { return lft_loaded_; }
+    bool has_beveled_fonts() const noexcept;
+    u16 menu_font_size(UiFontId id) const noexcept;
     GLuint lft_texture() const noexcept { return lft_tex_; }
     GLuint ft_texture() const noexcept { return ft_tex_; }
     GLuint bitmap8_texture() const noexcept { return bitmap8_tex_; }
 
   private:
     struct FtState;
+    Clay_Dimensions text_run(UiFontId id, u16 size, u16 spacing, u16 line_height, f32 x, f32 y,
+                             std::string_view text, TextMode mode, bool beveled,
+                             std::vector<GlyphQuad>* output);
 
+    struct BevelCell {
+        u16 x = 0, y = 0, w = 0, h = 0;
+    };
     struct LftGlyphEntry {
         bool present = false;
         u16 width = 0;
         u16 height = 0;
+        BevelCell bevel{};
         f32 u0 = 0.0f;
         f32 v0 = 0.0f;
         f32 u1 = 0.0f;
@@ -86,6 +102,7 @@ class UiFontAtlas {
         u16 height_ref = 0;
         u16 row_height = 0;
         std::array<LftGlyphEntry, formats::kLftGlyphCount> glyphs{};
+        std::array<BevelCell, 95> ascii{}; // UI punctuation and true lowercase in text fields
     };
 
     struct FtGlyphEntry {
@@ -104,6 +121,9 @@ class UiFontAtlas {
     static constexpr i32 kLftAtlasSize = 1024;
     static constexpr i32 kFtAtlasSize = 1024;
 
+    static constexpr i32 kBevelAtlasSize = 2048;
+    static constexpr i32 kBevelScale = 6;
+    void pack_beveled_fonts();
     void pack_lft_assets(const MenuAssetBundle* assets);
     const FtGlyphEntry* get_or_raster_ft(u8 face_idx, u16 px_size, u32 codepoint, f32& out_ascender,
                                          f32& out_line_h);
@@ -118,6 +138,11 @@ class UiFontAtlas {
     GLuint lft_tex_ = 0;
     std::vector<u8> lft_rgba_;
     std::array<LftFontEntry, static_cast<std::size_t>(LftFontSlot::count)> lft_fonts_{};
+
+    // Generated only when the player requests HD text. Each cell uses the retail advance.
+    GLuint bevel_tex_ = 0;
+    bool bevel_packed_ = false;
+    std::vector<u8> bevel_rgba_;
 
     // FreeType2 R8 atlas
     bool ft_dirty_ = false;

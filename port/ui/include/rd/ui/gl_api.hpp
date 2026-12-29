@@ -73,6 +73,7 @@ struct GlApi {
     void(APIENTRY* Uniform1f)(GLint location, GLfloat v0) = nullptr;
     void(APIENTRY* Uniform2f)(GLint location, GLfloat v0, GLfloat v1) = nullptr;
     void(APIENTRY* Uniform4f)(GLint location, GLfloat v0, GLfloat v1, GLfloat v2, GLfloat v3) = nullptr;
+    void(APIENTRY* Uniform4fv)(GLint location, GLsizei count, const GLfloat* value) = nullptr;
 
     // Buffers & VAOs
     void(APIENTRY* GenVertexArrays)(GLsizei n, GLuint* arrays) = nullptr;

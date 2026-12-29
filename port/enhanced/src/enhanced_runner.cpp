@@ -21,7 +21,6 @@
 #include <rd/enhanced/network_dialog.hpp>
 #include <rd/enhanced/settings_menu.hpp>
 #include <rd/ui/gl_horizontal_wipe.hpp>
-#include <rd/ui/menu_assets.hpp>
 #include <rd/ui/menu_sfx_player.hpp>
 #include <rd/ui/ui_host.hpp>
 
@@ -292,7 +291,8 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
         SDL_GL_MakeCurrent(window, gl_ctx);
         opts.ui_host->set_title("Racing Dynamite");
         std::string gl_err;
-        if (!ui_renderer.init(gl_api, &gl_err) || !race_renderer.init(gl_api, &gl_err) ||
+        if (!ui_renderer.init(gl_api, &gl_err) ||
+            !race_renderer.init(gl_api, &gl_err, &ui_renderer.menu_renderer()) ||
             !hd_menu_renderer.init(gl_api, &gl_err) || !menu_wipe.init(gl_api, &gl_err)) {
             if (!opts.tick_limit) throw std::runtime_error(gl_err);
             menu_wipe.shutdown();
@@ -323,7 +323,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             } else {
                 std::string gl_err;
                 if (!load_gl_api(gl_api, &gl_err) || !ui_renderer.init(gl_api, &gl_err) ||
-                    !race_renderer.init(gl_api, &gl_err) ||
+                    !race_renderer.init(gl_api, &gl_err, &ui_renderer.menu_renderer()) ||
                     !hd_menu_renderer.init(gl_api, &gl_err) ||
                     !menu_wipe.init(gl_api, &gl_err)) {
                     if (!opts.tick_limit) throw std::runtime_error(gl_err);
@@ -355,9 +355,9 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
         ~Cleanup() {
             wipe_targets.shutdown();
             menu_wipe.shutdown();
-            hd_menu.shutdown();
             race.shutdown();
             ui.shutdown();
+            hd_menu.shutdown();
             if (owns_window) {
                 if (gl_ctx) {
                     SDL_GL_DestroyContext(gl_ctx);
@@ -388,19 +388,8 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
     EnhancedInputProxy input_proxy(sdl_input);
 
     rd::headless::PosixCaseInsensitiveVfs files(opts.assets_dir / "data");
-    rd::ui::MenuAssetBundle local_menu_assets;
-    if (gl_active) {
-        if (opts.ui_host && opts.ui_host->is_open()) {
-            if (!opts.ui_host->assets().loaded()) {
-                opts.ui_host->load_menu_assets(files);
-            }
-            if (opts.ui_host->assets().loaded()) {
-                ui_renderer.set_menu_assets(&opts.ui_host->assets());
-            }
-        } else if (local_menu_assets.load(files)) {
-            ui_renderer.set_menu_assets(&local_menu_assets);
-        }
-        hd_menu_renderer.load_assets(files);
+    if (gl_active && hd_menu_renderer.load_assets(files)) {
+        ui_renderer.set_menu_assets(&hd_menu_renderer.menu_assets());
     }
     std::error_code fs_ec;
     rd::headless::TocCdAudio cd = [&] {
@@ -676,6 +665,15 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
     }
     enh_profile.ensure_ghosts_dir();
     active_cfg_ptr = &enh_profile.config();
+    // Settings, the network dialog and the HD side of a wipe can still draw in Classic.
+    const auto menu_chrome_enabled = [&] {
+        return !classic_graphics && enh_profile.config().procedural_chrome;
+    };
+    const auto sync_menu_style = [&] {
+        ui_renderer.set_procedural_chrome(menu_chrome_enabled());
+        ui_renderer.set_hd_fonts(!classic_graphics && enh_profile.config().use_hd_fonts());
+    };
+    sync_menu_style();
 
     sdl_input.pump();
     if (fresh_profile) {
@@ -812,6 +810,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
         }
         perf_overlay_open = cfg.perf_overlay;
         enh_profile.config() = cfg;
+        sync_menu_style();
         sync_core_classic_resolution(cfg.classic_resolution, true);
         if (save && !profile_path.empty()) {
             std::string err;
@@ -1054,6 +1053,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                 }
                 if (res.classic_graphics_changed) {
                     classic_graphics = settings_menu.classic_graphics();
+                    sync_menu_style();
                     input_proxy.set_block_legacy_display_keys(!classic_graphics);
                     show_mode_toast(frame_start_ns);
                 }
@@ -1153,6 +1153,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                     }
                     show_mode_toast(frame_start_ns, false);
                 }
+                sync_menu_style();
             }
             const bool toggle = input_proxy.consume_settings_toggle() || sdl_input.gamepad_toggle_requested;
             sdl_input.gamepad_toggle_requested = false;
@@ -1437,6 +1438,9 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             bool drew_menu_settings_screen = false;
             f64 alpha_used = 1.0;
             const u64 t_ren_start = SDL_GetTicksNS();
+            auto cfg = enh_profile.config();
+            cfg.procedural_chrome = menu_chrome_enabled();
+            if (classic_graphics) cfg.hd_fonts = HdFonts::lft;
             if (gpu_race_active) {
                 menu_wipe_active = false;
                 const f64 dt_s = static_cast<f64>(dt_ns) * 1e-9;
@@ -1466,7 +1470,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                                                      ctx.primary_surface.palette, classic_key,
                                                      MenuFilter::nearest, wipe_targets.fbo[0]);
                         race_renderer.render_race(
-                            ctx, fb_w, fb_h, enh_profile.config(), &interp, alpha_used,
+                            ctx, fb_w, fb_h, cfg, &interp, alpha_used,
                             RaceRenderTarget{wipe_targets.fbo[1], true, nullptr});
                         const GLuint from_tex =
                             race_wipe_to_hd ? wipe_targets.tex[0] : wipe_targets.tex[1];
@@ -1491,14 +1495,13 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                             race_target.draw_hud = false;
                             race_target.camera_override = &free_cam_lisa;
                         }
-                        race_renderer.render_race(ctx, fb_w, fb_h, enh_profile.config(), &interp,
+                        race_renderer.render_race(ctx, fb_w, fb_h, cfg, &interp,
                                                   alpha_used, race_target);
                     }
                 }
             } else {
                 interp.reset();
                 race_wipe_active = false;
-                const auto& cfg = enh_profile.config();
                 const f64 dt_s = static_cast<f64>(dt_ns) * 1e-9;
                 if (!settings_open) {
                     settings_time_s += dt_s;
@@ -1510,37 +1513,9 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                     (cfg.menu_backdrop_aspect == MenuBackdropAspect::aspect_4_3)
                         ? rd::ui::BackdropAspect::aspect_4_3
                         : rd::ui::BackdropAspect::cover;
-                auto render_hd_menu = [&](GLuint target_fbo) -> bool {
-                    if (EnhancedInGameMenu::supports_page(ctx) &&
-                        hd_menu_renderer.assets_loaded() && enhanced_in_game_menu.sync(ctx)) {
-                        hd_menu_renderer.backdrop().advance(std::clamp(dt_s, 0.0, 0.1));
-                        std::function<void(rd::ui::GlIndexedPipeline&, const rd::ui::PixelRect&)>
-                            before_hook;
-                        std::function<void(rd::ui::GlIndexedPipeline&, const rd::ui::PixelRect&)>
-                            after_hook;
-                        if (enhanced_in_game_menu.is_car_select_page()) {
-                            before_hook = [&](rd::ui::GlIndexedPipeline&,
-                                              const rd::ui::PixelRect& ui_canvas) {
-                                hd_menu_renderer.draw_car_select_480(ctx, ui_canvas);
-                            };
-                        } else if (enhanced_in_game_menu.is_track_select_page()) {
-                            after_hook = [&](rd::ui::GlIndexedPipeline&,
-                                             const rd::ui::PixelRect& ui_canvas) {
-                                hd_menu_renderer.draw_track_preview_480(ctx, ui_canvas);
-                            };
-                        } else if (enhanced_in_game_menu.is_lobby_page()) {
-                            after_hook = [&](rd::ui::GlIndexedPipeline&,
-                                             const rd::ui::PixelRect& ui_canvas) {
-                                hd_menu_renderer.draw_lobby_showcase_480(ctx, ui_canvas);
-                            };
-                        }
-                        return ui_renderer.draw_in_game_menu_screen(
-                            hd_menu_renderer.pipeline(), hd_menu_renderer.backdrop(),
-                            hd_menu_renderer.band_compositor(), fb_w, fb_h, enhanced_in_game_menu,
-                            b_aspect, target_fbo, settings_time_s, std::move(before_hook),
-                            std::move(after_hook));
-                    }
-                    return hd_menu_renderer.render(ctx, fb_w, fb_h, cfg, dt_s, target_fbo);
+                auto render_hd_menu = [&](GLuint target_fbo) {
+                    return hd_menu_renderer.render(ui_renderer, enhanced_in_game_menu, ctx, fb_w,
+                                                   fb_h, cfg, dt_s, target_fbo, settings_time_s);
                 };
 
                 // Horizontal wipe once on initial Main Menu (page 23) load only — NOT on

@@ -8,10 +8,12 @@
 #include <rd/ui/ignition_menu.hpp>
 #include <rd/ui/menu_assets.hpp>
 #include <rd/ui/menu_band_compositor.hpp>
+#include <rd/ui/procedural_chrome.hpp>
 #include <rd/ui/ui_font_atlas.hpp>
 
 #include <array>
 #include <functional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -29,22 +31,67 @@ struct MenuHitRect {
     bool is_slider = false;
 };
 
+// Retail text coordinates in the logical canvas of the current menu.
+struct MenuText {
+    i32 x, y;
+    UiFontId font;
+    std::string text;
+    bool centered = false;
+    i32 clip_right = 0; // Exclusive reveal edge, zero for no clipping.
+    bool raw_lft = true;
+    f32 tint_r = 1.0f, tint_g = 1.0f, tint_b = 1.0f, tint_a = 1.0f;
+    bool is_notice = false;
+    // A positive rectangle sets the final bounds of a help line or artwork label.
+    // Fractional coordinates keep fitted text centered during scaling.
+    struct {
+        f32 x, y, w, h;
+    } fit{};
+};
+
 struct IgnitionMenuRenderOptions {
     bool show_logo = true;
     bool show_corners = true;
     bool paused_race_overlay = false;
+    bool procedural_chrome = false;
+    bool hd_fonts = false;
     BackdropAspect backdrop_aspect = BackdropAspect::cover;
-    bool wave_active = false; // true draws kWaveFrag even when wave_progress == 0.0f (closed iris)
-    f32 wave_progress = 0.0f; // 0 = no wave unless wave_active; >0 = kWaveFrag progress parameter
+    bool wave_active = false; // true draws the iris even when wave_progress == 0.0f (closed iris)
+    f32 wave_progress = 0.0f; // 0 = no wave unless wave_active; >0 = iris progress parameter
     f64 time_seconds = 0.0;
     std::string_view notice_text;
     std::string_view footer_override;
     GLuint target_fbo = 0;
     // Optional indexed-pipeline showcase hooks (run inside render_screen before corners/wave):
     // - before_bands_hook: runs after backdrop & IGN_LOGO, before MENUBKG bands & captions (3D cars)
-    // - after_captions_hook: runs after bands & .LFT captions, before corners & wave (track/lobby)
+    // - after_captions_hook: after indexed captions (track/lobby). In procedural mode both
+    //   hooks finish before the post-resolve bands and captions.
     std::function<void(GlIndexedPipeline&, const PixelRect&)> before_bands_hook;
     std::function<void(GlIndexedPipeline&, const PixelRect&)> after_captions_hook;
+    // Optional labels populated by the showcase hooks before the foreground pass.
+    const std::vector<MenuText>* extra_text = nullptr;
+};
+
+// A group can be revealed from the left by the race results animation.
+struct MenuBandGroup {
+    std::span<const MenuBandRow> rows;
+    i32 clip_right = 0; // Exclusive logical coordinate, zero for the full group.
+};
+
+// A resolved screen or overlay. Scene providers supply layout and content.
+// The renderer owns the layer order, chrome geometry and GL resources.
+struct MenuLayers {
+    i32 fb_w = 0, fb_h = 0;
+    GLuint target_fbo = 0;
+    PixelRect canvas{};
+    i32 width = 0, height = 0;
+    TextMode text_mode = TextMode::menu;
+    std::span<const MenuBandGroup> groups{};
+    std::function<void()> foreground{};
+    PixelRect corners{};
+    f32 corner_radius_limit = 0.0f; // Race HUD safe area, in framebuffer pixels.
+    PixelRect wave_canvas{};
+    std::span<const f32> waves{};
+    std::function<void()> notices{};
 };
 
 class IgnitionMenuRenderer {
@@ -64,7 +111,7 @@ class IgnitionMenuRenderer {
                        const IgnitionMenuRenderOptions& opts);
 
     // Full-screen Ignition menu pass on GlIndexedPipeline (live TEST.PFM + MENU.TAB + IGN_LOGO +
-    // corners + optional kWaveFrag transition + crisp .LFT/FreeType text & slider overlay).
+    // optional post-resolve chrome, .LFT/FreeType text, sliders and iris).
     bool render_screen(GlIndexedPipeline& pipeline, HdMenuBackdrop& backdrop,
                        MenuBandCompositor& bands, UiFontAtlas& fonts,
                        const MenuAssetBundle* assets, const IgnitionMenuController& menu,
@@ -76,11 +123,27 @@ class IgnitionMenuRenderer {
                         const IgnitionMenuController& menu, i32 fb_w, i32 fb_h,
                         const IgnitionMenuRenderOptions& opts);
 
+    void set_font_atlas(UiFontAtlas& fonts) noexcept { text_fonts_ = &fonts; }
+    bool has_beveled_fonts() const noexcept {
+        return text_fonts_ && text_fonts_->has_beveled_fonts();
+    }
+    void render_text(const MenuLayers& frame, std::span<const MenuText> captions,
+                     GLuint indexed_wave = 0);
+    void render_layers(const MenuLayers& frame);
+    void render_indexed_text(GlIndexedPipeline& pipeline, std::span<const u8> pixels,
+                             i32 width, i32 height, const PixelRect& canvas,
+                             i32 fb_w, i32 fb_h, GLuint target_fbo);
+
     MenuHitResult hit_test(f32 fb_x, f32 fb_y) const noexcept;
     const std::vector<MenuHitRect>& hit_rects() const noexcept { return hit_rects_; }
     PixelRect ui_canvas() const noexcept { return ui_canvas_; }
+    ProceduralChromeRenderer& procedural_chrome() noexcept { return proc_chrome_; }
 
   private:
+    struct Batch {
+        GLuint tex;
+        std::size_t first, count;
+    };
     struct Vertex {
         f32 x = 0.0f;
         f32 y = 0.0f;
@@ -90,18 +153,7 @@ class IgnitionMenuRenderer {
         f32 g = 1.0f;
         f32 b = 1.0f;
         f32 a = 1.0f;
-        f32 mode = 0.0f; // 0 = solid, 1 = RGBA tex, 2 = R8 alpha tex
-    };
-
-    struct CaptionDraw {
-        f32 x = 0.0f;
-        f32 y = 0.0f;
-        UiFontId font = UiFontId::lft_red_lite;
-        std::string text;
-        bool raw_lft = true;
-        bool centered = false;
-        f32 tint_r = 1.0f, tint_g = 1.0f, tint_b = 1.0f, tint_a = 1.0f;
-        bool is_notice = false;
+        f32 mode = 0.0f; // 0 = solid, 1 = RGBA, 2 = R8 alpha, 3 = color-keyed RGBA
     };
 
     struct SliderDraw {
@@ -129,12 +181,14 @@ class IgnitionMenuRenderer {
     static constexpr i32 kScratchPad = 40;
     static constexpr i32 kScratchW = kCanvasW + kScratchPad * 2;
 
+    ProceduralChromeRenderer proc_chrome_;
     const GlApi* gl_ = nullptr;
     GLuint prog_ = 0;
     GLuint vao_ = 0;
     GLuint vbo_ = 0;
     GLint u_screen_ = -1;
     GLint u_tex_ = -1;
+    GLint u_wave_ = -1, u_has_wave_ = -1;
 
     IndexedOverlaySlot band_slot_{};
     IndexedOverlaySlot text_slot_{};
@@ -160,12 +214,21 @@ class IgnitionMenuRenderer {
     std::vector<u8> merged_layer_;
     std::vector<u8> text_layer_;
     std::vector<u8> band_rgba_;
-    std::vector<CaptionDraw> captions_;
+    std::vector<SdfBandCapsule> capsules_;
+    std::vector<MenuText> captions_;
     std::vector<SliderDraw> sliders_;
     std::vector<FallbackBandDraw> fallback_bands_;
     std::vector<MenuHitRect> hit_rects_;
     std::vector<GlyphQuad> glyph_scratch_;
     std::vector<Vertex> verts_;
+    std::vector<Batch> batches_;
+    UiFontAtlas* text_fonts_ = nullptr;
+
+    void begin_batch(GLuint tex);
+    void finish_quads();
+    void draw_batches(UiFontAtlas& fonts, i32 fb_w, i32 fb_h, GLuint target_fbo, GLuint indexed_wave);
+    void append_text(UiFontAtlas& fonts, const MenuLayers& frame, const MenuText& cap,
+                     bool beveled, const MenuAssetBundle* keyed = nullptr);
 
     void compute_layout(UiFontAtlas& fonts, const MenuAssetBundle* assets,
                         const IgnitionMenuController& menu, i32 fb_w, i32 fb_h,
@@ -175,12 +238,22 @@ class IgnitionMenuRenderer {
     void draw_batch(GLuint tex, std::size_t first_vert, std::size_t count);
     void push_quad(f32 x0, f32 y0, f32 x1, f32 y1, f32 u0, f32 v0, f32 u1, f32 v1,
                    f32 r, f32 g, f32 b, f32 a, f32 mode);
+    enum class Captions { all, body, notices };
+    struct ForegroundOptions {
+        bool draw_fallback_bands = false;
+        bool draw_rgba_bands = false;
+        bool draw_rgba_logo = false;
+        bool draw_rgba_corners = false;
+        bool skip_indexed_lft = false;
+        Captions captions = Captions::all;
+        GLuint indexed_wave = 0;
+    };
     void render_foreground_pass(UiFontAtlas& fonts, const MenuAssetBundle* assets,
-                                i32 fb_w, i32 fb_h, GLuint target_fbo,
-                                bool draw_fallback_bands, bool draw_rgba_bands,
-                                bool draw_rgba_logo, bool draw_rgba_corners,
-                                const IgnitionMenuRenderOptions& opts,
-                                bool skip_indexed_lft = false);
+                                i32 fb_w, i32 fb_h, const IgnitionMenuRenderOptions& opts,
+                                ForegroundOptions pass);
+    void render_procedural_menu(UiFontAtlas& fonts, const MenuAssetBundle* assets,
+                                i32 fb_w, i32 fb_h, const IgnitionMenuRenderOptions& opts,
+                                const PixelRect& backdrop_canvas, bool overlay);
     void restore_gl_state() noexcept;
 };
 

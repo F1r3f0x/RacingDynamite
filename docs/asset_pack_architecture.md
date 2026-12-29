@@ -2,7 +2,7 @@
 
 This document specifies the design, manifest schema, dual resolution architecture (`LayeredVfs` + semantic `AssetRegistry`), renderer integration bridging `GL_RG8UI` indexed rendering and `RGBA8` true-color overrides, procedural HD chrome shaders, audio/intro override hooks, additive custom content rules, authoring tools, and phased implementation roadmap for adding new and high-resolution assets to **Racing Dynamite** (Enhanced Edition).
 
-> **Status**: **Design Specification & Phased Implementation Roadmap (Planned)**. Phases 1–5 strictly preserve the **zero-core-touch invariant** (`git diff port/core/ decomp/` empty). Phase 6 (additive gameplay content) operates zero-core-touch for single-slot custom track/car mounting and documents the exact opt-in, config-gated boundaries required to expand past 1997's 7-track / 11-car caps. **Play Original** remains completely unaffected, and the instant **`F1` / Gamepad `R3` Original ↔ Enhanced toggle** bypasses all HD and pack overrides whenever Original Graphics is active.
+> **Phase 2 menu chrome and beveled fonts are implemented**, including Pause and Results. HD badges, trophies and pack infrastructure remain planned. Phases 1–5 preserve the **zero-core-touch invariant** (`git diff port/core/ decomp/` empty). Phase 6 describes the limits on single-slot custom content and the optional core changes needed for larger rosters. **Play Original** remains unaffected. **`F1` / Gamepad `R3`** bypasses HD and pack overrides whenever Original Graphics is active.
 
 ---
 
@@ -161,7 +161,7 @@ Initially, every pack is a plain directory containing `pack.json` and referenced
 
 ### New `enhanced.json` Fields
 
-Extending [`EnhancedConfig`](../port/enhanced/include/rd/enhanced/enhanced_config.hpp) (schema remains backward-compatible with missing keys defaulting cleanly):
+[`EnhancedConfig`](../port/enhanced/include/rd/enhanced/enhanced_config.hpp) reads and writes `procedural_chrome` and `hd_fonts` in schema version 1. Missing keys use the defaults below. Unrecognized font modes also select `auto`. The `enabled_packs` and `hd_textures` fields are planned.
 
 ```json
 {
@@ -175,9 +175,9 @@ Extending [`EnhancedConfig`](../port/enhanced/include/rd/enhanced/enhanced_confi
 | Field | Values | Default | Behavior |
 | :--- | :--- | :--- | :--- |
 | `"enabled_packs"` | `string[]` (pack IDs, lowest → highest priority) | `["builtin_procedural_chrome"]` | Controls active packs and explicit override order. |
-| `"procedural_chrome"` | `bool` | `true` | Enables SDF `MENUBKG.DAT` bands, analytical rounded corners, and analytical wave transition in Enhanced mode. |
+| `"procedural_chrome"` | `bool` | `true` | Live **Enhanced Settings → GRAPHICS → HD CHROME** switch for menu and race capsules, hints, toasts, rounded corners and the iris. Works without a pack. |
 | `"hd_textures"` | `bool` | `true` | Enables the `RgbaSceneRenderer` path whenever active packs supply `RGBA8` `.TEX` overrides for the current scene. |
-| `"hd_fonts"` | `"auto"` \| `"lft"` \| `"beveled_ttf"` | `"auto"` | `"auto"` uses pack TTF overrides if present else retail `.LFT`; `"lft"` forces retail bitmaps; `"beveled_ttf"` prefers styled FreeType output. |
+| `"hd_fonts"` | `"auto"` \| `"lft"` \| `"beveled_ttf"` | `"auto"` | Live **GRAPHICS → HD FONTS** choice. AUTO follows HD CHROME. OFF selects `.LFT` bitmaps. ON requests beveled FreeType text regardless of chrome. |
 
 ---
 
@@ -198,10 +198,12 @@ flowchart TD
     REG --> CACHE["GpuAssetCache (RGBA8 mipmaps, LRU, hot-reload)"]
     CACHE --> OVL["HdOverlayPass (post-resolve RGBA8 quads + iris mask)"]
     CACHE --> RGBA3D["RgbaSceneRenderer (opt-in when HD .TEX active)"]
-    PM --> PROC["ProceduralChromeRenderer (SDF bands, corners, wave)"]
+    ENH --> UI["GlUiRenderer"]
+    UI --> MENU["IgnitionMenuRenderer"]
+    MENU --> PROC["rd_ui_gl ProceduralChromeRenderer (SDF bands, corners, wave)"]
     ENH --> PIPE["GlIndexedPipeline (bit-exact GL_RG8UI default path)"]
     PIPE --> OVL
-    PROC --> OVL
+    PIPE -->|"resolved menu or race scene"| MENU
     RGBA3D --> OVL
     OVL --> CLAY["ClayGlRenderer (port/ui/)"]
     CLAY --> IMGUI["ImGuiHost (racing_dynamite_tools only)"]
@@ -219,7 +221,8 @@ All new libraries, executables, and tests are registered in **both** [`port/CMak
 | Module / Directory | Target | Dependencies | Responsibility |
 | :--- | :--- | :--- | :--- |
 | `port/assets/` *(headless)* | `rd_assets_core` (STATIC) | `rd_core`, `nlohmann_json`, `libpng` | `IPackSource` (`FolderPackSource`), `PackManager`, `pack.json` validation, `LayeredVfs`, semantic `AssetRegistry`, PNG decoder, and retail template exporter logic. **Zero SDL/GL dependency** (fully headless-testable). |
-| `port/assets/` *(SDL3 + GL3)* | `rd_assets_gl` (STATIC) | `rd_assets_core`, `rd_ui_gl`, `SDL3`, `freetype2` | `GpuAssetCache` (lazy `RGBA8` upload, mipmaps, anisotropy, hot-reload), `HdOverlayPass` (ordered post-resolve quads with wave/iris mask uniforms), `ProceduralChromeRenderer` (SDF bands, corners, wave), and `IIntroClipSource`. |
+| `port/assets/` *(SDL3 + GL3)* | `rd_assets_gl` (STATIC) | `rd_assets_core`, `rd_ui_gl`, `SDL3`, `freetype2` | `GpuAssetCache` (lazy `RGBA8` upload, mipmaps, anisotropy, hot-reload), `HdOverlayPass` (ordered post-resolve quads with wave/iris mask uniforms) and `IIntroClipSource`. |
+| `port/ui/` | `rd_ui_gl` | SDL3, OpenGL 3.3 Core | `IgnitionMenuRenderer::render_layers` coordinates the foreground with `ProceduralChromeRenderer` bands, corners and iris in the resolved framebuffer. |
 | `port/enhanced/` | `rd_enhanced` / `rd_enhanced_sdl` | `rd_assets_gl` *(new)* | Wires `AssetRegistry` into `HdInGameMenuRenderer`, `GlRaceRenderer` (including native Pause/Results + `RgbaSceneRenderer`), and `EnhancedRunner` (loading screens, intros, `F2` pack manager). |
 | `port/mod_tools/` | `racing_dynamite_tools` | `rd_mod_tools`, `rd_assets_gl` | Adds `--export-assets OUT_DIR` CLI template exporter and dockable **Asset Pack Inspector** (`IModTool`) with texture preview and one-click hot-reload. |
 | `port/tests/` | `rd_assets_tests`, `rd_assets_gl_tests` | `rd_assets_core` / `rd_assets_gl` | CTest suites verifying manifest parsing, priority stacking, path-traversal rejection, `LayeredVfs`, per-asset fallback, procedural SDF rendering, iris masking, and `F1`/`R3` bypass. |
@@ -315,24 +318,40 @@ Keep `GlIndexedPipeline` untouched for all un-overridden retail sprites and LUT 
   - If `AssetRegistry` has an `RGBA8` override for that Asset ID, **skip** writing the sprite into the `GL_RG8UI` scratch buffer and push a sorted `HdQuad` (layer index, logical `320×200` or HUD viewport rect, pivot/origin, rotation angle, scale, tint/alpha, linear mipmapped texture handle).
   - If no override exists, execute the exact existing `GL_RG8UI` path unchanged.
 - **Wave & iris mask synchronization**: Supply the active wave/iris transition progress (`m.opening_timer` / `m.pending_callback` / countdown wave) to `HdOverlayPass`'s fragment shader so HD logos, banners, and cards are clipped and darkened identically during *Ignition*'s circle wave transitions instead of floating above them.
-- **Native-resolution Enhanced Pause & Results**: Move Enhanced `draw_pause_overlay` and `draw_results_overlay` off the `320`-wide core scratch buffers (`ctx.world.pause.scratch`, `ctx.world.raster.result_layer`) onto the native-res band + font + badge renderer (reading `ctx.world.pause` and `ctx.world.results` strictly read-only) so procedural SDF bands, HD rank badges, HD trophies, and beveled fonts render natively at 1080p/1440p/4K.
+- **Pause and Results artwork** – The bands and beveled text already render at framebuffer resolution. Future `HdOverlayPass` work adds pack fonts, rank badges and trophies to the same foreground. Read `ctx.world.pause` and `ctx.world.results` without modifying their contents.
 - **HD track loading screens**: In `EnhancedRunner`, check `AssetRegistry` for `loading.track.<track_index>` (plus `ui.loading_emblem`) before falling back to `GlFrameBlitter::draw_frame_4_3()`.
 
 ### 5.2 Procedural HD Chrome (`ProceduralChromeRenderer`)
 
-When `cfg.procedural_chrome` is `true` (and Original Graphics is off), replace three low-res geometric assets directly with analytical GLSL 330 shaders:
+[`ProceduralChromeRenderer`](../port/ui/src/procedural_chrome.cpp) implements three GLSL 330 Core passes in `rd_ui_gl`. The pre-game edition picker enables them even when it uses the fallback backdrop and fonts. Enhanced Edition enables them when **HD CHROME** is on and Original Graphics is off. Switching HD CHROME off restores bitmap bands, corner sprites and indexed `kWaveFrag`. The switch leaves layout and hit rectangles unchanged.
 
-1. **`MENUBKG.DAT` SDF Band Shader**: Reconstructs the exact 19-row stepped pill geometry documented in [`menubkg_dat.md`](formats/menubkg_dat.md) — outer white/black/white metallic chrome bevel, S-curve stepped left/right joins between adjacent `MenuBandRow` items, translucent red/blue interior tint sampling the resolved backdrop texture (matching `MENU.TAB`/`.PAN` visual tone), and soft 2-logical-px drop shadow — rendered natively at framebuffer resolution.
-2. **Analytical Rounded Screen Corners**: Replaces the four `20×20` `N_SYSGFX.PIC` corner masks (`idx 229` black + `idx 1..5` shadow steps) with a quarter-circle SDF and smooth anti-aliased inner shadow ring.
-3. **Analytical Wave Transition**: Replaces the `800×405` `uGrad` texture lookup in `kWaveFrag` ([`gl_indexed_pipeline.cpp`](../port/ui/src/gl_indexed_pipeline.cpp)) with continuous radial math in GLSL, preserving exact transition timing while eliminating stair-stepping on 1440p/4K displays (with an optional flag to keep the classic 5-step banded shade look).
-4. **Beveled FreeType Font Pass**: Extends [`UiFontAtlas`](../port/ui/src/ui_font_atlas.cpp) and `kTextFrag` with a multi-pass/SDF metallic bevel + vertical gradient + drop-shadow shader mode matching *Ignition*'s embossed red/blue `.LFT` typography, with full Unicode/lowercase support and zero pixelation at any DPI.
+1. **Bands** use the [retail cross-section](formats/menubkg_dat.md) as a reference. Each `MenuBandRow` gives a text span starting at `x + 13` and a center at `cell * 19 + offset + 12 + 7.5`. Each label and value has its own 22-unit-high capsule with round ends, a white/black/white rim, translucent crimson or cobalt fill and an offset shadow. The 19-unit row pitch lets the three-unit rims overlap. The shader uses the nearer capsule's distance at each pixel, so the ends stay round even on equal-width rows. Each column, banner and tooltip draws separately.
+2. **Corners** use a rounded box over the backdrop or race viewport. A radius of one twelfth of the box height replaces the four `20×20` sprites. The edge fades to black through a soft inner shadow. During a race the radius is capped at the scaled HUD corner size to keep the timer legible.
+3. **Iris** uses the existing transition progress. The vertical radius is `4 × progress × canvas height / 200` and the horizontal radius scales by `0.75 × canvas width / canvas height`. The outer 14% feathers to black. An active iris at progress ≤ 0.01 is fully black before notices. The shader needs no gradient texture.
+
+In Enhanced Edition, [`GlUiRenderer`](../port/enhanced/src/gl_ui_renderer.cpp) owns one [`IgnitionMenuRenderer`](../port/ui/src/ignition_menu_renderer.cpp). Its `render_layers` method draws the requested layers into the resolved target in order. Bands come first, followed by foreground content, rounded corners, the iris and active notices. This also applies to offscreen wipe targets.
+
+- **Controller pages** include Enhanced Settings, the network dialog and retail pages `0..23`. [`HdInGameMenuRenderer`](../port/enhanced/src/hd_in_game_menu_renderer.cpp) supplies the indexed scene and uses the same controller path for all 24 retail pages. The backdrop, logo and showcase hooks finish before resolve. Captions and sliders follow the capsules. For bitmap glyphs, the foreground shader removes the matching retail band fill. Settings over a paused race omits the logo and corners.
+- **Language Selection and idle credits** retain their `320×200` positions on a 4:3 canvas. `HdInGameMenuRenderer` draws the flags or credits artwork into the indexed scene. It submits credit rows, foreground text, corners, iris and notices to the shared renderer.
+- **Race menus** use [`GlRaceRenderer`](../port/enhanced/src/gl_race_renderer.cpp) to supply Pause, quit and restart confirmations, Results and retry choices. The shared renderer places capsules below labels, icons and scores. It respects the row reveal in Results and draws the race corners and iris. The HUD retains its retail fonts, sprites and scale.
+- **Hints and toasts** use Clay layout. `ClayGlRenderer` borrows the menu's chrome renderer for `ignition_pill` commands and multiplies the capsule opacity by the toast fade.
+
+#### Beveled menu text
+
+[`UiFontAtlas`](../port/ui/src/ui_font_atlas.cpp) searches Linux system font directories for a bold sans-serif face. The search prefers Liberation Sans Bold and also accepts DejaVu Sans Bold, Noto Sans Bold and Fira Sans Bold. [The glyph builder](../port/ui/src/beveled_font.cpp) fits FreeType outlines to the bitmap cells at six times their size. It uses the height of H for the cap height and its fitted width as the horizontal scale limit for capitals. This keeps the strokes of I, M and V consistent even in unusually wide `MINI.LFT` cells. Narrower cells still constrain the outline. FreeType strokes each outline in black. Two offset copies of the glyph mask put a thin highlight along the upper left edge and a shadow along the lower right edge. The renderer generates the atlas on first use, uploads it with mipmaps and releases the temporary pixels. The face stays a solid color. Focused choices use bright yellow (`#FFF100`), inactive choices use a deeper yellow (`#DCB700`) and disabled choices stay gray.
+
+The pre-game picker, menu captions, credits, Pause, Results, hints and toasts share this style. The renderer measures each line with the original `.LFT` advances and accent codes. It scales standard HD text and letter spacing together to 92% around the center of each line. The shared menu controller uses 104% for focused option descriptions and footer instructions. The renderer measures tooltips at this size before wrapping them to one or two lines, then sizes the blue band to each line. Long lines fit within 396 logical units for tooltips and 444 for footers. Columns, line spacing, button capsules, hit rectangles and reveal boundaries keep their original positions. Race menus use the zero extra spacing set by `rd_font_menu`. Editable lowercase letters and punctuation have separate cells from the retail accents. Missing shapes fall back to retail glyphs. With HD FONTS forced on and HD CHROME off, the final indexed wave pass saves the light level above the two coverage bits of the `RG8UI` texture. The menu shader uses that level to shade letters and sliders before it draws notices. Both HD settings work without a pack. Original Graphics bypasses both, including on wipe targets.
+
+On both Car Select pages, each of the eleven 186×61 cards in `BILAR.PIC` already contains ACC, TURBO, SPEED and GRIP. When a beveled font is available and active, the renderer copies the selected card and fills each label area with the background color from the same row. It fits the scaled glyphs to 92% of the original area’s width and height, aligned to the right and centered vertically. The fit uses the visible glyph bounds on both axes so the scale applies once. The labels scale with the preview. The gauges and vehicle logos keep their original pixels. HD FONTS OFF and the bitmap fallback use the unmodified card. At the midpoint of a car change, the card and its labels shrink to zero together.
+
+**Remaining Phase 2 work** covers HD rank badges and trophies. Their retail sprites remain in use.
 
 ### 5.3 True-Color 3D `.TEX` Overrides (`RgbaSceneRenderer`)
 
 Because `GlIndexedPipeline` rasterizes 3D triangles into `GL_RG8UI` and performs per-pixel `.TAB`/`.SHD`/`transparency` LUT lookups, true-color HD `.TEX` pages cannot be blended inside `GL_RG8UI`. A clean hybrid switch preserves both parity and HD capability:
 
 - **Default (zero HD `.TEX` overrides active for the current scene)**: Uses the existing **100% bit-exact `GL_RG8UI` `GlIndexedPipeline`** with zero behavioral or performance change.
-- **HD 3D mode (`cfg.hd_textures == true` AND at least one active `.TEX` override matches the current scene)**: Routes `GlRaceRenderer`, `HdMenuBackdrop`, and `HdInGameMenuRenderer::render_menu_cars_3d` through **`RgbaSceneRenderer`**, targeting an `RGBA8` color FBO while reusing:
+- **HD 3D mode** applies when `cfg.hd_textures` is true and an active pack supplies a `.TEX` override for the scene. `GlRaceRenderer`, `HdMenuBackdrop` and `HdInGameMenuRenderer::render_menu_cars_3d_mapped` would use `RgbaSceneRenderer` with an `RGBA8` target and the following shared features.
   - Identical 64-bit Hor+ projection and frustum culling ([`lisa_projection.cpp`](../port/enhanced/src/lisa_projection.cpp)).
   - Identical `16,384`-bucket painter's order and [`TrackSeamStitcher`](../port/enhanced/include/rd/enhanced/track_seam_stitcher.hpp).
   - **Per-page hybrid binding**: overridden pages bind mipmapped, anisotropically filtered `RGBA8` textures (with optional sub-rect patch compositing at load time onto an upscaled page copy); un-overridden pages bind retail indexed pixels resolved through the live `256×1` palette texture (supporting partial HD texture packs seamlessly).
@@ -390,7 +409,7 @@ Any future expansion must be gated behind an explicit opt-in Enhanced config str
    - Exported retail PNGs are generated locally by the user and **never** committed to Git.
 2. **In-Game Pack Manager (`F2` Enhanced Settings → Asset Packs)**:
    - Enables/disables and reorders discovered packs (saving `"enabled_packs"` atomically to `<profile>/enhanced.json`).
-   - Exposes live toggles for **Procedural Chrome**, **HD Textures**, and **HD Fonts** (`Auto` / `Original .LFT` / `Beveled TTF`).
+   - Adds **HD Textures** alongside the existing **HD CHROME** and **HD FONTS** settings.
 3. **Mod Tools Inspector (`racing_dynamite_tools` — `AssetPackInspectorTool : IModTool`)**:
    - Lists every registered Asset ID, shows the winning pack (or `retail fallback`), dimensions, and override format.
    - Displays live `RGBA8` texture previews and `pack.json` validation warnings.
@@ -403,7 +422,7 @@ Any future expansion must be gated behind an explicit opt-in Enhanced config str
 | Phase | Scope | Verification Gate |
 | :--- | :--- | :--- |
 | **Phase 1** | `rd_assets_core`: `IPackSource` (`FolderPackSource`), `PackManager`, `pack.json` parser/validator, `LayeredVfs`, semantic `AssetRegistry`, PNG decoder, and `--export-assets` template exporter. Dual CMake + Ninja wiring. | `rd_assets_tests` passes in `build-san` & `build-rel` (priority stacking, partial fallback, path-traversal rejection, `LayeredVfs`, exporter round-trip); `git diff port/core/ decomp/` empty. |
-| **Phase 2** | `ProceduralChromeRenderer` (`MENUBKG.DAT` SDF bands, analytical corners, analytical wave), beveled FreeType font shader in `UiFontAtlas`, and native-res Enhanced Pause & Results overlays. | `rd_assets_gl_tests` renders cleanly at `1080p`/`1440p`/`4K` with zero GL/ASan/UBSan errors; `F1`/`R3` restores exact classic visuals. |
+| **Phase 2** | **Implemented** shared SDF bands, analytical corners and iris, beveled FreeType text, live HD CHROME and HD FONTS settings and Original Graphics bypass. **Remaining** HD badges and trophies. | `rd_ui_gl_tests` checks 1080p, 1440p and 4K rendering and GL cleanup. `rd_enhanced_tests` checks persistence and live changes. `rd_enhanced_gl_tests` checks glyphs, both render paths, blackout, notices, Pause confirmations and Results reveal. Run Release and ASan/UBSan builds. |
 | **Phase 3** | `GpuAssetCache` + `HdOverlayPass` wired into `HdInGameMenuRenderer`, `GlRaceRenderer::draw_hud_viewport`, and `EnhancedRunner` loading screens (with wave/iris masking). | Partial-pack override + fallback GL tests, iris-wipe clipping check, and `F1`/`R3` instant bypass test (`run_instant_classic_toggle_check`). |
 | **Phase 4** | Audio overrides (`LayeredVfs` + `pack.json` `"audio"` via `libsndfile`) and `IIntroClipSource` (`PngSequenceIntroSource` synced to `ctx.intro.clip`/`frame` & `rd_menu_fade`). | Audio bank/music override tests and synthetic frame-sequence intro sync/skip tests pass in `build-san` & `build-rel`. |
 | **Phase 5** | `RgbaSceneRenderer` opt-in 3D `RGBA8` pipeline supporting whole-page and sub-rect `.TEX` overrides across `MENUCAR.TEX`, `TEST.PFM`, and race tracks (hybrid per-page fallback + `fit_lut_blend_table` shading). | Partial HD `.TEX` fallback GL test across `1080p`/`1440p`/`4K`, zero-override bit-exact `GL_RG8UI` parity unchanged, and recorded `rd_enhanced_gl_tests --bench` frame-time check. |
@@ -414,8 +433,8 @@ Any future expansion must be gated behind an explicit opt-in Enhanced config str
 ## 10. Recorded Pitfalls & Architectural Invariants
 
 1. **Zero-core-touch & `F1`/`R3` instant Classic bypass**: Never mutate `ctx.primary_surface`, `ctx.menu_graphics`, `ctx.world`, or `IGN_WIN.BTZ` when resolving or rendering HD overrides. When `classic_graphics` is enabled, bypass `AssetRegistry`, `ProceduralChromeRenderer`, `HdOverlayPass`, `RgbaSceneRenderer`, and `IIntroClipSource` completely.
-2. **4-pass GL 3.3 Core state hygiene**: Every pass boundary (`GlIndexedPipeline → GlFrameBlitter → HdOverlayPass / ClayGlRenderer → ImGuiHost`) must explicitly restore `BindFramebuffer(0)`, viewport, `GL_SCISSOR_TEST`, `GL_DEPTH_TEST`, `GL_BLEND`, VAO `0`, and `GL_TEXTURE0`.
-3. **Resolution-independent logical coordinates**: Express all overrides relative to `320×200` (4:3 UI safe area) or logical HUD viewport units with explicit `pivot` / `logical_size` metadata so `2×`, `4×`, and `8×` replacements align identically without hardcoded pixel dimensions.
+2. **4-pass GL 3.3 Core state hygiene**: Every pass boundary (including post-resolve menu chrome) must explicitly restore `BindFramebuffer(0)`, viewport, `GL_SCISSOR_TEST`, `GL_DEPTH_TEST`, `GL_BLEND`, VAO `0`, and `GL_TEXTURE0` with texture 2D unbound.
+3. **Resolution-independent logical coordinates** – Controller pages use `480×360` square-pixel units. Other callers pass their scene rectangle and logical dimensions to `render_layers`. Keep retail page geometry and race overlays aligned with their source viewport.
 4. **Preserve dynamic lighting & transition effects**: Weather darkening, lightning flashes, `MENU.TAB` translucency, and circle/iris wave wipes must be passed as uniforms/masks to `HdOverlayPass` and `RgbaSceneRenderer` so HD assets integrate naturally rather than looking pasted over the scene.
 5. **Security & path-traversal validation in `pack.json`**: Reject absolute paths, `..` traversal components, and symlinks escaping a pack or profile root (matching [`profile.hpp`](../port/apps/racing_dynamite/profile.hpp) conventions). Enforce bounded PNG dimensions (e.g., `<= 8192×8192`) and bounded file sizes before allocation.
 6. **Dual build wiring & storage hygiene**: Register all new sources, libraries, and tests in **both** [`port/CMakeLists.txt`](../port/CMakeLists.txt) and [`port/configure_ninja.py`](../port/configure_ninja.py). Keep exported retail PNGs, user packs, and large binary assets out of Git to honor the workspace storage discipline.

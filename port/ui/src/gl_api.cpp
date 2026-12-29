@@ -84,6 +84,7 @@ bool load_gl_api(GlApi& api, std::string* error) {
     RD_LOAD_GL(Uniform1f);
     RD_LOAD_GL(Uniform2f);
     RD_LOAD_GL(Uniform4f);
+    RD_LOAD_GL(Uniform4fv);
 
     RD_LOAD_GL(GenVertexArrays);
     RD_LOAD_GL(DeleteVertexArrays);

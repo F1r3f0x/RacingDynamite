@@ -40,7 +40,7 @@ flowchart TD
     ORIG --> CORE["port/core/ (librd_core.a) - UNTOUCHED 36 Hz sim / 72 Hz physics / AI / audio / .BTZ / .GST"]
     ENH -->|"Advances active races in 28 ms steps"| CORE
     ENH --> SNAP["Interpolation Snapshotter - prev and curr poses, cameras, .POS, particles, weather"]
-    SNAP --> REND["Enhanced GPU Renderer (port/enhanced/) - OpenGL 3.3 Core, arbitrary WxH, Hor+, scaled HUD/Pause/Results, Settings UI"]
+    SNAP --> REND["Enhanced GPU Renderer (port/enhanced/) - OpenGL 3.3 Core, Hor+, scaled HUD, shared menu renderer"]
     REND --> SDL["SDL3 Backend (port/backends/sdl3/) - Window, OpenGL context, input, gamepad, audio"]
 ```
 
@@ -49,7 +49,7 @@ flowchart TD
 | Module | CMake / Ninja Target | Responsibility |
 | :--- | :--- | :--- |
 | `port/launcher/` | `rd_launcher` | Media detection, CD/ISO/CUE/GOG/`innoextract` extraction, `toc.json` generation, asset validation, `launcher.json`, and SDL3 Launcher UI. |
-| `port/enhanced/` | `rd_enhanced` | `EnhancedRunner` (`EnhancedClock`, `EnhancedVideoProxy`, `EnhancedInputProxy`), `InterpolationState`, OpenGL 3.3 Core GPU renderer, scaled overlays/HUD/Pause/Results/Wave, in-game Enhanced Settings UI, `enhanced.json`, and `enhanced_save.json` extension helpers. |
+| `port/enhanced/` | `rd_enhanced` / `rd_enhanced_sdl` | `EnhancedRunner` and HAL proxies, interpolation, OpenGL 3.3 Core scene providers, scaled HUD, shared menu renderer, Enhanced Settings and profile extensions. |
 | `port/backends/sdl3/` | `rd_backend_sdl3` | Unmodified faithful SDL3 backend for Original Edition; exposes SDL3 window/input/gamepad/audio/GL primitives for Launcher, Main Menu, and Enhanced Edition. |
 | `port/apps/racing_dynamite/` | `racing_dynamite` | Single executable orchestrating CLI flags, Launcher, 3-option Main Menu, unified profile routing, and launching Original or Enhanced mode. |
 | `port/core/` | `rd_core` (**untouched**) | Faithful 36 Hz simulation / 72 Hz physics, AI, audio mixer, `.BTZ`/`.GST` formats, and original 320×200 / 640×480 / 800×600 renderer (`git diff port/core/ decomp/` remains empty). |
@@ -119,6 +119,8 @@ All JSON writes use atomic temporary-file + `rename()` replacement matching [`pr
   "interpolation": true,
   "menu_filter": "nearest",
   "menu_backdrop_aspect": "cover",
+  "procedural_chrome": true,
+  "hd_fonts": "auto",
   "classic_resolution": "320x200",
   "perf_overlay": false
 }
@@ -179,7 +181,7 @@ Once assets are validated, the executable displays a minimal **Main Menu** conta
 2. **Play Enhanced** — launches `EnhancedRunner` (`port/enhanced/`) with the OpenGL 3.3 Core GPU renderer and frame interpolation (sharing `<profile>/IGN_WIN.BTZ` and `<profile>/GHOSTS/`, plus `enhanced.json` / `enhanced_save.json`).
 3. **Exit** — closes the application cleanly.
 
-No Enhanced Settings appear in the pre-game Main Menu.
+The picker requests procedural capsules and beveled fonts. It can run with the fallback fonts and backdrop. Enhanced Settings is available only inside Enhanced Edition.
 
 ### CLI Options
 
@@ -220,6 +222,8 @@ Settings freeze the local simulation in offline play. LAN sessions keep polling 
 | **Frame Interpolation** | `On`, `Off` | Smooth high-FPS rendering between 28 ms simulation steps. |
 | **Menu Scaling Filter** | `Nearest`, `Linear` | Controls filtering for 4:3 pillarboxed 320×200 original menus and `.CDP` intro clips. |
 | **Classic Resolution** | `320×200`, `640×480`, `800×600` | Sets the software resolution used by Original Graphics mode (`F1` / `R3`); updates live when toggled on. |
+| **HD Chrome** | `On`, `Off` | Draws native-resolution capsules for menus, Pause, confirmations, Results, retry choices, hints and toasts. Also controls rounded corners and the iris. Defaults to On and applies immediately. |
+| **HD Fonts** | `Auto`, `Off`, `On` | Auto follows HD Chrome. Off uses retail bitmaps. On requests beveled FreeType text even on bitmap bands. The race HUD stays unchanged. |
 | **3D Seam Repair** | `On`, `Off` | Load-time 3D static-track seam stitcher (`TrackSeamStitcher`) that closes 1997 `.MSH` T-junction wedges and narrow open slits (`loop3`/`loop4`/`ribbon`) with live UV sampling and exact painter's-order buckets. Active in Enhanced mode only (`repair_track_seams` in `enhanced.json`, default `On`). |
 | **Performance Overlay** | `Off`, `On` | Real-time FPS, sparkline, loop/renderer breakdown, and runtime info HUD (also toggled anytime with **`F3`**). |
 | **Actions** | `Apply`, `Reset Defaults`, `Back` | Persists to `<profile>/enhanced.json`; never touches `IGN_WIN.BTZ`. |
@@ -281,10 +285,10 @@ Ephemeral session debugging tools (not persisted to `enhanced.json`) designed fo
   - Enforces pure RGB `(0, 0, 0)` 4:3 pillarboxes and split-screen divider even on `CARIB` (where `pal[0] != (0, 0, 0)`).
 - **Overlays & Non-Race Presentation**:
   - **Race HUD**: integer-scaled (`Auto` or `1×–4×`) reading `ctx.world.raster` small/normal/wide sheets, `ctx.world.instruments`, `ctx.fonts`, and `ctx.sprites` — covering speedometer dial/needle (computed directly from current/interpolated `needle_angle` without double-stepping `rd_hud_needle`), turbo bar (with bezel rect `27` composited in `hud_fg_` *after* `rd_hud_bar`, matching `hud.cpp`), gear indicator, lap/split/position readouts, road signs, Pursue progress bar, notifications, start lights, and finish panels. Overlays use dedicated persistent `GL_R8UI` texture slots (`hud_bg_tex_[2]`, `hud_fg_tex_[2]`, once-cached `corner_tex_[4]`, `misc_overlay_tex_`) and per-viewport `HudBgCacheKey`/`HudFgCacheKey` subframe caching to avoid per-frame texture reallocations and redundant CPU/GPU uploads.
-  - **Pause & Results**: scaled panel compositing through `.PAN` matching the active Enhanced resolution.
-  - **Sky/Horizon, Corners & Split Divider**: supports all 7 tracks (including CARIB horizon height with `g = 0`), screen corners, and split-screen divider at arbitrary `W × H`.
-  - **Wave Transitions**: GPU shader resampling the `405×800` gradient table through `.PAN` to arbitrary `W × H`.
-  - **HD In-Game Menus & `.CDP` Intros**: All 25 in-game menu pages (including 3D spinning `MENUCAR.MSH` previews and native-resolution `TEST.PFM` moving backdrop in `Cover` or `4:3` framing) render at native resolution via `HdInGameMenuRenderer` ([`ui_framework_plan.md`](ui_framework_plan.md)), while `.CDP` intros and Original-mode menus present pillarboxed at 4:3 with selectable `Nearest` / `Linear` filtering.
+  - **Menu ownership** – `GlUiRenderer` owns one `IgnitionMenuRenderer` in Enhanced Edition. Both scene providers use its [shared rendering layers](enhanced_menu_system_plan.md#rendering-responsibilities). The resolved framebuffer receives capsules, foreground, corners, iris and notices in order.
+  - **Pause and Results** – `GlRaceRenderer` supplies each Pause choice, quit and restart confirmations, Results rows and retry choices. The foreground keeps the core labels, icons and scores. Clip bands and text to the same reveal width as each row. With HD CHROME off, use the indexed panels and track `.PAN`. HD FONTS controls the lettering independently.
+  - **Sky, corners and split divider** – All seven tracks support arbitrary resolutions. Keep the existing split-screen rules for corner visibility. HD CHROME draws analytical corners and iris transitions. The bitmap path uses corner sprites and the `800×405` gradient table.
+  - **Menus and intros** – `HdInGameMenuRenderer` supplies the moving `TEST.PFM` backdrop, spinning `MENUCAR.MSH` previews, flags and credits. It routes pages `0..23` through the menu controller and sends Language Selection and credits to the same renderer. Original Graphics and `.CDP` intros use 4:3 frame blits with selectable filtering.
 - **Instant Original ↔ Enhanced Graphics Toggle (`F1` / Gamepad `R3`)**: Unified session-wide toggle across both active races and in-game menus (disabled on Language Selection page `24` and intros; ephemeral, never written to `enhanced.json`). Uses a GPU horizontal cross-wipe (`GlHorizontalWipe`: smooth HD crimson-gold frontier into Enhanced, chunky `160×100` pixelated wipe into Classic), waits for a fresh `ctx.primary_surface` before showing Classic when the previous frame skipped software drawing, preserves the active Original resolution (`320×200`, `640×480`, `800×600`) across in-race swaps without dropping to `320×200`, and unblocks legacy display keys (`Numpad +`/`-`, `-`/`=`) while Original mode is active.
 
 ---
@@ -340,7 +344,7 @@ Menu animations render smoothly at high FPS in Enhanced mode without altering Or
 6. **Instant Original Graphics Toggle (`F1` / Gamepad `R3`)** *(Implemented)*:
    - Added press-edge `kScanF1` (`59`) interception in `EnhancedInputProxy` and `SDL_GAMEPAD_BUTTON_RIGHT_STICK` (`R3`) handling in `EnhancedSdlInput`.
    - Added `GlUiRenderer::draw_indexed_4_3`, fading top-center `draw_mode_toast`, and stacked pause-menu `[F1 / R3]` hint in `draw_settings_badge`.
-   - Wired in-race switching directly from `ctx.primary_surface` (nearest-neighbor 4:3 pillarboxed) while keeping `InterpolationState` snapshots warm, unblocking legacy display keys (`Numpad +`/`-`, `-`/`=`) in Original mode for live `320×200`/`640×480`/`800×600` stepping, and resetting to Enhanced on return to main menu.
+   - Wired in-race switching from `ctx.primary_surface` and kept interpolation snapshots active. The mode persists across races and menus for the session. Original Graphics allows `Numpad +`/`-` and `-`/`=` to select `320×200`, `640×480` or `800×600`.
 7. **Renderer Performance Optimization Pass** *(Implemented)*:
    - Fixed the screen-space `all_front` clip-`w` test (`v.w > 0.01f` instead of `kLisaNearW`), eliminating full-viewport fallback snapshots on 2D billboards, rain lines, and points.
    - Replaced the `32×32` tile bitmask with an exact pixel-AABB overlap batcher (`BlendRect` + union-bbox fast-reject) and shared quad `group_id`s so 2-triangle quads never self-split.
@@ -383,5 +387,5 @@ Menu animations render smoothly at high FPS in Enhanced mode without altering Or
 10. **Near-clip `depth_bias`**: `rd_race_display(1/2)` (640×480 / 800×600) uses `depth_bias = 10.0`, not mode-0's `25.0`. Using `25.0` adds `+180` to `depth_sum`, letting near-camera cliff/tunnel triangles occlude the whole screen.
 11. **`.MSH` T-junction cracks**: The 1997 track meshes contain 1–2 px T-junction cracks hidden in software only because software does not clear between frames. Use world-relative `(obj_pos + v) - cam_pos` transforms for unrotated chunks plus the `g == 1u`-only seam-seal pass (`kSeamFrag`) so open sky and `g == 2u` tree/fence cutouts stay untouched.
 12. **Integer `GL_RG8UI` FBO rules**: Clear integer attachments with `glClearBufferuiv` (never `glClear`), disable `GL_SCISSOR_TEST` around `glBlitFramebuffer` (which is scissor-clipped), and keep distinct sampler texture units bound in OpenGL 3.3 Core so `sampler2D` and `usampler2D` uniforms never collide on unit `0`.
-13. **Classic toggle GL state & texture cache isolation**: `GlRaceRenderer::resolve_to_screen` leaves `GL_TEXTURE1` active, so `GlUiRenderer::draw_indexed_4_3` must explicitly bind FBO `0`, disable `GL_SCISSOR_TEST`, and activate `GL_TEXTURE0` before binding/uploading `frame_tex_`. Classic race frames read `ctx.primary_surface` directly (avoiding suppressed/1-tick-lagged `video_proxy.last_frame()`) and tag uploads with `(1ull << 62) | race_surface_generation` so they never collide with menu `CapturedFrame::generation`.
+13. **Classic toggle GL state and texture cache isolation** – Original Graphics bypasses HD CHROME and HD FONTS for menus and races, including wipe targets. Use `video_proxy.last_frame()` for menus and a fresh `ctx.primary_surface` for races. Tag race uploads with `(1ull << 62) | race_surface_generation` to keep them separate from menu frames. Each draw must restore framebuffer and texture unit zero.
 14. **Blended batcher & overlay texture pitfalls**: (a) `make_screen_vert()` emits `w = 1.0f < kLisaNearW (4.0f)`, so `all_front` must test `w > 0.01f` rather than `kLisaNearW` to avoid full-viewport fallback copies on billboards/lines/points; (b) 2-triangle quads must share a `group_id` so adjacent shared-edge triangles do not self-split blended batches; and (c) reusing a single `GL_R8UI` texture across differently sized overlays (`hud_bg_`/`hud_fg_` vs `20×20` corners) triggers `glTexImage2D` reallocations and GPU pipeline stalls every frame — keep dedicated persistent slots and cache unchanging HUD subframes.

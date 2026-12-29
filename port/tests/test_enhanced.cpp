@@ -358,8 +358,12 @@ void test_input_proxy() {
 }
 
 void test_settings_menu_and_btz_safety(const std::filesystem::path& tmp) {
+    using rd::enhanced::HdFonts;
     rd::enhanced::EnhancedSettingsMenu menu;
     rd::enhanced::EnhancedConfig cfg{};
+    require(cfg.procedural_chrome, "HD CHROME must default to ON");
+    require(cfg.hd_fonts == HdFonts::auto_select && cfg.use_hd_fonts(),
+            "HD FONTS must default to AUTO with HD CHROME enabled");
     menu.open(cfg, false, false);
     require(menu.current_page_id() == "hub", "settings menu must open on hub page");
     require(menu.row_count() == 6, "hub page must have 6 rows");
@@ -413,13 +417,37 @@ void test_settings_menu_and_btz_safety(const std::filesystem::path& tmp) {
     require(r.page_changed && !r.close_requested && menu.current_page_id() == "hub",
             "cancel on display subpage must pop to hub");
 
-    // Enter GRAPHICS subpage and cycle all 4 toggles/cyclers
-    require(menu.enter_page("graphics") && menu.row_count() == 5, "graphics page must have 5 rows");
-    for (int row = 0; row < 4; ++row) {
+    // Enter GRAPHICS and change all six options.
+    require(menu.enter_page("graphics") && menu.row_count() == 7 && menu.controller().subpage_count() == 1,
+            "all 7 graphics rows must fit on one page");
+    require(menu.row_label(4) == "HD CHROME" && menu.row_value(4) == "ON");
+    require(menu.row_label(5) == "HD FONTS" && menu.row_value(5) == "AUTO");
+    require(menu.row_label(6) == "BACK");
+    for (int row = 0; row < 5; ++row) {
         menu.select_row(row);
         r = menu.handle_input(rd::enhanced::MenuInput::right);
         require(r.live_apply, "graphics row live_apply failed: " + menu.row_label(row));
     }
+    require(!menu.working_config().procedural_chrome && menu.row_value(4) == "OFF" &&
+                !menu.working_config().use_hd_fonts(),
+            "AUTO fonts must switch off with HD CHROME");
+    r = menu.handle_input(rd::enhanced::MenuInput::confirm);
+    require(r.live_apply && menu.working_config().procedural_chrome && menu.row_value(4) == "ON" &&
+                menu.working_config().use_hd_fonts(),
+            "AUTO fonts must switch back on with HD CHROME");
+    menu.select_row(5);
+    r = menu.handle_input(rd::enhanced::MenuInput::right);
+    require(r.live_apply && menu.row_value(5) == "OFF" &&
+                menu.working_config().hd_fonts == HdFonts::lft && !menu.working_config().use_hd_fonts(),
+            "HD FONTS OFF must select LFT text with HD CHROME enabled");
+    menu.select_row(4);
+    menu.handle_input(rd::enhanced::MenuInput::left);
+    menu.select_row(5);
+    r = menu.handle_input(rd::enhanced::MenuInput::confirm);
+    require(r.live_apply && menu.row_value(5) == "ON" &&
+                menu.working_config().hd_fonts == HdFonts::beveled_ttf &&
+                !menu.working_config().procedural_chrome && menu.working_config().use_hd_fonts(),
+            "HD FONTS ON must select beveled text with HD CHROME disabled");
     require(menu.working_config().menu_backdrop_aspect == rd::enhanced::MenuBackdropAspect::aspect_4_3,
             "backdrop aspect cycle mismatch");
     menu.handle_input(rd::enhanced::MenuInput::cancel);
@@ -485,10 +513,11 @@ void test_settings_menu_and_btz_safety(const std::filesystem::path& tmp) {
             "reset_defaults YES must reset and request save");
     require(menu.working_config().repair_track_seams, "repair_track_seams must default to true");
 
-    // Verify enhanced.json round-trip persists repair_track_seams=false
+    // Verify explicit OFF values persist independently of HD CHROME.
     {
         rd::enhanced::EnhancedConfig seam_cfg{};
         seam_cfg.repair_track_seams = false;
+        seam_cfg.hd_fonts = HdFonts::lft;
         const auto cfg_path = tmp / "seam_roundtrip.json";
         std::string err;
         require(rd::enhanced::save_enhanced_config(cfg_path, seam_cfg, &err),
@@ -497,6 +526,8 @@ void test_settings_menu_and_btz_safety(const std::filesystem::path& tmp) {
         require(rd::enhanced::load_enhanced_config(cfg_path, loaded, &err),
                 "load_enhanced_config failed: " + err);
         require(!loaded.repair_track_seams, "repair_track_seams=false must round-trip via JSON");
+        require(loaded.hd_fonts == HdFonts::lft && !loaded.use_hd_fonts(),
+                "hd_fonts=lft must round-trip via JSON");
     }
 
     // Save to unified profile and ensure IGN_WIN.BTZ stays untouched
@@ -516,6 +547,8 @@ void test_settings_menu_and_btz_safety(const std::filesystem::path& tmp) {
     ext.config().resolution_mode = rd::enhanced::ResolutionMode::custom;
     ext.config().classic_resolution = rd::enhanced::ClassicResolution::res_800x600;
     ext.config().menu_backdrop_aspect = rd::enhanced::MenuBackdropAspect::aspect_4_3;
+    ext.config().procedural_chrome = false;
+    ext.config().hd_fonts = HdFonts::beveled_ttf;
     ext.config().perf_overlay = true;
     std::string err;
     require(ext.save_config(&err), err);
@@ -526,9 +559,12 @@ void test_settings_menu_and_btz_safety(const std::filesystem::path& tmp) {
     require(reloaded.menu_backdrop_aspect == rd::enhanced::MenuBackdropAspect::aspect_4_3,
             "menu_backdrop_aspect must persist in enhanced.json");
     require(reloaded.perf_overlay, "perf_overlay must persist in enhanced.json");
+    require(!reloaded.procedural_chrome, "procedural_chrome=false must persist in enhanced.json");
+    require(reloaded.hd_fonts == HdFonts::beveled_ttf && reloaded.use_hd_fonts(),
+            "hd_fonts=beveled_ttf must persist in enhanced.json");
     require(read_all_bytes(tmp / "IGN_WIN.BTZ") == btz_before, "IGN_WIN.BTZ modified by Enhanced save");
 
-    // Backwards-compatible defaults when menu_backdrop_aspect is omitted (or legacy menu_ui_mode present)
+    // Older profiles can omit graphics options and include the legacy menu_ui_mode.
     {
         const auto legacy_path = tmp / "legacy_enhanced.json";
         std::ofstream out(legacy_path);
@@ -536,9 +572,19 @@ void test_settings_menu_and_btz_safety(const std::filesystem::path& tmp) {
         out.close();
         rd::enhanced::EnhancedConfig legacy_cfg{};
         legacy_cfg.menu_backdrop_aspect = rd::enhanced::MenuBackdropAspect::aspect_4_3;
+        legacy_cfg.procedural_chrome = false;
+        legacy_cfg.hd_fonts = HdFonts::lft;
         require(rd::enhanced::load_enhanced_config(legacy_path, legacy_cfg, &err), err);
+        require(legacy_cfg.procedural_chrome, "missing procedural_chrome must default to true");
+        require(legacy_cfg.hd_fonts == HdFonts::auto_select && legacy_cfg.use_hd_fonts(),
+                "missing hd_fonts must default to AUTO");
         require(legacy_cfg.menu_backdrop_aspect == rd::enhanced::MenuBackdropAspect::cover,
                 "missing menu_backdrop_aspect must default to cover");
+
+        std::ofstream(legacy_path) << R"({"hd_fonts":"unknown","procedural_chrome":false})";
+        require(rd::enhanced::load_enhanced_config(legacy_path, legacy_cfg, &err), err);
+        require(legacy_cfg.hd_fonts == HdFonts::auto_select && !legacy_cfg.use_hd_fonts(),
+                "unknown hd_fonts must fall back to AUTO");
     }
 
     // Back (hub row 5) closes menu and saves if dirty

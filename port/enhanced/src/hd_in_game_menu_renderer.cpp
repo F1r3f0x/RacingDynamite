@@ -3,13 +3,15 @@
 #include <rd/core/foundation/chunk_reader.hpp>
 #include <rd/core/gfx/lisa/lisa_scene.h>
 #include <rd/core/gfx/lisa/object_matrix.h>
-#include <rd/core/gfx/menu_records.h>
 #include <rd/core/gfx/menu_widgets.h>
+#include <rd/enhanced/gl_ui_renderer.hpp>
 
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstring>
+#include <functional>
+#include <utility>
 
 namespace rd::enhanced {
 namespace {
@@ -32,7 +34,8 @@ i32 measure_lft_320(const formats::LftFont* lft, std::string_view text) noexcept
 }
 
 void blit_lft_string(std::span<u8> dst, i32 dst_w, i32 dst_h, i32 x, i32 y,
-                     const formats::LftFont* lft, std::string_view text, bool centered) noexcept {
+                     const formats::LftFont* lft, std::string_view text, bool centered,
+                     u8 band_fill = 0) noexcept {
     if (!lft || text.empty() || dst_w <= 0 || dst_h <= 0) return;
     if (dst.size() < static_cast<std::size_t>(dst_w) * static_cast<std::size_t>(dst_h)) return;
     i32 cursor_x = centered ? (x - measure_lft_320(lft, text) / 2) : x;
@@ -56,36 +59,12 @@ void blit_lft_string(std::span<u8> dst, i32 dst_w, i32 dst_h, i32 x, i32 y,
                     const i32 dx = cursor_x + gx;
                     if (dx < 0 || dx >= dst_w) continue;
                     const u8 px = src_row[gx];
-                    if (px != 0) dst_row[dx] = px;
+                    if (px != 0 && px != band_fill) dst_row[dx] = px;
                 }
             }
         }
         cursor_x += g.width + 1;
     }
-}
-
-rd::ui::UiFontId system_slot_to_ui_font(int slot) noexcept {
-    static constexpr std::array<rd::ui::UiFontId, 8> kMap = {{
-        rd::ui::UiFontId::lft_red_dark,  // 0: RED_DARK
-        rd::ui::UiFontId::lft_red_lite,  // 1: RED_LITE
-        rd::ui::UiFontId::lft_blue_dark, // 2: BLUEDARK
-        rd::ui::UiFontId::lft_blue_lite, // 3: BLUELITE
-        rd::ui::UiFontId::lft_red_grey,  // 4: RED_GREY
-        rd::ui::UiFontId::lft_blue_grey, // 5: BLUEGREY
-        rd::ui::UiFontId::lft_mini,      // 6: MINI
-        rd::ui::UiFontId::lft_small,     // 7: SMALL
-    }};
-    if (slot >= 0 && slot < 8) return kMap[static_cast<std::size_t>(slot)];
-    return rd::ui::UiFontId::lft_red_lite;
-}
-
-rd::ui::UiFontId engine_font_id_to_ui_font(const EngineContext& ctx, int engine_font_id) noexcept {
-    for (int i = 0; i < 8; ++i) {
-        if (ctx.fonts.system_fonts[static_cast<std::size_t>(i)] == engine_font_id) {
-            return system_slot_to_ui_font(i);
-        }
-    }
-    return rd::ui::UiFontId::lft_red_lite;
 }
 
 bool extract_sprite(const gfx::SpriteAtlas& sprites, gfx::SpriteHandleId handle,
@@ -208,47 +187,6 @@ bool HdInGameMenuRenderer::can_toggle_graphics(const EngineContext& ctx) noexcep
     return can_render_hd(ctx) && ctx.menu.active_page != 24;
 }
 
-void HdInGameMenuRenderer::draw_menu_sprite(const EngineContext& ctx, const RdMenuSprite& sp,
-                                            const rd::ui::PixelRect& ui_canvas, i32 lut_row) {
-    if (!sp.handle) return;
-    i32 sw = 0, sh = 0;
-    f32 ox = 0.0f, oy = 0.0f;
-    if (!extract_sprite(ctx.sprites, sp.handle, sprite_scratch_, sw, sh, ox, oy)) return;
-
-    pipeline_.upload_overlay_slot(sprite_slot_, sprite_scratch_, sw, sh);
-    const f32 sx = static_cast<f32>(ui_canvas.w) / 320.0f;
-    const f32 sy = static_cast<f32>(ui_canvas.h) / 200.0f;
-    const f32 cx = static_cast<f32>(ui_canvas.x) + (static_cast<f32>(sp.x) / 256.0f) * sx;
-    const f32 cy = static_cast<f32>(ui_canvas.y) + (static_cast<f32>(sp.y) / 256.0f) * sy;
-
-    if (!sp.transformed) {
-        const rd::ui::PixelRect dst{
-            static_cast<i32>(std::lround(cx - ox * sx)),
-            static_cast<i32>(std::lround(cy - oy * sy)),
-            std::max<i32>(1, static_cast<i32>(std::lround(static_cast<f32>(sw) * sx))),
-            std::max<i32>(1, static_cast<i32>(std::lround(static_cast<f32>(sh) * sy))),
-        };
-        pipeline_.draw_overlay_slot(dst, sprite_slot_, lut_row);
-        return;
-    }
-
-    const f32 sc = sp.scale > 0.001f ? sp.scale : 1.0f;
-    const f32 c = std::cos(sp.angle);
-    const f32 s = std::sin(sp.angle);
-    const f32 lx[4] = {-ox * sc, (static_cast<f32>(sw) - ox) * sc,
-                       (static_cast<f32>(sw) - ox) * sc, -ox * sc};
-    const f32 ly[4] = {-oy * sc, -oy * sc, (static_cast<f32>(sh) - oy) * sc,
-                       (static_cast<f32>(sh) - oy) * sc};
-    std::array<f32, 8> screen_xy{};
-    for (int i = 0; i < 4; ++i) {
-        const f32 rx = lx[i] * c - ly[i] * s;
-        const f32 ry = lx[i] * s + ly[i] * c;
-        screen_xy[static_cast<std::size_t>(i * 2)] = cx + rx * sx;
-        screen_xy[static_cast<std::size_t>(i * 2 + 1)] = cy + ry * sy;
-    }
-    pipeline_.draw_overlay_quad_transformed(ui_canvas, sprite_slot_, screen_xy, lut_row);
-}
-
 void HdInGameMenuRenderer::draw_menu_sprite_mapped(const EngineContext& ctx, const RdMenuSprite& sp,
                                                    const rd::ui::PixelRect& ui_canvas,
                                                    f32 canvas_w, f32 canvas_h, f32 dst_x, f32 dst_y,
@@ -272,18 +210,6 @@ void HdInGameMenuRenderer::draw_menu_sprite_mapped(const EngineContext& ctx, con
     pipeline_.draw_overlay_slot(dst, sprite_slot_, lut_row);
 }
 
-void HdInGameMenuRenderer::draw_raw_sprite_transformed(std::span<const u8> sheet, i32 width,
-                                                       i32 height, i32 stride, f32 origin_x,
-                                                       f32 origin_y, const RdMenuSprite& sp,
-                                                       const rd::ui::PixelRect& ui_canvas,
-                                                       i32 lut_row) {
-    const f32 sc = sp.transformed ? (sp.scale > 0.001f ? sp.scale : 1.0f) : 1.0f;
-    const f32 ang = sp.transformed ? sp.angle : 0.0f;
-    draw_raw_sprite_mapped(sheet, width, height, stride, origin_x, origin_y,
-                           static_cast<f32>(sp.x) / 256.0f, static_cast<f32>(sp.y) / 256.0f, sc,
-                           sc, ang, 320.0f, 200.0f, ui_canvas, lut_row);
-}
-
 void HdInGameMenuRenderer::draw_raw_sprite_mapped(std::span<const u8> sheet, i32 width, i32 height,
                                                   i32 stride, f32 origin_x, f32 origin_y,
                                                   f32 center_x, f32 center_y, f32 scale_x,
@@ -295,13 +221,15 @@ void HdInGameMenuRenderer::draw_raw_sprite_mapped(std::span<const u8> sheet, i32
                            static_cast<std::size_t>(width)) {
         return;
     }
-    sprite_scratch_.resize(static_cast<std::size_t>(width) * static_cast<std::size_t>(height));
-    for (i32 y = 0; y < height; ++y) {
-        std::memcpy(sprite_scratch_.data() + static_cast<std::size_t>(y) * width,
-                    sheet.data() + static_cast<std::size_t>(y) * stride,
-                    static_cast<std::size_t>(width));
+    if (stride != width) {
+        sprite_scratch_.resize(static_cast<std::size_t>(width) * height);
+        for (i32 y = 0; y < height; ++y) {
+            std::memcpy(sprite_scratch_.data() + static_cast<std::size_t>(y) * width,
+                        sheet.data() + static_cast<std::size_t>(y) * stride, width);
+        }
+        sheet = sprite_scratch_;
     }
-    pipeline_.upload_overlay_slot(sprite_slot_, sprite_scratch_, width, height);
+    pipeline_.upload_overlay_slot(sprite_slot_, sheet, width, height);
 
     const f32 sx = static_cast<f32>(ui_canvas.w) / canvas_w;
     const f32 sy = static_cast<f32>(ui_canvas.h) / canvas_h;
@@ -322,11 +250,6 @@ void HdInGameMenuRenderer::draw_raw_sprite_mapped(std::span<const u8> sheet, i32
         screen_xy[static_cast<std::size_t>(i * 2 + 1)] = cy + ry * sy;
     }
     pipeline_.draw_overlay_quad_transformed(ui_canvas, sprite_slot_, screen_xy, lut_row);
-}
-
-void HdInGameMenuRenderer::render_menu_cars_3d(const EngineContext& ctx,
-                                               const rd::ui::PixelRect& ui_canvas) {
-    render_menu_cars_3d_mapped(ctx, ui_canvas, 1.0, 1.0, 0.0, 0.0, 320.0, 200.0);
 }
 
 void HdInGameMenuRenderer::render_menu_cars_3d_mapped(const EngineContext& ctx,
@@ -552,7 +475,8 @@ void HdInGameMenuRenderer::draw_track_preview_480(const EngineContext& ctx,
 }
 
 void HdInGameMenuRenderer::draw_car_select_480(const EngineContext& ctx,
-                                               const rd::ui::PixelRect& ui_canvas) {
+                                               const rd::ui::PixelRect& ui_canvas,
+                                               std::vector<rd::ui::MenuText>* hd_labels) {
     if (!gl_ || !assets_loaded_) return;
     const auto& m = ctx.menu;
     const auto& g = ctx.menu_graphics;
@@ -562,16 +486,42 @@ void HdInGameMenuRenderer::draw_car_select_480(const EngineContext& ctx,
     const i32 slot_idx = m.motion.car ? m.preview_slot : m.values[page][0];
     const i32 car_id = m.car_map[static_cast<std::size_t>(std::clamp(slot_idx, 0, 10))];
     const auto art = rd_menu_image(0, car_id);
-    if (art.width > 0 &&
+    const auto req = rd_menu_preview_sprite(g.preview, 0, m.preview_timer());
+    // The car card shrinks to zero at the midpoint of a selection change.
+    const f32 scale = req.transformed ? req.scale : 1.0f;
+    if (scale > 0.001f && art.width > 0 &&
         art.offset + static_cast<std::size_t>(art.stride) * art.height <= g.cars.size()) {
-        const auto req = rd_menu_preview_sprite(g.preview, 0, m.preview_timer());
-        const f32 anim_scale = req.transformed ? (req.scale > 0.001f ? req.scale : 1.0f) : 1.0f;
-        const f32 ang = req.transformed ? req.angle : 0.0f;
-        draw_raw_sprite_mapped(std::span<const u8>(g.cars).subspan(art.offset), art.width,
-                               art.height, art.stride, static_cast<f32>(art.origin_x) / 256.0f,
-                               static_cast<f32>(art.origin_y) / 256.0f, 240.0f, 134.0f,
-                               1.45f * anim_scale, 1.74f * anim_scale, ang, 480.0f, 360.0f,
-                               ui_canvas, 3);
+        auto card = std::span<const u8>(g.cars).subspan(art.offset, art.stride * art.height);
+        constexpr f32 cx = 240.0f, cy = 134.0f;
+        const f32 sx = 1.45f * scale, sy = 1.74f * scale;
+        const f32 ox = art.origin_x / 256.0f, oy = art.origin_y / 256.0f;
+        if (hd_labels && art.width == 186 && art.height == 61 && art.stride == art.width) {
+            // All eleven BILAR.PIC cards contain these four English labels. Sample
+            // the clear column between the text and meters to preserve each row's
+            // background color. Only the private copy loses the bitmap lettering.
+            constexpr struct {
+                const char* label;
+                int x, y;
+            } stats[] = {{"ACC", 31, 7}, {"TURBO", 16, 18}, {"SPEED", 16, 29}, {"GRIP", 28, 40}};
+            constexpr int right = 56, height = 10;
+            sprite_scratch_.assign(card.begin(), card.end());
+            for (const auto& stat : stats) {
+                for (int y = stat.y; y < stat.y + height; ++y) {
+                    auto* row = sprite_scratch_.data() + y * art.stride;
+                    std::fill(row + stat.x, row + right, row[58]);
+                }
+                rd::ui::MenuText label{0, 0, rd::ui::UiFontId::lft_red_lite, stat.label};
+                // Keep the right edge beside the gauges and center the text in its row.
+                const f32 w = (right - stat.x) * rd::ui::kHdMenuFontScale;
+                const f32 h = height * rd::ui::kHdMenuFontScale;
+                label.fit = {cx + (right - w - ox) * sx, cy + (stat.y + (height - h) * 0.5f - oy) * sy,
+                             w * sx, h * sy};
+                hd_labels->push_back(std::move(label));
+            }
+            card = sprite_scratch_;
+        }
+        draw_raw_sprite_mapped(card, art.width, art.height, art.stride, ox, oy, cx, cy, sx, sy,
+                               req.angle, 480.0f, 360.0f, ui_canvas, 3);
     }
 
     draw_menu_sprite_mapped(ctx, rd_menu_sprite(g.selection, 32, 122), ui_canvas, 480.0f, 360.0f,
@@ -587,7 +537,8 @@ void HdInGameMenuRenderer::draw_car_select_480(const EngineContext& ctx,
 }
 
 void HdInGameMenuRenderer::draw_lobby_showcase_480(const EngineContext& ctx,
-                                                   const rd::ui::PixelRect& ui_canvas) {
+                                                   const rd::ui::PixelRect& ui_canvas,
+                                                   std::vector<rd::ui::MenuText>* hd_names) {
     if (!gl_ || !assets_loaded_) return;
     const auto& g = ctx.menu_graphics;
     const auto& settings = ctx.menu.saved_settings();
@@ -598,7 +549,7 @@ void HdInGameMenuRenderer::draw_lobby_showcase_480(const EngineContext& ctx,
         if (is_human(settings.driver_types[static_cast<std::size_t>(i)])) ++human_count;
     }
 
-    text_layer_.assign(480u * 360u, 0u);
+    if (!hd_names) text_layer_.assign(480u * 360u, 0u);
     const auto* small_lft = menu_assets_.lft_font(rd::ui::UiFontId::lft_small);
     bool drew_name = false;
     int slot = 0;
@@ -619,9 +570,13 @@ void HdInGameMenuRenderer::draw_lobby_showcase_480(const EngineContext& ctx,
         const auto nul = std::find(name_arr.begin(), name_arr.end(), '\0');
         const std::string_view name_sv(name_arr.data(),
                                        static_cast<std::size_t>(nul - name_arr.begin()));
-        if (!name_sv.empty() && small_lft) {
-            blit_lft_string(text_layer_, 480, 360, static_cast<i32>(std::lround(x_480)),
-                            static_cast<i32>(std::lround(y_480 + 38.0f)), small_lft, name_sv, true);
+        if (name_sv.empty()) continue;
+        const auto x = static_cast<i32>(std::lround(x_480));
+        const auto y = static_cast<i32>(std::lround(y_480 + 38.0f));
+        if (hd_names) {
+            hd_names->push_back({x, y, rd::ui::UiFontId::lft_small, std::string(name_sv), true});
+        } else if (small_lft) {
+            blit_lft_string(text_layer_, 480, 360, x, y, small_lft, name_sv, true);
             drew_name = true;
         }
     }
@@ -630,336 +585,185 @@ void HdInGameMenuRenderer::draw_lobby_showcase_480(const EngineContext& ctx,
     }
 }
 
-bool HdInGameMenuRenderer::render(const EngineContext& ctx, i32 fb_w, i32 fb_h,
-                                  const EnhancedConfig& cfg, f64 dt_seconds, GLuint target_fbo) {
+bool HdInGameMenuRenderer::render(GlUiRenderer& ui, EnhancedInGameMenu& menu,
+                                  const EngineContext& ctx, i32 fb_w, i32 fb_h,
+                                  const EnhancedConfig& cfg, f64 dt_seconds, GLuint target_fbo,
+                                  f64 time_seconds) {
     if (!gl_ || !assets_loaded_ || !can_render_hd(ctx) || fb_w <= 0 || fb_h <= 0) {
         return false;
     }
 
-    const auto& m = ctx.menu;
-    const auto& g = ctx.menu_graphics;
-    const i32 page = m.active_page;
-    const i32 lang = std::clamp<i32>(m.values[24][0], 0, 5);
-    const i32 layers = rd_menu_layers(page, ctx.intro.elapsed);
-    const auto aspect = (cfg.menu_backdrop_aspect == MenuBackdropAspect::aspect_4_3)
+    const auto aspect = cfg.menu_backdrop_aspect == MenuBackdropAspect::aspect_4_3
                             ? rd::ui::BackdropAspect::aspect_4_3
                             : rd::ui::BackdropAspect::cover;
-
-    // Centered 4:3 safe area for menu chrome, panels, sprites, and 3D cars.
-    const i32 unit = std::max<i32>(1, std::min(fb_w / 4, fb_h / 3));
-    const i32 ui_w = unit * 4;
-    const i32 ui_h = unit * 3;
-    const rd::ui::PixelRect ui_canvas{(fb_w - ui_w) / 2, (fb_h - ui_h) / 2, ui_w, ui_h};
-    const rd::ui::PixelRect backdrop_canvas = backdrop_.compute_canvas(fb_w, fb_h, aspect);
-
-    const std::span<const u8> menu_tab =
-        g.shade.size() >= 65536u ? std::span<const u8>(g.shade) : menu_assets_.menu_tab();
-
-    // 1. Background (RD_MENU_BLACK or native-res TEST.PFM moving backdrop)
-    if (layers & RD_MENU_BLACK) {
-        if (!pipeline_.begin_frame(fb_w, fb_h)) return false;
-        pipeline_.sync_palette(g.palette);
-        pipeline_.sync_luts({menu_tab, menu_tab, menu_tab, menu_tab});
-        pipeline_.set_viewport_top_down({0, 0, fb_w, fb_h}, false);
-        pipeline_.clear_viewport(0, 0);
-    } else {
-        backdrop_.advance(std::clamp(dt_seconds, 0.0, 0.1));
-        if (!backdrop_.render_indexed(pipeline_, fb_w, fb_h, aspect)) {
-            if (!pipeline_.begin_frame(fb_w, fb_h)) return false;
-            pipeline_.sync_palette(g.palette);
-            pipeline_.sync_luts({menu_tab, menu_tab, menu_tab, menu_tab});
-            pipeline_.set_viewport_top_down({0, 0, fb_w, fb_h}, false);
-            pipeline_.clear_viewport(0, 0);
+    const f64 dt = std::clamp(dt_seconds, 0.0, 0.1);
+    ui.set_procedural_chrome(cfg.procedural_chrome);
+    ui.set_hd_fonts(cfg.use_hd_fonts());
+    auto& renderer = ui.menu_renderer();
+    const bool hd_fonts = cfg.use_hd_fonts() && renderer.has_beveled_fonts();
+    // Pages 0..23 use the same controller for rendering and hit testing.
+    if (menu.sync(ctx)) {
+        backdrop_.advance(dt);
+        std::vector<rd::ui::MenuText> labels;
+        auto* hd_labels = hd_fonts && (menu.is_lobby_page() || menu.is_car_select_page())
+                              ? &labels : nullptr;
+        std::function<void(rd::ui::GlIndexedPipeline&, const rd::ui::PixelRect&)> before, after;
+        if (menu.is_car_select_page()) {
+            before = [&](auto&, const auto& canvas) { draw_car_select_480(ctx, canvas, hd_labels); };
+        } else if (menu.is_track_select_page()) {
+            after = [&](auto&, const auto& canvas) { draw_track_preview_480(ctx, canvas); };
+        } else if (menu.is_lobby_page()) {
+            after = [&](auto&, const auto& canvas) { draw_lobby_showcase_480(ctx, canvas, hd_labels); };
         }
+        return ui.draw_in_game_menu_screen(pipeline_, backdrop_, band_compositor_, fb_w, fb_h,
+                                           menu, aspect, target_fbo, time_seconds,
+                                           std::move(before), std::move(after), hd_labels);
     }
 
-    // 2. IGN_LOGO.PIC
-    if (layers & RD_MENU_LOGO) {
-        draw_menu_sprite(ctx, rd_menu_sprite(g.logo, 75, 2), ui_canvas, 3);
-    }
-
-    // Helper: measure text width in 320x200 pixels read-only via .LFT font metrics.
-    auto measure_320 = [&](rd::ui::UiFontId fid, std::string_view text) -> i32 {
-        return measure_lft_320(menu_assets_.lft_font(fid), text);
-    };
-
-    struct CaptionItem {
-        i32 x = 0;
-        i32 y = 0;
-        rd::ui::UiFontId font = rd::ui::UiFontId::lft_red_lite;
-        std::string text;
-        bool centered = false;
-    };
-    std::vector<CaptionItem> captions;
-    std::vector<rd::ui::MenuBandRow> panels;
-
-    auto add_caption = [&](i32 x, i32 y, int sys_font_slot, std::string_view text) {
-        if (text.empty()) return;
-        const rd::ui::UiFontId fid = system_slot_to_ui_font(sys_font_slot);
-        const i32 width = measure_320(fid, text);
-        if (x < 0) x = 160 - width / 2;
-        if (sys_font_slot != 6 && (page != 21 || y < 77)) {
-            panels.push_back({x - 13, y / 19, width, y % 19 - 12, sys_font_slot >= 2});
-        }
-        captions.push_back({x, y, fid, std::string(text), false});
-    };
-
+    // The flags and credits retain retail positions on the centered 320x200 safe area.
+    const auto& m = ctx.menu;
+    const auto& g = ctx.menu_graphics;
+    const i32 lang = std::clamp<i32>(m.values[24][0], 0, 5);
     RdCredits credits{};
     const bool idle = rd_menu_credits(&credits, m.idle_time, lang) != 0;
-    const auto& settings = m.saved_settings();
-
-    // 3. Page-specific sprites BEFORE panels
-    if (idle && credits.sprite >= 1 && credits.sprite <= 2) {
-        draw_menu_sprite(
-            ctx, rd_menu_sprite(g.credit_logos[static_cast<std::size_t>(credits.sprite - 1)], 160, 125),
-            ui_canvas, 3);
+    if (!idle && m.active_page != 24) return false;
+    const i32 layers = rd_menu_layers(m.active_page, ctx.intro.elapsed);
+    const i32 unit = std::max<i32>(1, std::min(fb_w / 4, fb_h / 3));
+    const rd::ui::PixelRect ui_canvas{(fb_w - unit * 4) / 2, (fb_h - unit * 3) / 2,
+                                      unit * 4, unit * 3};
+    const auto backdrop_canvas = backdrop_.compute_canvas(fb_w, fb_h, aspect);
+    if (!(layers & RD_MENU_BLACK)) backdrop_.advance(dt);
+    if ((layers & RD_MENU_BLACK) || !backdrop_.render_indexed(pipeline_, fb_w, fb_h, aspect)) {
+        if (!pipeline_.begin_frame(fb_w, fb_h)) return false;
+        const auto menu_tab = g.shade.size() >= 65536u ? std::span<const u8>(g.shade)
+                                                        : menu_assets_.menu_tab();
+        pipeline_.sync_palette(g.palette);
+        pipeline_.sync_luts({menu_tab, menu_tab, menu_tab, menu_tab});
+        pipeline_.clear_viewport(0, 0);
     }
-
+    auto draw_sprite = [&](const RdMenuSprite& sp) {
+        draw_menu_sprite_mapped(ctx, sp, ui_canvas, 320.0f, 200.0f, sp.x / 256.0f, sp.y / 256.0f,
+                                1.0f, 1.0f);
+    };
+    if (layers & RD_MENU_LOGO) draw_sprite(rd_menu_sprite(g.logo, 75, 2));
     if (idle) {
-        if (credits.heading) add_caption(24, 74, 1, credits.heading);
-        for (int i = 0; i < 3; ++i) {
-            if (const char* name = credits.names[i]) {
-                const i32 w = measure_320(rd::ui::UiFontId::lft_blue_lite, name);
-                panels.push_back({283 - w, (123 + i * 19) / 19, w, 123 % 19 - 12, true});
-                captions.push_back(
-                    {296 - w, 123 + i * 19, rd::ui::UiFontId::lft_blue_lite, name, false});
-            }
-        }
-        if (credits.prompt) {
-            const i32 w = measure_320(rd::ui::UiFontId::lft_mini, credits.prompt);
-            captions.push_back({160 - w / 2, 191, rd::ui::UiFontId::lft_mini, credits.prompt, false});
-        }
-    } else if (page == 24) {
-        RdMenuSprite flags[4]{};
-        rd_menu_flags(flags, g.flags.data(), lang);
-        for (const auto& fl : flags) draw_menu_sprite(ctx, fl, ui_canvas, 3);
-        add_caption(-1, 191, 6, "SELECT YOUR LANGUAGE");
-    } else if (page == 16 || page == 17) {
-        const i32 slot_idx = m.motion.car ? m.preview_slot : m.values[page][0];
-        const i32 car_id = m.car_map[static_cast<std::size_t>(std::clamp(slot_idx, 0, 10))];
-        const auto art = rd_menu_image(0, car_id);
-        if (art.width > 0 && art.offset + static_cast<std::size_t>(art.stride) * art.height <= g.cars.size()) {
-            const auto req = rd_menu_preview_sprite(g.preview, 0, m.preview_timer());
-            draw_raw_sprite_transformed(
-                std::span<const u8>(g.cars).subspan(art.offset), art.width, art.height, art.stride,
-                static_cast<f32>(art.origin_x) / 256.0f, static_cast<f32>(art.origin_y) / 256.0f,
-                req, ui_canvas, 3);
-        }
-        draw_menu_sprite(ctx, rd_menu_sprite(g.selection, 32, 122), ui_canvas, 3);
-        render_menu_cars_3d(ctx, ui_canvas);
-        if (m.selections[23] == 1 && !m.selections[20]) {
-            if (const char* msg = rd_menu_message(lang, 5 + 17 - page)) {
-                add_caption(-1, 192, 6, msg);
-            }
-        }
-    } else if (page == 19) {
-        add_caption(65, 72, m.selected_item == 0 ? 1 : 0, "HOST");
-        add_caption(65, 91, m.selected_item == 1 ? 1 : 0, "JOIN");
-    } else if (page == 14) {
-        const char* label = rd_menu_message(lang, 8);
-        const i32 label_w = label ? measure_320(rd::ui::UiFontId::lft_red_lite, label) : 0;
-        if (const char* title = rd_menu_message(lang, 7)) add_caption(-1, 10, 1, title);
-        if (label) add_caption(24, 29, 0, label);
-        if (const char* trk = rd_lobby_track(settings.track_index)) {
-            add_caption(label_w + 51, 29, 2, trk);
-        }
-        const auto& session = m.session;
-        if (!session.stage) {
-            if (const char* st =
-                    rd_menu_message(lang, session.mode == 4 ? 11 : (session.peers ? 10 : 12))) {
-                add_caption(-1, 174, 1, st);
-            }
-        } else if (session.stage == 1 && session.mode == 4) {
-            if (const char* st = rd_menu_message(lang, 12)) add_caption(-1, 174, 1, st);
-        }
-    } else if (page >= 3 && page <= 6) {
-        const int first = page < 5 ? 30 : 40;
-        const int count = page < 5 ? 4 : 5;
-        for (int i = 0; i < count; ++i) {
-            if (const char* msg = rd_menu_message(lang, first + i)) {
-                add_caption(-1, 70 + i * 19, 3, msg);
-            }
+        if (credits.sprite >= 1 && credits.sprite <= 2) {
+            draw_sprite(rd_menu_sprite(g.credit_logos[credits.sprite - 1], 160, 125));
         }
     } else {
-        RdWidgetPage input{};
-        input.fonts = ctx.fonts.system_fonts.data();
-        input.lookup = g.lookup.data();
-        input.language = lang;
-        input.page = page;
-        input.selected = m.selected_item;
-        input.courses = m.course_count();
-        input.championship = m.championship_enabled;
-        input.width = 320;
-        input.height = 200;
-        input.center = 1;
-        input.time = static_cast<i32>(ctx.platform.last_frame_time_ms);
-        input.editing = m.editing_name ? 1 : (m.binding_key ? 3 : 0);
-        std::copy(m.values[static_cast<std::size_t>(page)].begin(),
-                  m.values[static_cast<std::size_t>(page)].end(), input.values);
-        if (page == 7 || page == 8) {
-            std::copy(settings.key_bindings[static_cast<std::size_t>(page - 7)].begin(),
-                      settings.key_bindings[static_cast<std::size_t>(page - 7)].end(), input.keys);
-        }
-        if (page == 12 || page == 13) {
-            const auto& pname =
-                (page == 12) ? settings.player1_custom_name : settings.player2_custom_name;
-            std::copy(pname.begin(), pname.end(), input.name);
-            std::copy(m.draft_name.begin(), m.draft_name.end(), input.draft);
-        }
-        RdWidgetLayer widgets{};
-        if (rd_menu_widgets(&input, &widgets)) {
-            for (int i = 0; i < widgets.count; ++i) {
-                const auto& line = widgets.captions[i];
-                const rd::ui::UiFontId p_fid = system_slot_to_ui_font(line.panel_font);
-                const i32 pw = line.panel_text ? measure_320(p_fid, line.panel_text) : 0;
-                panels.push_back(
-                    {line.x - 13, line.y / 19, pw, line.y % 19 - 12, line.secondary != 0});
-                if (line.text) {
-                    captions.push_back({line.x, line.y, engine_font_id_to_ui_font(ctx, line.font),
-                                        line.text, false});
-                }
-            }
-        }
-        if (page <= 2) {
-            if (const char* msg = rd_menu_message(lang, 47 + page)) add_caption(-1, 70, 3, msg);
-        }
-        if (m.motion.conflict) {
-            captions.clear();
-            panels.clear();
-            if (const char* msg = rd_menu_message(lang, 0)) add_caption(-1, 90, 1, msg);
-        }
-        if (page == 21) {
-            const i32 trk = std::clamp<i32>(m.values[21][0], 0, 6);
-            const i32 mode = std::clamp<i32>(m.values[21][1], 0, 1);
-            const auto& scores = settings.track_records[static_cast<std::size_t>(trk)]
-                                                       [static_cast<std::size_t>(mode)];
-            RdRecordLayer records{};
-            rd_record_layer(&records, reinterpret_cast<const char*>(&scores.names),
-                            scores.times.data());
-            for (const auto& p : records.panels) {
-                panels.push_back({p.x, p.cell, p.width, p.offset, p.alternate != 0});
-            }
-            for (const auto& cap : records.captions) {
-                if (cap.text[0] != '\0') {
-                    captions.push_back(
-                        {cap.x, cap.y, rd::ui::UiFontId::lft_blue_dark, cap.text, true});
-                }
-            }
-        }
+        RdMenuSprite flags[4]{};
+        rd_menu_flags(flags, g.flags.data(), lang);
+        for (const auto& flag : flags) draw_sprite(flag);
     }
 
-    // 4. Composite MENUBKG.DAT stepped bands via MENU.TAB Layer 3
-    if (!panels.empty()) {
-        band_compositor_.composite_bands(pipeline_, menu_assets_, ui_canvas, 320, 200, panels, 3);
-    }
-
-    // 4b. Page 14 lobby cars & player names
-    if (!idle && page == 14) {
-        const i32 num_r = std::clamp<i32>(settings.num_racers, 0, 8);
-        auto is_human = [](i32 t) { return t == 0 || t == 2; };
-        int human_count = 0;
-        for (i32 i = 0; i < num_r; ++i) {
-            if (is_human(settings.driver_types[static_cast<std::size_t>(i)])) ++human_count;
+    std::array<rd::ui::MenuBandRow, 4> credit_rows{}; // Heading and up to three names.
+    std::size_t row_count = 0;
+    const rd::ui::MenuLayers text_frame{
+        .fb_w = fb_w, .fb_h = fb_h, .target_fbo = target_fbo,
+        .canvas = ui_canvas, .width = 320, .height = 200};
+    std::vector<rd::ui::MenuText> captions;
+    auto reset_text = [&] {
+        if (hd_fonts) captions.clear();
+        else text_layer_.assign(320u * 200u, 0u);
+    };
+    auto add_text = [&](i32 x, i32 y, rd::ui::UiFontId font, const char* text, bool centered,
+                        u8 fill = 0) {
+        if (hd_fonts) {
+            captions.push_back({x, y, font, text, centered});
+        } else {
+            blit_lft_string(text_layer_, 320, 200, x, y, menu_assets_.lft_font(font), text,
+                            centered, fill);
         }
-        int slot = 0;
-        for (i32 i = 0; i < num_r; ++i) {
-            if (!is_human(settings.driver_types[static_cast<std::size_t>(i)])) continue;
-            const u32 car = static_cast<u32>(settings.player_car_ids[static_cast<std::size_t>(i)]);
-            int lx = 0, ly = 0;
-            rd_lobby_position(human_count, slot++, &lx, &ly);
-            if (car < g.lobby_cars.size()) {
-                draw_menu_sprite(ctx, rd_menu_sprite(g.lobby_cars[car], lx, ly), ui_canvas, 3);
-            }
-            const auto& name_arr =
-                (i == 0) ? settings.player1_custom_name
-                         : settings.driver_names[static_cast<std::size_t>(i - 1)];
-            const auto nul = std::find(name_arr.begin(), name_arr.end(), '\0');
-            const std::string_view name_sv(name_arr.data(),
-                                           static_cast<std::size_t>(nul - name_arr.begin()));
-            if (!name_sv.empty()) {
-                captions.push_back({lx, ly + 22, rd::ui::UiFontId::lft_small, std::string(name_sv),
-                                    true});
-            }
+    };
+    reset_text();
+    auto add_credit = [&](const char* text, i32 y, bool blue) {
+        if (!text || !*text) return;
+        const auto font = blue ? rd::ui::UiFontId::lft_blue_lite : rd::ui::UiFontId::lft_red_lite;
+        const i32 width = measure_lft_320(menu_assets_.lft_font(font), text);
+        const i32 x = blue ? 296 - width : 24;
+        credit_rows[row_count++] = {x - 13, y / 19, width, y % 19 - 12, blue};
+        // The source glyphs include the solid fill of the bitmap bands.
+        const u8 fill = cfg.procedural_chrome ? (blue ? 0xBC : 0xFD) : 0;
+        add_text(x, y, font, text, false, fill);
+    };
+    if (idle) {
+        add_credit(credits.heading, 74, false);
+        for (int i = 0; i < 3; ++i) add_credit(credits.names[i], 123 + i * 19, true);
+    }
+    const auto panels = std::span<const rd::ui::MenuBandRow>(credit_rows).first(row_count);
+    if (const char* prompt = idle ? credits.prompt : "SELECT YOUR LANGUAGE") {
+        add_text(160, 191, rd::ui::UiFontId::lft_mini, prompt, true);
+    }
+
+    GLuint indexed_wave = 0;
+    auto draw_text = [&] {
+        if (hd_fonts) {
+            renderer.render_text(text_frame, captions, indexed_wave);
+        } else if (cfg.procedural_chrome) {
+            renderer.render_indexed_text(pipeline_, text_layer_, 320, 200, ui_canvas,
+                                         fb_w, fb_h, target_fbo);
+        } else {
+            pipeline_.draw_overlay_buffer(ui_canvas, text_slot_, text_layer_, 320, 200, 3);
         }
-    }
-
-    // 4c. Composite .LFT menu captions into the indexed pipeline BEFORE TRK_SPR.PIC,
-    //     corners, and the circular iris wave transition (matching port/core/src/menu/draw.cpp).
-    if (!captions.empty()) {
-        text_layer_.assign(320u * 200u, 0u);
-        for (const auto& cap : captions) {
-            blit_lft_string(text_layer_, 320, 200, cap.x, cap.y, menu_assets_.lft_font(cap.font),
-                            cap.text, cap.centered);
+    };
+    auto draw_notices = [&] {
+        i32 count = 0;
+        for (int i = 0; i < 10; ++i) {
+            if (m.notices.timeout[i] <= 0.0 || !m.notices.text[i][0]) continue;
+            if (!count) reset_text();
+            add_text(160, 6 + count * 16, rd::ui::UiFontId::lft_red_dark, m.notices.text[i], true);
+            ++count;
         }
-        pipeline_.draw_overlay_buffer(ui_canvas, text_slot_, text_layer_, 320, 200, 3);
-    }
+        if (count) draw_text();
+    };
 
-    // 5. Page 15 Track Select banner AFTER panels & captions
-    if (!idle && page == 15) {
-        const i32 slot = m.motion.track ? m.preview_slot : m.selected_item;
-        const auto art = rd_menu_image(1, slot);
-        if (art.width > 0 &&
-            art.offset + static_cast<std::size_t>(art.stride) * art.height <= g.tracks.size()) {
-            const auto req = rd_menu_preview_sprite(g.preview, 1, m.preview_timer());
-            draw_raw_sprite_transformed(
-                std::span<const u8>(g.tracks).subspan(art.offset), art.width, art.height,
-                art.stride, static_cast<f32>(art.origin_x) / 256.0f,
-                static_cast<f32>(art.origin_y) / 256.0f, req, ui_canvas, 3);
-        }
-    }
-
-    // 6. N_SYSGFX.PIC 4 rounded corners
-    if (layers & RD_MENU_CORNERS) {
-        const rd::ui::PixelRect corner_box =
-            (aspect == rd::ui::BackdropAspect::cover) ? rd::ui::PixelRect{0, 0, fb_w, fb_h}
-                                                      : ui_canvas;
-        const i32 cscale = std::max<i32>(1, static_cast<i32>(std::lround(fb_h / 240.0)));
-        band_compositor_.composite_corners(pipeline_, menu_assets_, corner_box, cscale, 3);
-    }
-
-    // 7. Original Ignition circle/iris wave transition (opening / pending page transition)
+    std::array<f32, 2> waves{};
+    std::size_t wave_count = 0;
     if (m.opening_timer > 0.0) {
-        const f32 prog = static_cast<f32>(rd_menu_opening_progress(m.opening_timer));
-        pipeline_.draw_wave_overlay(backdrop_canvas, prog);
+        waves[wave_count++] = static_cast<f32>(rd_menu_opening_progress(m.opening_timer));
     }
     if (m.pending_callback > 0 && m.pending_callback <= 2) {
-        const f32 prog = static_cast<f32>(std::max(
-            0.0, (28.8 - m.transition_timers[static_cast<std::size_t>(m.pending_callback - 1)]) *
-                         1.7361111111111112 -
-                     10.0));
-        pipeline_.draw_wave_overlay(backdrop_canvas, prog);
+        const auto timer = m.transition_timers[static_cast<std::size_t>(m.pending_callback - 1)];
+        waves[wave_count++] =
+            static_cast<f32>(std::max(0.0, (28.8 - timer) * 1.7361111111111112 - 10.0));
     }
-
-    // 7b. Active menu notices over the completed transition wave (matching draw.cpp)
-    bool has_notices = false;
-    for (int i = 0; i < 10; ++i) {
-        if (m.notices.timeout[i] > 0.0 && m.notices.text[i][0] != '\0') {
-            has_notices = true;
-            break;
+    const auto active_waves = std::span<const f32>(waves).first(wave_count);
+    const rd::ui::PixelRect corner_box =
+        aspect == rd::ui::BackdropAspect::cover ? rd::ui::PixelRect{0, 0, fb_w, fb_h} : ui_canvas;
+    const rd::ui::GlIndexedPipeline::ResolveParams resolve{
+        .dst_w = fb_w, .dst_h = fb_h, .canvas = backdrop_canvas, .target_fbo = target_fbo};
+    auto frame = text_frame;
+    const rd::ui::MenuBandGroup group{panels};
+    if (cfg.procedural_chrome) {
+        frame.groups = {&group, 1};
+        frame.corners = corner_box;
+    } else {
+        if (!panels.empty()) {
+            band_compositor_.composite_bands(pipeline_, menu_assets_, ui_canvas, 320, 200, panels, 3);
         }
-    }
-    if (has_notices) {
-        text_layer_.assign(320u * 200u, 0u);
-        const auto* notice_lft = menu_assets_.lft_font(rd::ui::UiFontId::lft_red_dark);
-        i32 notice_y = 6;
-        for (int i = 0; i < 10; ++i) {
-            if (m.notices.timeout[i] > 0.0 && m.notices.text[i][0] != '\0') {
-                blit_lft_string(text_layer_, 320, 200, 160, notice_y, notice_lft,
-                                std::string_view(m.notices.text[i]), true);
-                notice_y += 16;
-            }
+        if (!hd_fonts) draw_text();
+        if (layers & RD_MENU_CORNERS) {
+            const i32 scale = std::max<i32>(1, static_cast<i32>(std::lround(fb_h / 240.0)));
+            band_compositor_.composite_corners(pipeline_, menu_assets_, corner_box, scale, 3);
         }
-        pipeline_.draw_overlay_buffer(ui_canvas, text_slot_, text_layer_, 320, 200, 3);
+        for (const f32 progress : active_waves) {
+            indexed_wave = pipeline_.draw_wave_overlay(backdrop_canvas, progress, hd_fonts);
+        }
+        if (!hd_fonts) draw_notices();
+        pipeline_.resolve(resolve);
+        if (hd_fonts) {
+            draw_text();
+            indexed_wave = 0;
+            draw_notices();
+        }
+        return true;
     }
-
-    // 8. Resolve indexed buffer to target_fbo
-    rd::ui::GlIndexedPipeline::ResolveParams rparams{};
-    rparams.dst_w = fb_w;
-    rparams.dst_h = fb_h;
-    rparams.canvas = backdrop_canvas;
-    rparams.target_fbo = target_fbo;
-    rparams.clear_target = true;
-    pipeline_.resolve(rparams);
+    pipeline_.resolve(resolve);
+    frame.foreground = draw_text;
+    frame.wave_canvas = backdrop_canvas;
+    frame.waves = active_waves;
+    frame.notices = draw_notices;
+    renderer.render_layers(frame);
     return true;
 }
 
