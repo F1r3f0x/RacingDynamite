@@ -38,6 +38,11 @@ class HdInGameMenuRenderer {
     bool render(const EngineContext& ctx, i32 fb_w, i32 fb_h, const EnhancedConfig& cfg,
                 f64 dt_seconds, GLuint target_fbo = 0);
 
+    // 480x360 showcase helpers invoked from IgnitionMenuRenderer hooks (Phase 2).
+    void draw_track_preview_480(const EngineContext& ctx, const rd::ui::PixelRect& ui_canvas);
+    void draw_car_select_480(const EngineContext& ctx, const rd::ui::PixelRect& ui_canvas);
+    void draw_lobby_showcase_480(const EngineContext& ctx, const rd::ui::PixelRect& ui_canvas);
+
     bool assets_loaded() const noexcept { return assets_loaded_; }
     rd::ui::GlIndexedPipeline& pipeline() noexcept { return pipeline_; }
     rd::ui::HdMenuBackdrop& backdrop() noexcept { return backdrop_; }
@@ -55,10 +60,20 @@ class HdInGameMenuRenderer {
 
     void draw_menu_sprite(const EngineContext& ctx, const RdMenuSprite& sp,
                           const rd::ui::PixelRect& ui_canvas, i32 lut_row = 3);
+    void draw_menu_sprite_mapped(const EngineContext& ctx, const RdMenuSprite& sp,
+                                 const rd::ui::PixelRect& ui_canvas, f32 canvas_w, f32 canvas_h,
+                                 f32 dst_x, f32 dst_y, f32 scale_x, f32 scale_y, i32 lut_row = 3);
     void draw_raw_sprite_transformed(std::span<const u8> sheet, i32 width, i32 height, i32 stride,
                                      f32 origin_x, f32 origin_y, const RdMenuSprite& sp,
                                      const rd::ui::PixelRect& ui_canvas, i32 lut_row = 3);
+    void draw_raw_sprite_mapped(std::span<const u8> sheet, i32 width, i32 height, i32 stride,
+                                f32 origin_x, f32 origin_y, f32 center_x, f32 center_y,
+                                f32 scale_x, f32 scale_y, f32 angle, f32 canvas_w, f32 canvas_h,
+                                const rd::ui::PixelRect& ui_canvas, i32 lut_row = 3);
     void render_menu_cars_3d(const EngineContext& ctx, const rd::ui::PixelRect& ui_canvas);
+    void render_menu_cars_3d_mapped(const EngineContext& ctx, const rd::ui::PixelRect& ui_canvas,
+                                    f64 sx_map, f64 sy_map, f64 x_off, f64 y_off, f64 canvas_w,
+                                    f64 canvas_h);
 
     const rd::ui::GlApi* gl_ = nullptr;
     rd::ui::GlIndexedPipeline pipeline_;

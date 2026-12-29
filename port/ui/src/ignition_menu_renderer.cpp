@@ -242,6 +242,10 @@ void IgnitionMenuRenderer::shutdown() {
     left_panels_.clear();
     right_panels_.clear();
     banner_panels_.clear();
+    header_left_panels_.clear();
+    header_right_panels_.clear();
+    for (auto& col : table_col_panels_) col.clear();
+    bottom_banner_panels_.clear();
     tooltip_panels_.clear();
     left_scratch_.clear();
     right_scratch_.clear();
@@ -299,6 +303,10 @@ void IgnitionMenuRenderer::compute_layout(UiFontAtlas& fonts, const MenuAssetBun
     left_panels_.clear();
     right_panels_.clear();
     banner_panels_.clear();
+    header_left_panels_.clear();
+    header_right_panels_.clear();
+    for (auto& col : table_col_panels_) col.clear();
+    bottom_banner_panels_.clear();
     tooltip_panels_.clear();
     captions_.clear();
     sliders_.clear();
@@ -381,223 +389,317 @@ void IgnitionMenuRenderer::compute_layout(UiFontAtlas& fonts, const MenuAssetBun
                 to_fb_rect(choice_x - 14, ty - 2, choice_x + std::max<i32>(20, w) + 16, ty + 17);
             hit_rects_.push_back({i, full, full, {}, {}, {}, {}, false});
         }
-    } else if (const auto* page = menu.current_page(); page && !page->items.empty()) {
-        const i32 n = static_cast<i32>(page->items.size());
-        const i32 max_vis = menu.max_visible_rows();
-        const i32 start = menu.current_subpage() * max_vis;
-        const i32 end = std::min(n, start + max_vis);
-        const i32 vis_count = end - start;
-        const bool two_col = page->uses_two_columns();
-        const bool has_title = !page->title.empty();
+    } else if (const auto* page = menu.current_page(); page != nullptr) {
         const bool has_banner = !page->top_banner.empty();
-
-        const i32 block_h = vis_count * 19;
-        const i32 bot_limit = has_tooltip ? 282 : 330;
+        const bool has_items = !page->items.empty();
+        const bool has_title = !page->title.empty();
         i32 base_y = 140;
-        if (opts.paused_race_overlay || !opts.show_logo) {
-            const i32 min_top = has_banner ? 96 : (has_title ? 72 : 52);
-            const i32 avail_h = bot_limit - min_top;
-            base_y = min_top + std::max<i32>(0, (avail_h - block_h) / 2);
-        } else {
-            const i32 top_limit = has_banner ? 132 : (has_title ? 114 : 98);
-            base_y = top_limit + std::max<i32>(0, (bot_limit - top_limit - block_h) / 3);
+
+        if (has_items) {
+            const i32 n = static_cast<i32>(page->items.size());
+            const i32 max_vis = menu.max_visible_rows();
+            const i32 start = menu.current_subpage() * max_vis;
+            const i32 end = std::min(n, start + max_vis);
+            const i32 vis_count = end - start;
+            const bool two_col = page->uses_two_columns();
+
+            const i32 block_h = vis_count * 19;
+            const i32 bot_limit = has_tooltip ? 282 : 330;
+            if (page->custom_base_y > 0) {
+                base_y = page->custom_base_y;
+            } else if (opts.paused_race_overlay || !opts.show_logo) {
+                const i32 min_top = has_banner ? 96 : (has_title ? 72 : 52);
+                const i32 avail_h = bot_limit - min_top;
+                base_y = min_top + std::max<i32>(0, (avail_h - block_h) / 2);
+            } else {
+                const i32 top_limit = has_banner ? 132 : (has_title ? 114 : 98);
+                base_y = top_limit + std::max<i32>(0, (bot_limit - top_limit - block_h) / 3);
+            }
+
+            if (!has_banner && has_title) {
+                const std::string title_u = to_upper_ascii(page->title);
+                const i32 title_y = base_y - 24;
+                captions_.push_back({static_cast<f32>(kCenterX), static_cast<f32>(title_y),
+                                     has_lft ? UiFontId::lft_mini : UiFontId::ui_sans, title_u,
+                                     true, true, 1.0f, 0.88f, 0.35f, 1.0f});
+            }
+
+            auto format_value_text = [&](const MenuItem& item, bool focused) -> std::string {
+                if (focused && menu.is_binding_key()) {
+                    return cursor_on ? "PRESS KEY_" : "PRESS KEY";
+                }
+                if (focused && menu.is_editing() &&
+                    (item.kind == MenuItemKind::number_field ||
+                     item.kind == MenuItemKind::text_field)) {
+                    return cursor_on ? (menu.edit_buffer() + "_") : menu.edit_buffer();
+                }
+                if (item.kind == MenuItemKind::text_field) {
+                    return item.display_value();
+                }
+                return to_upper_ascii(item.display_value());
+            };
+
+            if (!two_col) {
+                i32 max_lw = 20;
+                for (i32 i = 0; i < n; ++i) {
+                    const auto& item = page->items[static_cast<std::size_t>(i)];
+                    const bool focused = (i == menu.selected_index());
+                    const UiFontId fid = pick_band_font(focused, item.enabled, false);
+                    max_lw = std::max(
+                        max_lw,
+                        std::max<i32>(20, measure_320(fid, to_upper_ascii(item.label), true)));
+                }
+                const i32 left_x = (page->custom_left_x > 0)
+                                       ? page->custom_left_x
+                                       : std::max<i32>(34, kCenterX - max_lw / 2);
+                for (i32 i = start; i < end; ++i) {
+                    const auto& item = page->items[static_cast<std::size_t>(i)];
+                    const i32 vi = i - start;
+                    const bool focused = (i == menu.selected_index());
+                    const UiFontId fid = pick_band_font(focused, item.enabled, false);
+                    const std::string lbl = to_upper_ascii(item.label);
+                    const i32 lw = measure_320(fid, lbl, true);
+                    const i32 band_w = std::max<i32>(20, lw);
+                    const i32 ty = base_y + vi * 19;
+                    push_band(left_x, ty, lw, false, focused, item.enabled);
+                    captions_.push_back(
+                        {static_cast<f32>(left_x), static_cast<f32>(ty), fid, lbl, true, false});
+                    const PixelRect full =
+                        to_fb_rect(left_x - 14, ty - 2, left_x + band_w + 16, ty + 17);
+                    hit_rects_.push_back({i, full, full, {}, {}, {}, {}, false});
+                }
+            } else {
+                // Measure across all items & options on the page so columns stay rock-steady and
+                // never collide regardless of which cycler option is selected.
+                i32 max_left_w = 0;
+                i32 max_right_w = page->min_right_col_width;
+                for (i32 i = 0; i < n; ++i) {
+                    const auto& item = page->items[static_cast<std::size_t>(i)];
+                    if (!item.has_value_band()) continue;
+                    const bool focused = (i == menu.selected_index());
+                    const UiFontId lfid = pick_band_font(focused, item.enabled, false);
+                    const UiFontId rfid = pick_band_font(focused, item.enabled, true);
+                    max_left_w = std::max(
+                        max_left_w,
+                        std::max<i32>(20, measure_320(lfid, to_upper_ascii(item.label), true)));
+
+                    const bool val_raw_lft = (item.kind != MenuItemKind::text_field);
+                    i32 rw = measure_320(rfid, format_value_text(item, focused), val_raw_lft);
+                    if (item.kind == MenuItemKind::cycler) {
+                        for (const auto& opt : item.options) {
+                            rw = std::max(rw, measure_320(rfid, to_upper_ascii(opt), true));
+                        }
+                    } else if (item.kind == MenuItemKind::toggle ||
+                               item.kind == MenuItemKind::reorderable_toggle) {
+                        rw = std::max(rw, measure_320(rfid, to_upper_ascii(item.on_label), true));
+                        rw = std::max(rw, measure_320(rfid, to_upper_ascii(item.off_label), true));
+                    } else if (item.kind == MenuItemKind::number_field) {
+                        rw = std::max(rw,
+                                      measure_320(rfid, std::to_string(item.int_max) + "_", true));
+                    } else if (item.kind == MenuItemKind::text_field) {
+                        if (!item.placeholder.empty()) {
+                            rw = std::max(rw, measure_320(rfid, item.placeholder, false));
+                        }
+                    } else if (item.kind == MenuItemKind::slider) {
+                        const i32 max_lbl_w = measure_320(
+                            rfid, std::to_string(item.int_max) + item.slider_suffix, true);
+                        rw = std::max<i32>(std::max(rw, max_lbl_w) + 52, 86);
+                    }
+                    max_right_w = std::max(max_right_w, std::max<i32>(20, rw));
+                }
+
+                constexpr i32 kLeftCap = 16;
+                constexpr i32 kRightCap = 18;
+                constexpr i32 kColGap = 40;
+                constexpr i32 kSideMargin = 18;
+                const i32 block_w = kLeftCap + max_left_w + kColGap + max_right_w + kRightCap;
+                const i32 block_x0 = std::max<i32>(kSideMargin, (kCanvasW - block_w) / 2);
+                const i32 left_x = block_x0 + kLeftCap;
+                const i32 right_x = left_x + max_left_w + kColGap;
+
+                for (i32 i = start; i < end; ++i) {
+                    const auto& item = page->items[static_cast<std::size_t>(i)];
+                    const i32 vi = i - start;
+                    const i32 ty = base_y + vi * 19;
+                    const bool focused = (i == menu.selected_index());
+                    const UiFontId lfid = pick_band_font(focused, item.enabled, false);
+                    const std::string lbl = to_upper_ascii(item.label);
+                    const i32 lw = measure_320(lfid, lbl, true);
+                    const i32 left_band_w = std::max<i32>(20, lw);
+
+                    if (!item.has_value_band()) {
+                        const i32 tx = left_x;
+                        push_band(tx, ty, lw, false, focused, item.enabled);
+                        captions_.push_back(
+                            {static_cast<f32>(tx), static_cast<f32>(ty), lfid, lbl, true, false});
+                        const PixelRect full =
+                            to_fb_rect(tx - 14, ty - 2, tx + left_band_w + 16, ty + 17);
+                        hit_rects_.push_back({i, full, full, {}, {}, {}, {}, false});
+                        continue;
+                    }
+
+                    push_band(left_x, ty, lw, false, focused, item.enabled);
+                    captions_.push_back(
+                        {static_cast<f32>(left_x), static_cast<f32>(ty), lfid, lbl, true, false});
+
+                    const UiFontId rfid = pick_band_font(focused, item.enabled, true);
+                    const std::string val = format_value_text(item, focused);
+                    const bool val_raw_lft = (item.kind != MenuItemKind::text_field);
+                    const i32 vw_text = measure_320(rfid, val, val_raw_lft);
+
+                    MenuHitRect hit{};
+                    hit.item_index = i;
+                    hit.label_rect =
+                        to_fb_rect(left_x - 14, ty - 2, left_x + left_band_w + 16, ty + 17);
+
+                    if (item.kind == MenuItemKind::slider) {
+                        const i32 bar_w = 46;
+                        const i32 total_w = bar_w + 6 + vw_text;
+                        const i32 val_band_w = std::max<i32>(20, total_w);
+                        const i32 min_rx = left_x + left_band_w + kColGap;
+                        const i32 max_rx = std::max(min_rx, kCanvasW - kRightCap - val_band_w);
+                        const i32 rx = std::clamp(right_x, min_rx, max_rx);
+                        push_band(rx, ty, total_w, true, focused, item.enabled);
+                        sliders_.push_back({static_cast<f32>(rx), static_cast<f32>(ty + 3),
+                                            static_cast<f32>(bar_w), 9.0f, item.slider_normalized(),
+                                            focused, item.enabled});
+                        captions_.push_back({static_cast<f32>(rx + bar_w + 6), static_cast<f32>(ty),
+                                             rfid, val, val_raw_lft, false});
+                        hit.value_rect = to_fb_rect(rx - 14, ty - 2, rx + val_band_w + 16, ty + 17);
+                        hit.slider_bar_rect = to_fb_rect(rx, ty, rx + bar_w, ty + 15);
+                        hit.is_slider = true;
+                    } else {
+                        const i32 val_band_w = std::max<i32>(20, vw_text);
+                        const i32 min_rx = left_x + left_band_w + kColGap;
+                        const i32 max_rx = std::max(min_rx, kCanvasW - kRightCap - val_band_w);
+                        const i32 rx = std::clamp(right_x, min_rx, max_rx);
+                        push_band(rx, ty, vw_text, true, focused, item.enabled);
+                        captions_.push_back({static_cast<f32>(rx), static_cast<f32>(ty), rfid, val,
+                                             val_raw_lft, false});
+                        hit.value_rect = to_fb_rect(rx - 14, ty - 2, rx + val_band_w + 16, ty + 17);
+                    }
+
+                    const i32 mid_x = hit.value_rect.x + hit.value_rect.w / 2;
+                    hit.value_left_half = {hit.value_rect.x, hit.value_rect.y,
+                                           hit.value_rect.w / 2, hit.value_rect.h};
+                    hit.value_right_half = {mid_x, hit.value_rect.y,
+                                            hit.value_rect.x + hit.value_rect.w - mid_x,
+                                            hit.value_rect.h};
+                    hit.full_rect = {hit.label_rect.x, hit.label_rect.y,
+                                     (hit.value_rect.x + hit.value_rect.w) - hit.label_rect.x,
+                                     hit.label_rect.h};
+                    hit_rects_.push_back(hit);
+                }
+            }
+        } else if (!page->info_lines.empty()) {
+            const i32 count = static_cast<i32>(page->info_lines.size());
+            const i32 block_h = count * 19;
+            const i32 top_limit = (opts.paused_race_overlay || !opts.show_logo) ? 64 : 104;
+            const i32 info_base_y = top_limit + std::max<i32>(0, (320 - top_limit - block_h) / 3);
+            for (i32 i = 0; i < count; ++i) {
+                const std::string line_u =
+                    to_upper_ascii(page->info_lines[static_cast<std::size_t>(i)]);
+                if (line_u.empty()) continue;
+                const i32 lw = measure_320(UiFontId::lft_blue_lite, line_u, true);
+                const i32 band_w = std::max<i32>(20, lw);
+                const i32 tx = kCenterX - lw / 2;
+                const i32 ty = info_base_y + i * 19;
+                banner_panels_.push_back({tx - 13, ty / 19, band_w, ty % 19 - 12, true});
+                fallback_bands_.push_back({static_cast<f32>(tx - 10), static_cast<f32>(ty - 2),
+                                           static_cast<f32>(band_w + 20), 17.0f, true, true, true});
+                captions_.push_back({static_cast<f32>(tx), static_cast<f32>(ty),
+                                     UiFontId::lft_blue_lite, line_u, true, false});
+            }
         }
 
         if (has_banner) {
             const std::string banner_u = to_upper_ascii(page->top_banner);
             const i32 bw = measure_320(UiFontId::lft_blue_lite, banner_u, true);
             const i32 bx = kCenterX - bw / 2;
-            const i32 by = base_y - 34;
+            const i32 by = (has_items && page->custom_base_y == 0) ? (base_y - 34)
+                                                                   : (opts.show_logo ? 96 : 18);
             const i32 band_w = std::max<i32>(20, bw);
             banner_panels_.push_back({bx - 13, by / 19, band_w, by % 19 - 12, true});
             fallback_bands_.push_back({static_cast<f32>(bx - 10), static_cast<f32>(by - 2),
                                        static_cast<f32>(band_w + 20), 17.0f, true, true, true});
             captions_.push_back({static_cast<f32>(bx), static_cast<f32>(by),
                                  UiFontId::lft_blue_lite, banner_u, true, false});
-        } else if (has_title) {
-            const std::string title_u = to_upper_ascii(page->title);
-            const i32 title_y = base_y - 24;
-            captions_.push_back({static_cast<f32>(kCenterX), static_cast<f32>(title_y),
-                                 has_lft ? UiFontId::lft_mini : UiFontId::ui_sans, title_u, true,
-                                 true, 1.0f, 0.88f, 0.35f, 1.0f});
         }
 
-        auto format_value_text = [&](const MenuItem& item, bool focused) -> std::string {
-            if (focused && menu.is_binding_key()) {
-                return cursor_on ? "PRESS KEY_" : "PRESS KEY";
-            }
-            if (focused && menu.is_editing() &&
-                (item.kind == MenuItemKind::number_field || item.kind == MenuItemKind::text_field)) {
-                return cursor_on ? (menu.edit_buffer() + "_") : menu.edit_buffer();
-            }
-            if (item.kind == MenuItemKind::text_field) {
-                return item.display_value();
-            }
-            return to_upper_ascii(item.display_value());
-        };
-
-        if (!two_col) {
-            i32 max_lw = 20;
-            for (i32 i = 0; i < n; ++i) {
-                const auto& item = page->items[static_cast<std::size_t>(i)];
-                const bool focused = (i == menu.selected_index());
-                const UiFontId fid = pick_band_font(focused, item.enabled, false);
-                max_lw = std::max(
-                    max_lw, std::max<i32>(20, measure_320(fid, to_upper_ascii(item.label), true)));
-            }
-            const i32 left_x = std::max<i32>(34, kCenterX - max_lw / 2);
-            for (i32 i = start; i < end; ++i) {
-                const auto& item = page->items[static_cast<std::size_t>(i)];
-                const i32 vi = i - start;
-                const bool focused = (i == menu.selected_index());
-                const UiFontId fid = pick_band_font(focused, item.enabled, false);
-                const std::string lbl = to_upper_ascii(item.label);
-                const i32 lw = measure_320(fid, lbl, true);
-                const i32 band_w = std::max<i32>(20, lw);
-                const i32 ty = base_y + vi * 19;
-                push_band(left_x, ty, lw, false, focused, item.enabled);
-                captions_.push_back(
-                    {static_cast<f32>(left_x), static_cast<f32>(ty), fid, lbl, true, false});
-                const PixelRect full =
-                    to_fb_rect(left_x - 14, ty - 2, left_x + band_w + 16, ty + 17);
-                hit_rects_.push_back({i, full, full, {}, {}, {}, {}, false});
-            }
-        } else {
-            // Measure across all items & options on the page so columns stay rock-steady and
-            // never collide regardless of which cycler option is selected.
-            i32 max_left_w = 0;
-            i32 max_right_w = page->min_right_col_width;
-            for (i32 i = 0; i < n; ++i) {
-                const auto& item = page->items[static_cast<std::size_t>(i)];
-                if (!item.has_value_band()) continue;
-                const bool focused = (i == menu.selected_index());
-                const UiFontId lfid = pick_band_font(focused, item.enabled, false);
-                const UiFontId rfid = pick_band_font(focused, item.enabled, true);
-                max_left_w = std::max(max_left_w,
-                                      std::max<i32>(20, measure_320(lfid, to_upper_ascii(item.label), true)));
-
-                const bool val_raw_lft = (item.kind != MenuItemKind::text_field);
-                i32 rw = measure_320(rfid, format_value_text(item, focused), val_raw_lft);
-                if (item.kind == MenuItemKind::cycler) {
-                    for (const auto& opt : item.options) {
-                        rw = std::max(rw, measure_320(rfid, to_upper_ascii(opt), true));
-                    }
-                } else if (item.kind == MenuItemKind::toggle ||
-                           item.kind == MenuItemKind::reorderable_toggle) {
-                    rw = std::max(rw, measure_320(rfid, to_upper_ascii(item.on_label), true));
-                    rw = std::max(rw, measure_320(rfid, to_upper_ascii(item.off_label), true));
-                } else if (item.kind == MenuItemKind::number_field) {
-                    rw = std::max(rw, measure_320(rfid, std::to_string(item.int_max) + "_", true));
-                } else if (item.kind == MenuItemKind::text_field) {
-                    if (!item.placeholder.empty()) {
-                        rw = std::max(rw, measure_320(rfid, item.placeholder, false));
-                    }
-                } else if (item.kind == MenuItemKind::slider) {
-                    const i32 max_lbl_w =
-                        measure_320(rfid, std::to_string(item.int_max) + item.slider_suffix, true);
-                    rw = std::max<i32>(std::max(rw, max_lbl_w) + 52, 86);
-                }
-                max_right_w = std::max(max_right_w, std::max<i32>(20, rw));
-            }
-
-            constexpr i32 kLeftCap = 16;
-            constexpr i32 kRightCap = 18;
-            constexpr i32 kColGap = 40;
-            constexpr i32 kSideMargin = 18;
-            const i32 block_w = kLeftCap + max_left_w + kColGap + max_right_w + kRightCap;
-            const i32 block_x0 = std::max<i32>(kSideMargin, (kCanvasW - block_w) / 2);
-            const i32 left_x = block_x0 + kLeftCap;
-            const i32 right_x = left_x + max_left_w + kColGap;
-
-            for (i32 i = start; i < end; ++i) {
-                const auto& item = page->items[static_cast<std::size_t>(i)];
-                const i32 vi = i - start;
-                const i32 ty = base_y + vi * 19;
-                const bool focused = (i == menu.selected_index());
-                const UiFontId lfid = pick_band_font(focused, item.enabled, false);
-                const std::string lbl = to_upper_ascii(item.label);
-                const i32 lw = measure_320(lfid, lbl, true);
-                const i32 left_band_w = std::max<i32>(20, lw);
-
-                if (!item.has_value_band()) {
-                    const i32 tx = left_x;
-                    push_band(tx, ty, lw, false, focused, item.enabled);
-                    captions_.push_back(
-                        {static_cast<f32>(tx), static_cast<f32>(ty), lfid, lbl, true, false});
-                    const PixelRect full = to_fb_rect(tx - 14, ty - 2, tx + left_band_w + 16, ty + 17);
-                    hit_rects_.push_back({i, full, full, {}, {}, {}, {}, false});
-                    continue;
-                }
-
-                push_band(left_x, ty, lw, false, focused, item.enabled);
-                captions_.push_back(
-                    {static_cast<f32>(left_x), static_cast<f32>(ty), lfid, lbl, true, false});
-
-                const UiFontId rfid = pick_band_font(focused, item.enabled, true);
-                const std::string val = format_value_text(item, focused);
-                const bool val_raw_lft = (item.kind != MenuItemKind::text_field);
-                const i32 vw_text = measure_320(rfid, val, val_raw_lft);
-
-                MenuHitRect hit{};
-                hit.item_index = i;
-                hit.label_rect = to_fb_rect(left_x - 14, ty - 2, left_x + left_band_w + 16, ty + 17);
-
-                if (item.kind == MenuItemKind::slider) {
-                    const i32 bar_w = 46;
-                    const i32 total_w = bar_w + 6 + vw_text;
-                    const i32 val_band_w = std::max<i32>(20, total_w);
-                    const i32 min_rx = left_x + left_band_w + kColGap;
-                    const i32 max_rx = std::max(min_rx, kCanvasW - kRightCap - val_band_w);
-                    const i32 rx = std::clamp(right_x, min_rx, max_rx);
-                    push_band(rx, ty, total_w, true, focused, item.enabled);
-                    sliders_.push_back({static_cast<f32>(rx), static_cast<f32>(ty + 3),
-                                        static_cast<f32>(bar_w), 9.0f, item.slider_normalized(),
-                                        focused, item.enabled});
-                    captions_.push_back({static_cast<f32>(rx + bar_w + 6), static_cast<f32>(ty),
-                                         rfid, val, val_raw_lft, false});
-                    hit.value_rect = to_fb_rect(rx - 14, ty - 2, rx + val_band_w + 16, ty + 17);
-                    hit.slider_bar_rect = to_fb_rect(rx, ty, rx + bar_w, ty + 15);
-                    hit.is_slider = true;
-                } else {
-                    const i32 val_band_w = std::max<i32>(20, vw_text);
-                    const i32 min_rx = left_x + left_band_w + kColGap;
-                    const i32 max_rx = std::max(min_rx, kCanvasW - kRightCap - val_band_w);
-                    const i32 rx = std::clamp(right_x, min_rx, max_rx);
-                    push_band(rx, ty, vw_text, true, focused, item.enabled);
-                    captions_.push_back({static_cast<f32>(rx), static_cast<f32>(ty), rfid, val,
-                                         val_raw_lft, false});
-                    hit.value_rect = to_fb_rect(rx - 14, ty - 2, rx + val_band_w + 16, ty + 17);
-                }
-
-                const i32 mid_x = hit.value_rect.x + hit.value_rect.w / 2;
-                hit.value_left_half = {hit.value_rect.x, hit.value_rect.y,
-                                       hit.value_rect.w / 2, hit.value_rect.h};
-                hit.value_right_half = {mid_x, hit.value_rect.y,
-                                        hit.value_rect.x + hit.value_rect.w - mid_x,
-                                        hit.value_rect.h};
-                hit.full_rect = {hit.label_rect.x, hit.label_rect.y,
-                                 (hit.value_rect.x + hit.value_rect.w) - hit.label_rect.x,
-                                 hit.label_rect.h};
-                hit_rects_.push_back(hit);
+        if (!page->header_label.empty() || !page->header_value.empty()) {
+            const i32 hy = opts.show_logo ? 124 : 50;
+            const std::string hl = to_upper_ascii(page->header_label);
+            const std::string hv = to_upper_ascii(page->header_value);
+            const i32 lw = hl.empty() ? 0 : std::max<i32>(20, measure_320(UiFontId::lft_red_dark, hl, true));
+            const i32 vw = hv.empty() ? 0 : std::max<i32>(20, measure_320(UiFontId::lft_blue_dark, hv, true));
+            constexpr i32 kHdrGap = 38;
+            if (!hl.empty() && !hv.empty()) {
+                const i32 total_w = lw + kHdrGap + vw;
+                const i32 lx = kCenterX - total_w / 2;
+                const i32 vx = lx + lw + kHdrGap;
+                header_left_panels_.push_back({lx - 13, hy / 19, lw, hy % 19 - 12, false});
+                fallback_bands_.push_back({static_cast<f32>(lx - 10), static_cast<f32>(hy - 2),
+                                           static_cast<f32>(lw + 20), 17.0f, false, false, true});
+                captions_.push_back({static_cast<f32>(lx), static_cast<f32>(hy),
+                                     UiFontId::lft_red_dark, hl, true, false});
+                header_right_panels_.push_back({vx - 13, hy / 19, vw, hy % 19 - 12, true});
+                fallback_bands_.push_back({static_cast<f32>(vx - 10), static_cast<f32>(hy - 2),
+                                           static_cast<f32>(vw + 20), 17.0f, true, false, true});
+                captions_.push_back({static_cast<f32>(vx), static_cast<f32>(hy),
+                                     UiFontId::lft_blue_dark, hv, true, false});
+            } else if (!hl.empty()) {
+                const i32 lx = kCenterX - lw / 2;
+                header_left_panels_.push_back({lx - 13, hy / 19, lw, hy % 19 - 12, false});
+                captions_.push_back({static_cast<f32>(lx), static_cast<f32>(hy),
+                                     UiFontId::lft_red_dark, hl, true, false});
+            } else if (!hv.empty()) {
+                const i32 vx = kCenterX - vw / 2;
+                header_right_panels_.push_back({vx - 13, hy / 19, vw, hy % 19 - 12, true});
+                captions_.push_back({static_cast<f32>(vx), static_cast<f32>(hy),
+                                     UiFontId::lft_blue_dark, hv, true, false});
             }
         }
-    } else if (const auto* page = menu.current_page(); page && !page->info_lines.empty()) {
-        const i32 count = static_cast<i32>(page->info_lines.size());
-        const i32 block_h = count * 19;
-        const i32 top_limit = (opts.paused_race_overlay || !opts.show_logo) ? 64 : 104;
-        const i32 base_y = top_limit + std::max<i32>(0, (320 - top_limit - block_h) / 3);
-        for (i32 i = 0; i < count; ++i) {
-            const std::string line_u = to_upper_ascii(page->info_lines[static_cast<std::size_t>(i)]);
-            if (line_u.empty()) continue;
-            const i32 lw = measure_320(UiFontId::lft_blue_lite, line_u, true);
-            const i32 band_w = std::max<i32>(20, lw);
-            const i32 tx = kCenterX - lw / 2;
-            const i32 ty = base_y + i * 19;
-            banner_panels_.push_back({tx - 13, ty / 19, band_w, ty % 19 - 12, true});
-            fallback_bands_.push_back({static_cast<f32>(tx - 10), static_cast<f32>(ty - 2),
-                                       static_cast<f32>(band_w + 20), 17.0f, true, true, true});
-            captions_.push_back({static_cast<f32>(tx), static_cast<f32>(ty),
-                                 UiFontId::lft_blue_lite, line_u, true, false});
+
+        if (!page->table_rows.empty()) {
+            const i32 ty0 = (page->table_base_y > 0) ? page->table_base_y : 154;
+            struct ColSpec {
+                i32 band_x;
+                i32 band_w;
+                i32 center_x;
+            };
+            static constexpr std::array<ColSpec, 3> kCols = {{
+                {64, 46, 87},
+                {160, 80, 200},
+                {290, 136, 358},
+            }};
+            for (std::size_t r = 0; r < page->table_rows.size(); ++r) {
+                const i32 ry = ty0 + static_cast<i32>(r) * 19;
+                for (std::size_t c = 0; c < 3; ++c) {
+                    const auto& col = kCols[c];
+                    const std::string txt = to_upper_ascii(page->table_rows[r].cells[c]);
+                    table_col_panels_[c].push_back(
+                        {col.band_x - 13, ry / 19, col.band_w, ry % 19 - 12, true});
+                    fallback_bands_.push_back(
+                        {static_cast<f32>(col.band_x - 10), static_cast<f32>(ry - 2),
+                         static_cast<f32>(col.band_w + 20), 17.0f, true, false, true});
+                    if (!txt.empty()) {
+                        captions_.push_back({static_cast<f32>(col.center_x), static_cast<f32>(ry),
+                                             UiFontId::lft_blue_dark, txt, true, true});
+                    }
+                }
+            }
+        }
+
+        if (!page->bottom_banner.empty()) {
+            const std::string bb_u = to_upper_ascii(page->bottom_banner);
+            const i32 bw = std::max<i32>(20, measure_320(UiFontId::lft_red_lite, bb_u, true));
+            const i32 bx = kCenterX - bw / 2;
+            constexpr i32 kBotY = 294;
+            bottom_banner_panels_.push_back({bx - 13, kBotY / 19, bw, kBotY % 19 - 12, false});
+            fallback_bands_.push_back({static_cast<f32>(bx - 10), static_cast<f32>(kBotY - 2),
+                                       static_cast<f32>(bw + 20), 17.0f, false, true, true});
+            captions_.push_back({static_cast<f32>(bx), static_cast<f32>(kBotY),
+                                 UiFontId::lft_red_lite, bb_u, true, false});
         }
     }
 
@@ -696,6 +798,9 @@ bool IgnitionMenuRenderer::build_merged_band_layer(const MenuAssetBundle& assets
     const std::size_t pad_bytes = static_cast<std::size_t>(kScratchW) * kCanvasH;
     merged_layer_.assign(static_cast<std::size_t>(kCanvasW) * kCanvasH, 0u);
     if (left_panels_.empty() && right_panels_.empty() && banner_panels_.empty() &&
+        header_left_panels_.empty() && header_right_panels_.empty() &&
+        table_col_panels_[0].empty() && table_col_panels_[1].empty() &&
+        table_col_panels_[2].empty() && bottom_banner_panels_.empty() &&
         tooltip_panels_.empty()) {
         return true;
     }
@@ -723,7 +828,14 @@ bool IgnitionMenuRenderer::build_merged_band_layer(const MenuAssetBundle& assets
     };
 
     return render_col(left_panels_, left_scratch_) && render_col(right_panels_, right_scratch_) &&
-           render_col(banner_panels_, left_scratch_) && render_col(tooltip_panels_, right_scratch_);
+           render_col(banner_panels_, left_scratch_) &&
+           render_col(header_left_panels_, left_scratch_) &&
+           render_col(header_right_panels_, right_scratch_) &&
+           render_col(table_col_panels_[0], left_scratch_) &&
+           render_col(table_col_panels_[1], right_scratch_) &&
+           render_col(table_col_panels_[2], left_scratch_) &&
+           render_col(bottom_banner_panels_, right_scratch_) &&
+           render_col(tooltip_panels_, right_scratch_);
 }
 
 void IgnitionMenuRenderer::ensure_rgba_sprites(const MenuAssetBundle& assets) {
@@ -1026,6 +1138,10 @@ bool IgnitionMenuRenderer::render_screen(GlIndexedPipeline& pipeline, HdMenuBack
         bands.composite_logo(pipeline, *assets, logo_rect, 3);
     }
 
+    if (opts.before_bands_hook) {
+        opts.before_bands_hook(pipeline, ui_canvas_);
+    }
+
     if (build_merged_band_layer(*assets) && !merged_layer_.empty()) {
         pipeline.draw_overlay_buffer(ui_canvas_, band_slot_, merged_layer_, kCanvasW, kCanvasH, 3);
     }
@@ -1050,6 +1166,10 @@ bool IgnitionMenuRenderer::render_screen(GlIndexedPipeline& pipeline, HdMenuBack
             }
         }
         pipeline.draw_overlay_buffer(ui_canvas_, text_slot_, text_layer_, kCanvasW, kCanvasH, 3);
+    }
+
+    if (opts.after_captions_hook) {
+        opts.after_captions_hook(pipeline, ui_canvas_);
     }
 
     if (opts.show_corners) {

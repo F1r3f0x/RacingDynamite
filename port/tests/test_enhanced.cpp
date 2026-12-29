@@ -1506,10 +1506,10 @@ void test_enhanced_in_game_menu() {
     ctx.fonts.system_fonts = {0, 1, 2, 3, 4, 5, 6, 7};
     ctx.menu.values[24][0] = 0; // English
 
-    // supports_page across all 25 pages
+    // supports_page across all 25 pages (Phase 1 + Phase 2: 0..23 true, 24 false)
     for (rd::i32 p = 0; p < 25; ++p) {
         ctx.menu.active_page = p;
-        const bool expected = !(p == 14 || p == 15 || p == 16 || p == 17 || p == 21 || p == 24);
+        const bool expected = (p >= 0 && p <= 23);
         require(EnhancedInGameMenu::supports_page(ctx) == expected,
                 "supports_page mismatch on page " + std::to_string(p));
     }
@@ -1608,7 +1608,74 @@ void test_enhanced_in_game_menu() {
                 igm.click_action_scancode(0, false) == 0,
             "disabled Championship row must be unclickable");
 
-    std::cout << "  [OK] EnhancedInGameMenu (all 25 pages eligibility, sync, conflict, click scancodes)\n";
+    // Page 15: Track Select (7 tracks, custom_left_x=42, courses beyond course_count disabled)
+    ctx.menu.active_page = 15;
+    ctx.menu.selected_item = 0;
+    ctx.menu.selections[18] = 1;
+    ctx.menu.codes = {};
+    require(igm.sync(ctx) && igm.is_track_select_page(), "sync page 15 failed");
+    require(igm.controller().current_page()->items.size() == 7u &&
+                igm.controller().current_page()->custom_left_x == 42 &&
+                igm.controller().current_page()->custom_base_y == 122,
+            "page 15 layout mismatch");
+    require(igm.item_enabled(0) && !igm.item_enabled(6),
+            "page 15 must disable locked tracks beyond course_count()");
+
+    // Pages 16 & 17: Car Select (empty items, split-screen prompt)
+    ctx.menu.active_page = 17;
+    ctx.menu.selections[23] = 1;
+    ctx.menu.selections[20] = 0;
+    require(igm.sync(ctx) && igm.is_car_select_page() &&
+                igm.controller().current_page()->items.empty() &&
+                !igm.controller().current_page()->footer_hint.empty(),
+            "page 17 car select sync mismatch");
+    ctx.menu.active_page = 16;
+    require(igm.sync(ctx) && igm.is_car_select_page(), "page 16 car select sync mismatch");
+
+    // Car Select mouse hit-test zones (left/center/right circles on 480x360 inside 1280x720)
+    require(EnhancedInGameMenu::hit_test_car_select_click(160, 0, 960, 720, 380.0f, 520.0f) ==
+                EnhancedInputProxy::kScanLeft,
+            "car select left circle hit_test mismatch");
+    require(EnhancedInGameMenu::hit_test_car_select_click(160, 0, 960, 720, 640.0f, 520.0f) ==
+                EnhancedInputProxy::kScanEnter,
+            "car select center circle hit_test mismatch");
+    require(EnhancedInGameMenu::hit_test_car_select_click(160, 0, 960, 720, 900.0f, 520.0f) ==
+                EnhancedInputProxy::kScanRight,
+            "car select right circle hit_test mismatch");
+    require(EnhancedInGameMenu::hit_test_car_select_click(160, 0, 960, 720, 640.0f, 100.0f) == 0,
+            "car select outside click must return 0");
+
+    // Page 21: Best Times (2 cyclers + 5x3 table_rows)
+    ctx.menu.active_page = 21;
+    ctx.menu.selected_item = 0;
+    ctx.menu.values[21] = {0, 0, 0, 0, 0, 0, 0, 0};
+    require(igm.sync(ctx), "sync page 21 failed");
+    require(igm.controller().current_page()->items.size() == 2u &&
+                igm.controller().current_page()->table_rows.size() == 5u &&
+                igm.controller().current_page()->uses_two_columns(),
+            "page 21 best times layout mismatch");
+
+    // Page 14: Multiplayer Lobby (waiting bottom_banner vs host-ready clickable item)
+    ctx.menu.active_page = 14;
+    ctx.menu.session = {};
+    ctx.menu.session.mode = 4;
+    ctx.menu.session.stage = 0;
+    require(igm.sync(ctx) && igm.is_lobby_page() &&
+                !igm.controller().current_page()->show_logo &&
+                !igm.controller().current_page()->top_banner.empty() &&
+                !igm.controller().current_page()->header_label.empty() &&
+                !igm.controller().current_page()->header_value.empty() &&
+                igm.controller().current_page()->items.empty() &&
+                !igm.controller().current_page()->bottom_banner.empty(),
+            "page 14 lobby waiting sync mismatch");
+    ctx.menu.session.mode = 3;
+    ctx.menu.session.peers = 1;
+    require(igm.sync(ctx) && igm.controller().current_page()->items.size() == 1u &&
+                igm.controller().current_page()->bottom_banner.empty() &&
+                igm.click_action_scancode(0, false) == EnhancedInputProxy::kScanEnter,
+            "page 14 host-ready lobby must expose clickable start action");
+
+    std::cout << "  [OK] EnhancedInGameMenu (Phase 1+2 pages 0..23, sync, conflict, car select hit-test, click scancodes)\n";
 }
 
 void test_skip_software_race_render() {

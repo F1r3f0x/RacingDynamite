@@ -3,6 +3,7 @@
 
 #include <rd/core/types.hpp>
 
+#include <array>
 #include <cstddef>
 #include <string>
 #include <string_view>
@@ -108,16 +109,27 @@ struct MenuItem {
     f32 slider_normalized() const noexcept;
 };
 
+struct MenuTableRow {
+    std::array<std::string, 3> cells;
+};
+
 struct MenuPage {
     std::string id;
     std::string title;
     std::string top_banner;
+    std::string header_label;
+    std::string header_value;
+    std::string bottom_banner;
     std::vector<std::string> info_lines;
+    std::vector<MenuTableRow> table_rows;
     std::string footer_hint;
     bool two_column = false;
     bool show_logo = true;
     i32 max_visible_rows = 0;
     i32 min_right_col_width = 0;
+    i32 custom_left_x = 0;
+    i32 custom_base_y = 0;
+    i32 table_base_y = 0;
     std::vector<MenuItem> items;
 
     bool uses_two_columns() const noexcept;

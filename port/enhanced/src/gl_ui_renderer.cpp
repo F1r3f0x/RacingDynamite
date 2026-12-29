@@ -460,12 +460,12 @@ rd::ui::MenuHitResult GlUiRenderer::hit_test_network(int fb_w, int fb_h, float m
     return ignition_menu_renderer_.hit_test(mx, my);
 }
 
-bool GlUiRenderer::draw_in_game_menu_screen(rd::ui::GlIndexedPipeline& pipeline,
-                                            rd::ui::HdMenuBackdrop& backdrop,
-                                            rd::ui::MenuBandCompositor& bands, int fb_w, int fb_h,
-                                            const EnhancedInGameMenu& menu,
-                                            rd::ui::BackdropAspect backdrop_aspect,
-                                            GLuint target_fbo, f64 time_seconds) {
+bool GlUiRenderer::draw_in_game_menu_screen(
+    rd::ui::GlIndexedPipeline& pipeline, rd::ui::HdMenuBackdrop& backdrop,
+    rd::ui::MenuBandCompositor& bands, int fb_w, int fb_h, const EnhancedInGameMenu& menu,
+    rd::ui::BackdropAspect backdrop_aspect, GLuint target_fbo, f64 time_seconds,
+    std::function<void(rd::ui::GlIndexedPipeline&, const rd::ui::PixelRect&)> before_bands_hook,
+    std::function<void(rd::ui::GlIndexedPipeline&, const rd::ui::PixelRect&)> after_captions_hook) {
     if (!gl_ || fb_w <= 0 || fb_h <= 0) return false;
     rd::ui::IgnitionMenuRenderOptions opts{};
     opts.show_logo = menu.show_logo();
@@ -477,6 +477,8 @@ bool GlUiRenderer::draw_in_game_menu_screen(rd::ui::GlIndexedPipeline& pipeline,
     opts.time_seconds = time_seconds;
     opts.notice_text = menu.active_notice();
     opts.target_fbo = target_fbo;
+    opts.before_bands_hook = std::move(before_bands_hook);
+    opts.after_captions_hook = std::move(after_captions_hook);
     const bool ok = ignition_menu_renderer_.render_screen(
         pipeline, backdrop, bands, font_atlas_, menu_assets_, menu.controller(), fb_w, fb_h, opts);
     cached_ingame_w_ = fb_w;

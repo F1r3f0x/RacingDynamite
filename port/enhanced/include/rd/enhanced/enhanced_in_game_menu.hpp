@@ -28,10 +28,15 @@ class EnhancedInGameMenu {
     f32 wave_progress() const noexcept { return wave_progress_; }
     std::string_view active_notice() const noexcept { return active_notice_; }
     bool is_info_page() const noexcept { return active_page_ >= 3 && active_page_ <= 6; }
+    bool is_lobby_page() const noexcept { return active_page_ == 14; }
+    bool is_track_select_page() const noexcept { return active_page_ == 15; }
+    bool is_car_select_page() const noexcept { return active_page_ == 16 || active_page_ == 17; }
     bool is_conflict() const noexcept { return conflict_; }
 
     bool item_enabled(i32 index) const noexcept;
     u8 click_action_scancode(i32 item_index, bool value_left_half) const noexcept;
+    static u8 hit_test_car_select_click(i32 canvas_x, i32 canvas_y, i32 canvas_w, i32 canvas_h,
+                                        f32 fb_x, f32 fb_y) noexcept;
 
   private:
     rd::ui::IgnitionMenuController ctrl_;

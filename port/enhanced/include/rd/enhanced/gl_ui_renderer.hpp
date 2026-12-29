@@ -69,12 +69,17 @@ class GlUiRenderer {
                              const NetworkDialogState& dlg,
                              rd::ui::BackdropAspect backdrop_aspect, f32 wave_progress,
                              f64 time_seconds = 0.0);
-    bool draw_in_game_menu_screen(rd::ui::GlIndexedPipeline& pipeline,
-                                  rd::ui::HdMenuBackdrop& backdrop,
-                                  rd::ui::MenuBandCompositor& bands, int fb_w, int fb_h,
-                                  const EnhancedInGameMenu& menu,
-                                  rd::ui::BackdropAspect backdrop_aspect, GLuint target_fbo = 0,
-                                  f64 time_seconds = 0.0);
+    bool draw_in_game_menu_screen(
+        rd::ui::GlIndexedPipeline& pipeline, rd::ui::HdMenuBackdrop& backdrop,
+        rd::ui::MenuBandCompositor& bands, int fb_w, int fb_h, const EnhancedInGameMenu& menu,
+        rd::ui::BackdropAspect backdrop_aspect, GLuint target_fbo = 0, f64 time_seconds = 0.0,
+        std::function<void(rd::ui::GlIndexedPipeline&, const rd::ui::PixelRect&)> before_bands_hook =
+            {},
+        std::function<void(rd::ui::GlIndexedPipeline&, const rd::ui::PixelRect&)>
+            after_captions_hook = {});
+    rd::ui::PixelRect in_game_menu_canvas() const noexcept {
+        return ignition_menu_renderer_.ui_canvas();
+    }
     void draw_perf_overlay(int fb_w, int fb_h, const PerfOverlayData& data);
     void draw_debug_overlay(int fb_w, int fb_h, const DebugOverlayData& data);
 

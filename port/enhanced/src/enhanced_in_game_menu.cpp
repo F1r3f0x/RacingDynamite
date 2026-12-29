@@ -1,5 +1,6 @@
 #include <rd/enhanced/enhanced_in_game_menu.hpp>
 
+#include <rd/core/gfx/menu_records.h>
 #include <rd/core/gfx/menu_widgets.h>
 #include <rd/enhanced/enhanced_proxies.hpp>
 
@@ -11,31 +12,10 @@
 namespace rd::enhanced {
 namespace {
 
-bool is_phase1_page(i32 page) noexcept {
-    switch (page) {
-    case 0:
-    case 1:
-    case 2:
-    case 3:
-    case 4:
-    case 5:
-    case 6:
-    case 7:
-    case 8:
-    case 9:
-    case 10:
-    case 11:
-    case 12:
-    case 13:
-    case 18:
-    case 19:
-    case 20:
-    case 22:
-    case 23:
-        return true;
-    default:
-        return false;
-    }
+bool is_supported_page(i32 page) noexcept {
+    // Pages 0..23 are rendered through IgnitionMenuRenderer (Phase 1 + Phase 2).
+    // Page 24 (Language Selection flags) and idle credits remain on HdInGameMenuRenderer.
+    return page >= 0 && page <= 23;
 }
 
 } // namespace
@@ -47,7 +27,7 @@ bool EnhancedInGameMenu::supports_page(const EngineContext& ctx) noexcept {
     if (!ctx.menu_graphics.ready) return false;
     const i32 page = ctx.menu.active_page;
     if (rd_menu_layers(page, ctx.intro.elapsed) == 0) return false;
-    if (!is_phase1_page(page)) return false;
+    if (!is_supported_page(page)) return false;
 
     const i32 lang = std::clamp<i32>(ctx.menu.values[24][0], 0, 5);
     RdCredits credits{};
@@ -137,6 +117,55 @@ bool EnhancedInGameMenu::sync(const EngineContext& ctx) {
         return true;
     }
 
+    if (page_id == 16 || page_id == 17) {
+        if (m.selections[23] == 1 && !m.selections[20]) {
+            if (const char* msg = rd_menu_message(lang, 5 + 17 - page_id)) {
+                page.footer_hint = msg;
+            }
+        }
+        if (page.footer_hint.empty()) {
+            page.footer_hint = "LEFT/RIGHT OR CLICK: CAR   ENTER: SELECT   ESC: BACK";
+        }
+        ctrl_.set_pages({std::move(page)}, "retail");
+        return true;
+    }
+
+    if (page_id == 14) {
+        const auto& settings = m.saved_settings();
+        if (const char* title = rd_menu_message(lang, 7)) {
+            page.top_banner = title;
+        }
+        if (const char* label = rd_menu_message(lang, 8)) {
+            page.header_label = label;
+        }
+        if (const char* trk = rd_lobby_track(settings.track_index)) {
+            page.header_value = trk;
+        }
+        const auto& session = m.session;
+        const char* status_msg = nullptr;
+        if (!session.stage) {
+            status_msg =
+                rd_menu_message(lang, session.mode == 4 ? 11 : (session.peers ? 10 : 12));
+        } else if (session.stage == 1 && session.mode == 4) {
+            status_msg = rd_menu_message(lang, 12);
+        }
+        if (!session.stage && session.mode == 3 && session.peers > 0 && status_msg) {
+            rd::ui::MenuItem start_item{};
+            start_item.id = "start_race";
+            start_item.label = status_msg;
+            start_item.kind = rd::ui::MenuItemKind::action;
+            page.items.push_back(std::move(start_item));
+            page.custom_base_y = 294;
+            page.footer_hint = "ENTER OR CLICK: START RACE   ESC: LEAVE LOBBY";
+        } else {
+            if (status_msg) page.bottom_banner = status_msg;
+            page.footer_hint = "ESC: LEAVE LOBBY";
+        }
+        ctrl_.set_pages({std::move(page)}, "retail");
+        if (!page.items.empty()) ctrl_.select_index(0);
+        return true;
+    }
+
     const auto& settings = m.saved_settings();
     RdWidgetPage input{};
     input.fonts = ctx.fonts.system_fonts.data();
@@ -194,7 +223,11 @@ bool EnhancedInGameMenu::sync(const EngineContext& ctx) {
         rd::ui::MenuItem it{};
         it.id = "row_" + std::to_string(r);
         it.label = rr.label;
-        it.enabled = !(page_id == 18 && r == 0 && !m.championship_enabled);
+        if (page_id == 15) {
+            it.enabled = (r < m.course_count());
+        } else {
+            it.enabled = !(page_id == 18 && r == 0 && !m.championship_enabled);
+        }
 
         if (page_id == 7 || page_id == 8) {
             it.kind = rd::ui::MenuItemKind::key_binder;
@@ -222,6 +255,29 @@ bool EnhancedInGameMenu::sync(const EngineContext& ctx) {
     page.two_column = any_two_col;
     page.min_right_col_width = any_two_col ? 110 : 0;
 
+    if (page_id == 15) {
+        page.custom_left_x = 42;
+        page.custom_base_y = 122;
+    } else if (page_id == 21) {
+        const i32 trk = std::clamp<i32>(m.values[21][0], 0, 6);
+        const i32 mode = std::clamp<i32>(m.values[21][1], 0, 1);
+        const auto& scores = settings.track_records[static_cast<std::size_t>(trk)]
+                                                   [static_cast<std::size_t>(mode)];
+        RdRecordLayer records{};
+        rd_record_layer(&records, reinterpret_cast<const char*>(&scores.names), scores.times.data());
+        page.table_rows.reserve(5u);
+        for (int r = 0; r < 5; ++r) {
+            rd::ui::MenuTableRow trow{};
+            trow.cells[0] = records.captions[r * 3 + 0].text;
+            trow.cells[1] = records.captions[r * 3 + 1].text;
+            trow.cells[2] = records.captions[r * 3 + 2].text;
+            page.table_rows.push_back(std::move(trow));
+        }
+        page.custom_base_y = 96;
+        page.table_base_y = 154;
+        page.min_right_col_width = 130;
+    }
+
     if (page_id <= 2) {
         if (const char* msg = rd_menu_message(lang, 47 + page_id)) {
             page.top_banner = msg;
@@ -232,6 +288,10 @@ bool EnhancedInGameMenu::sync(const EngineContext& ctx) {
         page.footer_hint = "PRESS KEY   ESC: CANCEL";
     } else if (m.editing_name) {
         page.footer_hint = "TYPE NAME   ENTER: OK   ESC: CANCEL";
+    } else if (page_id == 15) {
+        page.footer_hint = "ARROWS / MOUSE: SELECT   ENTER: RACE   ESC: BACK";
+    } else if (page_id == 21) {
+        page.footer_hint = "UP/DN: FIELD   LEFT/RIGHT: TRACK / MODE   ESC: BACK";
     } else if (page_id == 23) {
         page.footer_hint = "ARROWS / MOUSE: SELECT   ENTER: OK";
     } else if (any_two_col) {
@@ -270,6 +330,18 @@ u8 EnhancedInGameMenu::click_action_scancode(i32 item_index, bool value_left_hal
     default:
         return 0;
     }
+}
+
+u8 EnhancedInGameMenu::hit_test_car_select_click(i32 canvas_x, i32 canvas_y, i32 canvas_w,
+                                                 i32 canvas_h, f32 fb_x, f32 fb_y) noexcept {
+    if (canvas_w <= 0 || canvas_h <= 0) return 0;
+    const f32 lx = ((fb_x - static_cast<f32>(canvas_x)) / static_cast<f32>(canvas_w)) * 480.0f;
+    const f32 ly = ((fb_y - static_cast<f32>(canvas_y)) / static_cast<f32>(canvas_h)) * 360.0f;
+    if (ly < 190.0f || ly > 332.0f) return 0;
+    if (lx >= 48.0f && lx < 176.0f) return EnhancedInputProxy::kScanLeft;
+    if (lx >= 176.0f && lx <= 304.0f) return EnhancedInputProxy::kScanEnter;
+    if (lx > 304.0f && lx <= 432.0f) return EnhancedInputProxy::kScanRight;
+    return 0;
 }
 
 } // namespace rd::enhanced

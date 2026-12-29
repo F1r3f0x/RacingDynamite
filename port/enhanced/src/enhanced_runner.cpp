@@ -1690,6 +1690,20 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                             }
                             continue;
                         }
+                        if (enhanced_in_game_menu.is_car_select_page()) {
+                            if (me.clicked && !input_proxy.has_injected_events()) {
+                                rd::ui::PixelRect c = ui_renderer.in_game_menu_canvas();
+                                if (c.w <= 0 || c.h <= 0) {
+                                    const i32 unit = std::max<i32>(1, std::min(fb_w / 4, fb_h / 3));
+                                    c = {(fb_w - unit * 4) / 2, (fb_h - unit * 3) / 2, unit * 4,
+                                         unit * 3};
+                                }
+                                const u8 scan = EnhancedInGameMenu::hit_test_car_select_click(
+                                    c.x, c.y, c.w, c.h, me.x, me.y);
+                                if (scan != 0) input_proxy.inject_key_tap(scan);
+                            }
+                            continue;
+                        }
                         const auto hit = ui_renderer.hit_test_in_game_menu(
                             fb_w, fb_h, me.x, me.y, enhanced_in_game_menu);
                         if (hit.item_index < 0 ||
@@ -1981,10 +1995,31 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                     if (EnhancedInGameMenu::supports_page(ctx) &&
                         hd_menu_renderer.assets_loaded() && enhanced_in_game_menu.sync(ctx)) {
                         hd_menu_renderer.backdrop().advance(std::clamp(dt_s, 0.0, 0.1));
+                        std::function<void(rd::ui::GlIndexedPipeline&, const rd::ui::PixelRect&)>
+                            before_hook;
+                        std::function<void(rd::ui::GlIndexedPipeline&, const rd::ui::PixelRect&)>
+                            after_hook;
+                        if (enhanced_in_game_menu.is_car_select_page()) {
+                            before_hook = [&](rd::ui::GlIndexedPipeline&,
+                                              const rd::ui::PixelRect& ui_canvas) {
+                                hd_menu_renderer.draw_car_select_480(ctx, ui_canvas);
+                            };
+                        } else if (enhanced_in_game_menu.is_track_select_page()) {
+                            after_hook = [&](rd::ui::GlIndexedPipeline&,
+                                             const rd::ui::PixelRect& ui_canvas) {
+                                hd_menu_renderer.draw_track_preview_480(ctx, ui_canvas);
+                            };
+                        } else if (enhanced_in_game_menu.is_lobby_page()) {
+                            after_hook = [&](rd::ui::GlIndexedPipeline&,
+                                             const rd::ui::PixelRect& ui_canvas) {
+                                hd_menu_renderer.draw_lobby_showcase_480(ctx, ui_canvas);
+                            };
+                        }
                         return ui_renderer.draw_in_game_menu_screen(
                             hd_menu_renderer.pipeline(), hd_menu_renderer.backdrop(),
                             hd_menu_renderer.band_compositor(), fb_w, fb_h, enhanced_in_game_menu,
-                            b_aspect, target_fbo, settings_time_s);
+                            b_aspect, target_fbo, settings_time_s, std::move(before_hook),
+                            std::move(after_hook));
                     }
                     return hd_menu_renderer.render(ctx, fb_w, fb_h, cfg, dt_s, target_fbo);
                 };

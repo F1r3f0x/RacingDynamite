@@ -1626,6 +1626,125 @@ int main(int argc, char** argv) {
                                              std::to_string(pg));
                     }
                 }
+
+                // Verify Phase 2 showcase pages (15 Track Select, 17 Car Select + 3D MENUCAR,
+                // 21 Best Times, 14 Lobby) rendered via IgnitionMenuRenderer hooks + closing iris.
+                {
+                    rd::enhanced::EnhancedClock mclk;
+                    rd::enhanced::EnhancedVideoProxy mvid;
+                    rd::headless::HeadlessInputSource mraw;
+                    rd::enhanced::EnhancedInputProxy minp(mraw);
+                    rd::EngineContext sctx;
+                    sctx.services.clock = &mclk;
+                    sctx.services.video = &mvid;
+                    sctx.services.input = &minp;
+                    sctx.services.vfs = &vfs;
+                    rd::Engine meng(sctx);
+                    require(meng.init(), "Phase 2 menu engine.init failed");
+                    sctx.intro.requested = false;
+                    for (int i = 0; i < 20 && sctx.game.menu_state != 1; ++i) {
+                        mclk.advance_realtime_ns(16'000'000ull);
+                        require(meng.tick(), "Phase 2 init tick failed");
+                    }
+                    for (int i = 0; i < 120 && sctx.menu.opening_timer > 0.0; ++i) {
+                        mclk.advance_realtime_ns(16'000'000ull);
+                        require(meng.tick(), "Phase 2 opening wave tick failed");
+                    }
+                    if (sctx.menu.available_cars <= 0) {
+                        sctx.menu.available_cars = 7;
+                        for (int i = 0; i < 11; ++i) sctx.menu.car_map[static_cast<std::size_t>(i)] = i;
+                    }
+                    sctx.menu.values[24][0] = 0;
+
+                    rd::enhanced::EnhancedInGameMenu igm2;
+                    std::vector<std::uint8_t> px(1280u * 720u * 4u, 0u);
+                    for (rd::i32 pg : {15, 17, 21, 14}) {
+                        sctx.menu.active_page = pg;
+                        sctx.menu.selected_item = 0;
+                        mclk.advance_realtime_ns(16'000'000ull);
+                        require(meng.tick(), "Phase 2 tick failed on page " + std::to_string(pg));
+                        require(igm2.sync(sctx), "Phase 2 sync failed on page " + std::to_string(pg));
+                        std::function<void(rd::ui::GlIndexedPipeline&, const rd::ui::PixelRect&)>
+                            before_hk;
+                        std::function<void(rd::ui::GlIndexedPipeline&, const rd::ui::PixelRect&)>
+                            after_hk;
+                        if (igm2.is_car_select_page()) {
+                            before_hk = [&](rd::ui::GlIndexedPipeline&,
+                                            const rd::ui::PixelRect& uc) {
+                                hd_menu.draw_car_select_480(sctx, uc);
+                            };
+                        } else if (igm2.is_track_select_page()) {
+                            after_hk = [&](rd::ui::GlIndexedPipeline&,
+                                           const rd::ui::PixelRect& uc) {
+                                hd_menu.draw_track_preview_480(sctx, uc);
+                            };
+                        } else if (igm2.is_lobby_page()) {
+                            after_hk = [&](rd::ui::GlIndexedPipeline&,
+                                           const rd::ui::PixelRect& uc) {
+                                hd_menu.draw_lobby_showcase_480(sctx, uc);
+                            };
+                        }
+                        while (gl.GetError() != GL_NO_ERROR) {}
+                        require(ui_renderer.draw_in_game_menu_screen(
+                                    hd_menu.pipeline(), hd_menu.backdrop(),
+                                    hd_menu.band_compositor(), 1280, 720, igm2,
+                                    rd::ui::BackdropAspect::cover, 0, 0.5, before_hk, after_hk),
+                                "Phase 2 draw_in_game_menu_screen failed on page " +
+                                    std::to_string(pg));
+                        require(gl.GetError() == GL_NO_ERROR,
+                                "GL error on Phase 2 page " + std::to_string(pg));
+                        gl.PixelStorei(GL_PACK_ALIGNMENT, 4);
+                        gl.ReadPixels(0, 0, 1280, 720, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
+                        require(has_non_black(px, 1280, 0, 720, 0, 1280),
+                                "Phase 2 page rendered blank: " + std::to_string(pg));
+
+                        if (pg == 15) {
+                            bool hit_trk = false;
+                            for (float py = 200.0f; py <= 640.0f; py += 12.0f) {
+                                if (ui_renderer.hit_test_in_game_menu(1280, 720, 320.0f, py, igm2)
+                                        .item_index >= 0) {
+                                    hit_trk = true;
+                                    break;
+                                }
+                            }
+                            require(hit_trk, "hit_test_in_game_menu failed on Track Select (15)");
+                        } else if (pg == 21) {
+                            bool hit_rec = false;
+                            for (float py = 120.0f; py <= 420.0f; py += 10.0f) {
+                                if (ui_renderer.hit_test_in_game_menu(1280, 720, 500.0f, py, igm2)
+                                        .item_index >= 0) {
+                                    hit_rec = true;
+                                    break;
+                                }
+                            }
+                            require(hit_rec, "hit_test_in_game_menu failed on Best Times (21)");
+                        }
+
+                        // Verify closing iris masks showcase sprites & 3D cars on pages 15 and 17
+                        if (pg == 15 || pg == 17) {
+                            sctx.menu.pending_callback = 2;
+                            sctx.menu.transition_timers[1] = 28.8;
+                            require(igm2.sync(sctx) && igm2.wave_active() &&
+                                        igm2.wave_progress() <= 0.0f,
+                                    "closing iris state missing on page " + std::to_string(pg));
+                            require(ui_renderer.draw_in_game_menu_screen(
+                                        hd_menu.pipeline(), hd_menu.backdrop(),
+                                        hd_menu.band_compositor(), 1280, 720, igm2,
+                                        rd::ui::BackdropAspect::cover, 0, 0.5, before_hk, after_hk),
+                                    "closing iris draw failed on page " + std::to_string(pg));
+                            gl.ReadPixels(0, 0, 1280, 720, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
+                            int leaked = 0;
+                            for (std::size_t i = 0; i < px.size(); i += 4) {
+                                if (px[i] > 4 || px[i + 1] > 4 || px[i + 2] > 4) ++leaked;
+                            }
+                            require(leaked == 0,
+                                    "closing iris leaked showcase pixels on page " +
+                                        std::to_string(pg));
+                            sctx.menu.pending_callback = 0;
+                        }
+                    }
+                    meng.shutdown();
+                }
                 hd_menu.shutdown();
 
                 ui_renderer.set_menu_assets(nullptr);

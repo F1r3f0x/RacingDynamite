@@ -10,6 +10,8 @@
 #include <rd/ui/menu_band_compositor.hpp>
 #include <rd/ui/ui_font_atlas.hpp>
 
+#include <array>
+#include <functional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -52,6 +54,11 @@ struct IgnitionMenuRenderOptions {
     std::string_view notice_text;
     std::string_view footer_override;
     GLuint target_fbo = 0;
+    // Optional indexed-pipeline showcase hooks (run inside render_screen before corners/wave):
+    // - before_bands_hook: runs after backdrop & IGN_LOGO, before MENUBKG bands & captions (3D cars)
+    // - after_captions_hook: runs after bands & .LFT captions, before corners & wave (track/lobby)
+    std::function<void(GlIndexedPipeline&, const PixelRect&)> before_bands_hook;
+    std::function<void(GlIndexedPipeline&, const PixelRect&)> after_captions_hook;
 };
 
 class IgnitionMenuRenderer {
@@ -157,6 +164,10 @@ class IgnitionMenuRenderer {
     std::vector<MenuBandRow> left_panels_;
     std::vector<MenuBandRow> right_panels_;
     std::vector<MenuBandRow> banner_panels_;
+    std::vector<MenuBandRow> header_left_panels_;
+    std::vector<MenuBandRow> header_right_panels_;
+    std::array<std::vector<MenuBandRow>, 3> table_col_panels_{};
+    std::vector<MenuBandRow> bottom_banner_panels_;
     std::vector<MenuBandRow> tooltip_panels_;
     std::vector<u8> left_scratch_;
     std::vector<u8> right_scratch_;

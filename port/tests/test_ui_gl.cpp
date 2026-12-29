@@ -953,6 +953,98 @@ void run_ignition_menu_renderer_tests(const rd::ui::GlApi& gl, rd::ui::GlIndexed
             }
             require(non_black == 0, "closed iris wave (wave_active=true, progress=0) leaked pixels");
         }
+
+        // Phase 2 layout: table_rows, header_label/header_value, bottom_banner, custom_left_x, hooks
+        {
+            MenuPage p_tbl{};
+            p_tbl.id = "records";
+            p_tbl.two_column = true;
+            p_tbl.custom_base_y = 96;
+            p_tbl.table_base_y = 154;
+            p_tbl.min_right_col_width = 130;
+            {
+                MenuItem trk{};
+                trk.id = "trk";
+                trk.label = "TRACK";
+                trk.kind = MenuItemKind::cycler;
+                trk.options = {"CANADA"};
+                p_tbl.items.push_back(std::move(trk));
+            }
+            p_tbl.table_rows = {
+                {{"1.", "BOB", "01:12:34"}},
+                {{"2.", "AMY", "01:14:56"}},
+                {{"3.", "SAM", "01:16:78"}},
+                {{"4.", "MAX", "01:19:01"}},
+                {{"5.", "ZED", "01:22:33"}},
+            };
+
+            MenuPage p_lobby{};
+            p_lobby.id = "lobby";
+            p_lobby.show_logo = false;
+            p_lobby.top_banner = "LOBBY";
+            p_lobby.header_label = "TRACK";
+            p_lobby.header_value = "CANADA";
+            p_lobby.bottom_banner = "WAITING FOR HOST";
+            p_lobby.footer_hint = "ESC: LEAVE LOBBY";
+
+            MenuPage p_left{};
+            p_left.id = "tracks";
+            p_left.custom_left_x = 42;
+            p_left.custom_base_y = 122;
+            p_left.max_visible_rows = 7;
+            for (int i = 0; i < 7; ++i) {
+                MenuItem it{};
+                it.id = "t" + std::to_string(i);
+                it.label = "TRACK " + std::to_string(i + 1);
+                it.kind = MenuItemKind::action;
+                p_left.items.push_back(std::move(it));
+            }
+
+            IgnitionMenuController p2menu;
+            p2menu.set_pages({std::move(p_tbl), std::move(p_lobby), std::move(p_left)}, "records");
+
+            int hook_order = 0;
+            bool saw_before = false;
+            bool saw_after = false;
+            IgnitionMenuRenderOptions p2opts{};
+            p2opts.show_logo = true;
+            p2opts.show_corners = (assets != nullptr);
+            p2opts.backdrop_aspect = BackdropAspect::cover;
+            p2opts.before_bands_hook = [&](GlIndexedPipeline&, const PixelRect&) {
+                require(hook_order == 0, "before_bands_hook must run first");
+                hook_order = 1;
+                saw_before = true;
+            };
+            p2opts.after_captions_hook = [&](GlIndexedPipeline&, const PixelRect&) {
+                require(hook_order == 1, "after_captions_hook must run after before_bands_hook");
+                hook_order = 2;
+                saw_after = true;
+            };
+            require(renderer.render_screen(pipeline, backdrop, bands, fonts, assets, p2menu, 1280,
+                                           720, p2opts),
+                    "render_screen (table_rows) failed");
+            assert_gl_hygiene(gl, "IgnitionMenuRenderer::render_screen(table_rows)");
+            if (assets) {
+                require(saw_before && saw_after, "Phase 2 hooks were not invoked in order");
+            }
+
+            p2menu.push_page("lobby");
+            p2opts.show_logo = false;
+            p2opts.before_bands_hook = {};
+            p2opts.after_captions_hook = {};
+            require(renderer.render_screen(pipeline, backdrop, bands, fonts, assets, p2menu, 1280,
+                                           720, p2opts),
+                    "render_screen (lobby) failed");
+            assert_gl_hygiene(gl, "IgnitionMenuRenderer::render_screen(lobby)");
+
+            p2menu.push_page("tracks");
+            p2opts.show_logo = true;
+            require(renderer.render_screen(pipeline, backdrop, bands, fonts, assets, p2menu, 1280,
+                                           720, p2opts),
+                    "render_screen (custom_left_x tracks) failed");
+            assert_gl_hygiene(gl, "IgnitionMenuRenderer::render_screen(tracks)");
+            require(renderer.hit_rects().size() == 7u, "tracks page must emit 7 hit rects");
+        }
     }
 
     renderer.shutdown();

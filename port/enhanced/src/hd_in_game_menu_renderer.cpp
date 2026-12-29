@@ -249,11 +249,47 @@ void HdInGameMenuRenderer::draw_menu_sprite(const EngineContext& ctx, const RdMe
     pipeline_.draw_overlay_quad_transformed(ui_canvas, sprite_slot_, screen_xy, lut_row);
 }
 
+void HdInGameMenuRenderer::draw_menu_sprite_mapped(const EngineContext& ctx, const RdMenuSprite& sp,
+                                                   const rd::ui::PixelRect& ui_canvas,
+                                                   f32 canvas_w, f32 canvas_h, f32 dst_x, f32 dst_y,
+                                                   f32 scale_x, f32 scale_y, i32 lut_row) {
+    if (!sp.handle) return;
+    i32 sw = 0, sh = 0;
+    f32 ox = 0.0f, oy = 0.0f;
+    if (!extract_sprite(ctx.sprites, sp.handle, sprite_scratch_, sw, sh, ox, oy)) return;
+
+    pipeline_.upload_overlay_slot(sprite_slot_, sprite_scratch_, sw, sh);
+    const f32 sx = static_cast<f32>(ui_canvas.w) / canvas_w;
+    const f32 sy = static_cast<f32>(ui_canvas.h) / canvas_h;
+    const f32 cx = static_cast<f32>(ui_canvas.x) + dst_x * sx;
+    const f32 cy = static_cast<f32>(ui_canvas.y) + dst_y * sy;
+    const rd::ui::PixelRect dst{
+        static_cast<i32>(std::lround(cx - ox * scale_x * sx)),
+        static_cast<i32>(std::lround(cy - oy * scale_y * sy)),
+        std::max<i32>(1, static_cast<i32>(std::lround(static_cast<f32>(sw) * scale_x * sx))),
+        std::max<i32>(1, static_cast<i32>(std::lround(static_cast<f32>(sh) * scale_y * sy))),
+    };
+    pipeline_.draw_overlay_slot(dst, sprite_slot_, lut_row);
+}
+
 void HdInGameMenuRenderer::draw_raw_sprite_transformed(std::span<const u8> sheet, i32 width,
                                                        i32 height, i32 stride, f32 origin_x,
                                                        f32 origin_y, const RdMenuSprite& sp,
                                                        const rd::ui::PixelRect& ui_canvas,
                                                        i32 lut_row) {
+    const f32 sc = sp.transformed ? (sp.scale > 0.001f ? sp.scale : 1.0f) : 1.0f;
+    const f32 ang = sp.transformed ? sp.angle : 0.0f;
+    draw_raw_sprite_mapped(sheet, width, height, stride, origin_x, origin_y,
+                           static_cast<f32>(sp.x) / 256.0f, static_cast<f32>(sp.y) / 256.0f, sc,
+                           sc, ang, 320.0f, 200.0f, ui_canvas, lut_row);
+}
+
+void HdInGameMenuRenderer::draw_raw_sprite_mapped(std::span<const u8> sheet, i32 width, i32 height,
+                                                  i32 stride, f32 origin_x, f32 origin_y,
+                                                  f32 center_x, f32 center_y, f32 scale_x,
+                                                  f32 scale_y, f32 angle, f32 canvas_w,
+                                                  f32 canvas_h, const rd::ui::PixelRect& ui_canvas,
+                                                  i32 lut_row) {
     if (width <= 0 || height <= 0 || stride < width) return;
     if (sheet.size() < static_cast<std::size_t>(height - 1) * static_cast<std::size_t>(stride) +
                            static_cast<std::size_t>(width)) {
@@ -267,17 +303,17 @@ void HdInGameMenuRenderer::draw_raw_sprite_transformed(std::span<const u8> sheet
     }
     pipeline_.upload_overlay_slot(sprite_slot_, sprite_scratch_, width, height);
 
-    const f32 sx = static_cast<f32>(ui_canvas.w) / 320.0f;
-    const f32 sy = static_cast<f32>(ui_canvas.h) / 200.0f;
-    const f32 cx = static_cast<f32>(ui_canvas.x) + (static_cast<f32>(sp.x) / 256.0f) * sx;
-    const f32 cy = static_cast<f32>(ui_canvas.y) + (static_cast<f32>(sp.y) / 256.0f) * sy;
-    const f32 sc = sp.transformed ? (sp.scale > 0.001f ? sp.scale : 1.0f) : 1.0f;
-    const f32 c = sp.transformed ? std::cos(sp.angle) : 1.0f;
-    const f32 s = sp.transformed ? std::sin(sp.angle) : 0.0f;
-    const f32 lx[4] = {-origin_x * sc, (static_cast<f32>(width) - origin_x) * sc,
-                       (static_cast<f32>(width) - origin_x) * sc, -origin_x * sc};
-    const f32 ly[4] = {-origin_y * sc, -origin_y * sc, (static_cast<f32>(height) - origin_y) * sc,
-                       (static_cast<f32>(height) - origin_y) * sc};
+    const f32 sx = static_cast<f32>(ui_canvas.w) / canvas_w;
+    const f32 sy = static_cast<f32>(ui_canvas.h) / canvas_h;
+    const f32 cx = static_cast<f32>(ui_canvas.x) + center_x * sx;
+    const f32 cy = static_cast<f32>(ui_canvas.y) + center_y * sy;
+    const f32 c = std::cos(angle);
+    const f32 s = std::sin(angle);
+    const f32 lx[4] = {-origin_x * scale_x, (static_cast<f32>(width) - origin_x) * scale_x,
+                       (static_cast<f32>(width) - origin_x) * scale_x, -origin_x * scale_x};
+    const f32 ly[4] = {-origin_y * scale_y, -origin_y * scale_y,
+                       (static_cast<f32>(height) - origin_y) * scale_y,
+                       (static_cast<f32>(height) - origin_y) * scale_y};
     std::array<f32, 8> screen_xy{};
     for (int i = 0; i < 4; ++i) {
         const f32 rx = lx[i] * c - ly[i] * s;
@@ -290,6 +326,13 @@ void HdInGameMenuRenderer::draw_raw_sprite_transformed(std::span<const u8> sheet
 
 void HdInGameMenuRenderer::render_menu_cars_3d(const EngineContext& ctx,
                                                const rd::ui::PixelRect& ui_canvas) {
+    render_menu_cars_3d_mapped(ctx, ui_canvas, 1.0, 1.0, 0.0, 0.0, 320.0, 200.0);
+}
+
+void HdInGameMenuRenderer::render_menu_cars_3d_mapped(const EngineContext& ctx,
+                                                      const rd::ui::PixelRect& ui_canvas,
+                                                      f64 sx_map, f64 sy_map, f64 x_off, f64 y_off,
+                                                      f64 canvas_w, f64 canvas_h) {
     const auto& g = ctx.menu_graphics;
     if (!g.models || g.models->pass_count <= 0) return;
     const auto& models = *g.models;
@@ -324,16 +367,18 @@ void HdInGameMenuRenderer::render_menu_cars_3d(const EngineContext& ctx,
 
         const f64 proj_sx =
             (cam.projection_scale_x > 0 ? static_cast<f64>(cam.projection_scale_x) : 220.0) *
-            (static_cast<f64>(ui_canvas.w) / 320.0);
+            sx_map * (static_cast<f64>(ui_canvas.w) / canvas_w);
         const f64 proj_sy =
             (cam.projection_scale_y > 0 ? static_cast<f64>(cam.projection_scale_y) : 183.333333) *
-            (static_cast<f64>(ui_canvas.h) / 200.0);
+            sy_map * (static_cast<f64>(ui_canvas.h) / canvas_h);
         const f64 depth_bias = cam.depth_bias > 0 ? static_cast<f64>(cam.depth_bias) : 10.0;
         const CameraBasis basis =
             build_camera_basis(cam, ui_canvas.w, ui_canvas.h, proj_sx, proj_sy, depth_bias);
 
-        const f32 shift_x = static_cast<f32>((static_cast<f64>(pass.x) - 160.0) / 160.0);
-        const f32 shift_y = static_cast<f32>(-(static_cast<f64>(pass.y) - 100.0) / 100.0);
+        const f64 mapped_x = x_off + static_cast<f64>(pass.x) * sx_map;
+        const f64 mapped_y = y_off + static_cast<f64>(pass.y) * sy_map;
+        const f32 shift_x = static_cast<f32>((mapped_x - canvas_w * 0.5) / (canvas_w * 0.5));
+        const f32 shift_y = static_cast<f32>(-(mapped_y - canvas_h * 0.5) / (canvas_h * 0.5));
 
         BinaryReader reader(mesh);
         u32 vcount = 0, pcount = 0;
@@ -483,6 +528,106 @@ void HdInGameMenuRenderer::render_menu_cars_3d(const EngineContext& ctx,
         }
     }
     pipeline_.disable_scissor();
+}
+
+void HdInGameMenuRenderer::draw_track_preview_480(const EngineContext& ctx,
+                                                  const rd::ui::PixelRect& ui_canvas) {
+    if (!gl_ || !assets_loaded_) return;
+    const auto& m = ctx.menu;
+    const auto& g = ctx.menu_graphics;
+    const i32 slot = m.motion.track ? m.preview_slot : m.selected_item;
+    const auto art = rd_menu_image(1, slot);
+    if (art.width <= 0 ||
+        art.offset + static_cast<std::size_t>(art.stride) * art.height > g.tracks.size()) {
+        return;
+    }
+    const auto req = rd_menu_preview_sprite(g.preview, 1, m.preview_timer());
+    const f32 anim_scale = req.transformed ? (req.scale > 0.001f ? req.scale : 1.0f) : 1.0f;
+    const f32 ang = req.transformed ? req.angle : 0.0f;
+    draw_raw_sprite_mapped(std::span<const u8>(g.tracks).subspan(art.offset), art.width, art.height,
+                           art.stride, static_cast<f32>(art.origin_x) / 256.0f,
+                           static_cast<f32>(art.origin_y) / 256.0f, 370.0f, 194.0f,
+                           1.35f * anim_scale, 1.62f * anim_scale, ang, 480.0f, 360.0f, ui_canvas,
+                           3);
+}
+
+void HdInGameMenuRenderer::draw_car_select_480(const EngineContext& ctx,
+                                               const rd::ui::PixelRect& ui_canvas) {
+    if (!gl_ || !assets_loaded_) return;
+    const auto& m = ctx.menu;
+    const auto& g = ctx.menu_graphics;
+    const i32 page = m.active_page;
+    if (page != 16 && page != 17) return;
+
+    const i32 slot_idx = m.motion.car ? m.preview_slot : m.values[page][0];
+    const i32 car_id = m.car_map[static_cast<std::size_t>(std::clamp(slot_idx, 0, 10))];
+    const auto art = rd_menu_image(0, car_id);
+    if (art.width > 0 &&
+        art.offset + static_cast<std::size_t>(art.stride) * art.height <= g.cars.size()) {
+        const auto req = rd_menu_preview_sprite(g.preview, 0, m.preview_timer());
+        const f32 anim_scale = req.transformed ? (req.scale > 0.001f ? req.scale : 1.0f) : 1.0f;
+        const f32 ang = req.transformed ? req.angle : 0.0f;
+        draw_raw_sprite_mapped(std::span<const u8>(g.cars).subspan(art.offset), art.width,
+                               art.height, art.stride, static_cast<f32>(art.origin_x) / 256.0f,
+                               static_cast<f32>(art.origin_y) / 256.0f, 240.0f, 134.0f,
+                               1.45f * anim_scale, 1.74f * anim_scale, ang, 480.0f, 360.0f,
+                               ui_canvas, 3);
+    }
+
+    draw_menu_sprite_mapped(ctx, rd_menu_sprite(g.selection, 32, 122), ui_canvas, 480.0f, 360.0f,
+                            55.0f, 196.0f, 1.45f, 1.74f, 3);
+    render_menu_cars_3d_mapped(ctx, ui_canvas, 1.45, 1.74, 55.0 - 32.0 * 1.45, 196.0 - 122.0 * 1.74,
+                               480.0, 360.0);
+
+    // Restore MENU.TAB LUT slots and viewport so subsequent bands/captions/corners composite cleanly.
+    const std::span<const u8> menu_tab =
+        g.shade.size() >= 65536u ? std::span<const u8>(g.shade) : menu_assets_.menu_tab();
+    pipeline_.sync_luts({menu_tab, menu_tab, menu_tab, menu_tab});
+    pipeline_.disable_scissor();
+}
+
+void HdInGameMenuRenderer::draw_lobby_showcase_480(const EngineContext& ctx,
+                                                   const rd::ui::PixelRect& ui_canvas) {
+    if (!gl_ || !assets_loaded_) return;
+    const auto& g = ctx.menu_graphics;
+    const auto& settings = ctx.menu.saved_settings();
+    const i32 num_r = std::clamp<i32>(settings.num_racers, 0, 8);
+    auto is_human = [](i32 t) { return t == 0 || t == 2; };
+    int human_count = 0;
+    for (i32 i = 0; i < num_r; ++i) {
+        if (is_human(settings.driver_types[static_cast<std::size_t>(i)])) ++human_count;
+    }
+
+    text_layer_.assign(480u * 360u, 0u);
+    const auto* small_lft = menu_assets_.lft_font(rd::ui::UiFontId::lft_small);
+    bool drew_name = false;
+    int slot = 0;
+    for (i32 i = 0; i < num_r; ++i) {
+        if (!is_human(settings.driver_types[static_cast<std::size_t>(i)])) continue;
+        const u32 car = static_cast<u32>(settings.player_car_ids[static_cast<std::size_t>(i)]);
+        int lx = 0, ly = 0;
+        rd_lobby_position(human_count, slot++, &lx, &ly);
+        const f32 x_480 = 240.0f + static_cast<f32>(lx - 160) * 1.45f;
+        const f32 y_480 = 184.0f + static_cast<f32>(ly - 105) * 1.74f;
+        if (car < g.lobby_cars.size()) {
+            draw_menu_sprite_mapped(ctx, rd_menu_sprite(g.lobby_cars[car], lx, ly), ui_canvas,
+                                    480.0f, 360.0f, x_480, y_480, 1.45f, 1.74f, 3);
+        }
+        const auto& name_arr =
+            (i == 0) ? settings.player1_custom_name
+                     : settings.driver_names[static_cast<std::size_t>(i - 1)];
+        const auto nul = std::find(name_arr.begin(), name_arr.end(), '\0');
+        const std::string_view name_sv(name_arr.data(),
+                                       static_cast<std::size_t>(nul - name_arr.begin()));
+        if (!name_sv.empty() && small_lft) {
+            blit_lft_string(text_layer_, 480, 360, static_cast<i32>(std::lround(x_480)),
+                            static_cast<i32>(std::lround(y_480 + 38.0f)), small_lft, name_sv, true);
+            drew_name = true;
+        }
+    }
+    if (drew_name) {
+        pipeline_.draw_overlay_buffer(ui_canvas, text_slot_, text_layer_, 480, 360, 3);
+    }
 }
 
 bool HdInGameMenuRenderer::render(const EngineContext& ctx, i32 fb_w, i32 fb_h,

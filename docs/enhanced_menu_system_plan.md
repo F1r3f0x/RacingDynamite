@@ -2,7 +2,7 @@
 
 This document specifies the design, red/blue stepped-band visual grammar, headless `IgnitionMenu` engine, extended widget catalog, multi-page Enhanced Settings hierarchy, screen conversions (Enhanced Settings, Enhanced Network Dialog, Pre-Game Main Menu), layout/typography/input contracts, and phased implementation roadmap for making Enhanced Edition's menus look, sound, and navigate like the original *Ignition* (1997) menu while supporting modern controls and upcoming asset packs.
 
-> **Status**: **Implemented (Core `IgnitionMenu` System, Enhanced Settings with Tooltips, Enhanced Network Dialog, Pre-Game Main Menu, and Phase 1 Retail In-Game Menu Migration); Phase 2 (Track Select, 3D Car Select, Best Times & Lobby on `480x360`) Planned**. Preserves the **zero-core-touch invariant** (`git diff port/core/ decomp/` empty), keeps **Play Original** and the **`F1` / Gamepad `R3` Original Graphics** toggle completely untouched, and connects cleanly to [`asset_pack_architecture.md`](asset_pack_architecture.md) so Phase 2 procedural SDF chrome and Phase 6 Asset Packs drop directly into this menu engine with zero UI rewrites.
+> **Status**: **Implemented (Core `IgnitionMenu` System, Enhanced Settings with Tooltips, Enhanced Network Dialog, Pre-Game Main Menu, and Retail In-Game Menu Migration Phases 1 & 2 covering pages `0..23` on `480x360`)**. Page `24` (Language Selection flags) and Idle Credits remain on `HdInGameMenuRenderer`. Preserves the **zero-core-touch invariant** (`git diff port/core/ decomp/` empty), keeps **Play Original** and the **`F1` / Gamepad `R3` Original Graphics** toggle completely untouched, and connects cleanly to [`asset_pack_architecture.md`](asset_pack_architecture.md) so Phase 2 procedural SDF chrome and Phase 6 Asset Packs drop directly into this menu engine with zero UI rewrites.
 
 ---
 
@@ -57,8 +57,7 @@ flowchart TD
   - **Pre-Game Main Menu** (`main_menu.cpp`) — shares the unified engine and authentic red-band focus + retail menu SFX when assets are loaded.
   - **Enhanced Settings** (`F2` and `Options → Graphics` page `10`) — with 1–2 line `MENUBKG.DAT` + `MINI.LFT` tooltips above the footer.
   - **Enhanced Network Game Dialog** (`Host / Join TCP` IPv4 + Port) — with tooltips.
-  - **Retail In-Game Menus — Phase 1 (Implemented)** (`enhanced_in_game_menu.cpp`): read-only `rd_core` → `IgnitionMenu` adapter covering pages `0..13`, `18..20`, `22..23` (Main Menu, Options, Game/Sound/Player/Key Bindings, Race Mode, Multiplayer, Confirmations, Info pages) with mouse hover/click support bridged through `EnhancedInputProxy` key taps.
-  - **Retail In-Game Menus — Phase 2 (Planned)**: migrating Track Select (`15`), 3D Car Select (`16..17`), Best Times (`21`), and Multiplayer Lobby (`14`) onto the same `480x360` `IgnitionMenuRenderer` scene.
+  - **Retail In-Game Menus — Phases 1 & 2 (Implemented)** (`enhanced_in_game_menu.cpp`): read-only `rd_core` → `IgnitionMenu` adapter covering all pages `0..23` (Main Menu, Options, Game/Sound/Player/Key Bindings, Race Mode, Multiplayer, Confirmations, Info pages, Multiplayer Lobby `14`, Track Select `15`, 3D Car Select `16..17`, and Best Times `21`) with mouse hover/click support bridged through `EnhancedInputProxy` key taps and indexed showcase hooks (`before_bands_hook` / `after_captions_hook`) running before corners and `kWaveFrag`. Page `24` (Language Selection flags) and Idle Credits stay on `HdInGameMenuRenderer`.
   - **Future Asset Packs / Custom Content menus** (reusing `reorderable_toggle`, `confirm_action`, and pagination directly).
 - **Stays on `ClayGlRenderer`**:
   - **Pre-Asset Media Launcher** (`launcher_ui.cpp`), which runs before retail `.LFT` / `MENUBKG.DAT` / `MENU.TAB` assets exist.
