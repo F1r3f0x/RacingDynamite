@@ -58,6 +58,14 @@ struct TrackOverrideMenuEntry {
     std::string display_name;
     i32 base_track = 0;
     bool is_fixed = false;
+    bool auto_mounted = false;
+};
+
+struct CarOverrideMenuEntry {
+    std::string selector;
+    std::string display_name;
+    i32 base_slot = -1;
+    bool auto_mounted = false;
 };
 
 struct MenuStepResult {
@@ -70,6 +78,7 @@ struct MenuStepResult {
     bool packs_changed = false;
     bool reload_packs_requested = false;
     bool track_overrides_changed = false;
+    bool car_overrides_changed = false;
     rd::ui::MenuSoundEvent sound = rd::ui::MenuSoundEvent::none;
     std::string notice_text;
 };
@@ -78,9 +87,11 @@ class EnhancedSettingsMenu {
   public:
     void open(const EnhancedConfig& current, bool classic_graphics = false,
               bool debug_overlay = false, std::vector<PackMenuEntry> available_packs = {},
-              std::vector<TrackOverrideMenuEntry> available_tracks = {});
+              std::vector<TrackOverrideMenuEntry> available_tracks = {},
+              std::vector<CarOverrideMenuEntry> available_cars = {});
     void set_available_packs(std::vector<PackMenuEntry> available_packs);
     void set_available_tracks(std::vector<TrackOverrideMenuEntry> available_tracks);
+    void set_available_cars(std::vector<CarOverrideMenuEntry> available_cars);
 
     MenuStepResult handle_input(MenuInput input);
     MenuStepResult handle_digit(char digit);
@@ -115,12 +126,14 @@ class EnhancedSettingsMenu {
     int preset_index_ = 0;
     std::vector<PackMenuEntry> available_packs_;
     std::vector<TrackOverrideMenuEntry> available_tracks_;
+    std::vector<CarOverrideMenuEntry> available_cars_;
     rd::ui::IgnitionMenuController ctrl_;
 
     int compute_preset_index(const EnhancedConfig& cfg) const noexcept;
     void apply_preset(int idx) noexcept;
     rd::ui::MenuPage build_asset_packs_page() const;
     rd::ui::MenuPage build_custom_tracks_page() const;
+    rd::ui::MenuPage build_custom_cars_page() const;
     void build_pages();
     void sync_items_from_config();
     void sync_enabled_packs_from_page();

@@ -36,7 +36,7 @@ Racing Dynamite combines an 803/803 pure C89 Windows oracle (`decomp/`) of *Igni
 ## File Index
 
 - [features/core-engine.md](features/core-engine.md): OS-free C++20 engine, HAL boundaries, C adapters, and 80-bit math rules
-- [features/asset-packs.md](features/asset-packs.md) defines pack order, image, font, audio, intro video and 3D `.TEX` override limits, menu/results/trophy/loading/HUD artwork, custom fonts, soundtrack/SFX overrides, HD intro clip sources, hybrid RGBA8 3D scene textures, pack manager, hot reload, exporters and isolation from Original Graphics.
+- [features/asset-packs.md](features/asset-packs.md) defines pack order, image, font, audio, intro video, 3D `.TEX` and custom session limits, menu/results/trophy/loading/HUD artwork, custom fonts, soundtrack/SFX overrides, HD intro clip sources, hybrid RGBA8 3D scene textures, custom track/car slot mounting, car bank assembly, isolated custom saves/ghosts, pack manager, hot reload, exporters and isolation from Original Graphics.
 - [features/enhanced-edition.md](features/enhanced-edition.md): zero-core-touch HAL proxies, GL_RG8UI renderer, race menu text and chrome, Hor+, network timing, input transitions, interpolation, startup wipe and F1/R3 toggle
 - [features/ui-system.md](features/ui-system.md): Clay and Ignition-native menus, retail font bytes, mouse input, HUD notices, HD capital letter proportions, larger tooltips and footer instructions, Car Select label alignment, HD menu chrome, HD TEST.PFM backdrop, and mod tools isolation
 - [features/track-editor.md](features/track-editor.md): in-game Dear ImGui Track Viewer/Editor (WIP), Pre-Game Main Menu entry, GL attach/detach hygiene, fast .SRF rebuild, `<profile>/tracks/` overlays, instant playtest, and spline track creator

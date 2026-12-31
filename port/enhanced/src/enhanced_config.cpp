@@ -169,14 +169,42 @@ ClassicResolution parse_classic_resolution(std::string_view s) noexcept {
     return ClassicResolution::res_320x200;
 }
 
+bool is_valid_pack_segment(std::string_view s) noexcept {
+    if (s.empty() || s.size() > 64u || s == "." || s == "..") return false;
+    for (char ch : s) {
+        const unsigned char u = static_cast<unsigned char>(ch);
+        const bool ok = (u >= 'A' && u <= 'Z') || (u >= 'a' && u <= 'z') ||
+                        (u >= '0' && u <= '9') || u == '_' || u == '-' || u == '.';
+        if (!ok) return false;
+    }
+    return true;
+}
+
 } // namespace
+
+bool is_valid_content_selector(std::string_view selector) noexcept {
+    if (selector.empty() || selector == "@retail") return true;
+    const auto colon = selector.find(':');
+    if (colon == std::string_view::npos) {
+        return is_valid_track_override_id(selector);
+    }
+    const auto pack_part = selector.substr(0, colon);
+    const auto item_part = selector.substr(colon + 1);
+    if (item_part.find(':') != std::string_view::npos) return false;
+    return is_valid_pack_segment(pack_part) && is_valid_pack_segment(item_part);
+}
 
 void sanitize(EnhancedConfig& cfg) noexcept {
     cfg.schema_version = 1;
     cfg.custom_width = std::clamp<u32>(cfg.custom_width, 320u, 16384u) & ~1u;
     cfg.custom_height = std::clamp<u32>(cfg.custom_height, 200u, 16384u) & ~1u;
     for (auto& id : cfg.track_overrides) {
-        if (!id.empty() && !is_valid_track_override_id(id)) {
+        if (!id.empty() && !is_valid_content_selector(id)) {
+            id.clear();
+        }
+    }
+    for (auto& id : cfg.car_overrides) {
+        if (!id.empty() && !is_valid_content_selector(id)) {
             id.clear();
         }
     }
@@ -275,6 +303,13 @@ bool load_enhanced_config(const std::filesystem::path& path, EnhancedConfig& out
                 }
             }
         }
+        if (doc.contains("car_overrides") && doc["car_overrides"].is_array()) {
+            for (std::size_t i = 0; i < 11 && i < doc["car_overrides"].size(); ++i) {
+                if (doc["car_overrides"][i].is_string()) {
+                    cfg.car_overrides[i] = doc["car_overrides"][i].get<std::string>();
+                }
+            }
+        }
         sanitize(cfg);
         out = cfg;
         return true;
@@ -309,6 +344,7 @@ bool save_enhanced_config(const std::filesystem::path& path, const EnhancedConfi
     doc["perf_overlay"] = clean.perf_overlay;
     doc["enabled_packs"] = clean.enabled_packs;
     doc["track_overrides"] = clean.track_overrides;
+    doc["car_overrides"] = clean.car_overrides;
     try {
         atomic_write_text(path, doc.dump(2) + "\n");
         return true;

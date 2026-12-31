@@ -274,9 +274,11 @@ void EnhancedSettingsMenu::build_pages() {
 
     rd::ui::MenuPage packs = build_asset_packs_page();
     rd::ui::MenuPage custom_tracks = build_custom_tracks_page();
+    rd::ui::MenuPage custom_cars = build_custom_cars_page();
 
     ctrl_.set_pages({std::move(hub), std::move(display), std::move(graphics), std::move(perf),
-                     std::move(classic), std::move(packs), std::move(custom_tracks)},
+                     std::move(classic), std::move(packs), std::move(custom_tracks),
+                     std::move(custom_cars)},
                     "hub");
     sync_items_from_config();
 }
@@ -289,33 +291,90 @@ rd::ui::MenuPage EnhancedSettingsMenu::build_custom_tracks_page() const {
     page.id = "custom_tracks";
     page.title = "CUSTOM TRACKS";
     page.two_column = true;
-    page.max_visible_rows = 10;
-    page.footer_hint = "LEFT/RIGHT: SELECT OVERLAY (BYPASSED IN LAN/GHOSTS)";
+    page.max_visible_rows = 11;
+    page.footer_hint = "LEFT/RIGHT: SELECT TRACK (BYPASSED IN LAN/CLI GHOSTS)";
     for (int slot = 0; slot < 7; ++slot) {
         std::vector<std::string> opts{"RETAIL"};
         int selected = 0;
+        int auto_idx = 0;
+        const auto& cur = cfg_.track_overrides[static_cast<std::size_t>(slot)];
         for (const auto& e : available_tracks_) {
             if (e.base_track != slot) continue;
-            if (cfg_.track_overrides[static_cast<std::size_t>(slot)] == e.id) {
-                selected = static_cast<int>(opts.size());
+            const int opt_idx = static_cast<int>(opts.size());
+            if (cur == e.id) {
+                selected = opt_idx;
+            }
+            if (e.auto_mounted) {
+                auto_idx = opt_idx;
             }
             opts.push_back(e.id);
         }
-        const auto& cur = cfg_.track_overrides[static_cast<std::size_t>(slot)];
-        if (!cur.empty() && selected == 0) {
+        if (cur == "@retail") {
+            selected = 0;
+        } else if (cur.empty()) {
+            selected = auto_idx;
+        } else if (selected == 0) {
             selected = static_cast<int>(opts.size());
             opts.push_back(cur + " (MISSING)");
         }
         page.items.push_back(make_cycler("track_slot:" + std::to_string(slot), kSlotNames[slot],
                                          std::move(opts), selected,
-                                         "SELECT CUSTOM OVERLAY FOR THIS TRACK SLOT"));
+                                         "SELECT CUSTOM TRACK FOR THIS TRACK SLOT"));
     }
     page.items.push_back(make_action("apply_fixed_tracks", "APPLY FIXED STANDARD",
                                      "ACTIVATE SAVED FIXED VERSIONS FOR ALL 7 STANDARD TRACKS"));
     page.items.push_back(make_confirm("reset_custom_tracks", "RESET ALL TO RETAIL",
                                       "RESET ALL 7 TRACKS TO RETAIL?",
                                       "CLEAR ALL ACTIVE CUSTOM TRACK OVERRIDES BACK TO RETAIL"));
+    page.items.push_back(make_subpage("nav_custom_cars", "CUSTOM CARS", "custom_cars",
+                                      "SELECT CUSTOM CAR BUNDLES PER VEHICLE SLOT"));
     page.items.push_back(make_action("back", "BACK", "RETURN TO ENHANCED OPTIONS"));
+    return page;
+}
+
+rd::ui::MenuPage EnhancedSettingsMenu::build_custom_cars_page() const {
+    static constexpr const char* kCarSlotNames[11] = {
+        "COOPER",     "MONSTER", "PICKUP", "POLICE",    "PORSCHE", "REDNECK",
+        "SCHOOL BUS", "TRUCK",   "BUG",    "AMBULANCE", "BANANA",
+    };
+    rd::ui::MenuPage page{};
+    page.id = "custom_cars";
+    page.title = "CUSTOM CARS";
+    page.two_column = true;
+    page.max_visible_rows = 8;
+    page.footer_hint = "LEFT/RIGHT: SELECT CAR BUNDLE (USES BASE SLOT HANDLING)";
+    for (int slot = 0; slot < 11; ++slot) {
+        std::vector<std::string> opts{"RETAIL"};
+        int selected = 0;
+        int auto_idx = 0;
+        const auto& cur = cfg_.car_overrides[static_cast<std::size_t>(slot)];
+        for (const auto& e : available_cars_) {
+            if (e.base_slot != slot) continue;
+            const int opt_idx = static_cast<int>(opts.size());
+            if (cur == e.selector) {
+                selected = opt_idx;
+            }
+            if (e.auto_mounted) {
+                auto_idx = opt_idx;
+            }
+            opts.push_back(e.selector);
+        }
+        if (cur == "@retail") {
+            selected = 0;
+        } else if (cur.empty()) {
+            selected = auto_idx;
+        } else if (selected == 0) {
+            selected = static_cast<int>(opts.size());
+            opts.push_back(cur + " (MISSING)");
+        }
+        page.items.push_back(make_cycler("car_slot:" + std::to_string(slot), kCarSlotNames[slot],
+                                         std::move(opts), selected,
+                                         "SELECT CUSTOM CAR BUNDLE FOR THIS SLOT"));
+    }
+    page.items.push_back(make_confirm("reset_custom_cars", "RESET ALL CARS TO RETAIL",
+                                      "RESET ALL 11 CARS TO RETAIL?",
+                                      "CLEAR ALL ACTIVE CUSTOM CAR OVERRIDES BACK TO RETAIL"));
+    page.items.push_back(make_action("back", "BACK", "RETURN TO CUSTOM TRACKS"));
     return page;
 }
 
@@ -488,13 +547,15 @@ void EnhancedSettingsMenu::sync_items_from_config() {
 
 void EnhancedSettingsMenu::open(const EnhancedConfig& current, bool classic_graphics,
                                 bool debug_overlay, std::vector<PackMenuEntry> available_packs,
-                                std::vector<TrackOverrideMenuEntry> available_tracks) {
+                                std::vector<TrackOverrideMenuEntry> available_tracks,
+                                std::vector<CarOverrideMenuEntry> available_cars) {
     cfg_ = current;
     sanitize(cfg_);
     classic_graphics_ = classic_graphics;
     debug_overlay_ = debug_overlay;
     available_packs_ = std::move(available_packs);
     available_tracks_ = std::move(available_tracks);
+    available_cars_ = std::move(available_cars);
     dirty_ = false;
     build_pages();
 }
@@ -508,6 +569,19 @@ void EnhancedSettingsMenu::set_available_tracks(
     const i32 prev_sel = on_tracks ? ctrl_.selected_index() : 0;
     *page = build_custom_tracks_page();
     if (on_tracks && !page->items.empty()) {
+        const i32 clamped = std::clamp<i32>(prev_sel, 0, static_cast<i32>(page->items.size()) - 1);
+        ctrl_.select_index(clamped);
+    }
+}
+
+void EnhancedSettingsMenu::set_available_cars(std::vector<CarOverrideMenuEntry> available_cars) {
+    available_cars_ = std::move(available_cars);
+    auto* page = ctrl_.find_page("custom_cars");
+    if (!page) return;
+    const bool on_cars = (current_page_id() == "custom_cars");
+    const i32 prev_sel = on_cars ? ctrl_.selected_index() : 0;
+    *page = build_custom_cars_page();
+    if (on_cars && !page->items.empty()) {
         const i32 clamped = std::clamp<i32>(prev_sel, 0, static_cast<i32>(page->items.size()) - 1);
         ctrl_.select_index(clamped);
     }
@@ -638,7 +712,14 @@ MenuStepResult EnhancedSettingsMenu::apply_event(const rd::ui::MenuStepEvent& ev
             return res;
         }
         if (ev.action_id == "reset_custom_tracks") {
-            for (auto& ov : cfg_.track_overrides) ov.clear();
+            for (int slot = 0; slot < 7; ++slot) {
+                const bool has_auto = std::any_of(
+                    available_tracks_.begin(), available_tracks_.end(),
+                    [slot](const TrackOverrideMenuEntry& e) {
+                        return e.base_track == slot && e.auto_mounted;
+                    });
+                cfg_.track_overrides[static_cast<std::size_t>(slot)] = has_auto ? "@retail" : "";
+            }
             if (auto* page = ctrl_.find_page("custom_tracks")) {
                 const bool on_tracks = (current_page_id() == "custom_tracks");
                 const i32 prev_sel = on_tracks ? ctrl_.selected_index() : 0;
@@ -656,11 +737,38 @@ MenuStepResult EnhancedSettingsMenu::apply_event(const rd::ui::MenuStepEvent& ev
             res.notice_text = "ALL TRACKS RESET TO RETAIL";
             return res;
         }
+        if (ev.action_id == "reset_custom_cars") {
+            for (int slot = 0; slot < 11; ++slot) {
+                const bool has_auto = std::any_of(
+                    available_cars_.begin(), available_cars_.end(),
+                    [slot](const CarOverrideMenuEntry& e) {
+                        return e.base_slot == slot && e.auto_mounted;
+                    });
+                cfg_.car_overrides[static_cast<std::size_t>(slot)] = has_auto ? "@retail" : "";
+            }
+            if (auto* page = ctrl_.find_page("custom_cars")) {
+                const bool on_cars = (current_page_id() == "custom_cars");
+                const i32 prev_sel = on_cars ? ctrl_.selected_index() : 0;
+                *page = build_custom_cars_page();
+                if (on_cars && !page->items.empty()) {
+                    const i32 clamped =
+                        std::clamp<i32>(prev_sel, 0, static_cast<i32>(page->items.size()) - 1);
+                    ctrl_.select_index(clamped);
+                }
+            }
+            dirty_ = true;
+            res.live_apply = true;
+            res.save_requested = true;
+            res.car_overrides_changed = true;
+            res.notice_text = "ALL CARS RESET TO RETAIL";
+            return res;
+        }
         if (ev.action_id == "reset_defaults") {
-            // The settings pages do not manage installed pack or track overlay selections.
+            // The settings pages do not manage installed pack or custom track/car selections.
             EnhancedConfig defaults;
             defaults.enabled_packs = std::move(cfg_.enabled_packs);
             defaults.track_overrides = std::move(cfg_.track_overrides);
+            defaults.car_overrides = std::move(cfg_.car_overrides);
             cfg_ = std::move(defaults);
             dirty_ = false;
             sync_items_from_config();
@@ -701,7 +809,13 @@ MenuStepResult EnhancedSettingsMenu::apply_event(const rd::ui::MenuStepEvent& ev
                 if (auto* it = find_item(ctrl_, page_id, ev.item_id)) {
                     if (it->selected_option <= 0 ||
                         static_cast<std::size_t>(it->selected_option) >= it->options.size()) {
-                        cfg_.track_overrides[static_cast<std::size_t>(slot)].clear();
+                        const bool has_auto = std::any_of(
+                            available_tracks_.begin(), available_tracks_.end(),
+                            [slot](const TrackOverrideMenuEntry& e) {
+                                return e.base_track == slot && e.auto_mounted;
+                            });
+                        cfg_.track_overrides[static_cast<std::size_t>(slot)] =
+                            has_auto ? "@retail" : "";
                     } else {
                         std::string chosen =
                             it->options[static_cast<std::size_t>(it->selected_option)];
@@ -715,6 +829,36 @@ MenuStepResult EnhancedSettingsMenu::apply_event(const rd::ui::MenuStepEvent& ev
                     res.live_apply = true;
                     res.save_requested = true;
                     res.track_overrides_changed = true;
+                }
+            }
+            return res;
+        }
+        if (page_id == "custom_cars" && ev.item_id.starts_with("car_slot:")) {
+            const int slot = std::stoi(ev.item_id.substr(9));
+            if (slot >= 0 && slot < 11) {
+                if (auto* it = find_item(ctrl_, page_id, ev.item_id)) {
+                    if (it->selected_option <= 0 ||
+                        static_cast<std::size_t>(it->selected_option) >= it->options.size()) {
+                        const bool has_auto = std::any_of(
+                            available_cars_.begin(), available_cars_.end(),
+                            [slot](const CarOverrideMenuEntry& e) {
+                                return e.base_slot == slot && e.auto_mounted;
+                            });
+                        cfg_.car_overrides[static_cast<std::size_t>(slot)] =
+                            has_auto ? "@retail" : "";
+                    } else {
+                        std::string chosen =
+                            it->options[static_cast<std::size_t>(it->selected_option)];
+                        constexpr std::string_view kMissingSuffix = " (MISSING)";
+                        if (chosen.ends_with(kMissingSuffix)) {
+                            chosen.resize(chosen.size() - kMissingSuffix.size());
+                        }
+                        cfg_.car_overrides[static_cast<std::size_t>(slot)] = std::move(chosen);
+                    }
+                    dirty_ = true;
+                    res.live_apply = true;
+                    res.save_requested = true;
+                    res.car_overrides_changed = true;
                 }
             }
             return res;

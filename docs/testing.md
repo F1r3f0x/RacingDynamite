@@ -57,6 +57,12 @@ For an export check, run `python ../run-build-scratch.py -- sh -ec 'port/build-r
 
 Look for `HD FONTS beveled` in the GL test output. If no supported bold sans-serif face is available, the suite reports `HD FONTS .LFT fallback` and expects the original glyphs. For a visual check, cycle AUTO, OFF and ON with HD CHROME both on and off. Verify accented characters, disabled gray text and unchanged button positions. Check that both yellow fills are solid and the bevel stays at the edges. Switch to Original Graphics with `F1` and back. The saved choice should return.
 
+### Phase 7 custom track & car session checks
+
+- `rd_assets_tests` exports all 11 retail cars via `export_car_assets` and reloads them through `AssetRegistry`, then verifies valid custom track loading and hard rejection for missing `.SRF`, out-of-range `.TEX` `page_offset`, XZ bounds `>= 25600`, drivable road `Y > 1800`, unsupported obstacle tag `151`, symlinked files, and car wheels exceeding the `520`-DWORD vanilla buffer.
+- `rd_enhanced_tests` verifies in-memory 11-car bank assembly (`assemble_custom_car_banks`) preserves all 10 unaffected retail cars and `MENUCAR` entries verbatim, runs a full Retail ↔ Pack A ↔ Pack B (same slot 0 + reset) ↔ Pack A ↔ Retail `CustomSessionManager` lifecycle asserting byte-identical `IGN_WIN.BTZ` and `GHOSTS/*.GST`, and checks `car_overrides` / `@retail` config persistence and the `F2 → CUSTOM TRACKS → CUSTOM CARS` menu.
+- `rd_enhanced_gl_tests` mounts an exported custom car + custom track and verifies both Enhanced OpenGL and Classic (`F1`) software rendering plus clean Return to Retail. `rd_mod_tools_gl_tests` checks `AssetPackInspectorTool` custom track/car counters.
+
 ### Running the 4-Config CTest Matrix
 
 The three tests labeled `opengl` use the current SDL video driver. If the context or required assets are unavailable, the suites exit with code 77. The UI suite runs its fallback checks first when only retail assets are missing. Optional builds report skips. The release matrix below requires all three suites. Use a GL 3.3 Core display or an SDL offscreen driver with working GL support. To run only these tests in an existing SDL3 build, use `python ../run-build-scratch.py -- uvx --offline --from cmake ctest --test-dir port/build-rel -L opengl --output-on-failure` from the checkout.

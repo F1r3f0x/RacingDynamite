@@ -71,11 +71,26 @@ bool is_valid_track_override_id(std::string_view id) noexcept {
 bool TrackOverlayVfs::is_overlay_active_for_track(i32 track_index) const noexcept {
     if (!enabled_ || track_index < 0 || track_index >= 7) return false;
     const auto idx = static_cast<std::size_t>(track_index);
-    if (!track_dirs_[idx].empty()) return true;
+    if (!track_dirs_[idx].empty() || pack_track_active_[idx]) return true;
     const std::string name(kTrackNames[idx]);
     const std::string prefix = "LEVELS/" + name + "/" + name + ".";
     for (const auto& [key, _] : memory_files_) {
         if (key.starts_with(prefix)) return true;
+    }
+    return false;
+}
+
+bool TrackOverlayVfs::has_car_bank_overrides() const noexcept {
+    return enabled_ && !car_bank_files_.empty();
+}
+
+bool TrackOverlayVfs::has_any_active_override() const noexcept {
+    if (!enabled_) return false;
+    if (!car_bank_files_.empty() || !memory_files_.empty() || !pack_track_files_.empty()) {
+        return true;
+    }
+    for (const auto& dir : track_dirs_) {
+        if (!dir.empty()) return true;
     }
     return false;
 }
@@ -101,6 +116,45 @@ void TrackOverlayVfs::set_memory_override(std::string_view rel_path, std::vector
 
 void TrackOverlayVfs::clear_track_dir_overrides() {
     track_dirs_.fill({});
+}
+
+void TrackOverlayVfs::clear_pack_track_overrides() {
+    pack_track_files_.clear();
+    pack_track_active_.fill(false);
+}
+
+bool TrackOverlayVfs::set_pack_track_override(i32 track_index, std::vector<u8> plc,
+                                              std::vector<u8> msh, std::vector<u8> srf,
+                                              std::vector<u8> tri, std::vector<u8> pos) {
+    if (track_index < 0 || track_index >= 7) return false;
+    if (plc.empty() || msh.empty() || srf.empty() || tri.empty() || pos.empty()) return false;
+    const std::string name(kTrackNames[static_cast<std::size_t>(track_index)]);
+    const std::string prefix = "LEVELS/" + name + "/" + name;
+    pack_track_files_[prefix + ".PLC"] = std::move(plc);
+    pack_track_files_[prefix + ".MSH"] = std::move(msh);
+    pack_track_files_[prefix + ".SRF"] = std::move(srf);
+    pack_track_files_[prefix + ".TRI"] = std::move(tri);
+    pack_track_files_[prefix + ".POS"] = std::move(pos);
+    pack_track_active_[static_cast<std::size_t>(track_index)] = true;
+    return true;
+}
+
+void TrackOverlayVfs::clear_car_bank_overrides() {
+    car_bank_files_.clear();
+}
+
+void TrackOverlayVfs::set_car_bank_overrides(std::vector<u8> cars_plc, std::vector<u8> cars_msh,
+                                             std::vector<u8> menucar_plc,
+                                             std::vector<u8> menucar_msh) {
+    car_bank_files_.clear();
+    if (!cars_plc.empty() && !cars_msh.empty()) {
+        car_bank_files_["CARS/CARS.PLC"] = std::move(cars_plc);
+        car_bank_files_["CARS/CARS.MSH"] = std::move(cars_msh);
+    }
+    if (!menucar_plc.empty() && !menucar_msh.empty()) {
+        car_bank_files_["BALTAZAR/DATA/MENUCAR.PLC"] = std::move(menucar_plc);
+        car_bank_files_["BALTAZAR/DATA/MENUCAR.MSH"] = std::move(menucar_msh);
+    }
 }
 
 bool TrackOverlayVfs::set_track_dir_override(i32 track_index,
@@ -159,7 +213,10 @@ bool TrackOverlayVfs::find_disk_override(const std::string& norm_key,
 bool TrackOverlayVfs::exists(std::string_view rel_path) const {
     if (enabled_) {
         const auto key = normalize_key(rel_path);
-        if (memory_files_.contains(key)) return true;
+        if (memory_files_.contains(key) || car_bank_files_.contains(key) ||
+            pack_track_files_.contains(key)) {
+            return true;
+        }
         std::filesystem::path disk;
         if (find_disk_override(key, disk)) return true;
     }
@@ -170,6 +227,14 @@ bool TrackOverlayVfs::read_file(std::string_view rel_path, std::vector<u8>& out)
     if (enabled_) {
         const auto key = normalize_key(rel_path);
         if (auto it = memory_files_.find(key); it != memory_files_.end()) {
+            out = it->second;
+            return true;
+        }
+        if (auto it = car_bank_files_.find(key); it != car_bank_files_.end()) {
+            out = it->second;
+            return true;
+        }
+        if (auto it = pack_track_files_.find(key); it != pack_track_files_.end()) {
             out = it->second;
             return true;
         }
@@ -188,6 +253,14 @@ bool TrackOverlayVfs::file_size(std::string_view path, std::size_t& size) const 
             size = it->second.size();
             return true;
         }
+        if (auto it = car_bank_files_.find(key); it != car_bank_files_.end()) {
+            size = it->second.size();
+            return true;
+        }
+        if (auto it = pack_track_files_.find(key); it != pack_track_files_.end()) {
+            size = it->second.size();
+            return true;
+        }
         std::filesystem::path disk;
         if (find_disk_override(key, disk)) {
             std::error_code ec;
@@ -202,6 +275,7 @@ bool TrackOverlayVfs::file_size(std::string_view path, std::size_t& size) const 
 }
 
 bool TrackOverlayVfs::write_user_file(std::string_view rel_path, std::span<const u8> data) {
+    if (has_any_active_override()) return false;
     return base_.write_user_file(rel_path, data);
 }
 

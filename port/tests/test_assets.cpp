@@ -1,11 +1,13 @@
 #include "headless_backend.hpp"
 #include <rd/assets/asset_exporter.hpp>
 #include <rd/assets/asset_registry.hpp>
+#include <rd/assets/custom_content.hpp>
 #include <rd/assets/intro_clip_source.hpp>
 #include <rd/core/formats/audio_formats.hpp>
 #include <rd/core/formats/cdp_video.hpp>
 #include <rd/core/formats/images.hpp>
 #include <rd/core/formats/palette_lut.hpp>
+#include <rd/core/formats/track_formats.hpp>
 
 #include <nlohmann/json.hpp>
 #include <png.h>
@@ -1099,6 +1101,227 @@ void test_phase6_textures(const fs::path& root) {
         }
     }
 }
+
+void write_u32_le_at(std::vector<std::uint8_t>& buf, std::size_t off, std::uint32_t v) {
+    buf[off + 0] = static_cast<std::uint8_t>(v & 0xFFu);
+    buf[off + 1] = static_cast<std::uint8_t>((v >> 8) & 0xFFu);
+    buf[off + 2] = static_cast<std::uint8_t>((v >> 16) & 0xFFu);
+    buf[off + 3] = static_cast<std::uint8_t>((v >> 24) & 0xFFu);
+}
+
+void write_i32_le_at(std::vector<std::uint8_t>& buf, std::size_t off, std::int32_t v) {
+    write_u32_le_at(buf, off, static_cast<std::uint32_t>(v));
+}
+
+void write_bin_file(const fs::path& p, std::span<const std::uint8_t> data) {
+    fs::create_directories(p.parent_path());
+    std::ofstream out(p, std::ios::binary);
+    out.write(reinterpret_cast<const char*>(data.data()),
+              static_cast<std::streamsize>(data.size()));
+    require(out.good(), "failed to write " + p.string());
+}
+
+void test_phase7_custom_bundles(const fs::path& root) {
+    if (!fs::is_directory("build/port-assets/data")) return;
+    rd::headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
+
+    // 1. export_car_assets: export all 11 retail cars and round-trip through AssetRegistry.
+    const fs::path cars_out = root / "exported-cars";
+    std::string err;
+    std::size_t exported_cars = 0;
+    require(rd::assets::export_car_assets(files, cars_out, err, &exported_cars) &&
+                exported_cars == 11,
+            "export_car_assets failed: " + err);
+    require(!rd::assets::export_car_assets(files, cars_out, err),
+            "export_car_assets must refuse existing directory");
+
+    PackOptions car_opts;
+    car_opts.cli_packs = {cars_out};
+    AssetRegistry car_reg;
+    car_reg.load(car_opts);
+    require(car_reg.diagnostics().empty(),
+            "exported car pack produced diagnostics: " +
+                (car_reg.diagnostics().empty() ? "" : car_reg.diagnostics().front()));
+    require(car_reg.custom_cars().size() == 11, "expected 11 custom cars from exported pack");
+    std::array<bool, 11> seen_slot{};
+    for (const auto& c : car_reg.custom_cars()) {
+        require(c.base_slot >= 0 && c.base_slot < 11, "invalid exported car base_slot");
+        require(!c.plc_bytes.empty() && !c.msh_bytes.empty() && !c.menucar_msh_bytes.empty(),
+                "exported car missing PLC/MSH/MENUCAR bytes");
+        seen_slot[static_cast<std::size_t>(c.base_slot)] = true;
+    }
+    for (bool ok : seen_slot) require(ok, "missing car slot in exported pack");
+
+    // 2. Wheel 520-DWORD vanilla buffer rejection.
+    {
+        const auto& c0 = car_reg.custom_cars().front();
+        // Build a wheel submesh with 40 vertices + 40 polygons => 2 + 120 + 440 = 562 DWORDs > 520.
+        std::vector<std::uint8_t> big_wheel(8u + 40u * 12u + 40u * 44u, 0u);
+        write_i32_le_at(big_wheel, 0, 40);
+        write_i32_le_at(big_wheel, 4, 40);
+        std::vector<std::uint8_t> bad_plc = c0.plc_bytes;
+        std::vector<std::uint8_t> bad_msh = c0.msh_bytes;
+        const std::uint32_t new_off = static_cast<std::uint32_t>(bad_msh.size() / 4u);
+        bad_msh.insert(bad_msh.end(), big_wheel.begin(), big_wheel.end());
+        // Point part #1 (wheel, object index 1 at byte offset 4 + 20) to big_wheel.
+        write_i32_le_at(bad_plc, 4u + 20u, static_cast<std::int32_t>(new_off));
+        std::string werr;
+        require(!rd::assets::validate_compiled_car(c0.base_slot, bad_plc, bad_msh, {}, {}, werr),
+                "validate_compiled_car must reject wheel > 520 DWORDs");
+    }
+
+    // 3. Valid custom track pack from retail CANADA + hard rejection of invalid variants.
+    std::vector<std::uint8_t> plc, msh, srf, tri, pos;
+    require(files.read_file("LEVELS/CANADA/CANADA.PLC", plc) &&
+                files.read_file("LEVELS/CANADA/CANADA.MSH", msh) &&
+                files.read_file("LEVELS/CANADA/CANADA.SRF", srf) &&
+                files.read_file("LEVELS/CANADA/CANADA.TRI", tri) &&
+                files.read_file("LEVELS/CANADA/CANADA.POS", pos),
+            "cannot read retail CANADA files");
+
+    auto make_track_pack = [&](const std::string& name, std::span<const std::uint8_t> p,
+                               std::span<const std::uint8_t> m, std::span<const std::uint8_t> s,
+                               std::span<const std::uint8_t> t, std::span<const std::uint8_t> po,
+                               bool write_srf = true, bool symlink_plc = false) -> fs::path {
+        const fs::path pdir = root / name;
+        const fs::path tdir = pdir / "tracks" / "canada_custom";
+        fs::create_directories(tdir);
+        if (symlink_plc) {
+            const fs::path outside = root / (name + "_outside.plc");
+            write_bin_file(outside, p);
+            fs::create_symlink(outside, tdir / "track.plc");
+        } else {
+            write_bin_file(tdir / "track.plc", p);
+        }
+        write_bin_file(tdir / "track.msh", m);
+        if (write_srf) write_bin_file(tdir / "track.srf", s);
+        write_bin_file(tdir / "track.tri", t);
+        write_bin_file(tdir / "track.pos", po);
+        std::ofstream mf(pdir / "pack.json", std::ios::binary);
+        mf << Json{
+                  {"schema_version", 1},
+                  {"id", name},
+                  {"name", name},
+                  {"tracks", Json::array({Json{
+                                 {"id", "canada_custom"},
+                                 {"name", "Canada Custom"},
+                                 {"version", "1.0.0"},
+                                 {"dir", "tracks/canada_custom"},
+                                 {"base_theme", 0},
+                                 {"mount_slot", 0},
+                             }})},
+              }
+                  .dump(2);
+        return pdir;
+    };
+
+    // Valid pack
+    {
+        const fs::path valid_dir = make_track_pack("p7_valid", plc, msh, srf, tri, pos);
+        PackOptions opts;
+        opts.cli_packs = {valid_dir};
+        AssetRegistry reg;
+        reg.load(opts);
+        require(reg.diagnostics().empty(),
+                "valid custom track pack produced diagnostics: " +
+                    (reg.diagnostics().empty() ? "" : reg.diagnostics().front()));
+        require(reg.custom_tracks().size() == 1, "expected 1 valid custom track");
+        const auto* ct = reg.find_custom_track("p7_valid:canada_custom");
+        require(ct && ct->base_theme == 0 && ct->mount_slot == 0 && ct->plc_object_count > 0,
+                "custom track metadata mismatch");
+    }
+
+    // Missing .SRF
+    {
+        const fs::path bad_dir = make_track_pack("p7_nosrf", plc, msh, srf, tri, pos, false, false);
+        PackOptions opts;
+        opts.cli_packs = {bad_dir};
+        AssetRegistry reg;
+        reg.load(opts);
+        require(reg.custom_tracks().empty() && !reg.diagnostics().empty(),
+                "missing .SRF track pack must be rejected");
+    }
+
+    // Symlinked .PLC
+    {
+        const fs::path bad_dir = make_track_pack("p7_sym", plc, msh, srf, tri, pos, true, true);
+        PackOptions opts;
+        opts.cli_packs = {bad_dir};
+        AssetRegistry reg;
+        reg.load(opts);
+        require(reg.custom_tracks().empty() && !reg.diagnostics().empty(),
+                "symlinked track .PLC must be rejected");
+    }
+
+    // Out-of-range page_offset >= 16 * 65536
+    {
+        auto bad_msh = msh;
+        rd::formats::PlcFile parsed_plc{};
+        require(rd::formats::load_plc_file(plc, parsed_plc) && !parsed_plc.objects.empty(),
+                "cannot parse CANADA.PLC");
+        const std::size_t boff =
+            static_cast<std::size_t>(parsed_plc.objects[0].submesh_offset) * 4u;
+        rd::formats::MshSubmesh sub{};
+        require(rd::formats::parse_msh_submesh(bad_msh,
+                                               static_cast<rd::u32>(parsed_plc.objects[0].submesh_offset),
+                                               sub) &&
+                    !sub.polygons.empty(),
+                "cannot parse first CANADA submesh");
+        const std::size_t poly_page_off = boff + 8u + sub.vertices.size() * 12u + 40u;
+        write_u32_le_at(bad_msh, poly_page_off, 16u * 65536u);
+        std::string terr;
+        require(!rd::assets::validate_compiled_track(0, plc, bad_msh, srf, tri, pos, terr),
+                "out-of-range page_offset must be rejected");
+    }
+
+    // XZ position >= 25600
+    {
+        auto bad_plc = plc;
+        write_i32_le_at(bad_plc, 4u + 8u, 25600);
+        std::string terr;
+        require(!rd::assets::validate_compiled_track(0, bad_plc, msh, srf, tri, pos, terr),
+                "XZ >= 25600 must be rejected");
+    }
+
+    // Drivable road vertex Y > 1800 (Ignition world Y = pos_y - vertex.y)
+    {
+        auto bad_msh = msh;
+        rd::formats::PlcFile parsed_plc{};
+        require(rd::formats::load_plc_file(plc, parsed_plc), "cannot parse CANADA.PLC");
+        bool patched = false;
+        for (const auto& o : parsed_plc.objects) {
+            if ((o.model_type & 0x0FFF) >= 100 || o.submesh_offset < 0) continue;
+            rd::formats::MshSubmesh sub{};
+            if (!rd::formats::parse_msh_submesh(bad_msh, static_cast<rd::u32>(o.submesh_offset),
+                                                sub)) {
+                continue;
+            }
+            for (const auto& p : sub.polygons) {
+                if ((p.header >> 16) < 30u && p.vi0 < sub.vertices.size()) {
+                    const std::size_t road_boff =
+                        static_cast<std::size_t>(o.submesh_offset) * 4u;
+                    write_i32_le_at(bad_msh, road_boff + 8u + p.vi0 * 12u + 4u, -2500);
+                    patched = true;
+                    break;
+                }
+            }
+            if (patched) break;
+        }
+        require(patched, "expected drivable road polygon in CANADA.PLC");
+        std::string terr;
+        require(!rd::assets::validate_compiled_track(0, plc, bad_msh, srf, tri, pos, terr),
+                "drivable road vertex Y > 1800 must be rejected");
+    }
+
+    // Unsupported obstacle tag 151
+    {
+        auto bad_plc = plc;
+        write_i32_le_at(bad_plc, 4u + 4u, 151);
+        std::string terr;
+        require(!rd::assets::validate_compiled_track(0, bad_plc, msh, srf, tri, pos, terr),
+                "unsupported obstacle tag 151 must be rejected");
+    }
+}
 } // namespace
 
 int main() {
@@ -1114,7 +1337,8 @@ int main() {
         test_phase5_media(tmp.root);
         test_export_media_assets(tmp.root);
         test_phase6_textures(tmp.root);
-        std::cout << "Asset pack order, discovery, validation, image/font/tex/audio/video budget, fallback and exporters passed\n";
+        test_phase7_custom_bundles(tmp.root);
+        std::cout << "Asset pack order, discovery, validation, image/font/tex/audio/video/custom budget, fallback and exporters passed\n";
         return 0;
     } catch (const std::exception& ex) {
         std::cerr << ex.what() << '\n';

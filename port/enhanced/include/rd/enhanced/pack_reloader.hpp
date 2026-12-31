@@ -27,6 +27,11 @@ struct PackMediaTargets {
     rd::assets::PngSequenceIntroSource* intro_source = nullptr;
 };
 
+struct PackCustomContentStore {
+    std::vector<rd::assets::CustomTrackBundle> tracks;
+    std::vector<rd::assets::CustomCarBundle> cars;
+};
+
 struct PackReloadResult {
     bool applied = false;
     bool had_warnings = false;
@@ -36,24 +41,29 @@ struct PackReloadResult {
     std::size_t sfx_count = 0;
     std::size_t video_count = 0;
     std::size_t texture_count = 0;
+    std::size_t custom_track_count = 0;
+    std::size_t custom_car_count = 0;
     std::vector<std::string> diagnostics;
 };
 
-// Atomically loads and stages pack artwork, fonts, audio and intro video overrides,
-// then swaps the complete set into artwork_store, hd_menu, race_renderer, ui_renderer
-// and optional media targets. When keep_previous_on_error is true, any pack/asset diagnostic,
-// GL upload error or FreeType load failure aborts the swap and leaves the previous set untouched.
+// Atomically loads and stages pack artwork, fonts, audio, intro video, 3D textures, and custom
+// track/car bundles, then swaps the complete set into artwork_store, hd_menu, race_renderer,
+// ui_renderer, and optional media/texture/custom targets. When keep_previous_on_error is true,
+// any pack/asset diagnostic, GL upload error or FreeType load failure aborts the swap and leaves
+// the previous set untouched.
 PackReloadResult reload_enhanced_packs(const GlApi& gl, const rd::assets::PackOptions& options,
                                        GlArtworkStore& artwork_store,
                                        HdInGameMenuRenderer& hd_menu,
                                        GlRaceRenderer& race_renderer, GlUiRenderer& ui_renderer,
                                        bool keep_previous_on_error,
                                        const PackMediaTargets* media = nullptr,
-                                       GlTexturePageStore* texture_store = nullptr);
+                                       GlTexturePageStore* texture_store = nullptr,
+                                       PackCustomContentStore* custom_out = nullptr);
 
 // Headless-safe media-only pack loader (for --no-gl / unit tests).
 PackReloadResult apply_pack_media_overrides(const rd::assets::AssetRegistry& registry,
-                                            const PackMediaTargets& media);
+                                            const PackMediaTargets& media,
+                                            PackCustomContentStore* custom_out = nullptr);
 
 } // namespace rd::enhanced
 

@@ -1,6 +1,8 @@
 #ifndef RD_ASSETS_ASSET_REGISTRY_HPP
 #define RD_ASSETS_ASSET_REGISTRY_HPP
 
+#include <rd/assets/custom_content.hpp>
+
 #include <array>
 #include <cstdint>
 #include <filesystem>
@@ -157,6 +159,10 @@ class AssetRegistry {
     const IntroVideoOverride* find_intro_video(std::string_view id) const;
     const TexturePageOverride* find_texture(std::string_view id) const;
     const AssetOrigin* find_origin(std::string_view id) const;
+    std::span<const CustomTrackBundle> custom_tracks() const noexcept { return custom_tracks_; }
+    std::span<const CustomCarBundle> custom_cars() const noexcept { return custom_cars_; }
+    const CustomTrackBundle* find_custom_track(std::string_view qualified_or_id) const;
+    const CustomCarBundle* find_custom_car(std::string_view qualified_or_id) const;
     const std::vector<std::string>& diagnostics() const { return diagnostics_; }
     std::size_t failed_pack_count() const noexcept { return failed_pack_count_; }
 
@@ -167,6 +173,8 @@ class AssetRegistry {
     std::map<std::string, SfxOverride, std::less<>> sfx_;
     std::map<std::string, IntroVideoOverride, std::less<>> intro_videos_;
     std::map<std::string, TexturePageOverride, std::less<>> textures_;
+    std::vector<CustomTrackBundle> custom_tracks_;
+    std::vector<CustomCarBundle> custom_cars_;
     std::map<std::string, AssetOrigin, std::less<>> origins_;
     std::vector<std::string> diagnostics_;
     std::size_t failed_pack_count_ = 0;

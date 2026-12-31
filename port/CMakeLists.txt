@@ -502,6 +502,7 @@ pkg_check_modules(ASSET_DEPS REQUIRED IMPORTED_TARGET libpng>=1.6 nlohmann_json)
 add_library(rd_assets_core STATIC
     assets/src/asset_registry.cpp
     assets/src/asset_exporter.cpp
+    assets/src/custom_content.cpp
     assets/src/intro_clip_source.cpp
 )
 target_include_directories(rd_assets_core PUBLIC assets/include)
@@ -531,6 +532,7 @@ add_library(rd_enhanced STATIC
     enhanced/src/track_seam_stitcher.cpp
     enhanced/src/track_overlay_vfs.cpp
     enhanced/src/audio_override_vfs.cpp
+    enhanced/src/custom_session.cpp
 )
 target_include_directories(rd_enhanced PUBLIC enhanced/include)
 target_link_libraries(rd_enhanced PUBLIC rd_core rd_ui_core PRIVATE PkgConfig::CD_DEPS)

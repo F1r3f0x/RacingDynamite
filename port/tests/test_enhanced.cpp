@@ -4,6 +4,7 @@
 #include <rd/core/formats/palette_lut.hpp>
 #include <rd/core/hal/game_time.h>
 #include <rd/enhanced/audio_override_vfs.hpp>
+#include <rd/enhanced/custom_session.hpp>
 #include <rd/enhanced/enhanced_clock.hpp>
 #include <rd/enhanced/enhanced_config.hpp>
 #include <rd/enhanced/enhanced_in_game_menu.hpp>
@@ -3205,6 +3206,312 @@ void test_phase6_config(const std::filesystem::path& tmp_root) {
     std::cout << "  [OK] Phase 6 hd_textures config persistence verified\n";
 }
 
+std::vector<rd::u8> read_exact_file_bytes(const std::filesystem::path& p) {
+    std::ifstream in(p, std::ios::binary);
+    require(in.good(), "cannot open " + p.string());
+    return std::vector<rd::u8>((std::istreambuf_iterator<char>(in)),
+                               std::istreambuf_iterator<char>());
+}
+
+void test_phase7_custom_sessions(const std::filesystem::path& tmp_root) {
+    // 1. EnhancedConfig::car_overrides JSON round-trip + @retail sentinel + SettingsMenu CUSTOM CARS.
+    {
+        rd::enhanced::EnhancedConfig cfg{};
+        cfg.track_overrides[0] = "@retail";
+        cfg.car_overrides[0] = "car_pack:turbo_cooper";
+        cfg.car_overrides[1] = "@retail";
+        cfg.car_overrides[2] = "../evil";
+        rd::enhanced::sanitize(cfg);
+        require(cfg.track_overrides[0] == "@retail" &&
+                    cfg.car_overrides[0] == "car_pack:turbo_cooper" &&
+                    cfg.car_overrides[1] == "@retail" && cfg.car_overrides[2].empty(),
+                "sanitize car_overrides / @retail mismatch");
+
+        const auto cfg_path = tmp_root / "p7_enhanced.json";
+        std::string err;
+        require(rd::enhanced::save_enhanced_config(cfg_path, cfg, &err), err);
+        rd::enhanced::EnhancedConfig loaded{};
+        require(rd::enhanced::load_enhanced_config(cfg_path, loaded, &err), err);
+        require(loaded.track_overrides[0] == "@retail" &&
+                    loaded.car_overrides[0] == "car_pack:turbo_cooper" &&
+                    loaded.car_overrides[1] == "@retail",
+                "car_overrides JSON round-trip mismatch");
+
+        rd::enhanced::EnhancedSettingsMenu menu;
+        menu.open(loaded, false, false, {}, {},
+                  {{"car_pack:turbo_cooper", "Turbo Cooper", 0, true},
+                   {"car_pack:mega_monster", "Mega Monster", 1, true}});
+        require(menu.row_count() == 8, "Settings hub must stay 8 rows");
+        require(menu.enter_page("custom_tracks"), "cannot enter custom_tracks");
+        require(menu.row_label(9) == "CUSTOM CARS", "row 9 of custom_tracks must be CUSTOM CARS");
+        menu.select_row(9);
+        const auto nav = menu.handle_input(rd::enhanced::MenuInput::confirm);
+        require(nav.page_changed && menu.current_page_id() == "custom_cars",
+                "activating CUSTOM CARS must open custom_cars page");
+        require(menu.row_count() == 13, "custom_cars must have 11 car slots + reset + back");
+        require(menu.row_value(0) == "car_pack:turbo_cooper", "slot 0 car selector mismatch");
+        require(menu.row_value(1) == "RETAIL", "slot 1 @retail must display RETAIL");
+        menu.select_row(11); // RESET ALL CARS TO RETAIL
+        const auto arm = menu.handle_input(rd::enhanced::MenuInput::confirm);
+        require(!arm.car_overrides_changed && menu.controller().in_confirm_prompt(),
+                "reset cars must arm confirm prompt");
+        menu.handle_input(rd::enhanced::MenuInput::left); // YES
+        const auto res = menu.handle_input(rd::enhanced::MenuInput::confirm);
+        require(res.car_overrides_changed && res.save_requested,
+                "confirming YES must reset all cars");
+        require(menu.working_config().car_overrides[0] == "@retail" &&
+                    menu.working_config().car_overrides[1] == "@retail" &&
+                    menu.working_config().car_overrides[2].empty(),
+                "reset cars must write @retail only for auto-mounted slots");
+    }
+
+    std::error_code retail_ec;
+    if (!std::filesystem::is_directory("build/port-assets/data", retail_ec)) {
+        std::cout << "  [OK] Phase 7 config & CUSTOM CARS menu verified (retail VFS skipped)\n";
+        return;
+    }
+
+    rd::headless::PosixCaseInsensitiveVfs retail_vfs("build/port-assets/data");
+
+    // 2. Car bank assembly: override slot 0 (Cooper) while verifying slots 1..10 & MENUCAR 1..10 verbatim.
+    std::vector<rd::u8> retail_cplc_bytes, retail_cmsh_bytes, retail_mplc_bytes, retail_mmsh_bytes;
+    require(retail_vfs.read_file("CARS/CARS.PLC", retail_cplc_bytes) &&
+                retail_vfs.read_file("CARS/CARS.MSH", retail_cmsh_bytes) &&
+                retail_vfs.read_file("BALTAZAR/DATA/MENUCAR.PLC", retail_mplc_bytes) &&
+                retail_vfs.read_file("BALTAZAR/DATA/MENUCAR.MSH", retail_mmsh_bytes),
+            "cannot read retail car banks");
+    rd::formats::PlcFile retail_cplc{}, retail_mplc{};
+    require(rd::formats::load_plc_file(retail_cplc_bytes, retail_cplc) &&
+                retail_cplc.objects.size() == 55u &&
+                rd::formats::load_plc_file(retail_mplc_bytes, retail_mplc) &&
+                retail_mplc.objects.size() == 11u,
+            "unexpected retail car PLC counts");
+
+    // Extract slot 0 (Cooper) into a standalone 5-part PLC/MSH and tweak pos_y by +7.
+    std::vector<rd::u8> custom_car_plc(4u + 5u * 20u, 0u);
+    std::vector<rd::u8> custom_car_msh;
+    {
+        rd::BinaryWriter w(custom_car_plc);
+        w.write_u32_le(5u);
+        for (const auto& o : retail_cplc.objects) {
+            if (o.model_type / 10 != 0) continue;
+            rd::formats::MshSubmesh sub{};
+            require(rd::formats::parse_msh_submesh(retail_cmsh_bytes,
+                                                   static_cast<rd::u32>(o.submesh_offset), sub),
+                    "parse Cooper submesh");
+            const std::size_t boff = static_cast<std::size_t>(o.submesh_offset) * 4u;
+            const std::size_t sz = 8u + sub.vertices.size() * 12u + sub.polygons.size() * 44u;
+            const rd::i32 new_off = static_cast<rd::i32>(custom_car_msh.size() / 4u);
+            custom_car_msh.insert(custom_car_msh.end(), retail_cmsh_bytes.begin() + boff,
+                                  retail_cmsh_bytes.begin() + boff + sz);
+            w.write_i32_le(new_off);
+            w.write_i32_le(o.model_type % 10);
+            w.write_i32_le(o.pos_x);
+            w.write_i32_le(o.pos_y + 7);
+            w.write_i32_le(o.pos_z);
+        }
+    }
+    std::vector<rd::u8> custom_menu_plc(4u + 20u, 0u);
+    std::vector<rd::u8> custom_menu_msh;
+    {
+        for (const auto& o : retail_mplc.objects) {
+            if (o.model_type != 0) continue;
+            rd::formats::MshSubmesh sub{};
+            require(rd::formats::parse_msh_submesh(retail_mmsh_bytes,
+                                                   static_cast<rd::u32>(o.submesh_offset), sub),
+                    "parse Cooper menucar submesh");
+            const std::size_t boff = static_cast<std::size_t>(o.submesh_offset) * 4u;
+            const std::size_t sz = 8u + sub.vertices.size() * 12u + sub.polygons.size() * 44u;
+            custom_menu_msh.assign(retail_mmsh_bytes.begin() + boff,
+                                   retail_mmsh_bytes.begin() + boff + sz);
+            rd::BinaryWriter mw(custom_menu_plc);
+            mw.write_u32_le(1u);
+            mw.write_i32_le(0);
+            mw.write_i32_le(0);
+            mw.write_i32_le(o.pos_x);
+            mw.write_i32_le(o.pos_y + 3);
+            mw.write_i32_le(o.pos_z);
+            break;
+        }
+    }
+
+    rd::enhanced::MountedCarInput car_in{};
+    car_in.pack_id = "pack_a";
+    car_in.content_id = "cooper_plus";
+    car_in.version = "1.0.0";
+    car_in.slot = 0;
+    car_in.plc_bytes = custom_car_plc;
+    car_in.msh_bytes = custom_car_msh;
+    car_in.menucar_plc_bytes = custom_menu_plc;
+    car_in.menucar_msh_bytes = custom_menu_msh;
+    std::array<const rd::enhanced::MountedCarInput*, 11> slot_ov{};
+    slot_ov[0] = &car_in;
+
+    std::vector<rd::u8> asm_cplc, asm_cmsh, asm_mplc, asm_mmsh;
+    std::string asm_err;
+    require(rd::enhanced::assemble_custom_car_banks(retail_vfs, slot_ov, asm_cplc, asm_cmsh,
+                                                    asm_mplc, asm_mmsh, &asm_err),
+            "assemble_custom_car_banks failed: " + asm_err);
+
+    rd::formats::PlcFile parsed_asm_cplc{}, parsed_asm_mplc{};
+    require(rd::formats::load_plc_file(asm_cplc, parsed_asm_cplc) &&
+                parsed_asm_cplc.objects.size() == 55u &&
+                rd::formats::load_plc_file(asm_mplc, parsed_asm_mplc) &&
+                parsed_asm_mplc.objects.size() == 11u,
+            "assembled car PLC object count mismatch");
+    for (std::size_t i = 0; i < 55u; ++i) {
+        const auto& r = retail_cplc.objects[i];
+        const auto& a = parsed_asm_cplc.objects[i];
+        require(a.model_type == r.model_type, "assembled car model_type order changed");
+        rd::formats::MshSubmesh rsub{}, asub{};
+        require(rd::formats::parse_msh_submesh(retail_cmsh_bytes, static_cast<rd::u32>(r.submesh_offset), rsub) &&
+                    rd::formats::parse_msh_submesh(asm_cmsh, static_cast<rd::u32>(a.submesh_offset), asub),
+                "cannot parse assembled car submesh");
+        if (r.model_type / 10 == 0) {
+            require(a.pos_y == r.pos_y + 7, "slot 0 custom car pos_y override missing");
+        } else {
+            require(a.pos_x == r.pos_x && a.pos_y == r.pos_y && a.pos_z == r.pos_z &&
+                        asub.vertices.size() == rsub.vertices.size() &&
+                        asub.polygons.size() == rsub.polygons.size(),
+                    "unaffected retail car slot altered by car bank assembly");
+        }
+    }
+    for (std::size_t i = 0; i < 11u; ++i) {
+        const auto& r = retail_mplc.objects[i];
+        const auto& a = parsed_asm_mplc.objects[i];
+        require(a.model_type == r.model_type, "assembled menucar model_type changed");
+        if (r.model_type == 0) {
+            require(a.pos_y == r.pos_y + 3, "slot 0 custom menucar pos_y override missing");
+        } else {
+            require(a.pos_x == r.pos_x && a.pos_y == r.pos_y && a.pos_z == r.pos_z,
+                    "unaffected retail menucar altered");
+        }
+    }
+
+    // 3. Full Retail <-> Pack A <-> Pack B (same slot 0) <-> Pack A <-> Retail isolation lifecycle.
+    const auto prof_dir = tmp_root / "p7_profile";
+    std::filesystem::create_directories(prof_dir);
+    rd::enhanced::TrackOverlayVfs overlay_vfs(retail_vfs);
+    rd::enhanced::EnhancedClock clk;
+    rd::enhanced::EnhancedVideoProxy vid;
+    rd::headless::HeadlessInputSource inp;
+    rd::EngineContext ctx;
+    ctx.services.clock = &clk;
+    ctx.services.video = &vid;
+    ctx.services.input = &inp;
+    ctx.services.vfs = &overlay_vfs;
+    rd::Engine engine(ctx);
+    require(engine.init(), "Phase 7 engine.init failed");
+    ctx.intro.requested = false;
+
+    rd::sdl::Profile profile(prof_dir);
+    // Seed a retail profile with IGN_WIN.BTZ and a retail Time Trial ghost GHOSTS/TRACK0.GST.
+    profile.store(engine);
+    rd::formats::GstGhost retail_ghost{};
+    retail_ghost.car = 0;
+    retail_ghost.track = 0;
+    retail_ghost.centiseconds = 4200;
+    retail_ghost.name = {'R', 'T', 'L', 0};
+    retail_ghost.records.resize(rd::formats::kGstRecordCount);
+    profile.save_trial(retail_ghost);
+
+    const auto btz_path = prof_dir / "IGN_WIN.BTZ";
+    const auto retail_gst_path = prof_dir / "GHOSTS" / rd_ghost_filename(0);
+    const auto btz_snapshot = read_exact_file_bytes(btz_path);
+    const auto gst_snapshot = read_exact_file_bytes(retail_gst_path);
+    require(btz_snapshot.size() == rd::formats::kBtzFileSize &&
+                gst_snapshot.size() == rd::formats::kGstFileSize,
+            "seeded retail save files have unexpected size");
+
+    rd::enhanced::EnhancedProfileExtension enh_profile(prof_dir);
+    std::string perr;
+    require(enh_profile.load(&perr), perr);
+
+    rd::enhanced::CustomSessionManager csm;
+    csm.set_retail_baseline(ctx.menu.export_settings());
+    auto retail_load_fn = [&](rd::Engine& e) {
+        profile.load(e);
+        csm.set_retail_baseline(ctx.menu.export_settings());
+    };
+
+    std::vector<rd::u8> c_plc, c_msh, c_srf, c_tri, c_pos;
+    require(retail_vfs.read_file("LEVELS/CANADA/CANADA.PLC", c_plc) &&
+                retail_vfs.read_file("LEVELS/CANADA/CANADA.MSH", c_msh) &&
+                retail_vfs.read_file("LEVELS/CANADA/CANADA.SRF", c_srf) &&
+                retail_vfs.read_file("LEVELS/CANADA/CANADA.TRI", c_tri) &&
+                retail_vfs.read_file("LEVELS/CANADA/CANADA.POS", c_pos),
+            "cannot read retail CANADA for session test");
+
+    rd::enhanced::MountedTrackInput trk_a{"pack_a", "canada_a", "1.0.0", 0, {},
+                                          c_plc, c_msh, c_srf, c_tri, c_pos};
+    rd::enhanced::MountedTrackInput trk_b{"pack_b", "canada_b", "1.0.0", 0, {},
+                                          c_plc, c_msh, c_srf, c_tri, c_pos};
+
+    // Enter Pack A (slot 0 track + slot 0 car).
+    rd::enhanced::CustomSessionRequest req_a{};
+    req_a.tracks[0] = &trk_a;
+    req_a.cars[0] = &car_in;
+    require(csm.transition_session(engine, retail_vfs, overlay_vfs, enh_profile, req_a,
+                                   retail_load_fn, nullptr, &perr),
+            "transition to Pack A failed: " + perr);
+    require(csm.active() && csm.has_track_override(0) && csm.has_car_override(0),
+            "Pack A session should be active");
+
+    // Record Pack A unlock (player_count=3) and custom Time Trial ghost.
+    {
+        auto s = ctx.menu.saved_settings();
+        s.menu_setting_player_count = 3;
+        s.difficulty_tier = 2;
+        s.track_records[0][0].times[0] = 31.25;
+        s.track_records[0][0].names[0] = {'P', 'K', 'A', 0};
+        ctx.menu.sync_unlocks(s);
+        ctx.menu.sync_records(s);
+        require(csm.save_session_state(ctx.menu, enh_profile, 0, 0, &perr), perr);
+
+        rd::formats::GstGhost ghost_a = retail_ghost;
+        ghost_a.centiseconds = 3125;
+        ghost_a.name = {'P', 'K', 'A', 0};
+        require(csm.save_custom_trial(ghost_a, enh_profile, &perr), perr);
+    }
+
+    // Switch to Pack B on the SAME slot 0: must start with clean unlocks & records, no Pack A bleed.
+    rd::enhanced::CustomSessionRequest req_b{};
+    req_b.tracks[0] = &trk_b;
+    require(csm.transition_session(engine, retail_vfs, overlay_vfs, enh_profile, req_b,
+                                   retail_load_fn, nullptr, &perr),
+            "transition to Pack B failed: " + perr);
+    require(ctx.menu.saved_settings().menu_setting_player_count == 1 &&
+                ctx.menu.saved_settings().difficulty_tier == 0 &&
+                ctx.menu.saved_settings().track_records[0][0].names[0][0] != 'P',
+            "Pack B must not inherit Pack A unlocks or best times");
+
+    // Trigger Reset Records & Ghosts (callback == 5) inside Pack B: must not touch Pack A or Retail.
+    require(csm.handle_menu_reset(true, ctx.menu, enh_profile, &perr), perr);
+
+    // Return to Pack A: Pack A unlocks, records, and ghost must all restore intact!
+    require(csm.transition_session(engine, retail_vfs, overlay_vfs, enh_profile, req_a,
+                                   retail_load_fn, nullptr, &perr),
+            "return to Pack A failed: " + perr);
+    require(ctx.menu.saved_settings().menu_setting_player_count == 3 &&
+                ctx.menu.saved_settings().difficulty_tier == 2 &&
+                ctx.menu.saved_settings().track_records[0][0].names[0][0] == 'P',
+            "Pack A unlocks and best times must restore after switching away and back");
+
+    // Return to Retail: overlay_vfs disabled, retail files byte-identical!
+    rd::enhanced::CustomSessionRequest req_retail{};
+    require(csm.transition_session(engine, retail_vfs, overlay_vfs, enh_profile, req_retail,
+                                   retail_load_fn, nullptr, &perr),
+            "return to Retail failed: " + perr);
+    require(!csm.active() && !overlay_vfs.enabled(), "Retail transition must disable overlays");
+    require(read_exact_file_bytes(btz_path) == btz_snapshot,
+            "IGN_WIN.BTZ was mutated during custom session lifecycle!");
+    require(read_exact_file_bytes(retail_gst_path) == gst_snapshot,
+            "GHOSTS/TRACK0.GST was mutated during custom session lifecycle!");
+
+    engine.shutdown();
+    std::cout << "  [OK] Phase 7 car bank assembly, strict save/ghost isolation & CUSTOM CARS menu verified\n";
+}
+
 } // namespace
 
 int main() {
@@ -3235,6 +3542,7 @@ int main() {
         test_track_overlay_vfs_and_config(tmp.path);
         test_phase5_audio_and_music(tmp.path);
         test_phase6_config(tmp.path);
+        test_phase7_custom_sessions(tmp.path);
         std::cout << "rd_enhanced_tests: ALL PASSED\n";
         return 0;
     } catch (const std::exception& e) {

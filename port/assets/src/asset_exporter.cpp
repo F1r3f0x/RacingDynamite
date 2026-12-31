@@ -3,6 +3,8 @@
 #include <rd/core/formats/audio_formats.hpp>
 #include <rd/core/formats/cdp_video.hpp>
 #include <rd/core/formats/palette_lut.hpp>
+#include <rd/core/formats/track_formats.hpp>
+#include <rd/core/foundation/chunk_reader.hpp>
 #include "menu_images.hpp"
 #include "wav_writer.hpp"
 
@@ -326,6 +328,147 @@ void write_texture_pack(hal::IFileSystem& files, const fs::path& dir, std::size_
     if (!file) throw std::runtime_error("cannot write pack.json");
 }
 
+void write_car_pack(hal::IFileSystem& files, const fs::path& dir, std::size_t& car_count) {
+    static constexpr std::array<const char*, 11> kCarSlugs = {
+        "cooper", "monster", "pickup", "police", "porsche", "redneck",
+        "schoolbus", "truck", "bug", "ambulance", "banana",
+    };
+    static constexpr std::array<const char*, 11> kCarNames = {
+        "Cooper", "Monster", "Pickup", "Police", "Porsche", "Redneck",
+        "School Bus", "Truck", "Bug", "Ambulance", "Banana",
+    };
+
+    std::vector<u8> cars_plc_bytes, cars_msh_bytes, menu_plc_bytes, menu_msh_bytes;
+    if (!files.read_file("CARS/CARS.PLC", cars_plc_bytes) ||
+        !files.read_file("CARS/CARS.MSH", cars_msh_bytes)) {
+        throw std::runtime_error("missing CARS/CARS.PLC or CARS/CARS.MSH");
+    }
+    formats::PlcFile cars_plc{};
+    if (!formats::load_plc_file(cars_plc_bytes, cars_plc)) {
+        throw std::runtime_error("invalid CARS/CARS.PLC");
+    }
+    formats::PlcFile menu_plc{};
+    const bool has_menu_cars = files.read_file("BALTAZAR/DATA/MENUCAR.PLC", menu_plc_bytes) &&
+                               files.read_file("BALTAZAR/DATA/MENUCAR.MSH", menu_msh_bytes) &&
+                               formats::load_plc_file(menu_plc_bytes, menu_plc);
+
+    auto write_bin = [](const fs::path& p, std::span<const u8> data) {
+        fs::create_directories(p.parent_path());
+        std::ofstream out(p, std::ios::binary);
+        out.write(reinterpret_cast<const char*>(data.data()),
+                  static_cast<std::streamsize>(data.size()));
+        out.close();
+        if (!out) throw std::runtime_error("cannot write " + p.string());
+    };
+
+    auto slice_submesh = [](std::span<const u8> msh, i32 dword_off) -> std::span<const u8> {
+        if (dword_off < 0) throw std::runtime_error("negative submesh offset");
+        const std::size_t boff = static_cast<std::size_t>(dword_off) * 4u;
+        formats::MshSubmesh sub{};
+        if (!formats::parse_msh_submesh(msh, static_cast<u32>(dword_off), sub)) {
+            throw std::runtime_error("invalid car submesh");
+        }
+        const std::size_t sz = 8u + sub.vertices.size() * 12u + sub.polygons.size() * 44u;
+        return msh.subspan(boff, sz);
+    };
+
+    nlohmann::json manifest = {
+        {"schema_version", 1},
+        {"id", "retail_cars"},
+        {"name", "Retail Car Templates"},
+        {"version", "1.0.0"},
+        {"cars", nlohmann::json::array()},
+    };
+    auto& cars_arr = manifest["cars"];
+    car_count = 0;
+
+    for (int slot = 0; slot < 11; ++slot) {
+        std::array<const formats::PlcObject*, 5> parts{};
+        for (const auto& obj : cars_plc.objects) {
+            if (obj.model_type >= slot * 10 && obj.model_type <= slot * 10 + 4) {
+                parts[static_cast<std::size_t>(obj.model_type - slot * 10)] = &obj;
+            }
+        }
+        for (int p = 0; p < 5; ++p) {
+            if (!parts[static_cast<std::size_t>(p)]) {
+                throw std::runtime_error("missing car part for slot " + std::to_string(slot));
+            }
+        }
+
+        std::vector<u8> out_msh;
+        std::vector<u8> out_plc(4u + 5u * 20u, 0u);
+        BinaryWriter pw(out_plc);
+        pw.write_u32_le(5u);
+        for (int p = 0; p < 5; ++p) {
+            const auto* src = parts[static_cast<std::size_t>(p)];
+            const auto sub_span = slice_submesh(cars_msh_bytes, src->submesh_offset);
+            const i32 new_off = static_cast<i32>(out_msh.size() / 4u);
+            out_msh.insert(out_msh.end(), sub_span.begin(), sub_span.end());
+            pw.write_i32_le(new_off);
+            pw.write_i32_le(p);
+            pw.write_i32_le(src->pos_x);
+            pw.write_i32_le(src->pos_y);
+            pw.write_i32_le(src->pos_z);
+        }
+
+        char folder_buf[64];
+        std::snprintf(folder_buf, sizeof(folder_buf), "cars/car_%02d_%s", slot,
+                      kCarSlugs[static_cast<std::size_t>(slot)]);
+        const std::string rel_dir(folder_buf);
+        const fs::path car_dir = dir / rel_dir;
+        write_bin(car_dir / "car.plc", out_plc);
+        write_bin(car_dir / "car.msh", out_msh);
+
+        if (has_menu_cars) {
+            for (const auto& mobj : menu_plc.objects) {
+                if (mobj.model_type != slot) continue;
+                const auto msub = slice_submesh(menu_msh_bytes, mobj.submesh_offset);
+                std::vector<u8> mplc_out(4u + 20u, 0u);
+                BinaryWriter mpw(mplc_out);
+                mpw.write_u32_le(1u);
+                mpw.write_i32_le(0);
+                mpw.write_i32_le(slot);
+                mpw.write_i32_le(mobj.pos_x);
+                mpw.write_i32_le(mobj.pos_y);
+                mpw.write_i32_le(mobj.pos_z);
+                write_bin(car_dir / "menucar.plc", mplc_out);
+                write_bin(car_dir / "menucar.msh", msub);
+                break;
+            }
+        }
+
+        const std::string cid = std::string("retail_") + kCarSlugs[static_cast<std::size_t>(slot)];
+        const nlohmann::json sidecar = {
+            {"schema_version", 1},
+            {"id", cid},
+            {"display_name", kCarNames[static_cast<std::size_t>(slot)]},
+            {"version", "1.0.0"},
+            {"base_slot", slot},
+        };
+        {
+            std::ofstream sc(car_dir / "car.json", std::ios::binary);
+            sc << sidecar.dump(2) << '\n';
+            sc.close();
+            if (!sc) throw std::runtime_error("cannot write car.json");
+        }
+        cars_arr.push_back({
+            {"id", cid},
+            {"name", kCarNames[static_cast<std::size_t>(slot)]},
+            {"version", "1.0.0"},
+            {"dir", rel_dir},
+            {"manifest", rel_dir + "/car.json"},
+            {"base_slot", slot},
+            {"mount_slot", nullptr},
+        });
+        ++car_count;
+    }
+
+    std::ofstream file(dir / "pack.json", std::ios::binary);
+    file << manifest.dump(2) << '\n';
+    file.close();
+    if (!file) throw std::runtime_error("cannot write pack.json");
+}
+
 template <typename WriteFn>
 bool publish_staged_dir(const fs::path& out, std::string_view prefix, WriteFn&& write_fn,
                         std::string& error) {
@@ -383,6 +526,15 @@ bool export_texture_assets(hal::IFileSystem& files, const fs::path& out, std::st
         out, ".rd-tex-", [&](const fs::path& dir) { write_texture_pack(files, dir, count); },
         error);
     if (ok && exported_pages) *exported_pages = count;
+    return ok;
+}
+
+bool export_car_assets(hal::IFileSystem& files, const fs::path& out, std::string& error,
+                       std::size_t* exported_cars) {
+    std::size_t count = 0;
+    const bool ok = publish_staged_dir(
+        out, ".rd-cars-", [&](const fs::path& dir) { write_car_pack(files, dir, count); }, error);
+    if (ok && exported_cars) *exported_cars = count;
     return ok;
 }
 

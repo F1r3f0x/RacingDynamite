@@ -26,6 +26,8 @@ bool export_media_assets(hal::IFileSystem& files, const std::filesystem::path& o
                          MediaExportSummary* summary = nullptr);
 bool export_texture_assets(hal::IFileSystem& files, const std::filesystem::path& out,
                            std::string& error, std::size_t* exported_pages = nullptr);
+bool export_car_assets(hal::IFileSystem& files, const std::filesystem::path& out,
+                       std::string& error, std::size_t* exported_cars = nullptr);
 
 } // namespace rd::assets
 

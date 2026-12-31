@@ -766,6 +766,97 @@ bool format_intro_frame_name(std::string_view pattern, int index, std::string& o
     return true;
 }
 
+namespace {
+constexpr std::size_t kCustomFileLimit = 16u * 1024u * 1024u;
+constexpr std::size_t kCustomSidecarLimit = 64u * 1024u;
+constexpr std::size_t kCustomBudget = 64u * 1024u * 1024u;
+
+constexpr std::array<std::string_view, 7> kTrackThemeNames = {
+    "CANADA", "USA", "CARIB", "BRAZIL", "AUSTRIA", "ICELAND", "JAPAN",
+};
+
+std::string to_upper_ascii(std::string_view s) {
+    std::string out;
+    out.reserve(s.size());
+    for (char c : s) out.push_back(static_cast<char>(std::toupper(static_cast<unsigned char>(c))));
+    return out;
+}
+
+bool valid_version_str(std::string_view v) {
+    if (v.empty() || v.size() > 32u) return false;
+    for (char c : v) {
+        const unsigned char u = static_cast<unsigned char>(c);
+        if (u < 0x20u || u > 0x7Eu) return false;
+    }
+    return true;
+}
+
+// Find a regular file inside an already-opened directory fd case-insensitively without symlinks.
+bool read_dir_file_ci(int dir_fd, const std::vector<std::string>& candidate_names,
+                      std::size_t limit, Bytes& out, std::string* matched_name = nullptr) {
+    const int dup_fd = dup(dir_fd);
+    if (dup_fd < 0) return false;
+    DIR* dir = fdopendir(dup_fd);
+    if (!dir) {
+        close(dup_fd);
+        return false;
+    }
+    rewinddir(dir);
+    std::vector<std::string> entries;
+    while (const dirent* ent = readdir(dir)) {
+        const std::string_view n(ent->d_name);
+        if (n == "." || n == "..") continue;
+        entries.emplace_back(n);
+    }
+    closedir(dir);
+
+    for (const auto& want : candidate_names) {
+        const std::string want_up = to_upper_ascii(want);
+        for (const auto& actual : entries) {
+            if (to_upper_ascii(actual) != want_up) continue;
+            File f(openat(dir_fd, actual.c_str(),
+                          O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK | O_NOCTTY));
+            if (f.fd < 0) {
+                throw std::runtime_error("cannot open " + actual + " without symlinks");
+            }
+            struct stat st{};
+            if (fstat(f.fd, &st) < 0 || !S_ISREG(st.st_mode)) {
+                throw std::runtime_error("expected a regular file for " + actual);
+            }
+            if (st.st_size <= 0 || static_cast<std::uintmax_t>(st.st_size) > limit) {
+                throw std::runtime_error("empty or oversized file " + actual);
+            }
+            out = read_fd_bytes(f.fd, static_cast<std::size_t>(st.st_size), actual);
+            if (matched_name) *matched_name = actual;
+            return true;
+        }
+    }
+    return false;
+}
+
+Json read_optional_sidecar(int pack_fd, int dir_fd, const Json& entry,
+                           const std::string& default_name) {
+    Bytes bytes;
+    if (entry.contains("manifest") && entry["manifest"].is_string() &&
+        !entry["manifest"].get_ref<const std::string&>().empty()) {
+        bytes = read_file(pack_fd, entry["manifest"].get_ref<const std::string&>(),
+                          kCustomSidecarLimit);
+    } else if (!read_dir_file_ci(dir_fd, {default_name}, kCustomSidecarLimit, bytes)) {
+        return Json::object();
+    }
+    if (std::find(bytes.begin(), bytes.end(), 0) != bytes.end()) {
+        throw std::runtime_error("unexpected NUL in sidecar manifest");
+    }
+    auto check_depth = [](int depth, Json::parse_event_t, Json&) {
+        if (depth > 16) throw std::runtime_error("sidecar manifest nested too deeply");
+        return true;
+    };
+    auto doc = Json::parse(bytes, check_depth, false);
+    if (!doc.is_object()) throw std::runtime_error("sidecar manifest must be a JSON object");
+    return doc;
+}
+} // namespace
+
 void AssetRegistry::load(const PackOptions& options) {
     diagnostics_.clear();
     images_.clear();
@@ -774,8 +865,11 @@ void AssetRegistry::load(const PackOptions& options) {
     sfx_.clear();
     intro_videos_.clear();
     textures_.clear();
+    custom_tracks_.clear();
+    custom_cars_.clear();
     origins_.clear();
     failed_pack_count_ = 0;
+    std::size_t custom_remaining = kCustomBudget;
     struct DiscoveredDirs {
         std::vector<fs::path> app;
         std::vector<fs::path> profile;
@@ -843,8 +937,12 @@ void AssetRegistry::load(const PackOptions& options) {
             const bool has_textures = doc.contains("textures");
             const bool has_audio = doc.contains("audio");
             const bool has_video = doc.contains("video");
-            if (!has_overrides && !has_textures && !has_audio && !has_video)
-                throw std::runtime_error("expected an overrides, textures, audio or video object");
+            const bool has_tracks = doc.contains("tracks");
+            const bool has_cars = doc.contains("cars");
+            if (!has_overrides && !has_textures && !has_audio && !has_video && !has_tracks &&
+                !has_cars)
+                throw std::runtime_error(
+                    "expected an overrides, textures, audio, video, tracks or cars section");
             if (has_overrides && !doc["overrides"].is_object())
                 throw std::runtime_error("expected an overrides object");
             if (has_textures && !doc["textures"].is_object())
@@ -853,6 +951,15 @@ void AssetRegistry::load(const PackOptions& options) {
                 throw std::runtime_error("expected an audio object");
             if (has_video && !doc["video"].is_object())
                 throw std::runtime_error("expected a video object");
+            if (has_tracks && !doc["tracks"].is_array())
+                throw std::runtime_error("expected a tracks array");
+            if (has_cars && !doc["cars"].is_array())
+                throw std::runtime_error("expected a cars array");
+            const std::string pack_version =
+                (doc.contains("version") && doc["version"].is_string() &&
+                 valid_version_str(doc["version"].get_ref<const std::string&>()))
+                    ? doc["version"].get<std::string>()
+                    : std::string("1.0.0");
 
             auto apply_texture_entries = [&](const Json& obj) {
                 for (const auto& spec : texture_pages()) {
@@ -1043,6 +1150,245 @@ void AssetRegistry::load(const PackOptions& options) {
                     }
                 }
             }
+
+            if (has_tracks) {
+                for (const auto& entry : doc["tracks"]) {
+                    std::string label = "tracks[]";
+                    try {
+                        if (!entry.is_object()) throw std::runtime_error("track entry must be an object");
+                        if (!entry.contains("dir") || !entry["dir"].is_string())
+                            throw std::runtime_error("track entry requires dir");
+                        const std::string rel_dir = entry["dir"].get<std::string>();
+                        File dir = open_directory(pack.fd, rel_dir);
+                        const Json sidecar = read_optional_sidecar(pack.fd, dir.fd, entry, "track.json");
+
+                        std::string tid;
+                        if (entry.contains("id") && entry["id"].is_string())
+                            tid = entry["id"].get<std::string>();
+                        else if (sidecar.contains("id") && sidecar["id"].is_string())
+                            tid = sidecar["id"].get<std::string>();
+                        if (!valid_id(tid)) throw std::runtime_error("invalid or missing track id");
+                        label = "track:" + tid;
+
+                        std::string tname = tid;
+                        if (entry.contains("name") && entry["name"].is_string() &&
+                            !entry["name"].get_ref<const std::string&>().empty())
+                            tname = entry["name"].get<std::string>();
+                        else if (sidecar.contains("display_name") && sidecar["display_name"].is_string() &&
+                                 !sidecar["display_name"].get_ref<const std::string&>().empty())
+                            tname = sidecar["display_name"].get<std::string>();
+                        else if (sidecar.contains("name") && sidecar["name"].is_string() &&
+                                 !sidecar["name"].get_ref<const std::string&>().empty())
+                            tname = sidecar["name"].get<std::string>();
+
+                        std::string tver = pack_version;
+                        if (entry.contains("version") && entry["version"].is_string())
+                            tver = entry["version"].get<std::string>();
+                        else if (sidecar.contains("version") && sidecar["version"].is_string())
+                            tver = sidecar["version"].get<std::string>();
+                        if (!valid_version_str(tver)) throw std::runtime_error("invalid track version");
+
+                        int base_theme = -1;
+                        if (entry.contains("base_theme") && entry["base_theme"].is_number_integer())
+                            base_theme = entry["base_theme"].get<int>();
+                        else if (entry.contains("base_track") && entry["base_track"].is_number_integer())
+                            base_theme = entry["base_track"].get<int>();
+                        else if (sidecar.contains("base_theme") && sidecar["base_theme"].is_number_integer())
+                            base_theme = sidecar["base_theme"].get<int>();
+                        else if (sidecar.contains("base_track") && sidecar["base_track"].is_number_integer())
+                            base_theme = sidecar["base_track"].get<int>();
+                        if (base_theme < 0 || base_theme >= 7)
+                            throw std::runtime_error("track requires base_theme/base_track in 0..6");
+
+                        std::optional<int> mount_slot;
+                        if (entry.contains("mount_slot") && !entry["mount_slot"].is_null()) {
+                            if (!entry["mount_slot"].is_number_integer())
+                                throw std::runtime_error("mount_slot must be integer 0..6 or null");
+                            const int ms = entry["mount_slot"].get<int>();
+                            if (ms != base_theme)
+                                throw std::runtime_error("mount_slot must match base_theme in Tier A");
+                            mount_slot = ms;
+                        }
+
+                        const std::string theme_name(kTrackThemeNames[static_cast<std::size_t>(base_theme)]);
+                        const std::string id_upper = to_upper_ascii(tid);
+                        auto load_ext = [&](const std::string& ext) -> Bytes {
+                            Bytes out;
+                            if (!read_dir_file_ci(dir.fd,
+                                                  {theme_name + ext, id_upper + ext, "TRACK" + ext},
+                                                  kCustomFileLimit, out)) {
+                                throw std::runtime_error("missing compiled track file *" + ext);
+                            }
+                            return out;
+                        };
+
+                        CustomTrackBundle bundle{};
+                        bundle.pack_id = pack_id;
+                        bundle.id = tid;
+                        bundle.name = std::move(tname);
+                        bundle.version = std::move(tver);
+                        bundle.base_theme = base_theme;
+                        bundle.mount_slot = mount_slot;
+                        bundle.plc_bytes = load_ext(".PLC");
+                        bundle.msh_bytes = load_ext(".MSH");
+                        bundle.srf_bytes = load_ext(".SRF");
+                        bundle.tri_bytes = load_ext(".TRI");
+                        bundle.pos_bytes = load_ext(".POS");
+
+                        const std::size_t total_sz = bundle.plc_bytes.size() + bundle.msh_bytes.size() +
+                                                     bundle.srf_bytes.size() + bundle.tri_bytes.size() +
+                                                     bundle.pos_bytes.size();
+                        if (total_sz > custom_remaining)
+                            throw std::runtime_error("custom content exceeds 64 MiB memory budget");
+
+                        std::string verr;
+                        if (!validate_compiled_track(bundle.base_theme, bundle.plc_bytes,
+                                                     bundle.msh_bytes, bundle.srf_bytes,
+                                                     bundle.tri_bytes, bundle.pos_bytes, verr,
+                                                     &bundle)) {
+                            throw std::runtime_error(verr);
+                        }
+
+                        const std::string qual = pack_id + ":" + tid;
+                        auto existing = std::find_if(
+                            custom_tracks_.begin(), custom_tracks_.end(),
+                            [&](const CustomTrackBundle& b) {
+                                return b.pack_id == pack_id && b.id == tid;
+                            });
+                        if (existing != custom_tracks_.end()) {
+                            custom_remaining += existing->plc_bytes.size() + existing->msh_bytes.size() +
+                                                existing->srf_bytes.size() + existing->tri_bytes.size() +
+                                                existing->pos_bytes.size();
+                            *existing = std::move(bundle);
+                        } else {
+                            custom_tracks_.push_back(std::move(bundle));
+                        }
+                        custom_remaining -= total_sz;
+                        origins_.insert_or_assign("track:" + qual,
+                                                  AssetOrigin{pack_id, path, rel_dir});
+                    } catch (const std::exception& e) {
+                        diagnostics_.push_back(path.string() + ": " + label + ": " + e.what());
+                    }
+                }
+            }
+
+            if (has_cars) {
+                for (const auto& entry : doc["cars"]) {
+                    std::string label = "cars[]";
+                    try {
+                        if (!entry.is_object()) throw std::runtime_error("car entry must be an object");
+                        if (!entry.contains("dir") || !entry["dir"].is_string())
+                            throw std::runtime_error("car entry requires dir");
+                        const std::string rel_dir = entry["dir"].get<std::string>();
+                        File dir = open_directory(pack.fd, rel_dir);
+                        const Json sidecar = read_optional_sidecar(pack.fd, dir.fd, entry, "car.json");
+
+                        std::string cid;
+                        if (entry.contains("id") && entry["id"].is_string())
+                            cid = entry["id"].get<std::string>();
+                        else if (sidecar.contains("id") && sidecar["id"].is_string())
+                            cid = sidecar["id"].get<std::string>();
+                        if (!valid_id(cid)) throw std::runtime_error("invalid or missing car id");
+                        label = "car:" + cid;
+
+                        std::string cname = cid;
+                        if (entry.contains("name") && entry["name"].is_string() &&
+                            !entry["name"].get_ref<const std::string&>().empty())
+                            cname = entry["name"].get<std::string>();
+                        else if (sidecar.contains("display_name") && sidecar["display_name"].is_string() &&
+                                 !sidecar["display_name"].get_ref<const std::string&>().empty())
+                            cname = sidecar["display_name"].get<std::string>();
+                        else if (sidecar.contains("name") && sidecar["name"].is_string() &&
+                                 !sidecar["name"].get_ref<const std::string&>().empty())
+                            cname = sidecar["name"].get<std::string>();
+
+                        std::string cver = pack_version;
+                        if (entry.contains("version") && entry["version"].is_string())
+                            cver = entry["version"].get<std::string>();
+                        else if (sidecar.contains("version") && sidecar["version"].is_string())
+                            cver = sidecar["version"].get<std::string>();
+                        if (!valid_version_str(cver)) throw std::runtime_error("invalid car version");
+
+                        int base_slot = -1;
+                        if (entry.contains("base_slot") && entry["base_slot"].is_number_integer())
+                            base_slot = entry["base_slot"].get<int>();
+                        else if (sidecar.contains("base_slot") && sidecar["base_slot"].is_number_integer())
+                            base_slot = sidecar["base_slot"].get<int>();
+                        if (base_slot < 0 || base_slot >= 11)
+                            throw std::runtime_error("car requires base_slot in 0..10");
+
+                        std::optional<int> mount_slot;
+                        if (entry.contains("mount_slot")) {
+                            if (!entry["mount_slot"].is_null()) {
+                                if (!entry["mount_slot"].is_number_integer())
+                                    throw std::runtime_error("mount_slot must be integer 0..10 or null");
+                                const int ms = entry["mount_slot"].get<int>();
+                                if (ms != base_slot)
+                                    throw std::runtime_error("mount_slot must match base_slot in Tier A");
+                                mount_slot = ms;
+                            }
+                        } else {
+                            mount_slot = base_slot;
+                        }
+
+                        const std::string id_upper = to_upper_ascii(cid);
+                        CustomCarBundle bundle{};
+                        bundle.pack_id = pack_id;
+                        bundle.id = cid;
+                        bundle.name = std::move(cname);
+                        bundle.version = std::move(cver);
+                        bundle.base_slot = base_slot;
+                        bundle.mount_slot = mount_slot;
+
+                        if (!read_dir_file_ci(dir.fd, {"CAR.PLC", id_upper + ".PLC"},
+                                              kCustomFileLimit, bundle.plc_bytes)) {
+                            throw std::runtime_error("missing car .PLC file");
+                        }
+                        if (!read_dir_file_ci(dir.fd, {"CAR.MSH", id_upper + ".MSH"},
+                                              kCustomFileLimit, bundle.msh_bytes)) {
+                            throw std::runtime_error("missing car .MSH file");
+                        }
+                        (void)read_dir_file_ci(dir.fd, {"MENUCAR.PLC"}, kCustomFileLimit,
+                                               bundle.menucar_plc_bytes);
+                        (void)read_dir_file_ci(dir.fd, {"MENUCAR.MSH"}, kCustomFileLimit,
+                                               bundle.menucar_msh_bytes);
+
+                        const std::size_t total_sz =
+                            bundle.plc_bytes.size() + bundle.msh_bytes.size() +
+                            bundle.menucar_plc_bytes.size() + bundle.menucar_msh_bytes.size();
+                        if (total_sz > custom_remaining)
+                            throw std::runtime_error("custom content exceeds 64 MiB memory budget");
+
+                        std::string verr;
+                        if (!validate_compiled_car(bundle.base_slot, bundle.plc_bytes,
+                                                   bundle.msh_bytes, bundle.menucar_plc_bytes,
+                                                   bundle.menucar_msh_bytes, verr, &bundle)) {
+                            throw std::runtime_error(verr);
+                        }
+
+                        const std::string qual = pack_id + ":" + cid;
+                        auto existing = std::find_if(
+                            custom_cars_.begin(), custom_cars_.end(),
+                            [&](const CustomCarBundle& b) {
+                                return b.pack_id == pack_id && b.id == cid;
+                            });
+                        if (existing != custom_cars_.end()) {
+                            custom_remaining +=
+                                existing->plc_bytes.size() + existing->msh_bytes.size() +
+                                existing->menucar_plc_bytes.size() +
+                                existing->menucar_msh_bytes.size();
+                            *existing = std::move(bundle);
+                        } else {
+                            custom_cars_.push_back(std::move(bundle));
+                        }
+                        custom_remaining -= total_sz;
+                        origins_.insert_or_assign("car:" + qual,
+                                                  AssetOrigin{pack_id, path, rel_dir});
+                    } catch (const std::exception& e) {
+                        diagnostics_.push_back(path.string() + ": " + label + ": " + e.what());
+                    }
+                }
+            }
         } catch (const std::exception& e) {
             ++failed_pack_count_;
             diagnostics_.push_back(path.string() + ": " + e.what());
@@ -1076,8 +1422,11 @@ std::vector<DiscoveredPack> discover_packs(const PackOptions& options,
         const bool has_textures = doc.contains("textures");
         const bool has_audio = doc.contains("audio");
         const bool has_video = doc.contains("video");
-        if (!has_overrides && !has_textures && !has_audio && !has_video)
-            throw std::runtime_error("expected an overrides, textures, audio or video object");
+        const bool has_tracks = doc.contains("tracks");
+        const bool has_cars = doc.contains("cars");
+        if (!has_overrides && !has_textures && !has_audio && !has_video && !has_tracks && !has_cars)
+            throw std::runtime_error(
+                "expected an overrides, textures, audio, video, tracks or cars section");
         if (has_overrides && !doc["overrides"].is_object())
             throw std::runtime_error("expected an overrides object");
         if (has_textures && !doc["textures"].is_object())
@@ -1086,6 +1435,10 @@ std::vector<DiscoveredPack> discover_packs(const PackOptions& options,
             throw std::runtime_error("expected an audio object");
         if (has_video && !doc["video"].is_object())
             throw std::runtime_error("expected a video object");
+        if (has_tracks && !doc["tracks"].is_array())
+            throw std::runtime_error("expected a tracks array");
+        if (has_cars && !doc["cars"].is_array())
+            throw std::runtime_error("expected a cars array");
         std::size_t count = 0;
         auto count_textures = [&](const Json& obj) {
             for (const auto& spec : texture_pages()) {
@@ -1121,6 +1474,16 @@ std::vector<DiscoveredPack> discover_packs(const PackOptions& options,
             const auto& video = doc["video"];
             for (const auto& spec : intro_clips()) {
                 if (video.contains(std::string(spec.id))) ++count;
+            }
+        }
+        if (has_tracks) {
+            for (const auto& t : doc["tracks"]) {
+                if (t.is_object()) ++count;
+            }
+        }
+        if (has_cars) {
+            for (const auto& c : doc["cars"]) {
+                if (c.is_object()) ++count;
             }
         }
         const auto& id = doc["id"].get_ref<const std::string&>();
@@ -1204,6 +1567,36 @@ const TexturePageOverride* AssetRegistry::find_texture(std::string_view id) cons
 const AssetOrigin* AssetRegistry::find_origin(std::string_view id) const {
     const auto it = origins_.find(id);
     return it == origins_.end() ? nullptr : &it->second;
+}
+
+const CustomTrackBundle* AssetRegistry::find_custom_track(std::string_view qualified_or_id) const {
+    const auto colon = qualified_or_id.find(':');
+    for (auto it = custom_tracks_.rbegin(); it != custom_tracks_.rend(); ++it) {
+        if (colon != std::string_view::npos) {
+            if (it->pack_id == qualified_or_id.substr(0, colon) &&
+                it->id == qualified_or_id.substr(colon + 1)) {
+                return &(*it);
+            }
+        } else if (it->id == qualified_or_id) {
+            return &(*it);
+        }
+    }
+    return nullptr;
+}
+
+const CustomCarBundle* AssetRegistry::find_custom_car(std::string_view qualified_or_id) const {
+    const auto colon = qualified_or_id.find(':');
+    for (auto it = custom_cars_.rbegin(); it != custom_cars_.rend(); ++it) {
+        if (colon != std::string_view::npos) {
+            if (it->pack_id == qualified_or_id.substr(0, colon) &&
+                it->id == qualified_or_id.substr(colon + 1)) {
+                return &(*it);
+            }
+        } else if (it->id == qualified_or_id) {
+            return &(*it);
+        }
+    }
+    return nullptr;
 }
 
 } // namespace rd::assets

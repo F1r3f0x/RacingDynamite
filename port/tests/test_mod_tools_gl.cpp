@@ -268,6 +268,8 @@ int main() {
                     pack_inspector_ptr->active_sfx_count() == 0 &&
                     pack_inspector_ptr->active_video_count() == 0 &&
                     pack_inspector_ptr->active_texture_count() == 0 &&
+                    pack_inspector_ptr->active_custom_track_count() == 0 &&
+                    pack_inspector_ptr->active_custom_car_count() == 0 &&
                     pack_inspector_ptr->preview_texture("ui.logo") != 0,
                 "AssetPackInspectorTool initial state mismatch");
         const auto* logo_origin = pack_inspector_ptr->registry().find_origin("ui.logo");

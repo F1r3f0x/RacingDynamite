@@ -62,6 +62,13 @@ Load optional artwork for Enhanced Edition. Keep the game file system, simulatio
 - Keep zero-override and `hd_textures = false` frames on the bit-exact `GL_RG8UI` `GlIndexedPipeline` path without allocating extra targets. When active, switch `GlIndexedPipeline` into hybrid `RGBA8` + `RG8UI` MRT scene mode preserving source-index coverage, opaque index-0 pixels, cutouts, affine `.SHD`/`.PAN`/`transparency` LUT blending, enclosed-crack seam sealing, weather/lightning palette tinting, deferred HUD/menu artwork, and Original Graphics (`F1`/`R3`) bypass.
 - `export_texture_assets` (`racing_dynamite_tools --assets build/port-assets --export-textures NEW_DIR`) atomically exports all 165 retail `.TEX` pages as opaque `256×256` `RGBA8` PNGs with a schema-1 `pack.json`.
 
+## Phase 7 custom sessions
+
+- Support `"tracks"` and `"cars"` arrays in `pack.json` with optional `track.json` and `car.json` sidecars, content IDs, versions, symlink-safe regular-file reads, and strict compiled track and car validation against engine bounds.
+- Mount only validated files in the declared track slot (`0..6`) or car slot (`0..10`). Never mount a general `raw/` directory. Bypass custom sessions in LAN multiplayer and CLI `--race-ghost` playback. Keep `F1`/`R3` Original Graphics rendering the software view of the mounted custom content. Return to retail by starting a clean retail session.
+- Assemble in-memory `CARS.PLC` and `CARS.MSH` (and optional `MENUCAR.PLC` and `MENUCAR.MSH`) banks replacing only overridden car slots while keeping all unaffected retail cars and compiled base handling unchanged. Export standalone templates for all 11 retail cars with `racing_dynamite_tools --export-cars NEW_DIR`.
+- Isolate live progress, unlocks, best times, and Time Trial ghosts by content ID, version, track, and car into `<profile>/enhanced_save.json` (`"custom_content"`) and `<profile>/enhanced_ghosts/`. Leave `<profile>/IGN_WIN.BTZ` and `<profile>/GHOSTS/*.GST` byte-identical across best times, resets, settings saves, restarts, exits, slot collisions between packs, and return to retail.
+
 ## Reference
 
 See the [asset pack architecture](../../../docs/asset_pack_architecture.md) for the file format and later phases.

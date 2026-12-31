@@ -276,7 +276,7 @@ bool export_font_sheet_dir(rd::hal::IFileSystem& files, const std::filesystem::p
 int main(int argc, char** argv) {
     std::filesystem::path assets = "build/port-assets";
     std::filesystem::path profile_path, export_dir, export_font_dir, export_media_dir,
-        export_tex_dir;
+        export_tex_dir, export_cars_dir;
     std::vector<std::filesystem::path> cli_packs;
     std::string font_ttf;
     int font_scale = 8;
@@ -300,6 +300,9 @@ int main(int argc, char** argv) {
         } else if (arg == "--export-textures" && i + 1 < argc && export_tex_dir.empty() &&
                    argv[i + 1][0] && !std::string_view(argv[i + 1]).starts_with("--")) {
             export_tex_dir = argv[++i];
+        } else if (arg == "--export-cars" && i + 1 < argc && export_cars_dir.empty() &&
+                   argv[i + 1][0] && !std::string_view(argv[i + 1]).starts_with("--")) {
+            export_cars_dir = argv[++i];
         } else if (arg == "--font-ttf" && i + 1 < argc) {
             font_ttf = argv[++i];
         } else if (arg == "--font-scale" && i + 1 < argc) {
@@ -338,7 +341,7 @@ int main(int argc, char** argv) {
             std::cerr << "Usage: racing_dynamite_tools [--assets DIR] [--profile DIR] "
                          "[--pack DIR]... [--track 0..6] [--ticks N] [--no-vsync] "
                          "[--export-assets NEW_DIR] [--export-media NEW_DIR] "
-                         "[--export-textures NEW_DIR] "
+                         "[--export-textures NEW_DIR] [--export-cars NEW_DIR] "
                          "[--export-font-sheet NEW_DIR [--font-ttf PATH] [--font-scale 2..12]]\n";
             return 2;
         }
@@ -346,10 +349,11 @@ int main(int argc, char** argv) {
 
     const int export_modes = (!export_dir.empty() ? 1 : 0) + (!export_font_dir.empty() ? 1 : 0) +
                              (!export_media_dir.empty() ? 1 : 0) +
-                             (!export_tex_dir.empty() ? 1 : 0);
+                             (!export_tex_dir.empty() ? 1 : 0) +
+                             (!export_cars_dir.empty() ? 1 : 0);
     if (export_modes > 1) {
-        std::cerr << "Use only one of --export-assets, --export-font-sheet, --export-media or "
-                     "--export-textures.\n";
+        std::cerr << "Use only one of --export-assets, --export-font-sheet, --export-media, "
+                     "--export-textures or --export-cars.\n";
         return 2;
     }
 
@@ -448,6 +452,29 @@ int main(int argc, char** argv) {
         }
         std::cout << "Exported " << exported_pages << " 3D texture page PNGs and pack.json to "
                   << export_tex_dir << '\n';
+        return 0;
+    }
+
+    if (!export_cars_dir.empty()) {
+        const auto absolute = std::filesystem::absolute(export_cars_dir, ec);
+        if (ec) {
+            std::cerr << "Invalid export path: " << ec.message() << '\n';
+            return 1;
+        }
+        const auto relative = std::filesystem::relative(absolute, data_dir, ec);
+        if (ec || relative.empty() || *relative.begin() != "..") {
+            std::cerr << "Choose an export directory outside the retail data directory.\n";
+            return 1;
+        }
+        rd::headless::PosixCaseInsensitiveVfs files(data_dir);
+        std::string error;
+        std::size_t exported_cars = 0;
+        if (!rd::assets::export_car_assets(files, export_cars_dir, error, &exported_cars)) {
+            std::cerr << "Car export failed: " << error << '\n';
+            return 1;
+        }
+        std::cout << "Exported " << exported_cars << " retail car bundles and pack.json to "
+                  << export_cars_dir << '\n';
         return 0;
     }
 

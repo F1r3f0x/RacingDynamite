@@ -10,6 +10,7 @@
 #include <rd/core/championship.h>
 #include <rd/core/engine.hpp>
 #include <rd/enhanced/audio_override_vfs.hpp>
+#include <rd/enhanced/custom_session.hpp>
 #include <rd/enhanced/debug_overlay.hpp>
 #include <rd/enhanced/enhanced_clock.hpp>
 #include <rd/enhanced/enhanced_config.hpp>
@@ -466,21 +467,23 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
 
     PackMediaTargets media_targets{&cd, !explicit_music_source, &audio_vfs,
                                    audio_ok ? &menu_sfx : nullptr, &intro_source};
+    PackCustomContentStore pack_custom_content;
 
-    // Load asset packs BEFORE engine.init() so TocCdAudio soundtrack overrides and
-    // AudioOverrideVfs SFX replacements are active from frame 0.
+    // Load asset packs BEFORE engine.init() so TocCdAudio soundtrack overrides,
+    // AudioOverrideVfs SFX replacements, and custom track/car bundles are ready from frame 0.
     if (!enh_profile.config().enabled_packs.empty() || !opts.cli_packs.empty()) {
         if (gl_active) {
             const auto initial_reload = reload_enhanced_packs(
                 gl_api, current_pack_options(), artwork_store, hd_menu_renderer, race_renderer,
-                ui_renderer, false, &media_targets, &texture_store);
+                ui_renderer, false, &media_targets, &texture_store, &pack_custom_content);
             for (const auto& message : initial_reload.diagnostics) {
                 std::cerr << "Asset pack: " << message << '\n';
             }
         } else {
             rd::assets::AssetRegistry media_reg;
             media_reg.load(current_pack_options());
-            const auto media_res = apply_pack_media_overrides(media_reg, media_targets);
+            const auto media_res =
+                apply_pack_media_overrides(media_reg, media_targets, &pack_custom_content);
             for (const auto& message : media_res.diagnostics) {
                 std::cerr << "Asset pack: " << message << '\n';
             }
@@ -769,15 +772,9 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
         }
     }
 
-    bool race_loaded_with_overlay = false;
-    bool has_pre_overlay_snapshot = false;
-    formats::BtzSettings pre_overlay_settings{};
-    auto restore_pre_overlay_progress = [&]() {
-        if (race_loaded_with_overlay && has_pre_overlay_snapshot) {
-            ctx.menu.sync_records(pre_overlay_settings);
-            ctx.menu.sync_unlocks(pre_overlay_settings);
-        }
-    };
+    CustomSessionManager custom_session;
+    custom_session.set_retail_baseline(ctx.menu.export_settings());
+
     auto read_track_manifest = [](const std::filesystem::path& dir,
                                   TrackOverrideMenuEntry& out) -> bool {
         std::ifstream in(dir / "track.json");
@@ -789,6 +786,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             out.display_name = j.value("display_name", out.id);
             out.base_track = j.value("base_track", -1);
             out.is_fixed = (j.value("source", "") == "standard_fixed");
+            out.auto_mounted = false;
             return is_valid_track_override_id(out.id) && out.base_track >= 0 && out.base_track < 7;
         } catch (...) {
             return false;
@@ -797,90 +795,223 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
 
     auto build_track_override_entries = [&]() -> std::vector<TrackOverrideMenuEntry> {
         std::vector<TrackOverrideMenuEntry> out;
-        if (profile_path.empty()) return out;
-        const auto root = profile_path / "tracks";
-        std::error_code ec;
-        const auto root_st = std::filesystem::symlink_status(root, ec);
-        if (ec || std::filesystem::is_symlink(root_st) || !std::filesystem::is_directory(root_st)) {
-            return out;
-        }
-        for (const auto& entry : std::filesystem::directory_iterator(root, ec)) {
-            if (ec) break;
-            const auto st = entry.symlink_status(ec);
-            if (ec || std::filesystem::is_symlink(st) || !std::filesystem::is_directory(st)) {
-                ec.clear();
-                continue;
-            }
-            TrackOverrideMenuEntry e{};
-            if (read_track_manifest(entry.path(), e) &&
-                e.id == entry.path().filename().string()) {
-                out.push_back(std::move(e));
+        if (!profile_path.empty()) {
+            const auto root = profile_path / "tracks";
+            std::error_code ec;
+            const auto root_st = std::filesystem::symlink_status(root, ec);
+            if (!ec && !std::filesystem::is_symlink(root_st) &&
+                std::filesystem::is_directory(root_st)) {
+                for (const auto& entry : std::filesystem::directory_iterator(root, ec)) {
+                    if (ec) break;
+                    const auto st = entry.symlink_status(ec);
+                    if (ec || std::filesystem::is_symlink(st) ||
+                        !std::filesystem::is_directory(st)) {
+                        ec.clear();
+                        continue;
+                    }
+                    TrackOverrideMenuEntry e{};
+                    if (read_track_manifest(entry.path(), e) &&
+                        e.id == entry.path().filename().string()) {
+                        out.push_back(std::move(e));
+                    }
+                }
             }
         }
         std::sort(out.begin(), out.end(),
                   [](const TrackOverrideMenuEntry& a, const TrackOverrideMenuEntry& b) {
                       return a.id < b.id;
                   });
+        for (const auto& trk : pack_custom_content.tracks) {
+            TrackOverrideMenuEntry e{};
+            e.id = trk.selector();
+            e.display_name = trk.name;
+            e.base_track = trk.base_theme;
+            e.is_fixed = false;
+            e.auto_mounted = (trk.mount_slot.has_value() && *trk.mount_slot == trk.base_theme);
+            out.push_back(std::move(e));
+        }
         return out;
     };
 
-    auto sync_track_overlays = [&]() {
+    auto build_car_override_entries = [&]() -> std::vector<CarOverrideMenuEntry> {
+        std::vector<CarOverrideMenuEntry> out;
+        out.reserve(pack_custom_content.cars.size());
+        for (const auto& car : pack_custom_content.cars) {
+            CarOverrideMenuEntry e{};
+            e.selector = car.selector();
+            e.display_name = car.name;
+            e.base_slot = car.base_slot;
+            e.auto_mounted = (car.mount_slot.has_value() && *car.mount_slot == car.base_slot);
+            out.push_back(std::move(e));
+        }
+        return out;
+    };
+
+    auto sync_custom_session = [&]() {
         if (ctx.game.in_race != 0 || ctx.game.race_load_stage != 0) return;
-        track_vfs.clear_track_dir_overrides();
-        if (!profile_path.empty()) {
-            const auto& ov = enh_profile.config().track_overrides;
-            for (int slot = 0; slot < 7; ++slot) {
-                const auto& id = ov[static_cast<std::size_t>(slot)];
-                if (id.empty() || !is_valid_track_override_id(id)) continue;
-                const auto dir = profile_path / "tracks" / id;
-                TrackOverrideMenuEntry m{};
-                if (read_track_manifest(dir, m) && m.id == id && m.base_track == slot) {
-                    track_vfs.set_track_dir_override(slot, dir);
+
+        std::array<MountedTrackInput, 7> track_inputs{};
+        std::array<MountedCarInput, 11> car_inputs{};
+        CustomSessionRequest req{};
+
+        const auto& cfg_tracks = enh_profile.config().track_overrides;
+        for (int slot = 0; slot < 7; ++slot) {
+            const auto& sel = cfg_tracks[static_cast<std::size_t>(slot)];
+            if (sel == "@retail") continue;
+            if (!sel.empty()) {
+                if (sel.find(':') != std::string::npos) {
+                    for (const auto& trk : pack_custom_content.tracks) {
+                        if (trk.base_theme == slot && trk.selector() == sel) {
+                            auto& dst = track_inputs[static_cast<std::size_t>(slot)];
+                            dst.pack_id = trk.pack_id;
+                            dst.content_id = trk.id;
+                            dst.version = trk.version;
+                            dst.slot = slot;
+                            dst.plc_bytes = trk.plc_bytes;
+                            dst.msh_bytes = trk.msh_bytes;
+                            dst.srf_bytes = trk.srf_bytes;
+                            dst.tri_bytes = trk.tri_bytes;
+                            dst.pos_bytes = trk.pos_bytes;
+                            req.tracks[static_cast<std::size_t>(slot)] = &dst;
+                        }
+                    }
+                } else if (!profile_path.empty() && is_valid_track_override_id(sel)) {
+                    const auto dir = profile_path / "tracks" / sel;
+                    TrackOverrideMenuEntry m{};
+                    if (read_track_manifest(dir, m) && m.id == sel && m.base_track == slot) {
+                        auto& dst = track_inputs[static_cast<std::size_t>(slot)];
+                        dst.pack_id = "profile";
+                        dst.content_id = sel;
+                        dst.version = "1";
+                        dst.slot = slot;
+                        dst.overlay_dir = dir;
+                        req.tracks[static_cast<std::size_t>(slot)] = &dst;
+                    }
+                }
+            } else {
+                for (const auto& trk : pack_custom_content.tracks) {
+                    if (trk.mount_slot.has_value() && *trk.mount_slot == slot &&
+                        trk.base_theme == slot) {
+                        auto& dst = track_inputs[static_cast<std::size_t>(slot)];
+                        dst.pack_id = trk.pack_id;
+                        dst.content_id = trk.id;
+                        dst.version = trk.version;
+                        dst.slot = slot;
+                        dst.plc_bytes = trk.plc_bytes;
+                        dst.msh_bytes = trk.msh_bytes;
+                        dst.srf_bytes = trk.srf_bytes;
+                        dst.tri_bytes = trk.tri_bytes;
+                        dst.pos_bytes = trk.pos_bytes;
+                        req.tracks[static_cast<std::size_t>(slot)] = &dst;
+                    }
                 }
             }
         }
         for (const auto& cli_dir : opts.cli_track_overlays) {
             TrackOverrideMenuEntry e{};
-            if (read_track_manifest(cli_dir, e)) {
-                track_vfs.set_track_dir_override(e.base_track, cli_dir);
+            if (read_track_manifest(cli_dir, e) && e.base_track >= 0 && e.base_track < 7) {
+                auto& dst = track_inputs[static_cast<std::size_t>(e.base_track)];
+                dst = MountedTrackInput{};
+                dst.pack_id = "cli";
+                dst.content_id = e.id;
+                dst.version = "1";
+                dst.slot = e.base_track;
+                dst.overlay_dir = cli_dir;
+                req.tracks[static_cast<std::size_t>(e.base_track)] = &dst;
             }
         }
+
+        const auto& cfg_cars = enh_profile.config().car_overrides;
+        for (int slot = 0; slot < 11; ++slot) {
+            const auto& sel = cfg_cars[static_cast<std::size_t>(slot)];
+            if (sel == "@retail") continue;
+            const rd::assets::CustomCarBundle* chosen = nullptr;
+            if (!sel.empty()) {
+                for (const auto& car : pack_custom_content.cars) {
+                    if (car.base_slot == slot && car.selector() == sel) chosen = &car;
+                }
+            } else {
+                for (const auto& car : pack_custom_content.cars) {
+                    if (car.mount_slot.has_value() && *car.mount_slot == slot &&
+                        car.base_slot == slot) {
+                        chosen = &car;
+                    }
+                }
+            }
+            if (chosen) {
+                auto& dst = car_inputs[static_cast<std::size_t>(slot)];
+                dst.pack_id = chosen->pack_id;
+                dst.content_id = chosen->id;
+                dst.version = chosen->version;
+                dst.slot = slot;
+                dst.plc_bytes = chosen->plc_bytes;
+                dst.msh_bytes = chosen->msh_bytes;
+                if (!chosen->menucar_msh_bytes.empty()) {
+                    dst.menucar_plc_bytes = chosen->menucar_plc_bytes;
+                    dst.menucar_msh_bytes = chosen->menucar_msh_bytes;
+                }
+                req.cars[static_cast<std::size_t>(slot)] = &dst;
+            }
+        }
+
+        const auto& pending = ctx.menu.saved_settings();
         const bool lan_active = (opts.net && opts.net->active()) ||
-                                ctx.world.settings.multiplayer_mode >= 3;
-        const bool ghost_active = !opts.ghost_path.empty();
-        track_vfs.set_enabled(!lan_active && !ghost_active);
+                                ctx.world.settings.multiplayer_mode >= 3 ||
+                                pending.multiplayer_mode >= 3 ||
+                                ctx.menu.active_page == 14 ||
+                                ctx.menu.session.mode >= 3;
+        const bool cli_ghost = !opts.ghost_path.empty();
+        req.allow_custom = !lan_active && !cli_ghost;
+
+        std::string cs_err;
+        auto retail_load_fn = [&](Engine& eng) {
+            profile.load(eng);
+            profile.preserve_original_display(ctx.menu);
+            custom_session.set_retail_baseline(ctx.menu.export_settings());
+        };
+        if (!custom_session.transition_session(engine, files, track_vfs, enh_profile, req,
+                                               retail_load_fn,
+                                               profile_path.empty() ? nullptr : &texture_cache,
+                                               &cs_err)) {
+            std::cerr << "Custom session error: " << cs_err << '\n';
+        }
     };
 
     engine.on_menu_settings_applied = [&] {
         if (ctx.game.in_race == 0 && ctx.game.race_load_stage == 0) {
-            sync_track_overlays();
-            const auto& pending = ctx.menu.saved_settings();
-            const bool lan = (opts.net && opts.net->active()) ||
-                             pending.multiplayer_mode >= 3 ||
-                             ctx.menu.active_page == 14 ||
-                             ctx.menu.session.mode >= 3;
-            const bool trial = !opts.ghost_path.empty() || pending.game_mode == 2;
-            track_vfs.set_enabled(!lan && !trial);
-            const i32 tier = std::clamp<i32>(pending.difficulty_tier, 0, 3);
-            const i32 trk = std::clamp<i32>(pending.track_index, 0, 6);
-            const i32 t_idx = (pending.game_mode == 0) ? rd_course_sequence[tier * 7 + trk] : trk;
-            race_loaded_with_overlay = track_vfs.is_overlay_active_for_track(t_idx);
-            if (race_loaded_with_overlay) {
-                pre_overlay_settings = pending;
-                has_pre_overlay_snapshot = true;
+            sync_custom_session();
+            if (custom_session.active()) {
+                custom_session.prepare_for_race_start(engine, ctx.menu.saved_settings(), enh_profile);
+                std::string err;
+                if (!custom_session.save_session_state(ctx.menu, enh_profile, -1, -1, &err)) {
+                    std::cerr << "Failed saving custom session state: " << err << '\n';
+                }
             } else {
-                has_pre_overlay_snapshot = false;
+                custom_session.set_retail_baseline(ctx.menu.export_settings());
+                profile.store(engine);
             }
-            profile.store(engine);
         } else {
-            if (race_loaded_with_overlay) {
-                restore_pre_overlay_progress();
+            if (custom_session.active()) {
+                const i32 car_id = ctx.world.settings.player_car_ids[0];
+                std::string err;
+                if (!custom_session.save_session_state(ctx.menu, enh_profile, ctx.world.track.index,
+                                                       car_id, &err)) {
+                    std::cerr << "Failed saving custom session state: " << err << '\n';
+                }
+            } else {
+                profile.store(engine);
             }
-            profile.store(engine);
         }
     };
     engine.on_best_trial = [&](const auto& best) {
-        if (!race_loaded_with_overlay) profile.save_trial(best);
+        if (custom_session.active()) {
+            std::string err;
+            if (!custom_session.save_custom_trial(best, enh_profile, &err)) {
+                std::cerr << "Failed saving custom trial ghost: " << err << '\n';
+            }
+        } else {
+            profile.save_trial(best);
+        }
     };
     ctx.intro.requested = opts.intro && opts.ghost_path.empty();
 
@@ -982,7 +1113,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
         }
     };
 
-    sync_track_overlays();
+    sync_custom_session();
 
     if (!opts.ghost_path.empty()) {
         track_vfs.set_enabled(false);
@@ -1119,7 +1250,8 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             if (menu_wipe_state != MenuWipe::pending_startup) menu_wipe_state = MenuWipe::none;
             opened_from_page_10 = from_page_10;
             settings_menu.open(enh_profile.config(), classic_graphics, debug_overlay_open,
-                               build_pack_menu_entries(), build_track_override_entries());
+                               build_pack_menu_entries(), build_track_override_entries(),
+                               build_car_override_entries());
             status_msg.clear();
             if (play_sfx && !from_page_10 && !ctx.game.in_race) {
                 menu_sfx.play(rd::ui::MenuSoundEvent::confirm);
@@ -1175,11 +1307,6 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             if (ctx.game.menu_state == 1 && !in_race && !ctx.game.race_load_stage) {
                 last_classic_w = 0;
                 last_classic_h = 0;
-                if (race_loaded_with_overlay) {
-                    restore_pre_overlay_progress();
-                    race_loaded_with_overlay = false;
-                    has_pre_overlay_snapshot = false;
-                }
             }
             const bool gpu_race_active = is_gpu_race_active();
             const bool paused = ctx.platform.race_paused != 0;
@@ -1271,8 +1398,8 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                 if (res.packs_changed) {
                     pending_pack_reload = true;
                 }
-                if (res.track_overrides_changed) {
-                    sync_track_overlays();
+                if (res.track_overrides_changed || res.car_overrides_changed) {
+                    sync_custom_session();
                 }
                 if (res.reload_packs_requested) {
                     pending_pack_reload = true;
@@ -1282,7 +1409,6 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                 if (res.classic_graphics_changed) {
                     classic_graphics = settings_menu.classic_graphics();
                     sync_menu_style();
-                    sync_track_overlays();
                     input_proxy.set_block_legacy_display_keys(!classic_graphics);
                     show_mode_toast(frame_start_ns);
                 }
@@ -1339,9 +1465,15 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                 }
                 const auto rr = reload_enhanced_packs(
                     gl_api, current_pack_options(), artwork_store, hd_menu_renderer, race_renderer,
-                    ui_renderer, pending_reload_keep_on_error, &media_targets, &texture_store);
+                    ui_renderer, pending_reload_keep_on_error, &media_targets, &texture_store,
+                    &pack_custom_content);
                 for (const auto& message : rr.diagnostics) {
                     std::cerr << "Asset pack reload: " << message << '\n';
+                }
+                if (rr.applied) {
+                    settings_menu.set_available_tracks(build_track_override_entries());
+                    settings_menu.set_available_cars(build_car_override_entries());
+                    sync_custom_session();
                 }
                 if (rr.applied && !explicit_music_source && !ctx.game.in_race) {
                     (void)engine.check_cd_media_present();
@@ -1407,7 +1539,6 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                     show_mode_toast(frame_start_ns, false);
                 }
                 sync_menu_style();
-                sync_track_overlays();
             }
             const bool toggle = input_proxy.consume_settings_toggle() || sdl_input.gamepad_toggle_requested;
             sdl_input.gamepad_toggle_requested = false;
@@ -1556,12 +1687,6 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                     input_proxy.inject_key_tap(scan);
                 }
                 if (ctx.game.race_load_stage == 2) {
-                    race_loaded_with_overlay =
-                        track_vfs.is_overlay_active_for_track(ctx.world.track.index);
-                    if (race_loaded_with_overlay && !has_pre_overlay_snapshot) {
-                        pre_overlay_settings = ctx.menu.saved_settings();
-                        has_pre_overlay_snapshot = true;
-                    }
                     sync_core_classic_resolution(enh_profile.config().classic_resolution, false);
                 }
                 clamp_core_race_display();
@@ -1593,7 +1718,15 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                     interp.reset();
                 }
                 if (ctx.menu.callback == 4 || ctx.menu.callback == 5) {
-                    profile.store(engine, ctx.menu.callback == 5);
+                    if (custom_session.active()) {
+                        std::string err;
+                        if (!custom_session.handle_menu_reset(ctx.menu.callback == 5, ctx.menu,
+                                                              enh_profile, &err)) {
+                            std::cerr << "Failed resetting custom session records: " << err << '\n';
+                        }
+                    } else {
+                        profile.store(engine, ctx.menu.callback == 5);
+                    }
                 }
                 if (opts.tick_limit) {
                     intro_frames = std::max(intro_frames, ctx.intro.frame);
@@ -2214,8 +2347,14 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
         SDL_SetWindowRelativeMouseMode(window, false);
     }
     if (!ctx.menu.exit_requested) {
-        if (race_loaded_with_overlay) restore_pre_overlay_progress();
-        profile.store(engine);
+        if (custom_session.active()) {
+            std::string err;
+            if (!custom_session.save_session_state(ctx.menu, enh_profile, -1, -1, &err)) {
+                std::cerr << "Failed saving custom session state on exit: " << err << '\n';
+            }
+        } else {
+            profile.store(engine);
+        }
     }
     menu_sfx.shutdown();
     engine.shutdown();

@@ -5,7 +5,8 @@
 namespace rd::enhanced {
 
 PackReloadResult apply_pack_media_overrides(const rd::assets::AssetRegistry& registry,
-                                            const PackMediaTargets& media) {
+                                            const PackMediaTargets& media,
+                                            PackCustomContentStore* custom_out) {
     PackReloadResult result{};
     result.diagnostics = registry.diagnostics();
 
@@ -47,6 +48,14 @@ PackReloadResult apply_pack_media_overrides(const rd::assets::AssetRegistry& reg
         if (registry.find_intro_video(spec.id)) ++result.video_count;
     }
 
+    if (custom_out) {
+        const auto trks = registry.custom_tracks();
+        const auto cars = registry.custom_cars();
+        custom_out->tracks.assign(trks.begin(), trks.end());
+        custom_out->cars.assign(cars.begin(), cars.end());
+    }
+    result.custom_track_count = registry.custom_tracks().size();
+    result.custom_car_count = registry.custom_cars().size();
     result.applied = true;
     result.had_warnings = !result.diagnostics.empty();
     return result;
@@ -58,7 +67,8 @@ PackReloadResult reload_enhanced_packs(const GlApi& gl, const rd::assets::PackOp
                                        GlRaceRenderer& race_renderer, GlUiRenderer& ui_renderer,
                                        bool keep_previous_on_error,
                                        const PackMediaTargets* media,
-                                       GlTexturePageStore* texture_store) {
+                                       GlTexturePageStore* texture_store,
+                                       PackCustomContentStore* custom_out) {
     PackReloadResult result{};
     rd::assets::AssetRegistry next_registry;
     next_registry.load(options);
@@ -144,11 +154,20 @@ PackReloadResult reload_enhanced_packs(const GlApi& gl, const rd::assets::PackOp
         }
     }
 
+    if (custom_out) {
+        const auto trks = next_registry.custom_tracks();
+        const auto cars = next_registry.custom_cars();
+        custom_out->tracks.assign(trks.begin(), trks.end());
+        custom_out->cars.assign(cars.begin(), cars.end());
+    }
+
     result.applied = true;
     result.had_warnings = !result.diagnostics.empty();
     result.image_count = image_count;
     result.font_count = font_count;
     result.texture_count = texture_count;
+    result.custom_track_count = next_registry.custom_tracks().size();
+    result.custom_car_count = next_registry.custom_cars().size();
     return result;
 }
 

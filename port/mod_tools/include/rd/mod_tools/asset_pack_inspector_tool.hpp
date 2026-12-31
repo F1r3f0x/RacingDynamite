@@ -50,6 +50,8 @@ class AssetPackInspectorTool final : public IModTool {
     std::size_t active_sfx_count() const noexcept { return active_sfx_count_; }
     std::size_t active_video_count() const noexcept { return active_video_count_; }
     std::size_t active_texture_count() const noexcept { return active_texture_count_; }
+    std::size_t active_custom_track_count() const noexcept { return active_custom_track_count_; }
+    std::size_t active_custom_car_count() const noexcept { return active_custom_car_count_; }
 
   private:
     const enhanced::GlApi* gl_ = nullptr;
@@ -64,6 +66,8 @@ class AssetPackInspectorTool final : public IModTool {
     std::size_t active_sfx_count_ = 0;
     std::size_t active_video_count_ = 0;
     std::size_t active_texture_count_ = 0;
+    std::size_t active_custom_track_count_ = 0;
+    std::size_t active_custom_car_count_ = 0;
     bool last_reload_ok_ = true;
     std::string last_status_ = "Not loaded";
 

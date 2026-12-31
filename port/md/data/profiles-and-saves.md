@@ -8,9 +8,9 @@ Share progress, unlocks, best times, and ghosts between Original and Enhanced Ed
 
 - `<profile>/IGN_WIN.BTZ`: untouched 1,431-byte version-30 retail binary settings, unlocks, key bindings, and records (Original + Enhanced).
 - `<profile>/GHOSTS/*.GST`: untouched 302,412-byte Time Trial ghosts for the 7 retail tracks (Original + Enhanced).
-- `<profile>/enhanced.json`: versioned (`schema_version = 1`) display, frame-rate, interpolation, rendering settings, the ordered `enabled_packs` list, and optional `track_overrides` (Enhanced only). Do not save command-line pack or track-overlay paths.
-- `<profile>/enhanced_save.json`: versioned (`schema_version = 1`) future Enhanced progression (`unlocks`, `track_records`, `championships`, `custom_content`) (Enhanced only).
-- `<profile>/enhanced_ghosts/`: ghost directory for future Enhanced-only tracks and cars (Enhanced only).
+- `<profile>/enhanced.json`: versioned (`schema_version = 1`) display, frame-rate, interpolation, rendering settings, the ordered `enabled_packs` list, and optional `track_overrides` and `car_overrides` (Enhanced only). Do not save command-line pack or track-overlay paths.
+- `<profile>/enhanced_save.json`: versioned (`schema_version = 1`) Enhanced progression (`unlocks`, `track_records`, `championships`, and isolated Phase 7 `custom_content` sessions, records, and ghost metadata) (Enhanced only).
+- `<profile>/enhanced_ghosts/`: isolated Time Trial `.GST` ghost directory for Phase 7 custom track and custom car sessions (Enhanced only).
 - `<profile>/tracks/<id>/`: non-destructive track overlays and spline projects (`track.json`, optional `spline.json`, and `<BASE>.{PLC,MSH,SRF,TRI,POS}`).
 - `<profile>/track_editor_imgui.ini`: saved Dear ImGui docking layout for the in-game Track Editor.
 - `<pref>/launcher.json`: versioned (`schema_version = 1`) asset root, music/TOC paths, source kind, and validation timestamp (Launcher).

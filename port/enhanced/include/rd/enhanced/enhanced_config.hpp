@@ -105,6 +105,7 @@ struct EnhancedConfig {
     bool perf_overlay = false;
     std::vector<std::string> enabled_packs;
     std::array<std::string, 7> track_overrides{};
+    std::array<std::string, 11> car_overrides{};
 
     bool use_hd_fonts() const noexcept {
         if (hd_fonts == HdFonts::auto_select) return procedural_chrome;
@@ -114,6 +115,7 @@ struct EnhancedConfig {
     bool operator==(const EnhancedConfig&) const = default;
 };
 
+bool is_valid_content_selector(std::string_view selector) noexcept;
 void sanitize(EnhancedConfig& cfg) noexcept;
 
 bool load_enhanced_config(const std::filesystem::path& path, EnhancedConfig& out,

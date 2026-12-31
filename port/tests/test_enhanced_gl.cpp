@@ -1,6 +1,7 @@
 #include "headless_backend.hpp"
 #include "../enhanced/src/enhanced_sdl_input.hpp"
 
+#include <rd/assets/asset_exporter.hpp>
 #include <rd/assets/asset_registry.hpp>
 #include <rd/assets/intro_clip_source.hpp>
 #include <rd/core/engine.hpp>
@@ -8,6 +9,7 @@
 #include <rd/core/gfx/menu_widgets.h>
 #include <rd/core/input/menu_session.h>
 #include <rd/core/results_c.h>
+#include <rd/enhanced/custom_session.hpp>
 #include <rd/enhanced/enhanced_clock.hpp>
 #include <rd/enhanced/enhanced_config.hpp>
 #include <rd/enhanced/enhanced_proxies.hpp>
@@ -3639,6 +3641,111 @@ int main(int argc, char** argv) {
                     meng.shutdown();
                 }
                 hd_menu.shutdown();
+
+                // Phase 7: Verify custom car & custom track mount renders cleanly in both
+                // Enhanced OpenGL and Classic software modes, then returns cleanly to Retail.
+                {
+                    const char* scratch = std::getenv("RACING_BUILD_SCRATCH");
+                    const auto base = scratch && *scratch
+                                          ? std::filesystem::path(scratch)
+                                          : std::filesystem::temp_directory_path();
+                    auto p7_dir_str = (base / "rd_p7_gl_XXXXXX").string();
+                    require(mkdtemp(p7_dir_str.data()) != nullptr, "mkdtemp for Phase 7 GL failed");
+                    const std::filesystem::path p7_dir(p7_dir_str);
+                    std::string p7_err;
+                    std::size_t exported_cars = 0;
+                    require(rd::assets::export_car_assets(vfs, p7_dir / "car_pack", p7_err,
+                                                          &exported_cars) &&
+                                exported_cars == 11,
+                            "Phase 7 GL export_car_assets failed: " + p7_err);
+                    rd::assets::PackOptions popts;
+                    popts.cli_packs = {p7_dir / "car_pack"};
+                    rd::assets::AssetRegistry preg;
+                    preg.load(popts);
+                    require(preg.custom_cars().size() == 11, "Phase 7 GL car pack load failed");
+
+                    std::vector<rd::u8> c_plc, c_msh, c_srf, c_tri, c_pos;
+                    require(vfs.read_file("LEVELS/CANADA/CANADA.PLC", c_plc) &&
+                                vfs.read_file("LEVELS/CANADA/CANADA.MSH", c_msh) &&
+                                vfs.read_file("LEVELS/CANADA/CANADA.SRF", c_srf) &&
+                                vfs.read_file("LEVELS/CANADA/CANADA.TRI", c_tri) &&
+                                vfs.read_file("LEVELS/CANADA/CANADA.POS", c_pos),
+                            "Phase 7 GL cannot read retail CANADA");
+
+                    rd::enhanced::TrackOverlayVfs ov_vfs(vfs);
+                    rd::enhanced::EnhancedClock cclk;
+                    rd::enhanced::EnhancedVideoProxy cvid;
+                    rd::headless::HeadlessInputSource craw;
+                    rd::enhanced::EnhancedInputProxy cinp(craw);
+                    rd::EngineContext cctx;
+                    cctx.services.clock = &cclk;
+                    cctx.services.video = &cvid;
+                    cctx.services.input = &cinp;
+                    cctx.services.vfs = &ov_vfs;
+                    rd::Engine ceng(cctx);
+                    require(ceng.init(), "Phase 7 GL engine.init failed");
+                    cctx.intro.requested = false;
+
+                    rd::enhanced::EnhancedProfileExtension eprof(p7_dir / "profile");
+                    require(eprof.load(&p7_err), p7_err);
+                    rd::enhanced::CustomSessionManager csm;
+                    csm.set_retail_baseline(cctx.menu.export_settings());
+
+                    const auto& car0 = preg.custom_cars().front();
+                    rd::enhanced::MountedCarInput mcar{car0.pack_id, car0.id, car0.version, 0,
+                                                       car0.plc_bytes, car0.msh_bytes,
+                                                       car0.menucar_plc_bytes,
+                                                       car0.menucar_msh_bytes};
+                    rd::enhanced::MountedTrackInput mtrk{"p7_gl", "canada_gl", "1.0.0", 0, {},
+                                                         c_plc, c_msh, c_srf, c_tri, c_pos};
+                    rd::enhanced::CustomSessionRequest req{};
+                    req.tracks[0] = &mtrk;
+                    req.cars[0] = &mcar;
+                    require(csm.transition_session(ceng, vfs, ov_vfs, eprof, req, nullptr, nullptr,
+                                                   &p7_err),
+                            "Phase 7 GL transition to custom session failed: " + p7_err);
+                    rd::formats::GstGhost start_gst{};
+                    start_gst.track = 0;
+                    start_gst.car = 0;
+                    start_gst.centiseconds = 5000;
+                    start_gst.name = {'P', '7', 'G', 0};
+                    start_gst.records.resize(rd::formats::kGstRecordCount);
+                    const auto start_bytes = rd::formats::save_gst_ghost(start_gst);
+                    require(ceng.start_trial(start_bytes),
+                            "Phase 7 GL start_trial with custom track+car failed: " +
+                                cctx.world.load_error);
+                    for (int t = 0; t < 4; ++t) {
+                        cclk.advance_one_race_step();
+                        require(ceng.tick(), "Phase 7 GL race tick failed");
+                    }
+                    rd::enhanced::EnhancedConfig rcfg{};
+                    while (gl.GetError() != GL_NO_ERROR) {}
+                    renderer.render_race(cctx, 640, 480, rcfg, nullptr, 1.0);
+                    require(gl.GetError() == GL_NO_ERROR,
+                            "Phase 7 GL Enhanced render_race produced GL error");
+                    // Classic (F1) software frame blitted via ui_renderer.
+                    ui_renderer.draw_indexed_4_3(
+                        640, 480, static_cast<rd::u32>(cctx.primary_surface.width),
+                        static_cast<rd::u32>(cctx.primary_surface.height),
+                        cctx.primary_surface.pixels, cctx.primary_surface.palette, 0x70001ull,
+                        rd::enhanced::MenuFilter::nearest);
+                    require(gl.GetError() == GL_NO_ERROR,
+                            "Phase 7 GL Classic software render produced GL error");
+
+                    // Return to menu and transition cleanly back to Retail.
+                    cctx.game.in_race = 0;
+                    cctx.game.race_load_stage = 0;
+                    rd::enhanced::CustomSessionRequest retail_req{};
+                    require(csm.transition_session(ceng, vfs, ov_vfs, eprof, retail_req, nullptr,
+                                                   nullptr, &p7_err),
+                            "Phase 7 GL return to Retail failed: " + p7_err);
+                    require(!csm.active() && !ov_vfs.enabled(),
+                            "Phase 7 GL must disable overlay VFS on Retail return");
+                    ceng.shutdown();
+                    std::error_code rm_ec;
+                    std::filesystem::remove_all(p7_dir, rm_ec);
+                    std::cout << "  [OK] Phase 7 Custom Session Enhanced GL + Classic (F1) render & Retail return verified\n";
+                }
 
                 ui_renderer.set_menu_assets(nullptr);
                 std::cout << "  [OK] IgnitionMenuRenderer GlUiRenderer Settings & Network Dialog verified (zero GL errors)\n";

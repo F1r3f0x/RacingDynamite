@@ -28,6 +28,15 @@ class TrackOverlayVfs final : public hal::IFileSystem {
 
     void clear_track_dir_overrides();
     bool set_track_dir_override(i32 track_index, const std::filesystem::path& overlay_dir);
+    void clear_pack_track_overrides();
+    bool set_pack_track_override(i32 track_index, std::vector<u8> plc, std::vector<u8> msh,
+                                 std::vector<u8> srf, std::vector<u8> tri, std::vector<u8> pos);
+    void clear_car_bank_overrides();
+    void set_car_bank_overrides(std::vector<u8> cars_plc, std::vector<u8> cars_msh,
+                                std::vector<u8> menucar_plc = {},
+                                std::vector<u8> menucar_msh = {});
+    bool has_car_bank_overrides() const noexcept;
+    bool has_any_active_override() const noexcept;
     void set_enabled(bool enabled) noexcept { enabled_ = enabled; }
     bool enabled() const noexcept { return enabled_; }
     bool is_overlay_active_for_track(i32 track_index) const noexcept;
@@ -47,7 +56,10 @@ class TrackOverlayVfs final : public hal::IFileSystem {
     hal::IFileSystem& base_;
     bool enabled_ = true;
     std::unordered_map<std::string, std::vector<u8>> memory_files_;
+    std::unordered_map<std::string, std::vector<u8>> pack_track_files_;
+    std::unordered_map<std::string, std::vector<u8>> car_bank_files_;
     std::array<std::filesystem::path, 7> track_dirs_{};
+    std::array<bool, 7> pack_track_active_{};
 };
 
 } // namespace rd::enhanced

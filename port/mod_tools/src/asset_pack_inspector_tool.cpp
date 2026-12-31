@@ -107,6 +107,8 @@ bool AssetPackInspectorTool::reload(bool keep_previous_on_error) {
     for (const auto& spec : assets::texture_pages()) {
         if (next.find_texture(spec.id)) ++texture_count;
     }
+    const std::size_t custom_track_count = next.custom_tracks().size();
+    const std::size_t custom_car_count = next.custom_cars().size();
 
     if (gl_) preview_store_.swap(staged);
     tex_preview_id_.clear();
@@ -120,13 +122,17 @@ bool AssetPackInspectorTool::reload(bool keep_previous_on_error) {
     active_sfx_count_ = sfx_count;
     active_video_count_ = video_count;
     active_texture_count_ = texture_count;
+    active_custom_track_count_ = custom_track_count;
+    active_custom_car_count_ = custom_car_count;
     last_reload_ok_ = true;
     last_status_ = "Loaded " + std::to_string(img_count) + " img, " +
                    std::to_string(font_count) + " font, " +
                    std::to_string(texture_count) + " tex, " +
                    std::to_string(music_count) + " mus, " +
                    std::to_string(sfx_count) + " sfx, " +
-                   std::to_string(video_count) + " vid" +
+                   std::to_string(video_count) + " vid, " +
+                   std::to_string(custom_track_count) + " trk, " +
+                   std::to_string(custom_car_count) + " car" +
                    (diagnostics_.empty() ? "" : " (warnings)");
     return true;
 }
@@ -382,6 +388,44 @@ void AssetPackInspectorTool::draw_ui(ModToolContext& /*ctx*/) {
                     ImGui::Text("%zu patch%s", tex->patches.size(), tex->patches.size() == 1 ? "" : "es");
                 else ImGui::TextDisabled("256x256");
             }
+
+            for (const auto& trk : registry_.custom_tracks()) {
+                const std::string key = "track:" + trk.selector();
+                if (!contains_ci(trk.selector(), filter) && !contains_ci(trk.name, filter))
+                    continue;
+                ImGui::TableNextRow();
+                ImGui::TableSetColumnIndex(0);
+                const bool sel = (selected_asset_id_ == key);
+                if (ImGui::Selectable(trk.selector().c_str(), sel,
+                                      ImGuiSelectableFlags_SpanAllColumns)) {
+                    selected_asset_id_ = key;
+                }
+                ImGui::TableSetColumnIndex(1);
+                ImGui::TextUnformatted("Track");
+                ImGui::TableSetColumnIndex(2);
+                ImGui::TextColored(ImVec4(0.65f, 0.95f, 0.45f, 1.0f), "%s", trk.pack_id.c_str());
+                ImGui::TableSetColumnIndex(3);
+                ImGui::Text("T%d (%zu)", trk.base_theme, trk.plc_object_count);
+            }
+
+            for (const auto& car : registry_.custom_cars()) {
+                const std::string key = "car:" + car.selector();
+                if (!contains_ci(car.selector(), filter) && !contains_ci(car.name, filter))
+                    continue;
+                ImGui::TableNextRow();
+                ImGui::TableSetColumnIndex(0);
+                const bool sel = (selected_asset_id_ == key);
+                if (ImGui::Selectable(car.selector().c_str(), sel,
+                                      ImGuiSelectableFlags_SpanAllColumns)) {
+                    selected_asset_id_ = key;
+                }
+                ImGui::TableSetColumnIndex(1);
+                ImGui::TextUnformatted("Car");
+                ImGui::TableSetColumnIndex(2);
+                ImGui::TextColored(ImVec4(0.95f, 0.65f, 0.95f, 1.0f), "%s", car.pack_id.c_str());
+                ImGui::TableSetColumnIndex(3);
+                ImGui::Text("Slot %d", car.base_slot);
+            }
             ImGui::EndTable();
         }
     }
@@ -514,6 +558,37 @@ void AssetPackInspectorTool::draw_ui(ModToolContext& /*ctx*/) {
                                          static_cast<float>(tex_preview_h_) * scale);
                     ImGui::Image(static_cast<ImTextureID>(static_cast<std::uintptr_t>(ptex)),
                                  draw_sz);
+                }
+            } else if (selected_asset_id_.starts_with("track:")) {
+                const std::string_view sel_key = std::string_view(selected_asset_id_).substr(6);
+                if (const auto* trk = registry_.find_custom_track(sel_key)) {
+                    ImGui::Text("Pack: %s", trk->pack_id.c_str());
+                    ImGui::Text("Display Name: %s", trk->name.c_str());
+                    ImGui::Text("Version: %s", trk->version.c_str());
+                    const std::string mount_str =
+                        trk->mount_slot ? std::to_string(*trk->mount_slot) : std::string("manual");
+                    ImGui::Text("Base Theme: %d | Mount Slot: %s", trk->base_theme,
+                                mount_str.c_str());
+                    ImGui::Text("Objects: %zu | Polygons: %zu | Road Steps: %zu",
+                                trk->plc_object_count, trk->polygon_count, trk->road_step_count);
+                } else {
+                    ImGui::TextDisabled("Custom track no longer active.");
+                }
+            } else if (selected_asset_id_.starts_with("car:")) {
+                const std::string_view sel_key = std::string_view(selected_asset_id_).substr(4);
+                if (const auto* car = registry_.find_custom_car(sel_key)) {
+                    ImGui::Text("Pack: %s", car->pack_id.c_str());
+                    ImGui::Text("Display Name: %s", car->name.c_str());
+                    ImGui::Text("Version: %s", car->version.c_str());
+                    const std::string mount_str =
+                        car->mount_slot ? std::to_string(*car->mount_slot) : std::string("manual");
+                    ImGui::Text("Base Slot: %d | Mount Slot: %s", car->base_slot,
+                                mount_str.c_str());
+                    ImGui::Text("Body Polys: %zu | Wheel Polys: %zu | Menu Preview: %s",
+                                car->body_polygons, car->wheel_polygons,
+                                !car->menucar_msh_bytes.empty() ? "yes" : "fallback");
+                } else {
+                    ImGui::TextDisabled("Custom car no longer active.");
                 }
             } else {
                 ImGui::TextDisabled("Status: retail fallback (no active override)");
