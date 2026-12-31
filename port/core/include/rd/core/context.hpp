@@ -256,6 +256,13 @@ struct MenuState {
     bool exit_requested = false;
     bool championship_enabled = true;
     u32 locked_graphics_mask = 0;
+    std::array<u32, 25> locked_rows_mask{};
+    u32 locked_rows(i32 page) const noexcept {
+        const u32 mask = (page >= 0 && page < i32(locked_rows_mask.size()))
+                             ? locked_rows_mask[std::size_t(page)]
+                             : 0u;
+        return page == 10 ? (mask | locked_graphics_mask) : mask;
+    }
     std::array<i32, 16> page_history{24}, selection_history{};
     RdPreviewSnapshot preview_state{};
     RdPreviewSteps preview_steps{};

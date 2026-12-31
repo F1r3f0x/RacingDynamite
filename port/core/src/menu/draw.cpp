@@ -367,12 +367,13 @@ bool Engine::draw_menu(double delta) {
         }
         RdWidgetLayer widgets{};
         if (!rd_menu_widgets(&input, &widgets)) return false;
+        const u32 locked_mask = m.locked_rows(page);
         int widget_row = -1;
         for (int i = 0; i < widgets.count; ++i) {
             const auto& line = widgets.captions[i];
             if (!line.secondary) ++widget_row;
-            const bool locked = (page == 10 && m.locked_graphics_mask != 0 && widget_row >= 0 &&
-                                 ((m.locked_graphics_mask & (1u << widget_row)) != 0));
+            const bool locked = (locked_mask != 0 && widget_row >= 0 &&
+                                 ((locked_mask & (1u << widget_row)) != 0));
             const int font_id = locked ? ctx_.fonts.system_fonts[line.secondary ? 5 : 4] : line.font;
             const int panel_font = locked ? (line.secondary ? 5 : 4) : line.panel_font;
             int width = ctx_.fonts.get_text_width(line.panel_text, ctx_.fonts.system_fonts[panel_font]);

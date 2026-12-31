@@ -2466,7 +2466,11 @@ void test_skip_software_menu_3d() {
 }
 
 void test_locked_graphics_mask() {
-    require(rd::MenuState{}.locked_graphics_mask == 0u, "locked_graphics_mask defaults to 0");
+    const rd::MenuState empty_menu{};
+    require(empty_menu.locked_graphics_mask == 0u, "locked_graphics_mask defaults to 0");
+    require(empty_menu.locked_rows(10) == 0u && empty_menu.locked_rows(20) == 0u &&
+            empty_menu.locked_rows(22) == 0u,
+            "locked_rows_mask defaults to 0");
 
     std::error_code ec;
     if (!std::filesystem::is_directory("build/port-assets/data", ec)) {
@@ -3134,6 +3138,12 @@ void test_phase5_audio_and_music(const std::filesystem::path& tmp_root) {
     rd::enhanced::AudioOverrideVfs audio_vfs(base_vfs);
 
     // Override a retail .PAT name via AudioOverrideVfs on real retail assets.
+    std::error_code retail_ec;
+    if (!std::filesystem::is_directory("build/port-assets/data", retail_ec)) {
+        (void)audio_vfs;
+        std::cout << "  [OK] Phase 5 TocCdAudio soundtrack verified (retail SFX skipped)\n";
+        return;
+    }
     rd::headless::PosixCaseInsensitiveVfs retail_vfs("build/port-assets/data");
     rd::enhanced::AudioOverrideVfs retail_audio_vfs(retail_vfs);
     auto mix_group_slot = [&](rd::hal::IFileSystem& fs, std::string_view dir, int slot) {
