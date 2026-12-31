@@ -453,6 +453,67 @@ void joystick() {
     CHECK(state.shift_manual(2) == 1 && state.shift_manual(1) == 1);
     CHECK(state.joystick(2).buttons == 0 && state.controls({1, 1}, 2).steer == 0);
 }
+void locked_menu_rows() {
+    HeadlessInputSource source;
+    input::InputState state;
+    MenuState menu;
+    u32 now = 0;
+    auto tap = [&](u8 scan) {
+        for (bool pressed : {true, false}) {
+            source.push_key({scan, pressed});
+            state.poll(source, ++now);
+            menu.process_controls(state, 0);
+        }
+    };
+    menu.locked_graphics_mask = 0x0Fu;
+    menu.locked_rows_mask[20] = 1u << 0; // Splitscreen
+    menu.locked_rows_mask[22] = 1u << 4; // Player 2 Options
+    CHECK(menu.locked_rows(10) == 0x0Fu);
+    CHECK(menu.locked_rows(20) == (1u << 0));
+    CHECK(menu.locked_rows(22) == (1u << 4));
+
+    tap(28); // Language (24) -> Main (23)
+    CHECK(menu.active_page == 23);
+
+    // Multiplayer (20): Splitscreen (row 0) auto-skips to Network (row 1) and stays locked.
+    tap(208); // Down -> Multi Player
+    tap(28);  // Enter -> page 20
+    CHECK(menu.active_page == 20 && menu.selected_item == 1);
+    tap(200); // Up
+    CHECK(menu.active_page == 20 && menu.selected_item == 1);
+    tap(208); // Down
+    CHECK(menu.active_page == 20 && menu.selected_item == 1);
+    // Forced selection on locked row 0 must refuse activation.
+    menu.selected_item = 0;
+    menu.selections[20] = 0;
+    tap(28);
+    CHECK(menu.active_page == 20);
+    tap(1); // Back -> Main (23)
+    CHECK(menu.active_page == 23);
+
+    // Options (22): Player 2 Options (row 4) skips cleanly on entry and navigation.
+    menu.selections[22] = 4; // Simulate profile saved on Player 2 Options
+    tap(208); // Down -> Options
+    tap(28);  // Enter -> page 22
+    CHECK(menu.active_page == 22 && menu.selected_item == 0);
+    tap(208); // 1 (GFX)
+    tap(208); // 2 (Sound)
+    tap(208); // 3 (Player 1)
+    CHECK(menu.selected_item == 3);
+    tap(208); // Skip 4 (Player 2) -> 5 (Restore)
+    CHECK(menu.selected_item == 5);
+    tap(200); // Up skips 4 -> 3 (Player 1)
+    CHECK(menu.selected_item == 3);
+    menu.selected_item = 4;
+    menu.selections[22] = 4;
+    tap(28); // Refuses to open page 13
+    CHECK(menu.active_page == 22);
+    // Entering Graphics (10) still respects locked_graphics_mask.
+    menu.selected_item = 1;
+    menu.selections[22] = 1;
+    tap(28);
+    CHECK(menu.active_page == 10 && menu.selected_item == 4);
+}
 void session_routes() {
     struct SetupTransport final : hal::INetworkTransport {
         Setup result = Setup::cancelled;
@@ -942,5 +1003,6 @@ int main(int argc, char** argv) {
     keyboard();
     joystick();
     keyboard_crushed_steering();
+    locked_menu_rows();
     std::cout << "Input tests passed\n";
 }

@@ -58,7 +58,7 @@ All extended-precision types (`long double`), `*L` float literals, and `sinl`/`c
 
 ### 3.3 Build System Behavior
 
-Both [CMake](../port/CMakeLists.txt) and the [standalone Ninja generator](../port/configure_ninja.py) check the target compiler's predefined macros, including any architecture flags. The `__i386__` and `__x86_64__` targets default to hardware x87. Select software math there with `-DRD_SOFT_EXT80=ON` or `--soft-ext80`. Other targets require software math and select it automatically. CMake rejects an explicit `OFF` on those targets.
+Both [CMake](../port/CMakeLists.txt) and the [standalone Ninja generator](../port/configure_ninja.py) check the target compiler's predefined macros, including any architecture flags. The `__i386__` and `__x86_64__` targets default to hardware x87. Select software math there with `-DRD_SOFT_EXT80=ON` or `--soft-ext80`. Other targets require software math and select it automatically. CMake rejects an explicit `OFF` on those targets unless `-DRD_ALLOW_NON_X86_NATIVE_DOUBLE=ON` is set (for embedded ports that intentionally use hardware `double`).
 
 Software mode compiles the 19 generated extended-precision `.c` files as C++20 with `-DRD_USE_SOFT_EXT80=1`. Both build systems put `decomp/include` after the toolchain headers with `-idirafter`. This keeps the VC4.2 compatibility `stdint.h` out of the C++ standard library. The core always includes `ext80.cpp`. Full builds include `rd_ext80_tests`, even in hardware mode.
 

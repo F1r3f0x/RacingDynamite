@@ -64,13 +64,13 @@ void MenuState::transition(bool forward) {
         active_page = dest;
     }
     previous_selection = selected_item = selections[active_page];
-    if (active_page == 10 && locked_graphics_mask) {
-        const auto rows = counts[10];
-        const u32 enabled = ((1u << rows) - 1u) & ~locked_graphics_mask;
+    if (const u32 locked = locked_rows(active_page)) {
+        const auto rows = counts[active_page];
+        const u32 enabled = ((1u << rows) - 1u) & ~locked;
         if (enabled && !(enabled & (1u << selected_item))) {
             for (i32 r = 0; r < rows; ++r) {
                 if (enabled & (1u << r)) {
-                    selected_item = previous_selection = selections[10] = r;
+                    selected_item = previous_selection = selections[active_page] = r;
                     break;
                 }
             }
@@ -87,7 +87,7 @@ void MenuState::advance_preview(double delta) {
 
 void MenuState::apply_action(i32 action, hal::INetworkTransport* network) {
     // Resource item callbacks precede navigation, even for Back or arrows.
-    if (active_page == multiplayer && selected_item == 1) {
+    if (active_page == multiplayer && selected_item == 1 && !(locked_rows(active_page) & (1u << 1))) {
         using Transport = hal::INetworkTransport;
         static constexpr RdSessionOps ops{
             [](void* ctx) { if (ctx) static_cast<Transport*>(ctx)->close_session(); },
@@ -111,7 +111,7 @@ void MenuState::apply_action(i32 action, hal::INetworkTransport* network) {
     u32 enabled = (1u << rows) - 1;
     if (active_page == 15) enabled = (1u << course_count()) - 1;
     if (active_page == race_mode && !championship_enabled) enabled &= ~1u;
-    if (active_page == 10) enabled &= ~locked_graphics_mask;
+    enabled &= ~locked_rows(active_page);
     for (auto s : settings) {
         if (s.page != active_page || s.item != selected_item) continue;
         numeric_cache = value;
@@ -252,11 +252,12 @@ void MenuState::poll_controls(input::InputState& input, hal::INetworkTransport* 
             binding_key = result == 0;
             return;
         }
-        if (enter && (active_page == 7 || active_page == 8)) {
+        const bool item_locked = (locked_rows(active_page) & (1u << selected_item)) != 0;
+        if (enter && !item_locked && (active_page == 7 || active_page == 8)) {
             binding_key = true;
             continue;
         }
-        if ((active_page == 12 || active_page == 13) && selected_item == 0) {
+        if ((active_page == 12 || active_page == 13) && selected_item == 0 && (!item_locked || editing_name)) {
             auto& name = active_page == 12 ? settings_.player1_custom_name : settings_.player2_custom_name;
             if (enter) {
                 if (editing_name) {
@@ -280,7 +281,7 @@ void MenuState::poll_controls(input::InputState& input, hal::INetworkTransport* 
             }
         }
         // The modal setup dialog owns all intervening keyboard events.
-        if (enter && active_page == multiplayer && selected_item == 1) input.reopen_keyboard();
+        if (enter && !item_locked && active_page == multiplayer && selected_item == 1) input.reopen_keyboard();
         if (action) apply_action(action, network);
     }
     if (!pending_callback && (callback == 1 || callback == 2)) {
