@@ -63,6 +63,8 @@ class HdInGameMenuRenderer {
                 rd::ui::GlideRenderOptions glide = {});
     bool render_loading(GlUiRenderer& ui, const EngineContext& ctx, const CapturedFrame& frame,
                         i32 fb_w, i32 fb_h, const EnhancedConfig& cfg, GLuint target_fbo = 0);
+    bool render_classic_3dfx(const EngineContext& ctx, i32 fb_w, i32 fb_h, f64 dt_seconds,
+                             GLuint target_fbo = 0);
 
     bool assets_loaded() const noexcept { return assets_loaded_; }
     rd::ui::GlIndexedPipeline& pipeline() noexcept { return pipeline_; }

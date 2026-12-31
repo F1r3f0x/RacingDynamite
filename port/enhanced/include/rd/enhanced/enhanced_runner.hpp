@@ -15,7 +15,13 @@ class UiHost;
 
 namespace rd::enhanced {
 
+enum class RunPreset {
+    enhanced,
+    classic_3dfx,
+};
+
 struct EnhancedRunOptions {
+    RunPreset preset = RunPreset::enhanced;
     std::filesystem::path assets_dir;
     std::filesystem::path tfx_dir;
     std::filesystem::path music_dir;

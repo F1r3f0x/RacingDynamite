@@ -81,12 +81,14 @@ int run(int argc, char** argv) {
             const std::string_view mode = argv[++i];
             if (mode == "original")
                 requested_mode = rd::app::MainMenuChoice::play_original;
+            else if (mode == "3dfx")
+                requested_mode = rd::app::MainMenuChoice::play_classic_3dfx;
             else if (mode == "enhanced")
                 requested_mode = rd::app::MainMenuChoice::play_enhanced;
             else if (mode == "editor")
                 requested_mode = rd::app::MainMenuChoice::track_editor;
             else {
-                std::cerr << "Expected --mode original|enhanced|editor\n";
+                std::cerr << "Expected --mode original|3dfx|enhanced|editor\n";
                 return 2;
             }
         } else if (arg == "--track" && i + 1 < argc) {
@@ -130,7 +132,7 @@ int run(int argc, char** argv) {
             auto result = std::from_chars(value.data(), end, limit);
             if (result.ec != std::errc{} || result.ptr != end || !limit) return 2;
         } else {
-            std::cerr << "Usage: racing_dynamite [--launcher] [--mode original|enhanced|editor] [--track 0..6] [--track-overlay DIR]... [--perf-overlay] [--host IPv4:PORT | --join IPv4:PORT] [--debug-socket PATH] [--assets DIR] [--3dfx-dir DIR] [--music-dir DIR] [--profile DIR] [--no-intro] "
+            std::cerr << "Usage: racing_dynamite [--launcher] [--mode original|3dfx|enhanced|editor] [--track 0..6] [--track-overlay DIR]... [--perf-overlay] [--host IPv4:PORT | --join IPv4:PORT] [--debug-socket PATH] [--assets DIR] [--3dfx-dir DIR] [--music-dir DIR] [--profile DIR] [--no-intro] "
                          "[--pack DIR]... [--race-ghost FILE] [--ticks N]\n";
             return 2;
         }
@@ -206,7 +208,7 @@ int run(int argc, char** argv) {
             if (menu_tfx_bundle.loaded && !ui_host.backdrop().has_tfx_textures()) {
                 (void)ui_host.backdrop().apply_tfx_patch(menu_tfx_bundle);
             }
-            edition = rd::app::run_main_menu(ui_host);
+            edition = rd::app::run_main_menu(ui_host, menu_tfx_bundle.loaded);
             if (edition == rd::app::MainMenuChoice::exit) {
                 ui_host.close();
                 return 0;
@@ -240,6 +242,32 @@ int run(int argc, char** argv) {
             return 0;
         }
         break;
+    }
+    if (edition == rd::app::MainMenuChoice::play_classic_3dfx) {
+        if (!menu_tfx_bundle.loaded) {
+            std::cerr << "Classic 3Dfx Edition requires a valid 3Dfx .TFX patch directory (use Launcher or --3dfx-dir DIR).\n";
+            ui_host.close();
+            return 1;
+        }
+        rd::enhanced::EnhancedRunOptions opts;
+        opts.preset = rd::enhanced::RunPreset::classic_3dfx;
+        opts.assets_dir = assets;
+        opts.tfx_dir = resolved_tfx;
+        opts.music_dir = music_dir;
+        opts.toc_override = toc_override;
+        opts.music_override = music_override;
+        opts.profile_path = profile_path;
+        opts.ghost_path = ghost;
+        opts.debug_socket = socket;
+        opts.intro = intro;
+        opts.perf_overlay = perf_overlay;
+        opts.tick_limit = limit;
+        opts.net = &net;
+        opts.ui_host = ui_host.is_open() ? &ui_host : nullptr;
+        opts.default_profile_fn = default_profile;
+        const int rc = rd::enhanced::run_enhanced_edition(opts);
+        ui_host.close();
+        return rc;
     }
     const bool enhanced_mode = (edition == rd::app::MainMenuChoice::play_enhanced);
     if (enhanced_mode) {

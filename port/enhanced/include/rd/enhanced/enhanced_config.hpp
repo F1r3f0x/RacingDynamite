@@ -117,6 +117,7 @@ struct EnhancedConfig {
 
 bool is_valid_content_selector(std::string_view selector) noexcept;
 void sanitize(EnhancedConfig& cfg) noexcept;
+EnhancedConfig make_classic_3dfx_config() noexcept;
 
 bool load_enhanced_config(const std::filesystem::path& path, EnhancedConfig& out,
                           std::string* error = nullptr);

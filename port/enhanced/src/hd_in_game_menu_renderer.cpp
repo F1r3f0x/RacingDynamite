@@ -1069,4 +1069,156 @@ bool HdInGameMenuRenderer::render_loading(GlUiRenderer& ui, const EngineContext&
     return true;
 }
 
+bool HdInGameMenuRenderer::render_classic_3dfx(const EngineContext& ctx, i32 fb_w, i32 fb_h,
+                                               f64 dt_seconds, GLuint target_fbo) {
+    if (!gl_ || !assets_loaded_ || !can_render_hd(ctx) || fb_w <= 0 || fb_h <= 0) {
+        return false;
+    }
+
+    constexpr i32 kW = 640, kH = 480;
+    const rd::ui::PixelRect canvas{0, 0, kW, kH};
+    glide_frame_opts_ = {true, true};
+    hd_textures_frame_enabled_ = false;
+
+    const auto& m = ctx.menu;
+    const auto& g = ctx.menu_graphics;
+    const i32 lang = std::clamp<i32>(m.values[24][0], 0, 5);
+    const i32 layers = rd_menu_layers(m.active_page, ctx.intro.elapsed);
+    RdCredits credits{};
+    const bool idle = rd_menu_credits(&credits, m.idle_time, lang) != 0;
+    const f64 dt = std::clamp(dt_seconds, 0.0, 0.1);
+    const std::span<const u8> menu_tab =
+        g.shade.size() >= 65536u ? std::span<const u8>(g.shade) : menu_assets_.menu_tab();
+
+    if (!(layers & RD_MENU_BLACK)) backdrop_.advance(dt);
+    if ((layers & RD_MENU_BLACK) ||
+        !backdrop_.render_indexed(pipeline_, kW, kH, rd::ui::BackdropAspect::aspect_4_3, {},
+                                  {true, true})) {
+        if (!pipeline_.begin_frame(kW, kH)) return false;
+        pipeline_.sync_palette(g.palette);
+        pipeline_.sync_luts({menu_tab, menu_tab, menu_tab, menu_tab});
+        pipeline_.set_glide_state({true, true});
+        pipeline_.set_viewport_top_down(canvas, false);
+        pipeline_.clear_viewport(0, 0);
+    }
+
+    auto draw_sprite = [&](const RdMenuSprite& sp) {
+        draw_menu_sprite_mapped(ctx, sp, canvas, 320.0f, 200.0f, sp.x / 256.0f, sp.y / 256.0f,
+                                1.0f, 1.0f, 0);
+    };
+
+    if (layers & RD_MENU_LOGO) draw_sprite(rd_menu_sprite(g.logo, 75, 2));
+    if (idle && credits.sprite >= 1 && credits.sprite <= 2) {
+        draw_sprite(rd_menu_sprite(g.credit_logos[credits.sprite - 1], 160, 125));
+    }
+
+    if (!idle && m.active_page == 24) {
+        RdMenuSprite flags[4]{};
+        rd_menu_flags(flags, g.flags.data(), lang);
+        for (const auto& flag : flags) draw_sprite(flag);
+        text_layer_.assign(320u * 200u, 0u);
+        blit_lft_string(text_layer_, 320, 200, 160, 191,
+                        menu_assets_.lft_font(rd::ui::UiFontId::lft_mini), "SELECT YOUR LANGUAGE",
+                        true);
+        pipeline_.draw_overlay_buffer(canvas, text_slot_, text_layer_, 320, 200, 3);
+    } else if (!idle && (m.active_page == 16 || m.active_page == 17)) {
+        const i32 slot_idx = m.motion.car ? m.preview_slot : m.values[m.active_page][0];
+        const i32 car_id = m.car_map[static_cast<std::size_t>(std::clamp(slot_idx, 0, 10))];
+        const auto art = rd_menu_image(0, car_id);
+        const auto req = rd_menu_preview_sprite(g.preview, 0, m.preview_timer());
+        const f32 scale = req.transformed ? req.scale : 1.0f;
+        if (scale > 0.001f && art.width > 0 &&
+            art.offset + static_cast<std::size_t>(art.stride) * art.height <= g.cars.size()) {
+            const auto card =
+                std::span<const u8>(g.cars).subspan(art.offset,
+                                                    static_cast<std::size_t>(art.stride) * art.height);
+            draw_raw_sprite_mapped(card, art.width, art.height, art.stride, art.origin_x / 256.0f,
+                                   art.origin_y / 256.0f, req.x / 256.0f, req.y / 256.0f, scale,
+                                   scale, req.transformed ? req.angle : 0.0f, 320.0f, 200.0f,
+                                   canvas, 0);
+        }
+        draw_sprite(rd_menu_sprite(g.selection, 32, 122));
+        render_menu_cars_3d_mapped(ctx, canvas, 1.0, 1.0, 0.0, 0.0, 320.0, 200.0);
+        pipeline_.sync_luts({menu_tab, menu_tab, menu_tab, menu_tab});
+        pipeline_.disable_scissor();
+        if (m.selections[23] == 1 && !m.selections[20]) {
+            if (const char* msg = rd_menu_message(lang, 5 + 17 - m.active_page)) {
+                text_layer_.assign(320u * 200u, 0u);
+                blit_lft_string(text_layer_, 320, 200, 160, 192,
+                                menu_assets_.lft_font(rd::ui::UiFontId::lft_mini), msg, true);
+                pipeline_.draw_overlay_buffer(canvas, text_slot_, text_layer_, 320, 200, 3);
+            }
+        }
+    }
+
+    if ((idle || (m.active_page != 24 && m.active_page != 16 && m.active_page != 17)) &&
+        g.panel_layer.size() >= 64000u && g.panel_rect[3] > g.panel_rect[1] &&
+        g.panel_rect[2] > g.panel_rect[0]) {
+        const i32 x0 = std::clamp<i32>(g.panel_rect[0], 0, 320);
+        const i32 y0 = std::clamp<i32>(g.panel_rect[1], 0, 200);
+        const i32 x1 = std::clamp<i32>(g.panel_rect[2], x0, 320);
+        const i32 y1 = std::clamp<i32>(g.panel_rect[3], y0, 200);
+        text_layer_.assign(64000u, 0u);
+        const std::size_t row_w = static_cast<std::size_t>(x1 - x0);
+        if (row_w > 0) {
+            for (i32 y = y0; y < y1; ++y) {
+                const std::size_t off = static_cast<std::size_t>(y) * 320u + static_cast<std::size_t>(x0);
+                std::memcpy(text_layer_.data() + off, g.panel_layer.data() + off, row_w);
+            }
+        }
+        pipeline_.draw_overlay_buffer(canvas, text_slot_, text_layer_, 320, 200, 3);
+    }
+
+    if (!idle && m.active_page == 15) {
+        const i32 slot = m.motion.track ? m.preview_slot : m.selected_item;
+        const auto art = rd_menu_image(1, slot);
+        const auto req = rd_menu_preview_sprite(g.preview, 1, m.preview_timer());
+        const f32 scale = req.transformed ? req.scale : 1.0f;
+        if (scale > 0.001f && art.width > 0 &&
+            art.offset + static_cast<std::size_t>(art.stride) * art.height <= g.tracks.size()) {
+            const auto card =
+                std::span<const u8>(g.tracks).subspan(art.offset,
+                                                      static_cast<std::size_t>(art.stride) * art.height);
+            draw_raw_sprite_mapped(card, art.width, art.height, art.stride, art.origin_x / 256.0f,
+                                   art.origin_y / 256.0f, req.x / 256.0f, req.y / 256.0f, scale,
+                                   scale, req.transformed ? req.angle : 0.0f, 320.0f, 200.0f,
+                                   canvas, 0);
+        }
+    }
+
+    if (layers & RD_MENU_CORNERS) {
+        for (int i = 0; i < 4; ++i) {
+            draw_sprite(rd_menu_sprite(g.corners[i], (i & 1) ? 300 : 0, (i & 2) ? 180 : 0));
+        }
+    }
+
+    if (m.opening_timer > 0.0) {
+        pipeline_.draw_wave_overlay(
+            canvas, static_cast<f32>(rd_menu_opening_progress(m.opening_timer)), false);
+    }
+    if (m.pending_callback > 0 && m.pending_callback <= 2) {
+        const auto timer = m.transition_timers[static_cast<std::size_t>(m.pending_callback - 1)];
+        const f32 progress =
+            static_cast<f32>(std::max(0.0, (28.8 - timer) * 1.7361111111111112 - 10.0));
+        pipeline_.draw_wave_overlay(canvas, progress, false);
+    }
+
+    i32 notice_count = 0;
+    for (int i = 0; i < 10; ++i) {
+        if (m.notices.timeout[i] <= 0.0 || !m.notices.text[i][0]) continue;
+        if (notice_count == 0) text_layer_.assign(320u * 200u, 0u);
+        blit_lft_string(text_layer_, 320, 200, 160, 6 + notice_count * 16,
+                        menu_assets_.lft_font(rd::ui::UiFontId::lft_red_dark), m.notices.text[i],
+                        true);
+        ++notice_count;
+    }
+    if (notice_count > 0) {
+        pipeline_.draw_overlay_buffer(canvas, text_slot_, text_layer_, 320, 200, 3);
+    }
+
+    pipeline_.resolve({.dst_w = fb_w, .dst_h = fb_h, .canvas = canvas, .target_fbo = target_fbo,
+                       .clear_target = true});
+    return true;
+}
+
 } // namespace rd::enhanced

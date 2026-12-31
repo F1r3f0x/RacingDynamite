@@ -3967,6 +3967,123 @@ int main(int argc, char** argv) {
                     gl.DeleteFramebuffers(1, &gfbo);
                     gl.DeleteTextures(1, &gtex);
                     std::cout << "  [OK] Step 2 3Dfx Glide race rendering verified (CANADA/CARIB/AUSTRIA/JAPAN, live toggle, unmutated sheets, Phase 6 HD coexistence)\n";
+
+                    // Step 3: Classic 3Dfx Edition (render_classic_3dfx menus + 640x480 4:3 race).
+                    {
+                        constexpr int CW = 1280, CH = 720;
+                        GLuint cfbo = 0, ctex = 0;
+                        gl.GenFramebuffers(1, &cfbo);
+                        gl.GenTextures(1, &ctex);
+                        gl.BindTexture(GL_TEXTURE_2D, ctex);
+                        gl.TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, CW, CH, 0, GL_RGBA,
+                                      GL_UNSIGNED_BYTE, nullptr);
+                        gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+                        gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+                        gl.BindFramebuffer(GL_FRAMEBUFFER, cfbo);
+                        gl.FramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
+                                                ctex, 0);
+                        require(gl.CheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE,
+                                "Step 3 test FBO incomplete");
+                        gl.BindFramebuffer(GL_FRAMEBUFFER, 0);
+
+                        std::vector<rd::u8> cbuf(static_cast<std::size_t>(CW) * CH * 4u);
+                        auto check_4_3_frame = [&](const std::string& label) {
+                            gl.BindFramebuffer(GL_FRAMEBUFFER, cfbo);
+                            gl.PixelStorei(GL_PACK_ALIGNMENT, 4);
+                            gl.ReadPixels(0, 0, CW, CH, GL_RGBA, GL_UNSIGNED_BYTE, cbuf.data());
+                            gl.BindFramebuffer(GL_FRAMEBUFFER, 0);
+                            require(has_non_black(cbuf, CW, CH / 4, (CH * 3) / 4, CW / 4,
+                                                  (CW * 3) / 4),
+                                    label + ": center region is blank");
+                            require(!has_non_black(cbuf, CW, CH / 4, (CH * 3) / 4, 4, 60),
+                                    label + ": left 4:3 pillarbox is not pure black");
+                        };
+
+                        // 1. Menus: pages 24, 23, 10 (locked_graphics_mask=0x0F), 15, 16, 21.
+                        rd::enhanced::HdInGameMenuRenderer cmenu_ren;
+                        std::string cerr;
+                        require(cmenu_ren.init(gl, &cerr) && cmenu_ren.load_assets(vfs, &cerr),
+                                "Step 3 HdInGameMenuRenderer init failed: " + cerr);
+                        require(cmenu_ren.backdrop().apply_tfx_patch(tfx_bundle),
+                                "Step 3 backdrop apply_tfx_patch failed");
+
+                        rd::enhanced::EnhancedClock mclk;
+                        rd::enhanced::EnhancedVideoProxy mvid;
+                        rd::headless::HeadlessInputSource minp_raw;
+                        rd::enhanced::EnhancedInputProxy minp(minp_raw);
+                        rd::EngineContext mctx;
+                        mctx.services.clock = &mclk;
+                        mctx.services.video = &mvid;
+                        mctx.services.input = &minp;
+                        mctx.services.vfs = &vfs;
+                        rd::Engine meng(mctx);
+                        require(meng.init(), "Step 3 menu engine.init failed");
+                        mctx.intro.requested = false;
+                        mctx.menu.locked_graphics_mask = 0x0Fu;
+                        for (int i = 0; i < 20 && mctx.game.menu_state != 1; ++i) {
+                            mclk.advance_realtime_ns(16'000'000ull);
+                            require(meng.tick(), "Step 3 menu startup tick failed");
+                        }
+                        if (mctx.menu.available_cars <= 0) {
+                            mctx.menu.available_cars = 7;
+                            for (int i = 0; i < 11; ++i)
+                                mctx.menu.car_map[static_cast<std::size_t>(i)] = i;
+                        }
+                        for (int page : {24, 23, 10, 15, 16, 21}) {
+                            mctx.menu.active_page = page;
+                            mctx.menu.motion.redraw = 1;
+                            mctx.menu.opening_timer = 0.0;
+                            mctx.menu.pending_callback = 0;
+                            mctx.menu.transition_timers = {};
+                            mclk.advance_realtime_ns(16'000'000ull);
+                            require(meng.tick(), "Step 3 menu tick failed for page " +
+                                                     std::to_string(page));
+                            while (gl.GetError() != GL_NO_ERROR) {}
+                            require(cmenu_ren.render_classic_3dfx(mctx, CW, CH, 0.016, cfbo),
+                                    "render_classic_3dfx returned false on page " +
+                                        std::to_string(page));
+                            require(gl.GetError() == GL_NO_ERROR,
+                                    "render_classic_3dfx GL error on page " + std::to_string(page));
+                            check_4_3_frame("Classic 3Dfx menu page " + std::to_string(page));
+                        }
+                        cmenu_ren.shutdown();
+
+                        // 2. Race: 640x480 4:3, HudScale::x1, uninterpolated, 3Dfx ON.
+                        mctx.menu.selections[23] = 0;
+                        mctx.menu.selections[18] = 1;
+                        mctx.menu.selections[15] = 0;
+                        mctx.menu.values[10][0] = 1; // 640x480
+                        mctx.menu.values[10][1] = 3; // full screen
+                        mctx.menu.pending_callback = 2;
+                        mctx.menu.transition_timers[1] = 28.8;
+                        for (int i = 0; i < 60 && !mctx.world.timing.active; ++i) {
+                            mclk.advance_realtime_ns(16'000'000ull);
+                            require(meng.tick(), "Step 3 race start failed: " +
+                                                     mctx.world.load_error);
+                        }
+                        require(mctx.world.timing.active, "Step 3 did not enter race");
+                        for (int t = 0; t < 8; ++t) {
+                            mclk.advance_one_race_step();
+                            require(meng.tick(), "Step 3 race tick failed");
+                        }
+                        renderer.set_tfx_patch(&tfx_bundle);
+                        const auto ccfg = rd::enhanced::make_classic_3dfx_config();
+                        while (gl.GetError() != GL_NO_ERROR) {}
+                        renderer.render_race(mctx, CW, CH, ccfg, nullptr, 1.0,
+                                             {cfbo, true, nullptr, {true, true}});
+                        require(gl.GetError() == GL_NO_ERROR, "Step 3 Classic 3Dfx race GL error");
+                        const auto& st = renderer.last_stats();
+                        require(renderer.last_frame_3dfx(), "Step 3 expected last_frame_3dfx()");
+                        require(st.render_w == 640 && st.render_h == 480 && st.hud_scale == 1 &&
+                                    !st.stitch_enabled,
+                                "Step 3 Classic 3Dfx race stats mismatch");
+                        check_4_3_frame("Classic 3Dfx race 640x480");
+                        renderer.set_tfx_patch(nullptr);
+                        meng.shutdown();
+                        gl.DeleteFramebuffers(1, &cfbo);
+                        gl.DeleteTextures(1, &ctex);
+                        std::cout << "  [OK] Step 3 Classic 3Dfx Edition GL verified (pages 24/23/10/15/16/21, 640x480 4:3 race, wide_panel HUD 1x)\n";
+                    }
                 } else {
                     std::cout << "  [SKIP] Step 2 3Dfx Glide race test (../3DFX not found)\n";
                 }

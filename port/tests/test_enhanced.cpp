@@ -3512,6 +3512,45 @@ void test_phase7_custom_sessions(const std::filesystem::path& tmp_root) {
     std::cout << "  [OK] Phase 7 car bank assembly, strict save/ghost isolation & CUSTOM CARS menu verified\n";
 }
 
+void test_classic_3dfx_config_preset() {
+    using namespace rd::enhanced;
+    const EnhancedConfig cfg = make_classic_3dfx_config();
+    require(cfg.display_mode == DisplayMode::windowed, "Classic 3Dfx must default to windowed");
+    require(cfg.resolution_mode == ResolutionMode::custom && cfg.custom_width == 640 &&
+                cfg.custom_height == 480,
+            "Classic 3Dfx must lock custom 640x480");
+    require(cfg.aspect_mode == AspectMode::aspect_4_3, "Classic 3Dfx must lock 4:3");
+    require(cfg.hud_scale == HudScale::x1, "Classic 3Dfx must lock 1x HUD scale");
+    require(cfg.fps_limit == FpsLimit::fps_36 && !cfg.interpolation,
+            "Classic 3Dfx must lock 36 Hz uninterpolated clock");
+    require(cfg.menu_filter == MenuFilter::nearest &&
+                cfg.menu_backdrop_aspect == MenuBackdropAspect::aspect_4_3,
+            "Classic 3Dfx must lock nearest 4:3 menu presentation");
+    require(!cfg.procedural_chrome && cfg.hd_fonts == HdFonts::lft && !cfg.hd_textures &&
+                !cfg.use_hd_fonts(),
+            "Classic 3Dfx must disable HD chrome, fonts, and textures");
+    require(cfg.classic_resolution == ClassicResolution::res_640x480 && !cfg.repair_track_seams &&
+                !cfg.perf_overlay,
+            "Classic 3Dfx must lock 640x480 resolution and disable seam stitch/perf overlay");
+    require(cfg.enabled_packs.empty(), "Classic 3Dfx must not enable asset packs");
+    for (const auto& s : cfg.track_overrides) require(s.empty(), "track_overrides must be empty");
+    for (const auto& s : cfg.car_overrides) require(s.empty(), "car_overrides must be empty");
+
+    const auto solo = compute_viewport_layout(1280, 720, cfg, false);
+    require(solo.render_w == 640 && solo.render_h == 480 && solo.uses_fbo &&
+                solo.canvas.x == 0 && solo.canvas.y == 0 && solo.canvas.w == 640 &&
+                solo.canvas.h == 480 && solo.view_count == 1,
+            "Classic 3Dfx solo layout mismatch");
+    const auto split = compute_viewport_layout(1280, 720, cfg, true);
+    require(split.render_w == 640 && split.render_h == 480 && split.view_count == 2 &&
+                split.views[0].h == 480 && split.views[1].h == 480 &&
+                split.views[0].w < 640 && split.views[1].w < 640,
+            "Classic 3Dfx split layout mismatch");
+    require(compute_hud_scale(480, cfg.hud_scale) == 1,
+            "Classic 3Dfx HUD scale at 480p must be 1");
+    std::cout << "  [OK] Classic 3Dfx preset config & 640x480 4:3 layout verified\n";
+}
+
 } // namespace
 
 int main() {
@@ -3543,6 +3582,7 @@ int main() {
         test_phase5_audio_and_music(tmp.path);
         test_phase6_config(tmp.path);
         test_phase7_custom_sessions(tmp.path);
+        test_classic_3dfx_config_preset();
         std::cout << "rd_enhanced_tests: ALL PASSED\n";
         return 0;
     } catch (const std::exception& e) {

@@ -354,4 +354,26 @@ bool save_enhanced_config(const std::filesystem::path& path, const EnhancedConfi
     }
 }
 
+EnhancedConfig make_classic_3dfx_config() noexcept {
+    EnhancedConfig cfg{};
+    cfg.display_mode = DisplayMode::windowed;
+    cfg.resolution_mode = ResolutionMode::custom;
+    cfg.custom_width = 640;
+    cfg.custom_height = 480;
+    cfg.aspect_mode = AspectMode::aspect_4_3;
+    cfg.hud_scale = HudScale::x1;
+    cfg.fps_limit = FpsLimit::fps_36;
+    cfg.vsync = VsyncMode::on;
+    cfg.interpolation = false;
+    cfg.menu_filter = MenuFilter::nearest;
+    cfg.menu_backdrop_aspect = MenuBackdropAspect::aspect_4_3;
+    cfg.procedural_chrome = false;
+    cfg.hd_fonts = HdFonts::lft;
+    cfg.hd_textures = false;
+    cfg.classic_resolution = ClassicResolution::res_640x480;
+    cfg.repair_track_seams = false;
+    cfg.perf_overlay = false;
+    return cfg;
+}
+
 } // namespace rd::enhanced

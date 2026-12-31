@@ -9,12 +9,13 @@ namespace rd::app {
 
 enum class MainMenuChoice {
     play_original,
+    play_classic_3dfx,
     play_enhanced,
     track_editor,
     exit,
 };
 
-MainMenuChoice run_main_menu(rd::ui::UiHost& host);
+MainMenuChoice run_main_menu(rd::ui::UiHost& host, bool tfx_available = false);
 
 } // namespace rd::app
 
