@@ -193,7 +193,7 @@ void InterpolationState::capture_snapshot(const EngineContext& ctx, RaceSnapshot
 
     // Tag live ghost parts
     if (!w.replay.opponent.records.empty()) {
-        const i32 ghost_step = static_cast<i32>(w.replay.next);
+        const i32 ghost_step = static_cast<i32>(w.replay.captured.size());
         for (const auto& part : w.replay.parts) {
             if (part.object.value == 0 && part.runtime_state == 0) continue;
             refresh_and_tag(out, objs, part.object.value, InterpEntityKind::ghost, ghost_step);
@@ -226,8 +226,12 @@ void InterpolationState::capture_snapshot(const EngineContext& ctx, RaceSnapshot
     for (std::size_t i = 0; i < pcount; ++i) {
         const auto& d = w.scene.scenery_particles[i];
         if (d.runtime_state == 0) continue;
-        refresh_and_tag(out, objs, d.object.value, InterpEntityKind::particle,
-                        w.scene.particle_pool[i].age);
+        const auto& pt = w.scene.particle_pool[i];
+        const u32 age_bits = static_cast<u32>(std::clamp(pt.age, 0, 0xFFFF));
+        const u32 kind_bits = static_cast<u32>(pt.kind) & 0xFu;
+        const u32 life_bits = static_cast<u32>(std::clamp(pt.lifetime, 0, 0xFFF));
+        const i32 aux = static_cast<i32>(age_bits | (kind_bits << 16) | (life_bits << 20));
+        refresh_and_tag(out, objs, d.object.value, InterpEntityKind::particle, aux);
     }
 
     // Tag weather cells
@@ -325,9 +329,16 @@ InterpObjectPose InterpolationState::interpolated_object(u32 handle, f64 alpha) 
     case InterpEntityKind::checkpoint:
         should_snap = (c.aux_state != p.aux_state) || (max_delta > 500);
         break;
-    case InterpEntityKind::particle:
-        should_snap = (c.aux_state != p.aux_state + 1) || (max_delta > 500);
+    case InterpEntityKind::particle: {
+        const u32 pu = static_cast<u32>(p.aux_state);
+        const u32 cu = static_cast<u32>(c.aux_state);
+        const u32 p_sig = pu >> 16;
+        const u32 c_sig = cu >> 16;
+        const u32 p_age = pu & 0xFFFFu;
+        const u32 c_age = cu & 0xFFFFu;
+        should_snap = (c_sig != p_sig) || (c_age <= p_age) || (c_age > p_age + 2u) || (max_delta > 500);
         break;
+    }
     case InterpEntityKind::weather:
         should_snap = (max_delta > 400);
         break;

@@ -420,20 +420,19 @@ rd::ui::MenuHitResult GlUiRenderer::hit_test_settings(int fb_w, int fb_h, float 
                                                       const EnhancedSettingsMenu& menu,
                                                       bool paused_race_overlay) const noexcept {
     if (fb_w <= 0 || fb_h <= 0) return {};
-    if (cached_settings_w_ != fb_w || cached_settings_h_ != fb_h ||
-        cached_settings_paused_ != paused_race_overlay) {
-        rd::ui::IgnitionMenuRenderOptions opts{};
-        opts.show_logo = !paused_race_overlay;
-        opts.show_corners = !paused_race_overlay && menu_assets_ && menu_assets_->loaded();
-        opts.paused_race_overlay = paused_race_overlay;
-        ignition_menu_renderer_.ensure_layout(font_atlas_, menu_assets_, menu.controller(), fb_w,
-                                              fb_h, opts);
-        cached_settings_w_ = fb_w;
-        cached_settings_h_ = fb_h;
-        cached_settings_paused_ = paused_race_overlay;
-        cached_net_w_ = cached_net_h_ = 0;
-        cached_ingame_w_ = cached_ingame_h_ = 0;
-    }
+    rd::ui::IgnitionMenuRenderOptions opts{};
+    opts.procedural_chrome = procedural_chrome_;
+    opts.hd_fonts = hd_fonts_;
+    opts.show_logo = !paused_race_overlay;
+    opts.show_corners = !paused_race_overlay && menu_assets_ && menu_assets_->loaded();
+    opts.paused_race_overlay = paused_race_overlay;
+    ignition_menu_renderer_.ensure_layout(font_atlas_, menu_assets_, menu.controller(), fb_w,
+                                          fb_h, opts);
+    cached_settings_w_ = fb_w;
+    cached_settings_h_ = fb_h;
+    cached_settings_paused_ = paused_race_overlay;
+    cached_net_w_ = cached_net_h_ = 0;
+    cached_ingame_w_ = cached_ingame_h_ = 0;
     return ignition_menu_renderer_.hit_test(mx, my);
 }
 
@@ -493,18 +492,18 @@ bool GlUiRenderer::draw_network_screen(rd::ui::GlIndexedPipeline& pipeline,
 rd::ui::MenuHitResult GlUiRenderer::hit_test_network(int fb_w, int fb_h, float mx, float my,
                                                      const NetworkDialogState& dlg) const noexcept {
     if (fb_w <= 0 || fb_h <= 0) return {};
-    if (cached_net_w_ != fb_w || cached_net_h_ != fb_h) {
-        dlg.sync_ignition_menu(net_menu_ctrl_);
-        rd::ui::IgnitionMenuRenderOptions opts{};
-        opts.show_logo = true;
-        opts.show_corners = menu_assets_ && menu_assets_->loaded();
-        ignition_menu_renderer_.ensure_layout(font_atlas_, menu_assets_, net_menu_ctrl_, fb_w, fb_h,
-                                              opts);
-        cached_net_w_ = fb_w;
-        cached_net_h_ = fb_h;
-        cached_settings_w_ = cached_settings_h_ = 0;
-        cached_ingame_w_ = cached_ingame_h_ = 0;
-    }
+    dlg.sync_ignition_menu(net_menu_ctrl_);
+    rd::ui::IgnitionMenuRenderOptions opts{};
+    opts.procedural_chrome = procedural_chrome_;
+    opts.hd_fonts = hd_fonts_;
+    opts.show_logo = true;
+    opts.show_corners = menu_assets_ && menu_assets_->loaded();
+    ignition_menu_renderer_.ensure_layout(font_atlas_, menu_assets_, net_menu_ctrl_, fb_w, fb_h,
+                                          opts);
+    cached_net_w_ = fb_w;
+    cached_net_h_ = fb_h;
+    cached_settings_w_ = cached_settings_h_ = 0;
+    cached_ingame_w_ = cached_ingame_h_ = 0;
     return ignition_menu_renderer_.hit_test(mx, my);
 }
 
@@ -545,17 +544,17 @@ bool GlUiRenderer::draw_in_game_menu_screen(
 rd::ui::MenuHitResult GlUiRenderer::hit_test_in_game_menu(
     int fb_w, int fb_h, float mx, float my, const EnhancedInGameMenu& menu) const noexcept {
     if (fb_w <= 0 || fb_h <= 0) return {};
-    if (cached_ingame_w_ != fb_w || cached_ingame_h_ != fb_h) {
-        rd::ui::IgnitionMenuRenderOptions opts{};
-        opts.show_logo = menu.show_logo();
-        opts.show_corners = menu.show_corners() && menu_assets_ && menu_assets_->loaded();
-        ignition_menu_renderer_.ensure_layout(font_atlas_, menu_assets_, menu.controller(), fb_w,
-                                              fb_h, opts);
-        cached_ingame_w_ = fb_w;
-        cached_ingame_h_ = fb_h;
-        cached_settings_w_ = cached_settings_h_ = 0;
-        cached_net_w_ = cached_net_h_ = 0;
-    }
+    rd::ui::IgnitionMenuRenderOptions opts{};
+    opts.procedural_chrome = procedural_chrome_;
+    opts.hd_fonts = hd_fonts_;
+    opts.show_logo = menu.show_logo();
+    opts.show_corners = menu.show_corners() && menu_assets_ && menu_assets_->loaded();
+    ignition_menu_renderer_.ensure_layout(font_atlas_, menu_assets_, menu.controller(), fb_w,
+                                          fb_h, opts);
+    cached_ingame_w_ = fb_w;
+    cached_ingame_h_ = fb_h;
+    cached_settings_w_ = cached_settings_h_ = 0;
+    cached_net_w_ = cached_net_h_ = 0;
     return ignition_menu_renderer_.hit_test(mx, my);
 }
 

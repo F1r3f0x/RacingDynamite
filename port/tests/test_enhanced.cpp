@@ -1101,6 +1101,22 @@ void test_interpolation_math_and_snapping() {
                 "vehicle aux_state change must snap");
         require(std::abs(interp.interpolated_camera(0, 0.5).position[0] - 20.0) < 1e-9,
                 "camera zoom sign flip must snap");
+
+        // Particle slot reuse with changed kind/lifetime signature must snap even when age=prev_age+1;
+        // same signature advancing by 2 ticks must interpolate smoothly.
+        auto curr_reuse = prev;
+        curr_reuse.objects[1].position = {30, 20, 30};
+        curr_reuse.objects[1].aux_state = static_cast<rd::i32>(6u | (1u << 16) | (10u << 20));
+        interp.set_snapshots_for_test(prev, curr_reuse);
+        require(std::abs(interp.interpolated_object(1, 0.5).position[0] - 30.0) < 1e-9,
+                "reused particle slot with different signature must snap");
+
+        auto curr_age2 = prev;
+        curr_age2.objects[1].position = {30, 20, 30};
+        curr_age2.objects[1].aux_state = 7; // prev_age + 2, same signature
+        interp.set_snapshots_for_test(prev, curr_age2);
+        require(std::abs(interp.interpolated_object(1, 0.5).position[0] - 20.0) < 1e-9,
+                "particle advancing by 2 ticks must interpolate smoothly");
     }
 
     std::cout << "  [OK] InterpolationState shortest-arc wrap, smooth lerps, and discontinuity snaps\n";

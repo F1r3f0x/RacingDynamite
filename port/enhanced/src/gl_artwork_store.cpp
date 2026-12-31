@@ -57,6 +57,7 @@ bool GlArtworkStore::set(std::string_view id, const rd::assets::RgbaImage* image
         for (int c = 0; c < 3; ++c)
             rgba[i + c] = static_cast<u8>((rgba[i + c] * rgba[i + 3] + 127) / 255);
     }
+    while (gl_->GetError() != GL_NO_ERROR) {}
     gl_->PixelStorei(GL_UNPACK_ALIGNMENT, 4);
     gl_->ActiveTexture(GL_TEXTURE0);
     GLuint texture = 0;

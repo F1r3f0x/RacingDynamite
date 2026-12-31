@@ -596,7 +596,7 @@ void GlRaceRenderer::render_scene_viewport(const EngineContext& ctx, std::size_t
                 apply_primitive_material_bias(d, material);
                 const i32 mode = (op == 1) ? 1 : 5;
                 const i32 lut_id = (op == 1) ? 0 : 1; // .TAB vs .SHD
-                const i32 flags = (op == 1) ? 2 : 0;
+                const i32 flags = 2;
                 const f32 u = (op == 1) ? 0.0f : static_cast<f32>(color & 255u);
                 const f32 v = (op == 1) ? static_cast<f32>(color & 255u) : 0.0f;
                 const SceneVertex a =
@@ -642,7 +642,7 @@ void GlRaceRenderer::render_scene_viewport(const EngineContext& ctx, std::size_t
                 apply_primitive_material_bias(d, material);
                 const i32 mode = (op == 13) ? 5 : 1;
                 const i32 lut_id = (op == 13) ? 1 : 0; // .SHD vs .TAB
-                const i32 flags = (op == 13) ? 0 : 2;
+                const i32 flags = 2;
                 const f32 s0 = (op == 13) ? static_cast<f32>((payload[0] >> 8) & 255u) : 0.0f;
                 const f32 s1 = (op == 13) ? static_cast<f32>((payload[1] >> 8) & 255u) : 0.0f;
                 const f32 col = (op == 13) ? 0.0f : static_cast<f32>(payload[0] & 255u);
@@ -2222,7 +2222,7 @@ void GlRaceRenderer::render_race(EngineContext& ctx, int fb_w, int fb_h, const E
     last_stats_.scale_y = layout.scale_y;
     last_stats_.depth_bias = layout.depth_bias;
     last_stats_.seam_radius =
-        (layout.view_count > 0 && layout.views[0].h > 0)
+        (cfg.repair_track_seams && layout.view_count > 0 && layout.views[0].h > 0)
             ? std::clamp<i32>(static_cast<i32>(std::lround(layout.views[0].h / 240.0)), 2, 8)
             : 0;
     last_stats_.stitch_enabled = cfg.repair_track_seams;
@@ -2255,15 +2255,17 @@ void GlRaceRenderer::render_race(EngineContext& ctx, int fb_w, int fb_h, const E
     }
 
     // Seal enclosed 1..R px T-junction cracks across all viewports via zero-blit ping-pong
-    const u64 t_seam_start = SDL_GetTicksNS();
-    std::array<rd::ui::PixelRect, 2> seam_vps{};
-    for (i32 v = 0; v < layout.view_count && v < 2; ++v) {
-        seam_vps[static_cast<std::size_t>(v)] = to_pixel_rect(layout.views[v]);
+    if (cfg.repair_track_seams) {
+        const u64 t_seam_start = SDL_GetTicksNS();
+        std::array<rd::ui::PixelRect, 2> seam_vps{};
+        for (i32 v = 0; v < layout.view_count && v < 2; ++v) {
+            seam_vps[static_cast<std::size_t>(v)] = to_pixel_rect(layout.views[v]);
+        }
+        pipeline_.run_seam_seal_pass(
+            std::span<const rd::ui::PixelRect>(seam_vps.data(),
+                                               static_cast<std::size_t>(std::clamp(layout.view_count, 0, 2))));
+        last_stats_.seam_ms += static_cast<f64>(SDL_GetTicksNS() - t_seam_start) * 1e-6;
     }
-    pipeline_.run_seam_seal_pass(
-        std::span<const rd::ui::PixelRect>(seam_vps.data(),
-                                           static_cast<std::size_t>(std::clamp(layout.view_count, 0, 2))));
-    last_stats_.seam_ms += static_cast<f64>(SDL_GetTicksNS() - t_seam_start) * 1e-6;
 
     if (target.draw_hud) {
         for (i32 v = 0; v < layout.view_count; ++v) {

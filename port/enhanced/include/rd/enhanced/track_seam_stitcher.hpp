@@ -64,6 +64,7 @@ class TrackSeamStitcher {
         const gfx::LisaSpatialObject* spatial_ptr = nullptr;
         std::size_t spatial_size = 0;
         bool adaptive_batches = false;
+        u64 content_hash = 0;
 
         bool operator==(const CacheKey&) const = default;
     };

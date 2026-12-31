@@ -192,6 +192,30 @@ f64 covered_fraction(const std::vector<std::pair<f64, f64>>& intervals, f64 lo, 
     return cov / span;
 }
 
+inline void fnv1a_byte(u64& h, u8 b) noexcept {
+    h ^= static_cast<u64>(b);
+    h *= 1099511628211ull;
+}
+
+inline void fnv1a_u64(u64& h, u64 v) noexcept {
+    for (int i = 0; i < 8; ++i) {
+        fnv1a_byte(h, static_cast<u8>((v >> (i * 8)) & 0xFFu));
+    }
+}
+
+u64 hash_mesh_sample(std::span<const u8> data) noexcept {
+    u64 h = 14695981039346656037ull;
+    fnv1a_u64(h, static_cast<u64>(data.size()));
+    if (data.empty()) return h;
+    fnv1a_byte(h, data.front());
+    const std::size_t step = std::max<std::size_t>(1, data.size() / 1024) | 1u;
+    for (std::size_t i = 0; i < data.size(); i += step) {
+        fnv1a_byte(h, data[i]);
+    }
+    fnv1a_byte(h, data.back());
+    return h;
+}
+
 } // namespace
 
 void TrackSeamStitcher::clear() noexcept {
@@ -213,6 +237,28 @@ bool TrackSeamStitcher::ensure_built(const EngineContext& ctx) {
     const auto& lisa = ctx.lisa;
     const bool adaptive = lisa.textures.adaptive_batches();
 
+    u64 content_hash = hash_mesh_sample(track.meshes);
+    const std::size_t plc_count = track.placements.objects.size();
+    for (std::size_t plc = 0; plc < plc_count; ++plc) {
+        if (track.placements.objects[plc].model_type > 50) continue;
+        if (plc < track.animations.offsets.size() && track.animations.offsets[plc] != -1) {
+            continue;
+        }
+        if (plc >= scene.placements.size()) continue;
+        const gfx::LisaHandle h = scene.placements[plc].object;
+        if (!h.valid() || h.value >= lisa.spatial_objects.size()) continue;
+        const auto& obj = lisa.spatial_objects[h.value];
+        if (!obj.linked || obj.released || obj.binding.mesh.empty()) continue;
+        if (obj.parameter[0] != 0 || obj.parameter[1] != 0 || obj.parameter[2] != 0) continue;
+        fnv1a_u64(content_hash, h.value);
+        fnv1a_u64(content_hash, static_cast<u32>(obj.position[0]));
+        fnv1a_u64(content_hash, static_cast<u32>(obj.position[1]));
+        fnv1a_u64(content_hash, static_cast<u32>(obj.position[2]));
+        fnv1a_u64(content_hash, static_cast<u64>(obj.binding.mesh.size()));
+        fnv1a_byte(content_hash, obj.binding.mesh.front());
+        fnv1a_byte(content_hash, obj.binding.mesh.back());
+    }
+
     const CacheKey next_key{
         track.index,
         track.meshes.data(),
@@ -221,13 +267,13 @@ bool TrackSeamStitcher::ensure_built(const EngineContext& ctx) {
         lisa.spatial_objects.data(),
         lisa.spatial_objects.size(),
         adaptive,
+        content_hash,
     };
     if (valid_ && next_key == key_) {
         return false;
     }
 
     std::vector<StitchInputMesh> inputs;
-    const std::size_t plc_count = track.placements.objects.size();
     inputs.reserve(plc_count);
     for (std::size_t plc = 0; plc < plc_count; ++plc) {
         if (track.placements.objects[plc].model_type > 50) continue;
@@ -407,10 +453,11 @@ void TrackSeamStitcher::build_from_meshes(std::span<const StitchInputMesh> meshe
     std::vector<u64> b_edges;
     b_edges.reserve(dir_edges.size() / 4);
     std::unordered_map<u32, std::vector<u32>> b_out;
-    for (const auto& [ekey, _info] : dir_edges) {
+    for (const auto& [ekey, info] : dir_edges) {
         const u32 u = edge_u(ekey);
         const u32 v = edge_v(ekey);
-        if (dir_edges.find(pack_edge(v, u)) == dir_edges.end()) {
+        const auto rev = dir_edges.find(pack_edge(v, u));
+        if (rev == dir_edges.end() || rev->second.count < info.count) {
             b_edges.push_back(ekey);
             b_out[u].push_back(v);
         }

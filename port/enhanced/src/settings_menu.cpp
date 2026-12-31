@@ -347,8 +347,21 @@ rd::ui::MenuPage EnhancedSettingsMenu::build_asset_packs_page() const {
     };
 
     std::unordered_set<std::string> emitted;
-    // 1. Enabled packs first in exact cfg_.enabled_packs priority order.
-    for (const auto& id : cfg_.enabled_packs) {
+    // 1. Enabled packs first in exact cfg_.enabled_packs priority order (keeping last occurrence).
+    std::vector<std::string> dedup_enabled;
+    dedup_enabled.reserve(cfg_.enabled_packs.size());
+    for (std::size_t i = 0; i < cfg_.enabled_packs.size(); ++i) {
+        const auto& id = cfg_.enabled_packs[i];
+        bool seen_later = false;
+        for (std::size_t j = i + 1; j < cfg_.enabled_packs.size(); ++j) {
+            if (cfg_.enabled_packs[j] == id) {
+                seen_later = true;
+                break;
+            }
+        }
+        if (!seen_later) dedup_enabled.push_back(id);
+    }
+    for (const auto& id : dedup_enabled) {
         if (!emitted.insert(id).second) continue;
         if (const auto it = installed_by_id.find(id); it != installed_by_id.end()) {
             const auto& e = *it->second;

@@ -961,8 +961,21 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                 ctx.world.settings.multiplayer_mode != 4) {
                 clock.set_frozen(true);
                 ctx.services.skip_software_race_render = false;
+                const auto saved_ai_rng = ctx.world.ai_random;
+                const auto saved_finish_hud = ctx.world.finish_hud;
+                std::vector<std::pair<f64, i32>> saved_gauges;
+                saved_gauges.reserve(ctx.world.racers.size());
+                for (const auto& r : ctx.world.racers) {
+                    saved_gauges.emplace_back(r.needle_angle, r.gear_frame);
+                }
                 if (engine.tick()) {
                     if (++race_surface_generation == 0) race_surface_generation = 1;
+                }
+                ctx.world.ai_random = saved_ai_rng;
+                ctx.world.finish_hud = saved_finish_hud;
+                for (std::size_t i = 0; i < saved_gauges.size() && i < ctx.world.racers.size(); ++i) {
+                    ctx.world.racers[i].needle_angle = saved_gauges[i].first;
+                    ctx.world.racers[i].gear_frame = saved_gauges[i].second;
                 }
                 clock.set_frozen(current_tick_mode() == TickMode::frozen);
             }
