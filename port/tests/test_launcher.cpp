@@ -7,6 +7,7 @@
 #include <rd/launcher/launcher_config.hpp>
 #include <rd/launcher/validator.hpp>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
@@ -306,6 +307,66 @@ void test_iso_extraction(const std::filesystem::path& tmp) {
         require(rep.valid && rep.tracks_found == 7, "extracted assets valid with 7 tracks");
     }
     std::cout << "  [OK] ISO-9660 extraction (2048-byte ISO and 2352-byte MODE1/2352)\n";
+
+    // Extractor hardening: cancel abort, invalid CUE MSF/ordering/bounds, and ISO control bytes.
+    {
+        const auto cancel_img = tmp / "cancel.iso";
+        write_all_bytes(cancel_img, build_synthetic_iso(false));
+        std::atomic<bool> cancel{true};
+        const auto cres = rd::launcher::extract_media(cancel_img, tmp / "out_cancel", {}, &cancel);
+        require(!cres.ok, "pre-cancelled extract_media must fail");
+
+        const auto bin_path = tmp / "bad.bin";
+        write_all_bytes(bin_path, std::vector<rd::u8>(2352 * 10, 0));
+
+        // Trailing garbage in MSF
+        const auto cue_garbage = tmp / "bad_msf.cue";
+        {
+            std::ofstream f(cue_garbage);
+            f << "FILE \"bad.bin\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00xyz\n";
+        }
+        require(!rd::launcher::extract_media(cue_garbage, tmp / "out_cue_garbage").ok,
+                "CUE with trailing garbage in MSF must fail");
+
+        // mm > 999
+        const auto cue_mm = tmp / "bad_mm.cue";
+        {
+            std::ofstream f(cue_mm);
+            f << "FILE \"bad.bin\" BINARY\n  TRACK 02 AUDIO\n    INDEX 01 1000:00:00\n";
+        }
+        require(!rd::launcher::extract_media(cue_mm, tmp / "out_cue_mm").ok,
+                "CUE with mm > 999 must fail");
+
+        // TRACK before FILE
+        const auto cue_order = tmp / "bad_order.cue";
+        {
+            std::ofstream f(cue_order);
+            f << "TRACK 01 MODE1/2352\nFILE \"bad.bin\" BINARY\n    INDEX 01 00:00:00\n";
+        }
+        require(!rd::launcher::extract_media(cue_order, tmp / "out_cue_order").ok,
+                "CUE with TRACK before FILE must fail");
+
+        // Out-of-bounds sector range
+        const auto cue_oob = tmp / "bad_oob.cue";
+        {
+            std::ofstream f(cue_oob);
+            f << "FILE \"bad.bin\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:02:00\n";
+        }
+        require(!rd::launcher::extract_media(cue_oob, tmp / "out_cue_oob").ok,
+                "CUE with out-of-bounds sector range must fail");
+
+        // ISO entry containing control byte 0x07 must fail extraction cleanly
+        auto ctrl_iso = build_synthetic_iso(false);
+        const std::string needle = "ENGINE.INF";
+        auto it = std::search(ctrl_iso.begin(), ctrl_iso.end(), needle.begin(), needle.end());
+        if (it != ctrl_iso.end()) {
+            it[2] = 0x07;
+            const auto ctrl_img = tmp / "ctrl.iso";
+            write_all_bytes(ctrl_img, ctrl_iso);
+            const auto rctrl = rd::launcher::extract_media(ctrl_img, tmp / "out_ctrl");
+            require(!rctrl.ok, "ISO filename with control byte must fail extraction");
+        }
+    }
 }
 
 void test_cue_bin_and_cd_audio(const std::filesystem::path& tmp) {

@@ -109,6 +109,10 @@ int run(int argc, char** argv) {
             cli_packs.emplace_back(argv[++i]);
         else if (arg == "--assets" && i + 1 < argc) {
             explicit_assets = argv[++i];
+            if (explicit_assets.empty()) {
+                std::cerr << "Expected non-empty directory for --assets\n";
+                return 2;
+            }
         } else if (arg == "--music-dir" && i + 1 < argc)
             music_dir = argv[++i];
         else if (arg == "--race-ghost" && i + 1 < argc)

@@ -1,6 +1,7 @@
 #ifndef RD_LAUNCHER_EXTRACTOR_HPP
 #define RD_LAUNCHER_EXTRACTOR_HPP
 
+#include <atomic>
 #include <filesystem>
 #include <functional>
 #include <string>
@@ -57,7 +58,8 @@ SourceProbe probe_source(const std::filesystem::path& source);
 // The destination must be new or empty. Never merge two installations.
 ExtractResult extract_media(const std::filesystem::path& source,
                             const std::filesystem::path& out_dir,
-                            ProgressCallback progress = {});
+                            ProgressCallback progress = {},
+                            const std::atomic<bool>* cancel = nullptr);
 
 // Own only a unique directory created by this import. Keep it on disk once
 // launcher.json has been successfully replaced. Cancel and failure clean it up.
@@ -72,7 +74,8 @@ public:
 
     ExtractResult extract(const std::filesystem::path& source,
                           const std::filesystem::path& pref_dir,
-                          ProgressCallback progress = {});
+                          ProgressCallback progress = {},
+                          const std::atomic<bool>* cancel = nullptr);
     const std::filesystem::path& root() const noexcept { return root_; }
     void keep() noexcept { root_.clear(); }
 };

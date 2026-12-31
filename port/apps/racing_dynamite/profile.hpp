@@ -48,10 +48,15 @@ class Profile {
         std::size_t offset = 0;
         while (offset < bytes.size()) {
             auto n = write(fd, bytes.data() + offset, bytes.size() - offset);
-            if (n <= 0) break;
+            if (n < 0) {
+                if (errno == EINTR) continue;
+                break;
+            }
+            if (n == 0) break;
             offset += n;
         }
-        if (close(fd) || offset != bytes.size() || rename(temp.c_str(), path.c_str())) {
+        const bool synced = (offset == bytes.size()) && (fsync(fd) == 0);
+        if (close(fd) || !synced || rename(temp.c_str(), path.c_str())) {
             unlink(temp.c_str());
             throw std::runtime_error("Cannot save " + path.string());
         }

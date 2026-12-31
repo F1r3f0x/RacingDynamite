@@ -7,6 +7,7 @@
 #include <array>
 #include <cctype>
 #include <cerrno>
+#include <csignal>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -17,6 +18,7 @@
 #include <sndfile.h>
 #include <sstream>
 #include <string_view>
+#include <unordered_set>
 
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -265,7 +267,10 @@ bool detect_iso_geometry_fd(int fd, IsoGeometry& out) {
     return false;
 }
 
-bool read_iso_sector(int fd, const IsoGeometry& geom, u32 lba, u8* out2048) {
+bool read_iso_sector(int fd, const IsoGeometry& geom, u64 lba, u8* out2048) {
+    if (lba > static_cast<u64>(std::numeric_limits<off_t>::max() / geom.sector_size)) {
+        return false;
+    }
     const off_t offset = static_cast<off_t>(lba) * geom.sector_size + geom.header_offset;
     return pread_exact(fd, out2048, kSectorData, offset);
 }
@@ -278,8 +283,11 @@ bool clean_iso_name(std::string_view raw, std::string& out) {
     std::string_view name = semi == std::string_view::npos ? raw : raw.substr(0, semi);
     if (!name.empty() && name.back() == '.') name.remove_suffix(1);
     if (name.empty() || name == "." || name == "..") return false;
-    if (name.find('/') != std::string_view::npos || name.find('\\') != std::string_view::npos) {
-        return false;
+    for (char ch : name) {
+        const unsigned char u = static_cast<unsigned char>(ch);
+        if (u < 0x20u || u == 0x7Fu || ch == '/' || ch == '\\') {
+            return false;
+        }
     }
     out.assign(name);
     return true;
@@ -287,7 +295,11 @@ bool clean_iso_name(std::string_view raw, std::string& out) {
 
 bool extract_iso_fd(int fd, const std::filesystem::path& data_out, int& extracted_files,
                     std::string& error, const ProgressCallback& progress, float p_start,
-                    float p_end) {
+                    float p_end, const std::atomic<bool>* cancel = nullptr) {
+    constexpr int kMaxDepth = 32;
+    constexpr int kMaxFiles = 8192;
+    constexpr u64 kMaxTotalBytes = 1536ull * 1024ull * 1024ull;
+
     IsoGeometry geom{};
     if (!detect_iso_geometry_fd(fd, geom)) {
         error = "Primary Volume Descriptor (CD001) not found. Invalid ISO/BIN/GOG image.";
@@ -315,23 +327,33 @@ bool extract_iso_fd(int fd, const std::filesystem::path& data_out, int& extracte
     struct DirTask {
         u32 lba = 0;
         u32 len = 0;
+        int depth = 0;
         std::filesystem::path dest;
     };
     std::vector<DirTask> stack;
-    stack.push_back({root_lba, root_len, data_out});
+    std::unordered_set<u64> visited_dirs;
+    stack.push_back({root_lba, root_len, 0, data_out});
+    visited_dirs.insert((static_cast<u64>(root_lba) << 32) | static_cast<u64>(root_len));
     int dirs_done = 0;
+    u64 total_bytes = 0;
 
     std::vector<u8> dir_buf;
     std::array<u8, kSectorData> file_sector{};
 
     while (!stack.empty()) {
+        if (cancel && cancel->load(std::memory_order_relaxed)) {
+            error = "Extraction cancelled.";
+            return false;
+        }
         const DirTask task = std::move(stack.back());
         stack.pop_back();
         const u32 sectors = (task.len + kSectorData - 1u) / kSectorData;
         dir_buf.resize(std::size_t(sectors) * kSectorData);
         for (u32 s = 0; s < sectors; ++s) {
-            if (!read_iso_sector(fd, geom, task.lba + s, dir_buf.data() + std::size_t(s) * kSectorData)) {
-                error = "Short read reading ISO directory at LBA " + std::to_string(task.lba + s);
+            if (!read_iso_sector(fd, geom, static_cast<u64>(task.lba) + s,
+                                 dir_buf.data() + std::size_t(s) * kSectorData)) {
+                error = "Short read reading ISO directory at LBA " +
+                        std::to_string(static_cast<u64>(task.lba) + s);
                 return false;
             }
         }
@@ -365,17 +387,31 @@ bool extract_iso_fd(int fd, const std::filesystem::path& data_out, int& extracte
                 const bool is_dir = (flags & 0x02u) != 0;
                 if (is_dir) {
                     if (to_upper_ascii(name) != "DIRECTX") {
-                        const auto child_dir = task.dest / name;
-                        std::filesystem::create_directories(child_dir, ec);
-                        if (ec) {
-                            error = "Cannot create directory " + child_dir.string() + ": " + ec.message();
+                        if (task.depth + 1 > kMaxDepth) {
+                            error = "ISO directory nesting exceeds safety limit.";
                             return false;
                         }
-                        if (data_len > 0 && data_len <= 16u * 1024u * 1024u) {
-                            stack.push_back({ext_lba, data_len, child_dir});
+                        const u64 dkey =
+                            (static_cast<u64>(ext_lba) << 32) | static_cast<u64>(data_len);
+                        if (data_len > 0 && data_len <= 16u * 1024u * 1024u &&
+                            visited_dirs.insert(dkey).second) {
+                            const auto child_dir = task.dest / name;
+                            std::filesystem::create_directories(child_dir, ec);
+                            if (ec) {
+                                error = "Cannot create directory " + child_dir.string() + ": " +
+                                        ec.message();
+                                return false;
+                            }
+                            stack.push_back({ext_lba, data_len, task.depth + 1, child_dir});
                         }
                     }
                 } else if (!should_skip_game_file(name)) {
+                    if (extracted_files >= kMaxFiles ||
+                        total_bytes > kMaxTotalBytes ||
+                        static_cast<u64>(data_len) > kMaxTotalBytes - total_bytes) {
+                        error = "ISO extraction exceeds safety limits.";
+                        return false;
+                    }
                     const auto dest_file = task.dest / name;
                     std::filesystem::create_directories(dest_file.parent_path(), ec);
                     std::ofstream out(dest_file, std::ios::binary | std::ios::trunc);
@@ -386,7 +422,12 @@ bool extract_iso_fd(int fd, const std::filesystem::path& data_out, int& extracte
                     u32 remaining = data_len;
                     u32 s = 0;
                     while (remaining > 0) {
-                        if (!read_iso_sector(fd, geom, ext_lba + s, file_sector.data())) {
+                        if (cancel && cancel->load(std::memory_order_relaxed)) {
+                            error = "Extraction cancelled.";
+                            return false;
+                        }
+                        if (!read_iso_sector(fd, geom, static_cast<u64>(ext_lba) + s,
+                                             file_sector.data())) {
                             error = "Short read extracting " + dest_file.string();
                             return false;
                         }
@@ -405,6 +446,7 @@ bool extract_iso_fd(int fd, const std::filesystem::path& data_out, int& extracte
                         error = "Failed closing extracted file: " + dest_file.string();
                         return false;
                     }
+                    total_bytes += data_len;
                     ++extracted_files;
                 }
             }
@@ -420,13 +462,14 @@ bool extract_iso_fd(int fd, const std::filesystem::path& data_out, int& extracte
 
 bool extract_iso_file(const std::filesystem::path& image_path, const std::filesystem::path& data_out,
                       int& extracted_files, std::string& error, const ProgressCallback& progress,
-                      float p_start, float p_end) {
+                      float p_start, float p_end, const std::atomic<bool>* cancel = nullptr) {
     const int fd = open(image_path.c_str(), O_RDONLY);
     if (fd < 0) {
         error = "Cannot open disc image: " + image_path.string() + " (" + std::strerror(errno) + ")";
         return false;
     }
-    const bool ok = extract_iso_fd(fd, data_out, extracted_files, error, progress, p_start, p_end);
+    const bool ok =
+        extract_iso_fd(fd, data_out, extracted_files, error, progress, p_start, p_end, cancel);
     close(fd);
     return ok;
 }
@@ -455,10 +498,13 @@ struct CueSheet {
 };
 
 bool parse_msf(std::string_view token, int& out_frames, std::string& out_msf) {
-    int mm = 0, ss = 0, ff = 0;
+    int mm = 0, ss = 0, ff = 0, consumed = 0;
     std::string copy(token);
-    if (std::sscanf(copy.c_str(), "%d:%d:%d", &mm, &ss, &ff) != 3) return false;
-    if (mm < 0 || ss < 0 || ss >= 60 || ff < 0 || ff >= kFramesPerSec) return false;
+    if (std::sscanf(copy.c_str(), "%d:%d:%d%n", &mm, &ss, &ff, &consumed) != 3 ||
+        static_cast<std::size_t>(consumed) != copy.size()) {
+        return false;
+    }
+    if (mm < 0 || mm > 999 || ss < 0 || ss >= 60 || ff < 0 || ff >= kFramesPerSec) return false;
     out_frames = msf_to_frames(mm, ss, ff);
     char buf[32]{};
     std::snprintf(buf, sizeof(buf), "%02d:%02d:%02d", mm, ss, ff);
@@ -508,6 +554,10 @@ bool parse_cue_sheet(const std::filesystem::path& cue_path, CueSheet& out, std::
             out.files.push_back(resolved);
             cur_file_path = resolved;
         } else if (cmd_u == "TRACK") {
+            if (cur_file_idx < 0) {
+                error = "TRACK appears before FILE in " + cue_path.string();
+                return false;
+            }
             if (has_current) out.tracks.push_back(current);
             int num = 0;
             std::string mode;
@@ -570,7 +620,7 @@ bool parse_cue_sheet(const std::filesystem::path& cue_path, CueSheet& out, std::
                     if (nxt01 != nxt.index_sectors.end()) end = nxt01->second;
                 }
             }
-            if (end <= start) {
+            if (start < 0 || end <= start || end > total_sectors) {
                 error = "Track " + std::to_string(tr.track) + " has invalid sector range.";
                 return false;
             }
@@ -1184,7 +1234,8 @@ std::filesystem::path find_gog_image_in_dir(const std::filesystem::path& dir) {
 
 bool extract_gog_installer(const std::filesystem::path& exe_path,
                            const std::filesystem::path& out_dir, ExtractResult& res,
-                           const ProgressCallback& progress) {
+                           const ProgressCallback& progress,
+                           const std::atomic<bool>* cancel = nullptr) {
     const auto inno = find_in_path("innoextract");
     if (inno.empty()) {
         res.error =
@@ -1201,32 +1252,47 @@ bool extract_gog_installer(const std::filesystem::path& exe_path,
     ScopedTempDir guard{tmp_dir};
 
     emit_progress(progress, 0.05f, "Unpacking GOG installer", exe_path.filename().string());
+    std::string arg_exe = exe_path.string();
+    std::string arg_dir = tmp_dir.string();
+    std::string arg_bin = inno.string();
+    char* const argv[] = {
+        arg_bin.data(),
+        const_cast<char*>("--silent"),
+        const_cast<char*>("-d"),
+        arg_dir.data(),
+        arg_exe.data(),
+        nullptr,
+    };
     const pid_t pid = fork();
     if (pid < 0) {
         res.error = std::string("fork() failed running innoextract: ") + std::strerror(errno);
         return false;
     }
     if (pid == 0) {
-        std::string arg_exe = exe_path.string();
-        std::string arg_dir = tmp_dir.string();
-        std::string arg_bin = inno.string();
-        char* const argv[] = {
-            arg_bin.data(),
-            const_cast<char*>("--silent"),
-            const_cast<char*>("-d"),
-            arg_dir.data(),
-            arg_exe.data(),
-            nullptr,
-        };
-        execvp(inno.c_str(), argv);
+        execvp(arg_bin.c_str(), argv);
         _exit(127);
     }
     int status = 0;
-    while (waitpid(pid, &status, 0) < 0) {
-        if (errno != EINTR) {
+    bool cancelled = false;
+    for (;;) {
+        const pid_t w = waitpid(pid, &status, cancel ? WNOHANG : 0);
+        if (w < 0) {
+            if (errno == EINTR) continue;
             res.error = std::string("waitpid() failed for innoextract: ") + std::strerror(errno);
             return false;
         }
+        if (w == pid) break;
+        if (cancel && cancel->load(std::memory_order_relaxed)) {
+            cancelled = true;
+            ::kill(pid, SIGTERM);
+            while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {}
+            break;
+        }
+        usleep(20000);
+    }
+    if (cancelled) {
+        res.error = "Extraction cancelled.";
+        return false;
     }
     if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) {
         res.error = "innoextract failed to unpack " + exe_path.filename().string();
@@ -1249,7 +1315,8 @@ bool extract_gog_installer(const std::filesystem::path& exe_path,
     }
 
     const auto data_dir = out_dir / "data";
-    if (!extract_iso_file(gog_img, data_dir, res.extracted_files, res.error, progress, 0.35f, 0.70f)) {
+    if (!extract_iso_file(gog_img, data_dir, res.extracted_files, res.error, progress, 0.35f, 0.70f,
+                          cancel)) {
         return false;
     }
     res.data_dir = data_dir;
@@ -1387,7 +1454,8 @@ SourceProbe probe_source(const std::filesystem::path& source) {
 
 ExtractResult extract_media(const std::filesystem::path& source,
                             const std::filesystem::path& out_dir,
-                            ProgressCallback progress) {
+                            ProgressCallback progress,
+                            const std::atomic<bool>* cancel) {
     ExtractResult res{};
     const auto probe = probe_source(source);
     res.kind = probe.kind;
@@ -1421,7 +1489,7 @@ ExtractResult extract_media(const std::filesystem::path& source,
             } else {
                 const auto data_dir = out_dir / "data";
                 if (!extract_iso_file(sheet.files[0], data_dir, res.extracted_files, res.error,
-                                      progress, 0.05f, 0.55f)) {
+                                      progress, 0.05f, 0.55f, cancel)) {
                     break;
                 }
                 res.data_dir = data_dir;
@@ -1445,7 +1513,7 @@ ExtractResult extract_media(const std::filesystem::path& source,
         case MediaSourceKind::gog_image: {
             const auto data_dir = out_dir / "data";
             if (!extract_iso_file(source, data_dir, res.extracted_files, res.error, progress,
-                                  0.05f, 0.60f)) {
+                                  0.05f, 0.60f, cancel)) {
                 break;
             }
             res.data_dir = data_dir;
@@ -1471,7 +1539,7 @@ ExtractResult extract_media(const std::filesystem::path& source,
                 if (!parse_cue_sheet(source, sheet, res.error)) break;
                 const auto data_dir = out_dir / "data";
                 if (!extract_iso_file(sheet.files[0], data_dir, res.extracted_files, res.error,
-                                      progress, 0.05f, 0.55f)) {
+                                      progress, 0.05f, 0.55f, cancel)) {
                     break;
                 }
                 res.data_dir = data_dir;
@@ -1496,7 +1564,7 @@ ExtractResult extract_media(const std::filesystem::path& source,
             }
             const auto data_dir = out_dir / "data";
             if (!extract_iso_file(gog, data_dir, res.extracted_files, res.error, progress,
-                                  0.05f, 0.55f)) {
+                                  0.05f, 0.55f, cancel)) {
                 break;
             }
             res.data_dir = data_dir;
@@ -1544,7 +1612,7 @@ ExtractResult extract_media(const std::filesystem::path& source,
         }
 
         case MediaSourceKind::gog_installer:
-            extract_gog_installer(source, out_dir, res, progress);
+            extract_gog_installer(source, out_dir, res, progress, cancel);
             break;
 
         case MediaSourceKind::unknown:
@@ -1566,6 +1634,12 @@ ExtractResult extract_media(const std::filesystem::path& source,
         res.ok = false;
         res.error = e.what();
     }
+    if (!res.ok) {
+        std::error_code rm_ec;
+        for (const auto& entry : std::filesystem::directory_iterator(out_dir, rm_ec)) {
+            std::filesystem::remove_all(entry.path(), rm_ec);
+        }
+    }
     return res;
 }
 
@@ -1576,7 +1650,8 @@ PendingImport::~PendingImport() {
 
 ExtractResult PendingImport::extract(const std::filesystem::path& source,
                                      const std::filesystem::path& pref_dir,
-                                     ProgressCallback progress) {
+                                     ProgressCallback progress,
+                                     const std::atomic<bool>* cancel) {
     ExtractResult result;
     try {
         if (pref_dir.empty() || !root_.empty()) {
@@ -1590,7 +1665,7 @@ ExtractResult PendingImport::extract(const std::filesystem::path& source,
             return result;
         }
         root_ = dest;
-        return extract_media(source, root_, std::move(progress));
+        return extract_media(source, root_, std::move(progress), cancel);
     } catch (const std::exception& e) {
         result.error = e.what();
         return result;

@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <memory>
 #include <mutex>
@@ -30,9 +31,11 @@ struct AsyncExtraction {
     ExtractProgress progress{};
     ExtractResult result{};
     std::unique_ptr<PendingImport> candidate;
+    std::atomic<bool> cancel{false};
     std::thread worker;
 
     void join() {
+        cancel.store(true, std::memory_order_relaxed);
         if (worker.joinable()) worker.join();
     }
     ~AsyncExtraction() { join(); }
@@ -217,12 +220,14 @@ LauncherUiResult run_launcher_ui(rd::ui::UiHost& host,
         status_line = "Extracting assets...";
         status_is_error = false;
 
+        extraction.cancel.store(false, std::memory_order_relaxed);
         extraction.worker = std::thread([&extraction, src, pref_dir] {
             auto result = extraction.candidate->extract(
                 src, pref_dir, [&extraction](const ExtractProgress& p) {
                     std::lock_guard<std::mutex> lock(extraction.mutex);
                     extraction.progress = p;
-                });
+                },
+                &extraction.cancel);
             std::lock_guard<std::mutex> lock(extraction.mutex);
             extraction.result = std::move(result);
             extraction.running = false;
@@ -401,7 +406,11 @@ LauncherUiResult run_launcher_ui(rd::ui::UiHost& host,
                     host.set_text_input_active(false);
                     apply_source_selection(edit_buf);
                 } else if (act == rd::ui::UiNavAction::backspace && !edit_buf.empty()) {
-                    edit_buf.pop_back();
+                    while (!edit_buf.empty() &&
+                           (static_cast<unsigned char>(edit_buf.back()) & 0xC0u) == 0x80u) {
+                        edit_buf.pop_back();
+                    }
+                    if (!edit_buf.empty()) edit_buf.pop_back();
                 }
             }
         } else {

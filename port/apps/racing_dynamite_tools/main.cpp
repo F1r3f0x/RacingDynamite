@@ -170,13 +170,13 @@ bool export_font_sheet_dir(rd::hal::IFileSystem& files, const std::filesystem::p
         error = "parent directory does not exist: " + parent.string();
         return false;
     }
-    const fs::path staging = parent / (".font-export-tmp-" + std::to_string(getpid()));
-    fs::remove_all(staging, ec);
-    auto cleanup_staging = [&] { fs::remove_all(staging, ec); };
-    if (!fs::create_directory(staging, ec)) {
-        error = "cannot create staging directory: " + ec.message();
+    std::string tmpl = (parent / ".font-export-tmp-XXXXXX").string();
+    if (!mkdtemp(tmpl.data())) {
+        error = "cannot create staging directory: " + std::string(std::strerror(errno));
         return false;
     }
+    const fs::path staging = tmpl;
+    auto cleanup_staging = [&] { fs::remove_all(staging, ec); };
     if (!fs::create_directory(staging / "glyphs", ec)) {
         cleanup_staging();
         error = "cannot create glyphs directory: " + ec.message();
@@ -499,6 +499,7 @@ int main(int argc, char** argv) {
     std::string gl_err;
     if (!race_renderer.init(host.gl(), &gl_err) || !frame_blitter.init(host.gl(), &gl_err) ||
         !viewport.init(host.gl())) {
+        if (gl_err.empty()) gl_err = "OffscreenViewport::init failed";
         std::cerr << "Mod Tools renderer init failed: " << gl_err << '\n';
         return 1;
     }
@@ -531,7 +532,6 @@ int main(int argc, char** argv) {
     rd::i32 selected_placement = -1;
 
     auto load_track_into_session = [&](rd::i32 trk) -> bool {
-        session.reset();
         auto next = std::make_unique<TrackSession>(data_dir);
         std::string err;
         if (!next->load_track(trk, &err)) {
