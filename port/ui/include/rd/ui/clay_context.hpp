@@ -166,6 +166,8 @@ class ClayContext {
     std::unique_ptr<std::byte[], AlignedDeleter> arena_mem_{};
     std::size_t arena_capacity_ = 0;
     Clay_Context* ctx_ = nullptr;
+    Clay_Dimensions (*measure_fn_)(Clay_StringSlice, Clay_TextElementConfig*, void*) = nullptr;
+    void* measure_user_data_ = nullptr;
     std::size_t error_count_ = 0;
     std::string last_error_;
 

@@ -107,8 +107,10 @@ class UiFontAtlas {
     bool has_beveled_fonts() const noexcept;
     u16 menu_font_size(UiFontId id) const noexcept;
     GLuint lft_texture() const noexcept { return lft_tex_; }
+    GLuint bevel_texture() const noexcept { return bevel_tex_; }
     GLuint ft_texture() const noexcept { return ft_tex_; }
     GLuint bitmap8_texture() const noexcept { return bitmap8_tex_; }
+    u64 ft_atlas_generation() const noexcept { return ft_atlas_gen_; }
 
   private:
     struct FtState;
@@ -182,6 +184,7 @@ class UiFontAtlas {
 
     // FreeType2 R8 atlas
     bool ft_dirty_ = false;
+    u64 ft_atlas_gen_ = 1;
     GLuint ft_tex_ = 0;
     std::vector<u8> ft_r8_;
     i32 ft_pen_x_ = 1;

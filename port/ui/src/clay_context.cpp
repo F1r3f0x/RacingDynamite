@@ -94,7 +94,9 @@ bool ClayContext::init(float width, float height, std::size_t arena_bytes) {
         return false;
     }
     Clay_SetCurrentContext(ctx_);
-    Clay_SetMeasureTextFunction(&ClayContext::default_measure_text, nullptr);
+    measure_fn_ = &ClayContext::default_measure_text;
+    measure_user_data_ = nullptr;
+    Clay_SetMeasureTextFunction(measure_fn_, measure_user_data_);
     return true;
 }
 
@@ -105,6 +107,8 @@ void ClayContext::shutdown() {
         }
         ctx_ = nullptr;
     }
+    measure_fn_ = nullptr;
+    measure_user_data_ = nullptr;
     arena_mem_.reset();
     arena_capacity_ = 0;
     slabs_.clear();
@@ -112,7 +116,12 @@ void ClayContext::shutdown() {
 }
 
 void ClayContext::make_current() const noexcept {
-    if (ctx_) Clay_SetCurrentContext(ctx_);
+    if (ctx_) {
+        Clay_SetCurrentContext(ctx_);
+        Clay_SetMeasureTextFunction(
+            measure_fn_ ? measure_fn_ : &ClayContext::default_measure_text,
+            measure_user_data_);
+    }
 }
 
 void ClayContext::set_dimensions(float width, float height) {
@@ -138,8 +147,9 @@ void ClayContext::set_measure_text_fn(Clay_Dimensions (*fn)(Clay_StringSlice,
                                                             Clay_TextElementConfig*, void*),
                                       void* user_data) {
     if (!ctx_) return;
+    measure_fn_ = fn ? fn : &ClayContext::default_measure_text;
+    measure_user_data_ = user_data;
     make_current();
-    Clay_SetMeasureTextFunction(fn ? fn : &ClayContext::default_measure_text, user_data);
 }
 
 void ClayContext::reset_frame_slabs() noexcept {

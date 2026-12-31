@@ -767,6 +767,72 @@ void test_ignition_menu_controller() {
                 "focused_tooltip must be empty inside confirm prompt");
     }
 
+    // Inverted min/max slider and negative cycler wrap must not crash or return OOB.
+    {
+        MenuPage edge{};
+        edge.id = "edge";
+        MenuItem sld{};
+        sld.id = "inv_slider";
+        sld.label = "INV";
+        sld.kind = MenuItemKind::slider;
+        sld.int_value = 50;
+        sld.int_min = 100;
+        sld.int_max = 10;
+        sld.int_step = 5;
+        edge.items.push_back(sld);
+
+        MenuItem cyc{};
+        cyc.id = "neg_cyc";
+        cyc.label = "CYC";
+        cyc.kind = MenuItemKind::cycler;
+        cyc.options = {"A", "B", "C"};
+        cyc.selected_option = -5;
+        edge.items.push_back(cyc);
+
+        IgnitionMenuController c3;
+        c3.set_pages({std::move(edge)}, "edge");
+        (void)c3.handle_command(MenuCommand::right);
+        (void)c3.handle_command(MenuCommand::left);
+        (void)c3.set_slider_normalized(0, 0.5f);
+        c3.select_index(1);
+        auto cev = c3.handle_command(MenuCommand::left);
+        require(cev.value_changed && c3.current_page()->items[1].selected_option >= 0 &&
+                    c3.current_page()->items[1].selected_option < 3,
+                "negative cycler wrap produced out-of-bounds index");
+    }
+
+    // Two ClayContext instances must preserve their own measure_fn across make_current() switches.
+    {
+        static auto measure_a = [](Clay_StringSlice s, Clay_TextElementConfig*, void*) -> Clay_Dimensions {
+            return {static_cast<float>(s.length) * 10.0f, 16.0f};
+        };
+        static auto measure_b = [](Clay_StringSlice s, Clay_TextElementConfig*, void*) -> Clay_Dimensions {
+            return {static_cast<float>(s.length) * 20.0f, 24.0f};
+        };
+        rd::ui::ClayContext c1, c2;
+        require(c1.init(640.0f, 480.0f) && c2.init(640.0f, 480.0f), "Multi-context init failed");
+        c1.set_measure_text_fn(measure_a, nullptr);
+        c2.set_measure_text_fn(measure_b, nullptr);
+        auto measure_with = [](rd::ui::ClayContext& c) -> float {
+            c.make_current();
+            c.begin_layout();
+            {
+                Clay_ElementDeclaration box{};
+                box.id = c.hash_id("TxtBox");
+                box.layout.sizing = {rd::ui::sizing_fit(), rd::ui::sizing_fit()};
+                rd::ui::ClayElementScope scope(box);
+                Clay_TextElementConfig tc{};
+                tc.fontSize = 16;
+                rd::ui::emit_text(c.intern_string("ABCD"), tc);
+            }
+            (void)c.end_layout();
+            return c.element_data(c.hash_id("TxtBox").id).boundingBox.width;
+        };
+        require(std::abs(measure_with(c1) - 40.0f) < 0.5f, "c1 measure_fn lost");
+        require(std::abs(measure_with(c2) - 80.0f) < 0.5f, "c2 measure_fn lost");
+        require(std::abs(measure_with(c1) - 40.0f) < 0.5f, "c1 measure_fn lost after switch");
+    }
+
     std::cout << "  [OK] IgnitionMenuController (stack, pagination, disabled skip, tooltips, max_visible_rows, all 10 kinds)\n";
 }
 

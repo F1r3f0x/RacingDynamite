@@ -781,6 +781,17 @@ void run_font_atlas_tests(const rd::ui::GlApi& gl, rd::headless::PosixCaseInsens
                 if (g.codepoint == 0x00C5) found_aring = true; // Å
             }
             require(found_a && found_aring, "Exported font missing 'A' or accented 'Å'");
+
+            // UTF-8 multi-byte string measurement in TextMode::ui iterates codepoints, not raw bytes.
+            const auto w_utf8 = override_atlas.measure_text(
+                rd::ui::UiFontId::ui_sans, 18, 0, 0, "\xC3\x85\xC3\x85", rd::ui::TextMode::ui);
+            const auto w_ascii = override_atlas.measure_text(
+                rd::ui::UiFontId::ui_sans, 18, 0, 0, "AA", rd::ui::TextMode::ui);
+            const auto w_4ascii = override_atlas.measure_text(
+                rd::ui::UiFontId::ui_sans, 18, 0, 0, "AAAA", rd::ui::TextMode::ui);
+            require(w_utf8.width > 0.0f && w_utf8.width < w_4ascii.width * 0.85f &&
+                        std::abs(w_utf8.width - w_ascii.width) < w_ascii.width * 0.35f,
+                    "UTF-8 TextMode::ui measurement must decode codepoints rather than bytes");
         }
     }
 

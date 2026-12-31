@@ -1102,8 +1102,12 @@ void IgnitionMenuRenderer::append_text(UiFontAtlas& fonts, const MenuLayers& fra
             push_quad(gx0, gy0, gx1, gy1, q.u0, q.v0, q.u1, q.v1, key.r / 255.0f,
                       key.g / 255.0f, key.b / 255.0f, 1.0f, 3.0f);
         } else {
-            push_quad(gx0, gy0, gx1, gy1, q.u0, q.v0, q.u1, q.v1, cap.tint_r, cap.tint_g,
-                      cap.tint_b, cap.tint_a, q.is_rgba ? 1.0f : 2.0f);
+            const bool is_bevel = (fonts.bevel_texture() != 0 && q.texture == fonts.bevel_texture());
+            const f32 tr = is_bevel ? (cap.tint_r * cap.tint_a) : cap.tint_r;
+            const f32 tg = is_bevel ? (cap.tint_g * cap.tint_a) : cap.tint_g;
+            const f32 tb = is_bevel ? (cap.tint_b * cap.tint_a) : cap.tint_b;
+            push_quad(gx0, gy0, gx1, gy1, q.u0, q.v0, q.u1, q.v1, tr, tg, tb, cap.tint_a,
+                      q.is_rgba ? 1.0f : 2.0f);
         }
         finish_quads();
     }
@@ -1201,9 +1205,13 @@ void IgnitionMenuRenderer::draw_batches(UiFontAtlas& fonts, i32 fb_w, i32 fb_h,
     gl_->BufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(verts_.size() * sizeof(Vertex)),
                     verts_.data(), GL_STREAM_DRAW);
 
+    const GLuint bevel_tex = fonts.bevel_texture();
     for (const auto& b : batches_) {
+        const bool is_bevel = (bevel_tex != 0 && b.tex == bevel_tex);
+        gl_->BlendFunc(is_bevel ? GL_ONE : GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         draw_batch(b.tex, b.first, b.count);
     }
+    gl_->BlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
     if (indexed_wave) {
         gl_->ActiveTexture(GL_TEXTURE1);

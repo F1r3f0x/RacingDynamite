@@ -291,7 +291,9 @@ MenuStepEvent IgnitionMenuController::commit_edit() {
             ev.notice_text = "INVALID NUMBER";
             return ev;
         }
-        const i32 next = std::clamp(parsed, item.int_min, item.int_max);
+        const i32 next = (item.int_min <= item.int_max)
+                             ? std::clamp(parsed, item.int_min, item.int_max)
+                             : parsed;
         ev.value_changed = (next != item.int_value);
         item.int_value = next;
         ev.sound = MenuSoundEvent::confirm;
@@ -333,7 +335,7 @@ MenuStepEvent IgnitionMenuController::adjust_item(i32 index, i32 delta) {
     case MenuItemKind::cycler:
         if (!item.options.empty()) {
             const i32 n = static_cast<i32>(item.options.size());
-            const i32 next = (item.selected_option + delta % n + n) % n;
+            const i32 next = ((item.selected_option % n) + n + (delta % n) + n) % n;
             ev.value_changed = (next != item.selected_option);
             item.selected_option = next;
             ev.sound = MenuSoundEvent::move;
@@ -348,7 +350,9 @@ MenuStepEvent IgnitionMenuController::adjust_item(i32 index, i32 delta) {
     case MenuItemKind::number_field:
     case MenuItemKind::slider: {
         const i32 step = item.int_step > 0 ? item.int_step : 1;
-        const i32 next = std::clamp(item.int_value + delta * step, item.int_min, item.int_max);
+        const i32 next = (item.int_min <= item.int_max)
+                             ? std::clamp(item.int_value + delta * step, item.int_min, item.int_max)
+                             : item.int_value;
         if (next != item.int_value) {
             item.int_value = next;
             ev.value_changed = true;

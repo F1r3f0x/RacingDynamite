@@ -668,26 +668,32 @@ void ClayGlRenderer::render_rgba_pass(Clay_RenderCommandArray cmds, UiFontAtlas&
     }
 
     // Pre-layout all text commands and sync GPU font atlases ONCE before issuing draw calls.
-    glyph_scratch_.clear();
-    text_slices_.assign(static_cast<std::size_t>(std::max<int32_t>(0, cmds.length)), TextSlice{});
-    for (int32_t i = 0; i < cmds.length; ++i) {
-        const Clay_RenderCommand& cmd = cmds.internalArray[i];
-        if (cmd.commandType != CLAY_RENDER_COMMAND_TYPE_TEXT) continue;
-        const auto& td = cmd.renderData.text;
-        const std::string_view sv =
-            (td.stringContents.chars && td.stringContents.length > 0)
-                ? std::string_view(td.stringContents.chars,
-                                   static_cast<std::size_t>(td.stringContents.length))
-                : std::string_view{};
-        const UiFontId fid =
-            (td.fontId < static_cast<u16>(UiFontId::count))
-                ? static_cast<UiFontId>(td.fontId)
-                : UiFontId::ui_sans;
-        const std::size_t first = glyph_scratch_.size();
-        font_atlas.layout_glyphs(fid, td.fontSize, td.letterSpacing, cmd.boundingBox.x,
-                                 cmd.boundingBox.y, sv, glyph_scratch_, TextMode::ui, hd_fonts);
-        text_slices_[static_cast<std::size_t>(i)] =
-            TextSlice{first, glyph_scratch_.size() - first};
+    // If the FreeType R8 atlas wrapped mid-pass, re-run once so all glyph UVs belong to the live page.
+    for (int pass = 0; pass < 2; ++pass) {
+        const u64 gen_before = font_atlas.ft_atlas_generation();
+        glyph_scratch_.clear();
+        text_slices_.assign(static_cast<std::size_t>(std::max<int32_t>(0, cmds.length)),
+                            TextSlice{});
+        for (int32_t i = 0; i < cmds.length; ++i) {
+            const Clay_RenderCommand& cmd = cmds.internalArray[i];
+            if (cmd.commandType != CLAY_RENDER_COMMAND_TYPE_TEXT) continue;
+            const auto& td = cmd.renderData.text;
+            const std::string_view sv =
+                (td.stringContents.chars && td.stringContents.length > 0)
+                    ? std::string_view(td.stringContents.chars,
+                                       static_cast<std::size_t>(td.stringContents.length))
+                    : std::string_view{};
+            const UiFontId fid =
+                (td.fontId < static_cast<u16>(UiFontId::count))
+                    ? static_cast<UiFontId>(td.fontId)
+                    : UiFontId::ui_sans;
+            const std::size_t first = glyph_scratch_.size();
+            font_atlas.layout_glyphs(fid, td.fontSize, td.letterSpacing, cmd.boundingBox.x,
+                                     cmd.boundingBox.y, sv, glyph_scratch_, TextMode::ui, hd_fonts);
+            text_slices_[static_cast<std::size_t>(i)] =
+                TextSlice{first, glyph_scratch_.size() - first};
+        }
+        if (font_atlas.ft_atlas_generation() == gen_before) break;
     }
     font_atlas.sync_gpu();
 
@@ -727,13 +733,30 @@ void ClayGlRenderer::render_rgba_pass(Clay_RenderCommandArray cmds, UiFontAtlas&
         }
         case CLAY_RENDER_COMMAND_TYPE_TEXT: {
             const auto& td = cmd.renderData.text;
+            const GLuint bevel_tex = font_atlas.bevel_texture();
             const TextSlice slice = text_slices_[static_cast<std::size_t>(i)];
             for (std::size_t k = 0; k < slice.count; ++k) {
                 const GlyphQuad& gq = glyph_scratch_[slice.first + k];
                 if (gq.texture == 0) continue;
-                set_batch_texture(gq.texture, layout_w, layout_h);
-                push_quad(gq.x0, gq.y0, gq.x1, gq.y1, gq.u0, gq.v0, gq.u1, gq.v1, td.textColor,
+                const bool is_bevel = (bevel_tex != 0 && gq.texture == bevel_tex);
+                if (gq.texture != bound_tex_) {
+                    flush_batch(layout_w, layout_h);
+                    bound_tex_ = gq.texture;
+                }
+                gl_->BlendFunc(is_bevel ? GL_ONE : GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+                Clay_Color col = td.textColor;
+                if (is_bevel) {
+                    const f32 a = col.a / 255.0f;
+                    col.r *= a;
+                    col.g *= a;
+                    col.b *= a;
+                }
+                push_quad(gq.x0, gq.y0, gq.x1, gq.y1, gq.u0, gq.v0, gq.u1, gq.v1, col,
                           gq.is_rgba ? 2.0f : 3.0f);
+                if (is_bevel) {
+                    flush_batch(layout_w, layout_h);
+                    gl_->BlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+                }
             }
             break;
         }
