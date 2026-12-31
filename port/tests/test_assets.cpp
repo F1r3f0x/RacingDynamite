@@ -3,6 +3,7 @@
 #include <rd/assets/asset_registry.hpp>
 #include <rd/assets/intro_clip_source.hpp>
 #include <rd/core/formats/audio_formats.hpp>
+#include <rd/core/formats/cdp_video.hpp>
 #include <rd/core/formats/images.hpp>
 #include <rd/core/formats/palette_lut.hpp>
 
@@ -10,6 +11,7 @@
 #include <png.h>
 #include <sndfile.h>
 
+#include <cctype>
 #include <cmath>
 
 #include <cstdlib>
@@ -861,6 +863,130 @@ void test_phase5_media(const fs::path& root) {
     require(f149 && k149 != k0 && f149->pixels[0] == 149, "intro frame 149 decode mismatch");
     require(!src.get_frame(0, 150) && !src.get_frame(1, 0), "out-of-range intro frames must return null");
 }
+
+void test_export_media_assets(const fs::path& root) {
+    if (!fs::is_directory("build/port-assets/data")) {
+        std::cout << "Skipping media export round-trip check (build/port-assets/data not found)\n";
+        return;
+    }
+    rd::headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
+    std::string error;
+
+    // Empty options must fail cleanly.
+    require(!rd::assets::export_media_assets(files, root / "media-empty", error,
+                                             {false, false}, nullptr),
+            "export_media_assets must reject empty categories");
+
+    // Full media export (131 SFX WAVs + 6 intro clips / 522 PNG frames).
+    const fs::path out_dir = root / "exported-media";
+    rd::assets::MediaExportSummary summary{};
+    require(rd::assets::export_media_assets(files, out_dir, error, {}, &summary),
+            "export_media_assets failed: " + error);
+    require(summary.sfx_count == 131, "expected 131 exported SFX WAVs");
+    require(summary.video_clip_count == 6, "expected 6 exported intro clips");
+    require(summary.video_frame_count == 522, "expected 522 exported intro frames");
+
+    // Refuse overwriting an existing directory.
+    require(!rd::assets::export_media_assets(files, out_dir, error),
+            "export_media_assets must refuse existing directory");
+
+    // Load back through AssetRegistry with zero diagnostics.
+    rd::assets::PackOptions popts;
+    popts.cli_packs = {out_dir};
+    AssetRegistry reg;
+    reg.load(popts);
+    require(reg.diagnostics().empty(),
+            "exported media pack produced diagnostics: " +
+                (reg.diagnostics().empty() ? "" : reg.diagnostics().front()));
+
+    // Verify all 131 SFX round-trip bit-for-bit (rate, length, loop range, PCM bytes).
+    auto upper_ext = [](std::string_view name) {
+        const auto dot = name.rfind('.');
+        std::string ext = (dot == std::string_view::npos) ? "" : std::string(name.substr(dot));
+        for (char& ch : ext) ch = static_cast<char>(std::toupper(static_cast<unsigned char>(ch)));
+        return ext;
+    };
+    std::vector<rd::u8> raw;
+    for (const auto& spec : rd::assets::sfx_samples()) {
+        const auto* ov = reg.find_sfx(spec.id);
+        require(ov != nullptr, "missing exported SFX override: " + std::string(spec.id));
+        const std::string vpath =
+            std::string(spec.retail_dir) + "/" + std::string(spec.retail_file);
+        require(files.read_file(vpath, raw), "cannot read retail SFX " + vpath);
+        rd::formats::SoundSampleData retail{};
+        const std::string ext = upper_ext(spec.retail_file);
+        bool ok = false;
+        if (ext == ".WAV") ok = rd::formats::decode_wav_sample(raw, retail);
+        else if (ext == ".PAT") ok = rd::formats::decode_pat_sample(raw, retail);
+        else if (ext == ".XI") ok = rd::formats::decode_xi_sample(raw, retail);
+        require(ok, "failed decoding retail SFX " + vpath);
+
+        rd::formats::SoundSampleData roundtrip{};
+        require(rd::formats::decode_wav_sample(ov->wav_bytes, roundtrip),
+                "failed decoding exported WAV for " + std::string(spec.id));
+        require(roundtrip.sample_rate == retail.sample_rate && roundtrip.bits_per_sample == 8 &&
+                    roundtrip.length == retail.length &&
+                    roundtrip.loop_start == retail.loop_start &&
+                    roundtrip.loop_length == retail.loop_length &&
+                    roundtrip.pcm == retail.pcm,
+                "SFX round-trip mismatch for " + std::string(spec.id));
+    }
+
+    // Verify all 6 intro clips round-trip pixel-for-pixel at frame 0 and last frame.
+    rd::assets::PngSequenceIntroSource intro_src;
+    intro_src.configure_from_registry(reg);
+    std::vector<rd::u8> indexed(320u * 200u, 0u);
+    const auto clips = rd::assets::intro_clips();
+    for (std::size_t c = 0; c < clips.size(); ++c) {
+        const auto& spec = clips[c];
+        require(reg.find_intro_video(spec.id) != nullptr,
+                "missing exported intro clip " + std::string(spec.id));
+        require(intro_src.has_clip(static_cast<int>(c)),
+                "intro source missing exported clip " + std::string(spec.id));
+        const std::string retail_path =
+            "BALTAZAR/DATA/" + std::string(spec.name) + ".CDP";
+        require(files.read_file(retail_path, raw),
+                "cannot read retail CDP " + retail_path);
+        rd::formats::CdpDecoder decoder;
+        require(decoder.open(raw) && decoder.frame_count() == spec.frame_count,
+                "failed opening retail CDP " + retail_path);
+        const auto& pal = decoder.palette();
+        for (int f = 0; f < spec.frame_count; ++f) {
+            const rd::i32 more = decoder.decode_next_frame(indexed);
+            require(more >= 0, "CDP decode failed for " + retail_path);
+            if (f == 0 || f == spec.frame_count - 1) {
+                const auto* img = intro_src.get_frame(static_cast<int>(c), f);
+                require(img && img->width == 320 && img->height == 200 &&
+                            img->pixels.size() == 320u * 200u * 4u,
+                        "invalid exported intro PNG frame for " + std::string(spec.id));
+                for (std::size_t p = 0; p < indexed.size(); ++p) {
+                    const auto col = pal[indexed[p]];
+                    const std::size_t o = p * 4u;
+                    require(img->pixels[o] == col.r && img->pixels[o + 1] == col.g &&
+                                img->pixels[o + 2] == col.b && img->pixels[o + 3] == 255u,
+                            "intro PNG pixel mismatch in " + std::string(spec.id) + " frame " +
+                                std::to_string(f));
+                }
+            }
+        }
+    }
+
+    // Selective category exports.
+    rd::assets::MediaExportSummary sfx_only{};
+    require(rd::assets::export_media_assets(files, root / "media-sfx-only", error,
+                                            {true, false}, &sfx_only),
+            "SFX-only export failed: " + error);
+    require(sfx_only.sfx_count == 131 && sfx_only.video_clip_count == 0 &&
+                sfx_only.video_frame_count == 0,
+            "SFX-only export summary mismatch");
+    rd::assets::MediaExportSummary video_only{};
+    require(rd::assets::export_media_assets(files, root / "media-video-only", error,
+                                            {false, true}, &video_only),
+            "video-only export failed: " + error);
+    require(video_only.sfx_count == 0 && video_only.video_clip_count == 6 &&
+                video_only.video_frame_count == 522,
+            "video-only export summary mismatch");
+}
 } // namespace
 
 int main() {
@@ -874,7 +1000,8 @@ int main() {
         test_menu_fonts(tmp.root);
         test_discover_packs(tmp.root);
         test_phase5_media(tmp.root);
-        std::cout << "Asset pack order, discovery, validation, image/font/audio/video budget, fallback and menu export passed\n";
+        test_export_media_assets(tmp.root);
+        std::cout << "Asset pack order, discovery, validation, image/font/audio/video budget, fallback and menu/media export passed\n";
         return 0;
     } catch (const std::exception& ex) {
         std::cerr << ex.what() << '\n';

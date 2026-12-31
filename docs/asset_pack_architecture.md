@@ -407,6 +407,8 @@ Run `racing_dynamite_tools --assets build/port-assets --export-assets build/menu
 
 For standalone beveled HD fonts, run `racing_dynamite_tools --assets build/port-assets --export-font-sheet NEW_DIR` (headless contact sheets, per-glyph RGBA PNGs, and `metrics.json`) or `python3 tools/export_beveled_ttf.py --out-dir build/ignition-fonts [--all-styles] [--keep-sheets]` to build installable `IgnitionHD-Beveled.ttf` (color `CBDT`/`CBLC` with monochrome `glyf` fallback) and `IgnitionHD-Mono.ttf` (vector outlines with Ignition retail proportions). Keep generated fonts outside Git.
 
+For Phase 5 audio and intro video templates, run `racing_dynamite_tools --assets build/port-assets --export-media build/media-pack`. It atomically publishes 131 canonical 8-bit mono RIFF `.WAV` files under `audio/sfx/` (preserving sample rate and loop points via `smpl` chunks and explicit `loop_start`/`loop_end` entries for sub-range loops), 522 opaque `320×200` `RGBA8` PNG frames under `video/<clip>/` decoded from `IGN1.CDP`…`IGN3_3.CDP`, and a schema-1 `pack.json` with ID `retail_media`. Existing directories and paths inside `data/` are rejected.
+
 Future authoring work includes the following features.
 
 1. **Additional export categories**

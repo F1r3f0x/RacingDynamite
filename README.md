@@ -93,10 +93,11 @@ python ../run-build-scratch.py -- sh -ec '
   ninja -C port/build-rel -j6 racing_dynamite_tools racing_dynamite
 '
 port/build-rel/racing_dynamite_tools --assets build/port-assets --export-assets build/menu-pack
+port/build-rel/racing_dynamite_tools --assets build/port-assets --export-media build/media-pack
 port/build-rel/racing_dynamite --mode enhanced --pack build/menu-pack
 ```
 
-The exporter writes `pack.json` and individual PNGs in `ui/`, `hud/` and `loading/`. Keep exported game artwork local. Edit the images you want, remove unused entries from `overrides` and restart Enhanced Edition. For a car banner, include the stat labels in your image. The game adds beveled labels only to retail banners.
+The artwork exporter writes `pack.json` and individual PNGs in `ui/`, `hud/` and `loading/`. The media exporter writes `pack.json`, all 131 retail sound effects as 8-bit mono RIFF `.WAV` files under `audio/sfx/` (preserving sample rates and loop points), and all 6 intro `.CDP` clips as 522 `320×200` `RGBA8` PNG frames under `video/<clip>/`. Keep exported game artwork and media local. Edit the files you want, remove unused entries from `overrides`/`audio`/`video` and restart Enhanced Edition. For a car banner, include the stat labels in your image. The game adds beveled labels only to retail banners.
 
 Packs can also override all 12 menu, UI, and in-race HUD fonts (`font.menu.{red_lite,red_dark,red_grey,blue_lite,blue_dark,blue_grey}`, `font.ui.{small,mini,result}`, and `font.hud.{pos,speed,yellow}`) with any `.ttf` or `.otf` file plus an optional `"bevel": {"face": [r,g,b], "shine": [r,g,b], "shade": [r,g,b]}` color table, soundtrack tracks (`"audio": {"audio.music.track.02..08": "..."}`), all 131 sound effects (`"audio": {"audio.sfx.*": "..."}`), and HD intro PNG sequences (`"video": {"video.intro.{ign1,ign2,ign3_0..ign3_3}": {"kind": "png_sequence", "dir": "..."}}`). `F1`/`R3` switches graphics only, so custom audio stays active while HD intro videos fall back to retail `.CDP` in Original Graphics. To export installable standalone `.ttf` fonts of the upscaled Ignition HD lettering (both color beveled `IgnitionHD-Beveled.ttf` and vector `IgnitionHD-Mono.ttf`), run:
 

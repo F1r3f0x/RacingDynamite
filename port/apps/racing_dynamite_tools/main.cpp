@@ -275,7 +275,7 @@ bool export_font_sheet_dir(rd::hal::IFileSystem& files, const std::filesystem::p
 
 int main(int argc, char** argv) {
     std::filesystem::path assets = "build/port-assets";
-    std::filesystem::path profile_path, export_dir, export_font_dir;
+    std::filesystem::path profile_path, export_dir, export_font_dir, export_media_dir;
     std::vector<std::filesystem::path> cli_packs;
     std::string font_ttf;
     int font_scale = 8;
@@ -293,6 +293,9 @@ int main(int argc, char** argv) {
         } else if (arg == "--export-font-sheet" && i + 1 < argc && export_font_dir.empty() &&
                    argv[i + 1][0] && !std::string_view(argv[i + 1]).starts_with("--")) {
             export_font_dir = argv[++i];
+        } else if (arg == "--export-media" && i + 1 < argc && export_media_dir.empty() &&
+                   argv[i + 1][0] && !std::string_view(argv[i + 1]).starts_with("--")) {
+            export_media_dir = argv[++i];
         } else if (arg == "--font-ttf" && i + 1 < argc) {
             font_ttf = argv[++i];
         } else if (arg == "--font-scale" && i + 1 < argc) {
@@ -330,14 +333,16 @@ int main(int argc, char** argv) {
         } else {
             std::cerr << "Usage: racing_dynamite_tools [--assets DIR] [--profile DIR] "
                          "[--pack DIR]... [--track 0..6] [--ticks N] [--no-vsync] "
-                         "[--export-assets NEW_DIR] "
+                         "[--export-assets NEW_DIR] [--export-media NEW_DIR] "
                          "[--export-font-sheet NEW_DIR [--font-ttf PATH] [--font-scale 2..12]]\n";
             return 2;
         }
     }
 
-    if (!export_dir.empty() && !export_font_dir.empty()) {
-        std::cerr << "Use either --export-assets or --export-font-sheet, not both.\n";
+    const int export_modes = (!export_dir.empty() ? 1 : 0) + (!export_font_dir.empty() ? 1 : 0) +
+                             (!export_media_dir.empty() ? 1 : 0);
+    if (export_modes > 1) {
+        std::cerr << "Use only one of --export-assets, --export-font-sheet or --export-media.\n";
         return 2;
     }
 
@@ -389,6 +394,30 @@ int main(int argc, char** argv) {
         }
         std::cout << "Exported beveled font sheets, glyphs and metrics.json to " << export_font_dir
                   << '\n';
+        return 0;
+    }
+
+    if (!export_media_dir.empty()) {
+        const auto absolute = std::filesystem::absolute(export_media_dir, ec);
+        if (ec) {
+            std::cerr << "Invalid export path: " << ec.message() << '\n';
+            return 1;
+        }
+        const auto relative = std::filesystem::relative(absolute, data_dir, ec);
+        if (ec || relative.empty() || *relative.begin() != "..") {
+            std::cerr << "Choose an export directory outside the retail data directory.\n";
+            return 1;
+        }
+        rd::headless::PosixCaseInsensitiveVfs files(data_dir);
+        std::string error;
+        rd::assets::MediaExportSummary summary{};
+        if (!rd::assets::export_media_assets(files, export_media_dir, error, {}, &summary)) {
+            std::cerr << "Media export failed: " << error << '\n';
+            return 1;
+        }
+        std::cout << "Exported " << summary.sfx_count << " SFX WAVs, "
+                  << summary.video_clip_count << " intro clips (" << summary.video_frame_count
+                  << " PNG frames) and pack.json to " << export_media_dir << '\n';
         return 0;
     }
 
