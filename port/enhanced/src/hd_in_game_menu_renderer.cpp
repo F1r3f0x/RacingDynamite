@@ -10,6 +10,7 @@
 #include <rd/enhanced/enhanced_proxies.hpp>
 #include <rd/enhanced/gl_ui_renderer.hpp>
 #include <rd/enhanced/lut_blend.hpp>
+#include <rd/ui/glide_materials.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -327,6 +328,7 @@ void HdInGameMenuRenderer::render_menu_cars_3d_mapped(const EngineContext& ctx,
         g.shade.size() >= 65536u ? std::span<const u8>(g.shade) : menu_assets_.menu_tab();
     pipeline_.sync_sheets(models.scene.textures);
     pipeline_.sync_luts({menu_tab, menu_tab, models.transparency, menu_tab});
+    pipeline_.set_glide_state({glide_frame_opts_.effects_enabled, glide_frame_opts_.bilinear_filter});
     if (hd_textures_frame_enabled_ && artwork_enabled_ && shared_textures_ &&
         !shared_textures_->empty()) {
         if (shared_textures_->build_menucar_bindings(models.scene.textures, g.palette, pipeline_,
@@ -476,14 +478,26 @@ void HdInGameMenuRenderer::render_menu_cars_3d_mapped(const EngineContext& ctx,
                 if (dsum <= basis.min_depth * 3.0 || !is_front_facing(basis, p0, p1, p2)) continue;
                 const i32 d = static_cast<i32>(dsum) >> 4;
                 const bool blend = (op == 20);
-                const i32 mode = blend ? 5 : 1;
-                const i32 lut_id = blend ? 1 : 0;
-                const f32 u = blend ? static_cast<f32>(payload & 255u) : 0.0f;
-                const f32 v = blend ? 0.0f : static_cast<f32>(payload & 255u);
+                i32 mode = blend ? 5 : 1;
+                i32 lut_id = blend ? 1 : 0;
+                f32 u = blend ? static_cast<f32>(payload & 255u) : 0.0f;
+                f32 v = blend ? 0.0f : static_cast<f32>(payload & 255u);
+                i32 flags = 1;
+                if (blend && glide_frame_opts_.effects_enabled) {
+                    i32 argb = 0;
+                    if (rd::ui::glide_shadow_translucent_color(static_cast<u8>(payload & 255u),
+                                                               g.palette, argb)) {
+                        mode = 9;
+                        lut_id = argb;
+                        u = 0.0f;
+                        v = 0.0f;
+                        flags = 2;
+                    }
+                }
                 const u32 gid = blend ? next_gid++ : 0u;
-                push_tri(d, make_vert(p0, u, v, mode, lut_id, 0, 1),
-                         make_vert(p1, u, v, mode, lut_id, 0, 1),
-                         make_vert(p2, u, v, mode, lut_id, 0, 1), gid);
+                push_tri(d, make_vert(p0, u, v, mode, lut_id, 0, flags),
+                         make_vert(p1, u, v, mode, lut_id, 0, flags),
+                         make_vert(p2, u, v, mode, lut_id, 0, flags), gid);
             } else {
                 i32 uv[6]{};
                 u32 page_offset = 0;
@@ -667,11 +681,12 @@ void HdInGameMenuRenderer::draw_lobby_showcase_480(const EngineContext& ctx,
 bool HdInGameMenuRenderer::render(GlUiRenderer& ui, EnhancedInGameMenu& menu,
                                   const EngineContext& ctx, i32 fb_w, i32 fb_h,
                                   const EnhancedConfig& cfg, f64 dt_seconds, GLuint target_fbo,
-                                  f64 time_seconds) {
+                                  f64 time_seconds, rd::ui::GlideRenderOptions glide) {
     if (!gl_ || !assets_loaded_ || !can_render_hd(ctx) || fb_w <= 0 || fb_h <= 0) {
         return false;
     }
 
+    glide_frame_opts_ = glide;
     const auto aspect = cfg.menu_backdrop_aspect == MenuBackdropAspect::aspect_4_3
                             ? rd::ui::BackdropAspect::aspect_4_3
                             : rd::ui::BackdropAspect::cover;
@@ -684,8 +699,11 @@ bool HdInGameMenuRenderer::render(GlUiRenderer& ui, EnhancedInGameMenu& menu,
     std::vector<rd::ui::HdPageBinding> bg_hd_pages;
     if (cfg.hd_textures && artwork_enabled_ && shared_textures_ && !shared_textures_->empty() &&
         backdrop_.assets_loaded()) {
-        pipeline_.sync_sheets(backdrop_.textures());
-        (void)shared_textures_->build_menu_bg_bindings(backdrop_.textures(), backdrop_.palette(),
+        const auto& bg_textures = (glide.effects_enabled && backdrop_.has_tfx_textures())
+                                      ? backdrop_.tfx_textures()
+                                      : backdrop_.textures();
+        pipeline_.sync_sheets(bg_textures);
+        (void)shared_textures_->build_menu_bg_bindings(bg_textures, backdrop_.palette(),
                                                        pipeline_, bg_hd_pages);
     }
     // Pages 0..23 use the same controller for rendering and hit testing.
@@ -705,7 +723,7 @@ bool HdInGameMenuRenderer::render(GlUiRenderer& ui, EnhancedInGameMenu& menu,
         return ui.draw_in_game_menu_screen(pipeline_, backdrop_, band_compositor_, fb_w, fb_h,
                                            menu, aspect, target_fbo, time_seconds,
                                            std::move(before), std::move(after), hd_labels,
-                                           bg_hd_pages);
+                                           bg_hd_pages, glide);
     }
 
     // The flags and credits retain retail positions on the centered 320x200 safe area.
@@ -722,7 +740,7 @@ bool HdInGameMenuRenderer::render(GlUiRenderer& ui, EnhancedInGameMenu& menu,
     const auto backdrop_canvas = backdrop_.compute_canvas(fb_w, fb_h, aspect);
     if (!(layers & RD_MENU_BLACK)) backdrop_.advance(dt);
     if ((layers & RD_MENU_BLACK) ||
-        !backdrop_.render_indexed(pipeline_, fb_w, fb_h, aspect, bg_hd_pages)) {
+        !backdrop_.render_indexed(pipeline_, fb_w, fb_h, aspect, bg_hd_pages, glide)) {
         if (!pipeline_.begin_frame(fb_w, fb_h)) return false;
         const auto menu_tab = g.shade.size() >= 65536u ? std::span<const u8>(g.shade)
                                                         : menu_assets_.menu_tab();

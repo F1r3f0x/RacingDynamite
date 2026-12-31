@@ -542,6 +542,7 @@ target_compile_options(rd_enhanced PRIVATE ${RD_COMMON_FLAGS})
 add_library(rd_ui_core STATIC
     ui/src/clay_context.cpp
     ui/src/focus_manager.cpp
+    ui/src/glide_materials.cpp
     ui/src/ignition_menu.cpp
     ui/src/menu_assets.cpp
     ui/src/widgets.cpp

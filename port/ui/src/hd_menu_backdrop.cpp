@@ -2,6 +2,7 @@
 
 #include <rd/assets/tfx_patch.hpp>
 #include <rd/core/formats/palette_lut.hpp>
+#include <rd/ui/glide_materials.hpp>
 #include <rd/core/foundation/chunk_reader.hpp>
 #include <rd/core/gfx/lisa/lisa_packets.h>
 #include <rd/core/gfx/menu_script.h>
@@ -342,15 +343,20 @@ PixelRect HdMenuBackdrop::compute_canvas(i32 fb_w, i32 fb_h, BackdropAspect aspe
 
 bool HdMenuBackdrop::render_indexed(GlIndexedPipeline& pipeline, i32 fb_w, i32 fb_h,
                                     BackdropAspect aspect,
-                                    std::span<const HdPageBinding> hd_pages) {
+                                    std::span<const HdPageBinding> hd_pages,
+                                    GlideRenderOptions glide) {
     if (!assets_loaded_ || fb_w <= 0 || fb_h <= 0) return false;
     const PixelRect canvas = compute_canvas(fb_w, fb_h, aspect);
     if (canvas.w <= 0 || canvas.h <= 0) return false;
 
+    const bool use_3dfx_effects = glide.effects_enabled && has_tfx_textures_;
     if (!pipeline.begin_frame(fb_w, fb_h)) return false;
-    pipeline.sync_sheets(textures_);
+    pipeline.sync_sheets(use_3dfx_effects ? tfx_textures_ : textures_);
     pipeline.sync_palette(palette_);
     pipeline.sync_luts({menu_tab_, canada_shd_, transparent_, menu_tab_});
+    if (use_3dfx_effects || glide.bilinear_filter) {
+        pipeline.set_glide_state({use_3dfx_effects, glide.bilinear_filter});
+    }
     if (!hd_pages.empty()) {
         pipeline.set_hd_pages(hd_pages);
     }
@@ -420,8 +426,21 @@ bool HdMenuBackdrop::render_indexed(GlIndexedPipeline& pipeline, i32 fb_w, i32 f
             rd_quad_triangles(p.xy[0], p.xy[1], p.half_u, p.half_v, p.uv.data(), p.width, 0, 0,
                               p.height, corners);
             const i32 byte_off = pipeline.sheet_base_byte(p.sheet);
-            const i32 mode = (p.table == 1u) ? 3 : 4;
-            const i32 lut_id = (p.table == 1u) ? 2 : 1;
+            i32 mode = (p.table == 1u) ? 3 : 4;
+            i32 lut_id = (p.table == 1u) ? 2 : 1;
+            if (use_3dfx_effects) {
+                const i32 uc = (p.uv[0] + p.uv[2]) / 2;
+                const i32 vc = (p.uv[1] + p.uv[3]) / 2;
+                const auto mat = classify_glide_menu_quad(p.sheet, uc, vc);
+                switch (mat.kind) {
+                case GlideBlendKind::additive: mode = 7; lut_id = mat.alpha; break;
+                case GlideBlendKind::darken: mode = 8; lut_id = mat.alpha; break;
+                case GlideBlendKind::translucent: mode = 6; lut_id = mat.alpha; break;
+                case GlideBlendKind::cutout:
+                case GlideBlendKind::opaque: mode = 3; lut_id = 2; break;
+                default: mode = 6; lut_id = 0x7F; break;
+                }
+            }
             const u32 gid = (mode >= 4) ? next_gid++ : 0u;
             for (int base : {0, 3}) {
                 const auto& c0 = corners[base + 0];
@@ -469,37 +488,76 @@ bool HdMenuBackdrop::render_indexed(GlIndexedPipeline& pipeline, i32 fb_w, i32 f
         case 17: {
             if (!pipeline.has_sheet(p.sheet)) continue;
             const i32 byte_off = pipeline.sheet_base_byte(p.sheet);
+            i32 mode = 2;
+            i32 lut_id = 0;
+            i32 flags = 1;
+            u32 gid = 0u;
+            if (use_3dfx_effects) {
+                const i32 uc = (p.uv[0] + p.uv[2] + p.uv[4]) / 3;
+                const i32 vc = (p.uv[1] + p.uv[3] + p.uv[5]) / 3;
+                const auto mat = classify_glide_menu_triangle(p.sheet, uc, vc, p.opcode, p.table);
+                switch (mat.kind) {
+                case GlideBlendKind::cutout: mode = 3; lut_id = 2; flags = 2; break;
+                case GlideBlendKind::translucent: mode = 6; lut_id = mat.alpha; flags = 2; gid = next_gid++; break;
+                case GlideBlendKind::additive: mode = 7; lut_id = mat.alpha; flags = 2; gid = next_gid++; break;
+                default: mode = 2; lut_id = 0; flags = 1; break;
+                }
+            }
             pipeline.submit_painter_tri(
-                make_vert(p.xy[0], p.xy[1], p.uv[0] / 256.0f, p.uv[1] / 256.0f, 2, 0, byte_off, 1),
-                make_vert(p.xy[2], p.xy[3], p.uv[2] / 256.0f, p.uv[3] / 256.0f, 2, 0, byte_off, 1),
-                make_vert(p.xy[4], p.xy[5], p.uv[4] / 256.0f, p.uv[5] / 256.0f, 2, 0, byte_off, 1),
-                0);
+                make_vert(p.xy[0], p.xy[1], p.uv[0] / 256.0f, p.uv[1] / 256.0f, mode, lut_id,
+                          byte_off, flags),
+                make_vert(p.xy[2], p.xy[3], p.uv[2] / 256.0f, p.uv[3] / 256.0f, mode, lut_id,
+                          byte_off, flags),
+                make_vert(p.xy[4], p.xy[5], p.uv[4] / 256.0f, p.uv[5] / 256.0f, mode, lut_id,
+                          byte_off, flags),
+                gid);
             break;
         }
         case 18: {
             if (!pipeline.has_sheet(p.sheet)) continue;
             const i32 byte_off = pipeline.sheet_base_byte(p.sheet);
-            const i32 mode = (p.table == 1u) ? 3 : 4;
-            const i32 lut_id = (p.table == 1u) ? 2 : 1;
+            i32 mode = (p.table == 1u) ? 3 : 4;
+            i32 lut_id = (p.table == 1u) ? 2 : 1;
+            i32 flags = 2;
+            if (use_3dfx_effects) {
+                const i32 uc = (p.uv[0] + p.uv[2] + p.uv[4]) / 3;
+                const i32 vc = (p.uv[1] + p.uv[3] + p.uv[5]) / 3;
+                const auto mat = classify_glide_menu_triangle(p.sheet, uc, vc, p.opcode, p.table);
+                switch (mat.kind) {
+                case GlideBlendKind::opaque: mode = 2; lut_id = 0; flags = 1; break;
+                case GlideBlendKind::cutout: mode = 3; lut_id = 2; flags = 2; break;
+                case GlideBlendKind::translucent: mode = 6; lut_id = mat.alpha; flags = 2; break;
+                case GlideBlendKind::additive: mode = 7; lut_id = mat.alpha; flags = 2; break;
+                default: break;
+                }
+            }
             const u32 gid = (mode >= 4) ? next_gid++ : 0u;
             pipeline.submit_painter_tri(
                 make_vert(p.xy[0], p.xy[1], p.uv[0] / 256.0f, p.uv[1] / 256.0f, mode, lut_id,
-                          byte_off, 2),
+                          byte_off, flags),
                 make_vert(p.xy[2], p.xy[3], p.uv[2] / 256.0f, p.uv[3] / 256.0f, mode, lut_id,
-                          byte_off, 2),
+                          byte_off, flags),
                 make_vert(p.xy[4], p.xy[5], p.uv[4] / 256.0f, p.uv[5] / 256.0f, mode, lut_id,
-                          byte_off, 2),
+                          byte_off, flags),
                 gid);
             break;
         }
         case 19: {
-            const i32 lut_id = (p.table == 0u) ? 1 : 2;
+            i32 mode = 5;
+            i32 lut_id = (p.table == 0u) ? 1 : 2;
             const f32 col_u = static_cast<f32>(p.color);
+            if (use_3dfx_effects) {
+                i32 argb = 0;
+                if (glide_shadow_translucent_color(p.color, palette_, argb)) {
+                    mode = 9;
+                    lut_id = argb;
+                }
+            }
             const u32 gid = next_gid++;
             pipeline.submit_painter_tri(
-                make_vert(p.xy[0], p.xy[1], col_u, 0.0f, 5, lut_id, 0, 2),
-                make_vert(p.xy[2], p.xy[3], col_u, 0.0f, 5, lut_id, 0, 2),
-                make_vert(p.xy[4], p.xy[5], col_u, 0.0f, 5, lut_id, 0, 2), gid);
+                make_vert(p.xy[0], p.xy[1], col_u, 0.0f, mode, lut_id, 0, 2),
+                make_vert(p.xy[2], p.xy[3], col_u, 0.0f, mode, lut_id, 0, 2),
+                make_vert(p.xy[4], p.xy[5], col_u, 0.0f, mode, lut_id, 0, 2), gid);
             break;
         }
         default:

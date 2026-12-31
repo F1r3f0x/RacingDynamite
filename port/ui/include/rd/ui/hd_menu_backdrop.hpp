@@ -54,7 +54,8 @@ class HdMenuBackdrop {
     PixelRect compute_canvas(i32 fb_w, i32 fb_h, BackdropAspect aspect) const noexcept;
 
     bool render_indexed(GlIndexedPipeline& pipeline, i32 fb_w, i32 fb_h, BackdropAspect aspect,
-                        std::span<const HdPageBinding> hd_pages = {});
+                        std::span<const HdPageBinding> hd_pages = {},
+                        GlideRenderOptions glide = {});
     void resolve_backdrop(GlIndexedPipeline& pipeline, i32 fb_w, i32 fb_h, BackdropAspect aspect,
                           GLuint target_fbo = 0);
     void render_procedural_fallback(i32 fb_w, i32 fb_h, GLuint target_fbo = 0);

@@ -41,6 +41,11 @@ struct HdPageBinding {
     bool has_alpha = false; // true if any texel has alpha < 255
 };
 
+struct GlideRenderOptions {
+    bool effects_enabled = false;
+    bool bilinear_filter = false;
+};
+
 struct IndexedPipelineCounters {
     u32 opaque_tris = 0;
     u32 blend_tris = 0;
@@ -94,6 +99,11 @@ class GlIndexedPipeline {
                       std::array<f32, 3> env_bias = {0.0f, 0.0f, 0.0f});
     void clear_hd_pages() noexcept;
     bool hd_scene_active() const noexcept { return hd_scene_active_; }
+
+    // 3Dfx Glide rendering options (P_8 bilinear filtering & RGB blend modes 6..11).
+    // Uses the shared RGBA8 MRT target when either flag is enabled.
+    void set_glide_state(const GlideRenderOptions& opts);
+    GlideRenderOptions glide_state() const noexcept { return glide_state_; }
 
     void sync_dst_for_blend(i32 gl_x0, i32 gl_y0, i32 gl_x1, i32 gl_y1);
     void draw_scene_batch(std::span<const IndexedVertex> verts, bool bind_snapshot);
@@ -238,6 +248,7 @@ class GlIndexedPipeline {
     GLint hd_scene_u_hd_has_alpha_ = -1;
     GLint hd_scene_u_env_scale_ = -1;
     GLint hd_scene_u_env_bias_ = -1;
+    GLint hd_scene_u_glide_bilinear_ = -1;
 
     GLuint hd_seam_prog_ = 0;
     GLint hd_seam_u_src_idx_ = -1;
@@ -274,6 +285,7 @@ class GlIndexedPipeline {
     GLuint lut_blend_tex_ = 0;
     bool hd_scene_active_ = false;
     bool hd_failed_ = false;
+    GlideRenderOptions glide_state_{};
     bool idx_touched_this_frame_ = false;
     bool lut_blend_dirty_ = true;
     std::vector<HdPageBinding> hd_pages_;

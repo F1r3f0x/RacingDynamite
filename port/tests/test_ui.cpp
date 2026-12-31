@@ -3,6 +3,7 @@
 #include <rd/ui/clay_context.hpp>
 #include <rd/ui/custom_commands.hpp>
 #include <rd/ui/focus_manager.hpp>
+#include <rd/ui/glide_materials.hpp>
 #include <rd/ui/ignition_menu.hpp>
 #include <rd/ui/menu_assets.hpp>
 #include <rd/ui/widgets.hpp>
@@ -836,6 +837,100 @@ void test_ignition_menu_controller() {
     std::cout << "  [OK] IgnitionMenuController (stack, pagination, disabled skip, tooltips, max_visible_rows, all 10 kinds)\n";
 }
 
+void test_glide_materials() {
+    using namespace rd::ui;
+
+    // 1. All 4 Ign_3dfx.exe tables present with expected spot-checked entries.
+    require(kGlideRaceSpriteBlend.size() == 8 && kGlideRaceSpriteBlend[0].size() == 16,
+            "kGlideRaceSpriteBlend dimensions mismatch");
+    require(kGlideRaceTrackBlend.size() == 7 && kGlideRaceTrackBlend[0].size() == 256,
+            "kGlideRaceTrackBlend dimensions mismatch");
+    require(kGlideMenuSpriteBlend.size() == 8 && kGlideMenuSpriteBlend[0].size() == 16,
+            "kGlideMenuSpriteBlend dimensions mismatch");
+    require(kGlideMenuTrackBlend.size() == 256, "kGlideMenuTrackBlend dimensions mismatch");
+
+    require(kGlideRaceTrackBlend[6][0x20] == 0xFF04u, "Japan neon tile 0x20 mismatch");
+    require(kGlideMenuTrackBlend[0x55] == 0x7F04u, "Menu CANADA tile 0x55 mismatch");
+    require(kGlideMenuSpriteBlend[2][0] == 0xCF04u, "Menu DIVSPR tile 0 mismatch");
+    require(kGlideMenuSpriteBlend[5][0] == 0x7F05u, "Menu DARKSMOK tile 0 mismatch");
+    require(kGlideMenuSpriteBlend[7][7] == 0x3F03u, "Menu EXSMOKE tile 7 mismatch");
+    require(kGlideRainTopArgb == static_cast<rd::i32>(0x800000FFu) &&
+                kGlideRainBottomArgb == static_cast<rd::i32>(0x80FFFFFFu),
+            "Rain gradient ARGB constants mismatch");
+
+    // 2. 64x64 and 42x42 tile classifiers.
+    require(classify_glide_tile_64x64(0, 0, 0) == 0, "64x64 (0,0,0)");
+    require(classify_glide_tile_64x64(63, 63, 0) == 0, "64x64 (63,63,0)");
+    require(classify_glide_tile_64x64(64, 0, 0) == 1, "64x64 (64,0,0)");
+    require(classify_glide_tile_64x64(0, 64, 0) == 4, "64x64 (0,64,0)");
+    require(classify_glide_tile_64x64(192, 192, 2) == 47, "64x64 (192,192,2)");
+    require(classify_glide_divspr_42x42(0, 0) == 0, "42x42 (0,0)");
+    require(classify_glide_divspr_42x42(42, 0) == 1, "42x42 (42,0)");
+    require(classify_glide_divspr_42x42(0, 42) == 4, "42x42 (0,42)");
+    require(classify_glide_divspr_42x42(0, 126) == 12, "42x42 (0,126)");
+    require(classify_glide_divspr_42x42(0, 168) == 13, "42x42 (0,168)");
+
+    // 3. Triangle & billboard & menu classifiers.
+    const auto jp_neon = classify_glide_race_triangle(6, 0, 17, 0, 0, 0, 0, 0, 0, 2 << 16);
+    require(jp_neon.kind == GlideBlendKind::additive && jp_neon.alpha == 0x4Fu,
+            "Japan tile 0x20 must return additive 0x4F");
+    const auto can_opaque = classify_glide_race_triangle(0, 0, 17, 0, 0, 0, 0, 0, 0, 0);
+    require(can_opaque.kind == GlideBlendKind::opaque && can_opaque.alpha == 0xFFu,
+            "CANADA tile 0 must be opaque");
+    const auto menu_add = classify_glide_menu_triangle(5, 64 << 8, 64 << 8, 17, 0);
+    require(menu_add.kind == GlideBlendKind::additive && menu_add.alpha == 0x3Fu,
+            "Menu CANADA page 5 tile (1,1)=0x55 must be additive 0x3F");
+    const auto menu_divspr = classify_glide_menu_quad(23, 0, 0);
+    require(menu_divspr.kind == GlideBlendKind::additive && menu_divspr.alpha == 0xCFu,
+            "Menu DIVSPR quad 0 must be additive 0xCF");
+    const auto menu_darksmok = classify_glide_menu_quad(26, 0, 0);
+    require(menu_darksmok.kind == GlideBlendKind::darken && menu_darksmok.alpha == 0x7Fu,
+            "Menu DARKSMOK quad 0 must be darken 0x7F");
+    const auto bb_divspr = classify_glide_race_billboard(2, 0, 0);
+    require(bb_divspr.kind == GlideBlendKind::additive, "Race DIVSPR billboard must be additive");
+    const auto bb_fallback = classify_glide_race_billboard(1, 0, 0);
+    require(bb_fallback.kind == GlideBlendKind::cutout, "Non-sprite sheet billboard must be cutout");
+
+    // 4. 0x14 / 0x1C / 0x1D / 0x02 RGB color helpers.
+    rd::hal::Palette256 pal{};
+    pal[229] = {10, 20, 30};
+    pal[232] = {40, 50, 60};
+    pal[235] = {70, 80, 90};
+    pal[100] = {200, 100, 50};
+
+    rd::i32 argb = 0;
+    require(glide_shadow_translucent_color(0x20u, pal, argb) &&
+                argb == pack_glide_argb(0x7Fu, 10, 20, 30),
+            "shadow 0x20 color mismatch");
+    require(glide_shadow_translucent_color(0x26u, pal, argb) &&
+                argb == pack_glide_argb(0x7Fu, 10, 20, 30),
+            "shadow 0x26 alias mismatch");
+    require(glide_shadow_translucent_color(0x5Cu, pal, argb) &&
+                argb == pack_glide_argb(0x7Fu, 40, 50, 60),
+            "shadow 0x5C alias mismatch");
+    require(!glide_shadow_translucent_color(0x10u, pal, argb), "shadow out-of-range must fail");
+
+    require(glide_ghost_additive_color(0x20u, pal, argb) &&
+                argb == pack_glide_argb(0x7Fu, 10, 20, 30),
+            "ghost 0x20 color mismatch");
+    require(!glide_ghost_additive_color(0x1Fu, pal, argb), "ghost out-of-range must fail");
+
+    require(glide_skid_darken_color(0x20u, argb) &&
+                argb == pack_glide_argb(0x3Fu, 0x80u, 0x80u, 0x80u),
+            "skid 0x20 darken mismatch");
+    require(glide_skid_darken_color(0x5Cu, argb) &&
+                argb == pack_glide_argb(0x3Fu, 0x34u, 0x28u, 0x1Eu),
+            "skid 0x5C darken mismatch");
+    require(!glide_skid_darken_color(0x10u, argb), "skid out-of-range must fail");
+
+    std::vector<rd::u8> shd(65536u, 0u);
+    shd[(10u << 8) + 10u] = 100u;
+    require(glide_point_translucent_color(10u, shd, pal) == pack_glide_argb(0x80u, 200, 100, 50),
+            "point translucent color mismatch");
+
+    std::cout << "  [OK] glide_materials (tables, classifiers, RGB color math)\n";
+}
+
 } // namespace
 
 int main() {
@@ -844,6 +939,7 @@ int main() {
     test_ignition_widget_kit_and_hittest();
     test_menu_asset_bundle();
     test_ignition_menu_controller();
+    test_glide_materials();
     std::cout << "rd_ui_tests: ALL PASSED\n";
     return 0;
 }

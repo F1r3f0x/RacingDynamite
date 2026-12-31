@@ -1330,7 +1330,7 @@ bool IgnitionMenuRenderer::render_screen(GlIndexedPipeline& pipeline, HdMenuBack
     bool drew_backdrop = false;
     if (backdrop.assets_loaded()) {
         drew_backdrop = backdrop.render_indexed(pipeline, fb_w, fb_h, opts.backdrop_aspect,
-                                                opts.backdrop_hd_pages);
+                                                opts.backdrop_hd_pages, opts.glide);
     }
     if (!drew_backdrop) {
         if (!pipeline.begin_frame(fb_w, fb_h)) return false;

@@ -73,7 +73,8 @@ class GlUiRenderer {
                               rd::ui::MenuBandCompositor& bands, int fb_w, int fb_h,
                               const EnhancedSettingsMenu& menu,
                               rd::ui::BackdropAspect backdrop_aspect, f32 wave_progress,
-                              std::string_view status_msg, f64 time_seconds = 0.0);
+                              std::string_view status_msg, f64 time_seconds = 0.0,
+                              rd::ui::GlideRenderOptions glide = {});
     void draw_network_dialog(int fb_w, int fb_h, const NetworkDialogState& dlg,
                              f64 time_seconds = 0.0);
     bool draw_network_screen(rd::ui::GlIndexedPipeline& pipeline,
@@ -81,7 +82,8 @@ class GlUiRenderer {
                              rd::ui::MenuBandCompositor& bands, int fb_w, int fb_h,
                              const NetworkDialogState& dlg,
                              rd::ui::BackdropAspect backdrop_aspect, f32 wave_progress,
-                             f64 time_seconds = 0.0);
+                             f64 time_seconds = 0.0,
+                             rd::ui::GlideRenderOptions glide = {});
     bool draw_in_game_menu_screen(
         rd::ui::GlIndexedPipeline& pipeline, rd::ui::HdMenuBackdrop& backdrop,
         rd::ui::MenuBandCompositor& bands, int fb_w, int fb_h, const EnhancedInGameMenu& menu,
@@ -91,7 +93,8 @@ class GlUiRenderer {
         std::function<void(rd::ui::GlIndexedPipeline&, const rd::ui::PixelRect&)>
             after_captions_hook = {},
         const std::vector<rd::ui::MenuText>* extra_text = nullptr,
-        std::span<const rd::ui::HdPageBinding> backdrop_hd_pages = {});
+        std::span<const rd::ui::HdPageBinding> backdrop_hd_pages = {},
+        rd::ui::GlideRenderOptions glide = {});
     rd::ui::IgnitionMenuRenderer& menu_renderer() noexcept { return ignition_menu_renderer_; }
     rd::ui::PixelRect in_game_menu_canvas() const noexcept {
         return ignition_menu_renderer_.ui_canvas();

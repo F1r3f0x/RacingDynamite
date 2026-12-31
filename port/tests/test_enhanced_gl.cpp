@@ -4,6 +4,7 @@
 #include <rd/assets/asset_exporter.hpp>
 #include <rd/assets/asset_registry.hpp>
 #include <rd/assets/intro_clip_source.hpp>
+#include <rd/assets/tfx_patch.hpp>
 #include <rd/core/engine.hpp>
 #include <rd/core/formats/persistence_formats.hpp>
 #include <rd/core/gfx/menu_widgets.h>
@@ -3749,6 +3750,226 @@ int main(int argc, char** argv) {
 
                 ui_renderer.set_menu_assets(nullptr);
                 std::cout << "  [OK] IgnitionMenuRenderer GlUiRenderer Settings & Network Dialog verified (zero GL errors)\n";
+
+                // Step 2: 3Dfx Glide race rendering across CANADA, CARIB, AUSTRIA, JAPAN.
+                std::error_code tfx_ec;
+                if (std::filesystem::is_directory("../3DFX", tfx_ec)) {
+                    rd::assets::TfxPatchBundle tfx_bundle;
+                    std::string tfx_err;
+                    require(tfx_bundle.load_from_dir("../3DFX", &tfx_err),
+                            "tfx_bundle.load_from_dir(../3DFX) failed: " + tfx_err);
+                    renderer.set_tfx_patch(&tfx_bundle);
+
+                    constexpr int GW = 640, GH = 480;
+                    GLuint gfbo = 0, gtex = 0;
+                    gl.GenFramebuffers(1, &gfbo);
+                    gl.GenTextures(1, &gtex);
+                    gl.BindTexture(GL_TEXTURE_2D, gtex);
+                    gl.TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, GW, GH, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                                  nullptr);
+                    gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+                    gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+                    gl.BindFramebuffer(GL_FRAMEBUFFER, gfbo);
+                    gl.FramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
+                                            gtex, 0);
+                    require(gl.CheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE,
+                            "3Dfx test FBO incomplete");
+                    gl.BindFramebuffer(GL_FRAMEBUFFER, 0);
+
+                    auto read_fbo = [&](std::vector<rd::u8>& out) {
+                        out.resize(static_cast<std::size_t>(GW) * GH * 4u);
+                        gl.BindFramebuffer(GL_FRAMEBUFFER, gfbo);
+                        gl.PixelStorei(GL_PACK_ALIGNMENT, 4);
+                        gl.ReadPixels(0, 0, GW, GH, GL_RGBA, GL_UNSIGNED_BYTE, out.data());
+                        gl.BindFramebuffer(GL_FRAMEBUFFER, 0);
+                    };
+
+                    rd::enhanced::EnhancedConfig gcfg{};
+                    gcfg.repair_track_seams = false;
+                    // 0=CANADA (rain/lights/shadow/skid/ghost), 2=CARIB (water),
+                    // 4=AUSTRIA (snow), 6=JAPAN (tile 0x20 neon).
+                    for (int track : {0, 2, 4, 6}) {
+                        rd::enhanced::EnhancedClock gclk;
+                        rd::enhanced::EnhancedVideoProxy gvid;
+                        gvid.set_suppress_race_present(true);
+                        rd::headless::HeadlessInputSource ginp_raw;
+                        rd::enhanced::EnhancedInputProxy ginp(ginp_raw);
+                        rd::EngineContext gctx;
+                        gctx.services.clock = &gclk;
+                        gctx.services.video = &gvid;
+                        gctx.services.input = &ginp;
+                        gctx.services.vfs = &vfs;
+                        rd::Engine geng(gctx);
+                        require(geng.init(), "3Dfx test engine.init failed");
+                        gctx.intro.requested = false;
+                        for (int i = 0; i < 20 && gctx.game.menu_state != 1; ++i) {
+                            gclk.advance_realtime_ns(16'000'000ull);
+                            require(geng.tick(), "3Dfx test menu tick failed");
+                        }
+                        gctx.menu.selections[23] = 0;
+                        gctx.menu.selections[18] = 1;
+                        gctx.menu.selections[15] = track;
+                        gctx.menu.values[10][0] = 0;
+                        gctx.menu.values[10][1] = 3;
+                        gctx.menu.pending_callback = 2;
+                        gctx.menu.transition_timers[1] = 28.8;
+                        for (int i = 0; i < 60 && !gctx.world.timing.active; ++i) {
+                            gclk.advance_realtime_ns(16'000'000ull);
+                            require(geng.tick(), "3Dfx test race start tick failed: " +
+                                                     gctx.world.load_error);
+                        }
+                        require(gctx.world.timing.active,
+                                "3Dfx test did not enter race for track " + std::to_string(track));
+                        for (int t = 0; t < 12; ++t) {
+                            gclk.advance_one_race_step();
+                            require(geng.tick(), "3Dfx test race tick failed");
+                        }
+
+                        // Snapshot sheet 0 & sheet 8 before 3Dfx toggle to verify zero mutation.
+                        const auto s0_span = gctx.lisa.textures.sheets.at(0).mip_level(0);
+                        const std::vector<rd::u8> orig_s0(s0_span.begin(), s0_span.end());
+                        const std::span<const rd::u8> s8_span =
+                            (gctx.lisa.textures.sheets.size() > 8u)
+                                ? gctx.lisa.textures.sheets[8].mip_level(0)
+                                : std::span<const rd::u8>{};
+                        const std::vector<rd::u8> orig_s8(s8_span.begin(), s8_span.end());
+
+                        std::vector<rd::u8> sw_a, fx_img, bil_only, sw_b;
+                        while (gl.GetError() != GL_NO_ERROR) {}
+                        renderer.render_race(gctx, GW, GH, gcfg, nullptr, 1.0,
+                                             {gfbo, false, nullptr, {false, false}});
+                        require(gl.GetError() == GL_NO_ERROR && !renderer.last_frame_3dfx(),
+                                "3Dfx test software baseline failed");
+                        read_fbo(sw_a);
+
+                        renderer.render_race(gctx, GW, GH, gcfg, nullptr, 1.0,
+                                             {gfbo, false, nullptr, {true, true}});
+                        require(gl.GetError() == GL_NO_ERROR && renderer.last_frame_3dfx(),
+                                "3Dfx test Glide render failed on track " + std::to_string(track));
+                        read_fbo(fx_img);
+                        require(fx_img != sw_a,
+                                "3Dfx frame must differ from software on track " +
+                                    std::to_string(track));
+
+                        // Bilinear-only (effects off, bilinear on).
+                        renderer.render_race(gctx, GW, GH, gcfg, nullptr, 1.0,
+                                             {gfbo, false, nullptr, {false, true}});
+                        require(gl.GetError() == GL_NO_ERROR && !renderer.last_frame_3dfx(),
+                                "3Dfx test bilinear-only failed");
+                        read_fbo(bil_only);
+
+                        // Round-trip back to pure software -> byte-identical.
+                        renderer.render_race(gctx, GW, GH, gcfg, nullptr, 1.0,
+                                             {gfbo, false, nullptr, {false, false}});
+                        require(gl.GetError() == GL_NO_ERROR && !renderer.last_frame_3dfx(),
+                                "3Dfx test software round-trip failed");
+                        read_fbo(sw_b);
+                        require(sw_b == sw_a,
+                                "Software round-trip mismatch after 3Dfx toggle on track " +
+                                    std::to_string(track));
+                        const auto post_s0 = gctx.lisa.textures.sheets[0].mip_level(0);
+                        require(std::equal(post_s0.begin(), post_s0.end(), orig_s0.begin(),
+                                           orig_s0.end()),
+                                "3Dfx rendering mutated ctx.lisa.textures sheet 0");
+                        if (!orig_s8.empty()) {
+                            const auto post_s8 = gctx.lisa.textures.sheets[8].mip_level(0);
+                            require(std::equal(post_s8.begin(), post_s8.end(), orig_s8.begin(),
+                                               orig_s8.end()),
+                                    "3Dfx rendering mutated ctx.lisa.textures sheet 8");
+                        }
+
+                        // Coexistence with Phase 6 HD texture store on CANADA.
+                        if (track == 0) {
+                            const char* scratch = std::getenv("RACING_BUILD_SCRATCH");
+                            const std::filesystem::path hd_root =
+                                (scratch && *scratch ? std::filesystem::path(scratch)
+                                                     : std::filesystem::temp_directory_path()) /
+                                ("rd_step2_hd_coexist_" +
+                                 std::to_string(std::chrono::steady_clock::now()
+                                                    .time_since_epoch()
+                                                    .count()));
+                            const auto hd_pack = hd_root / "pack";
+                            std::filesystem::create_directories(hd_pack / "textures");
+                            // Write valid 1x1 solid cyan RGBA PNG (CRC32 + Adler32).
+                            {
+                                auto crc32 = [](const rd::u8* data, std::size_t len) -> rd::u32 {
+                                    rd::u32 c = 0xFFFFFFFFu;
+                                    for (std::size_t i = 0; i < len; ++i) {
+                                        c ^= data[i];
+                                        for (int k = 0; k < 8; ++k)
+                                            c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
+                                    }
+                                    return c ^ 0xFFFFFFFFu;
+                                };
+                                auto push_be32 = [](std::vector<rd::u8>& v, rd::u32 x) {
+                                    v.push_back(static_cast<rd::u8>((x >> 24) & 0xFF));
+                                    v.push_back(static_cast<rd::u8>((x >> 16) & 0xFF));
+                                    v.push_back(static_cast<rd::u8>((x >> 8) & 0xFF));
+                                    v.push_back(static_cast<rd::u8>(x & 0xFF));
+                                };
+                                auto push_chunk = [&](std::vector<rd::u8>& v, const char tag[4],
+                                                      const std::vector<rd::u8>& payload) {
+                                    push_be32(v, static_cast<rd::u32>(payload.size()));
+                                    const std::size_t start = v.size();
+                                    v.insert(v.end(), tag, tag + 4);
+                                    v.insert(v.end(), payload.begin(), payload.end());
+                                    push_be32(v, crc32(v.data() + start, v.size() - start));
+                                };
+                                std::vector<rd::u8> png = {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
+                                push_chunk(png, "IHDR", {0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0});
+                                const rd::u8 raw[5] = {0, 0, 255, 255, 255};
+                                rd::u32 s1 = 1, s2 = 0;
+                                for (rd::u8 x : raw) {
+                                    s1 = (s1 + x) % 65521u;
+                                    s2 = (s2 + s1) % 65521u;
+                                }
+                                std::vector<rd::u8> z = {0x78, 0x01, 0x01, 0x05, 0x00, 0xFA, 0xFF,
+                                                         raw[0], raw[1], raw[2], raw[3], raw[4]};
+                                push_be32(z, (s2 << 16) | s1);
+                                push_chunk(png, "IDAT", z);
+                                push_chunk(png, "IEND", {});
+                                std::ofstream pf(hd_pack / "textures" / "canada_p0.png",
+                                                 std::ios::binary);
+                                pf.write(reinterpret_cast<const char*>(png.data()),
+                                         static_cast<std::streamsize>(png.size()));
+                                require(pf.good(), "failed to write Step 2 HD coexistence PNG");
+                                std::ofstream mf(hd_pack / "pack.json", std::ios::binary);
+                                mf << R"({"schema_version":1,"id":"s2_hd","textures":{"tex.track.canada.page.0":"textures/canada_p0.png"}})";
+                            }
+                            rd::assets::PackOptions hpopts;
+                            hpopts.cli_packs = {hd_pack};
+                            rd::assets::AssetRegistry hreg;
+                            hreg.load(hpopts);
+                            rd::enhanced::GlTexturePageStore hd_store;
+                            hd_store.init(gl);
+                            std::vector<std::string> hdiag;
+                            require(hd_store.stage_from_registry(hreg, hdiag),
+                                    "Step 2 HD coexistence stage_from_registry failed");
+                            renderer.set_texture_store(&hd_store);
+                            rd::enhanced::EnhancedConfig hd_cfg = gcfg;
+                            hd_cfg.hd_textures = true;
+                            std::vector<rd::u8> fx_hd;
+                            renderer.render_race(gctx, GW, GH, hd_cfg, nullptr, 1.0,
+                                                 {gfbo, false, nullptr, {true, true}});
+                            require(gl.GetError() == GL_NO_ERROR && renderer.last_frame_3dfx(),
+                                    "3Dfx + Phase 6 HD texture coexistence failed");
+                            read_fbo(fx_hd);
+                            renderer.set_texture_store(nullptr);
+                            hd_store.shutdown();
+                            std::error_code rm_ec;
+                            std::filesystem::remove_all(hd_root, rm_ec);
+                        }
+
+                        geng.shutdown();
+                    }
+
+                    renderer.set_tfx_patch(nullptr);
+                    gl.DeleteFramebuffers(1, &gfbo);
+                    gl.DeleteTextures(1, &gtex);
+                    std::cout << "  [OK] Step 2 3Dfx Glide race rendering verified (CANADA/CARIB/AUSTRIA/JAPAN, live toggle, unmutated sheets, Phase 6 HD coexistence)\n";
+                } else {
+                    std::cout << "  [SKIP] Step 2 3Dfx Glide race test (../3DFX not found)\n";
+                }
             }
         }
 

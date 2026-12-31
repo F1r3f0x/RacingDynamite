@@ -313,16 +313,31 @@ uniform int uHdLayer;
 uniform int uHdHasAlpha;
 uniform vec3 uEnvScale;
 uniform vec3 uEnvBias;
+uniform int uGlideBilinear;
 
 layout (location = 0) out vec4 FragRgba;
 layout (location = 1) out uvec2 FragIdx;
 
-uint sample_sheet_index(vec2 uv, out int outLayer) {
-    int tx = int(floor(uv.x)) & 255;
-    int ty = int(floor(uv.y)) & 255;
-    int addr = vByteOffset + (ty << 8) + tx;
+vec3 pal_rgb(uint idx) {
+    return texelFetch(uPalette, ivec2(int(idx), 0), 0).rgb;
+}
+
+vec4 unpack_argb(int packed_argb) {
+    uint p = uint(packed_argb);
+    return vec4(float((p >> 16) & 255u),
+                float((p >> 8) & 255u),
+                float(p & 255u),
+                float((p >> 24) & 255u)) / 255.0;
+}
+
+uint fetch_sheet_xy(int tx, int ty, out int outLayer) {
+    int addr = vByteOffset + ((ty & 255) << 8) + (tx & 255);
     outLayer = clamp(addr >> 16, 0, max(0, uTotalLayers - 1));
     return texelFetch(uSheets, ivec3(addr & 255, (addr >> 8) & 255, outLayer), 0).r;
+}
+
+uint sample_sheet_index(vec2 uv, out int outLayer) {
+    return fetch_sheet_xy(int(floor(uv.x)), int(floor(uv.y)), outLayer);
 }
 
 vec2 compute_hd_uv(vec2 uv) {
@@ -330,46 +345,134 @@ vec2 compute_hd_uv(vec2 uv) {
     return (sub + uv) / 256.0;
 }
 
+// Atlas-safe 4-tap P_8 palette-expanded bilinear (no -0.5 offset so UVs in
+// [0.359..62.078] never bleed across adjacent 64x64 atlas tile boundaries).
+vec3 sample_sheet_rgb_opaque(vec2 uv, out uint outIdx, out int outLayer) {
+    vec2 fl = floor(uv);
+    vec2 f = uv - fl;
+    int x0 = int(fl.x);
+    int y0 = int(fl.y);
+    outIdx = fetch_sheet_xy(x0, y0, outLayer);
+    if (uGlideBilinear == 0) {
+        return pal_rgb(outIdx);
+    }
+    int l1, l2, l3;
+    uint i10 = fetch_sheet_xy(x0 + 1, y0, l1);
+    uint i01 = fetch_sheet_xy(x0, y0 + 1, l2);
+    uint i11 = fetch_sheet_xy(x0 + 1, y0 + 1, l3);
+    vec3 c00 = pal_rgb(outIdx);
+    vec3 c10 = pal_rgb(i10);
+    vec3 c01 = pal_rgb(i01);
+    vec3 c11 = pal_rgb(i11);
+    return mix(mix(c00, c10, f.x), mix(c01, c11, f.x), f.y);
+}
+
+// Chromakey-0 bilinear: averages RGB strictly over non-zero texels so
+// foliage, fences, and water cutouts never develop dark border fringes.
+vec3 sample_sheet_rgb_chromakey(vec2 uv, out uint outIdx, out int outLayer, out float outCov) {
+    vec2 fl = floor(uv);
+    vec2 f = uv - fl;
+    int x0 = int(fl.x);
+    int y0 = int(fl.y);
+    outIdx = fetch_sheet_xy(x0, y0, outLayer);
+    if (uGlideBilinear == 0) {
+        outCov = (outIdx == 0u) ? 0.0 : 1.0;
+        return pal_rgb(outIdx);
+    }
+    int l1, l2, l3;
+    uint i10 = fetch_sheet_xy(x0 + 1, y0, l1);
+    uint i01 = fetch_sheet_xy(x0, y0 + 1, l2);
+    uint i11 = fetch_sheet_xy(x0 + 1, y0 + 1, l3);
+    float w00 = (1.0 - f.x) * (1.0 - f.y);
+    float w10 = f.x * (1.0 - f.y);
+    float w01 = (1.0 - f.x) * f.y;
+    float w11 = f.x * f.y;
+    vec3 sum = vec3(0.0);
+    float wsum = 0.0;
+    if (outIdx != 0u) { sum += pal_rgb(outIdx) * w00; wsum += w00; }
+    if (i10 != 0u) { sum += pal_rgb(i10) * w10; wsum += w10; }
+    if (i01 != 0u) { sum += pal_rgb(i01) * w01; wsum += w01; }
+    if (i11 != 0u) { sum += pal_rgb(i11) * w11; wsum += w11; }
+    outCov = wsum;
+    return (wsum > 0.0001) ? (sum / wsum) : vec3(0.0);
+}
+
+// Zero-black bilinear for additive/darken sprites and lamps: index 0 contributes
+// (0,0,0) so sprites feather smoothly to zero instead of popping on tile edges.
+vec3 sample_sheet_rgb_zero_black(vec2 uv, out uint outIdx, out int outLayer, out bool allZero) {
+    vec2 fl = floor(uv);
+    vec2 f = uv - fl;
+    int x0 = int(fl.x);
+    int y0 = int(fl.y);
+    outIdx = fetch_sheet_xy(x0, y0, outLayer);
+    if (uGlideBilinear == 0) {
+        allZero = (outIdx == 0u);
+        return allZero ? vec3(0.0) : pal_rgb(outIdx);
+    }
+    int l1, l2, l3;
+    uint i10 = fetch_sheet_xy(x0 + 1, y0, l1);
+    uint i01 = fetch_sheet_xy(x0, y0 + 1, l2);
+    uint i11 = fetch_sheet_xy(x0 + 1, y0 + 1, l3);
+    allZero = (outIdx == 0u && i10 == 0u && i01 == 0u && i11 == 0u);
+    if (allZero) return vec3(0.0);
+    vec3 c00 = (outIdx == 0u) ? vec3(0.0) : pal_rgb(outIdx);
+    vec3 c10 = (i10 == 0u) ? vec3(0.0) : pal_rgb(i10);
+    vec3 c01 = (i01 == 0u) ? vec3(0.0) : pal_rgb(i01);
+    vec3 c11 = (i11 == 0u) ? vec3(0.0) : pal_rgb(i11);
+    return mix(mix(c00, c10, f.x), mix(c01, c11, f.x), f.y);
+}
+
 void main() {
     if (vMode == 0) {
         uint colorIdx = uint(int(floor(vUv.y + 0.5)) & 255);
-        vec3 rgb = texelFetch(uPalette, ivec2(int(colorIdx), 0), 0).rgb;
-        FragRgba = vec4(rgb, 1.0);
+        FragRgba = vec4(pal_rgb(colorIdx), 1.0);
         FragIdx = uvec2(colorIdx, uint(vFlags));
     } else if (vMode == 1) {
         int shadeIdx = clamp(int(floor(vUv.x + 0.5)), 0, 255);
         int colorIdx = int(floor(vUv.y + 0.5)) & 255;
         uint outIdx = texelFetch(uLuts, ivec3(shadeIdx, colorIdx, 0), 0).r;
-        vec3 rgb = texelFetch(uPalette, ivec2(int(outIdx), 0), 0).rgb;
-        FragRgba = vec4(rgb, 1.0);
+        FragRgba = vec4(pal_rgb(outIdx), 1.0);
         FragIdx = uvec2(outIdx, uint(vFlags));
     } else if (vMode == 2) {
         int layer = 0;
-        uint idx = sample_sheet_index(vUv, layer);
+        uint idx = 0u;
         vec3 rgb;
-        if (uHasHdPage != 0 && layer == uHdLayer) {
-            vec4 hd = texture(uHdPage, compute_hd_uv(vUv));
-            rgb = clamp(hd.rgb * uEnvScale + uEnvBias, 0.0, 1.0);
+        if (uHasHdPage != 0) {
+            idx = sample_sheet_index(vUv, layer);
+            if (layer == uHdLayer) {
+                vec4 hd = texture(uHdPage, compute_hd_uv(vUv));
+                rgb = clamp(hd.rgb * uEnvScale + uEnvBias, 0.0, 1.0);
+            } else {
+                rgb = sample_sheet_rgb_opaque(vUv, idx, layer);
+            }
         } else {
-            rgb = texelFetch(uPalette, ivec2(int(idx), 0), 0).rgb;
+            rgb = sample_sheet_rgb_opaque(vUv, idx, layer);
         }
         FragRgba = vec4(rgb, 1.0);
         FragIdx = uvec2(idx, uint(vFlags));
     } else if (vMode == 3) {
         int layer = 0;
-        uint idx = sample_sheet_index(vUv, layer);
+        uint idx = 0u;
         vec3 rgb;
-        if (uHasHdPage != 0 && layer == uHdLayer) {
-            vec4 hd = texture(uHdPage, compute_hd_uv(vUv));
-            if (uHdHasAlpha != 0) {
-                if (hd.a < 0.5) discard;
+        if (uHasHdPage != 0) {
+            idx = sample_sheet_index(vUv, layer);
+            if (layer == uHdLayer) {
+                vec4 hd = texture(uHdPage, compute_hd_uv(vUv));
+                if (uHdHasAlpha != 0) {
+                    if (hd.a < 0.5) discard;
+                } else {
+                    if (idx == 0u) discard;
+                }
+                rgb = clamp(hd.rgb * uEnvScale + uEnvBias, 0.0, 1.0);
             } else {
-                if (idx == 0u) discard;
+                float cov = 0.0;
+                rgb = sample_sheet_rgb_chromakey(vUv, idx, layer, cov);
+                if (cov < 0.5) discard;
             }
-            rgb = clamp(hd.rgb * uEnvScale + uEnvBias, 0.0, 1.0);
         } else {
-            if (idx == 0u) discard;
-            rgb = texelFetch(uPalette, ivec2(int(idx), 0), 0).rgb;
+            float cov = 0.0;
+            rgb = sample_sheet_rgb_chromakey(vUv, idx, layer, cov);
+            if (cov < 0.5) discard;
         }
         FragRgba = vec4(rgb, 1.0);
         FragIdx = uvec2(idx, uint(vFlags));
@@ -408,7 +511,7 @@ void main() {
         uint cov = (dst.g == 1u) ? 1u : uint(vFlags);
         FragRgba = vec4(outRgb, 1.0);
         FragIdx = uvec2(outIdx, cov);
-    } else {
+    } else if (vMode == 5) {
         int rowIdx = clamp(int(floor(vUv.x + 0.5)), 0, 255);
         ivec2 fragP = ivec2(gl_FragCoord.xy);
         uvec2 dst = texelFetch(uDstIdx, fragP, 0).rg;
@@ -420,6 +523,122 @@ void main() {
         uint cov = (dst.g == 1u) ? 1u : (vFlags != 0 ? uint(vFlags) : dst.g);
         FragRgba = vec4(outRgb, 1.0);
         FragIdx = uvec2(outIdx, cov);
+    } else if (vMode == 6) {
+        // 3Dfx Textured Translucent (0x13 / 0x77 / 0x07): Src * A + Dst * (1 - A)
+        int layer = 0;
+        uint srcIdx = 0u;
+        float alpha = float(vLutId & 255) / 255.0;
+        vec3 texRgb;
+        float cov = 1.0;
+        if (uHasHdPage != 0) {
+            srcIdx = sample_sheet_index(vUv, layer);
+            if (layer == uHdLayer) {
+                vec4 hd = texture(uHdPage, compute_hd_uv(vUv));
+                texRgb = clamp(hd.rgb * uEnvScale + uEnvBias, 0.0, 1.0);
+                cov = (uHdHasAlpha != 0) ? hd.a : ((srcIdx != 0u) ? 1.0 : 0.0);
+            } else {
+                texRgb = sample_sheet_rgb_chromakey(vUv, srcIdx, layer, cov);
+            }
+        } else {
+            texRgb = sample_sheet_rgb_chromakey(vUv, srcIdx, layer, cov);
+        }
+        if (cov < 0.01) discard;
+        ivec2 fragP = ivec2(gl_FragCoord.xy);
+        uvec2 dst = texelFetch(uDstIdx, fragP, 0).rg;
+        vec3 dstRgb = texelFetch(uDstRgba, fragP, 0).rgb;
+        vec3 outRgb = mix(dstRgb, texRgb, clamp(alpha * cov, 0.0, 1.0));
+        uint outCov = (dst.g == 1u) ? 1u : uint(vFlags);
+        FragRgba = vec4(outRgb, 1.0);
+        FragIdx = uvec2(dst.r, outCov);
+    } else if (vMode == 7) {
+        // 3Dfx Textured Additive (0x18 / 0x7C / 0x1A): Dst + Src * A
+        int layer = 0;
+        uint srcIdx = 0u;
+        float alpha = float(vLutId & 255) / 255.0;
+        vec3 texRgb;
+        if (uHasHdPage != 0) {
+            srcIdx = sample_sheet_index(vUv, layer);
+            if (layer == uHdLayer) {
+                vec4 hd = texture(uHdPage, compute_hd_uv(vUv));
+                float aScale = (uHdHasAlpha != 0) ? hd.a : ((srcIdx != 0u) ? 1.0 : 0.0);
+                if (aScale < 0.01) discard;
+                texRgb = clamp(hd.rgb * uEnvScale + uEnvBias, 0.0, 1.0) * aScale;
+            } else {
+                bool allZero = false;
+                texRgb = sample_sheet_rgb_zero_black(vUv, srcIdx, layer, allZero);
+                if (allZero) discard;
+            }
+        } else {
+            bool allZero = false;
+            texRgb = sample_sheet_rgb_zero_black(vUv, srcIdx, layer, allZero);
+            if (allZero) discard;
+        }
+        ivec2 fragP = ivec2(gl_FragCoord.xy);
+        uvec2 dst = texelFetch(uDstIdx, fragP, 0).rg;
+        vec3 dstRgb = texelFetch(uDstRgba, fragP, 0).rgb;
+        vec3 outRgb = clamp(dstRgb + texRgb * alpha, 0.0, 1.0);
+        uint outCov = (dst.g == 1u) ? 1u : uint(vFlags);
+        FragRgba = vec4(outRgb, 1.0);
+        FragIdx = uvec2(dst.r, outCov);
+    } else if (vMode == 8) {
+        // 3Dfx Textured Darken (0x1B): Dst * (1 - SrcColor)
+        int layer = 0;
+        uint srcIdx = 0u;
+        vec3 texRgb;
+        if (uHasHdPage != 0) {
+            srcIdx = sample_sheet_index(vUv, layer);
+            if (layer == uHdLayer) {
+                vec4 hd = texture(uHdPage, compute_hd_uv(vUv));
+                float aScale = (uHdHasAlpha != 0) ? hd.a : ((srcIdx != 0u) ? 1.0 : 0.0);
+                if (aScale < 0.01) discard;
+                texRgb = clamp(hd.rgb * uEnvScale + uEnvBias, 0.0, 1.0) * aScale;
+            } else {
+                bool allZero = false;
+                texRgb = sample_sheet_rgb_zero_black(vUv, srcIdx, layer, allZero);
+                if (allZero) discard;
+            }
+        } else {
+            bool allZero = false;
+            texRgb = sample_sheet_rgb_zero_black(vUv, srcIdx, layer, allZero);
+            if (allZero) discard;
+        }
+        ivec2 fragP = ivec2(gl_FragCoord.xy);
+        uvec2 dst = texelFetch(uDstIdx, fragP, 0).rg;
+        vec3 dstRgb = texelFetch(uDstRgba, fragP, 0).rgb;
+        vec3 outRgb = clamp(dstRgb * (vec3(1.0) - texRgb), 0.0, 1.0);
+        uint outCov = (dst.g == 1u) ? 1u : uint(vFlags);
+        FragRgba = vec4(outRgb, 1.0);
+        FragIdx = uvec2(dst.r, outCov);
+    } else if (vMode == 9) {
+        // 3Dfx Untextured Translucent RGB (0x14 shadow / 0x02 point)
+        vec4 c = unpack_argb(vLutId);
+        ivec2 fragP = ivec2(gl_FragCoord.xy);
+        uvec2 dst = texelFetch(uDstIdx, fragP, 0).rg;
+        vec3 dstRgb = texelFetch(uDstRgba, fragP, 0).rgb;
+        vec3 outRgb = mix(dstRgb, c.rgb, c.a);
+        uint outCov = (dst.g == 1u) ? 1u : uint(vFlags);
+        FragRgba = vec4(outRgb, 1.0);
+        FragIdx = uvec2(dst.r, outCov);
+    } else if (vMode == 10) {
+        // 3Dfx Untextured Additive RGB (0x1C ghost car & 0x0D gradient rain)
+        vec4 c = mix(unpack_argb(vLutId), unpack_argb(vByteOffset), clamp(vUv.x, 0.0, 1.0));
+        ivec2 fragP = ivec2(gl_FragCoord.xy);
+        uvec2 dst = texelFetch(uDstIdx, fragP, 0).rg;
+        vec3 dstRgb = texelFetch(uDstRgba, fragP, 0).rgb;
+        vec3 outRgb = clamp(dstRgb + c.rgb * c.a, 0.0, 1.0);
+        uint outCov = (dst.g == 1u) ? 1u : uint(vFlags);
+        FragRgba = vec4(outRgb, 1.0);
+        FragIdx = uvec2(dst.r, outCov);
+    } else {
+        // 3Dfx Untextured Darken RGB (0x1D skidmarks / shadows): Dst * (1 - SrcColor)
+        vec4 c = unpack_argb(vLutId);
+        ivec2 fragP = ivec2(gl_FragCoord.xy);
+        uvec2 dst = texelFetch(uDstIdx, fragP, 0).rg;
+        vec3 dstRgb = texelFetch(uDstRgba, fragP, 0).rgb;
+        vec3 outRgb = clamp(dstRgb * (vec3(1.0) - c.rgb), 0.0, 1.0);
+        uint outCov = (dst.g == 1u) ? 1u : uint(vFlags);
+        FragRgba = vec4(outRgb, 1.0);
+        FragIdx = uvec2(dst.r, outCov);
     }
 }
 )GLSL";
@@ -694,6 +913,7 @@ void GlIndexedPipeline::shutdown() {
     hd_scene_fbo_ = hd_scene_tex_ = hd_snap_fbo_ = hd_snap_tex_ = lut_blend_tex_ = 0;
     hd_scene_prog_ = hd_seam_prog_ = hd_overlay_prog_ = hd_wave_prog_ = hd_promote_prog_ = 0;
     hd_scene_active_ = hd_failed_ = idx_touched_this_frame_ = false;
+    glide_state_ = {};
     lut_blend_dirty_ = true;
     hd_pages_.clear();
     for (auto& raw : lut_raw_bytes_) raw.clear();
@@ -927,6 +1147,7 @@ bool GlIndexedPipeline::begin_frame(i32 render_w, i32 render_h) {
     if (!gl_ || !ensure_fbos(render_w, render_h)) return false;
     rgba_active_ = false;
     hd_scene_active_ = false;
+    glide_state_ = {};
     idx_touched_this_frame_ = false;
     hd_pages_.clear();
     env_scale_ = {1.0f, 1.0f, 1.0f};
@@ -1132,6 +1353,7 @@ bool GlIndexedPipeline::ensure_hd_resources() {
         hd_scene_u_hd_has_alpha_ = gl_->GetUniformLocation(hd_scene_prog_, "uHdHasAlpha");
         hd_scene_u_env_scale_ = gl_->GetUniformLocation(hd_scene_prog_, "uEnvScale");
         hd_scene_u_env_bias_ = gl_->GetUniformLocation(hd_scene_prog_, "uEnvBias");
+        hd_scene_u_glide_bilinear_ = gl_->GetUniformLocation(hd_scene_prog_, "uGlideBilinear");
 
         hd_seam_u_src_idx_ = gl_->GetUniformLocation(hd_seam_prog_, "uSrcIdx");
         hd_seam_u_src_rgba_ = gl_->GetUniformLocation(hd_seam_prog_, "uSrcRgba");
@@ -1322,6 +1544,29 @@ void GlIndexedPipeline::clear_hd_pages() noexcept {
     env_bias_ = {0.0f, 0.0f, 0.0f};
 }
 
+void GlIndexedPipeline::set_glide_state(const GlideRenderOptions& opts) {
+    glide_state_ = opts;
+    if (!opts.effects_enabled && !opts.bilinear_filter) return;
+    if (!ensure_hd_resources()) {
+        glide_state_ = {};
+        return;
+    }
+    sync_lut_blend_texture();
+    if (!hd_scene_active_) {
+        if (idx_touched_this_frame_) {
+            promote_indexed_to_hd_scene();
+        } else {
+            gl_->BindFramebuffer(GL_FRAMEBUFFER, hd_scene_fbo_);
+            const GLenum only_rgba[1] = {GL_COLOR_ATTACHMENT0};
+            gl_->DrawBuffers(1, only_rgba);
+            const GLfloat zero_rgba[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+            gl_->ClearBufferfv(GL_COLOR, 0, zero_rgba);
+        }
+        hd_scene_active_ = true;
+    }
+    bind_active_scene_fbo();
+}
+
 i32 GlIndexedPipeline::sheet_base_byte(i32 sheet_idx) const noexcept {
     if (sheet_idx < 0 || static_cast<std::size_t>(sheet_idx) >= sheet_base_bytes_.size()) {
         return 0;
@@ -1440,6 +1685,7 @@ void GlIndexedPipeline::draw_scene_batch_internal(std::span<const IndexedVertex>
         gl_->Uniform1i(hd_scene_u_hd_has_alpha_, hd.has_alpha ? 1 : 0);
         gl_->Uniform3f(hd_scene_u_env_scale_, env_scale_[0], env_scale_[1], env_scale_[2]);
         gl_->Uniform3f(hd_scene_u_env_bias_, env_bias_[0], env_bias_[1], env_bias_[2]);
+        gl_->Uniform1i(hd_scene_u_glide_bilinear_, glide_state_.bilinear_filter ? 1 : 0);
     } else {
         gl_->UseProgram(scene_prog_);
 
@@ -1568,7 +1814,8 @@ void GlIndexedPipeline::submit_painter_tri(const IndexedVertex& v0, const Indexe
 
     HdPageBinding tri_hd{};
     i32 tri_layer = -1;
-    if (hd_scene_active_ && !hd_pages_.empty() && v0.mode >= 2 && v0.mode <= 4) {
+    if (hd_scene_active_ && !hd_pages_.empty() &&
+        ((v0.mode >= 2 && v0.mode <= 4) || (v0.mode >= 6 && v0.mode <= 8))) {
         tri_layer = std::clamp(v0.byte_offset >> 16, 0, std::max(0, total_layers_ - 1));
         if (static_cast<std::size_t>(tri_layer) < hd_pages_.size()) {
             tri_hd = hd_pages_[static_cast<std::size_t>(tri_layer)];

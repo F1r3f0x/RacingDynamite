@@ -394,7 +394,8 @@ bool GlUiRenderer::draw_settings_screen(rd::ui::GlIndexedPipeline& pipeline,
                                         rd::ui::MenuBandCompositor& bands, int fb_w, int fb_h,
                                         const EnhancedSettingsMenu& menu,
                                         rd::ui::BackdropAspect backdrop_aspect, f32 wave_progress,
-                                        std::string_view status_msg, f64 time_seconds) {
+                                        std::string_view status_msg, f64 time_seconds,
+                                        rd::ui::GlideRenderOptions glide) {
     if (!gl_ || fb_w <= 0 || fb_h <= 0) return false;
     rd::ui::IgnitionMenuRenderOptions opts{};
     opts.procedural_chrome = procedural_chrome_;
@@ -406,6 +407,7 @@ bool GlUiRenderer::draw_settings_screen(rd::ui::GlIndexedPipeline& pipeline,
     opts.wave_progress = wave_progress;
     opts.time_seconds = time_seconds;
     opts.notice_text = status_msg;
+    opts.glide = glide;
     const bool ok = ignition_menu_renderer_.render_screen(
         pipeline, backdrop, bands, font_atlas_, menu_assets_, menu.controller(), fb_w, fb_h, opts);
     cached_settings_w_ = fb_w;
@@ -467,7 +469,7 @@ bool GlUiRenderer::draw_network_screen(rd::ui::GlIndexedPipeline& pipeline,
                                        rd::ui::MenuBandCompositor& bands, int fb_w, int fb_h,
                                        const NetworkDialogState& dlg,
                                        rd::ui::BackdropAspect backdrop_aspect, f32 wave_progress,
-                                       f64 time_seconds) {
+                                       f64 time_seconds, rd::ui::GlideRenderOptions glide) {
     if (!gl_ || fb_w <= 0 || fb_h <= 0) return false;
     dlg.sync_ignition_menu(net_menu_ctrl_);
     rd::ui::IgnitionMenuRenderOptions opts{};
@@ -479,6 +481,7 @@ bool GlUiRenderer::draw_network_screen(rd::ui::GlIndexedPipeline& pipeline,
     opts.backdrop_aspect = backdrop_aspect;
     opts.wave_progress = wave_progress;
     opts.time_seconds = time_seconds;
+    opts.glide = glide;
     if (dlg.retry_warning()) opts.notice_text = "CONNECTION FAILED";
     const bool ok = ignition_menu_renderer_.render_screen(
         pipeline, backdrop, bands, font_atlas_, menu_assets_, net_menu_ctrl_, fb_w, fb_h, opts);
@@ -514,7 +517,8 @@ bool GlUiRenderer::draw_in_game_menu_screen(
     std::function<void(rd::ui::GlIndexedPipeline&, const rd::ui::PixelRect&)> before_bands_hook,
     std::function<void(rd::ui::GlIndexedPipeline&, const rd::ui::PixelRect&)> after_captions_hook,
     const std::vector<rd::ui::MenuText>* extra_text,
-    std::span<const rd::ui::HdPageBinding> backdrop_hd_pages) {
+    std::span<const rd::ui::HdPageBinding> backdrop_hd_pages,
+    rd::ui::GlideRenderOptions glide) {
     if (!gl_ || fb_w <= 0 || fb_h <= 0) return false;
     rd::ui::IgnitionMenuRenderOptions opts{};
     opts.procedural_chrome = procedural_chrome_;
@@ -532,6 +536,7 @@ bool GlUiRenderer::draw_in_game_menu_screen(
     opts.after_captions_hook = std::move(after_captions_hook);
     opts.extra_text = extra_text;
     opts.backdrop_hd_pages = backdrop_hd_pages;
+    opts.glide = glide;
     const bool ok = ignition_menu_renderer_.render_screen(
         pipeline, backdrop, bands, font_atlas_, menu_assets_, menu.controller(), fb_w, fb_h, opts);
     cached_ingame_w_ = fb_w;

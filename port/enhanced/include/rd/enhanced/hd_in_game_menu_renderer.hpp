@@ -59,7 +59,8 @@ class HdInGameMenuRenderer {
 
     bool render(GlUiRenderer& ui, EnhancedInGameMenu& menu, const EngineContext& ctx,
                 i32 fb_w, i32 fb_h, const EnhancedConfig& cfg, f64 dt_seconds,
-                GLuint target_fbo = 0, f64 time_seconds = 0.0);
+                GLuint target_fbo = 0, f64 time_seconds = 0.0,
+                rd::ui::GlideRenderOptions glide = {});
     bool render_loading(GlUiRenderer& ui, const EngineContext& ctx, const CapturedFrame& frame,
                         i32 fb_w, i32 fb_h, const EnhancedConfig& cfg, GLuint target_fbo = 0);
 
@@ -110,6 +111,7 @@ class HdInGameMenuRenderer {
     std::vector<rd::ui::HdPageBinding> hd_page_bindings_;
     bool artwork_enabled_ = true;
     bool hd_textures_frame_enabled_ = true;
+    rd::ui::GlideRenderOptions glide_frame_opts_{};
 
     GLuint loading_overlay_tex_ = 0;
     i32 cached_loading_track_ = -1;

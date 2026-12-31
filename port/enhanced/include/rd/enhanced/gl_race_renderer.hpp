@@ -29,6 +29,7 @@ struct RaceRenderTarget {
     GLuint target_fbo = 0;
     bool draw_hud = true;
     const gfx::LisaCamera* camera_override = nullptr;
+    rd::ui::GlideRenderOptions glide{};
 };
 
 class GlRaceRenderer {
@@ -50,6 +51,7 @@ class GlRaceRenderer {
     bool has_tfx_race_textures() const noexcept { return tfx_cache_.valid; }
     const gfx::LisaTextures& tfx_race_textures() const noexcept { return tfx_race_textures_; }
     bool last_frame_hd_scene() const noexcept { return pipeline_.hd_scene_active(); }
+    bool last_frame_3dfx() const noexcept { return last_frame_3dfx_; }
     void shutdown();
 
     void render_race(EngineContext& ctx, int fb_w, int fb_h, const EnhancedConfig& cfg,
@@ -178,6 +180,8 @@ class GlRaceRenderer {
     gfx::LisaTextures tfx_race_textures_;
     std::vector<rd::ui::HdPageBinding> hd_page_bindings_;
     bool artwork_enabled_ = true;
+    bool last_frame_3dfx_ = false;
+    std::vector<u8> obj_roles_;
     TrackSeamStitcher seam_stitcher_;
     RaceRenderStats last_stats_{};
 
@@ -189,7 +193,7 @@ class GlRaceRenderer {
     void render_scene_viewport(const EngineContext& ctx, std::size_t view_idx, const RectI& vp,
                                f64 scale_x, f64 scale_y, f64 depth_bias,
                                const InterpolationState* interp, f64 alpha,
-                               bool repair_track_seams,
+                               bool repair_track_seams, bool use_3dfx,
                                const gfx::LisaCamera* camera_override = nullptr);
     void draw_hud_viewport(EngineContext& ctx, std::size_t view_idx, const RectI& vp,
                            HudScale hud_scale_setting, const InterpolationState* interp, f64 alpha);

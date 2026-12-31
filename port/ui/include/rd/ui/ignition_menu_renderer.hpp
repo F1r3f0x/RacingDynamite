@@ -77,6 +77,8 @@ struct IgnitionMenuRenderOptions {
     const std::vector<MenuText>* extra_text = nullptr;
     // Optional Phase 6 HD 3D texture bindings for the TEST.PFM menu backdrop.
     std::span<const HdPageBinding> backdrop_hd_pages{};
+    // Optional 3Dfx Glide rendering options for the TEST.PFM menu backdrop.
+    GlideRenderOptions glide{};
 };
 
 // A group can be revealed from the left by the race results animation.

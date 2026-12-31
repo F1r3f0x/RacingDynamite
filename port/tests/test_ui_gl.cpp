@@ -1,5 +1,6 @@
 #include "headless_backend.hpp"
 
+#include <rd/assets/tfx_patch.hpp>
 #include <rd/core/gfx/font_system.hpp>
 #include <rd/core/gfx/sprite_atlas.hpp>
 #include <rd/ui/beveled_font.hpp>
@@ -8,6 +9,7 @@
 #include <rd/ui/gl_api.hpp>
 #include <rd/ui/gl_horizontal_wipe.hpp>
 #include <rd/ui/gl_indexed_pipeline.hpp>
+#include <rd/ui/glide_materials.hpp>
 #include <rd/ui/hd_menu_backdrop.hpp>
 #include <rd/ui/ignition_menu.hpp>
 #include <rd/ui/ignition_menu_renderer.hpp>
@@ -1737,6 +1739,164 @@ void run_ignition_menu_renderer_tests(const rd::ui::GlApi& gl, rd::ui::GlIndexed
               << ", 4 resolutions, hit-test, overlay & GL hygiene)\n";
 }
 
+void test_glide_pipeline_and_backdrop(const rd::ui::GlApi& gl, rd::ui::GlIndexedPipeline& pipeline,
+                                     const rd::headless::PosixCaseInsensitiveVfs* vfs) {
+    using namespace rd::ui;
+
+    constexpr int W = 64, H = 64;
+    OffscreenTarget target;
+    require(target.create(gl, W, H), "Glide pipeline offscreen target failed");
+
+    // Palette: 0 = black (chromakey), 1 = grey (128,128,128), 2 = red (255,0,0),
+    //          3 = green (0,255,0), 4 = white (255,255,255).
+    rd::hal::Palette256 pal{};
+    pal[0] = {0, 0, 0};
+    pal[1] = {128, 128, 128};
+    pal[2] = {255, 0, 0};
+    pal[3] = {0, 255, 0};
+    pal[4] = {255, 255, 255};
+
+    // 256x256 sheet:
+    //   top-left 64x64: red(2) / green(3) 1px checkerboard for bilinear vs nearest.
+    //   tile (1,0) at x=64..127, y=0..63: chromakey 0 on left half, pure red(2) on right half.
+    rd::gfx::LisaTextures tex;
+    tex.sheets.resize(1);
+    std::vector<rd::u8> sheet0(256u * 256u, 0u);
+    for (int y = 0; y < 64; ++y) {
+        for (int x = 0; x < 64; ++x) {
+            sheet0[static_cast<std::size_t>(y) * 256u + x] = ((x + y) & 1) ? 3u : 2u;
+        }
+        for (int x = 96; x < 128; ++x) {
+            sheet0[static_cast<std::size_t>(y) * 256u + x] = 2u;
+        }
+    }
+    require(tex.generate_mipmaps(0, sheet0, 1), "Glide generate_mipmaps failed");
+    std::vector<rd::u8> dummy_lut(65536u, 1u);
+    const std::array<std::span<const rd::u8>, 4> luts = {dummy_lut, dummy_lut, dummy_lut, dummy_lut};
+
+    auto draw_quad = [&](const GlideRenderOptions& gopts, int mode, int lut_id, int byte_off,
+                         float u0, float v0, float u1, float v1,
+                         std::vector<rd::u8>& out_rgba) {
+        require(pipeline.begin_frame(W, H), "Glide begin_frame failed");
+        pipeline.sync_sheets(tex);
+        pipeline.sync_palette(pal);
+        pipeline.sync_luts(luts);
+        pipeline.set_glide_state(gopts);
+        pipeline.set_viewport_top_down({0, 0, W, H}, false);
+        pipeline.clear_viewport(1u, 1u);
+        pipeline.begin_painter_batch({0, 0, W, H}, 2);
+        const IndexedVertex a{-1.0f, 1.0f, 0.0f, 1.0f, u0, v0, mode, lut_id, byte_off, 2};
+        const IndexedVertex b{1.0f, 1.0f, 0.0f, 1.0f, u1, v0, mode, lut_id, byte_off, 2};
+        const IndexedVertex c{1.0f, -1.0f, 0.0f, 1.0f, u1, v1, mode, lut_id, byte_off, 2};
+        const IndexedVertex d{-1.0f, -1.0f, 0.0f, 1.0f, u0, v1, mode, lut_id, byte_off, 2};
+        pipeline.submit_painter_tri(a, b, c, 1u);
+        pipeline.submit_painter_tri(a, c, d, 1u);
+        pipeline.end_painter_batch();
+        GlIndexedPipeline::ResolveParams rp{};
+        rp.dst_w = W;
+        rp.dst_h = H;
+        rp.canvas = {0, 0, W, H};
+        rp.target_fbo = target.fbo;
+        pipeline.resolve(rp);
+        assert_gl_hygiene(gl, "Glide pipeline draw_quad");
+        target.read_rgba(out_rgba);
+    };
+
+    auto near_rgb = [](const std::array<rd::u8, 3>& got, int er, int eg, int eb, int tol = 6) {
+        return std::abs(int(got[0]) - er) <= tol && std::abs(int(got[1]) - eg) <= tol &&
+               std::abs(int(got[2]) - eb) <= tol;
+    };
+
+    std::vector<rd::u8> nearest_buf, bilinear_buf, buf;
+    // 1. P_8 RGB bilinear vs nearest on red/green checkerboard.
+    draw_quad({true, false}, 2, 0, 0, 0.0f, 0.0f, 4.0f, 4.0f, nearest_buf);
+    draw_quad({true, true}, 2, 0, 0, 0.0f, 0.0f, 4.0f, 4.0f, bilinear_buf);
+    const auto np = pixel_at(nearest_buf, W, H, 8, 8);
+    const auto bp = pixel_at(bilinear_buf, W, H, 8, 8);
+    require((np[0] > 200 && np[1] < 20) || (np[1] > 200 && np[0] < 20),
+            "Nearest checkerboard must stay pure red or green");
+    require(bp[0] > 80 && bp[1] > 80 && bp[2] < 20,
+            "Bilinear checkerboard must blend red and green");
+
+    // 2. Chromakey-0 bilinear cutout: red edge next to transparent index 0 must have zero black fringe.
+    draw_quad({true, true}, 3, 2, 0, 94.0f, 10.0f, 98.0f, 14.0f, buf);
+    for (int x = 0; x < W; ++x) {
+        const auto px = pixel_at(buf, W, H, x, H / 2);
+        // Must be either background grey (128,128,128) or pure red (255,0,0), never dark fringe!
+        require(near_rgb(px, 128, 128, 128, 4) || near_rgb(px, 255, 0, 0, 12),
+                "Chromakey-0 bilinear leaked dark fringe pixel");
+    }
+
+    // 3. Modes 6..11 exact blend math over (128, 128, 128) background.
+    // Mode 6: textured translucent (red 255,0,0 at alpha 0x80 over 128,128,128 -> ~192,64,64).
+    draw_quad({true, false}, 6, 0x80, 0, 100.0f, 10.0f, 110.0f, 20.0f, buf);
+    require(near_rgb(pixel_at(buf, W, H, W / 2, H / 2), 192, 64, 64, 6),
+            "Mode 6 textured translucent math mismatch");
+
+    // Mode 7: textured additive (red 255,0,0 * 0x80/255 + 128,128,128 -> ~255,128,128).
+    draw_quad({true, false}, 7, 0x80, 0, 100.0f, 10.0f, 110.0f, 20.0f, buf);
+    require(near_rgb(pixel_at(buf, W, H, W / 2, H / 2), 255, 128, 128, 6),
+            "Mode 7 textured additive math mismatch");
+
+    // Mode 8: textured darken (128,128,128 * (1 - 1,0,0) -> 0,128,128).
+    draw_quad({true, false}, 8, 0xFF, 0, 100.0f, 10.0f, 110.0f, 20.0f, buf);
+    require(near_rgb(pixel_at(buf, W, H, W / 2, H / 2), 0, 128, 128, 6),
+            "Mode 8 textured darken math mismatch");
+
+    // Mode 9: untextured translucent RGB (0x80, 0, 255, 0 over 128,128,128 -> ~64,192,64).
+    draw_quad({true, false}, 9, pack_glide_argb(0x80u, 0, 255, 0), 0, 0.0f, 0.0f, 1.0f, 1.0f, buf);
+    require(near_rgb(pixel_at(buf, W, H, W / 2, H / 2), 64, 192, 64, 6),
+            "Mode 9 untextured translucent math mismatch");
+
+    // Mode 10: untextured additive RGB gradient (top 0x800000FF, bottom 0x80FFFFFF -> mid ~0x808080FF).
+    draw_quad({true, false}, 10, kGlideRainTopArgb, kGlideRainBottomArgb, 0.0f, 0.0f, 1.0f, 1.0f, buf);
+    const auto rain_left = pixel_at(buf, W, H, 1, H / 2);
+    const auto rain_right = pixel_at(buf, W, H, W - 2, H / 2);
+    require(near_rgb(rain_left, 128, 128, 255, 8) && near_rgb(rain_right, 255, 255, 255, 8),
+            "Mode 10 gradient rain math mismatch");
+
+    // Mode 11: untextured darken RGB (0x80, 128, 128, 128 -> Dst * (1 - C)).
+    draw_quad({true, false}, 11, pack_glide_argb(0xFFu, 128, 128, 128), 0, 0.0f, 0.0f, 1.0f, 1.0f, buf);
+    require(near_rgb(pixel_at(buf, W, H, W / 2, H / 2), 64, 64, 64, 6),
+            "Mode 11 untextured darken math mismatch");
+
+    // 4. Real 3DFX/ .TFX patch on HdMenuBackdrop (when ../3DFX is available).
+    std::error_code ec;
+    if (vfs && std::filesystem::is_directory("../3DFX", ec)) {
+        rd::assets::TfxPatchBundle bundle;
+        std::string terr;
+        if (bundle.load_from_dir("../3DFX", &terr)) {
+            HdMenuBackdrop backdrop;
+            require(backdrop.init_gl(gl, &terr), terr);
+            auto& mutable_vfs = const_cast<rd::headless::PosixCaseInsensitiveVfs&>(*vfs);
+            require(backdrop.load_assets(mutable_vfs, &terr), terr);
+            require(backdrop.apply_tfx_patch(bundle), "HdMenuBackdrop::apply_tfx_patch failed");
+            require(backdrop.has_tfx_textures(), "Expected has_tfx_textures()");
+
+            OffscreenTarget bt;
+            require(bt.create(gl, 320, 240), "Backdrop Glide target failed");
+            std::vector<rd::u8> sw_img, fx_img;
+            require(backdrop.render_indexed(pipeline, 320, 240, BackdropAspect::aspect_4_3, {},
+                                            {false, false}),
+                    "Backdrop software render failed");
+            backdrop.resolve_backdrop(pipeline, 320, 240, BackdropAspect::aspect_4_3, bt.fbo);
+            assert_gl_hygiene(gl, "Backdrop software");
+            bt.read_rgba(sw_img);
+
+            require(backdrop.render_indexed(pipeline, 320, 240, BackdropAspect::aspect_4_3, {},
+                                            {true, true}),
+                    "Backdrop 3Dfx render failed");
+            backdrop.resolve_backdrop(pipeline, 320, 240, BackdropAspect::aspect_4_3, bt.fbo);
+            assert_gl_hygiene(gl, "Backdrop 3Dfx");
+            bt.read_rgba(fx_img);
+            require(sw_img != fx_img, "3Dfx backdrop frame must differ from software frame");
+            backdrop.shutdown_gl();
+        }
+    }
+
+    std::cout << "  [OK] Glide pipeline (P_8 bilinear, chromakey-0, modes 6..11, HdMenuBackdrop 3Dfx)\n";
+}
+
 } // namespace
 
 int main() {
@@ -1799,11 +1959,13 @@ int main() {
             rd::headless::PosixCaseInsensitiveVfs vfs("build/port-assets/data");
             rd::ui::MenuAssetBundle assets;
             require(assets.load(vfs, &err), err);
+            test_glide_pipeline_and_backdrop(gl, pipeline, &vfs);
             run_hd_backdrop_and_bands_tests(gl, pipeline, vfs, assets);
             run_font_atlas_tests(gl, vfs, assets);
             run_clay_gl_renderer_tests(gl, pipeline, &vfs, &assets);
             run_ignition_menu_renderer_tests(gl, pipeline, &vfs, &assets);
         } else {
+            test_glide_pipeline_and_backdrop(gl, pipeline, nullptr);
             run_clay_gl_renderer_tests(gl, pipeline, nullptr, nullptr);
             run_ignition_menu_renderer_tests(gl, pipeline, nullptr, nullptr);
             missing_assets = true;

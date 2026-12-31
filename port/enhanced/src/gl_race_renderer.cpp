@@ -7,6 +7,7 @@
 #include <rd/core/gfx/menu_panel.hpp>
 #include <rd/core/gfx/transition.hpp>
 #include <rd/core/results_c.h>
+#include <rd/ui/glide_materials.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -190,6 +191,8 @@ void GlRaceRenderer::shutdown() {
     tfx_cache_ = {};
     tfx_race_textures_.sheets.clear();
     artwork_enabled_ = true;
+    last_frame_3dfx_ = false;
+    obj_roles_.clear();
     if (pipeline_.gl()) {
         for (auto& s : hud_bg_tex_) pipeline_.delete_overlay_slot(s);
         for (auto& s : hud_fg_tex_) pipeline_.delete_overlay_slot(s);
@@ -415,7 +418,7 @@ void GlRaceRenderer::push_bucket_tri(i32 bucket, const SceneVertex& a, const Sce
 void GlRaceRenderer::render_scene_viewport(const EngineContext& ctx, std::size_t view_idx,
                                            const RectI& vp, f64 scale_x, f64 scale_y,
                                            f64 depth_bias, const InterpolationState* interp,
-                                           f64 alpha, bool repair_track_seams,
+                                           f64 alpha, bool repair_track_seams, bool use_3dfx,
                                            const gfx::LisaCamera* camera_override) {
     const auto& w = ctx.world;
     const auto& lisa = ctx.lisa;
@@ -504,6 +507,34 @@ void GlRaceRenderer::render_scene_viewport(const EngineContext& ctx, std::size_t
     bucket_items_.clear();
     bucket_items_.reserve(candidates_.size() * 12 + 256);
 
+    if (use_3dfx) {
+        obj_roles_.assign(objs.size(), 0u);
+        for (const auto& desc : w.replay.parts) {
+            if (desc.object && desc.object.value < obj_roles_.size()) {
+                obj_roles_[desc.object.value] = 1u; // ghost car
+            }
+        }
+        for (const auto& veh : w.scene.vehicles) {
+            if (veh.shadow.object && veh.shadow.object.value < obj_roles_.size()) {
+                obj_roles_[veh.shadow.object.value] = 2u; // car shadow
+            }
+        }
+        for (const auto& desc : w.scene.skids) {
+            if (desc.object && desc.object.value < obj_roles_.size()) {
+                obj_roles_[desc.object.value] = 3u; // skidmark
+            }
+        }
+        const u8 weather_role =
+            (w.scene.weather.type == 1) ? 4u : ((w.scene.weather.type == 2) ? 5u : 0u);
+        if (weather_role != 0u) {
+            for (const auto& desc : w.scene.weather.objects) {
+                if (desc.object && desc.object.value < obj_roles_.size()) {
+                    obj_roles_[desc.object.value] = weather_role; // 4 = rain, 5 = snow
+                }
+            }
+        }
+    }
+
     const bool adaptive_batches = lisa.textures.adaptive_batches();
     const f32 pt_half = std::max(0.75f, static_cast<f32>(vp.h) / 800.0f);
     const f32 line_half = std::max(0.65f, static_cast<f32>(vp.h) / 1080.0f);
@@ -538,6 +569,8 @@ void GlRaceRenderer::render_scene_viewport(const EngineContext& ctx, std::size_t
         const i32 sheet_base = pipeline_.sheet_base_byte(sheet_idx);
         const bool has_sheet = pipeline_.has_sheet(sheet_idx);
         const i16 material = static_cast<i16>(obj.binding.option_a);
+        const u8 obj_role =
+            (use_3dfx && obj_idx < obj_roles_.size()) ? obj_roles_[obj_idx] : 0u;
 
         BinaryReader reader(obj.binding.mesh);
         u32 vcount = 0, pcount = 0;
@@ -662,9 +695,22 @@ void GlRaceRenderer::render_scene_viewport(const EngineContext& ctx, std::size_t
                 if (pv.depth_lisa <= 200.0 || pv.w <= kLisaNearW) continue;
                 i32 d = (static_cast<i32>(pv.depth_lisa) * 3) >> 4;
                 apply_primitive_material_bias(d, material);
+                const i32 flags = 2;
+                if (use_3dfx && op == 2) {
+                    const i32 argb = rd::ui::glide_point_translucent_color(
+                        static_cast<u8>(color & 255u), w.raster.shade, ctx.primary_surface.palette);
+                    const SceneVertex a = make_screen_vert(pv.screen_x - pt_half, pv.screen_y - pt_half, 0.0f, 0.0f, 9, argb, 0, flags);
+                    const SceneVertex b = make_screen_vert(pv.screen_x + pt_half, pv.screen_y - pt_half, 0.0f, 0.0f, 9, argb, 0, flags);
+                    const SceneVertex c = make_screen_vert(pv.screen_x + pt_half, pv.screen_y + pt_half, 0.0f, 0.0f, 9, argb, 0, flags);
+                    const SceneVertex e = make_screen_vert(pv.screen_x - pt_half, pv.screen_y + pt_half, 0.0f, 0.0f, 9, argb, 0, flags);
+                    const u32 gid = next_group_id++;
+                    prev_blend_gid = 0;
+                    push_bucket_tri(d, a, b, c, gid);
+                    push_bucket_tri(d, a, c, e, gid);
+                    continue;
+                }
                 const i32 mode = (op == 1) ? 1 : 5;
                 const i32 lut_id = (op == 1) ? 0 : 1; // .TAB vs .SHD
-                const i32 flags = 2;
                 const f32 u = (op == 1) ? 0.0f : static_cast<f32>(color & 255u);
                 const f32 v = (op == 1) ? static_cast<f32>(color & 255u) : 0.0f;
                 const SceneVertex a =
@@ -711,6 +757,23 @@ void GlRaceRenderer::render_scene_viewport(const EngineContext& ctx, std::size_t
                 const i32 mode = (op == 13) ? 5 : 1;
                 const i32 lut_id = (op == 13) ? 1 : 0; // .SHD vs .TAB
                 const i32 flags = 2;
+                if (use_3dfx && op == 13) {
+                    const i32 top_argb = rd::ui::kGlideRainTopArgb;
+                    const i32 bot_argb = rd::ui::kGlideRainBottomArgb;
+                    const SceneVertex v0 =
+                        make_screen_vert(a.screen_x + nx, a.screen_y + ny, 0.0f, 0.0f, 10, top_argb, bot_argb, flags);
+                    const SceneVertex v1 =
+                        make_screen_vert(b.screen_x + nx, b.screen_y + ny, 1.0f, 0.0f, 10, top_argb, bot_argb, flags);
+                    const SceneVertex v2 =
+                        make_screen_vert(b.screen_x - nx, b.screen_y - ny, 1.0f, 0.0f, 10, top_argb, bot_argb, flags);
+                    const SceneVertex v3 =
+                        make_screen_vert(a.screen_x - nx, a.screen_y - ny, 0.0f, 0.0f, 10, top_argb, bot_argb, flags);
+                    const u32 gid = next_group_id++;
+                    prev_blend_gid = 0;
+                    push_bucket_tri(d, v0, v1, v2, gid);
+                    push_bucket_tri(d, v0, v2, v3, gid);
+                    continue;
+                }
                 const f32 s0 = (op == 13) ? static_cast<f32>((payload[0] >> 8) & 255u) : 0.0f;
                 const f32 s1 = (op == 13) ? static_cast<f32>((payload[1] >> 8) & 255u) : 0.0f;
                 const f32 col = (op == 13) ? 0.0f : static_cast<f32>(payload[0] & 255u);
@@ -765,15 +828,52 @@ void GlRaceRenderer::render_scene_viewport(const EngineContext& ctx, std::size_t
                 const i32 byte_off = sheet_base + page_offset;
                 const f32 fu0 = static_cast<f32>(u0), fv0 = static_cast<f32>(v0);
                 const f32 fu1 = static_cast<f32>(u1), fv1 = static_cast<f32>(v1);
+                i32 mode = 4;
+                if (use_3dfx) {
+                    if (op == 7 && obj_role == 5u) {
+                        mode = 7; // 0x1A additive snow
+                        lut_id = (pi & 1u) ? 0x7F : 0x3F;
+                    } else if (op == 7) {
+                        const auto mat = rd::ui::classify_glide_race_billboard(
+                            sheet_idx, static_cast<i32>((u0 + u1) * 0.5),
+                            static_cast<i32>((v0 + v1) * 0.5));
+                        switch (mat.kind) {
+                        case rd::ui::GlideBlendKind::additive:
+                            mode = 7;
+                            lut_id = mat.alpha;
+                            break;
+                        case rd::ui::GlideBlendKind::darken:
+                            mode = 8;
+                            lut_id = mat.alpha;
+                            break;
+                        case rd::ui::GlideBlendKind::translucent:
+                            mode = 6;
+                            lut_id = mat.alpha;
+                            break;
+                        case rd::ui::GlideBlendKind::opaque:
+                            mode = 2;
+                            lut_id = 0;
+                            break;
+                        case rd::ui::GlideBlendKind::cutout:
+                        default:
+                            mode = 3;
+                            lut_id = 2;
+                            break;
+                        }
+                    } else {
+                        mode = 3; // arrow / driver name chromakey-0 cutout
+                        lut_id = 2;
+                    }
+                }
                 const SceneVertex a =
-                    make_screen_vert(pv.screen_x - half_w, pv.screen_y - half_h, fu0, fv0, 4, lut_id, byte_off, 2);
+                    make_screen_vert(pv.screen_x - half_w, pv.screen_y - half_h, fu0, fv0, mode, lut_id, byte_off, 2);
                 const SceneVertex b =
-                    make_screen_vert(pv.screen_x + half_w, pv.screen_y - half_h, fu1, fv0, 4, lut_id, byte_off, 2);
+                    make_screen_vert(pv.screen_x + half_w, pv.screen_y - half_h, fu1, fv0, mode, lut_id, byte_off, 2);
                 const SceneVertex c =
-                    make_screen_vert(pv.screen_x + half_w, pv.screen_y + half_h, fu1, fv1, 4, lut_id, byte_off, 2);
+                    make_screen_vert(pv.screen_x + half_w, pv.screen_y + half_h, fu1, fv1, mode, lut_id, byte_off, 2);
                 const SceneVertex e =
-                    make_screen_vert(pv.screen_x - half_w, pv.screen_y + half_h, fu0, fv1, 4, lut_id, byte_off, 2);
-                const u32 gid = next_group_id++;
+                    make_screen_vert(pv.screen_x - half_w, pv.screen_y + half_h, fu0, fv1, mode, lut_id, byte_off, 2);
+                const u32 gid = (mode >= 4) ? next_group_id++ : 0u;
                 prev_blend_gid = 0;
                 push_bucket_tri(d, a, b, c, gid);
                 push_bucket_tri(d, a, c, e, gid);
@@ -798,14 +898,51 @@ void GlRaceRenderer::render_scene_viewport(const EngineContext& ctx, std::size_t
                 }
                 i32 d = static_cast<i32>(depth_sum) >> 4;
                 i32 mode, lut_id, flags;
+                i32 byte_off = 0;
                 f32 u, v;
                 if (op == 20) {
                     if (material >= 100) d -= 76;
+                    flags = 2;
+                    const u8 shade_byte = static_cast<u8>(payload & 255u);
                     mode = 5;
                     lut_id = 1; // .SHD (tiremarks & car shadows)
-                    flags = 2;
-                    u = static_cast<f32>(payload & 255u);
+                    u = static_cast<f32>(shade_byte);
                     v = 0.0f;
+                    if (use_3dfx) {
+                        i32 argb = 0;
+                        if (obj_role == 1u) {
+                            if (rd::ui::glide_ghost_additive_color(shade_byte,
+                                                                   ctx.primary_surface.palette,
+                                                                   argb)) {
+                                mode = 10;
+                                lut_id = argb;
+                                byte_off = argb;
+                                u = 0.0f;
+                            }
+                        } else if (obj_role == 3u) {
+                            if (rd::ui::glide_skid_darken_color(shade_byte, argb)) {
+                                mode = 11;
+                                lut_id = argb;
+                                u = 0.0f;
+                            }
+                        } else if (obj_role == 2u) {
+                            if (rd::ui::glide_shadow_translucent_color(0x20u,
+                                                                       ctx.primary_surface.palette,
+                                                                       argb)) {
+                                mode = 9;
+                                lut_id = argb;
+                                u = 0.0f;
+                            }
+                        } else {
+                            if (rd::ui::glide_shadow_translucent_color(shade_byte,
+                                                                       ctx.primary_surface.palette,
+                                                                       argb)) {
+                                mode = 9;
+                                lut_id = argb;
+                                u = 0.0f;
+                            }
+                        }
+                    }
                 } else {
                     apply_primitive_material_bias(d, material);
                     mode = 1;
@@ -816,9 +953,9 @@ void GlRaceRenderer::render_scene_viewport(const EngineContext& ctx, std::size_t
                 }
                 const u32 gid = (mode >= 4) ? alloc_3d_blend_gid(op, d, vi) : 0u;
                 if (mode < 4) prev_blend_gid = 0;
-                push_bucket_tri(d, make_clip_vert(p0, u, v, mode, lut_id, 0, flags),
-                                make_clip_vert(p1, u, v, mode, lut_id, 0, flags),
-                                make_clip_vert(p2, u, v, mode, lut_id, 0, flags), gid);
+                push_bucket_tri(d, make_clip_vert(p0, u, v, mode, lut_id, byte_off, flags),
+                                make_clip_vert(p1, u, v, mode, lut_id, byte_off, flags),
+                                make_clip_vert(p2, u, v, mode, lut_id, byte_off, flags), gid);
             } else {
                 // Opcodes 17, 18, 19, 21, 22, 23: textured triangles
                 i32 uv[6]{};
@@ -855,9 +992,43 @@ void GlRaceRenderer::render_scene_viewport(const EngineContext& ctx, std::size_t
                     if (op == 22 || op == 23) d -= 80;
                     if (material >= 100) d -= 92;
                 }
-                const i32 mode = opaque ? 2 : (cutout ? 3 : 4);
-                const i32 lut_id = opaque ? 0 : (cutout ? 2 : 1); // .SHD for op 19/23
-                const i32 flags = opaque ? 1 : 2;
+                i32 mode = opaque ? 2 : (cutout ? 3 : 4);
+                i32 lut_id = opaque ? 0 : (cutout ? 2 : 1); // .SHD for op 19/23
+                i32 flags = opaque ? 1 : 2;
+                if (use_3dfx) {
+                    const auto mat = rd::ui::classify_glide_race_triangle(
+                        track_idx, sheet_idx, op, uv[0], uv[1], uv[2], uv[3], uv[4], uv[5],
+                        static_cast<i32>(page_offset));
+                    switch (mat.kind) {
+                    case rd::ui::GlideBlendKind::opaque:
+                        mode = 2;
+                        lut_id = 0;
+                        flags = 1;
+                        break;
+                    case rd::ui::GlideBlendKind::cutout:
+                        mode = 3;
+                        lut_id = 2;
+                        flags = 2;
+                        break;
+                    case rd::ui::GlideBlendKind::translucent:
+                        mode = 6;
+                        lut_id = mat.alpha;
+                        flags = 2;
+                        break;
+                    case rd::ui::GlideBlendKind::additive:
+                        mode = 7;
+                        lut_id = mat.alpha;
+                        flags = 2;
+                        break;
+                    case rd::ui::GlideBlendKind::darken:
+                        mode = 8;
+                        lut_id = mat.alpha;
+                        flags = 2;
+                        break;
+                    default:
+                        break;
+                    }
+                }
                 const i32 byte_off = sheet_base + static_cast<i32>(page_offset);
                 const u32 gid = (mode >= 4) ? alloc_3d_blend_gid(op, d, vi) : 0u;
                 if (mode < 4) prev_blend_gid = 0;
@@ -2300,10 +2471,13 @@ void GlRaceRenderer::render_race(EngineContext& ctx, int fb_w, int fb_h, const E
     }
 
     const u64 t_sync_start = SDL_GetTicksNS();
-    pipeline_.sync_sheets(ctx.lisa.textures);
+    const bool use_3dfx = target.glide.effects_enabled && ensure_tfx_race_textures(ctx);
+    last_frame_3dfx_ = use_3dfx;
+    pipeline_.sync_sheets(use_3dfx ? tfx_race_textures_ : ctx.lisa.textures);
     pipeline_.sync_palette(ctx.primary_surface.palette);
     const auto& r = w.raster;
     pipeline_.sync_luts({r.table, r.shade, r.transparency, r.panel_lookup});
+    pipeline_.set_glide_state({use_3dfx, target.glide.bilinear_filter});
     if (cfg.hd_textures && artwork_enabled_ && shared_textures_ && !shared_textures_->empty()) {
         std::array<f32, 3> env_scale{1.0f, 1.0f, 1.0f};
         std::array<f32, 3> env_bias{0.0f, 0.0f, 0.0f};
@@ -2318,7 +2492,7 @@ void GlRaceRenderer::render_race(EngineContext& ctx, int fb_w, int fb_h, const E
         const RectI& vp = layout.views[v];
         pipeline_.set_viewport_top_down(to_pixel_rect(vp), true);
         render_scene_viewport(ctx, static_cast<std::size_t>(v), vp, layout.scale_x, layout.scale_y,
-                              layout.depth_bias, interp, alpha, cfg.repair_track_seams,
+                              layout.depth_bias, interp, alpha, cfg.repair_track_seams, use_3dfx,
                               v == 0 ? target.camera_override : nullptr);
     }
 
