@@ -370,7 +370,7 @@ void test_settings_menu_and_btz_safety(const std::filesystem::path& tmp) {
             "HD FONTS must default to AUTO with HD CHROME enabled");
     require(cfg.enabled_packs.empty(), "installed packs must be opt-in");
     cfg.enabled_packs = {"z_base", "a_override"};
-    menu.open(cfg, false, false);
+    menu.open(cfg, false, false, {}, {}, {}, true);
     require(menu.current_page_id() == "hub", "settings menu must open on hub page");
     require(menu.row_count() == 8 && menu.controller().subpage_count() == 1,
             "hub page must have 8 rows on one page");
@@ -424,13 +424,16 @@ void test_settings_menu_and_btz_safety(const std::filesystem::path& tmp) {
     require(r.page_changed && !r.close_requested && menu.current_page_id() == "hub",
             "cancel on display subpage must pop to hub");
 
-    // Enter GRAPHICS and change all seven options.
-    require(menu.enter_page("graphics") && menu.row_count() == 8 && menu.controller().subpage_count() == 1,
-            "all 8 graphics rows must fit on one page");
+    // Enter GRAPHICS and change all nine options across both subpages.
+    require(menu.enter_page("graphics") && menu.row_count() == 10 &&
+                menu.controller().subpage_count() == 2,
+            "graphics page must have 10 rows split across 2 subpages");
     require(menu.row_label(4) == "HD CHROME" && menu.row_value(4) == "ON");
     require(menu.row_label(5) == "HD FONTS" && menu.row_value(5) == "AUTO");
     require(menu.row_label(6) == "HD TEXTURES" && menu.row_value(6) == "ON");
-    require(menu.row_label(7) == "BACK");
+    require(menu.row_label(7) == "3DFX EFFECTS" && menu.row_value(7) == "AUTO");
+    require(menu.row_label(8) == "3D TEX FILTER" && menu.row_value(8) == "AUTO");
+    require(menu.row_label(9) == "BACK");
     for (int row = 0; row < 5; ++row) {
         menu.select_row(row);
         r = menu.handle_input(rd::enhanced::MenuInput::right);
@@ -465,6 +468,24 @@ void test_settings_menu_and_btz_safety(const std::filesystem::path& tmp) {
             "HD FONTS ON must select beveled text with HD CHROME disabled");
     require(menu.working_config().menu_backdrop_aspect == rd::enhanced::MenuBackdropAspect::aspect_4_3,
             "backdrop aspect cycle mismatch");
+    menu.select_row(7);
+    r = menu.handle_input(rd::enhanced::MenuInput::right);
+    require(r.live_apply && r.notice_text.empty() && menu.row_value(7) == "ON" &&
+                menu.working_config().tfx_effects == rd::enhanced::TfxEffectsMode::on,
+            "3DFX EFFECTS ON failed when .TFX is available");
+    r = menu.handle_input(rd::enhanced::MenuInput::right);
+    require(r.live_apply && menu.row_value(7) == "OFF" &&
+                menu.working_config().tfx_effects == rd::enhanced::TfxEffectsMode::off,
+            "3DFX EFFECTS OFF failed");
+    menu.select_row(8);
+    r = menu.handle_input(rd::enhanced::MenuInput::right);
+    require(r.live_apply && menu.row_value(8) == "NEAREST" &&
+                menu.working_config().texture_filter_3d == rd::enhanced::TextureFilter3D::nearest,
+            "3D TEX FILTER NEAREST failed");
+    r = menu.handle_input(rd::enhanced::MenuInput::right);
+    require(r.live_apply && menu.row_value(8) == "BILINEAR" &&
+                menu.working_config().texture_filter_3d == rd::enhanced::TextureFilter3D::bilinear,
+            "3D TEX FILTER BILINEAR failed");
     menu.handle_input(rd::enhanced::MenuInput::cancel);
 
     // Enter PERFORMANCE subpage and cycle all 4 rows
@@ -527,6 +548,23 @@ void test_settings_menu_and_btz_safety(const std::filesystem::path& tmp) {
     require(r.live_apply && r.save_requested && menu.working_config() == cfg,
             "reset_defaults YES must reset settings, preserve pack selection and request save");
     require(menu.working_config().repair_track_seams, "repair_track_seams must default to true");
+    require(menu.working_config().tfx_effects == rd::enhanced::TfxEffectsMode::auto_select &&
+                menu.working_config().texture_filter_3d ==
+                    rd::enhanced::TextureFilter3D::auto_select,
+            "reset_defaults must restore 3DFX EFFECTS and 3D TEX FILTER to AUTO");
+
+    // Verify missing-.TFX notice when selecting 3DFX EFFECTS = ON without a .TFX patch.
+    {
+        rd::enhanced::EnhancedSettingsMenu no_tfx_menu;
+        no_tfx_menu.open(cfg, false, false, {}, {}, {}, false);
+        require(no_tfx_menu.enter_page("graphics"), "enter graphics failed (no tfx)");
+        no_tfx_menu.select_row(7);
+        const auto nr = no_tfx_menu.handle_input(rd::enhanced::MenuInput::right);
+        require(nr.live_apply &&
+                    no_tfx_menu.working_config().tfx_effects == rd::enhanced::TfxEffectsMode::on &&
+                    nr.notice_text == "NO .TFX PATCH INSTALLED - USING SOFTWARE SHADING",
+                "missing-.TFX notice did not trigger when setting 3DFX EFFECTS to ON");
+    }
 
     // Asset Packs subpage: toggle, reorder, live reload, rescan, and empty-state banner.
     {
@@ -3529,6 +3567,9 @@ void test_classic_3dfx_config_preset() {
     require(!cfg.procedural_chrome && cfg.hd_fonts == HdFonts::lft && !cfg.hd_textures &&
                 !cfg.use_hd_fonts(),
             "Classic 3Dfx must disable HD chrome, fonts, and textures");
+    require(cfg.tfx_effects == TfxEffectsMode::on &&
+                cfg.texture_filter_3d == TextureFilter3D::bilinear,
+            "Classic 3Dfx must lock tfx_effects=on and texture_filter_3d=bilinear");
     require(cfg.classic_resolution == ClassicResolution::res_640x480 && !cfg.repair_track_seams &&
                 !cfg.perf_overlay,
             "Classic 3Dfx must lock 640x480 resolution and disable seam stitch/perf overlay");
@@ -3549,6 +3590,64 @@ void test_classic_3dfx_config_preset() {
     require(compute_hud_scale(480, cfg.hud_scale) == 1,
             "Classic 3Dfx HUD scale at 480p must be 1");
     std::cout << "  [OK] Classic 3Dfx preset config & 640x480 4:3 layout verified\n";
+}
+
+void test_step4_3dfx_config_and_resolution(const std::filesystem::path& tmp) {
+    using namespace rd::enhanced;
+    // 1. Full truth table for use_3dfx_effects and use_3d_bilinear.
+    constexpr TfxEffectsMode kModes[3] = {
+        TfxEffectsMode::auto_select, TfxEffectsMode::on, TfxEffectsMode::off};
+    constexpr TextureFilter3D kFilters[3] = {
+        TextureFilter3D::auto_select, TextureFilter3D::nearest, TextureFilter3D::bilinear};
+    for (bool avail : {false, true}) {
+        for (auto mode : kModes) {
+            for (auto flt : kFilters) {
+                EnhancedConfig c{};
+                c.tfx_effects = mode;
+                c.texture_filter_3d = flt;
+                const bool expect_fx = avail && (mode != TfxEffectsMode::off);
+                const bool expect_bilin = (flt == TextureFilter3D::bilinear) ||
+                                          (flt == TextureFilter3D::auto_select && expect_fx);
+                require(c.use_3dfx_effects(avail) == expect_fx,
+                        "use_3dfx_effects truth table mismatch");
+                require(c.use_3d_bilinear(avail) == expect_bilin,
+                        "use_3d_bilinear truth table mismatch");
+            }
+        }
+    }
+
+    // 2. JSON round-trip for every enum combination.
+    const auto cfg_path = tmp / "step4_enhanced.json";
+    for (auto mode : kModes) {
+        for (auto flt : kFilters) {
+            EnhancedConfig saved{};
+            saved.tfx_effects = mode;
+            saved.texture_filter_3d = flt;
+            std::string err;
+            require(save_enhanced_config(cfg_path, saved, &err),
+                    "save_enhanced_config failed: " + err);
+            EnhancedConfig loaded{};
+            require(load_enhanced_config(cfg_path, loaded, &err),
+                    "load_enhanced_config failed: " + err);
+            require(loaded.tfx_effects == mode && loaded.texture_filter_3d == flt,
+                    "3Dfx config JSON round-trip mismatch");
+        }
+    }
+
+    // 3. Backwards-compatible load when keys are omitted -> defaults to auto_select.
+    const auto legacy_path = tmp / "step4_legacy.json";
+    {
+        std::ofstream out(legacy_path);
+        out << R"({"schema_version":1,"hd_textures":false})" << '\n';
+    }
+    EnhancedConfig legacy{};
+    std::string err;
+    require(load_enhanced_config(legacy_path, legacy, &err),
+            "load_enhanced_config legacy failed: " + err);
+    require(!legacy.hd_textures && legacy.tfx_effects == TfxEffectsMode::auto_select &&
+                legacy.texture_filter_3d == TextureFilter3D::auto_select,
+            "legacy enhanced.json without 3Dfx keys must default both to auto");
+    std::cout << "  [OK] Step 4 3Dfx config truth table, JSON round-trip & legacy defaults verified\n";
 }
 
 } // namespace
@@ -3583,6 +3682,7 @@ int main() {
         test_phase6_config(tmp.path);
         test_phase7_custom_sessions(tmp.path);
         test_classic_3dfx_config_preset();
+        test_step4_3dfx_config_and_resolution(tmp.path);
         std::cout << "rd_enhanced_tests: ALL PASSED\n";
         return 0;
     } catch (const std::exception& e) {

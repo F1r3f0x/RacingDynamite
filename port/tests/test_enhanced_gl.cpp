@@ -3474,10 +3474,10 @@ int main(int argc, char** argv) {
                                 "SHARP VECTOR MENU BANDS / ROUNDED CORNERS / IRIS WAVE",
                         "HD CHROME label or tooltip missing from retail font checks");
                 smenu.select_row(5);
-                require(smenu.row_count() == 8 && smenu.controller().subpage_count() == 1 &&
+                require(smenu.row_count() == 10 && smenu.controller().subpage_count() == 2 &&
                             smenu.row_label(smenu.selected_row()) == "HD FONTS" &&
                             smenu.row_value(smenu.selected_row()) == "AUTO",
-                        "Graphics must show eight rows with HD FONTS on row 5");
+                        "Graphics must show ten rows across two subpages with HD FONTS on row 5");
                 auto draw_graphics = [&](bool procedural, bool fonts, bool closed) {
                     ui_renderer.set_procedural_chrome(procedural);
                     ui_renderer.set_hd_fonts(fonts);
@@ -3488,8 +3488,8 @@ int main(int argc, char** argv) {
                         closed ? "" : "Settings");
                 };
                 check_menu_iris(gl, ui_renderer, "Graphics settings", draw_graphics, {.row = 5});
-                require(ui_renderer.menu_renderer().hit_rects().size() == 8,
-                        "Graphics must have eight visible hit targets");
+                require(ui_renderer.menu_renderer().hit_rects().size() == 7,
+                        "Graphics Page 1 must have seven visible hit targets");
                 ndlg.open("127.0.0.1:24700", false, true);
                 auto draw_network = [&](bool procedural, bool fonts, bool closed) {
                     ui_renderer.set_procedural_chrome(procedural);
@@ -4083,6 +4083,242 @@ int main(int argc, char** argv) {
                         gl.DeleteFramebuffers(1, &cfbo);
                         gl.DeleteTextures(1, &ctex);
                         std::cout << "  [OK] Step 3 Classic 3Dfx Edition GL verified (pages 24/23/10/15/16/21, 640x480 4:3 race, wide_panel HUD 1x)\n";
+                    }
+
+                    // Step 4: Enhanced Edition 3Dfx toggles (CANADA 1280x720 Hor+ + Phase 6 HD .TEX
+                    // + F2 -> Graphics Page 1 & Page 2 layout / non-overlapping 2-column hit rects).
+                    {
+                        constexpr int S4W = 1280, S4H = 720;
+                        GLuint s4fbo = 0, s4tex = 0;
+                        gl.GenFramebuffers(1, &s4fbo);
+                        gl.GenTextures(1, &s4tex);
+                        gl.BindTexture(GL_TEXTURE_2D, s4tex);
+                        gl.TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, S4W, S4H, 0, GL_RGBA,
+                                      GL_UNSIGNED_BYTE, nullptr);
+                        gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+                        gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+                        gl.BindFramebuffer(GL_FRAMEBUFFER, s4fbo);
+                        gl.FramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
+                                                s4tex, 0);
+                        require(gl.CheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE,
+                                "Step 4 test FBO incomplete");
+                        gl.BindFramebuffer(GL_FRAMEBUFFER, 0);
+
+                        // 1. CANADA 1280x720 Hor+ with staged Phase 6 HD .TEX pack across 4 combinations.
+                        rd::enhanced::EnhancedClock sclk;
+                        rd::enhanced::EnhancedVideoProxy svid;
+                        svid.set_suppress_race_present(true);
+                        rd::headless::HeadlessInputSource sinp_raw;
+                        rd::enhanced::EnhancedInputProxy sinp(sinp_raw);
+                        rd::EngineContext sctx;
+                        sctx.services.clock = &sclk;
+                        sctx.services.video = &svid;
+                        sctx.services.input = &sinp;
+                        sctx.services.vfs = &vfs;
+                        rd::Engine seng(sctx);
+                        require(seng.init(), "Step 4 engine.init failed");
+                        sctx.intro.requested = false;
+                        for (int i = 0; i < 20 && sctx.game.menu_state != 1; ++i) {
+                            sclk.advance_realtime_ns(16'000'000ull);
+                            require(seng.tick(), "Step 4 menu tick failed");
+                        }
+                        sctx.menu.selections[23] = 0;
+                        sctx.menu.selections[18] = 1;
+                        sctx.menu.selections[15] = 0; // CANADA
+                        sctx.menu.values[10][0] = 0;
+                        sctx.menu.values[10][1] = 3;
+                        sctx.menu.pending_callback = 2;
+                        sctx.menu.transition_timers[1] = 28.8;
+                        for (int i = 0; i < 60 && !sctx.world.timing.active; ++i) {
+                            sclk.advance_realtime_ns(16'000'000ull);
+                            require(seng.tick(), "Step 4 race start failed: " +
+                                                     sctx.world.load_error);
+                        }
+                        require(sctx.world.timing.active, "Step 4 did not enter CANADA race");
+                        for (int t = 0; t < 8; ++t) {
+                            sclk.advance_one_race_step();
+                            require(seng.tick(), "Step 4 race tick failed");
+                        }
+
+                        const char* scratch_env = std::getenv("RACING_BUILD_SCRATCH");
+                        const std::filesystem::path s4_root =
+                            (scratch_env && *scratch_env ? std::filesystem::path(scratch_env)
+                                                         : std::filesystem::temp_directory_path()) /
+                            "rd_step4_hd_pack_test";
+                        std::error_code ec;
+                        std::filesystem::remove_all(s4_root, ec);
+                        const auto s4_pack = s4_root / "s4_hd";
+                        std::filesystem::create_directories(s4_pack / "textures", ec);
+                        {
+                            auto crc32 = [](const rd::u8* data, std::size_t n) {
+                                rd::u32 c = 0xFFFFFFFFu;
+                                for (std::size_t i = 0; i < n; ++i) {
+                                    c ^= data[i];
+                                    for (int b = 0; b < 8; ++b)
+                                        c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
+                                }
+                                return c ^ 0xFFFFFFFFu;
+                            };
+                            auto push_be32 = [](std::vector<rd::u8>& v, rd::u32 x) {
+                                v.push_back(static_cast<rd::u8>((x >> 24) & 0xFF));
+                                v.push_back(static_cast<rd::u8>((x >> 16) & 0xFF));
+                                v.push_back(static_cast<rd::u8>((x >> 8) & 0xFF));
+                                v.push_back(static_cast<rd::u8>(x & 0xFF));
+                            };
+                            auto push_chunk = [&](std::vector<rd::u8>& v, const char tag[4],
+                                                  const std::vector<rd::u8>& payload) {
+                                push_be32(v, static_cast<rd::u32>(payload.size()));
+                                const std::size_t start = v.size();
+                                v.insert(v.end(), tag, tag + 4);
+                                v.insert(v.end(), payload.begin(), payload.end());
+                                push_be32(v, crc32(v.data() + start, v.size() - start));
+                            };
+                            std::vector<rd::u8> png = {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
+                            push_chunk(png, "IHDR", {0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0});
+                            const rd::u8 raw[5] = {0, 32, 220, 240, 255};
+                            rd::u32 s1 = 1, s2 = 0;
+                            for (rd::u8 x : raw) {
+                                s1 = (s1 + x) % 65521u;
+                                s2 = (s2 + s1) % 65521u;
+                            }
+                            std::vector<rd::u8> z = {0x78, 0x01, 0x01, 0x05, 0x00, 0xFA, 0xFF,
+                                                     raw[0], raw[1], raw[2], raw[3], raw[4]};
+                            push_be32(z, (s2 << 16) | s1);
+                            push_chunk(png, "IDAT", z);
+                            push_chunk(png, "IEND", {});
+                            std::ofstream pf(s4_pack / "textures" / "canada_p0.png",
+                                             std::ios::binary);
+                            pf.write(reinterpret_cast<const char*>(png.data()),
+                                     static_cast<std::streamsize>(png.size()));
+                            require(pf.good(), "Step 4 HD PNG write failed");
+                            std::ofstream mf(s4_pack / "pack.json", std::ios::binary);
+                            mf << R"({"schema_version":1,"id":"s4_hd","textures":{"tex.track.canada.page.0":"textures/canada_p0.png"}})";
+                        }
+                        rd::assets::PackOptions s4popts;
+                        s4popts.cli_packs = {s4_pack};
+                        rd::assets::AssetRegistry s4reg;
+                        s4reg.load(s4popts);
+                        rd::enhanced::GlTexturePageStore s4_store;
+                        s4_store.init(gl);
+                        std::vector<std::string> s4diag;
+                        require(s4_store.stage_from_registry(s4reg, s4diag),
+                                "Step 4 HD stage_from_registry failed");
+
+                        renderer.set_tfx_patch(&tfx_bundle);
+                        renderer.set_texture_store(&s4_store);
+
+                        auto render_combo = [&](rd::enhanced::TfxEffectsMode fx,
+                                                rd::enhanced::TextureFilter3D flt,
+                                                bool expect_3dfx,
+                                                std::vector<rd::u8>& out) {
+                            rd::enhanced::EnhancedConfig cfg{};
+                            cfg.resolution_mode = rd::enhanced::ResolutionMode::custom;
+                            cfg.custom_width = S4W;
+                            cfg.custom_height = S4H;
+                            cfg.aspect_mode = rd::enhanced::AspectMode::hor_plus;
+                            cfg.hd_textures = true;
+                            cfg.tfx_effects = fx;
+                            cfg.texture_filter_3d = flt;
+                            const rd::ui::GlideRenderOptions glide{
+                                cfg.use_3dfx_effects(tfx_bundle.loaded),
+                                cfg.use_3d_bilinear(tfx_bundle.loaded)};
+                            while (gl.GetError() != GL_NO_ERROR) {}
+                            renderer.render_race(sctx, S4W, S4H, cfg, nullptr, 1.0,
+                                                 {s4fbo, true, nullptr, glide});
+                            require(gl.GetError() == GL_NO_ERROR, "Step 4 race GL error");
+                            require(renderer.last_frame_3dfx() == expect_3dfx,
+                                    "Step 4 last_frame_3dfx mismatch");
+                            require(renderer.last_frame_hd_scene(),
+                                    "Step 4 expected last_frame_hd_scene() with HD .TEX pack");
+                            out.resize(static_cast<std::size_t>(S4W) * S4H * 4u);
+                            gl.BindFramebuffer(GL_FRAMEBUFFER, s4fbo);
+                            gl.PixelStorei(GL_PACK_ALIGNMENT, 4);
+                            gl.ReadPixels(0, 0, S4W, S4H, GL_RGBA, GL_UNSIGNED_BYTE, out.data());
+                            gl.BindFramebuffer(GL_FRAMEBUFFER, 0);
+                            require(has_non_black(out, S4W, S4H / 4, (S4H * 3) / 4, S4W / 4,
+                                                  (S4W * 3) / 4),
+                                    "Step 4 rendered blank race frame");
+                        };
+
+                        std::vector<rd::u8> img_auto_auto, img_on_near, img_off_bilin, img_off_near;
+                        render_combo(rd::enhanced::TfxEffectsMode::auto_select,
+                                     rd::enhanced::TextureFilter3D::auto_select, true,
+                                     img_auto_auto);
+                        render_combo(rd::enhanced::TfxEffectsMode::on,
+                                     rd::enhanced::TextureFilter3D::nearest, true, img_on_near);
+                        render_combo(rd::enhanced::TfxEffectsMode::off,
+                                     rd::enhanced::TextureFilter3D::bilinear, false, img_off_bilin);
+                        render_combo(rd::enhanced::TfxEffectsMode::off,
+                                     rd::enhanced::TextureFilter3D::nearest, false, img_off_near);
+                        require(img_auto_auto != img_on_near,
+                                "Step 4 (auto,auto) and (on,nearest) must produce distinct output");
+                        require(img_off_bilin != img_off_near,
+                                "Step 4 (off,bilinear) and (off,nearest) must produce distinct output");
+                        require(img_auto_auto != img_off_near,
+                                "Step 4 (auto,auto) and (off,nearest) must produce distinct output");
+
+                        renderer.set_texture_store(nullptr);
+                        renderer.set_tfx_patch(nullptr);
+                        s4_store.shutdown();
+                        std::filesystem::remove_all(s4_root, ec);
+                        seng.shutdown();
+
+                        // 2. F2 -> Graphics Page 1 (rows 0..6) and Page 2 (rows 7..9) with 3Dfx backdrop.
+                        rd::enhanced::HdInGameMenuRenderer s4_menu_ren;
+                        std::string s4err;
+                        require(s4_menu_ren.init(gl, &s4err) && s4_menu_ren.load_assets(vfs, &s4err),
+                                "Step 4 HdInGameMenuRenderer init failed: " + s4err);
+                        require(s4_menu_ren.backdrop().apply_tfx_patch(tfx_bundle),
+                                "Step 4 backdrop apply_tfx_patch failed");
+                        ui_renderer.set_menu_assets(&s4_menu_ren.menu_assets());
+
+                        rd::enhanced::EnhancedSettingsMenu smenu;
+                        rd::enhanced::EnhancedConfig scfg{};
+                        smenu.open(scfg, false, false, {}, {}, {}, true);
+                        require(smenu.enter_page("graphics"), "Step 4 enter graphics failed");
+                        require(smenu.controller().subpage_count() == 2,
+                                "Step 4 graphics must have 2 subpages");
+
+                        // Render Page 1 (row 0 selected)
+                        smenu.select_row(0);
+                        while (gl.GetError() != GL_NO_ERROR) {}
+                        require(ui_renderer.draw_settings_screen(
+                                    s4_menu_ren.pipeline(), s4_menu_ren.backdrop(),
+                                    s4_menu_ren.band_compositor(), S4W, S4H, smenu,
+                                    rd::ui::BackdropAspect::cover, 0.0f, {}, 0.5, {true, true}),
+                                "Step 4 draw_settings_screen Page 1 failed");
+                        require(gl.GetError() == GL_NO_ERROR,
+                                "Step 4 draw_settings_screen Page 1 GL error");
+                        require(ui_renderer.menu_renderer().hit_rects().size() == 7u,
+                                "Step 4 graphics Page 1 must render 7 rows (0..6)");
+
+                        // Render Page 2 (row 7 selected) and verify non-overlapping 2-column rects.
+                        smenu.select_row(7);
+                        while (gl.GetError() != GL_NO_ERROR) {}
+                        require(ui_renderer.draw_settings_screen(
+                                    s4_menu_ren.pipeline(), s4_menu_ren.backdrop(),
+                                    s4_menu_ren.band_compositor(), S4W, S4H, smenu,
+                                    rd::ui::BackdropAspect::cover, 0.0f, {}, 0.5, {true, true}),
+                                "Step 4 draw_settings_screen Page 2 failed");
+                        require(gl.GetError() == GL_NO_ERROR,
+                                "Step 4 draw_settings_screen Page 2 GL error");
+                        const auto& p2_hits = ui_renderer.menu_renderer().hit_rects();
+                        require(p2_hits.size() == 3u,
+                                "Step 4 graphics Page 2 must render 3 rows (7..9)");
+                        for (const auto& h : p2_hits) {
+                            if (h.item_index == 7 || h.item_index == 8) {
+                                require(h.label_rect.w > 0 && h.value_rect.w > 0,
+                                        "Step 4 Page 2 cycler hit rect missing");
+                                require(h.label_rect.x + h.label_rect.w <= h.value_rect.x,
+                                        "Step 4 Page 2 2-column label/value hit rects overlap");
+                            }
+                        }
+
+                        ui_renderer.set_menu_assets(nullptr);
+                        s4_menu_ren.shutdown();
+                        gl.DeleteFramebuffers(1, &s4fbo);
+                        gl.DeleteTextures(1, &s4tex);
+                        std::cout << "  [OK] Step 4 Enhanced 3Dfx toggles GL verified (CANADA 1280x720 Hor+ + HD .TEX x4 combos, F2->Graphics Page 1 & Page 2)\n";
                     }
                 } else {
                     std::cout << "  [SKIP] Step 2 3Dfx Glide race test (../3DFX not found)\n";

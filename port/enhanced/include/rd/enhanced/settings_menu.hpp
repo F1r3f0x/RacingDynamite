@@ -88,7 +88,8 @@ class EnhancedSettingsMenu {
     void open(const EnhancedConfig& current, bool classic_graphics = false,
               bool debug_overlay = false, std::vector<PackMenuEntry> available_packs = {},
               std::vector<TrackOverrideMenuEntry> available_tracks = {},
-              std::vector<CarOverrideMenuEntry> available_cars = {});
+              std::vector<CarOverrideMenuEntry> available_cars = {},
+              bool tfx_available = false);
     void set_available_packs(std::vector<PackMenuEntry> available_packs);
     void set_available_tracks(std::vector<TrackOverrideMenuEntry> available_tracks);
     void set_available_cars(std::vector<CarOverrideMenuEntry> available_cars);
@@ -122,6 +123,7 @@ class EnhancedSettingsMenu {
     EnhancedConfig cfg_{};
     bool classic_graphics_ = false;
     bool debug_overlay_ = false;
+    bool tfx_available_ = false;
     bool dirty_ = false;
     int preset_index_ = 0;
     std::vector<PackMenuEntry> available_packs_;

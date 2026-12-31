@@ -525,6 +525,16 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
     // Wire Enhanced Clay Network Game Dialog when running interactively with OpenGL.
     const EnhancedConfig* active_cfg_ptr = nullptr;
     bool classic_graphics = false;
+    auto enhanced_glide_options = [&]() noexcept -> rd::ui::GlideRenderOptions {
+        if (is_classic_3dfx) return {true, true};
+        const EnhancedConfig& c = active_cfg_ptr ? *active_cfg_ptr : enh_profile.config();
+        return {c.use_3dfx_effects(tfx_bundle.loaded), c.use_3d_bilinear(tfx_bundle.loaded)};
+    };
+    auto current_glide_options = [&]() noexcept -> rd::ui::GlideRenderOptions {
+        if (is_classic_3dfx) return {true, true};
+        if (classic_graphics) return {false, false};
+        return enhanced_glide_options();
+    };
     bool installed_net_prompt = false;
     bool net_default_join = false;
     struct NetPromptGuard {
@@ -708,9 +718,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                         (active_cfg_ptr->menu_backdrop_aspect == MenuBackdropAspect::aspect_4_3)
                             ? rd::ui::BackdropAspect::aspect_4_3
                             : rd::ui::BackdropAspect::cover;
-                    const rd::ui::GlideRenderOptions net_glide =
-                        is_classic_3dfx ? rd::ui::GlideRenderOptions{true, true}
-                                        : rd::ui::GlideRenderOptions{};
+                    const rd::ui::GlideRenderOptions net_glide = current_glide_options();
                     drew_net_screen = ui_renderer.draw_network_screen(
                         hd_menu_renderer.pipeline(), hd_menu_renderer.backdrop(),
                         hd_menu_renderer.band_compositor(), fb_w, fb_h, dlg, b_aspect, 0.0f,
@@ -1307,7 +1315,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             opened_from_page_10 = from_page_10;
             settings_menu.open(enh_profile.config(), classic_graphics, debug_overlay_open,
                                build_pack_menu_entries(), build_track_override_entries(),
-                               build_car_override_entries());
+                               build_car_override_entries(), tfx_bundle.loaded);
             status_msg.clear();
             if (play_sfx && !from_page_10 && !ctx.game.in_race) {
                 menu_sfx.play(rd::ui::MenuSoundEvent::confirm);
@@ -1919,9 +1927,10 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                                                      MenuFilter::nearest, wipe_targets.fbo[0]);
                         race_renderer.set_artwork_enabled(true);
                         ui_renderer.set_font_overrides_enabled(true);
+                        RaceRenderTarget wipe_hd_target{wipe_targets.fbo[1], true, nullptr};
+                        wipe_hd_target.glide = enhanced_glide_options();
                         race_renderer.render_race(
-                            ctx, fb_w, fb_h, cfg, &interp, alpha_used,
-                            RaceRenderTarget{wipe_targets.fbo[1], true, nullptr});
+                            ctx, fb_w, fb_h, cfg, &interp, alpha_used, wipe_hd_target);
                         race_renderer.set_artwork_enabled(!classic_graphics);
                         ui_renderer.set_font_overrides_enabled(!classic_graphics);
                         const GLuint from_tex =
@@ -1947,6 +1956,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                             race_renderer.render_race(ctx, fb_w, fb_h, cfg, nullptr, 1.0,
                                                       race_target);
                         } else {
+                            race_target.glide = current_glide_options();
                             if (free_cam.active) {
                                 free_cam_lisa = free_cam.to_lisa_camera();
                                 race_target.draw_hud = false;
@@ -1982,7 +1992,8 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                         : rd::ui::BackdropAspect::cover;
                 auto render_hd_menu = [&](GLuint target_fbo) {
                     return hd_menu_renderer.render(ui_renderer, enhanced_in_game_menu, ctx, fb_w,
-                                                   fb_h, cfg, dt_s, target_fbo, settings_time_s);
+                                                   fb_h, cfg, dt_s, target_fbo, settings_time_s,
+                                                   enhanced_glide_options());
                 };
 
                 menu_wipe_state = menu_wipe_for_frame(
@@ -2028,7 +2039,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                         drew_hd_menu = ui_renderer.draw_settings_screen(
                             hd_menu_renderer.pipeline(), hd_menu_renderer.backdrop(),
                             hd_menu_renderer.band_compositor(), fb_w, fb_h, settings_menu, b_aspect,
-                            0.0f, msg, settings_time_s);
+                            0.0f, msg, settings_time_s, current_glide_options());
                         drew_menu_settings_screen = drew_hd_menu;
                     } else if (want_hd) {
                         drew_hd_menu = render_hd_menu(0);
@@ -2163,9 +2174,14 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                                       (perf_data.race.view_count == 2) ? "Split" : "Solo",
                                       ctx.platform.race_paused ? " (PAUSED)" : "");
                     } else {
+                        const char* mode_tag =
+                            race_renderer.last_frame_3dfx()
+                                ? "Enhanced 3Dfx"
+                                : (current_glide_options().bilinear_filter ? "Enhanced Bilinear"
+                                                                           : "Enhanced RG8UI");
                         std::snprintf(info_buf, sizeof(info_buf),
-                                      "Race: %.*s [Enhanced RG8UI] %s%s",
-                                      static_cast<int>(tname.size()), tname.data(),
+                                      "Race: %.*s [%s] %s%s",
+                                      static_cast<int>(tname.size()), tname.data(), mode_tag,
                                       (perf_data.race.view_count == 2) ? "Split" : "Solo",
                                       ctx.platform.race_paused ? " (PAUSED)" : "");
                     }

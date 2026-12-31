@@ -68,6 +68,18 @@ enum class HdFonts {
     beveled_ttf,
 };
 
+enum class TfxEffectsMode {
+    auto_select = 0,
+    on = 1,
+    off = 2,
+};
+
+enum class TextureFilter3D {
+    auto_select = 0,
+    nearest = 1,
+    bilinear = 2,
+};
+
 enum class ClassicResolution {
     res_320x200 = 0,
     res_640x480 = 1,
@@ -100,6 +112,8 @@ struct EnhancedConfig {
     bool procedural_chrome = true;
     HdFonts hd_fonts = HdFonts::auto_select;
     bool hd_textures = true;
+    TfxEffectsMode tfx_effects = TfxEffectsMode::auto_select;
+    TextureFilter3D texture_filter_3d = TextureFilter3D::auto_select;
     ClassicResolution classic_resolution = ClassicResolution::res_320x200;
     bool repair_track_seams = true;
     bool perf_overlay = false;
@@ -110,6 +124,16 @@ struct EnhancedConfig {
     bool use_hd_fonts() const noexcept {
         if (hd_fonts == HdFonts::auto_select) return procedural_chrome;
         return hd_fonts == HdFonts::beveled_ttf;
+    }
+
+    bool use_3dfx_effects(bool tfx_available) const noexcept {
+        return tfx_available && tfx_effects != TfxEffectsMode::off;
+    }
+
+    bool use_3d_bilinear(bool tfx_available) const noexcept {
+        if (texture_filter_3d == TextureFilter3D::bilinear) return true;
+        if (texture_filter_3d == TextureFilter3D::nearest) return false;
+        return use_3dfx_effects(tfx_available);
     }
 
     bool operator==(const EnhancedConfig&) const = default;

@@ -181,7 +181,7 @@ void EnhancedSettingsMenu::build_pages() {
         make_subpage("nav_display", "DISPLAY", "display",
                      "WINDOW MODE / RESOLUTION / ASPECT RATIO"),
         make_subpage("nav_graphics", "GRAPHICS", "graphics",
-                     "HUD SCALE / BACKDROP / MENU FILTER / SEAMS / HD CHROME / HD FONTS"),
+                     "HUD / BACKDROP / SEAMS / HD CHROME / FONTS / TEXTURES / 3DFX"),
         make_subpage("nav_performance", "PERFORMANCE", "performance",
                      "FPS LIMIT / VSYNC / INTERPOLATION / PERF HUD"),
         make_subpage("nav_classic", "CLASSIC / DEBUG", "classic_debug",
@@ -222,7 +222,7 @@ void EnhancedSettingsMenu::build_pages() {
     graphics.id = "graphics";
     graphics.title = "GRAPHICS";
     graphics.two_column = true;
-    graphics.max_visible_rows = 8;
+    graphics.max_visible_rows = 7;
     graphics.items = {
         make_cycler("hud_scale", "HUD SCALE", {"AUTO", "1X", "2X", "3X", "4X"}, 0,
                     "INTEGER SCALE FACTOR FOR THE IN-RACE HUD OVERLAY"),
@@ -238,6 +238,11 @@ void EnhancedSettingsMenu::build_pages() {
                     "BEVELED MENU TEXT / AUTO FOLLOWS HD CHROME"),
         make_toggle("hd_textures", "HD TEXTURES", cfg_.hd_textures,
                     "USE HD 3D SCENE TEXTURE PACKS WHEN AVAILABLE"),
+        make_cycler("tfx_effects", "3DFX EFFECTS", {"AUTO", "ON", "OFF"}, 0,
+                    tfx_available_ ? "3DFX GLIDE TRANSPARENCY, ADDITIVE GLOW & SMOOTH SHADOWS"
+                                   : "REQUIRES 3DFX .TFX PATCH (IMPORT VIA SETUP OR --3DFX-DIR)"),
+        make_cycler("texture_filter_3d", "3D TEX FILTER", {"AUTO", "NEAREST", "BILINEAR"}, 0,
+                    "3D TEXTURE FILTERING / AUTO FOLLOWS 3DFX EFFECTS"),
         make_action("back", "BACK", "RETURN TO ENHANCED OPTIONS"),
     };
 
@@ -520,6 +525,12 @@ void EnhancedSettingsMenu::sync_items_from_config() {
     if (auto* it = find_item(ctrl_, "graphics", "hd_textures")) {
         it->bool_value = cfg_.hd_textures;
     }
+    if (auto* it = find_item(ctrl_, "graphics", "tfx_effects")) {
+        it->selected_option = static_cast<i32>(cfg_.tfx_effects);
+    }
+    if (auto* it = find_item(ctrl_, "graphics", "texture_filter_3d")) {
+        it->selected_option = static_cast<i32>(cfg_.texture_filter_3d);
+    }
 
     if (auto* it = find_item(ctrl_, "performance", "fps_limit")) {
         it->selected_option = static_cast<i32>(cfg_.fps_limit);
@@ -548,11 +559,13 @@ void EnhancedSettingsMenu::sync_items_from_config() {
 void EnhancedSettingsMenu::open(const EnhancedConfig& current, bool classic_graphics,
                                 bool debug_overlay, std::vector<PackMenuEntry> available_packs,
                                 std::vector<TrackOverrideMenuEntry> available_tracks,
-                                std::vector<CarOverrideMenuEntry> available_cars) {
+                                std::vector<CarOverrideMenuEntry> available_cars,
+                                bool tfx_available) {
     cfg_ = current;
     sanitize(cfg_);
     classic_graphics_ = classic_graphics;
     debug_overlay_ = debug_overlay;
+    tfx_available_ = tfx_available;
     available_packs_ = std::move(available_packs);
     available_tracks_ = std::move(available_tracks);
     available_cars_ = std::move(available_cars);
@@ -913,6 +926,17 @@ MenuStepResult EnhancedSettingsMenu::apply_event(const rd::ui::MenuStepEvent& ev
                 res.live_apply = true;
             } else if (ev.item_id == "hd_textures") {
                 cfg_.hd_textures = it->bool_value;
+                dirty_ = true;
+                res.live_apply = true;
+            } else if (ev.item_id == "tfx_effects") {
+                cfg_.tfx_effects = static_cast<TfxEffectsMode>(it->selected_option);
+                dirty_ = true;
+                res.live_apply = true;
+                if (cfg_.tfx_effects == TfxEffectsMode::on && !tfx_available_) {
+                    res.notice_text = "NO .TFX PATCH INSTALLED - USING SOFTWARE SHADING";
+                }
+            } else if (ev.item_id == "texture_filter_3d") {
+                cfg_.texture_filter_3d = static_cast<TextureFilter3D>(it->selected_option);
                 dirty_ = true;
                 res.live_apply = true;
             } else if (ev.item_id == "fps_limit") {

@@ -154,6 +154,36 @@ HdFonts parse_hd_fonts(std::string_view s) noexcept {
     return HdFonts::auto_select;
 }
 
+std::string_view to_string(TfxEffectsMode mode) noexcept {
+    switch (mode) {
+    case TfxEffectsMode::auto_select: return "auto";
+    case TfxEffectsMode::on: return "on";
+    case TfxEffectsMode::off: return "off";
+    }
+    return "auto";
+}
+
+TfxEffectsMode parse_tfx_effects(std::string_view s) noexcept {
+    if (s == "on") return TfxEffectsMode::on;
+    if (s == "off") return TfxEffectsMode::off;
+    return TfxEffectsMode::auto_select;
+}
+
+std::string_view to_string(TextureFilter3D filter) noexcept {
+    switch (filter) {
+    case TextureFilter3D::auto_select: return "auto";
+    case TextureFilter3D::nearest: return "nearest";
+    case TextureFilter3D::bilinear: return "bilinear";
+    }
+    return "auto";
+}
+
+TextureFilter3D parse_texture_filter_3d(std::string_view s) noexcept {
+    if (s == "nearest") return TextureFilter3D::nearest;
+    if (s == "bilinear") return TextureFilter3D::bilinear;
+    return TextureFilter3D::auto_select;
+}
+
 std::string_view to_string(ClassicResolution res) noexcept {
     switch (res) {
     case ClassicResolution::res_320x200: return "320x200";
@@ -281,6 +311,13 @@ bool load_enhanced_config(const std::filesystem::path& path, EnhancedConfig& out
         if (doc.contains("hd_textures") && doc["hd_textures"].is_boolean()) {
             cfg.hd_textures = doc["hd_textures"].get<bool>();
         }
+        if (doc.contains("tfx_effects") && doc["tfx_effects"].is_string()) {
+            cfg.tfx_effects = parse_tfx_effects(doc["tfx_effects"].get<std::string>());
+        }
+        if (doc.contains("texture_filter_3d") && doc["texture_filter_3d"].is_string()) {
+            cfg.texture_filter_3d =
+                parse_texture_filter_3d(doc["texture_filter_3d"].get<std::string>());
+        }
         if (doc.contains("classic_resolution") && doc["classic_resolution"].is_string()) {
             cfg.classic_resolution =
                 parse_classic_resolution(doc["classic_resolution"].get<std::string>());
@@ -339,6 +376,8 @@ bool save_enhanced_config(const std::filesystem::path& path, const EnhancedConfi
     doc["procedural_chrome"] = clean.procedural_chrome;
     doc["hd_fonts"] = to_string(clean.hd_fonts);
     doc["hd_textures"] = clean.hd_textures;
+    doc["tfx_effects"] = to_string(clean.tfx_effects);
+    doc["texture_filter_3d"] = to_string(clean.texture_filter_3d);
     doc["classic_resolution"] = to_string(clean.classic_resolution);
     doc["repair_track_seams"] = clean.repair_track_seams;
     doc["perf_overlay"] = clean.perf_overlay;
@@ -370,6 +409,8 @@ EnhancedConfig make_classic_3dfx_config() noexcept {
     cfg.procedural_chrome = false;
     cfg.hd_fonts = HdFonts::lft;
     cfg.hd_textures = false;
+    cfg.tfx_effects = TfxEffectsMode::on;
+    cfg.texture_filter_3d = TextureFilter3D::bilinear;
     cfg.classic_resolution = ClassicResolution::res_640x480;
     cfg.repair_track_seams = false;
     cfg.perf_overlay = false;
