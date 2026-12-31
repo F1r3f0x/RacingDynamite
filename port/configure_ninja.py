@@ -100,6 +100,7 @@ ENHANCED_SRCS = [
     'enhanced/src/lisa_projection.cpp',
     'enhanced/src/interpolation.cpp',
     'enhanced/src/track_seam_stitcher.cpp',
+    'enhanced/src/track_overlay_vfs.cpp',
 ]
 UI_CORE_SRCS = [
     'ui/src/clay_context.cpp',
@@ -110,6 +111,15 @@ UI_CORE_SRCS = [
 ]
 MOD_TOOLS_CORE_SRCS = [
     'mod_tools/src/track_diagnostics.cpp',
+    'mod_tools/src/editable_track.cpp',
+    'mod_tools/src/editor_commands.cpp',
+    'mod_tools/src/track_serializers.cpp',
+    'mod_tools/src/srf_builder.cpp',
+    'mod_tools/src/track_compiler.cpp',
+    'mod_tools/src/track_overlay_store.cpp',
+    'mod_tools/src/spline_track_model.cpp',
+    'mod_tools/src/spline_track_compiler.cpp',
+    'mod_tools/src/geometry_builder.cpp',
 ]
 APP_SRCS = [
     'apps/rd_headless/main.cpp',
@@ -296,6 +306,8 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
             extra_inc = f' -I{PORT_ROOT}/apps/racing_dynamite' if src.startswith('enhanced/') else ''
             if src.startswith('enhanced/') or src == 'tests/test_enhanced_gl.cpp':
                 extra_inc += f' {asset_include}'
+            if src == 'apps/racing_dynamite/main.cpp':
+                extra_inc += f' -I{PORT_ROOT}/mod_tools/include'
             lines.append(f'  cxxflags = $cxxflags -I{PORT_ROOT}/backends/sdl3{extra_inc} {cflags}')
         tests = obj_name('tests/test_sdl.cpp')
         gl_tests = obj_name('tests/test_enhanced_gl.cpp')
@@ -313,7 +325,7 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
         lines.append(f'build rd_ui_gl_tests: link {ui_gl_tests} librd_ui_gl.a librd_ui_core.a librd_backend_headless.a librd_core.a')
         lines.append(f'  ldflags = $ldflags {libs} {ft_libs}')
         app_objs = f'{obj_name(sdl[0])} {obj_name(sdl[6])} {obj_name(sdl[7])}'
-        lines.append(f'build racing_dynamite: link {app_objs} librd_launcher_ui.a librd_enhanced_sdl.a librd_assets_core.a librd_launcher.a librd_enhanced.a librd_ui_gl.a librd_ui_core.a librd_backend_headless.a librd_core.a')
+        lines.append(f'build racing_dynamite: link {app_objs} librd_mod_tools.a librd_mod_tools_core.a librd_imgui.a librd_launcher_ui.a librd_enhanced_sdl.a librd_assets_core.a librd_launcher.a librd_enhanced.a librd_ui_gl.a librd_ui_core.a librd_backend_headless.a librd_core.a')
         lines.append(f'  ldflags = $ldflags {libs} {ft_libs} {png_libs}')
 
         mod_tools_srcs = [
@@ -322,6 +334,14 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
             'mod_tools/src/mod_tool.cpp',
             'mod_tools/src/track_inspector_tool.cpp',
             'mod_tools/src/asset_pack_inspector_tool.cpp',
+            'mod_tools/src/editor_camera.cpp',
+            'mod_tools/src/viewport_picking.cpp',
+            'mod_tools/src/editor_overlay_renderer.cpp',
+            'mod_tools/src/texture_palette_cache.cpp',
+            'mod_tools/src/prop_preview_cache.cpp',
+            'mod_tools/src/editor_help.cpp',
+            'mod_tools/src/spline_editor_ui.cpp',
+            'mod_tools/src/track_editor_session.cpp',
         ]
         imgui_inc = f'-isystem {PORT_ROOT}/third_party/imgui -isystem {PORT_ROOT}/third_party/imgui/backends'
         for src in mod_tools_srcs + ['apps/racing_dynamite_tools/main.cpp', 'tests/test_mod_tools_gl.cpp']:

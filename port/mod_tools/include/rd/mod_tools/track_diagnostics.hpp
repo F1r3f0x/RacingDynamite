@@ -23,6 +23,12 @@ struct TrackValidationWarning {
     std::string message;
 };
 
+struct EdgeSegment3D {
+    std::array<f64, 3> a{};
+    std::array<f64, 3> b{};
+    i32 placement_index = -1;
+};
+
 struct TrackStats {
     i32 track_index = -1;
     std::string name;
@@ -41,6 +47,14 @@ struct TrackStats {
     std::size_t spline_nodes = 0;
     std::size_t pos_tracks = 0;
     std::size_t spatial_objects_linked = 0;
+    std::size_t remaining_spatial_slots = 0;
+    std::size_t seam_gap_count = 0;
+    i32 min_drivable_y = 0;
+    i32 max_drivable_y = 0;
+    i32 min_x = 0;
+    i32 max_x = 0;
+    i32 min_z = 0;
+    i32 max_z = 0;
     std::vector<TrackValidationWarning> warnings;
 
     std::size_t error_count() const noexcept;
@@ -48,6 +62,8 @@ struct TrackStats {
 };
 
 TrackStats analyze_track(const EngineContext& ctx);
+std::vector<EdgeSegment3D> compute_open_wall_edges(const EngineContext& ctx,
+                                                   bool include_raised_terrain = false);
 
 struct FreeFlyCamera {
     std::array<f64, 3> position{0.0, 200.0, 0.0};

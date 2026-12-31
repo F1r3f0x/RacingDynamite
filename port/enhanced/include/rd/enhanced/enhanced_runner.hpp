@@ -22,6 +22,7 @@ struct EnhancedRunOptions {
     std::filesystem::path music_override;
     std::filesystem::path profile_path;
     std::vector<std::filesystem::path> cli_packs;
+    std::vector<std::filesystem::path> cli_track_overlays;
     std::filesystem::path ghost_path;
     std::filesystem::path debug_socket;
     bool intro = true;

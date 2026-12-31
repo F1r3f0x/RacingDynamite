@@ -32,6 +32,7 @@ MainMenuChoice run_main_menu(rd::ui::UiHost& host) {
     main_page.items = {
         make_action("play_original", "PLAY ORIGINAL"),
         make_action("play_enhanced", "PLAY ENHANCED"),
+        make_action("track_editor", "TRACK EDITOR (WIP)"),
         make_action("exit", "EXIT"),
     };
 
@@ -98,6 +99,10 @@ MainMenuChoice run_main_menu(rd::ui::UiHost& host) {
                         return false;
                     }
                     choice = MainMenuChoice::play_enhanced;
+                    return true;
+                }
+                if (ev.action_id == "track_editor") {
+                    choice = MainMenuChoice::track_editor;
                     return true;
                 }
                 if (ev.action_id == "exit") {

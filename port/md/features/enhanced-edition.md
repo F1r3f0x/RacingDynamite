@@ -24,6 +24,7 @@ Use [asset packs](asset-packs.md) only on the Enhanced side of a graphics switch
 - In a LAN race (modes 3 and 4), continue the race clock and packet exchange during pause, in Enhanced Settings, and when the window loses focus. Let the core process the pause menu as in Original Edition.
 - Block driving and pause inputs during Settings, Free Cam (`F10`), and focus loss. Process keyboard and gamepad releases in all modes so the next press works.
 - `TrackSeamStitcher` repairs load-time 3D track cracks (controlled by `repair_track_seams`) without modifying retail track files.
+- `TrackOverlayVfs` serves `<profile>/tracks/<id>/` (configured via `track_overrides` in `enhanced.json` or `--track-overlay DIR`) over retail track files in Enhanced Edition. Custom overlays stay active across `F1`/`R3` graphics switches during a single-player race. While an overlay race is loaded, the port isolates `.BTZ` records and unlocks and skips `.GST` trial saving. Overlay selection changes apply only on menu return and before race load. Overlays are bypassed in Original Edition, LAN multiplayer, and retail `.GST` ghost trials.
 
 ## References
 

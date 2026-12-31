@@ -1,6 +1,7 @@
 #include <rd/enhanced/enhanced_config.hpp>
 
 #include <rd/enhanced/atomic_io.hpp>
+#include <rd/enhanced/track_overlay_vfs.hpp>
 
 #include <algorithm>
 #include <fstream>
@@ -174,6 +175,11 @@ void sanitize(EnhancedConfig& cfg) noexcept {
     cfg.schema_version = 1;
     cfg.custom_width = std::clamp<u32>(cfg.custom_width, 320u, 16384u) & ~1u;
     cfg.custom_height = std::clamp<u32>(cfg.custom_height, 200u, 16384u) & ~1u;
+    for (auto& id : cfg.track_overrides) {
+        if (!id.empty() && !is_valid_track_override_id(id)) {
+            id.clear();
+        }
+    }
 }
 
 bool load_enhanced_config(const std::filesystem::path& path, EnhancedConfig& out,
@@ -259,6 +265,13 @@ bool load_enhanced_config(const std::filesystem::path& path, EnhancedConfig& out
                 if (id.is_string()) cfg.enabled_packs.push_back(id.get<std::string>());
             }
         }
+        if (doc.contains("track_overrides") && doc["track_overrides"].is_array()) {
+            for (std::size_t i = 0; i < 7 && i < doc["track_overrides"].size(); ++i) {
+                if (doc["track_overrides"][i].is_string()) {
+                    cfg.track_overrides[i] = doc["track_overrides"][i].get<std::string>();
+                }
+            }
+        }
         sanitize(cfg);
         out = cfg;
         return true;
@@ -291,6 +304,7 @@ bool save_enhanced_config(const std::filesystem::path& path, const EnhancedConfi
     doc["repair_track_seams"] = clean.repair_track_seams;
     doc["perf_overlay"] = clean.perf_overlay;
     doc["enabled_packs"] = clean.enabled_packs;
+    doc["track_overrides"] = clean.track_overrides;
     try {
         atomic_write_text(path, doc.dump(2) + "\n");
         return true;

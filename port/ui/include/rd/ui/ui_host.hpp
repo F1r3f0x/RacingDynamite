@@ -54,6 +54,7 @@ class UiHost {
     void set_vsync(bool enabled);
     void set_text_input_active(bool active);
     bool is_text_input_active() const noexcept { return text_input_active_; }
+    void resync_after_external_loop();
 
     // Poll SDL events into UiInputFrame. If raw_filter returns true, UiHost skips default
     // handling for that SDL_Event.

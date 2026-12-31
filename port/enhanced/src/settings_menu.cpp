@@ -176,7 +176,7 @@ void EnhancedSettingsMenu::build_pages() {
     hub.title = "ENHANCED OPTIONS";
     hub.two_column = false;
     hub.show_logo = true;
-    hub.max_visible_rows = 7;
+    hub.max_visible_rows = 8;
     hub.items = {
         make_subpage("nav_display", "DISPLAY", "display",
                      "WINDOW MODE / RESOLUTION / ASPECT RATIO"),
@@ -188,6 +188,8 @@ void EnhancedSettingsMenu::build_pages() {
                      "ORIGINAL 1997 GRAPHICS MODE AND F11 DEBUG HUD"),
         make_subpage("nav_packs", "ASSET PACKS", "asset_packs",
                      "ENABLE, REORDER AND RELOAD ENHANCED ARTWORK & FONT PACKS"),
+        make_subpage("nav_tracks", "CUSTOM TRACKS", "custom_tracks",
+                     "SELECT SAVED TRACK EDITOR OVERLAYS PER TRACK SLOT"),
         make_confirm("reset_defaults", "RESET DEFAULTS", "RESET ALL ENHANCED SETTINGS?",
                      "RESTORE ALL ENHANCED OPTIONS TO DEFAULT VALUES"),
         make_action("close", "BACK",
@@ -269,11 +271,50 @@ void EnhancedSettingsMenu::build_pages() {
     };
 
     rd::ui::MenuPage packs = build_asset_packs_page();
+    rd::ui::MenuPage custom_tracks = build_custom_tracks_page();
 
     ctrl_.set_pages({std::move(hub), std::move(display), std::move(graphics), std::move(perf),
-                     std::move(classic), std::move(packs)},
+                     std::move(classic), std::move(packs), std::move(custom_tracks)},
                     "hub");
     sync_items_from_config();
+}
+
+rd::ui::MenuPage EnhancedSettingsMenu::build_custom_tracks_page() const {
+    static constexpr const char* kSlotNames[7] = {
+        "CANADA", "USA", "CARIB", "BRAZIL", "AUSTRIA", "ICELAND", "JAPAN",
+    };
+    rd::ui::MenuPage page{};
+    page.id = "custom_tracks";
+    page.title = "CUSTOM TRACKS";
+    page.two_column = true;
+    page.max_visible_rows = 10;
+    page.footer_hint = "LEFT/RIGHT: SELECT OVERLAY (BYPASSED IN LAN/GHOSTS)";
+    for (int slot = 0; slot < 7; ++slot) {
+        std::vector<std::string> opts{"RETAIL"};
+        int selected = 0;
+        for (const auto& e : available_tracks_) {
+            if (e.base_track != slot) continue;
+            if (cfg_.track_overrides[static_cast<std::size_t>(slot)] == e.id) {
+                selected = static_cast<int>(opts.size());
+            }
+            opts.push_back(e.id);
+        }
+        const auto& cur = cfg_.track_overrides[static_cast<std::size_t>(slot)];
+        if (!cur.empty() && selected == 0) {
+            selected = static_cast<int>(opts.size());
+            opts.push_back(cur + " (MISSING)");
+        }
+        page.items.push_back(make_cycler("track_slot:" + std::to_string(slot), kSlotNames[slot],
+                                         std::move(opts), selected,
+                                         "SELECT CUSTOM OVERLAY FOR THIS TRACK SLOT"));
+    }
+    page.items.push_back(make_action("apply_fixed_tracks", "APPLY FIXED STANDARD",
+                                     "ACTIVATE SAVED FIXED VERSIONS FOR ALL 7 STANDARD TRACKS"));
+    page.items.push_back(make_confirm("reset_custom_tracks", "RESET ALL TO RETAIL",
+                                      "RESET ALL 7 TRACKS TO RETAIL?",
+                                      "CLEAR ALL ACTIVE CUSTOM TRACK OVERRIDES BACK TO RETAIL"));
+    page.items.push_back(make_action("back", "BACK", "RETURN TO ENHANCED OPTIONS"));
+    return page;
 }
 
 rd::ui::MenuPage EnhancedSettingsMenu::build_asset_packs_page() const {
@@ -428,14 +469,30 @@ void EnhancedSettingsMenu::sync_items_from_config() {
 }
 
 void EnhancedSettingsMenu::open(const EnhancedConfig& current, bool classic_graphics,
-                                bool debug_overlay, std::vector<PackMenuEntry> available_packs) {
+                                bool debug_overlay, std::vector<PackMenuEntry> available_packs,
+                                std::vector<TrackOverrideMenuEntry> available_tracks) {
     cfg_ = current;
     sanitize(cfg_);
     classic_graphics_ = classic_graphics;
     debug_overlay_ = debug_overlay;
     available_packs_ = std::move(available_packs);
+    available_tracks_ = std::move(available_tracks);
     dirty_ = false;
     build_pages();
+}
+
+void EnhancedSettingsMenu::set_available_tracks(
+    std::vector<TrackOverrideMenuEntry> available_tracks) {
+    available_tracks_ = std::move(available_tracks);
+    auto* page = ctrl_.find_page("custom_tracks");
+    if (!page) return;
+    const bool on_tracks = (current_page_id() == "custom_tracks");
+    const i32 prev_sel = on_tracks ? ctrl_.selected_index() : 0;
+    *page = build_custom_tracks_page();
+    if (on_tracks && !page->items.empty()) {
+        const i32 clamped = std::clamp<i32>(prev_sel, 0, static_cast<i32>(page->items.size()) - 1);
+        ctrl_.select_index(clamped);
+    }
 }
 
 void EnhancedSettingsMenu::set_available_packs(std::vector<PackMenuEntry> available_packs) {
@@ -530,10 +587,62 @@ MenuStepResult EnhancedSettingsMenu::apply_event(const rd::ui::MenuStepEvent& ev
             res.reload_packs_requested = true;
             return res;
         }
+        if (ev.action_id == "apply_fixed_tracks") {
+            int applied = 0;
+            for (int slot = 0; slot < 7; ++slot) {
+                for (const auto& e : available_tracks_) {
+                    if (e.base_track == slot && e.is_fixed) {
+                        cfg_.track_overrides[static_cast<std::size_t>(slot)] = e.id;
+                        ++applied;
+                        break;
+                    }
+                }
+            }
+            if (applied > 0) {
+                if (auto* page = ctrl_.find_page("custom_tracks")) {
+                    const bool on_tracks = (current_page_id() == "custom_tracks");
+                    const i32 prev_sel = on_tracks ? ctrl_.selected_index() : 0;
+                    *page = build_custom_tracks_page();
+                    if (on_tracks && !page->items.empty()) {
+                        const i32 clamped = std::clamp<i32>(
+                            prev_sel, 0, static_cast<i32>(page->items.size()) - 1);
+                        ctrl_.select_index(clamped);
+                    }
+                }
+                dirty_ = true;
+                res.live_apply = true;
+                res.save_requested = true;
+                res.track_overrides_changed = true;
+                res.notice_text = "APPLIED " + std::to_string(applied) + " FIXED TRACK(S)";
+            } else {
+                res.notice_text = "NO FIXED TRACKS SAVED";
+            }
+            return res;
+        }
+        if (ev.action_id == "reset_custom_tracks") {
+            for (auto& ov : cfg_.track_overrides) ov.clear();
+            if (auto* page = ctrl_.find_page("custom_tracks")) {
+                const bool on_tracks = (current_page_id() == "custom_tracks");
+                const i32 prev_sel = on_tracks ? ctrl_.selected_index() : 0;
+                *page = build_custom_tracks_page();
+                if (on_tracks && !page->items.empty()) {
+                    const i32 clamped =
+                        std::clamp<i32>(prev_sel, 0, static_cast<i32>(page->items.size()) - 1);
+                    ctrl_.select_index(clamped);
+                }
+            }
+            dirty_ = true;
+            res.live_apply = true;
+            res.save_requested = true;
+            res.track_overrides_changed = true;
+            res.notice_text = "ALL TRACKS RESET TO RETAIL";
+            return res;
+        }
         if (ev.action_id == "reset_defaults") {
-            // The settings pages do not manage the installed pack selection.
+            // The settings pages do not manage installed pack or track overlay selections.
             EnhancedConfig defaults;
             defaults.enabled_packs = std::move(cfg_.enabled_packs);
+            defaults.track_overrides = std::move(cfg_.track_overrides);
             cfg_ = std::move(defaults);
             dirty_ = false;
             sync_items_from_config();
@@ -566,6 +675,30 @@ MenuStepResult EnhancedSettingsMenu::apply_event(const rd::ui::MenuStepEvent& ev
             res.live_apply = true;
             res.save_requested = true;
             res.packs_changed = true;
+            return res;
+        }
+        if (page_id == "custom_tracks" && ev.item_id.starts_with("track_slot:")) {
+            const int slot = std::stoi(ev.item_id.substr(11));
+            if (slot >= 0 && slot < 7) {
+                if (auto* it = find_item(ctrl_, page_id, ev.item_id)) {
+                    if (it->selected_option <= 0 ||
+                        static_cast<std::size_t>(it->selected_option) >= it->options.size()) {
+                        cfg_.track_overrides[static_cast<std::size_t>(slot)].clear();
+                    } else {
+                        std::string chosen =
+                            it->options[static_cast<std::size_t>(it->selected_option)];
+                        constexpr std::string_view kMissingSuffix = " (MISSING)";
+                        if (chosen.ends_with(kMissingSuffix)) {
+                            chosen.resize(chosen.size() - kMissingSuffix.size());
+                        }
+                        cfg_.track_overrides[static_cast<std::size_t>(slot)] = std::move(chosen);
+                    }
+                    dirty_ = true;
+                    res.live_apply = true;
+                    res.save_requested = true;
+                    res.track_overrides_changed = true;
+                }
+            }
             return res;
         }
         auto* it = find_item(ctrl_, page_id, ev.item_id);

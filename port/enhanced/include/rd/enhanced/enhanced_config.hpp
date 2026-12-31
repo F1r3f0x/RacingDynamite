@@ -3,6 +3,7 @@
 
 #include <rd/core/types.hpp>
 
+#include <array>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -102,6 +103,7 @@ struct EnhancedConfig {
     bool repair_track_seams = true;
     bool perf_overlay = false;
     std::vector<std::string> enabled_packs;
+    std::array<std::string, 7> track_overrides{};
 
     bool use_hd_fonts() const noexcept {
         if (hd_fonts == HdFonts::auto_select) return procedural_chrome;

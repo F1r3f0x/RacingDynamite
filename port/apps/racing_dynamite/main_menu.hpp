@@ -10,6 +10,7 @@ namespace rd::app {
 enum class MainMenuChoice {
     play_original,
     play_enhanced,
+    track_editor,
     exit,
 };
 

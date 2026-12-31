@@ -527,6 +527,7 @@ add_library(rd_enhanced STATIC
     enhanced/src/lisa_projection.cpp
     enhanced/src/interpolation.cpp
     enhanced/src/track_seam_stitcher.cpp
+    enhanced/src/track_overlay_vfs.cpp
 )
 target_include_directories(rd_enhanced PUBLIC enhanced/include)
 target_link_libraries(rd_enhanced PUBLIC rd_core rd_ui_core PRIVATE PkgConfig::CD_DEPS)
@@ -546,9 +547,18 @@ target_compile_options(rd_ui_core PRIVATE ${RD_COMMON_FLAGS})
 
 add_library(rd_mod_tools_core STATIC
     mod_tools/src/track_diagnostics.cpp
+    mod_tools/src/editable_track.cpp
+    mod_tools/src/editor_commands.cpp
+    mod_tools/src/track_serializers.cpp
+    mod_tools/src/srf_builder.cpp
+    mod_tools/src/track_compiler.cpp
+    mod_tools/src/track_overlay_store.cpp
+    mod_tools/src/spline_track_model.cpp
+    mod_tools/src/spline_track_compiler.cpp
+    mod_tools/src/geometry_builder.cpp
 )
 target_include_directories(rd_mod_tools_core PUBLIC mod_tools/include)
-target_link_libraries(rd_mod_tools_core PUBLIC rd_core)
+target_link_libraries(rd_mod_tools_core PUBLIC rd_core PRIVATE PkgConfig::CD_DEPS)
 target_compile_options(rd_mod_tools_core PRIVATE ${RD_COMMON_FLAGS})
 
 add_library(rd_backend_headless STATIC
@@ -633,7 +643,7 @@ if(RD_BUILD_SDL3)
         apps/racing_dynamite/main.cpp
         apps/racing_dynamite/main_menu.cpp
     )
-    target_link_libraries(racing_dynamite PRIVATE rd_backend_headless rd_backend_sdl3 rd_launcher_ui rd_enhanced_sdl rd_enhanced)
+    target_link_libraries(racing_dynamite PRIVATE rd_backend_headless rd_backend_sdl3 rd_launcher_ui rd_enhanced_sdl rd_enhanced rd_mod_tools)
     target_compile_options(racing_dynamite PRIVATE ${RD_COMMON_FLAGS})
     target_link_options(racing_dynamite PRIVATE ${RD_LINK_FLAGS})
 
@@ -643,6 +653,14 @@ if(RD_BUILD_SDL3)
         mod_tools/src/mod_tool.cpp
         mod_tools/src/track_inspector_tool.cpp
         mod_tools/src/asset_pack_inspector_tool.cpp
+        mod_tools/src/editor_camera.cpp
+        mod_tools/src/viewport_picking.cpp
+        mod_tools/src/editor_overlay_renderer.cpp
+        mod_tools/src/texture_palette_cache.cpp
+        mod_tools/src/prop_preview_cache.cpp
+        mod_tools/src/editor_help.cpp
+        mod_tools/src/spline_editor_ui.cpp
+        mod_tools/src/track_editor_session.cpp
     )
     target_include_directories(rd_mod_tools PUBLIC mod_tools/include)
     target_link_libraries(rd_mod_tools PUBLIC rd_mod_tools_core rd_imgui rd_enhanced_sdl rd_ui_gl rd_backend_headless PkgConfig::SDL3)

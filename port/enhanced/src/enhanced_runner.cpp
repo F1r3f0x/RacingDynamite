@@ -6,6 +6,7 @@
 #include "tcp_transport.hpp"
 
 #include <rd/assets/asset_registry.hpp>
+#include <rd/core/championship.h>
 #include <rd/core/engine.hpp>
 #include <rd/enhanced/debug_overlay.hpp>
 #include <rd/enhanced/enhanced_clock.hpp>
@@ -22,11 +23,13 @@
 #include <rd/enhanced/network_dialog.hpp>
 #include <rd/enhanced/pack_reloader.hpp>
 #include <rd/enhanced/settings_menu.hpp>
+#include <rd/enhanced/track_overlay_vfs.hpp>
 #include <rd/ui/gl_horizontal_wipe.hpp>
 #include <rd/ui/menu_sfx_player.hpp>
 #include <rd/ui/ui_host.hpp>
 
 #include <SDL3/SDL.h>
+#include <nlohmann/json.hpp>
 
 #include <algorithm>
 #include <array>
@@ -397,6 +400,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
     EnhancedInputProxy input_proxy(sdl_input);
 
     rd::headless::PosixCaseInsensitiveVfs files(opts.assets_dir / "data");
+    TrackOverlayVfs track_vfs(files);
     if (gl_active && hd_menu_renderer.load_assets(files)) {
         ui_renderer.set_menu_assets(&hd_menu_renderer.menu_assets());
     }
@@ -422,7 +426,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
     if (audio_ok) ctx.services.audio = &sdl_audio;
     else ctx.services.audio_device_failed = true;
     ctx.services.input = &input_proxy;
-    ctx.services.vfs = &files;
+    ctx.services.vfs = &track_vfs;
     ctx.services.cd_audio = &cd;
     ctx.services.automatic_music = audio_ok;
     ctx.services.network = opts.net;
@@ -738,8 +742,119 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
         }
     }
 
-    engine.on_menu_settings_applied = [&] { profile.store(engine); };
-    engine.on_best_trial = [&](const auto& best) { profile.save_trial(best); };
+    bool race_loaded_with_overlay = false;
+    bool has_pre_overlay_snapshot = false;
+    formats::BtzSettings pre_overlay_settings{};
+    auto restore_pre_overlay_progress = [&]() {
+        if (race_loaded_with_overlay && has_pre_overlay_snapshot) {
+            ctx.menu.sync_records(pre_overlay_settings);
+            ctx.menu.sync_unlocks(pre_overlay_settings);
+        }
+    };
+    auto read_track_manifest = [](const std::filesystem::path& dir,
+                                  TrackOverrideMenuEntry& out) -> bool {
+        std::ifstream in(dir / "track.json");
+        if (!in) return false;
+        try {
+            const auto j = nlohmann::json::parse(in);
+            if (!j.is_object()) return false;
+            out.id = j.value("id", "");
+            out.display_name = j.value("display_name", out.id);
+            out.base_track = j.value("base_track", -1);
+            out.is_fixed = (j.value("source", "") == "standard_fixed");
+            return is_valid_track_override_id(out.id) && out.base_track >= 0 && out.base_track < 7;
+        } catch (...) {
+            return false;
+        }
+    };
+
+    auto build_track_override_entries = [&]() -> std::vector<TrackOverrideMenuEntry> {
+        std::vector<TrackOverrideMenuEntry> out;
+        if (profile_path.empty()) return out;
+        const auto root = profile_path / "tracks";
+        std::error_code ec;
+        const auto root_st = std::filesystem::symlink_status(root, ec);
+        if (ec || std::filesystem::is_symlink(root_st) || !std::filesystem::is_directory(root_st)) {
+            return out;
+        }
+        for (const auto& entry : std::filesystem::directory_iterator(root, ec)) {
+            if (ec) break;
+            const auto st = entry.symlink_status(ec);
+            if (ec || std::filesystem::is_symlink(st) || !std::filesystem::is_directory(st)) {
+                ec.clear();
+                continue;
+            }
+            TrackOverrideMenuEntry e{};
+            if (read_track_manifest(entry.path(), e) &&
+                e.id == entry.path().filename().string()) {
+                out.push_back(std::move(e));
+            }
+        }
+        std::sort(out.begin(), out.end(),
+                  [](const TrackOverrideMenuEntry& a, const TrackOverrideMenuEntry& b) {
+                      return a.id < b.id;
+                  });
+        return out;
+    };
+
+    auto sync_track_overlays = [&]() {
+        if (ctx.game.in_race != 0 || ctx.game.race_load_stage != 0) return;
+        track_vfs.clear_track_dir_overrides();
+        if (!profile_path.empty()) {
+            const auto& ov = enh_profile.config().track_overrides;
+            for (int slot = 0; slot < 7; ++slot) {
+                const auto& id = ov[static_cast<std::size_t>(slot)];
+                if (id.empty() || !is_valid_track_override_id(id)) continue;
+                const auto dir = profile_path / "tracks" / id;
+                TrackOverrideMenuEntry m{};
+                if (read_track_manifest(dir, m) && m.id == id && m.base_track == slot) {
+                    track_vfs.set_track_dir_override(slot, dir);
+                }
+            }
+        }
+        for (const auto& cli_dir : opts.cli_track_overlays) {
+            TrackOverrideMenuEntry e{};
+            if (read_track_manifest(cli_dir, e)) {
+                track_vfs.set_track_dir_override(e.base_track, cli_dir);
+            }
+        }
+        const bool lan_active = (opts.net && opts.net->active()) ||
+                                ctx.world.settings.multiplayer_mode >= 3;
+        const bool ghost_active = !opts.ghost_path.empty();
+        track_vfs.set_enabled(!lan_active && !ghost_active);
+    };
+
+    engine.on_menu_settings_applied = [&] {
+        if (ctx.game.in_race == 0 && ctx.game.race_load_stage == 0) {
+            sync_track_overlays();
+            const auto& pending = ctx.menu.saved_settings();
+            const bool lan = (opts.net && opts.net->active()) ||
+                             pending.multiplayer_mode >= 3 ||
+                             ctx.menu.active_page == 14 ||
+                             ctx.menu.session.mode >= 3;
+            const bool trial = !opts.ghost_path.empty() || pending.game_mode == 2;
+            track_vfs.set_enabled(!lan && !trial);
+            const i32 tier = std::clamp<i32>(pending.difficulty_tier, 0, 3);
+            const i32 trk = std::clamp<i32>(pending.track_index, 0, 6);
+            const i32 t_idx = (pending.game_mode == 0) ? rd_course_sequence[tier * 7 + trk] : trk;
+            race_loaded_with_overlay = track_vfs.is_overlay_active_for_track(t_idx);
+            if (race_loaded_with_overlay) {
+                pre_overlay_settings = pending;
+                has_pre_overlay_snapshot = true;
+            } else {
+                has_pre_overlay_snapshot = false;
+            }
+            profile.store(engine);
+        } else {
+            if (race_loaded_with_overlay) {
+                restore_pre_overlay_progress();
+            }
+            profile.store(engine);
+        }
+    };
+    engine.on_best_trial = [&](const auto& best) {
+        if (!race_loaded_with_overlay) profile.save_trial(best);
+    };
     ctx.intro.requested = opts.intro && opts.ghost_path.empty();
 
     auto classic_resolution_dims = [](ClassicResolution res) noexcept -> std::pair<i32, i32> {
@@ -827,7 +942,10 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
         }
     };
 
+    sync_track_overlays();
+
     if (!opts.ghost_path.empty()) {
+        track_vfs.set_enabled(false);
         std::ifstream file(opts.ghost_path, std::ios::binary);
         std::vector<rd::u8> bytes(rd::formats::kGstFileSize);
         if (!file.read(reinterpret_cast<char*>(bytes.data()), bytes.size()) ||
@@ -961,7 +1079,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             if (menu_wipe_state != MenuWipe::pending_startup) menu_wipe_state = MenuWipe::none;
             opened_from_page_10 = from_page_10;
             settings_menu.open(enh_profile.config(), classic_graphics, debug_overlay_open,
-                               build_pack_menu_entries());
+                               build_pack_menu_entries(), build_track_override_entries());
             status_msg.clear();
             if (play_sfx && !from_page_10 && !ctx.game.in_race) {
                 menu_sfx.play(rd::ui::MenuSoundEvent::confirm);
@@ -1017,6 +1135,11 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             if (ctx.game.menu_state == 1 && !in_race && !ctx.game.race_load_stage) {
                 last_classic_w = 0;
                 last_classic_h = 0;
+                if (race_loaded_with_overlay) {
+                    restore_pre_overlay_progress();
+                    race_loaded_with_overlay = false;
+                    has_pre_overlay_snapshot = false;
+                }
             }
             const bool gpu_race_active = is_gpu_race_active();
             const bool paused = ctx.platform.race_paused != 0;
@@ -1108,6 +1231,9 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                 if (res.packs_changed) {
                     pending_pack_reload = true;
                 }
+                if (res.track_overrides_changed) {
+                    sync_track_overlays();
+                }
                 if (res.reload_packs_requested) {
                     pending_pack_reload = true;
                     pending_reload_keep_on_error = true;
@@ -1116,6 +1242,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                 if (res.classic_graphics_changed) {
                     classic_graphics = settings_menu.classic_graphics();
                     sync_menu_style();
+                    sync_track_overlays();
                     input_proxy.set_block_legacy_display_keys(!classic_graphics);
                     show_mode_toast(frame_start_ns);
                 }
@@ -1236,6 +1363,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                     show_mode_toast(frame_start_ns, false);
                 }
                 sync_menu_style();
+                sync_track_overlays();
             }
             const bool toggle = input_proxy.consume_settings_toggle() || sdl_input.gamepad_toggle_requested;
             sdl_input.gamepad_toggle_requested = false;
@@ -1384,6 +1512,12 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                     input_proxy.inject_key_tap(scan);
                 }
                 if (ctx.game.race_load_stage == 2) {
+                    race_loaded_with_overlay =
+                        track_vfs.is_overlay_active_for_track(ctx.world.track.index);
+                    if (race_loaded_with_overlay && !has_pre_overlay_snapshot) {
+                        pre_overlay_settings = ctx.menu.saved_settings();
+                        has_pre_overlay_snapshot = true;
+                    }
                     sync_core_classic_resolution(enh_profile.config().classic_resolution, false);
                 }
                 clamp_core_race_display();
@@ -2015,7 +2149,10 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
     if (window) {
         SDL_SetWindowRelativeMouseMode(window, false);
     }
-    if (!ctx.menu.exit_requested) profile.store(engine);
+    if (!ctx.menu.exit_requested) {
+        if (race_loaded_with_overlay) restore_pre_overlay_progress();
+        profile.store(engine);
+    }
     menu_sfx.shutdown();
     engine.shutdown();
     return 0;

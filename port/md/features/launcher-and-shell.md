@@ -2,11 +2,11 @@
 
 ## Intent
 
-Ship one player executable (`racing_dynamite`) that validates or extracts retail assets once, shows a 3-option edition picker, and launches Original or Enhanced Edition.
+Ship one player executable (`racing_dynamite`) that validates or extracts retail assets once, shows a 4-option Pre-Game Main Menu, and launches Original Edition, Enhanced Edition, or the in-game Track Editor (WIP).
 
 ## Design Decisions
 
-- **Startup flow**: Resolve the asset and audio paths before you select a UI. Run Launcher when interactive startup cannot find valid assets or when `--launcher` is set. Then show the Pre-Game Main Menu (`Play Original`, `Play Enhanced`, `Exit`). `--mode original|enhanced` skips the Main Menu. Scripted runs skip both menus unless you request Launcher.
+- **Startup flow**: Resolve the asset and audio paths before you select a UI. Run Launcher when interactive startup cannot find valid assets or when `--launcher` is set. Then show the Pre-Game Main Menu (`Play Original`, `Play Enhanced`, `Track Editor (WIP)`, `Exit`). Selecting `Track Editor (WIP)` attaches the Dear ImGui editor session to `UiHost` and returns to the Pre-Game Main Menu when closed. `--mode original|enhanced|editor` skips the Main Menu. `--track 0..6` selects the initial editor track. `--track-overlay DIR` loads a track overlay directory in Enhanced mode. Scripted runs skip both menus unless you request Launcher.
 - **Settings isolation**: Keep Enhanced Settings strictly inside Enhanced Edition (`F2`, Gamepad `Back`, or `Options -> Graphics`). Never show them in the Pre-Game Main Menu or Original Edition.
 - **Read-only retail media**: Use an existing asset directory in place for reads only. Extract Retail CD, ISO-9660, CUE+BIN, or GOG files to a new private directory under the SDL preference directory. Check the new files separately. When the user selects Continue, replace `launcher.json` atomically. Keep the previous installation. Remove only the new import if the operation fails or the user cancels it.
 - **Music without a physical CD**: Stream `.flac`, `.ogg`, `.wav`, or `.mp3` via `libsndfile` using `<assets>/toc.json` or `--music-dir`. Folder mode builds a CD TOC automatically.

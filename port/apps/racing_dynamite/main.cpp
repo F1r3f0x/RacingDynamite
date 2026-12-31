@@ -7,6 +7,7 @@
 #include <rd/enhanced/enhanced_save.hpp>
 #include <rd/launcher/launcher_config.hpp>
 #include <rd/launcher/launcher_ui.hpp>
+#include <rd/mod_tools/track_editor_session.hpp>
 #include <rd/ui/ui_host.hpp>
 #include <algorithm>
 #include <cerrno>
@@ -49,10 +50,12 @@ void capture(const std::filesystem::path& root, unsigned& sequence, std::span<co
 int run(int argc, char** argv) {
     std::filesystem::path explicit_assets, music_dir, ghost, socket, profile_path;
     std::vector<std::filesystem::path> cli_packs;
+    std::vector<std::filesystem::path> cli_track_overlays;
     bool intro = true;
     bool perf_overlay = false;
     bool force_launcher = false;
     bool net_configured = false;
+    int initial_editor_track = 0;
     std::optional<rd::app::MainMenuChoice> requested_mode;
     unsigned limit = 0;
     rd::headless::TcpTransport net;
@@ -79,10 +82,24 @@ int run(int argc, char** argv) {
                 requested_mode = rd::app::MainMenuChoice::play_original;
             else if (mode == "enhanced")
                 requested_mode = rd::app::MainMenuChoice::play_enhanced;
+            else if (mode == "editor")
+                requested_mode = rd::app::MainMenuChoice::track_editor;
             else {
-                std::cerr << "Expected --mode original|enhanced\n";
+                std::cerr << "Expected --mode original|enhanced|editor\n";
                 return 2;
             }
+        } else if (arg == "--track" && i + 1 < argc) {
+            const std::string_view value = argv[++i];
+            int t = 0;
+            auto result = std::from_chars(value.data(), value.data() + value.size(), t);
+            if (result.ec != std::errc{} || result.ptr != value.data() + value.size() || t < 0 || t > 6) {
+                std::cerr << "Expected --track 0..6\n";
+                return 2;
+            }
+            initial_editor_track = t;
+        } else if (arg == "--track-overlay" && i + 1 < argc && argv[i + 1][0] &&
+                   !std::string_view(argv[i + 1]).starts_with("--")) {
+            cli_track_overlays.emplace_back(argv[++i]);
         } else if (arg == "--debug-socket" && i + 1 < argc)
             socket = argv[++i];
         else if (arg == "--profile" && i + 1 < argc)
@@ -102,7 +119,7 @@ int run(int argc, char** argv) {
             auto result = std::from_chars(value.data(), end, limit);
             if (result.ec != std::errc{} || result.ptr != end || !limit) return 2;
         } else {
-            std::cerr << "Usage: racing_dynamite [--launcher] [--mode original|enhanced] [--perf-overlay] [--host IPv4:PORT | --join IPv4:PORT] [--debug-socket PATH] [--assets DIR] [--music-dir DIR] [--profile DIR] [--no-intro] "
+            std::cerr << "Usage: racing_dynamite [--launcher] [--mode original|enhanced|editor] [--track 0..6] [--track-overlay DIR]... [--perf-overlay] [--host IPv4:PORT | --join IPv4:PORT] [--debug-socket PATH] [--assets DIR] [--music-dir DIR] [--profile DIR] [--no-intro] "
                          "[--pack DIR]... [--race-ghost FILE] [--ticks N]\n";
             return 2;
         }
@@ -116,7 +133,8 @@ int run(int argc, char** argv) {
             cfg.width = 1280;
             cfg.height = 720;
             cfg.resizable = true;
-            cfg.vsync = true;
+            cfg.vsync = (limit == 0);
+            cfg.hidden = (limit > 0);
             std::string host_err;
             if (!ui_host.open(cfg, &host_err)) {
                 std::cerr << "Unable to open OpenGL 3.3 UI host: " << host_err << '\n';
@@ -163,15 +181,45 @@ int run(int argc, char** argv) {
     const auto& music_override = config.music_dir;
 
     rd::app::MainMenuChoice edition = rd::app::MainMenuChoice::play_original;
-    if (requested_mode.has_value()) {
-        edition = *requested_mode;
-    } else if (!scripted) {
-        if (!ensure_ui_host("Racing Dynamite", assets)) return 1;
-        edition = rd::app::run_main_menu(ui_host);
-        if (edition == rd::app::MainMenuChoice::exit) {
+    for (;;) {
+        if (requested_mode.has_value()) {
+            edition = *requested_mode;
+        } else if (!scripted) {
+            if (!ensure_ui_host("Racing Dynamite", assets)) return 1;
+            edition = rd::app::run_main_menu(ui_host);
+            if (edition == rd::app::MainMenuChoice::exit) {
+                ui_host.close();
+                return 0;
+            }
+        }
+        if (edition == rd::app::MainMenuChoice::track_editor) {
+            if (pref_dir.empty()) pref_dir = default_profile();
+            const std::filesystem::path ed_profile = profile_path.empty() ? pref_dir : profile_path;
+            rd::mod_tools::TrackEditorSessionOptions ed_opts{};
+            ed_opts.assets_dir = assets;
+            ed_opts.profile_dir = ed_profile;
+            ed_opts.initial_track = initial_editor_track;
+            ed_opts.tick_limit = limit;
+            ed_opts.vsync = (limit == 0);
+            ed_opts.allow_return_to_menu = !requested_mode.has_value();
+            if (ensure_ui_host("Racing Dynamite - Track Editor (WIP)", assets)) {
+                ed_opts.existing_window = ui_host.window();
+                ed_opts.existing_gl_ctx = ui_host.gl_context();
+                ed_opts.existing_gl_api = &ui_host.gl();
+            }
+            const auto action = rd::mod_tools::run_track_editor_session(ed_opts);
+            if (ui_host.is_open()) {
+                ui_host.resync_after_external_loop();
+                ui_host.set_title("Racing Dynamite");
+            }
+            if (action == rd::mod_tools::EditorExitAction::return_to_main_menu &&
+                !requested_mode.has_value()) {
+                continue;
+            }
             ui_host.close();
             return 0;
         }
+        break;
     }
     const bool enhanced_mode = (edition == rd::app::MainMenuChoice::play_enhanced);
     if (enhanced_mode) {
@@ -182,6 +230,7 @@ int run(int argc, char** argv) {
         opts.music_override = music_override;
         opts.profile_path = profile_path;
         opts.cli_packs = std::move(cli_packs);
+        opts.cli_track_overlays = std::move(cli_track_overlays);
         opts.ghost_path = ghost;
         opts.debug_socket = socket;
         opts.intro = intro;

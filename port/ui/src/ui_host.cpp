@@ -212,6 +212,20 @@ void UiHost::set_text_input_active(bool active) {
     }
 }
 
+void UiHost::resync_after_external_loop() {
+    mouse_down_ = false;
+    stick_.reset();
+    text_input_active_ = false;
+    if (window_) {
+        SDL_StopTextInput(window_);
+        SDL_SetWindowRelativeMouseMode(window_, false);
+    }
+    refresh_sizes();
+    font_atlas_.set_dpi_scale(dpi_scale_x());
+    close_gamepads();
+    open_initial_gamepads();
+}
+
 void UiHost::update_stick_input(f32 dt_seconds, std::vector<UiNavAction>& out_actions) {
     f32 best_x = 0.0f;
     f32 best_y = 0.0f;

@@ -6,11 +6,18 @@
 #include <rd/enhanced/enhanced_proxies.hpp>
 #include <rd/enhanced/gl_race_renderer.hpp>
 #include <rd/mod_tools/asset_pack_inspector_tool.hpp>
+#include <rd/mod_tools/editable_track.hpp>
+#include <rd/mod_tools/editor_camera.hpp>
+#include <rd/mod_tools/editor_help.hpp>
+#include <rd/mod_tools/editor_overlay_renderer.hpp>
 #include <rd/mod_tools/imgui_host.hpp>
 #include <rd/mod_tools/mod_tool.hpp>
 #include <rd/mod_tools/offscreen_viewport.hpp>
+#include <rd/mod_tools/prop_preview_cache.hpp>
+#include <rd/mod_tools/texture_palette_cache.hpp>
 #include <rd/mod_tools/track_diagnostics.hpp>
 #include <rd/mod_tools/track_inspector_tool.hpp>
+#include <rd/mod_tools/viewport_picking.hpp>
 #include <rd/ui/gl_frame_blitter.hpp>
 
 #include <SDL3/SDL.h>
@@ -306,11 +313,242 @@ int main() {
         }
 
         pack_inspector_ptr->shutdown();
+
+        // Exercise EditorOverlayRenderer, TexturePaletteCache, EditorCamera, ViewportPicker
+        {
+            rd::mod_tools::EditorOverlayRenderer overlays;
+            require(overlays.init(gl, &err), "EditorOverlayRenderer::init failed: " + err);
+            rd::mod_tools::TexturePaletteCache tcache;
+            tcache.init(gl);
+            tcache.rebuild_from_context(ctx);
+            require(tcache.page_count() > 0 && tcache.texture_for_page(0) != 0,
+                    "TexturePaletteCache expected decoded .TEX pages");
+
+            rd::mod_tools::EditorCamera ecam;
+            ecam.sync_from_camera(cam.to_lisa_camera());
+            ecam.set_mode(rd::mod_tools::EditorCameraMode::orbit);
+            ecam.set_mode(rd::mod_tools::EditorCameraMode::top_down);
+            ecam.set_mode(rd::mod_tools::EditorCameraMode::free_fly);
+            const auto lcam = ecam.to_lisa_camera();
+            const auto basis = rd::enhanced::build_camera_basis(lcam, viewport.width(),
+                                                               viewport.height(), 550.0, 550.0,
+                                                               10.0);
+            const auto ray = rd::mod_tools::screen_to_world_ray(basis, viewport.width() * 0.5f,
+                                                                viewport.height() * 0.5f);
+            (void)rd::mod_tools::pick_track_geometry(ctx.world.track, ray);
+
+            // Verify PickFilter (props_only vs road_only) on a real prop in CANADA
+            for (std::size_t pi = 0; pi < ctx.world.track.placements.objects.size(); ++pi) {
+                const auto& po = ctx.world.track.placements.objects[pi];
+                if ((po.model_type & 0x0FFF) == 200) {
+                    const std::array<rd::f64, 3> ppos{po.pos_x + 25600.0,
+                                                      static_cast<rd::f64>(po.pos_y),
+                                                      po.pos_z + 25600.0};
+                    const rd::mod_tools::WorldRay pray{
+                        {ppos[0], ppos[1] + 500.0, ppos[2]}, {0.0, -1.0, 0.0}};
+                    const auto prop_hit = rd::mod_tools::pick_track_geometry(
+                        ctx.world.track, pray, true, nullptr, rd::mod_tools::PickFilter::props_only,
+                        &ctx.world.scene.placements, true);
+                    require(prop_hit.hit &&
+                                (ctx.world.track.placements
+                                     .objects[static_cast<std::size_t>(prop_hit.placement_index)]
+                                     .model_type &
+                                 0x0FFF) >= 150,
+                            "PickFilter::props_only must hit a prop placement");
+                    const auto road_hit = rd::mod_tools::pick_track_geometry(
+                        ctx.world.track, pray, true, nullptr, rd::mod_tools::PickFilter::road_only,
+                        &ctx.world.scene.placements, false);
+                    require(!road_hit.hit ||
+                                (ctx.world.track.placements
+                                     .objects[static_cast<std::size_t>(road_hit.placement_index)]
+                                     .model_type &
+                                 0x0FFF) < 150,
+                            "PickFilter::road_only must never return a prop");
+                    break;
+                }
+            }
+
+            // Verify 3-plane + 3-axis translate gizmo picking
+            const std::array<rd::f64, 3> gorig{1000.0, 200.0, 3000.0};
+            const rd::f64 glen = 200.0;
+            const rd::f64 pmid = glen * 0.34;
+            // XY plane (id 3, normal Z)
+            require(rd::mod_tools::pick_translate_gizmo(
+                        {{gorig[0] + pmid, gorig[1] + pmid, gorig[2] + 300.0}, {0.0, 0.0, -1.0}},
+                        gorig, glen) == 3,
+                    "Expected XY plane (3) gizmo hit");
+            // XZ plane (id 4, normal Y)
+            require(rd::mod_tools::pick_translate_gizmo(
+                        {{gorig[0] + pmid, gorig[1] + 300.0, gorig[2] + pmid}, {0.0, -1.0, 0.0}},
+                        gorig, glen) == 4,
+                    "Expected XZ plane (4) gizmo hit");
+            // YZ plane (id 5, normal X)
+            require(rd::mod_tools::pick_translate_gizmo(
+                        {{gorig[0] + 300.0, gorig[1] + pmid, gorig[2] + pmid}, {-1.0, 0.0, 0.0}},
+                        gorig, glen) == 5,
+                    "Expected YZ plane (5) gizmo hit");
+            // Single axes X=0, Y=1, Z=2
+            require(rd::mod_tools::pick_translate_gizmo(
+                        {{gorig[0] + glen * 0.75, gorig[1], gorig[2] + 300.0}, {0.0, 0.0, -1.0}},
+                        gorig, glen) == 0,
+                    "Expected X axis (0) gizmo hit");
+            require(rd::mod_tools::pick_translate_gizmo(
+                        {{gorig[0], gorig[1] + glen * 0.75, gorig[2] + 300.0}, {0.0, 0.0, -1.0}},
+                        gorig, glen) == 1,
+                    "Expected Y axis (1) gizmo hit");
+            require(rd::mod_tools::pick_translate_gizmo(
+                        {{gorig[0] + 300.0, gorig[1], gorig[2] + glen * 0.75}, {-1.0, 0.0, 0.0}},
+                        gorig, glen) == 2,
+                    "Expected Z axis (2) gizmo hit");
+
+            const auto walls = rd::mod_tools::compute_open_wall_edges(ctx, false);
+            rd::mod_tools::OverlaySettings oopts{};
+            oopts.show_road_sequence = true;
+            oopts.show_ai_splines = true;
+            oopts.show_open_walls = true;
+            oopts.show_srf_grid = true;
+            oopts.show_plc_markers = true;
+            oopts.show_selectable_highlight = true;
+            rd::mod_tools::GizmoState gizmo{};
+            gizmo.visible = true;
+            gizmo.hovered_axis = 4;
+            gizmo.origin = {ecam.position[0], ecam.position[1] - 200.0, ecam.position[2] + 500.0};
+            overlays.begin(basis);
+            overlays.draw_track_overlays(ctx, oopts, walls, 0, 0, 0, gizmo, 1,
+                                         rd::mod_tools::PickFilter::props_only);
+            overlays.draw_cursor_3d({ecam.position[0], ecam.position[1] - 200.0, ecam.position[2] + 400.0},
+                                    90.0);
+            overlays.flush(viewport.fbo(), viewport.width(), viewport.height());
+            require(overlays.line_vertex_count() > 0 && overlays.tri_vertex_count() > 0,
+                    "Expected non-empty overlay lines and full-geometry highlight triangles");
+
+            // Verify PropPreviewCache deduplicates CANADA props and uploads valid GL textures
+            rd::mod_tools::EditableTrackDocument theme_doc;
+            require(theme_doc.load_from_vfs(vfs, 0, &err), "load_from_vfs CANADA failed: " + err);
+            rd::mod_tools::PropPreviewCache prop_cache;
+            prop_cache.init(gl);
+            prop_cache.rebuild(theme_doc, ctx);
+            require(!prop_cache.items().empty(), "PropPreviewCache expected deduplicated props");
+            require(prop_cache.items()[0].texture != 0, "PropPreviewCache expected valid GL texture");
+            prop_cache.shutdown();
+
+            // Render actual track via GlRaceRenderer + EditorCamera and verify non-blank colorful pixels
+            rd::gfx::LisaCamera race_cam = ctx.lisa.camera;
+            ctx.world.set_race_view(race_cam, 0);
+            ecam.sync_from_camera(race_cam);
+            const auto synced_cam = ecam.to_lisa_camera();
+            rd::enhanced::RaceRenderTarget rtarget{};
+            rtarget.target_fbo = viewport.fbo();
+            rtarget.draw_hud = false;
+            rtarget.camera_override = &synced_cam;
+            race_renderer.render_race(ctx, viewport.width(), viewport.height(), enh_cfg, nullptr,
+                                      1.0, rtarget);
+            std::vector<std::uint8_t> vp_rgba(
+                static_cast<std::size_t>(viewport.width()) * viewport.height() * 4u, 0u);
+            gl.BindFramebuffer(GL_FRAMEBUFFER, viewport.fbo());
+            gl.ReadPixels(0, 0, viewport.width(), viewport.height(), GL_RGBA, GL_UNSIGNED_BYTE,
+                          vp_rgba.data());
+            gl.BindFramebuffer(GL_FRAMEBUFFER, 0);
+            require(count_distinct_colors(vp_rgba) > 32,
+                    "EditorCamera + GlRaceRenderer viewport must render visible track geometry");
+            check_gl_hygiene("EditorOverlayRenderer + EditorCamera flush");
+
+            // Verify Tool Guide panel and Track Editor Manual render cleanly inside ImGuiHost
+            require(rd::mod_tools::editor_manual_chapter_count() == 11,
+                    "Expected 11 manual chapters");
+            for (int ti = 0; ti < static_cast<int>(rd::mod_tools::HelpTopic::count); ++ti) {
+                const char* nm = rd::mod_tools::help_topic_name(
+                    static_cast<rd::mod_tools::HelpTopic>(ti));
+                require(nm && nm[0] != '\0', "help_topic_name must be non-empty");
+            }
+            rd::mod_tools::EditorHelpState help_state{};
+            help_state.inspect(rd::mod_tools::HelpTopic::pos_anim);
+            help_state.open_manual_chapter(4);
+            host.begin_frame();
+            rd::mod_tools::draw_tool_guide_panel(help_state, 0);
+            rd::mod_tools::draw_editor_manual_window(help_state);
+            host.end_frame();
+            check_gl_hygiene("EditorHelp Tool Guide + Manual frame");
+
+            tcache.shutdown();
+            overlays.shutdown();
+
+            // Verify project_world_to_screen, pick_submesh_vertex_handle & snap_screen_to_mesh_vertex
+            {
+                rd::mod_tools::EditableTrackDocument snap_doc;
+                rd::formats::MshSubmesh near_sm;
+                near_sm.vertices.push_back({0, 0, 0});
+                rd::formats::MshSubmesh far_sm;
+                far_sm.vertices.push_back({0, 0, 0});
+                rd::mod_tools::EditablePlacement p_near{};
+                p_near.submesh_index = 0;
+                p_near.archetype_id = 2;
+                p_near.pos_x = 0;
+                p_near.pos_y = 0;
+                p_near.pos_z = 600;
+                rd::mod_tools::EditablePlacement p_far{};
+                p_far.submesh_index = 1;
+                p_far.archetype_id = 2;
+                p_far.pos_x = 0;
+                p_far.pos_y = 0;
+                p_far.pos_z = 4000;
+                snap_doc.submeshes.push_back(near_sm);
+                snap_doc.submeshes.push_back(far_sm);
+                snap_doc.placements.push_back(p_near);
+                snap_doc.placements.push_back(p_far);
+
+                rd::gfx::LisaCamera sc{};
+                sc.position = {25600.0, 0.0, 25600.0};
+                sc.rotation = {0.0, 0.0, 0.0};
+                const auto sb = rd::enhanced::build_camera_basis(sc, 800, 600, 550.0, 550.0, 10.0);
+                rd::f64 sx = 0.0, sy = 0.0, cz = 0.0;
+                require(rd::mod_tools::project_world_to_screen(sb, {25600.0, 0.0, 26200.0}, sx, sy,
+                                                               cz),
+                        "project_world_to_screen failed for front vertex");
+                require(std::abs(sx - 400.0) < 1.0 && std::abs(sy - 300.0) < 1.0 && cz > 500.0,
+                        "project_world_to_screen center mismatch");
+                const auto pick_vi = rd::mod_tools::pick_submesh_vertex_handle(
+                    sb, static_cast<float>(sx + 5.0), static_cast<float>(sy - 4.0), snap_doc, 0,
+                    18.0);
+                require(pick_vi == 0, "pick_submesh_vertex_handle failed to pick near handle");
+                const auto snap_hit = rd::mod_tools::snap_screen_to_mesh_vertex(
+                    sb, static_cast<float>(sx + 3.0), static_cast<float>(sy + 2.0), snap_doc, -1,
+                    26.0, rd::mod_tools::PickFilter::all);
+                require(snap_hit.hit && snap_hit.placement_index == 0 &&
+                            snap_hit.world_unshifted == (std::array<rd::i32, 3>{0, 0, 600}),
+                        "snap_screen_to_mesh_vertex must prefer foreground vertex over distant vertex");
+
+                // Verify Rotate & Scale gizmo picking + overlay rendering
+                const std::array<rd::f64, 3> go{25600.0, 0.0, 26600.0};
+                const rd::f64 gL = 200.0;
+                const rd::f64 gR45 = gL * 0.85 * 0.7071067811865475;
+                // Ray aimed at 45 deg on Y-ring (XZ plane) from above
+                rd::mod_tools::WorldRay ray_y{{go[0] + gR45, 500.0, go[2] + gR45},
+                                              {0.0, -1.0, 0.0}};
+                require(rd::mod_tools::pick_rotate_gizmo(ray_y, go, gL) == 1,
+                        "pick_rotate_gizmo failed to pick Y ring");
+                // Ray aimed at 45 deg on Z-ring (XY plane) from -Z
+                rd::mod_tools::WorldRay ray_z{{go[0] + gR45, go[1] + gR45, go[2] - 500.0},
+                                              {0.0, 0.0, 1.0}};
+                require(rd::mod_tools::pick_rotate_gizmo(ray_z, go, gL) == 2,
+                        "pick_rotate_gizmo failed to pick Z ring");
+                // Ray aimed at 45 deg on X-ring (YZ plane) from -X
+                rd::mod_tools::WorldRay ray_x{{go[0] - 500.0, go[1] + gR45, go[2] + gR45},
+                                              {1.0, 0.0, 0.0}};
+                require(rd::mod_tools::pick_rotate_gizmo(ray_x, go, gL) == 0,
+                        "pick_rotate_gizmo failed to pick X ring");
+                // Scale gizmo center uniform cube (6)
+                rd::mod_tools::WorldRay ray_center{{go[0], go[1], go[2] - 500.0}, {0.0, 0.0, 1.0}};
+                require(rd::mod_tools::pick_scale_gizmo(ray_center, go, gL) == 6,
+                        "pick_scale_gizmo failed to pick uniform center cube");
+            }
+        }
+
         engine.shutdown();
         viewport.shutdown();
         frame_blitter.shutdown();
         race_renderer.shutdown();
-        std::cout << "  [OK] ImGuiHost, OffscreenViewport (Enhanced + Classic), TrackSceneInspectorTool and AssetPackInspectorTool verified\n";
+        std::cout << "  [OK] ImGuiHost, OffscreenViewport, EditorOverlayRenderer, TexturePaletteCache, TrackSceneInspectorTool and AssetPackInspectorTool verified\n";
         std::cout << "rd_mod_tools_gl_tests: ALL PASSED (OpenGL " << gl.major_version << "."
                   << gl.minor_version << ")\n";
     } catch (const std::exception& e) {
@@ -319,6 +557,41 @@ int main() {
     }
 
     host.close();
+
+    // Verify ImGuiHost::attach()/detach() non-owning lifecycle on an existing SDL window + GL ctx
+    if (rc == 0) {
+        SDL_Window* ext_win = SDL_CreateWindow("attach_test", 320, 240,
+                                               SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
+        SDL_GLContext ext_ctx = ext_win ? SDL_GL_CreateContext(ext_win) : nullptr;
+        if (ext_win && ext_ctx) {
+            SDL_GL_MakeCurrent(ext_win, ext_ctx);
+            rd::ui::GlApi ext_gl{};
+            if (rd::ui::load_gl_api(ext_gl, &err)) {
+                rd::mod_tools::ImGuiHost attached;
+                if (!attached.attach(ext_win, ext_ctx, ext_gl, {}, &err) ||
+                    attached.owns_window()) {
+                    std::cerr << "ImGuiHost::attach failed: " << err << '\n';
+                    rc = 1;
+                } else {
+                    attached.begin_frame();
+                    attached.end_frame();
+                    attached.detach();
+                    GLint fbo = 0, vao = 0, active = 0;
+                    ext_gl.GetIntegerv(GL_FRAMEBUFFER_BINDING, &fbo);
+                    ext_gl.GetIntegerv(GL_VERTEX_ARRAY_BINDING, &vao);
+                    ext_gl.GetIntegerv(GL_ACTIVE_TEXTURE, &active);
+                    if (fbo != 0 || vao != 0 || active != GL_TEXTURE0 ||
+                        ext_gl.GetError() != GL_NO_ERROR) {
+                        std::cerr << "ImGuiHost::detach GL hygiene check failed\n";
+                        rc = 1;
+                    }
+                }
+            }
+        }
+        if (ext_ctx) SDL_GL_DestroyContext(ext_ctx);
+        if (ext_win) SDL_DestroyWindow(ext_win);
+    }
+
     std::filesystem::remove_all(ini_dir, ec);
     return rc;
 }

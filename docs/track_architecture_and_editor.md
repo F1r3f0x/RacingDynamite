@@ -174,3 +174,40 @@ Building a real-time track editor with instant “drive what you edit” playbac
 4. **Zero-core-touch vs. full custom metadata:**
    - *Zero-core-touch (`IGN_WIN.EXE`-compatible):* Each custom track selects a base retail theme (`0..6`) and serves compiled files via an `IFileSystem` overlay in `port/enhanced/`, keeping custom listings/records in `enhanced_save.json`.
    - *Enhanced-only metadata:* Add a `<TRACK>.json` sidecar for custom weather zones, flyby cameras, sky colors, AI fork weights, and extended world bounds when lifting the `track.index < 7` guards.
+
+---
+
+## 5. In-Game Dear ImGui Track Viewer & Editor (WIP) (`racing_dynamite`)
+
+> **Status: Work in Progress (WIP).** Core track viewing, retail editing, geometry/material/gizmo tools, spline track creation, instant 36 Hz playtest, and non-destructive overlay saving are functional and tested. Expanded `.POS` animation authoring and additional QoL polish remain in progress.
+
+The native port ships a 3-phase Dear ImGui **Track Viewer & Editor (WIP)** built into `racing_dynamite` (accessible from the Pre-Game Main Menu via **TRACK EDITOR (WIP)** or `--mode editor`), sharing `rd_mod_tools_core` (headless) and `rd_mod_tools` (ImGui + OpenGL 3.3) with standalone `racing_dynamite_tools`:
+
+- **Window & Isolation**: Attaches to `UiHost`'s existing OpenGL 3.3 context via `ImGuiHost::attach()`, restores strict GL state hygiene on exit, and returns to the Pre-Game Main Menu. ImGui never initializes during **Play Original** or **Play Enhanced** gameplay.
+- **Phase 1 — Viewer & Overlays**: Free-Fly / Orbit / Top-Down camera (`1`/`2`/`3`, `F` focus), ray picking against `.PLC` AABBs and `.MSH` triangles, `.TEX`/`.COL` texture page thumbnails, seam-gap & world-bounds diagnostics, and 3D overlays (road sequence graph, `.TRI` AI spline rails & inset corridors, auto-derived `collect_edges()` open walls, `.SRF` `512 × 512` grid & material map, `.PLC` archetype boxes, `.POS` keyframe paths).
+- **Phase 2 — Retail Track Editor, Fast `.SRF` Rebuild & Playtest**: Raw un-recentered `EditableTrackDocument`, undo/redo (`Ctrl+Z` / `Ctrl+Y`), 3D Translate Gizmo, prop palette (`Ctrl+D` / `Del`), polygon material/opcode/UV painter, vertex sculpt with **Seam-Lock**, **Geometry Tool (`Geo`)** (multi-face selection with `Shift+LMB`, 3D Translate Gizmo for moving entire face groups + `Move Faces -> 3D Cursor`, `Ctrl+C`/`Ctrl+V`/`Ctrl+D` face copy/paste/duplicate, quick `Drop Rect Face` (`R`) + interactive `Grab Verts` 3D Vertex Translate Gizmo and magnetic screen-space snapping, Auto-Bridge Gap with exact `< 16u` seam stitching and optional side walls, 3D Cursor primitives `Road Quad` / `Ramp` / `Box / Wall`, click-to-plot `Triangles` / `Quads` / `Quad Strip` with live 3D preview, plus `Flip Winding`, `Subdivide (1->4)`, `Delete Polygon`, and `Weld Vertex`), `.TRI`/`.POS` editors, `O(triangles)` `.SRF` builder matching `Menu_BuildSpatialGrid` + `scene.cpp` slot numbering, atomic saves to `<profile>/tracks/<id>/`, Enhanced Edition `TrackOverlayVfs` (`enhanced.json` `track_overrides`, **F2 → Custom Tracks**, `--track-overlay DIR`), and instant in-editor playtest (`F5`) with isolated driving keyboard input.
+- **Phase 3 — Spline Ribbon Creator**: Parametric closed 3D Catmull-Rom mainline, forks (`3/4/5/6`), paired jumps (`7`), verges/barriers/skirts, theme props, starter templates (Oval, Figure-8 Overpass, Forked Circuit), bit-identical seam vertex sharing, live re-compilation, playtest (`F5`), and bake-to-editable conversion.
+- **In-Editor QoL & Documentation**: Dockable **Tool Guide** panel (follows the active tool or any tool/button middle-clicked by the user), hover tooltips across toolbar and Inspector controls, full searchable in-app **Track Editor Manual** (`F2` / `Help -> Editor Manual` / `? Manual`), Pick Filter (`All` / `Props` / `Road`), full-geometry hover/selection highlighting, MMB 3D Crosshair across all placeable tools, visual deduplicated Prop Palette previews, and 3D **Translate / Rotate / Scale** gizmos (`4`/`5`/`6`) for placements, selected face groups, and individual vertices.
+
+### Overlay Directory Format (`<profile>/tracks/<id>/`)
+
+```text
+<profile>/tracks/<id>/
+  track.json     # schema_version=1, id, display_name, base_track (0..6), source
+  spline.json    # optional parametric spline project (source == "spline_project")
+  <BASE>.PLC
+  <BASE>.MSH
+  <BASE>.SRF
+  <BASE>.TRI
+  <BASE>.POS
+```
+
+All untouched files (`.TEX`, `.COL`, `.TAB`, `.SHD`, `.PAN`, `.PIC`, `SOUND/*`, `CARS/*`) pass through transparently to the read-only retail data folder. Overlays are automatically bypassed in **Play Original**, LAN multiplayer, and retail `.GST` ghost trials.
+
+### Pending Editor Enhancements
+
+- **`.POS` Animation Authoring**:
+  - Keyframe rotation controls (`rot_x`, `rot_y`, `rot_z` in tenths of a degree) in the Inspector.
+  - Waypoint / spline multi-tick path generator (smoothly interpolate `N` per-tick 36 Hz frames between control points so custom animated props move at controllable speeds).
+  - Live viewport frame scrubbing (preview the prop at the Inspector's selected `Frame` slider position).
+  - `Delete .POS Track` button (undoable removal of an animation track from a placement).

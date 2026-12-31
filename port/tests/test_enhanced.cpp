@@ -14,6 +14,7 @@
 #include <rd/enhanced/lut_blend.hpp>
 #include <rd/enhanced/network_dialog.hpp>
 #include <rd/enhanced/settings_menu.hpp>
+#include <rd/enhanced/track_overlay_vfs.hpp>
 #include <rd/enhanced/track_seam_stitcher.hpp>
 
 #include <cmath>
@@ -368,8 +369,8 @@ void test_settings_menu_and_btz_safety(const std::filesystem::path& tmp) {
     cfg.enabled_packs = {"z_base", "a_override"};
     menu.open(cfg, false, false);
     require(menu.current_page_id() == "hub", "settings menu must open on hub page");
-    require(menu.row_count() == 7 && menu.controller().subpage_count() == 1,
-            "hub page must have 7 rows on one page");
+    require(menu.row_count() == 8 && menu.controller().subpage_count() == 1,
+            "hub page must have 8 rows on one page");
 
     // Enter DISPLAY subpage
     auto r = menu.handle_input(rd::enhanced::MenuInput::confirm);
@@ -499,9 +500,9 @@ void test_settings_menu_and_btz_safety(const std::filesystem::path& tmp) {
     require(!menu.classic_graphics() && !menu.debug_overlay(), "sync_session_flags failed");
     menu.handle_input(rd::enhanced::MenuInput::cancel);
 
-    // Reset Defaults confirm_action on hub row 5: NO cancels, YES resets & saves
+    // Reset Defaults confirm_action on hub row 6: NO cancels, YES resets & saves
     require(menu.current_page_id() == "hub");
-    menu.select_row(5);
+    menu.select_row(6);
     r = menu.handle_input(rd::enhanced::MenuInput::confirm);
     require(menu.controller().in_confirm_prompt() && menu.controller().confirm_selected_index() == 1,
             "reset_defaults must prompt with NO default");
@@ -650,8 +651,8 @@ void test_settings_menu_and_btz_safety(const std::filesystem::path& tmp) {
                 "ignore non-string pack entries without dropping other IDs");
     }
 
-    // Back (hub row 6) closes menu and saves if dirty
-    menu.select_row(6);
+    // Back (hub row 7) closes menu and saves if dirty
+    menu.select_row(7);
     r = menu.handle_input(rd::enhanced::MenuInput::confirm);
     require(r.close_requested, "hub BACK row must close menu");
 
@@ -2867,6 +2868,134 @@ void test_skip_render_only_grid_links() {
     std::cout << "  [OK] skip_render_only_grid_links (linked parity, kind transitions, toggle restore)\n";
 }
 
+void test_track_overlay_vfs_and_config(const std::filesystem::path& tmp_dir) {
+    struct StubVfs final : rd::hal::IFileSystem {
+        bool exists(std::string_view p) const override {
+            return p == "LEVELS/CANADA/CANADA.PLC" || p == "LEVELS/CANADA/CANADA.COL";
+        }
+        bool read_file(std::string_view p, std::vector<rd::u8>& out) const override {
+            if (p == "LEVELS/CANADA/CANADA.PLC") { out = {1, 2, 3}; return true; }
+            if (p == "LEVELS/CANADA/CANADA.COL") { out = {9, 9}; return true; }
+            return false;
+        }
+        bool write_user_file(std::string_view, std::span<const rd::u8>) override { return false; }
+        std::vector<std::string> list_dir(std::string_view) const override { return {}; }
+    } base;
+
+    rd::enhanced::TrackOverlayVfs ov(base);
+    std::vector<rd::u8> buf;
+    require(ov.read_file("LEVELS/CANADA/CANADA.PLC", buf) && buf == std::vector<rd::u8>({1, 2, 3}));
+
+    // In-memory override wins case-insensitively and passes .COL through
+    ov.set_memory_override("levels\\canada\\canada.plc", {7, 8, 9});
+    require(ov.read_file("LEVELS/CANADA/CANADA.PLC", buf) && buf == std::vector<rd::u8>({7, 8, 9}));
+    require(ov.read_file("LEVELS/CANADA/CANADA.COL", buf) && buf == std::vector<rd::u8>({9, 9}));
+
+    // Disabling bypasses all overrides (for Original / LAN / ghost trials)
+    ov.set_enabled(false);
+    require(ov.read_file("LEVELS/CANADA/CANADA.PLC", buf) && buf == std::vector<rd::u8>({1, 2, 3}));
+    ov.set_enabled(true);
+
+    // On-disk override
+    ov.clear_memory_overrides();
+    const auto ov_dir = tmp_dir / "track_ov";
+    std::filesystem::create_directories(ov_dir);
+    {
+        std::ofstream f(ov_dir / "CANADA.PLC", std::ios::binary);
+        const char bytes[2] = {42, 43};
+        f.write(bytes, 2);
+    }
+    require(ov.set_track_dir_override(0, ov_dir));
+    require(ov.read_file("LEVELS/CANADA/CANADA.PLC", buf) && buf == std::vector<rd::u8>({42, 43}));
+
+    // Security: validate override IDs, symlink rejection, case-insensitive lookup, and config sanitize.
+    require(rd::enhanced::is_valid_track_override_id("my_canada-01"));
+    require(!rd::enhanced::is_valid_track_override_id(""));
+    require(!rd::enhanced::is_valid_track_override_id(".."));
+    require(!rd::enhanced::is_valid_track_override_id("."));
+    require(!rd::enhanced::is_valid_track_override_id("a/b"));
+    require(!rd::enhanced::is_valid_track_override_id("a\\b"));
+    require(!rd::enhanced::is_valid_track_override_id("bad id"));
+    require(!rd::enhanced::is_valid_track_override_id(std::string(97, 'a')));
+
+    // Case-insensitive lookup inside disk overlay directory
+    {
+        std::ofstream f(ov_dir / "canada.msh", std::ios::binary);
+        const char bytes[2] = {55, 56};
+        f.write(bytes, 2);
+    }
+    require(ov.is_overlay_active_for_track(0));
+    require(!ov.is_overlay_active_for_track(1));
+    require(ov.read_file("LEVELS/CANADA/CANADA.MSH", buf) && buf == std::vector<rd::u8>({55, 56}));
+
+    // Symlinked directory and symlinked file must be rejected
+    const auto real_secret = tmp_dir / "secret.plc";
+    {
+        std::ofstream f(real_secret, std::ios::binary);
+        f.put(99);
+    }
+    std::error_code sym_ec;
+    std::filesystem::remove(ov_dir / "CANADA.TRI", sym_ec);
+    std::filesystem::create_symlink(real_secret, ov_dir / "CANADA.TRI", sym_ec);
+    if (!sym_ec) {
+        require(!ov.read_file("LEVELS/CANADA/CANADA.TRI", buf),
+                "symlinked overlay file must be rejected");
+    }
+    const auto sym_dir = tmp_dir / "track_ov_sym";
+    std::filesystem::remove(sym_dir, sym_ec);
+    std::filesystem::create_directory_symlink(ov_dir, sym_dir, sym_ec);
+    if (!sym_ec) {
+        require(!ov.set_track_dir_override(1, sym_dir),
+                "symlinked overlay directory must be rejected");
+    }
+    ov.set_enabled(false);
+    require(!ov.is_overlay_active_for_track(0));
+    ov.set_enabled(true);
+
+    // EnhancedConfig::sanitize clears invalid track_overrides entries while keeping valid ones
+    rd::enhanced::EnhancedConfig dirty_cfg{};
+    dirty_cfg.track_overrides[0] = "good_track-1";
+    dirty_cfg.track_overrides[1] = "../evil";
+    dirty_cfg.track_overrides[2] = "bad/id";
+    rd::enhanced::sanitize(dirty_cfg);
+    require(dirty_cfg.track_overrides[0] == "good_track-1");
+    require(dirty_cfg.track_overrides[1].empty() && dirty_cfg.track_overrides[2].empty());
+
+    // EnhancedConfig track_overrides round-trip
+    rd::enhanced::EnhancedConfig cfg{};
+    cfg.track_overrides[0] = "my_canada";
+    const auto cfg_path = tmp_dir / "enhanced_ov.json";
+    require(rd::enhanced::save_enhanced_config(cfg_path, cfg));
+    rd::enhanced::EnhancedConfig loaded{};
+    require(rd::enhanced::load_enhanced_config(cfg_path, loaded));
+    require(loaded.track_overrides[0] == "my_canada");
+
+    // SettingsMenu CUSTOM TRACKS subpage + APPLY FIXED STANDARD + RESET ALL TO RETAIL
+    rd::enhanced::EnhancedSettingsMenu menu;
+    menu.open(loaded, false, false, {},
+              {{"my_canada", "My Canada", 0, false},
+               {"canada_fixed", "CANADA (Fixed)", 0, true}});
+    require(menu.enter_page("custom_tracks"));
+    require(menu.current_page_id() == "custom_tracks");
+    menu.select_row(7); // APPLY FIXED STANDARD
+    const auto applied_fixed = menu.handle_input(rd::enhanced::MenuInput::confirm);
+    require(applied_fixed.track_overrides_changed && applied_fixed.save_requested,
+            "APPLY FIXED STANDARD should activate fixed track overrides");
+    require(menu.working_config().track_overrides[0] == "canada_fixed",
+            "APPLY FIXED STANDARD must select canada_fixed for slot 0");
+    menu.select_row(8); // RESET ALL TO RETAIL
+    const auto arm = menu.handle_input(rd::enhanced::MenuInput::confirm);
+    require(!arm.track_overrides_changed && menu.controller().in_confirm_prompt(),
+            "first activate should arm confirmation prompt");
+    menu.handle_input(rd::enhanced::MenuInput::left); // select YES
+    const auto confirmed = menu.handle_input(rd::enhanced::MenuInput::confirm);
+    require(confirmed.track_overrides_changed && confirmed.save_requested,
+            "confirming YES should reset all track overrides");
+    require(menu.working_config().track_overrides[0].empty(),
+            "RESET ALL TO RETAIL must clear all track overrides");
+    std::cout << "  [OK] TrackOverlayVfs, EnhancedConfig track_overrides & CUSTOM TRACKS settings page\n";
+}
+
 } // namespace
 
 int main() {
@@ -2894,6 +3023,7 @@ int main() {
         test_locked_graphics_mask();
         test_incremental_interpolation_parity();
         test_skip_render_only_grid_links();
+        test_track_overlay_vfs_and_config(tmp.path);
         std::cout << "rd_enhanced_tests: ALL PASSED\n";
         return 0;
     } catch (const std::exception& e) {
