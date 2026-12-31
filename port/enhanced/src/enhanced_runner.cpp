@@ -428,6 +428,8 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             if (!tfx_bundle.load_from_dir(resolved_tfx, &tfx_err) && !tfx_err.empty()) {
                 std::cerr << "3Dfx patch: " << tfx_err << '\n';
             }
+        } else if (!opts.tfx_dir.empty() && !is_classic_3dfx) {
+            std::cerr << "3Dfx patch: explicit --3dfx-dir is missing required .TFX files; continuing without 3Dfx effects\n";
         }
     }
     if (is_classic_3dfx && !tfx_bundle.loaded) {

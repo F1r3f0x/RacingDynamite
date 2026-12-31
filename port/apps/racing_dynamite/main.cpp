@@ -252,7 +252,7 @@ int run(int argc, char** argv) {
         rd::enhanced::EnhancedRunOptions opts;
         opts.preset = rd::enhanced::RunPreset::classic_3dfx;
         opts.assets_dir = assets;
-        opts.tfx_dir = resolved_tfx;
+        opts.tfx_dir = !explicit_3dfx_dir.empty() ? explicit_3dfx_dir : resolved_tfx;
         opts.music_dir = music_dir;
         opts.toc_override = toc_override;
         opts.music_override = music_override;
@@ -273,7 +273,7 @@ int run(int argc, char** argv) {
     if (enhanced_mode) {
         rd::enhanced::EnhancedRunOptions opts;
         opts.assets_dir = assets;
-        opts.tfx_dir = resolved_tfx;
+        opts.tfx_dir = !explicit_3dfx_dir.empty() ? explicit_3dfx_dir : resolved_tfx;
         opts.music_dir = music_dir;
         opts.toc_override = toc_override;
         opts.music_override = music_override;

@@ -356,6 +356,12 @@ Menu animations render smoothly at high FPS in Enhanced mode without altering Or
    - Added `F11` live geometry/race debug overlay (`DebugOverlayData`, `GlUiRenderer::draw_debug_overlay`) with extended `RaceRenderStats` culling/projection/seam counters and nearest `.PLC` placement reporting.
    - Added `F10` in-race Free Cam (`FreeCameraController`, `EnhancedInputProxy::set_free_cam_active`, SDL relative mouse look + keyboard flight + automatic return to car).
    - Added `F12` overlay-inclusive OpenGL backbuffer PNG screenshot capture (`capture_gl_screenshot`) saving to `<profile>/screenshots/`.
+9. **OpenGL 3.3 3Dfx Glide Pipeline & Classic 3Dfx Edition** *(Implemented)*:
+   - Decompiled reference `Ign_3dfx.exe` Release 3 Glide functions and blend tables into isolated `decomp/3DFX/` without altering frozen `decomp/src/` or `port/core/`.
+   - Added symlink-safe `.TFX` discovery/validation, Launcher staged import (`launcher.json` `tfx_dir` / `tfx_valid`), `--3dfx-dir` (fail-closed in Classic 3Dfx, diagnostic fallback in Enhanced), and non-destructive `LisaTextures` composition.
+   - Added `glide_materials` classification, `P_8` bilinear filtering with chromakey-0 cutouts, and Glide blend modes `6..11` in `GlIndexedPipeline` / `HdMenuBackdrop` / `GlRaceRenderer` / `HdInGameMenuRenderer`.
+   - Added **Classic 3Dfx Edition** (`Play Classic 3Dfx` / `--mode 3dfx`, locked `640×480` `4:3`, 36 Hz uninterpolated, `2×` retail bitmap menus over 3Dfx `TEST.PFM`, `wide_panel` HUD `1×`, `locked_graphics_mask = 0x0F`, shared `IGN_WIN.BTZ`/`GHOSTS/*.GST`, never touches `enhanced.json`).
+   - Added Enhanced **3DFX EFFECTS** (`tfx_effects`: `auto`/`on`/`off`) and **3D TEX FILTER** (`texture_filter_3d`: `auto`/`nearest`/`bilinear`) settings under `F2 → Graphics` Page 2 with live toggling, `F1`/`R3` pure-software comparison, and Phase 6 HD `.TEX` coexistence.
 
 ---
 

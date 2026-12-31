@@ -3786,9 +3786,8 @@ int main(int argc, char** argv) {
 
                     rd::enhanced::EnhancedConfig gcfg{};
                     gcfg.repair_track_seams = false;
-                    // 0=CANADA (rain/lights/shadow/skid/ghost), 2=CARIB (water),
-                    // 4=AUSTRIA (snow), 6=JAPAN (tile 0x20 neon).
-                    for (int track : {0, 2, 4, 6}) {
+                    // 0=CANADA, 1=USA, 2=CARIB, 3=BRAZIL, 4=AUSTRIA, 5=ICELAND, 6=JAPAN.
+                    for (int track : {0, 1, 2, 3, 4, 5, 6}) {
                         rd::enhanced::EnhancedClock gclk;
                         rd::enhanced::EnhancedVideoProxy gvid;
                         gvid.set_suppress_race_present(true);
@@ -3966,7 +3965,7 @@ int main(int argc, char** argv) {
                     renderer.set_tfx_patch(nullptr);
                     gl.DeleteFramebuffers(1, &gfbo);
                     gl.DeleteTextures(1, &gtex);
-                    std::cout << "  [OK] Step 2 3Dfx Glide race rendering verified (CANADA/CARIB/AUSTRIA/JAPAN, live toggle, unmutated sheets, Phase 6 HD coexistence)\n";
+                    std::cout << "  [OK] Step 2 3Dfx Glide race rendering verified (all 7 tracks, live toggle, unmutated sheets, Phase 6 HD coexistence)\n";
 
                     // Step 3: Classic 3Dfx Edition (render_classic_3dfx menus + 640x480 4:3 race).
                     {
@@ -4319,6 +4318,251 @@ int main(int argc, char** argv) {
                         gl.DeleteFramebuffers(1, &s4fbo);
                         gl.DeleteTextures(1, &s4tex);
                         std::cout << "  [OK] Step 4 Enhanced 3Dfx toggles GL verified (CANADA 1280x720 Hor+ + HD .TEX x4 combos, F2->Graphics Page 1 & Page 2)\n";
+                    }
+
+                    // Step 5: Split-screen (Enhanced Hor+ & Classic 3Dfx 640x480) + 25-tick
+                    // zero-core-touch physics/RNG determinism under active 3Dfx rendering.
+                    {
+                        constexpr int S5W = 1280, S5H = 720;
+                        GLuint s5fbo = 0, s5tex = 0;
+                        gl.GenFramebuffers(1, &s5fbo);
+                        gl.GenTextures(1, &s5tex);
+                        gl.BindTexture(GL_TEXTURE_2D, s5tex);
+                        gl.TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, S5W, S5H, 0, GL_RGBA,
+                                      GL_UNSIGNED_BYTE, nullptr);
+                        gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+                        gl.TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+                        gl.BindFramebuffer(GL_FRAMEBUFFER, s5fbo);
+                        gl.FramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
+                                                s5tex, 0);
+                        require(gl.CheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE,
+                                "Step 5 test FBO incomplete");
+                        gl.BindFramebuffer(GL_FRAMEBUFFER, 0);
+
+                        std::vector<rd::u8> s5buf(static_cast<std::size_t>(S5W) * S5H * 4u);
+                        auto read_s5 = [&]() {
+                            gl.BindFramebuffer(GL_FRAMEBUFFER, s5fbo);
+                            gl.PixelStorei(GL_PACK_ALIGNMENT, 4);
+                            gl.ReadPixels(0, 0, S5W, S5H, GL_RGBA, GL_UNSIGNED_BYTE, s5buf.data());
+                            gl.BindFramebuffer(GL_FRAMEBUFFER, 0);
+                        };
+
+                        renderer.set_tfx_patch(&tfx_bundle);
+
+                        // 1. Split-screen (2-player CANADA).
+                        {
+                            rd::enhanced::EnhancedClock sclk;
+                            rd::enhanced::EnhancedVideoProxy svid;
+                            svid.set_suppress_race_present(true);
+                            rd::headless::HeadlessInputSource sinp_raw;
+                            rd::enhanced::EnhancedInputProxy sinp(sinp_raw);
+                            rd::EngineContext sctx;
+                            sctx.services.clock = &sclk;
+                            sctx.services.video = &svid;
+                            sctx.services.input = &sinp;
+                            sctx.services.vfs = &vfs;
+                            rd::Engine seng(sctx);
+                            require(seng.init(), "Step 5 split engine.init failed");
+                            sctx.intro.requested = false;
+                            for (int i = 0; i < 20 && sctx.game.menu_state != 1; ++i) {
+                                sclk.advance_realtime_ns(16'000'000ull);
+                                require(seng.tick(), "Step 5 split menu tick failed");
+                            }
+                            sctx.menu.selections[23] = 1; // multiplayer
+                            sctx.menu.selections[20] = 0; // split-screen
+                            sctx.menu.selections[18] = 1; // single race
+                            sctx.menu.selections[15] = 0; // CANADA
+                            sctx.menu.values[10][0] = 0;
+                            sctx.menu.values[10][1] = 3;
+                            sctx.menu.pending_callback = 2;
+                            sctx.menu.transition_timers[1] = 28.8;
+                            for (int i = 0; i < 60 && !sctx.world.timing.active; ++i) {
+                                sclk.advance_realtime_ns(16'000'000ull);
+                                require(seng.tick(), "Step 5 split race start failed: " +
+                                                         sctx.world.load_error);
+                            }
+                            require(sctx.world.timing.active, "Step 5 split did not enter race");
+                            for (int t = 0; t < 8; ++t) {
+                                sclk.advance_one_race_step();
+                                require(seng.tick(), "Step 5 split race tick failed");
+                            }
+
+                            rd::enhanced::EnhancedConfig ecfg{};
+                            ecfg.resolution_mode = rd::enhanced::ResolutionMode::custom;
+                            ecfg.custom_width = S5W;
+                            ecfg.custom_height = S5H;
+                            ecfg.aspect_mode = rd::enhanced::AspectMode::hor_plus;
+                            while (gl.GetError() != GL_NO_ERROR) {}
+                            renderer.render_race(sctx, S5W, S5H, ecfg, nullptr, 1.0,
+                                                 {s5fbo, true, nullptr, {true, true}});
+                            require(gl.GetError() == GL_NO_ERROR && renderer.last_frame_3dfx() &&
+                                        renderer.last_stats().view_count == 2,
+                                    "Step 5 Enhanced 3Dfx split-screen render failed");
+                            read_s5();
+                            require(has_non_black(s5buf, S5W, S5H / 4, (S5H * 3) / 4, 100, 540),
+                                    "Step 5 Enhanced split left half blank");
+                            require(has_non_black(s5buf, S5W, S5H / 4, (S5H * 3) / 4, 740, 1180),
+                                    "Step 5 Enhanced split right half blank");
+
+                            const auto ccfg = rd::enhanced::make_classic_3dfx_config();
+                            while (gl.GetError() != GL_NO_ERROR) {}
+                            renderer.render_race(sctx, S5W, S5H, ccfg, nullptr, 1.0,
+                                                 {s5fbo, true, nullptr, {true, true}});
+                            const auto& cst = renderer.last_stats();
+                            require(gl.GetError() == GL_NO_ERROR && renderer.last_frame_3dfx() &&
+                                        cst.view_count == 2 && cst.render_w == 640 &&
+                                        cst.render_h == 480 && cst.hud_scale == 1,
+                                    "Step 5 Classic 3Dfx split-screen render/stats mismatch");
+                            read_s5();
+                            require(has_non_black(s5buf, S5W, S5H / 4, (S5H * 3) / 4, 240, 600),
+                                    "Step 5 Classic 3Dfx split left half blank");
+                            require(has_non_black(s5buf, S5W, S5H / 4, (S5H * 3) / 4, 680, 1040),
+                                    "Step 5 Classic 3Dfx split right half blank");
+                            require(!has_non_black(s5buf, S5W, S5H / 4, (S5H * 3) / 4, 4, 60),
+                                    "Step 5 Classic 3Dfx split left 4:3 pillarbox not black");
+                            seng.shutdown();
+                        }
+
+                        // 2. Zero-core-touch physics & RNG determinism under active 3Dfx rendering.
+                        {
+                            struct DetSim {
+                                rd::enhanced::EnhancedClock clock;
+                                rd::enhanced::EnhancedVideoProxy video;
+                                rd::headless::HeadlessInputSource raw_input;
+                                rd::enhanced::EnhancedInputProxy input{raw_input};
+                                rd::EngineContext ctx;
+                                rd::Engine engine;
+                                explicit DetSim(rd::hal::IFileSystem& v) : engine(ctx) {
+                                    video.set_suppress_race_present(true);
+                                    ctx.services.clock = &clock;
+                                    ctx.services.video = &video;
+                                    ctx.services.input = &input;
+                                    ctx.services.vfs = &v;
+                                    require(engine.init(), "Step 5 det engine.init failed");
+                                    ctx.intro.requested = false;
+                                    for (int i = 0; i < 20 && ctx.game.menu_state != 1; ++i) {
+                                        clock.advance_realtime_ns(16'000'000ull);
+                                        require(engine.tick(), "Step 5 det menu tick failed");
+                                    }
+                                    ctx.menu.selections[23] = 0; // single player
+                                    ctx.menu.selections[18] = 1; // single race
+                                    ctx.menu.selections[15] = 0; // CANADA
+                                    ctx.menu.values[10][0] = 0;
+                                    ctx.menu.values[10][1] = 3;
+                                    ctx.menu.pending_callback = 2;
+                                    ctx.menu.transition_timers[1] = 28.8;
+                                    for (int i = 0; i < 60 && !ctx.game.in_race; ++i) {
+                                        clock.advance_realtime_ns(16'000'000ull);
+                                        require(engine.tick(), "Step 5 det race load failed");
+                                    }
+                                    require(ctx.game.in_race != 0, "Step 5 det did not enter race");
+                                    video.set_in_race(true);
+                                }
+                                ~DetSim() { engine.shutdown(); }
+                            };
+
+                            DetSim ref(vfs);
+                            DetSim fx(vfs);
+                            for (int i = 0; i < 300 &&
+                                            !(ref.ctx.world.timing.countdown < 0.0 ||
+                                              ref.ctx.world.timing.countdown >= 100.0);
+                                 ++i) {
+                                ref.clock.advance_one_race_step();
+                                fx.clock.advance_one_race_step();
+                                require(ref.engine.tick(), "Step 5 ref countdown tick failed");
+                                require(fx.engine.tick(), "Step 5 fx countdown tick failed");
+                            }
+                            require(ref.ctx.world.timing.countdown < 0.0 ||
+                                        ref.ctx.world.timing.countdown >= 100.0,
+                                    "Step 5 det countdown did not finish");
+
+                            rd::enhanced::EnhancedConfig enh_cfg{};
+                            enh_cfg.resolution_mode = rd::enhanced::ResolutionMode::custom;
+                            enh_cfg.custom_width = S5W;
+                            enh_cfg.custom_height = S5H;
+                            enh_cfg.aspect_mode = rd::enhanced::AspectMode::hor_plus;
+                            const auto c3d_cfg = rd::enhanced::make_classic_3dfx_config();
+
+                            ref.raw_input.push_key({200, true});
+                            fx.raw_input.push_key({200, true});
+                            for (int step = 0; step < 25; ++step) {
+                                if (step == 8) {
+                                    ref.raw_input.push_key({205, true});
+                                    fx.raw_input.push_key({205, true});
+                                } else if (step == 17) {
+                                    ref.raw_input.push_key({205, false});
+                                    fx.raw_input.push_key({205, false});
+                                }
+                                ref.clock.advance_one_race_step();
+                                fx.clock.advance_one_race_step();
+                                require(ref.engine.tick(), "Step 5 ref tick failed");
+                                require(fx.engine.tick(), "Step 5 fx tick failed");
+
+                                while (gl.GetError() != GL_NO_ERROR) {}
+                                switch (step % 4) {
+                                case 0:
+                                    renderer.render_race(fx.ctx, S5W, S5H, enh_cfg, nullptr, 1.0,
+                                                         {s5fbo, true, nullptr, {true, true}});
+                                    break;
+                                case 1:
+                                    renderer.render_race(fx.ctx, S5W, S5H, c3d_cfg, nullptr, 1.0,
+                                                         {s5fbo, true, nullptr, {true, true}});
+                                    break;
+                                case 2:
+                                    renderer.render_race(fx.ctx, S5W, S5H, enh_cfg, nullptr, 1.0,
+                                                         {s5fbo, true, nullptr, {false, true}});
+                                    break;
+                                default:
+                                    renderer.render_race(fx.ctx, S5W, S5H, enh_cfg, nullptr, 1.0,
+                                                         {s5fbo, true, nullptr, {false, false}});
+                                    break;
+                                }
+                                require(gl.GetError() == GL_NO_ERROR,
+                                        "Step 5 determinism GL error at step " +
+                                            std::to_string(step));
+
+                                require(ref.ctx.world.ai_random == fx.ctx.world.ai_random,
+                                        "Step 5 ai_random diverged at step " +
+                                            std::to_string(step));
+                                const auto& r0 = ref.ctx.world.racers[0];
+                                const auto& r1 = fx.ctx.world.racers[0];
+                                require(r0.pos_x == r1.pos_x && r0.pos_y == r1.pos_y &&
+                                            r0.pos_z == r1.pos_z && r0.vel_x == r1.vel_x &&
+                                            r0.vel_y == r1.vel_y && r0.vel_z == r1.vel_z &&
+                                            r0.yaw == r1.yaw && r0.pitch == r1.pitch &&
+                                            r0.roll == r1.roll &&
+                                            r0.speed_metric == r1.speed_metric &&
+                                            r0.rpm == r1.rpm && r0.gear == r1.gear &&
+                                            r0.turbo_charge == r1.turbo_charge &&
+                                            r0.road_section_index == r1.road_section_index &&
+                                            r0.lap_elapsed == r1.lap_elapsed &&
+                                            r0.race_time_snapshot == r1.race_time_snapshot,
+                                        "Step 5 RacerState diverged at step " +
+                                            std::to_string(step));
+                                const auto& p0 = ref.ctx.world.physics[0];
+                                const auto& p1 = fx.ctx.world.physics[0];
+                                require(p0.pos_x == p1.pos_x && p0.pos_z == p1.pos_z &&
+                                            p0.velocity_x == p1.velocity_x &&
+                                            p0.velocity_z == p1.velocity_z &&
+                                            p0.speed == p1.speed && p0.angle == p1.angle &&
+                                            p0.yaw_rate == p1.yaw_rate &&
+                                            p0.lateral_velocity == p1.lateral_velocity &&
+                                            p0.engine_force == p1.engine_force &&
+                                            p0.traction_force == p1.traction_force,
+                                        "Step 5 RacerPhysics diverged at step " +
+                                            std::to_string(step));
+                            }
+                            const auto ref_s0 = ref.ctx.lisa.textures.sheets.at(0).mip_level(0);
+                            const auto fx_s0 = fx.ctx.lisa.textures.sheets.at(0).mip_level(0);
+                            require(ref_s0.size() == fx_s0.size() &&
+                                        std::equal(ref_s0.begin(), ref_s0.end(), fx_s0.begin()),
+                                    "Step 5 3Dfx rendering mutated core texture sheet 0");
+                        }
+
+                        renderer.set_tfx_patch(nullptr);
+                        gl.DeleteFramebuffers(1, &s5fbo);
+                        gl.DeleteTextures(1, &s5tex);
+                        std::cout << "  [OK] Step 5 3Dfx split-screen (Enhanced Hor+ & Classic 640x480) and 25-tick physics/RNG determinism verified\n";
                     }
                 } else {
                     std::cout << "  [SKIP] Step 2 3Dfx Glide race test (../3DFX not found)\n";
