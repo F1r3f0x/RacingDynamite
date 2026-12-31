@@ -550,6 +550,51 @@ int main() {
             }
         }
 
+        // Verify broken 3D texture entry + disabled pack reload and multi-frame draw_ui run cleanly.
+        {
+            const auto broken_root = ini_dir / "broken_packs";
+            const auto broken_pack = broken_root / "broken_tex";
+            std::filesystem::create_directories(broken_pack / "textures");
+            {
+                std::ofstream bad_png(broken_pack / "textures" / "bad.png", std::ios::binary);
+                bad_png << "not a valid png at all";
+            }
+            {
+                std::ofstream mf(broken_pack / "pack.json", std::ios::binary);
+                mf << R"({"schema_version":1,"id":"broken_tex","name":"Broken Tex","textures":{"tex.cars.page.0":"textures/bad.png"}})";
+            }
+            rd::mod_tools::AssetPackInspectorTool inspect_tool;
+            rd::assets::PackOptions bopts;
+            bopts.profile_packs = broken_root;
+            bopts.enabled_packs = {}; // starts disabled
+            inspect_tool.init(gl, bopts);
+            require(inspect_tool.reload(false) && inspect_tool.discovered_packs().size() == 1 &&
+                        inspect_tool.active_texture_count() == 0,
+                    "disabled pack discovery mismatch");
+            bopts.enabled_packs = {"broken_tex"};
+            inspect_tool.set_pack_options(bopts);
+            require(inspect_tool.reload(false) && inspect_tool.active_texture_count() == 0 &&
+                        !inspect_tool.diagnostics().empty(),
+                    "corrupt 3D texture must be rejected with diagnostic");
+            host.begin_frame();
+            rd::mod_tools::ModToolContext bctx{};
+            bctx.engine_ctx = &ctx;
+            bctx.stats = &stats;
+            bctx.camera = &cam;
+            bctx.config = &enh_cfg;
+            bctx.render_stats = &race_renderer.last_stats();
+            bctx.viewport = &viewport;
+            bctx.classic_preview = &classic_preview;
+            bctx.show_hud = &show_hud;
+            bctx.sim_paused = &sim_paused;
+            bctx.step_one_tick = &step_one;
+            bctx.requested_track = &req_track;
+            inspect_tool.draw_ui(bctx);
+            host.end_frame();
+            inspect_tool.shutdown();
+            check_gl_hygiene("AssetPackInspectorTool corrupt tex + disabled pack");
+        }
+
         engine.shutdown();
         viewport.shutdown();
         frame_blitter.shutdown();

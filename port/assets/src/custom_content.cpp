@@ -277,6 +277,10 @@ bool validate_compiled_car(int base_slot, std::span<const std::uint8_t> plc_byte
         }
     }
 
+    if (!menucar_plc_bytes.empty() && menucar_msh_bytes.empty()) {
+        error = "menucar .PLC provided without menucar .MSH";
+        return false;
+    }
     if (!menucar_msh_bytes.empty()) {
         rd::u32 menu_off = 0;
         if (!menucar_plc_bytes.empty()) {

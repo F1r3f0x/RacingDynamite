@@ -320,7 +320,7 @@ MusicOverride read_music(int pack, const fs::path& pack_path, const Json& entry,
         throw std::runtime_error("music track exceeds 1-hour limit: " + rel);
     }
     out_rel_path = rel;
-    return MusicOverride{pack_path / rel, info.samplerate, info.channels,
+    return MusicOverride{pack_path / rel, pack_path, rel, info.samplerate, info.channels,
                          static_cast<std::int64_t>(info.frames)};
 }
 
@@ -365,7 +365,9 @@ SfxOverride read_sfx(int pack, const SfxSpec& spec, const Json& entry, std::size
         if (sf_command(sf, SFC_GET_INSTRUMENT, &inst, sizeof(inst)) == SF_TRUE &&
             inst.loop_count > 0 && inst.loops[0].mode != SF_LOOP_NONE) {
             const auto ls = static_cast<std::int64_t>(inst.loops[0].start);
-            const auto le = static_cast<std::int64_t>(inst.loops[0].end);
+            auto le = static_cast<std::int64_t>(inst.loops[0].end);
+            // Tolerate legacy WAVs written with exclusive dwEnd == frames (libsndfile adds +1).
+            if (le == info.frames + 1) le = info.frames;
             if (ls >= 0 && le > ls && le <= info.frames) {
                 looped = true;
                 loop_start = static_cast<int>(ls);
@@ -528,26 +530,80 @@ IntroVideoOverride read_intro_video(int pack, const fs::path& pack_path, const I
     }
 
     out_rel_dir = rel_dir;
-    return IntroVideoOverride{pack_path / rel_dir, std::move(pattern), frame_count, fps};
+    return IntroVideoOverride{pack_path / rel_dir, pack_path, rel_dir, std::move(pattern),
+                              frame_count, fps};
 }
 
 constexpr int kTexMaxDim = 4096;
+constexpr std::size_t kMaxPatchesPerPage = 64;
+
+std::uint32_t crc32_ieee(const std::uint8_t* data, std::size_t len) noexcept {
+    std::uint32_t crc = 0xFFFFFFFFu;
+    for (std::size_t i = 0; i < len; ++i) {
+        crc ^= static_cast<std::uint32_t>(data[i]);
+        for (int b = 0; b < 8; ++b) {
+            crc = (crc & 1u) ? ((crc >> 1) ^ 0xEDB88320u) : (crc >> 1);
+        }
+    }
+    return crc ^ 0xFFFFFFFFu;
+}
+
+bool valid_png_bit_depth_color_type(std::uint8_t bit_depth, std::uint8_t color_type) noexcept {
+    switch (color_type) {
+    case 0:
+        return bit_depth == 1 || bit_depth == 2 || bit_depth == 4 || bit_depth == 8 ||
+               bit_depth == 16;
+    case 2:
+    case 4:
+    case 6:
+        return bit_depth == 8 || bit_depth == 16;
+    case 3:
+        return bit_depth == 1 || bit_depth == 2 || bit_depth == 4 || bit_depth == 8;
+    default:
+        return false;
+    }
+}
 
 void probe_texture_png_dims(int pack, const std::string& rel, int& out_w, int& out_h) {
-    const Bytes bytes = read_file(pack, rel, kPngLimit);
-    png_image image{};
-    image.version = PNG_IMAGE_VERSION;
-    const std::unique_ptr<png_image, decltype(&png_image_free)> cleanup(&image, png_image_free);
-    if (!png_image_begin_read_from_memory(&image, bytes.data(), bytes.size())) {
+    std::uintmax_t file_size = 0;
+    File file = open_regular_file(pack, rel, kPngLimit, &file_size);
+    if (file_size < 33u) {
+        throw std::runtime_error("truncated PNG header in " + rel);
+    }
+    std::uint8_t hdr[33]{};
+    std::size_t pos = 0;
+    while (pos < sizeof(hdr)) {
+        const auto n = read(file.fd, hdr + pos, sizeof(hdr) - pos);
+        if (n < 0 && errno == EINTR) continue;
+        if (n <= 0) throw std::runtime_error("cannot read PNG header in " + rel);
+        pos += static_cast<std::size_t>(n);
+    }
+    static constexpr std::uint8_t kPngSig[8] = {0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A};
+    if (std::memcmp(hdr, kPngSig, sizeof(kPngSig)) != 0 || read_be32(hdr + 8) != 13u ||
+        std::memcmp(hdr + 12, "IHDR", 4) != 0) {
         throw std::runtime_error("invalid PNG header in " + rel);
     }
-    if (!image.width || !image.height || image.width > static_cast<png_uint_32>(kTexMaxDim) ||
-        image.height > static_cast<png_uint_32>(kTexMaxDim) ||
-        image.width > kMaxPixels / image.height) {
+    const std::uint32_t expected_crc = read_be32(hdr + 29);
+    if (crc32_ieee(hdr + 12, 17u) != expected_crc) {
+        throw std::runtime_error("corrupt PNG IHDR CRC in " + rel);
+    }
+    const std::uint32_t w = read_be32(hdr + 16);
+    const std::uint32_t h = read_be32(hdr + 20);
+    const std::uint8_t bit_depth = hdr[24];
+    const std::uint8_t color_type = hdr[25];
+    const std::uint8_t compression = hdr[26];
+    const std::uint8_t filter = hdr[27];
+    const std::uint8_t interlace = hdr[28];
+    if (!valid_png_bit_depth_color_type(bit_depth, color_type) || compression != 0 ||
+        filter != 0 || interlace > 1) {
+        throw std::runtime_error("invalid PNG IHDR parameters in " + rel);
+    }
+    if (!w || !h || w > static_cast<std::uint32_t>(kTexMaxDim) ||
+        h > static_cast<std::uint32_t>(kTexMaxDim) || w > kMaxPixels / h) {
         throw std::runtime_error("texture PNG dimensions out of range in " + rel);
     }
-    out_w = static_cast<int>(image.width);
-    out_h = static_cast<int>(image.height);
+    out_w = static_cast<int>(w);
+    out_h = static_cast<int>(h);
 }
 
 void parse_uv_rect(const Json& rect_json, int& x, int& y, int& w, int& h) {
@@ -701,6 +757,24 @@ std::span<const IntroClipSpec> intro_clips() {
 
 std::span<const TexturePageSpec> texture_pages() {
     return detail::kTextureCatalog;
+}
+
+int open_pack_file_nofollow(const std::filesystem::path& pack_root,
+                            std::string_view relative_path, std::uintmax_t max_bytes,
+                            std::string* error) {
+    try {
+        File pack(open(directory_path(pack_root).c_str(), kDirectoryFlags));
+        if (pack.fd < 0) {
+            throw std::runtime_error("cannot open pack directory without symlinks");
+        }
+        const std::size_t limit =
+            static_cast<std::size_t>(std::min<std::uintmax_t>(max_bytes, std::numeric_limits<std::size_t>::max()));
+        File file = open_regular_file(pack.fd, std::string(relative_path), limit);
+        return std::exchange(file.fd, -1);
+    } catch (const std::exception& e) {
+        if (error) *error = e.what();
+        return -1;
+    }
 }
 
 bool decode_texture_image(const std::filesystem::path& pack_root,
@@ -972,10 +1046,19 @@ void AssetRegistry::load(const PackOptions& options) {
                             if (!entry["patches"].is_array() || entry["patches"].empty()) {
                                 throw std::runtime_error("patches must be a non-empty array");
                             }
+                            if (entry["patches"].size() > kMaxPatchesPerPage) {
+                                throw std::runtime_error(
+                                    "texture page patches exceeds 64-patch limit");
+                            }
                             TexturePageOverride next{};
                             if (const auto* prev = find_texture(spec.id)) next = *prev;
                             parse_texture_options(entry, next.mipmaps, next.linear_filter,
                                                   next.anisotropy);
+                            if (next.patches.size() + entry["patches"].size() >
+                                kMaxPatchesPerPage) {
+                                throw std::runtime_error(
+                                    "texture page patches exceeds 64-patch limit");
+                            }
                             std::string last_rel;
                             for (const auto& p : entry["patches"]) {
                                 if (!p.is_object() || !p.contains("uv_rect")) {
@@ -996,6 +1079,10 @@ void AssetRegistry::load(const PackOptions& options) {
                         } else if (entry.is_object() && entry.contains("uv_rect")) {
                             TexturePageOverride next{};
                             if (const auto* prev = find_texture(spec.id)) next = *prev;
+                            if (next.patches.size() >= kMaxPatchesPerPage) {
+                                throw std::runtime_error(
+                                    "texture page patches exceeds 64-patch limit");
+                            }
                             parse_texture_options(entry, next.mipmaps, next.linear_filter,
                                                   next.anisotropy);
                             TexturePatchSource src{};
@@ -1037,6 +1124,10 @@ void AssetRegistry::load(const PackOptions& options) {
                         }
                         TexturePageOverride next{};
                         if (const auto* prev = find_texture(base_id)) next = *prev;
+                        if (next.patches.size() >= kMaxPatchesPerPage) {
+                            throw std::runtime_error(
+                                "texture page patches exceeds 64-patch limit");
+                        }
                         parse_texture_options(entry, next.mipmaps, next.linear_filter,
                                               next.anisotropy);
                         TexturePatchSource src{};
@@ -1201,10 +1292,13 @@ void AssetRegistry::load(const PackOptions& options) {
                             throw std::runtime_error("track requires base_theme/base_track in 0..6");
 
                         std::optional<int> mount_slot;
-                        if (entry.contains("mount_slot") && !entry["mount_slot"].is_null()) {
-                            if (!entry["mount_slot"].is_number_integer())
+                        const Json* mount_json = nullptr;
+                        if (entry.contains("mount_slot")) mount_json = &entry["mount_slot"];
+                        else if (sidecar.contains("mount_slot")) mount_json = &sidecar["mount_slot"];
+                        if (mount_json && !mount_json->is_null()) {
+                            if (!mount_json->is_number_integer())
                                 throw std::runtime_error("mount_slot must be integer 0..6 or null");
-                            const int ms = entry["mount_slot"].get<int>();
+                            const int ms = mount_json->get<int>();
                             if (ms != base_theme)
                                 throw std::runtime_error("mount_slot must match base_theme in Tier A");
                             mount_slot = ms;
@@ -1238,7 +1332,19 @@ void AssetRegistry::load(const PackOptions& options) {
                         const std::size_t total_sz = bundle.plc_bytes.size() + bundle.msh_bytes.size() +
                                                      bundle.srf_bytes.size() + bundle.tri_bytes.size() +
                                                      bundle.pos_bytes.size();
-                        if (total_sz > custom_remaining)
+                        auto existing = std::find_if(
+                            custom_tracks_.begin(), custom_tracks_.end(),
+                            [&](const CustomTrackBundle& b) {
+                                return b.pack_id == pack_id && b.id == tid;
+                            });
+                        const std::size_t prev_sz =
+                            (existing != custom_tracks_.end())
+                                ? (existing->plc_bytes.size() + existing->msh_bytes.size() +
+                                   existing->srf_bytes.size() + existing->tri_bytes.size() +
+                                   existing->pos_bytes.size())
+                                : 0u;
+                        const std::size_t available = custom_remaining + prev_sz;
+                        if (total_sz > available)
                             throw std::runtime_error("custom content exceeds 64 MiB memory budget");
 
                         std::string verr;
@@ -1250,20 +1356,12 @@ void AssetRegistry::load(const PackOptions& options) {
                         }
 
                         const std::string qual = pack_id + ":" + tid;
-                        auto existing = std::find_if(
-                            custom_tracks_.begin(), custom_tracks_.end(),
-                            [&](const CustomTrackBundle& b) {
-                                return b.pack_id == pack_id && b.id == tid;
-                            });
                         if (existing != custom_tracks_.end()) {
-                            custom_remaining += existing->plc_bytes.size() + existing->msh_bytes.size() +
-                                                existing->srf_bytes.size() + existing->tri_bytes.size() +
-                                                existing->pos_bytes.size();
                             *existing = std::move(bundle);
                         } else {
                             custom_tracks_.push_back(std::move(bundle));
                         }
-                        custom_remaining -= total_sz;
+                        custom_remaining = available - total_sz;
                         origins_.insert_or_assign("track:" + qual,
                                                   AssetOrigin{pack_id, path, rel_dir});
                     } catch (const std::exception& e) {
@@ -1318,11 +1416,14 @@ void AssetRegistry::load(const PackOptions& options) {
                             throw std::runtime_error("car requires base_slot in 0..10");
 
                         std::optional<int> mount_slot;
-                        if (entry.contains("mount_slot")) {
-                            if (!entry["mount_slot"].is_null()) {
-                                if (!entry["mount_slot"].is_number_integer())
+                        const Json* mount_json = nullptr;
+                        if (entry.contains("mount_slot")) mount_json = &entry["mount_slot"];
+                        else if (sidecar.contains("mount_slot")) mount_json = &sidecar["mount_slot"];
+                        if (mount_json) {
+                            if (!mount_json->is_null()) {
+                                if (!mount_json->is_number_integer())
                                     throw std::runtime_error("mount_slot must be integer 0..10 or null");
-                                const int ms = entry["mount_slot"].get<int>();
+                                const int ms = mount_json->get<int>();
                                 if (ms != base_slot)
                                     throw std::runtime_error("mount_slot must match base_slot in Tier A");
                                 mount_slot = ms;
@@ -1356,7 +1457,19 @@ void AssetRegistry::load(const PackOptions& options) {
                         const std::size_t total_sz =
                             bundle.plc_bytes.size() + bundle.msh_bytes.size() +
                             bundle.menucar_plc_bytes.size() + bundle.menucar_msh_bytes.size();
-                        if (total_sz > custom_remaining)
+                        auto existing = std::find_if(
+                            custom_cars_.begin(), custom_cars_.end(),
+                            [&](const CustomCarBundle& b) {
+                                return b.pack_id == pack_id && b.id == cid;
+                            });
+                        const std::size_t prev_sz =
+                            (existing != custom_cars_.end())
+                                ? (existing->plc_bytes.size() + existing->msh_bytes.size() +
+                                   existing->menucar_plc_bytes.size() +
+                                   existing->menucar_msh_bytes.size())
+                                : 0u;
+                        const std::size_t available = custom_remaining + prev_sz;
+                        if (total_sz > available)
                             throw std::runtime_error("custom content exceeds 64 MiB memory budget");
 
                         std::string verr;
@@ -1367,21 +1480,12 @@ void AssetRegistry::load(const PackOptions& options) {
                         }
 
                         const std::string qual = pack_id + ":" + cid;
-                        auto existing = std::find_if(
-                            custom_cars_.begin(), custom_cars_.end(),
-                            [&](const CustomCarBundle& b) {
-                                return b.pack_id == pack_id && b.id == cid;
-                            });
                         if (existing != custom_cars_.end()) {
-                            custom_remaining +=
-                                existing->plc_bytes.size() + existing->msh_bytes.size() +
-                                existing->menucar_plc_bytes.size() +
-                                existing->menucar_msh_bytes.size();
                             *existing = std::move(bundle);
                         } else {
                             custom_cars_.push_back(std::move(bundle));
                         }
-                        custom_remaining -= total_sz;
+                        custom_remaining = available - total_sz;
                         origins_.insert_or_assign("car:" + qual,
                                                   AssetOrigin{pack_id, path, rel_dir});
                     } catch (const std::exception& e) {
@@ -1507,6 +1611,10 @@ std::vector<DiscoveredPack> discover_packs(const PackOptions& options,
                     if (pack.fd < 0)
                         throw std::runtime_error("cannot open pack directory without symlinks");
                     auto info = inspect_manifest(pack.fd, path, source);
+                    const auto prev = installed.find(info.id);
+                    if (prev != installed.end() && prev->second.source == source) {
+                        diag.push_back(path.string() + ": duplicate pack id " + info.id);
+                    }
                     installed.insert_or_assign(info.id, std::move(info));
                 } catch (const std::exception& e) {
                     diag.push_back(path.string() + ": " + e.what());

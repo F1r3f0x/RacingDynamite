@@ -6,9 +6,9 @@
 
 namespace rd::assets::detail {
 
-// Exact inventory of the 165 retail 3D .TEX pages across MENUCAR, TEST.PFM menu backdrop,
+// Exact inventory of the 164 retail 3D .TEX pages across MENUCAR, TEST.PFM menu backdrop,
 // race CARS, race GENERAL effects, and all 7 race tracks.
-inline constexpr std::array<TexturePageSpec, 165> kTextureCatalog = {{
+inline constexpr std::array<TexturePageSpec, 164> kTextureCatalog = {{
     // MENUCAR.TEX (7 pages: 393,280 B -> ceil = 7)
     {"tex.menucar.page.0", "BALTAZAR/DATA/MENUCAR.TEX", "BALTAZAR/DATA/MENU.COL", 0},
     {"tex.menucar.page.1", "BALTAZAR/DATA/MENUCAR.TEX", "BALTAZAR/DATA/MENU.COL", 1},
@@ -18,7 +18,7 @@ inline constexpr std::array<TexturePageSpec, 165> kTextureCatalog = {{
     {"tex.menucar.page.5", "BALTAZAR/DATA/MENUCAR.TEX", "BALTAZAR/DATA/MENU.COL", 5},
     {"tex.menucar.page.6", "BALTAZAR/DATA/MENUCAR.TEX", "BALTAZAR/DATA/MENU.COL", 6},
 
-    // Menu backdrop TEST.PFM banks (30 pages total)
+    // Menu backdrop TEST.PFM banks (29 pages total)
     {"tex.menu_bg.canada.page.0", "BALTAZAR/DATA/TEXTURES/CANADA.TEX", "BALTAZAR/DATA/MENU.COL", 0},
     {"tex.menu_bg.canada.page.1", "BALTAZAR/DATA/TEXTURES/CANADA.TEX", "BALTAZAR/DATA/MENU.COL", 1},
     {"tex.menu_bg.canada.page.2", "BALTAZAR/DATA/TEXTURES/CANADA.TEX", "BALTAZAR/DATA/MENU.COL", 2},
@@ -35,7 +35,6 @@ inline constexpr std::array<TexturePageSpec, 165> kTextureCatalog = {{
     {"tex.menu_bg.canada.page.13", "BALTAZAR/DATA/TEXTURES/CANADA.TEX", "BALTAZAR/DATA/MENU.COL", 13},
     {"tex.menu_bg.canada.page.14", "BALTAZAR/DATA/TEXTURES/CANADA.TEX", "BALTAZAR/DATA/MENU.COL", 14},
     {"tex.menu_bg.canada.page.15", "BALTAZAR/DATA/TEXTURES/CANADA.TEX", "BALTAZAR/DATA/MENU.COL", 15},
-    {"tex.menu_bg.canada.page.16", "BALTAZAR/DATA/TEXTURES/CANADA.TEX", "BALTAZAR/DATA/MENU.COL", 16},
     {"tex.menu_bg.cars.page.0", "BALTAZAR/DATA/TEXTURES/CARS.TEX", "BALTAZAR/DATA/MENU.COL", 0},
     {"tex.menu_bg.cars.page.1", "BALTAZAR/DATA/TEXTURES/CARS.TEX", "BALTAZAR/DATA/MENU.COL", 1},
     {"tex.menu_bg.cars.page.2", "BALTAZAR/DATA/TEXTURES/CARS.TEX", "BALTAZAR/DATA/MENU.COL", 2},

@@ -10,11 +10,17 @@
 namespace rd::enhanced {
 namespace {
 
-u64 hash_palette(const hal::Palette256& pal) noexcept {
+constexpr std::size_t kMaxGpuCacheBytes = 256ull * 1024ull * 1024ull;
+
+u64 hash_palette_and_page(const hal::Palette256& pal, std::span<const u8> retail_page) noexcept {
     u64 h = 14695981039346656037ull;
     const auto* p = reinterpret_cast<const u8*>(pal.data());
     for (std::size_t i = 0; i < 768u; ++i) {
         h ^= p[i];
+        h *= 1099511628211ull;
+    }
+    for (u8 b : retail_page) {
+        h ^= b;
         h *= 1099511628211ull;
     }
     return h;
@@ -58,7 +64,7 @@ struct MenuBgBank {
 };
 
 constexpr std::array<MenuBgBank, 8> kMenuBgBanks = {{
-    {"canada", 17},
+    {"canada", 16},
     {"cars", 7},
     {"divspr", 1},
     {"light", 1},
@@ -118,6 +124,9 @@ void GlTexturePageStore::clear() noexcept {
         }
     }
     gpu_cache_.clear();
+    gpu_cache_bytes_ = 0;
+    use_clock_ = 0;
+    last_race_track_idx_ = -1;
     overrides_.clear();
 }
 
@@ -130,6 +139,40 @@ void GlTexturePageStore::swap(GlTexturePageStore& other) noexcept {
     std::swap(gl_, other.gl_);
     overrides_.swap(other.overrides_);
     gpu_cache_.swap(other.gpu_cache_);
+    std::swap(gpu_cache_bytes_, other.gpu_cache_bytes_);
+    std::swap(use_clock_, other.use_clock_);
+    std::swap(last_race_track_idx_, other.last_race_track_idx_);
+}
+
+void GlTexturePageStore::evict_other_track_pages(std::string_view keep_prefix) const noexcept {
+    for (auto it = gpu_cache_.begin(); it != gpu_cache_.end();) {
+        if (it->first.starts_with("tex.track.") && !it->first.starts_with(keep_prefix)) {
+            if (gl_ && it->second.tex) gl_->DeleteTextures(1, &it->second.tex);
+            gpu_cache_bytes_ =
+                (gpu_cache_bytes_ >= it->second.byte_size) ? (gpu_cache_bytes_ - it->second.byte_size) : 0;
+            it = gpu_cache_.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
+void GlTexturePageStore::evict_to_budget(std::size_t needed_bytes, u64 pass_tick) const noexcept {
+    while (gpu_cache_bytes_ + needed_bytes > kMaxGpuCacheBytes) {
+        auto victim = gpu_cache_.end();
+        for (auto it = gpu_cache_.begin(); it != gpu_cache_.end(); ++it) {
+            if (it->second.tex == 0 || it->second.last_used >= pass_tick) continue;
+            if (victim == gpu_cache_.end() || it->second.last_used < victim->second.last_used) {
+                victim = it;
+            }
+        }
+        if (victim == gpu_cache_.end()) break;
+        if (gl_ && victim->second.tex) gl_->DeleteTextures(1, &victim->second.tex);
+        gpu_cache_bytes_ = (gpu_cache_bytes_ >= victim->second.byte_size)
+                               ? (gpu_cache_bytes_ - victim->second.byte_size)
+                               : 0;
+        gpu_cache_.erase(victim);
+    }
 }
 
 bool GlTexturePageStore::stage_from_registry(const rd::assets::AssetRegistry& registry,
@@ -146,22 +189,27 @@ bool GlTexturePageStore::stage_from_registry(const rd::assets::AssetRegistry& re
 
 rd::ui::HdPageBinding GlTexturePageStore::resolve_page_gpu(
     std::string_view id, std::span<const u8> retail_page,
-    const hal::Palette256& base_palette) const {
+    const hal::Palette256& base_palette, u64 pass_tick) const {
     if (!gl_) return {};
     const auto ov_it = overrides_.find(id);
     if (ov_it == overrides_.end()) return {};
     const auto& ov = ov_it->second;
 
     const bool needs_retail_pal = (ov.base_width <= 0 || ov.base_height <= 0);
-    const u64 pal_hash = needs_retail_pal ? hash_palette(base_palette) : 0ull;
+    const u64 content_hash =
+        needs_retail_pal ? hash_palette_and_page(base_palette, retail_page) : 0ull;
 
     const auto cache_it = gpu_cache_.find(id);
     if (cache_it != gpu_cache_.end()) {
+        cache_it->second.last_used = pass_tick;
         if (cache_it->second.failed) return {};
-        if (!needs_retail_pal || cache_it->second.palette_hash == pal_hash) {
+        if (!needs_retail_pal || cache_it->second.content_hash == content_hash) {
             return {cache_it->second.tex, cache_it->second.has_alpha};
         }
         if (cache_it->second.tex) gl_->DeleteTextures(1, &cache_it->second.tex);
+        gpu_cache_bytes_ = (gpu_cache_bytes_ >= cache_it->second.byte_size)
+                               ? (gpu_cache_bytes_ - cache_it->second.byte_size)
+                               : 0;
         gpu_cache_.erase(cache_it);
     }
 
@@ -187,7 +235,8 @@ rd::ui::HdPageBinding GlTexturePageStore::resolve_page_gpu(
         if (!rd::assets::decode_texture_image(ov.base_pack_root, ov.base_relative_path, base_img,
                                               &err)) {
             SDL_Log("HD texture decode failed for %s: %s", std::string(id).c_str(), err.c_str());
-            gpu_cache_.emplace(std::string(id), CachedGpuPage{0, false, pal_hash, true});
+            gpu_cache_.emplace(std::string(id),
+                               CachedGpuPage{0, false, content_hash, true, 0, pass_tick});
             return {};
         }
         scale_rgba_nearest(base_img.pixels, base_img.width, base_img.height, page_rgba, target_dim,
@@ -231,6 +280,10 @@ rd::ui::HdPageBinding GlTexturePageStore::resolve_page_gpu(
         }
     }
 
+    const std::size_t est_gpu_bytes =
+        page_rgba.size() + (ov.mipmaps ? (page_rgba.size() / 3u) : 0u);
+    evict_to_budget(est_gpu_bytes, pass_tick);
+
     while (gl_->GetError() != GL_NO_ERROR) {}
     gl_->PixelStorei(GL_UNPACK_ALIGNMENT, 4);
     gl_->ActiveTexture(GL_TEXTURE0);
@@ -262,15 +315,28 @@ rd::ui::HdPageBinding GlTexturePageStore::resolve_page_gpu(
     if (const GLenum gl_err = gl_->GetError(); gl_err != GL_NO_ERROR) {
         SDL_Log("HD texture upload failed for %s (GL error %u)", std::string(id).c_str(), gl_err);
         gl_->DeleteTextures(1, &tex);
-        gpu_cache_.emplace(std::string(id), CachedGpuPage{0, false, pal_hash, true});
+        gpu_cache_.emplace(std::string(id),
+                           CachedGpuPage{0, false, content_hash, true, 0, pass_tick});
         return {};
     }
 
-    gpu_cache_.emplace(std::string(id), CachedGpuPage{tex, has_alpha, pal_hash, false});
+    gpu_cache_.emplace(std::string(id),
+                       CachedGpuPage{tex, has_alpha, content_hash, false, est_gpu_bytes, pass_tick});
+    gpu_cache_bytes_ += est_gpu_bytes;
     return {tex, has_alpha};
 }
 
 bool GlTexturePageStore::build_race_bindings(const EngineContext& ctx,
+                                             const rd::ui::GlIndexedPipeline& pipeline,
+                                             std::vector<rd::ui::HdPageBinding>& out_bindings,
+                                             std::array<f32, 3>& out_env_scale,
+                                             std::array<f32, 3>& out_env_bias) const {
+    return build_race_bindings(ctx, ctx.lisa.textures, pipeline, out_bindings, out_env_scale,
+                               out_env_bias);
+}
+
+bool GlTexturePageStore::build_race_bindings(const EngineContext& ctx,
+                                             const gfx::LisaTextures& active_textures,
                                              const rd::ui::GlIndexedPipeline& pipeline,
                                              std::vector<rd::ui::HdPageBinding>& out_bindings,
                                              std::array<f32, 3>& out_env_scale,
@@ -280,7 +346,19 @@ bool GlTexturePageStore::build_race_bindings(const EngineContext& ctx,
     out_env_bias = {0.0f, 0.0f, 0.0f};
     if (!gl_ || overrides_.empty()) return false;
 
-    const auto& sheets = ctx.lisa.textures.sheets;
+    const u64 pass_tick = ++use_clock_;
+    const i32 trk = ctx.world.track.index;
+    if (trk != last_race_track_idx_) {
+        if (trk >= 0 && trk < static_cast<i32>(kTrackNames.size())) {
+            const std::string keep = "tex.track." + std::string(kTrackNames[trk]) + ".page.";
+            evict_other_track_pages(keep);
+        } else {
+            evict_other_track_pages("tex.track.__none__.");
+        }
+        last_race_track_idx_ = trk;
+    }
+
+    const auto& sheets = active_textures.sheets;
     i32 total_layers = 0;
     for (std::size_t s = 0; s < sheets.size(); ++s) {
         const auto span = sheets[s].mip_level(0);
@@ -308,7 +386,7 @@ bool GlTexturePageStore::build_race_bindings(const EngineContext& ctx,
             const auto page_span = (off < span.size())
                                        ? span.subspan(off, std::min<std::size_t>(65536u, span.size() - off))
                                        : std::span<const u8>{};
-            const auto b = resolve_page_gpu(id, page_span, clear_pal);
+            const auto b = resolve_page_gpu(id, page_span, clear_pal, pass_tick);
             if (b.tex != 0) {
                 out_bindings[layer] = b;
                 any_hd = true;
@@ -316,7 +394,6 @@ bool GlTexturePageStore::build_race_bindings(const EngineContext& ctx,
         }
     };
 
-    const i32 trk = ctx.world.track.index;
     if (trk >= 0 && trk < static_cast<i32>(kTrackNames.size())) {
         const std::string prefix = "tex.track." + std::string(kTrackNames[trk]) + ".page.";
         bind_sheet(0, [&](i32 p) { return prefix + std::to_string(p); });
@@ -349,13 +426,15 @@ bool GlTexturePageStore::build_menucar_bindings(const gfx::LisaTextures& texture
     const i32 base = pipeline.sheet_base_byte(0) >> 16;
     const i32 count = static_cast<i32>((span.size() + 65535u) / 65536u);
     out_bindings.assign(static_cast<std::size_t>(base + count), {});
+    const u64 pass_tick = ++use_clock_;
     bool any_hd = false;
     for (i32 p = 0; p < count; ++p) {
         const std::size_t off = static_cast<std::size_t>(p) * 65536u;
         const auto page_span = (off < span.size())
                                    ? span.subspan(off, std::min<std::size_t>(65536u, span.size() - off))
                                    : std::span<const u8>{};
-        const auto b = resolve_page_gpu("tex.menucar.page." + std::to_string(p), page_span, palette);
+        const auto b =
+            resolve_page_gpu("tex.menucar.page." + std::to_string(p), page_span, palette, pass_tick);
         if (b.tex != 0) {
             out_bindings[static_cast<std::size_t>(base + p)] = b;
             any_hd = true;
@@ -383,6 +462,7 @@ bool GlTexturePageStore::build_menu_bg_bindings(const gfx::LisaTextures& texture
     if (total_layers <= 0) return false;
     out_bindings.assign(static_cast<std::size_t>(total_layers), {});
 
+    const u64 pass_tick = ++use_clock_;
     bool any_hd = false;
     std::size_t slot = 0;
     for (const auto& bank : kMenuBgBanks) {
@@ -392,7 +472,7 @@ bool GlTexturePageStore::build_menu_bg_bindings(const gfx::LisaTextures& texture
             const i32 layer = pipeline.sheet_base_byte(static_cast<i32>(slot)) >> 16;
             if (layer < 0 || static_cast<std::size_t>(layer) >= out_bindings.size()) continue;
             const auto span = textures.sheets[slot].mip_level(0);
-            const auto b = resolve_page_gpu(prefix + std::to_string(p), span, palette);
+            const auto b = resolve_page_gpu(prefix + std::to_string(p), span, palette, pass_tick);
             if (b.tex != 0) {
                 out_bindings[static_cast<std::size_t>(layer)] = b;
                 any_hd = true;

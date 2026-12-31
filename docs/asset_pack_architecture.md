@@ -1,6 +1,6 @@
 # Asset Pack, HD Override & Mod Content Architecture
 
-The Enhanced Edition loads optional presentation assets by semantic ID. Phases 3–4 support 128 menu, results, trophy, loading, and in-race HUD images plus 12 custom menu/UI/HUD font overrides (`font.menu.*`, `font.ui.*`, `font.hud.*`). The tools executable can export all 128 images as well as beveled HD font glyph sheets, and `tools/export_beveled_ttf.py` builds installable `.ttf` fonts from them. Procedural menu chrome and beveled fonts already work without packs. Sections 2 and 9 distinguish the active format from the proposed catalog and later phases.
+The Enhanced Edition loads optional presentation assets by semantic ID. Phases 1–7 (plus 3Dfx `.TFX` patch composition) are complete: 128 menu, results, trophy, loading, and in-race HUD images, 12 custom menu/UI/HUD fonts (`font.menu.*`, `font.ui.*`, `font.hud.*`), 164 3D `.TEX` texture pages, 7 music tracks, 131 SFX samples, 6 intro video clips, and isolated custom track/car sessions. The tools executable exports all supported retail categories, beveled HD font glyph sheets, and 11 standalone car templates, and `tools/export_beveled_ttf.py` builds installable `.ttf` fonts from the glyph sheets. Procedural menu chrome and beveled fonts also work without packs.
 
 **Play Original** never opens a pack. A graphics switch changes the presentation of the current game. It cannot undo data loaded into a running simulation. Keep all presentation overrides outside the engine file system. Custom tracks and cars require an isolated session in Phase 7. Phases 1–6 keep `port/core/` and `decomp/` unchanged.
 
@@ -56,7 +56,7 @@ Place this `pack.json` beside a `ui/` directory containing your PNG.
 - Limit the manifest to 256 KiB and 32 levels of nesting. Limit each PNG to 32 MiB on disk, 8192 pixels per dimension and 16,777,216 pixels total. Check dimensions before allocating RGBA8 output.
 - Limit the retained RGBA8 images to 128 MiB across the active stack. Process each pack in catalog order. Replacing an image releases its previous share of the budget. An over-budget image leaves the previous valid selection in effect.
 - `logical_size` is optional and must match the [catalog](#41-menus--system-ui) if present. Actual pixel dimensions can differ. Use the original aspect ratio to avoid stretching.
-- Use explicit IDs and a `path` object for each sprite. Unknown IDs do not trigger file reads. Wildcards, sheet declarations, fonts and the other extensions below are future designs. Pack data cannot change player settings. Restart Enhanced Edition to load changes. The F2 reset preserves the selected list of packs.
+- Use explicit IDs and a `path` object for each sprite. Unknown IDs do not trigger file reads. Pack data cannot change player settings. In-game pack changes reload live via **F2 → ASSET PACKS → RELOAD PACKS** (custom track/car session changes apply when returning to the menu). The F2 reset preserves the selected list of packs.
 
 ### Pack Directory Layout
 
@@ -115,12 +115,14 @@ The reader supports plain directories. This layout reserves directories for late
         "hud.dial_hub": { "rect": [512, 0, 128, 128], "logical_size": [32, 32] }
       }
     },
-    "loading.track.0": "loading/canada.png",
+    "loading.track.0": { "path": "loading/canada.png" },
     "font.menu.red_lite": {
-      "ttf": "fonts/eurostile_bold.ttf",
-      "style": "bevel_red_lite",
-      "bevel_px": 2.0,
-      "shadow_offset": [1.0, 1.5]
+      "path": "fonts/eurostile_bold.ttf",
+      "bevel": {
+        "face": [255, 241, 0],
+        "shine": [255, 255, 200],
+        "shade": [140, 80, 0]
+      }
     },
     "tex.menucar.page.0": "textures/menucar_page0.png",
     "tex.track.canada.page.0": {
@@ -170,7 +172,7 @@ The reader supports plain directories. This layout reserves directories for late
 
 ### New `enhanced.json` Fields
 
-[`EnhancedConfig`](../port/enhanced/include/rd/enhanced/enhanced_config.hpp) reads and writes `enabled_packs`, `procedural_chrome` and `hd_fonts` in schema version 1. Missing keys use the defaults below. Unrecognized font modes also select `auto`. The `hd_textures` field is planned for Phase 6.
+[`EnhancedConfig`](../port/enhanced/include/rd/enhanced/enhanced_config.hpp) reads and writes `enabled_packs`, `procedural_chrome`, `hd_textures`, `hd_fonts`, `track_overrides`, and `car_overrides` in schema version 1. Missing keys use the defaults below. Unrecognized font modes also select `auto`.
 
 ```json
 {
@@ -195,8 +197,9 @@ The reader supports plain directories. This layout reserves directories for late
 ```mermaid
 flowchart TD
     PACKS["Ordered directories"] --> REG["AssetRegistry in rd_assets_core"]
-    REG --> MENU["Enhanced menu artwork"]
-    REG --> FUTURE["Future HUD, texture and media adapters"]
+    REG --> MENU["Enhanced menu and HUD artwork"]
+    REG --> MEDIA["Audio, intro video and 3D .TEX adapters"]
+    REG --> CUSTOM["CustomSessionManager (Phase 7)"]
     RETAIL["Read-only retail files"] --> CORE["Engine"]
     CORE --> CLASSIC["Indexed software surface"]
     CORE --> MENU
@@ -231,7 +234,7 @@ Every visual, font, texture, audio, and video asset inventoried from the retail 
 
 ### 4.1 Menus & System UI
 
-The first eleven rows (plus `loading.track.{0..6}` in Section 4.2 and all 66 HUD & trophy entries in Section 4.3 — 128 images total) are available for override and export. All other entries in Section 4 are planned. The flag index identifies a sprite in the sheet. Use indices 0–5 for dim flags and 6–11 for selected flags. The game decides which flags are visible.
+The first eleven rows (plus `loading.track.{0..6}` in Section 4.2 and all 66 HUD & trophy entries in Section 4.3 — 128 images total) are active for override and export. `ui.corner.*` and `ui.panel_bands` are replaced analytically by procedural SDF chrome. The flag index identifies a sprite in the sheet. Use indices 0–5 for dim flags and 6–11 for selected flags. The game decides which flags are visible.
 
 | Semantic Asset ID | Retail Source File | Original Dimensions | Where Used |
 | :--- | :--- | :--- | :--- |
@@ -286,15 +289,15 @@ All 12 semantic font IDs (`font.menu.{red_lite,red_dark,red_grey,blue_lite,blue_
 
 ### 4.5 3D Texture Banks
 
-Both **whole-page overrides** (drop-in `1024×1024` / `2048×2048` PNG replacing a `256×256` page) and **sub-rect UV overrides** (`uv_rect: [x, y, w, h]` in original `256×256` coordinates) are supported so artists can replace individual textures without manually repacking entire sheets:
+Both **whole-page overrides** (drop-in `1024×1024` / `2048×2048` PNG replacing a `256×256` page) and **sub-rect UV overrides** (`uv_rect: [x, y, w, h]` in original `256×256` coordinates, up to **64 patches per page**) are supported so artists can replace individual textures without manually repacking entire sheets:
 
 | Semantic Asset ID Pattern | Retail Source File | Page Count (`256×256`) | Used By |
 | :--- | :--- | :--- | :--- |
-| `tex.menucar.page.{0..5}` | `BALTAZAR/DATA/MENUCAR.TEX` | 6 | 3D car previews (`MENUCAR.MSH`) |
-| `tex.menu_bg.<bank>.page.{i}` | `BALTAZAR/DATA/TEXTURES/<BANK>.TEX` | 0.5–16 (`CANADA`, `CARS`, `DIVSPR`, `LIGHT`, `SMOKE`, `DARKSMOK`, `BOOM`, `EXSMOKE`) | HD `TEST.PFM` moving menu backdrop |
-| `tex.cars.page.{0..5}` | `CARS/CARS.TEX` | 6 | In-race vehicle bodies & wheels |
-| `tex.general.<bank>` | `GENERAL/<BANK>.TEX` | 0.5–1 (`BOOM`, `DARKSMOK`, `DIVSPR`, `EXSMOKE`, `LIGHT`, `SMOKE`) | Explosions, smoke, dust, lights, flares |
-| `tex.track.<name>.page.{0..N}` | `LEVELS/<TRACK>/<TRACK>.TEX` | 15.75–16.25 per track | Circuit terrain, roads, scenery, animated groups |
+| `tex.menucar.page.{0..6}` | `BALTAZAR/DATA/MENUCAR.TEX` | 7 | 3D car previews (`MENUCAR.MSH`) |
+| `tex.menu_bg.<bank>.page.{i}` | `BALTAZAR/DATA/TEXTURES/<BANK>.TEX` | 29 total (`CANADA` 16, `CARS` 7, 6 general 1 each) | HD `TEST.PFM` moving menu backdrop |
+| `tex.cars.page.{0..6}` | `CARS/CARS.TEX` | 7 | In-race vehicle bodies & wheels |
+| `tex.general.<bank>` | `GENERAL/<BANK>.TEX` | 6 (1 page each: `BOOM`, `DARKSMOK`, `DIVSPR`, `EXSMOKE`, `LIGHT`, `SMOKE`) | Explosions, smoke, dust, lights, flares |
+| `tex.track.<name>.page.{0..N}` | `LEVELS/<TRACK>/<TRACK>.TEX` | 115 total across 7 tracks | Circuit terrain, roads, scenery, animated groups |
 
 ### 4.6 Audio & Intro Videos
 
@@ -351,7 +354,7 @@ Phase 3 now supports rank badges, credit icons, game-over banners, championship 
 Because `GlIndexedPipeline` rasterizes 3D triangles into `GL_RG8UI` and performs per-pixel `.TAB`/`.SHD`/`transparency` LUT lookups, true-color HD `.TEX` pages cannot be blended inside `GL_RG8UI`. A clean hybrid switch preserves both parity and HD capability:
 
 - **Default (zero HD `.TEX` overrides active for the current scene)**: Uses the existing **100% bit-exact `GL_RG8UI` `GlIndexedPipeline`** with zero behavioral or performance change.
-- **HD 3D mode** applies when `cfg.hd_textures` is true and an active pack supplies a `.TEX` override for the scene. `GlRaceRenderer`, `HdMenuBackdrop` and `HdInGameMenuRenderer::render_menu_cars_3d_mapped` would use `RgbaSceneRenderer` with an `RGBA8` target and the following shared features.
+- **HD 3D mode** applies when `cfg.hd_textures` is true and an active pack supplies a `.TEX` override for the scene. `GlRaceRenderer`, `HdMenuBackdrop` and `HdInGameMenuRenderer::render_menu_cars_3d_mapped` use hybrid `RGBA8` + `RG8UI` MRT rendering via `GlIndexedPipeline` and `GlTexturePageStore` (with per-track eviction, a 256 MiB GPU cache budget, and 3Dfx `.TFX` base-page coexistence) with the following shared features.
   - Identical 64-bit Hor+ projection and frustum culling ([`lisa_projection.cpp`](../port/enhanced/src/lisa_projection.cpp)).
   - Identical `16,384`-bucket painter's order and [`TrackSeamStitcher`](../port/enhanced/include/rd/enhanced/track_seam_stitcher.hpp).
   - **Per-page hybrid binding**: overridden pages bind mipmapped, anisotropically filtered `RGBA8` textures (with optional sub-rect patch compositing at load time onto an upscaled page copy); un-overridden pages bind retail indexed pixels resolved through the live `256×1` palette texture (supporting partial HD texture packs seamlessly).
@@ -408,13 +411,13 @@ Run `racing_dynamite_tools --assets build/port-assets --export-assets build/menu
 
 For standalone beveled HD fonts, run `racing_dynamite_tools --assets build/port-assets --export-font-sheet NEW_DIR` (headless contact sheets, per-glyph RGBA PNGs, and `metrics.json`) or `python3 tools/export_beveled_ttf.py --out-dir build/ignition-fonts [--all-styles] [--keep-sheets]` to build installable `IgnitionHD-Beveled.ttf` (color `CBDT`/`CBLC` with monochrome `glyf` fallback) and `IgnitionHD-Mono.ttf` (vector outlines with Ignition retail proportions). Keep generated fonts outside Git.
 
-For Phase 5 audio and intro video templates, run `racing_dynamite_tools --assets build/port-assets --export-media build/media-pack`. It atomically publishes 131 canonical 8-bit mono RIFF `.WAV` files under `audio/sfx/` (preserving sample rate and loop points via `smpl` chunks and explicit `loop_start`/`loop_end` entries for sub-range loops), 522 opaque `320×200` `RGBA8` PNG frames under `video/<clip>/` decoded from `IGN1.CDP`…`IGN3_3.CDP`, and a schema-1 `pack.json` with ID `retail_media`. Existing directories and paths inside `data/` are rejected.
+For Phase 5 audio and intro video templates, run `racing_dynamite_tools --assets build/port-assets --export-media build/media-pack`. It atomically publishes 131 canonical 8-bit mono RIFF `.WAV` files under `audio/sfx/` (preserving sample rate and standard inclusive RIFF `smpl` `dwEnd` loop points plus explicit `loop_start`/`loop_end` entries for sub-range loops), 522 opaque `320×200` `RGBA8` PNG frames under `video/<clip>/` decoded from `IGN1.CDP`…`IGN3_3.CDP`, and a schema-1 `pack.json` with ID `retail_media`. Existing directories and paths inside `data/` are rejected.
 
-For Phase 6 3D texture templates, run `racing_dynamite_tools --assets build/port-assets --export-textures build/tex-pack`. It atomically publishes all 165 retail `.TEX` pages (`tex.menucar.page.{0..6}`, `tex.menu_bg.*`, `tex.cars.page.{0..6}`, `tex.general.*`, and `tex.track.*`) as opaque `256×256` `RGBA8` PNGs under `textures/` alongside a schema-1 `pack.json` with ID `retail_textures`. Existing directories and paths inside `data/` are rejected.
+For Phase 6 3D texture templates, run `racing_dynamite_tools --assets build/port-assets --export-textures build/tex-pack`. It atomically publishes all 164 retail `.TEX` pages (`tex.menucar.page.{0..6}`, `tex.menu_bg.*`, `tex.cars.page.{0..6}`, `tex.general.*`, and `tex.track.*`) as opaque `256×256` `RGBA8` PNGs under `textures/` alongside a schema-1 `pack.json` with ID `retail_textures`. Existing directories and paths inside `data/` are rejected.
 
 For Phase 7 custom car templates, run `racing_dynamite_tools --assets build/port-assets --export-cars build/car-pack`. It atomically slices all 11 retail cars (`0..10`) from `CARS.PLC`/`CARS.MSH` and `MENUCAR.PLC`/`MENUCAR.MSH` into standalone bundles (`cars/car_<00..10>_<slug>/{car.plc, car.msh, menucar.plc, menucar.msh, car.json}`) alongside a schema-1 `pack.json` with ID `retail_cars`. Existing directories and paths inside `data/` are rejected.
 
-Future authoring work includes the following features.
+Implemented authoring tools:
 
 1. **Additional export categories**
    - Read retail files through `PosixCaseInsensitiveVfs`. Export per-asset PNGs and a matching manifest. Use the active HUD source rectangles for the 16 high-tier signs. Tile 15 starts at (168, 168) and measures 56 by 56. A complete 4 by 4 grid covers 224 by 224 pixels.
@@ -425,7 +428,7 @@ Future authoring work includes the following features.
    - Discovers valid packs across application and profile `packs/` directories (`discover_packs`), enables/disables and reorders them (`Enter` to toggle, `Left`/`Right` to reorder, later wins), and saves `"enabled_packs"` atomically to `<profile>/enhanced.json`.
    - Provides live **Reload Packs** via atomic frame-boundary staging (`reload_enhanced_packs` in `pack_reloader.cpp`), swapping `GlArtworkStore` and `UiFontAtlas` overrides only when staging succeeds and preserving the previous valid set on failure.
 3. **Mod Tools Inspector (`racing_dynamite_tools` — `AssetPackInspectorTool : IModTool`)** *(implemented)*:
-   - Lists every registered Asset ID (128 images + 12 fonts + 165 3D texture pages + 7 music tracks + 131 SFX samples + 6 intro clips), shows the winning pack (or `retail fallback`), decoded/logical dimensions, `uv_rect` patches, sample rate/loop points, or intro frame counts, and bevel color swatches.
+   - Lists every registered Asset ID (128 images + 12 fonts + 164 3D texture pages + 7 music tracks + 131 SFX samples + 6 intro clips), shows the winning pack (or `retail fallback`), decoded/logical dimensions, `uv_rect` patches, sample rate/loop points, or intro frame counts, and bevel color swatches.
    - Displays live `RGBA8` texture previews and `pack.json` validation warnings, supports `--pack DIR` on the CLI, and lets artists toggle/reorder discovered packs.
    - On **Reload Packs**, rediscovers and validates the manifest stack, decodes images and prepares GPU preview textures, swapping atomically and keeping the previous valid set on failure.
 
@@ -440,7 +443,7 @@ Future authoring work includes the following features.
 | **3. Menu artwork and tools** | Complete: 74 menu, results, trophy and loading images, 9 custom menu/UI font overrides (`font.menu.*`, `font.ui.*`), artwork & beveled font exporters, `.ttf` builder (`tools/export_beveled_ttf.py`), in-game Pack Manager (`F2` → Asset Packs), atomic frame-boundary hot reload, and Mod Tools `AssetPackInspectorTool`. | Test fallback, crop and alpha round trips, mixed layers, custom font bevels, discovery, provenance, reordering and failed reloads. |
 | **4. HUD** | Complete: 54 in-race HUD sprites (`hud.dial`, `hud.dial_hub`, `hud.boost_bezel`, `hud.turbo_icon.*`, `hud.gear.*`, `hud.label.*`, `hud.start_light.*`, `hud.sign.*`, `hud.podium_banner.*`, `hud.pursue.{bar,leader,car.*}`) and 3 custom HUD fonts (`font.hud.{pos,speed,yellow}`) with live hot reload and Mod Tools inspection. | Verified per-viewport ordering, pause over HUD, moving needles over overridden dial, transparent centers, high-tier sign bounds (`hud.sign.15`), scaled podium banners, pursue bar/cars, HUD-off, Classic restore, and HUD font overrides. |
 | **5. Media** | Complete: 7 soundtrack overrides (`audio.music.track.{02..08}`) via `TocCdAudio`, 131 SFX overrides (`audio.sfx.*`) via `libsndfile` → 8-bit mono RIFF `.WAV` + `AudioOverrideVfs`, 6 HD intro PNG sequences (`video.intro.*`, 522 frames) via `IIntroClipSource` / `PngSequenceIntroSource`, live hot reload, and Mod Tools inspector entries. | Verified soundtrack duration/PCM override + corrupt fallback, `.WAV`/`.PAT`/`.XI` SFX mixing, intro fade windows, boundary hold (`frame == 150, clip == 1`), `IGN2` fallback, Classic bypass, and skip handoff. |
-| **6. Scene textures** | Complete: 165 3D `.TEX` page IDs (`tex.menucar.*`, `tex.menu_bg.*`, `tex.cars.*`, `tex.general.*`, `tex.track.*`) with whole-page and `uv_rect` sub-rect patch overrides, lazy scene-scoped `GlTexturePageStore` (mipmaps + anisotropy), hybrid `RGBA8` + `RG8UI` MRT scene mode in `GlIndexedPipeline`, weather/lightning palette tinting, `HD TEXTURES` toggle (`F2 → GRAPHICS`), `--export-textures`, and Mod Tools inspector previews. | Verified no-pack bit-exact `GL_RG8UI` parity, whole-page + `uv_rect` race overrides, opaque index-0 preservation, rain darkening & lightning tinting, `hd_textures=false` exact retail restore, 3D menu backdrop + `MENUCAR` overrides, and 165-page texture export round-trip. |
+| **6. Scene textures** | Complete: 164 3D `.TEX` page IDs (`tex.menucar.*`, `tex.menu_bg.*`, `tex.cars.*`, `tex.general.*`, `tex.track.*`) with whole-page and `uv_rect` sub-rect patch overrides (up to 64 patches/page), lazy scene-scoped `GlTexturePageStore` (mipmaps, anisotropy, per-track eviction, 256 MiB GPU cache cap), hybrid `RGBA8` + `RG8UI` MRT scene mode in `GlIndexedPipeline`, 3Dfx `.TFX` coexistence, weather/lightning palette tinting, `HD TEXTURES` toggle (`F2 → GRAPHICS`), `--export-textures`, and Mod Tools inspector previews. | Verified no-pack bit-exact `GL_RG8UI` parity, whole-page + `uv_rect` race overrides, 3Dfx `.TFX` patch composition, opaque index-0 preservation, rain darkening & lightning tinting, `hd_textures=false` exact retail restore, 3D menu backdrop + `MENUCAR` overrides, and 164-page texture export round-trip. |
 | **7. Custom sessions** | Complete: `"tracks"` & `"cars"` pack bundles with strict geometry/budget/symlink validation, `--export-cars` 11-car template exporter, in-memory 11-car bank assembly (`CARS.{PLC,MSH}` + `MENUCAR.{PLC,MSH}`), `CustomSessionManager` clean Retail ↔ Custom transitions, strict `enhanced_save.json` / `enhanced_ghosts/` isolation, `F2 → CUSTOM TRACKS → CUSTOM CARS`, and Mod Tools inspector listings. | Verified 11-car export round-trip, invalid track/wheel/symlink rejections, bit-exact unaffected retail cars, byte-identical `IGN_WIN.BTZ` & `GHOSTS/*.GST` across Pack A ↔ Pack B same-slot collision + reset + Return to Retail, and Enhanced GL + Classic (`F1`) rendering. |
 
 Run release and sanitizer tests for each change. Keep generated test packs in the guarded scratch directory. Register tests in both build systems.

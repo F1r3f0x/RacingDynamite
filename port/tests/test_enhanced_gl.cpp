@@ -3959,6 +3959,169 @@ int main(int argc, char** argv) {
                             std::filesystem::remove_all(hd_root, rm_ec);
                         }
 
+                        // Regression checks: menu_bg 29-sheet mapping (#4), alternate active_textures
+                        // patch-only refresh (#5), and per-track GPU cache eviction (#9c).
+                        {
+                            const auto reg_root = std::filesystem::temp_directory_path() /
+                                                  "rd_gl_store_regressions";
+                            std::error_code rm_ec;
+                            std::filesystem::remove_all(reg_root, rm_ec);
+                            const auto reg_pack = reg_root / "pack";
+                            std::filesystem::create_directories(reg_pack / "textures");
+                            auto write_solid_png = [&](const std::filesystem::path& p, rd::u8 r,
+                                                       rd::u8 g, rd::u8 b) {
+                                auto crc32 = [](const rd::u8* data, std::size_t len) {
+                                    rd::u32 c = 0xFFFFFFFFu;
+                                    for (std::size_t i = 0; i < len; ++i) {
+                                        c ^= data[i];
+                                        for (int k = 0; k < 8; ++k)
+                                            c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
+                                    }
+                                    return c ^ 0xFFFFFFFFu;
+                                };
+                                auto push_be32 = [](std::vector<rd::u8>& v, rd::u32 x) {
+                                    v.push_back(static_cast<rd::u8>((x >> 24) & 0xFF));
+                                    v.push_back(static_cast<rd::u8>((x >> 16) & 0xFF));
+                                    v.push_back(static_cast<rd::u8>((x >> 8) & 0xFF));
+                                    v.push_back(static_cast<rd::u8>(x & 0xFF));
+                                };
+                                auto push_chunk = [&](std::vector<rd::u8>& v, const char tag[4],
+                                                      const std::vector<rd::u8>& payload) {
+                                    push_be32(v, static_cast<rd::u32>(payload.size()));
+                                    const std::size_t start = v.size();
+                                    v.insert(v.end(), tag, tag + 4);
+                                    v.insert(v.end(), payload.begin(), payload.end());
+                                    push_be32(v, crc32(v.data() + start, v.size() - start));
+                                };
+                                std::vector<rd::u8> png = {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
+                                push_chunk(png, "IHDR", {0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0});
+                                const rd::u8 raw[5] = {0, r, g, b, 255};
+                                rd::u32 s1 = 1, s2 = 0;
+                                for (rd::u8 x : raw) {
+                                    s1 = (s1 + x) % 65521u;
+                                    s2 = (s2 + s1) % 65521u;
+                                }
+                                std::vector<rd::u8> z = {0x78, 0x01, 0x01, 0x05, 0x00, 0xFA, 0xFF,
+                                                         raw[0], raw[1], raw[2], raw[3], raw[4]};
+                                push_be32(z, (s2 << 16) | s1);
+                                push_chunk(png, "IDAT", z);
+                                push_chunk(png, "IEND", {});
+                                std::ofstream pf(p, std::ios::binary);
+                                pf.write(reinterpret_cast<const char*>(png.data()),
+                                         static_cast<std::streamsize>(png.size()));
+                                require(pf.good(), "cannot write regression PNG");
+                            };
+                            write_solid_png(reg_pack / "textures/cars0.png", 255, 0, 0);
+                            write_solid_png(reg_pack / "textures/exsmoke0.png", 0, 255, 0);
+                            write_solid_png(reg_pack / "textures/patch.png", 0, 0, 255);
+                            {
+                                std::ofstream mf(reg_pack / "pack.json", std::ios::binary);
+                                mf << R"({
+                                    "schema_version": 1,
+                                    "id": "gl_reg",
+                                    "textures": {
+                                        "tex.menu_bg.cars.page.0": "textures/cars0.png",
+                                        "tex.menu_bg.exsmoke.page.0": "textures/exsmoke0.png",
+                                        "tex.track.canada.page.0": {"path": "textures/patch.png", "uv_rect": [0, 0, 1, 1]},
+                                        "tex.track.usa.page.0": "textures/cars0.png"
+                                    }
+                                })";
+                            }
+                            rd::assets::PackOptions ropts;
+                            ropts.cli_packs = {reg_pack};
+                            rd::assets::AssetRegistry rreg;
+                            rreg.load(ropts);
+                            require(rreg.diagnostics().empty(), "gl_reg pack diagnostics non-empty");
+
+                            rd::enhanced::GlTexturePageStore rstore;
+                            rstore.init(gl);
+                            std::vector<std::string> rdiag;
+                            require(rstore.stage_from_registry(rreg, rdiag),
+                                    "gl_reg stage_from_registry failed");
+
+                            rd::ui::GlIndexedPipeline test_pipe;
+                            std::string perr;
+                            require(test_pipe.init(gl, &perr), "test_pipe init failed: " + perr);
+
+                            // #4: 29-sheet TEST.PFM menu_bg mapping (canada 0..15, cars 16..22, general 23..28)
+                            rd::gfx::LisaTextures bg_tex;
+                            std::vector<rd::u8> blank_page(65536u, 1u);
+                            for (rd::u32 s = 0; s < 29u; ++s) {
+                                require(bg_tex.generate_mipmaps(s, blank_page, 0), "bg sheet init");
+                            }
+                            test_pipe.sync_sheets(bg_tex);
+                            std::vector<rd::ui::HdPageBinding> bg_binds;
+                            require(rstore.build_menu_bg_bindings(bg_tex, gctx.primary_surface.palette,
+                                                                  test_pipe, bg_binds),
+                                    "build_menu_bg_bindings returned false");
+                            const int cars0_layer = test_pipe.sheet_base_byte(16) >> 16;
+                            const int exsmoke_layer = test_pipe.sheet_base_byte(28) >> 16;
+                            require(bg_binds.size() > static_cast<std::size_t>(exsmoke_layer) &&
+                                        bg_binds[static_cast<std::size_t>(cars0_layer)].tex != 0 &&
+                                        bg_binds[static_cast<std::size_t>(exsmoke_layer)].tex != 0,
+                                    "menu_bg sheet index mapping off (cars=16, exsmoke=28)");
+                            for (std::size_t i = 0; i < bg_binds.size(); ++i) {
+                                if (i != static_cast<std::size_t>(cars0_layer) &&
+                                    i != static_cast<std::size_t>(exsmoke_layer)) {
+                                    require(bg_binds[i].tex == 0,
+                                            "unexpected menu_bg binding at layer " +
+                                                std::to_string(i));
+                                }
+                            }
+
+                            // #5: patch-only override refreshes when active_textures page bytes change
+                            rd::gfx::LisaTextures alt_a, alt_b;
+                            std::vector<rd::u8> p_a(65536u, 2u), p_b(65536u, 9u);
+                            require(alt_a.generate_mipmaps(0, p_a, 0) &&
+                                        alt_b.generate_mipmaps(0, p_b, 0),
+                                    "alt sheet init failed");
+                            gctx.world.scene.weather.clear_palette[2] = {10, 20, 30};
+                            gctx.world.scene.weather.clear_palette[9] = {200, 150, 50};
+                            auto read_tex_pixel = [&](GLuint t) {
+                                GLuint rfbo = 0;
+                                gl.GenFramebuffers(1, &rfbo);
+                                gl.BindFramebuffer(GL_FRAMEBUFFER, rfbo);
+                                gl.FramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                                                        GL_TEXTURE_2D, t, 0);
+                                std::array<rd::u8, 4> px{};
+                                gl.ReadPixels(200, 200, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
+                                gl.BindFramebuffer(GL_FRAMEBUFFER, 0);
+                                gl.DeleteFramebuffers(1, &rfbo);
+                                return px;
+                            };
+                            const rd::i32 saved_trk = gctx.world.track.index;
+                            gctx.world.track.index = 0;
+                            std::vector<rd::ui::HdPageBinding> rb_a, rb_b;
+                            std::array<rd::f32, 3> es{}, eb{};
+                            test_pipe.sync_sheets(alt_a);
+                            require(rstore.build_race_bindings(gctx, alt_a, test_pipe, rb_a, es, eb) &&
+                                        !rb_a.empty() && rb_a[0].tex != 0 &&
+                                        rstore.has_cached_gpu_page("tex.track.canada.page.0"),
+                                    "build_race_bindings alt_a failed");
+                            const auto px_a = read_tex_pixel(rb_a[0].tex);
+                            test_pipe.sync_sheets(alt_b);
+                            require(rstore.build_race_bindings(gctx, alt_b, test_pipe, rb_b, es, eb) &&
+                                        !rb_b.empty() && rb_b[0].tex != 0,
+                                    "build_race_bindings alt_b failed");
+                            const auto px_b = read_tex_pixel(rb_b[0].tex);
+                            require(px_a[0] == 10 && px_a[1] == 20 && px_a[2] == 30 &&
+                                        px_b[0] == 200 && px_b[1] == 150 && px_b[2] == 50,
+                                    "patch-only texture cache must refresh GPU pixels when active_textures changes");
+
+                            // #9c: switching track 0 -> 1 evicts canada GPU page
+                            gctx.world.track.index = 1;
+                            std::vector<rd::ui::HdPageBinding> rb_usa;
+                            require(rstore.build_race_bindings(gctx, alt_b, test_pipe, rb_usa, es, eb) &&
+                                        !rstore.has_cached_gpu_page("tex.track.canada.page.0") &&
+                                        rstore.has_cached_gpu_page("tex.track.usa.page.0"),
+                                    "GlTexturePageStore must evict previous track pages on switch");
+                            gctx.world.track.index = saved_trk;
+
+                            test_pipe.shutdown();
+                            rstore.shutdown();
+                            std::filesystem::remove_all(reg_root, rm_ec);
+                        }
+
                         geng.shutdown();
                     }
 

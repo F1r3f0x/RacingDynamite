@@ -682,6 +682,23 @@ void test_discover_packs(const fs::path& root) {
     reg.load(sfnt_opts);
     require(!reg.find_font("font.ui.small") && !reg.diagnostics().empty(),
             "zero-length required SFNT table must be rejected");
+
+    // Duplicate pack ID within one root: discover_packs reports a diagnostic and selects the
+    // lexicographically later folder (matching AssetRegistry::load).
+    const auto dup_root = base / "dup_within_root";
+    pack(dup_root / "B", "same_root_dup", 41);
+    pack(dup_root / "C", "same_root_dup", 42);
+    PackOptions dr_opts;
+    dr_opts.profile_packs = dup_root;
+    dr_opts.enabled_packs = {"same_root_dup"};
+    std::vector<std::string> dr_diag;
+    const auto discovered = rd::assets::discover_packs(dr_opts, &dr_diag);
+    require(discovered.size() == 1 && discovered[0].path == dup_root / "C",
+            "discover_packs must select later sibling directory on duplicate ID");
+    require(!dr_diag.empty(), "discover_packs must emit diagnostic on duplicate ID within root");
+    reg.load(dr_opts);
+    require(reg.find_origin("ui.logo") && reg.find_origin("ui.logo")->pack_path == dup_root / "C",
+            "discover_packs and AssetRegistry::load must agree on duplicate ID winner");
 }
 
 void write_stereo_wav(const fs::path& file, int sample_rate, int frames, double freq_hz) {
@@ -865,6 +882,76 @@ void test_phase5_media(const fs::path& root) {
             "intro ring cache hit mismatch");
     require(f149 && k149 != k0 && f149->pixels[0] == 149, "intro frame 149 decode mismatch");
     require(!src.get_frame(0, 150) && !src.get_frame(1, 0), "out-of-range intro frames must return null");
+
+    // Swapping an intermediate directory inside the pack to a symlink after load must be rejected.
+    const auto p5a_ign1 = ign1->dir_path;
+    const auto p5a_moved = root / "p5_a_ign1_real";
+    fs::rename(p5a_ign1, p5a_moved);
+    fs::create_directory_symlink(p5a_moved, p5a_ign1);
+    require(src.get_frame(0, 1) == nullptr,
+            "PngSequenceIntroSource must reject symlinked intermediate directory swapped after load");
+    fs::remove(p5a_ign1);
+    fs::rename(p5a_moved, p5a_ign1);
+
+    // Standard RIFF smpl inclusive dwEnd (frames - 1) must preserve exact full-length loop on load.
+    {
+        const auto sfx_pack = root / "p5_smpl_inclusive";
+        std::vector<std::uint8_t> pcm(1000, 0x80u);
+        std::vector<std::uint8_t> wav;
+        auto push32 = [&](std::uint32_t v) {
+            for (int k = 0; k < 4; ++k) wav.push_back(static_cast<std::uint8_t>((v >> (8 * k)) & 0xFF));
+        };
+        auto push16 = [&](std::uint16_t v) {
+            wav.push_back(static_cast<std::uint8_t>(v & 0xFF));
+            wav.push_back(static_cast<std::uint8_t>((v >> 8) & 0xFF));
+        };
+        wav.insert(wav.end(), {'R', 'I', 'F', 'F'});
+        push32(4u + 24u + (8u + 1000u) + 68u);
+        wav.insert(wav.end(), {'W', 'A', 'V', 'E', 'f', 'm', 't', ' '});
+        push32(16u);
+        push16(1u);
+        push16(1u);
+        push32(22050u);
+        push32(22050u);
+        push16(1u);
+        push16(8u);
+        wav.insert(wav.end(), {'d', 'a', 't', 'a'});
+        push32(1000u);
+        wav.insert(wav.end(), pcm.begin(), pcm.end());
+        wav.insert(wav.end(), {'s', 'm', 'p', 'l'});
+        push32(60u);
+        push32(0u);
+        push32(0u);
+        push32(45351u);
+        push32(60u);
+        push32(0u);
+        push32(0u);
+        push32(0u);
+        push32(1u);
+        push32(0u);
+        push32(0u);
+        push32(0u);
+        push32(0u);
+        push32(999u); // inclusive dwEnd == frames - 1
+        push32(0u);
+        push32(0u);
+        write_bytes(sfx_pack / "audio" / "loop.wav", wav);
+        write(sfx_pack / "pack.json", R"({
+            "schema_version": 1,
+            "id": "p5_smpl_inc",
+            "audio": { "audio.sfx.menu.0_sel": "audio/loop.wav" }
+        })");
+        PackOptions sopts;
+        sopts.cli_packs = {sfx_pack};
+        AssetRegistry sreg;
+        sreg.load(sopts);
+        const auto* ov = sreg.find_sfx("audio.sfx.menu.0_sel");
+        rd::formats::SoundSampleData rt{};
+        require(ov && sreg.diagnostics().empty() &&
+                    rd::formats::decode_wav_sample(ov->wav_bytes, rt) &&
+                    rt.loop_start == 0 && rt.loop_length == 1000,
+                "inclusive RIFF smpl dwEnd must preserve full loop length");
+    }
 }
 
 void test_export_media_assets(const fs::path& root) {
@@ -992,7 +1079,11 @@ void test_export_media_assets(const fs::path& root) {
 }
 
 void test_phase6_textures(const fs::path& root) {
-    require(rd::assets::texture_pages().size() == 165, "expected 165 3D texture page IDs");
+    require(rd::assets::texture_pages().size() == 164, "expected 164 3D texture page IDs");
+    for (const auto& spec : rd::assets::texture_pages()) {
+        require(spec.id != "tex.menu_bg.canada.page.16",
+                "tex.menu_bg.canada.page.16 must not be in texture catalog");
+    }
 
     auto write_solid_png = [](const fs::path& file, unsigned w, unsigned h, std::uint8_t r,
                               std::uint8_t g, std::uint8_t b, std::uint8_t a) {
@@ -1067,6 +1158,41 @@ void test_phase6_textures(const fs::path& root) {
                 !reg.find_texture("tex.cars.page.3"),
             "invalid texture entries must be rejected");
 
+    // Verify fast 33-byte IHDR CRC rejection and 64-patch per-page limit.
+    {
+        const fs::path p6lim = root / "p6_limits";
+        write_solid_png(p6lim / "textures" / "ok_patch.png", 16, 16, 0x10, 0x20, 0x30, 0xFF);
+        write_solid_png(p6lim / "textures" / "bad_crc.png", 16, 16, 0x10, 0x20, 0x30, 0xFF);
+        {
+            std::ifstream in(p6lim / "textures" / "bad_crc.png", std::ios::binary);
+            std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(in)), {});
+            require(bytes.size() > 33u, "expected valid PNG size");
+            bytes[32] ^= 0xFFu; // corrupt IHDR CRC32 LSB
+            write_bytes(p6lim / "textures" / "bad_crc.png", bytes);
+        }
+        Json patches = Json::array();
+        for (int i = 0; i < 65; ++i) {
+            patches.push_back({{"path", "textures/ok_patch.png"}, {"uv_rect", {0, 0, 16, 16}}});
+        }
+        write(p6lim / "pack.json", Json{
+                                       {"schema_version", 1},
+                                       {"id", "p6_limits"},
+                                       {"textures",
+                                        {
+                                            {"tex.cars.page.4", {{"patches", patches}}},
+                                            {"tex.cars.page.5", "textures/bad_crc.png"},
+                                        }},
+                                   }
+                                       .dump(2));
+        PackOptions lopts;
+        lopts.cli_packs = {p6lim};
+        AssetRegistry lreg;
+        lreg.load(lopts);
+        require(!lreg.find_texture("tex.cars.page.4") && !lreg.find_texture("tex.cars.page.5") &&
+                    lreg.diagnostics().size() == 2,
+                "65-patch page and corrupt IHDR CRC must both be rejected");
+    }
+
     rd::assets::RgbaImage decoded;
     std::string derr;
     require(rd::assets::decode_texture_image(c0->base_pack_root, c0->base_relative_path, decoded,
@@ -1076,14 +1202,14 @@ void test_phase6_textures(const fs::path& root) {
                 decoded.pixels[2] == 0xF0 && decoded.pixels[3] == 0xFF,
             "decode_texture_image pixel mismatch: " + derr);
 
-    // Export all 165 retail .TEX pages and verify round-trip load with zero diagnostics.
+    // Export all 164 retail .TEX pages and verify round-trip load with zero diagnostics.
     if (fs::is_directory("build/port-assets/data")) {
         rd::headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
         const fs::path tex_out = root / "exported-textures";
         std::string err;
         std::size_t exported = 0;
         require(rd::assets::export_texture_assets(files, tex_out, err, &exported) &&
-                    exported == 165,
+                    exported == 164,
                 "export_texture_assets failed: " + err);
         require(!rd::assets::export_texture_assets(files, tex_out, err),
                 "export_texture_assets must refuse existing directory");
@@ -1321,6 +1447,97 @@ void test_phase7_custom_bundles(const fs::path& root) {
         std::string terr;
         require(!rd::assets::validate_compiled_track(0, bad_plc, msh, srf, tri, pos, terr),
                 "unsupported obstacle tag 151 must be rejected");
+    }
+
+    // Orphan menucar.plc without menucar.msh must be rejected.
+    {
+        const auto& c0 = car_reg.custom_cars().front();
+        std::string cerr;
+        require(!rd::assets::validate_compiled_car(c0.base_slot, c0.plc_bytes, c0.msh_bytes,
+                                                   c0.menucar_plc_bytes, {}, cerr),
+                "orphan menucar.plc without menucar.msh must be rejected");
+    }
+
+    // Sidecar mount_slot fallback for tracks and cars when omitted in pack.json.
+    {
+        const fs::path sc_pack = root / "p7_sidecar_slot";
+        const fs::path tdir = sc_pack / "tracks" / "sc_trk";
+        const fs::path cdir = sc_pack / "cars" / "sc_car";
+        fs::create_directories(tdir);
+        fs::create_directories(cdir);
+        write_bin_file(tdir / "track.plc", plc);
+        write_bin_file(tdir / "track.msh", msh);
+        write_bin_file(tdir / "track.srf", srf);
+        write_bin_file(tdir / "track.tri", tri);
+        write_bin_file(tdir / "track.pos", pos);
+        write(tdir / "track.json", R"({"id":"sc_trk","base_theme":0,"mount_slot":0})");
+        const auto& c0 = car_reg.custom_cars().front();
+        write_bin_file(cdir / "car.plc", c0.plc_bytes);
+        write_bin_file(cdir / "car.msh", c0.msh_bytes);
+        write(cdir / "car.json",
+              Json{{"id", "sc_car"}, {"base_slot", c0.base_slot}, {"mount_slot", c0.base_slot}}
+                  .dump(2));
+        write(sc_pack / "pack.json", R"({
+            "schema_version": 1,
+            "id": "p7_sc",
+            "tracks": [{"id":"sc_trk","dir":"tracks/sc_trk","base_theme":0}],
+            "cars": [{"id":"sc_car","dir":"cars/sc_car","base_slot":)" +
+                                         std::to_string(c0.base_slot) + R"(}]
+        })");
+        PackOptions sc_opts;
+        sc_opts.cli_packs = {sc_pack};
+        AssetRegistry sc_reg;
+        sc_reg.load(sc_opts);
+        const auto* st = sc_reg.find_custom_track("p7_sc:sc_trk");
+        const auto* sc = sc_reg.find_custom_car("p7_sc:sc_car");
+        require(sc_reg.diagnostics().empty() && st && st->mount_slot == 0 && sc &&
+                    sc->mount_slot == c0.base_slot,
+                "sidecar mount_slot fallback failed for tracks/cars");
+    }
+
+    // 64 MiB replacement budget: overriding two ~24 MiB custom cars across two CLI packs with the
+    // same pack ID (~48 MiB live, ~96 MiB cumulative) must succeed without overflowing the budget.
+    {
+        constexpr std::size_t kPadBytes = 12u * 1024u * 1024u;
+        const auto& c0 = car_reg.custom_cars().front();
+        std::vector<std::uint8_t> big_msh = c0.msh_bytes;
+        big_msh.resize(kPadBytes, 0u);
+        std::vector<std::uint8_t> big_menu_msh = c0.menucar_msh_bytes;
+        big_menu_msh.resize(kPadBytes, 0u);
+        auto make_big_car_pack = [&](const fs::path& dir) {
+            for (const char* cid : {"big_a", "big_b"}) {
+                const fs::path cd = dir / "cars" / cid;
+                write_bin_file(cd / "car.plc", c0.plc_bytes);
+                write_bin_file(cd / "car.msh", big_msh);
+                write_bin_file(cd / "menucar.plc", c0.menucar_plc_bytes);
+                write_bin_file(cd / "menucar.msh", big_menu_msh);
+            }
+            write(dir / "pack.json", Json{
+                                         {"schema_version", 1},
+                                         {"id", "budget_rep"},
+                                         {"cars",
+                                          Json::array({
+                                              Json{{"id", "big_a"},
+                                                   {"dir", "cars/big_a"},
+                                                   {"base_slot", c0.base_slot}},
+                                              Json{{"id", "big_b"},
+                                                   {"dir", "cars/big_b"},
+                                                   {"base_slot", c0.base_slot}},
+                                          })},
+                                     }
+                                         .dump(2));
+        };
+        const fs::path bp1 = root / "budget_p1";
+        const fs::path bp2 = root / "budget_p2";
+        make_big_car_pack(bp1);
+        make_big_car_pack(bp2);
+        PackOptions bopts;
+        bopts.cli_packs = {bp1, bp2};
+        AssetRegistry breg;
+        breg.load(bopts);
+        require(breg.diagnostics().empty() && breg.custom_cars().size() == 2,
+                "custom car replacement must credit previous bundle size toward 64 MiB budget: " +
+                    (breg.diagnostics().empty() ? "" : breg.diagnostics().front()));
     }
 }
 

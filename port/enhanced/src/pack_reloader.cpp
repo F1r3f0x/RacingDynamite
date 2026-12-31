@@ -15,7 +15,12 @@ PackReloadResult apply_pack_media_overrides(const rd::assets::AssetRegistry& reg
         const auto tracks = rd::assets::music_tracks();
         for (std::size_t i = 0; i < tracks.size(); ++i) {
             if (const auto* m = registry.find_music(tracks[i])) {
-                media.cd_audio->set_track_override(static_cast<i32>(i + 2), m->file_path);
+                if (!m->pack_root.empty() && !m->relative_path.empty()) {
+                    media.cd_audio->set_track_override(static_cast<i32>(i + 2), m->pack_root,
+                                                       m->relative_path);
+                } else {
+                    media.cd_audio->set_track_override(static_cast<i32>(i + 2), m->file_path);
+                }
                 ++result.music_count;
             }
         }

@@ -34,16 +34,24 @@ std::filesystem::path normalize_dir_path(const std::filesystem::path& path) {
     return dir;
 }
 
-bool decode_frame_png(const std::filesystem::path& dir, const std::string& filename,
+bool decode_frame_png(const IntroVideoOverride& clip, const std::string& filename,
                       RgbaImage& out) {
     if (filename.empty() || filename.find_first_of("/\\:\0", 0, 4) != std::string::npos ||
         filename == "." || filename == "..") {
         return false;
     }
-    FdGuard dir_fd(open(normalize_dir_path(dir).c_str(), O_RDONLY | O_NOFOLLOW | O_DIRECTORY | O_CLOEXEC));
-    if (dir_fd.fd < 0) return false;
-    FdGuard file_fd(openat(dir_fd.fd, filename.c_str(),
-                           O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK | O_NOCTTY));
+    int raw_fd = -1;
+    if (!clip.pack_root.empty() && !clip.relative_dir.empty()) {
+        raw_fd = open_pack_file_nofollow(clip.pack_root, clip.relative_dir + "/" + filename,
+                                         kPngLimit);
+    } else {
+        FdGuard dir_fd(
+            open(normalize_dir_path(clip.dir_path).c_str(), O_RDONLY | O_NOFOLLOW | O_DIRECTORY | O_CLOEXEC));
+        if (dir_fd.fd < 0) return false;
+        raw_fd = openat(dir_fd.fd, filename.c_str(),
+                        O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK | O_NOCTTY);
+    }
+    FdGuard file_fd(raw_fd);
     if (file_fd.fd < 0) return false;
     struct stat st{};
     if (fstat(file_fd.fd, &st) < 0 || !S_ISREG(st.st_mode)) return false;
@@ -167,7 +175,7 @@ const RgbaImage* PngSequenceIntroSource::get_frame(int clip_index, int clip_fram
     std::string filename;
     if (!format_intro_frame_name(clip.pattern, clip_frame, filename)) return nullptr;
     RgbaImage decoded;
-    if (!decode_frame_png(clip.dir_path, filename, decoded)) return nullptr;
+    if (!decode_frame_png(clip, filename, decoded)) return nullptr;
 
     auto& slot = cache_[next_slot_];
     next_slot_ = (next_slot_ + 1) % kRingSize;

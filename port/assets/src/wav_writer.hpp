@@ -18,9 +18,13 @@ inline void write_le32(std::vector<std::uint8_t>& out, std::uint32_t v) {
     out.push_back(static_cast<std::uint8_t>((v >> 24) & 0xFFu));
 }
 
+// inclusive_smpl_end=true writes standard RIFF smpl dwEnd (last looped frame index inclusive)
+// for external audio editors and libsndfile; false writes exclusive loop_end as expected by
+// frozen rd_core::formats::decode_wav_sample.
 inline std::vector<std::uint8_t> build_mono_u8_wav(std::span<const std::uint8_t> samples,
                                                    int sample_rate, bool looped, int loop_start,
-                                                   int loop_end) {
+                                                   int loop_end,
+                                                   bool inclusive_smpl_end = false) {
     const std::uint32_t data_size = static_cast<std::uint32_t>(samples.size());
     const std::uint32_t data_pad = (data_size & 1u);
     const std::uint32_t smpl_chunk_total = looped ? (8u + 36u + 24u) : 0u;
@@ -64,8 +68,12 @@ inline std::vector<std::uint8_t> build_mono_u8_wav(std::span<const std::uint8_t>
         // Loop record (24 bytes)
         write_le32(wav, 0u); // cue point ID
         write_le32(wav, 0u); // type = forward
+        const std::uint32_t smpl_end =
+            (inclusive_smpl_end && loop_end > loop_start)
+                ? static_cast<std::uint32_t>(loop_end - 1)
+                : static_cast<std::uint32_t>(loop_end);
         write_le32(wav, static_cast<std::uint32_t>(loop_start));
-        write_le32(wav, static_cast<std::uint32_t>(loop_end));
+        write_le32(wav, smpl_end);
         write_le32(wav, 0u); // fraction
         write_le32(wav, 0u); // play count (infinite)
     }

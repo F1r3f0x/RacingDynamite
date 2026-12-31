@@ -42,9 +42,19 @@ class GlTexturePageStore {
 
     bool empty() const noexcept { return overrides_.empty(); }
     std::size_t active_page_count() const noexcept { return overrides_.size(); }
+    std::size_t cached_gpu_page_count() const noexcept { return gpu_cache_.size(); }
+    std::size_t cached_gpu_bytes() const noexcept { return gpu_cache_bytes_; }
+    bool has_cached_gpu_page(std::string_view id) const noexcept {
+        return gpu_cache_.find(id) != gpu_cache_.end();
+    }
 
     // Build per-layer HdPageBinding vector aligned with pipeline.sync_sheets(...) layers.
     // Returns true if at least one layer in the scene has an active HD texture override.
+    bool build_race_bindings(const EngineContext& ctx, const gfx::LisaTextures& active_textures,
+                             const rd::ui::GlIndexedPipeline& pipeline,
+                             std::vector<rd::ui::HdPageBinding>& out_bindings,
+                             std::array<f32, 3>& out_env_scale,
+                             std::array<f32, 3>& out_env_bias) const;
     bool build_race_bindings(const EngineContext& ctx, const rd::ui::GlIndexedPipeline& pipeline,
                              std::vector<rd::ui::HdPageBinding>& out_bindings,
                              std::array<f32, 3>& out_env_scale,
@@ -62,16 +72,24 @@ class GlTexturePageStore {
     struct CachedGpuPage {
         GLuint tex = 0;
         bool has_alpha = false;
-        u64 palette_hash = 0;
+        u64 content_hash = 0;
         bool failed = false;
+        std::size_t byte_size = 0;
+        u64 last_used = 0;
     };
 
     const GlApi* gl_ = nullptr;
     std::map<std::string, rd::assets::TexturePageOverride, std::less<>> overrides_;
     mutable std::map<std::string, CachedGpuPage, std::less<>> gpu_cache_;
+    mutable std::size_t gpu_cache_bytes_ = 0;
+    mutable u64 use_clock_ = 0;
+    mutable int last_race_track_idx_ = -1;
 
+    void evict_other_track_pages(std::string_view keep_prefix) const noexcept;
+    void evict_to_budget(std::size_t needed_bytes, u64 pass_tick) const noexcept;
     rd::ui::HdPageBinding resolve_page_gpu(std::string_view id, std::span<const u8> retail_page,
-                                           const hal::Palette256& base_palette) const;
+                                           const hal::Palette256& base_palette,
+                                           u64 pass_tick) const;
 };
 
 } // namespace rd::enhanced

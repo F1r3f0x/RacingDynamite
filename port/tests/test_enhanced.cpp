@@ -3137,6 +3137,23 @@ void test_phase5_audio_and_music(const std::filesystem::path& tmp_root) {
                 mix_samples(2) == base_pcm2,
             "clearing overrides must restore exact base duration and PCM");
 
+    // Swapping an override's parent directory to a symlink must be rejected by TocCdAudio.
+    const auto sym_pack = tmp_root / "p5_music_sym_pack";
+    const auto sym_audio = sym_pack / "audio";
+    const auto real_audio = tmp_root / "p5_music_real_audio";
+    std::filesystem::create_directories(real_audio);
+    std::filesystem::create_directories(sym_pack);
+    std::filesystem::copy_file(ov_dir / "track02_ov.wav", real_audio / "track02_ov.wav",
+                               std::filesystem::copy_options::overwrite_existing);
+    std::filesystem::create_directory_symlink(real_audio, sym_audio);
+    cd.set_track_override(2, sym_pack, "audio/track02_ov.wav");
+    require(cd.probe_media(), "symlink override probe should fall back to base");
+    rd::hal::CdTrackInfo sym_t2{};
+    require(cd.query_track(2, sym_t2) && sym_t2.length_frames == 75 &&
+                mix_samples(2) == base_pcm2,
+            "TocCdAudio must reject symlinked music override directory and fall back to base");
+    cd.clear_track_overrides();
+
     // 2. AudioOverrideVfs + SampleBanks + AudioEngine::mix on retail .WAV, .PAT, and .XI files.
     const auto sfx_dir = tmp_root / "p5_sfx_data";
     std::filesystem::create_directories(sfx_dir / "GENERAL" / "SOUND" / "SKID");
@@ -3535,6 +3552,10 @@ void test_phase7_custom_sessions(const std::filesystem::path& tmp_root) {
                 ctx.menu.saved_settings().track_records[0][0].names[0][0] == 'P',
             "Pack A unlocks and best times must restore after switching away and back");
 
+    // Verify dead cc["records"] is not written by save_session_state.
+    require(!enh_profile.save_data().custom_content().contains("records"),
+            "save_session_state must not emit redundant custom_content.records");
+
     // Return to Retail: overlay_vfs disabled, retail files byte-identical!
     rd::enhanced::CustomSessionRequest req_retail{};
     require(csm.transition_session(engine, retail_vfs, overlay_vfs, enh_profile, req_retail,
@@ -3545,6 +3566,50 @@ void test_phase7_custom_sessions(const std::filesystem::path& tmp_root) {
             "IGN_WIN.BTZ was mutated during custom session lifecycle!");
     require(read_exact_file_bytes(retail_gst_path) == gst_snapshot,
             "GHOSTS/TRACK0.GST was mutated during custom session lifecycle!");
+
+    // Preserve ctx.intro.requested when transitioning outside menu (!was_in_menu).
+    ctx.game.menu_state = 0;
+    ctx.intro.requested = true;
+    require(csm.transition_session(engine, retail_vfs, overlay_vfs, enh_profile, req_a,
+                                   retail_load_fn, nullptr, &perr),
+            "transition to Pack A (!was_in_menu) failed: " + perr);
+    require(ctx.intro.requested, "transition_session must preserve intro.requested before menu");
+
+    // Initialize menu pool & samples when transitioning inside menu (was_in_menu).
+    struct StubAudio final : rd::hal::IAudioOutput {
+        rd::u32 sample_rate() const noexcept override { return 22050u; }
+        void submit_pcm_s16(std::span<const rd::i16>) override {}
+    } stub_audio;
+    ctx.services.audio = &stub_audio;
+    ctx.game.menu_state = 1;
+    ctx.menu_samples.clear();
+    require(csm.transition_session(engine, retail_vfs, overlay_vfs, enh_profile, req_b,
+                                   retail_load_fn, nullptr, &perr),
+            "transition to Pack B (was_in_menu) failed: " + perr);
+    require(ctx.game.main_state == 0 && ctx.game.menu_state == 1 &&
+                ctx.menu_samples.get(0, 0, 0) != nullptr,
+            "transition_session (was_in_menu) must re-init menu state and load menu audio bank 0");
+    ctx.services.audio = nullptr;
+
+    // Preserve active LAN INetworkTransport across Custom -> Retail transition.
+    struct StubNet final : rd::hal::INetworkTransport {
+        int close_calls = 0;
+        void close_session() override { ++close_calls; }
+        Setup setup_session() override { return Setup::host; }
+        void poll_players() override {}
+        bool active() const noexcept override { return true; }
+        bool send(rd::u32, std::span<const rd::u8>) override { return false; }
+        std::size_t receive(rd::u32&, std::span<rd::u8>) override { return 0; }
+    } stub_net;
+    ctx.services.network = &stub_net;
+    ctx.menu.active_page = 14;
+    require(csm.transition_session(engine, retail_vfs, overlay_vfs, enh_profile, req_retail,
+                                   retail_load_fn, nullptr, &perr),
+            "Custom -> Retail LAN transition failed: " + perr);
+    require(stub_net.close_calls == 0 && ctx.services.network == &stub_net &&
+                ctx.menu.active_page == 14,
+            "transition_session must preserve active LAN session and page 14");
+    ctx.services.network = nullptr;
 
     engine.shutdown();
     std::cout << "  [OK] Phase 7 car bank assembly, strict save/ghost isolation & CUSTOM CARS menu verified\n";

@@ -620,15 +620,26 @@ bool CustomSessionManager::transition_session(Engine& engine, hal::IFileSystem& 
     // completely isolated between Retail, Custom Session A, and Custom Session B.
     const i32 prev_page = ctx.menu.active_page;
     const bool was_in_menu = (ctx.game.menu_state == 1);
+    const bool prev_intro_requested = ctx.intro.requested;
+    const bool preserve_lan_lobby = (ctx.services.network && ctx.services.network->active());
+    const auto prev_session = ctx.menu.session;
     const auto prev_sel = ctx.menu.selections;
     const auto prev_vals = ctx.menu.values;
 
+    auto* saved_net = ctx.services.network;
+    if (preserve_lan_lobby) {
+        ctx.services.network = nullptr;
+    }
     engine.shutdown();
-    if (!engine.init()) {
+    const bool init_ok = engine.init();
+    if (preserve_lan_lobby) {
+        ctx.services.network = saved_net;
+    }
+    if (!init_ok) {
         if (error) *error = "Engine re-initialization failed during session transition";
         return false;
     }
-    ctx.intro.requested = false;
+    ctx.intro.requested = was_in_menu ? false : prev_intro_requested;
 
     if (!active()) {
         // Returning to a clean Retail session.
@@ -660,9 +671,30 @@ bool CustomSessionManager::transition_session(Engine& engine, hal::IFileSystem& 
     }
 
     if (was_in_menu) {
-        ctx.game.menu_state = 1;
+        if (ctx.services.video != nullptr) {
+            auto* saved_input = ctx.services.input;
+            auto* saved_net_tick = ctx.services.network;
+            ctx.services.input = nullptr;
+            ctx.services.network = nullptr;
+            ctx.game.main_state = 1;
+            ctx.game.menu_state = 0;
+            (void)engine.tick();
+            ctx.services.input = saved_input;
+            ctx.services.network = saved_net_tick;
+        } else {
+            (void)ctx.memory_pools.create_pool(0, "menu");
+            if (ctx.services.vfs) {
+                (void)ctx.menu_samples.load_bank(*ctx.services.vfs, "BALTAZAR/DATA/SOUND", 0);
+            }
+            ctx.game.main_state = 0;
+            ctx.game.menu_state = 1;
+        }
         ctx.menu.opening_timer = 0.0;
-        if (prev_page >= 0 && prev_page < 24) {
+        if (preserve_lan_lobby && prev_page == 14) {
+            ctx.menu.active_page = 14;
+            ctx.menu.selected_item = prev_sel[14];
+            ctx.menu.session = prev_session;
+        } else if (prev_page >= 0 && prev_page < 24) {
             ctx.menu.active_page = 23;
             ctx.menu.selected_item = prev_sel[23];
         }
@@ -706,21 +738,8 @@ bool CustomSessionManager::save_session_state(const MenuState& menu,
         {"player_mode", s.menu_setting_player_mode},
         {"difficulty_tier", s.difficulty_tier},
     };
-    if (last_track >= 0 && last_track < 7 && p1_car >= 0 && p1_car < 11) {
-        if (!cc.contains("records") || !cc["records"].is_object()) {
-            cc["records"] = nlohmann::json::object();
-        }
-        const std::string rkey = make_ghost_key(track_keys_[static_cast<std::size_t>(last_track)],
-                                                last_track,
-                                                car_keys_[static_cast<std::size_t>(p1_car)], p1_car);
-        cc["records"][rkey] = {
-            {"track_key", track_keys_[static_cast<std::size_t>(last_track)]},
-            {"car_key", car_keys_[static_cast<std::size_t>(p1_car)]},
-            {"track_slot", last_track},
-            {"car_slot", p1_car},
-            {"track_records_hex", records_hex},
-        };
-    }
+    (void)last_track;
+    (void)p1_car;
     return enh_profile.save_progress(error);
 }
 
@@ -769,6 +788,25 @@ bool CustomSessionManager::handle_menu_reset(bool reset_ghosts, const MenuState&
     if (!cc.is_object()) cc = nlohmann::json::object();
     if (cc.contains("sessions") && cc["sessions"].is_object()) {
         cc["sessions"].erase(session_key_);
+    }
+    // Remove any legacy redundant cc["records"] entries matching this session.
+    if (cc.contains("records") && cc["records"].is_object()) {
+        for (auto it = cc["records"].begin(); it != cc["records"].end();) {
+            if (!it.value().is_object()) {
+                ++it;
+                continue;
+            }
+            const i32 t = it.value().value("track_slot", -1);
+            const i32 c = it.value().value("car_slot", -1);
+            if (t >= 0 && t < 7 && c >= 0 && c < 11 &&
+                it.value().value("track_key", "") == track_keys_[static_cast<std::size_t>(t)] &&
+                it.value().value("car_key", "") == car_keys_[static_cast<std::size_t>(c)]) {
+                it = cc["records"].erase(it);
+            } else {
+                ++it;
+            }
+        }
+        if (cc["records"].empty()) cc.erase("records");
     }
 
     if (reset_ghosts && cc.contains("ghosts") && cc["ghosts"].is_object()) {

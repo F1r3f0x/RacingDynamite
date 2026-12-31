@@ -112,6 +112,7 @@ bool AssetPackInspectorTool::reload(bool keep_previous_on_error) {
 
     if (gl_) preview_store_.swap(staged);
     tex_preview_id_.clear();
+    tex_preview_error_.clear();
     tex_preview_w_ = tex_preview_h_ = 0;
     registry_ = std::move(next);
     discovered_packs_ = std::move(discovered);
@@ -186,14 +187,18 @@ void AssetPackInspectorTool::draw_ui(ModToolContext& /*ctx*/) {
                     bool enabled = (it != options_.enabled_packs.end());
                     if (ImGui::Checkbox("##en", &enabled)) {
                         if (enabled) {
-                            options_.enabled_packs.push_back(p.id);
+                            if (it == options_.enabled_packs.end()) {
+                                options_.enabled_packs.push_back(p.id);
+                            }
                         } else if (it != options_.enabled_packs.end()) {
                             options_.enabled_packs.erase(it);
                         }
                         stack_changed = true;
                     }
+                    it = std::find(options_.enabled_packs.begin(), options_.enabled_packs.end(),
+                                   p.id);
                     ImGui::SameLine();
-                    if (enabled) {
+                    if (enabled && it != options_.enabled_packs.end()) {
                         const std::size_t pos =
                             static_cast<std::size_t>(it - options_.enabled_packs.begin());
                         ImGui::BeginDisabled(pos == 0);
@@ -530,21 +535,39 @@ void AssetPackInspectorTool::draw_ui(ModToolContext& /*ctx*/) {
                     }
                 }
                 if (gl_ && tex_preview_id_ != selected_asset_id_) {
+                    if (!tex_preview_id_.empty()) {
+                        (void)preview_store_.set(tex_preview_id_, nullptr);
+                    }
+                    tex_preview_id_ = selected_asset_id_;
+                    tex_preview_w_ = 0;
+                    tex_preview_h_ = 0;
+                    tex_preview_error_.clear();
+
                     assets::RgbaImage decoded;
                     bool loaded = false;
+                    std::string dec_err;
                     if (tex_ov->base_width > 0) {
                         loaded = assets::decode_texture_image(
-                            tex_ov->base_pack_root, tex_ov->base_relative_path, decoded);
+                            tex_ov->base_pack_root, tex_ov->base_relative_path, decoded, &dec_err);
                     } else if (!tex_ov->patches.empty()) {
                         loaded = assets::decode_texture_image(
                             tex_ov->patches.back().pack_root,
-                            tex_ov->patches.back().relative_path, decoded);
+                            tex_ov->patches.back().relative_path, decoded, &dec_err);
                     }
-                    if (loaded && preview_store_.set(selected_asset_id_, &decoded)) {
-                        tex_preview_id_ = selected_asset_id_;
+                    if (!loaded) {
+                        tex_preview_error_ =
+                            dec_err.empty() ? "Preview decode failed." : std::move(dec_err);
+                    } else if (!preview_store_.set(selected_asset_id_, &decoded)) {
+                        tex_preview_error_ = "GL preview texture upload failed.";
+                    } else {
                         tex_preview_w_ = decoded.width;
                         tex_preview_h_ = decoded.height;
                     }
+                }
+                if (!tex_preview_error_.empty()) {
+                    ImGui::Spacing();
+                    ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.4f, 1.0f), "Preview error: %s",
+                                       tex_preview_error_.c_str());
                 }
                 if (const GLuint ptex = preview_store_.find(selected_asset_id_);
                     ptex && tex_preview_w_ > 0 && tex_preview_h_ > 0) {

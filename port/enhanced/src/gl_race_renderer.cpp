@@ -2473,7 +2473,8 @@ void GlRaceRenderer::render_race(EngineContext& ctx, int fb_w, int fb_h, const E
     const u64 t_sync_start = SDL_GetTicksNS();
     const bool use_3dfx = target.glide.effects_enabled && ensure_tfx_race_textures(ctx);
     last_frame_3dfx_ = use_3dfx;
-    pipeline_.sync_sheets(use_3dfx ? tfx_race_textures_ : ctx.lisa.textures);
+    const auto& active_sheets = use_3dfx ? tfx_race_textures_ : ctx.lisa.textures;
+    pipeline_.sync_sheets(active_sheets);
     pipeline_.sync_palette(ctx.primary_surface.palette);
     const auto& r = w.raster;
     pipeline_.sync_luts({r.table, r.shade, r.transparency, r.panel_lookup});
@@ -2481,8 +2482,8 @@ void GlRaceRenderer::render_race(EngineContext& ctx, int fb_w, int fb_h, const E
     if (cfg.hd_textures && artwork_enabled_ && shared_textures_ && !shared_textures_->empty()) {
         std::array<f32, 3> env_scale{1.0f, 1.0f, 1.0f};
         std::array<f32, 3> env_bias{0.0f, 0.0f, 0.0f};
-        if (shared_textures_->build_race_bindings(ctx, pipeline_, hd_page_bindings_, env_scale,
-                                                  env_bias)) {
+        if (shared_textures_->build_race_bindings(ctx, active_sheets, pipeline_, hd_page_bindings_,
+                                                  env_scale, env_bias)) {
             pipeline_.set_hd_pages(hd_page_bindings_, env_scale, env_bias);
         }
     }

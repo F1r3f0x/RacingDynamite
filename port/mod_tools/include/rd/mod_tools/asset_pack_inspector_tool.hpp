@@ -75,6 +75,7 @@ class AssetPackInspectorTool final : public IModTool {
     bool overrides_only_ = false;
     std::string selected_asset_id_;
     std::string tex_preview_id_;
+    std::string tex_preview_error_;
     int tex_preview_w_ = 0;
     int tex_preview_h_ = 0;
 };

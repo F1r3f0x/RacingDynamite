@@ -111,6 +111,7 @@ public:
     bool load_music_dir(const std::filesystem::path& music_dir);
     void set_tracks(std::vector<hal::CdTrackInfo> tracks, i32 leadout_frame);
     void set_track_override(i32 track, std::filesystem::path path);
+    void set_track_override(i32 track, std::filesystem::path pack_root, std::string relative_path);
     void clear_track_overrides();
     bool has_track_overrides() const noexcept;
     std::filesystem::path resolved_track_file(i32 track) const;
@@ -137,9 +138,16 @@ private:
     struct Stream;
     std::unique_ptr<Stream> stream_;
     std::filesystem::path toc_, music_;
+    struct TrackOverride {
+        std::filesystem::path file_path;
+        std::filesystem::path pack_root;
+        std::string relative_path;
+        bool operator==(const TrackOverride&) const = default;
+    };
     std::vector<std::filesystem::path> track_files_;
+    std::vector<TrackOverride> active_overrides_;
     std::vector<bool> track_is_override_;
-    std::array<std::filesystem::path, 100> track_overrides_{};
+    std::array<TrackOverride, 100> track_overrides_{};
     i64 sample_ = 0, end_sample_ = 0;
     u32 phase_ = 0, rate_ = 0;
     bool select_track(i32 track);

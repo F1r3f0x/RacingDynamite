@@ -169,7 +169,7 @@ void write_media_pack(hal::IFileSystem& files, const fs::path& dir,
             const bool emit_smpl = has_subrange_loop || spec.default_looped;
             const auto wav = detail::build_mono_u8_wav(
                 unsigned_pcm, sample.sample_rate, emit_smpl, has_subrange_loop ? ls : 0,
-                has_subrange_loop ? le : sample.length);
+                has_subrange_loop ? le : sample.length, /*inclusive_smpl_end=*/true);
 
             const std::string rel = sfx_rel_path(spec.id);
             const fs::path dst = dir / rel;

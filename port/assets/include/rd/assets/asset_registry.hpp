@@ -65,6 +65,8 @@ struct TexturePageOverride {
 
 struct MusicOverride {
     std::filesystem::path file_path;
+    std::filesystem::path pack_root;
+    std::string relative_path;
     int sample_rate = 0;
     int channels = 0;
     std::int64_t frames = 0;
@@ -81,6 +83,8 @@ struct SfxOverride {
 
 struct IntroVideoOverride {
     std::filesystem::path dir_path;
+    std::filesystem::path pack_root;
+    std::string relative_dir;
     std::string pattern;
     int frame_count = 0;
     double fps = 18.0;
@@ -116,6 +120,12 @@ struct RgbaImage {
     int height = 0;
     std::vector<std::uint8_t> pixels;
 };
+
+// Opens a regular file inside pack_root without following symbolic links at any path component.
+// Returns an owned POSIX file descriptor (>= 0) on success, or -1 on error.
+int open_pack_file_nofollow(const std::filesystem::path& pack_root,
+                            std::string_view relative_path, std::uintmax_t max_bytes,
+                            std::string* error = nullptr);
 
 // Symlink-safe regular-file PNG decoder for 3D texture pages and sub-rect patches.
 bool decode_texture_image(const std::filesystem::path& pack_root,

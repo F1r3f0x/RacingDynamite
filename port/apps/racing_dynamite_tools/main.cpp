@@ -25,6 +25,7 @@
 #include <algorithm>
 #include <charconv>
 #include <cstring>
+#include <fcntl.h>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
@@ -149,7 +150,7 @@ bool export_font_sheet_dir(rd::hal::IFileSystem& files, const std::filesystem::p
                            const std::string& font_ttf, int font_scale, std::string& error) {
     namespace fs = std::filesystem;
     std::error_code ec;
-    if (fs::exists(target, ec) || ec) {
+    if (fs::exists(fs::symlink_status(target, ec)) || ec) {
         error = "export requires a new directory: " + target.string();
         return false;
     }
@@ -262,10 +263,10 @@ bool export_font_sheet_dir(rd::hal::IFileSystem& files, const std::filesystem::p
         }
     }
 
-    fs::rename(staging, target, ec);
-    if (ec) {
+    if (::renameat2(AT_FDCWD, staging.c_str(), AT_FDCWD, target.c_str(), RENAME_NOREPLACE) != 0) {
+        const int err = errno;
         cleanup_staging();
-        error = "cannot publish font export directory: " + ec.message();
+        error = "cannot publish font export directory: " + std::string(std::strerror(err));
         return false;
     }
     return true;

@@ -41,11 +41,14 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <fcntl.h>
 #include <fstream>
 #include <iostream>
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <sys/stat.h>
+#include <unistd.h>
 
 namespace rd::enhanced {
 namespace {
@@ -824,13 +827,40 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
 
     CustomSessionManager custom_session;
     custom_session.set_retail_baseline(ctx.menu.export_settings());
+    bool pending_custom_session_sync = false;
+    bool last_lan_active = false;
+    auto compute_lan_active = [&]() noexcept -> bool {
+        return (opts.net && opts.net->active()) || ctx.world.settings.multiplayer_mode >= 3 ||
+               ctx.menu.saved_settings().multiplayer_mode >= 3 || ctx.menu.active_page == 14 ||
+               ctx.menu.session.mode >= 3;
+    };
 
     auto read_track_manifest = [](const std::filesystem::path& dir,
                                   TrackOverrideMenuEntry& out) -> bool {
-        std::ifstream in(dir / "track.json");
-        if (!in) return false;
+        const auto path = dir / "track.json";
+        const int fd = ::open(path.c_str(), O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK | O_NOCTTY);
+        if (fd < 0) return false;
+        struct stat st{};
+        constexpr std::uintmax_t kMaxManifestBytes = 64u * 1024u;
+        if (::fstat(fd, &st) < 0 || !S_ISREG(st.st_mode) || st.st_size <= 0 ||
+            static_cast<std::uintmax_t>(st.st_size) > kMaxManifestBytes) {
+            ::close(fd);
+            return false;
+        }
+        std::string text(static_cast<std::size_t>(st.st_size), '\0');
+        std::size_t pos = 0;
+        while (pos < text.size()) {
+            const auto n = ::read(fd, text.data() + pos, text.size() - pos);
+            if (n < 0 && errno == EINTR) continue;
+            if (n <= 0) {
+                ::close(fd);
+                return false;
+            }
+            pos += static_cast<std::size_t>(n);
+        }
+        ::close(fd);
         try {
-            const auto j = nlohmann::json::parse(in);
+            const auto j = nlohmann::json::parse(text);
             if (!j.is_object()) return false;
             out.id = j.value("id", "");
             out.display_name = j.value("display_name", out.id);
@@ -1029,8 +1059,10 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
     };
 
     engine.on_menu_settings_applied = [&] {
+        // Never invoke sync_custom_session() (engine.shutdown/init) re-entrantly inside
+        // Engine::tick(): doing so wipes ctx.menu.pending_callback (breaking Exit) and can
+        // drop an active LAN session. Defer session transitions to the outer frame boundary.
         if (ctx.game.in_race == 0 && ctx.game.race_load_stage == 0) {
-            sync_custom_session();
             if (custom_session.active()) {
                 custom_session.prepare_for_race_start(engine, ctx.menu.saved_settings(), enh_profile);
                 std::string err;
@@ -1180,6 +1212,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
     };
 
     sync_custom_session();
+    last_lan_active = compute_lan_active();
 
     if (!opts.ghost_path.empty()) {
         track_vfs.set_enabled(false);
@@ -1466,7 +1499,15 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                     pending_pack_reload = true;
                 }
                 if (res.track_overrides_changed || res.car_overrides_changed) {
-                    sync_custom_session();
+                    pending_custom_session_sync = true;
+                    if (ctx.game.in_race == 0 && ctx.game.race_load_stage == 0) {
+                        pending_custom_session_sync = false;
+                        last_lan_active = compute_lan_active();
+                        sync_custom_session();
+                    } else if (!res.packs_changed && !res.reload_packs_requested) {
+                        status_msg = "SAVED - APPLIES ON MENU RETURN";
+                        status_until_ns = frame_start_ns + 2'500'000'000ull;
+                    }
                 }
                 if (res.reload_packs_requested) {
                     pending_pack_reload = true;
@@ -1485,7 +1526,9 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                 if (!res.notice_text.empty()) {
                     status_msg = res.notice_text;
                     status_until_ns = frame_start_ns + 2'000'000'000ull;
-                } else if (res.save_requested && !res.packs_changed) {
+                } else if (res.save_requested && !res.packs_changed &&
+                           !(ctx.game.in_race != 0 &&
+                             (res.track_overrides_changed || res.car_overrides_changed))) {
                     status_msg = "SETTINGS SAVED";
                     status_until_ns = frame_start_ns + 2'000'000'000ull;
                 }
@@ -1540,7 +1583,17 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                 if (rr.applied) {
                     settings_menu.set_available_tracks(build_track_override_entries());
                     settings_menu.set_available_cars(build_car_override_entries());
-                    sync_custom_session();
+                    if (ctx.game.menu_state == 1 && ctx.game.in_race == 0 && ctx.services.vfs) {
+                        (void)ctx.menu_samples.load_bank(*ctx.services.vfs, "BALTAZAR/DATA/SOUND",
+                                                         0);
+                    }
+                    if (ctx.game.in_race == 0 && ctx.game.race_load_stage == 0) {
+                        pending_custom_session_sync = false;
+                        last_lan_active = compute_lan_active();
+                        sync_custom_session();
+                    } else {
+                        pending_custom_session_sync = true;
+                    }
                 }
                 if (rr.applied && !explicit_music_source && !ctx.game.in_race) {
                     (void)engine.check_cd_media_present();
@@ -1743,6 +1796,15 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             was_racing_timed = race_timed;
 
             auto run_one_tick = [&]() -> bool {
+                if (ctx.game.in_race == 0 && ctx.game.race_load_stage == 0 &&
+                    ctx.menu.pending_callback == 0) {
+                    const bool lan_now = compute_lan_active();
+                    if (pending_custom_session_sync || lan_now != last_lan_active) {
+                        pending_custom_session_sync = false;
+                        last_lan_active = lan_now;
+                        sync_custom_session();
+                    }
+                }
                 if (pending_exit_page_10) {
                     if (ctx.menu.active_page != 10 || --exit_page_10_guard <= 0) {
                         pending_exit_page_10 = false;
