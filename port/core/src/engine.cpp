@@ -492,6 +492,7 @@ bool Engine::process_cd_prompt() {
     rd_cd_prompt_layout(ctx_.menu.values[24][0], width, height, &layout);
     const bool can_draw = ctx_.services.vfs && ctx_.services.video && ensure_system_resources();
     if (can_draw) {
+        ctx_.menu_graphics.invalidate_overlay_cache();
         auto& renderer = ctx_.renderer_2d;
         const int font_id = ctx_.fonts.system_fonts[6];
         if (!renderer.configure(frame.pixels.data(), width, width, height, 8) ||

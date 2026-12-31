@@ -8,8 +8,10 @@ namespace rd {
 bool Engine::prepare_loading(RaceWorldState& world, const std::string& base) {
     auto& g = ctx_.menu_graphics;
     if (!prepare_menu()) return false;
+    g.invalidate_overlay_cache();
     auto& fs = *ctx_.services.vfs;
     auto& s = ctx_.primary_surface;
+    ctx_.menu_graphics.invalidate_overlay_cache();
     auto& loading = world.loading;
     auto& shade = world.raster.panel_lookup;
     std::vector<u8> bytes;
@@ -62,6 +64,7 @@ bool Engine::prepare_loading(RaceWorldState& world, const std::string& base) {
     };
     loading.label_width = rd_loading_layer(frame.data(), layer.data(), shade.data(), g.panel_tiles.data(),
                                            language, world.track.index, &ctx_, measure, draw);
+    ++g.panel_generation;
     if (!loading.label_width) return false;
     Race_ShadeBlit(system + 0xc1e7 - 0x34e, 0, 0, 61, 58, frame.data(), 44, 1,
                    shade.data(), 256, 320);
@@ -129,6 +132,7 @@ void Engine::draw_loading(RaceWorldState& world, int progress) {
     const auto& loading = world.loading;
     if (loading.top.empty()) return;
     auto& s = ctx_.primary_surface;
+    ctx_.menu_graphics.invalidate_overlay_cache();
     auto& frame = s.pixels;
     Race_DrawLoadingProgress(progress, loading.label_width, 320, loading.top.data(),
                              ctx_.menu_graphics.panel_layer.data(), frame.data(),

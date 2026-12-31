@@ -448,25 +448,34 @@ bool RaceWorldState::step_drivers(gfx::LisaSystem& lisa, input::InputState& keys
         // The coordinator runs its contact and position passes during the
         // countdown. Drive controls apply their own countdown checks.
         collide_cars(mixer);
+        // terrain_event() on the next half-step sees lisa.visible_objects left behind
+        // by the final wall-checking car in this substep.
+        std::size_t last_wall_car = racers.size();
+        for (std::size_t i = 0; i < racers.size(); ++i) {
+            if (!remote(i) && physics[i].check_wall && !racers[i].in_wreck() && !racers[i].reset_to_road)
+                last_wall_car = i;
+        }
         for (std::size_t i = 0; i < racers.size(); ++i) {
             auto& r = racers[i];
             auto& p = physics[i];
             if (!remote(i) && p.check_wall && !r.in_wreck() && !r.reset_to_road) {
-                const auto section = r.road_section_index;
-                const auto step = section < 0 ? 0u - u32(section) : u32(section);
-                lisa.visibility_region = 0;
-                if (timing.finish < 120 && step < track.sequence.size()) {
-                    const auto& road = track.sequence[step];
-                    const auto id = (section < 0 ? road.alternate : road.forward).placement;
-                    if (std::size_t(id) < track.attributes.size())
-                        lisa.visibility_region = track.attributes[id].nibble_12_15;
+                const bool need_edges =
+                    std::abs(r.pos_x - p.edge_x) >= 150 || std::abs(r.pos_z - p.edge_z) >= 150;
+                if (need_edges || i == last_wall_car) {
+                    const auto section = r.road_section_index;
+                    const auto step = section < 0 ? 0u - u32(section) : u32(section);
+                    lisa.visibility_region = 0;
+                    if (timing.finish < 120 && step < track.sequence.size()) {
+                        const auto& road = track.sequence[step];
+                        const auto id = (section < 0 ? road.alternate : road.forward).placement;
+                        if (std::size_t(id) < track.attributes.size())
+                            lisa.visibility_region = track.attributes[id].nibble_12_15;
+                    }
+                    lisa.camera.position = {r.pos_x, r.pos_y + 500, r.pos_z};
+                    lisa.camera.rotation = {850, 0, 0};
+                    lisa.collect_orthographic_visible_objects();
                 }
-                lisa.camera.position = {r.pos_x, r.pos_y + 500, r.pos_z};
-                lisa.camera.rotation = {850, 0, 0};
-                // Special probes on the next half-step use the visible list
-                // from this pass, even when the clearance segments are cached.
-                lisa.collect_orthographic_visible_objects();
-                if (std::abs(r.pos_x - p.edge_x) >= 150 || std::abs(r.pos_z - p.edge_z) >= 150) {
+                if (need_edges) {
                     if (!p.collect_edges(lisa, track.index, i32(r.pos_x), i32(r.pos_y), i32(r.pos_z))) {
                         load_error = "invalid track collision geometry";
                         return false;

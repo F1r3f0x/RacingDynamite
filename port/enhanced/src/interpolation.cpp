@@ -12,6 +12,9 @@ f64 lerp_scalar(f64 a, f64 b, f64 alpha) noexcept {
 
 f64 wrap_angle_tenths(f64 angle) noexcept {
     if (!std::isfinite(angle)) return 0.0;
+    if (angle >= 0.0 && angle < 3600.0) return angle;
+    if (angle >= -3600.0 && angle < 0.0) return angle + 3600.0;
+    if (angle >= 3600.0 && angle < 7200.0) return angle - 3600.0;
     f64 w = std::fmod(angle, 3600.0);
     if (w < 0.0) w += 3600.0;
     if (w >= 3600.0) w = 0.0;
@@ -28,8 +31,12 @@ f64 shortest_arc_delta_tenths(f64 from_tenths, f64 to_tenths) noexcept {
 }
 
 f64 lerp_angle_tenths(f64 from_tenths, f64 to_tenths, f64 alpha) noexcept {
-    return wrap_angle_tenths(wrap_angle_tenths(from_tenths) +
-                             shortest_arc_delta_tenths(from_tenths, to_tenths) * alpha);
+    const f64 a = wrap_angle_tenths(from_tenths);
+    const f64 b = wrap_angle_tenths(to_tenths);
+    f64 d = b - a;
+    if (d > 1800.0) d -= 3600.0;
+    else if (d < -1800.0) d += 3600.0;
+    return wrap_angle_tenths(a + d * alpha);
 }
 
 namespace {
@@ -118,7 +125,8 @@ void InterpolationState::reset() noexcept {
 }
 
 void InterpolationState::capture_snapshot(const EngineContext& ctx, RaceSnapshot& out,
-                                          const RaceSnapshot* prev_hint) {
+                                          const RaceSnapshot* prev_hint,
+                                          bool include_particles) {
     const auto& w = ctx.world;
     const auto& objs = ctx.lisa.spatial_objects;
     const bool full_rebuild =
@@ -220,24 +228,26 @@ void InterpolationState::capture_snapshot(const EngineContext& ctx, RaceSnapshot
         }
     }
 
-    // Tag active particles
-    const std::size_t pcount = std::min(w.scene.scenery_particles.size(),
-                                        w.scene.particle_pool.size());
-    for (std::size_t i = 0; i < pcount; ++i) {
-        const auto& d = w.scene.scenery_particles[i];
-        if (d.runtime_state == 0) continue;
-        const auto& pt = w.scene.particle_pool[i];
-        const u32 age_bits = static_cast<u32>(std::clamp(pt.age, 0, 0xFFFF));
-        const u32 kind_bits = static_cast<u32>(pt.kind) & 0xFu;
-        const u32 life_bits = static_cast<u32>(std::clamp(pt.lifetime, 0, 0xFFF));
-        const i32 aux = static_cast<i32>(age_bits | (kind_bits << 16) | (life_bits << 20));
-        refresh_and_tag(out, objs, d.object.value, InterpEntityKind::particle, aux);
-    }
+    if (include_particles) {
+        // Tag active particles
+        const std::size_t pcount = std::min(w.scene.scenery_particles.size(),
+                                            w.scene.particle_pool.size());
+        for (std::size_t i = 0; i < pcount; ++i) {
+            const auto& d = w.scene.scenery_particles[i];
+            if (d.runtime_state == 0) continue;
+            const auto& pt = w.scene.particle_pool[i];
+            const u32 age_bits = static_cast<u32>(std::clamp(pt.age, 0, 0xFFFF));
+            const u32 kind_bits = static_cast<u32>(pt.kind) & 0xFu;
+            const u32 life_bits = static_cast<u32>(std::clamp(pt.lifetime, 0, 0xFFF));
+            const i32 aux = static_cast<i32>(age_bits | (kind_bits << 16) | (life_bits << 20));
+            refresh_and_tag(out, objs, d.object.value, InterpEntityKind::particle, aux);
+        }
 
-    // Tag weather cells
-    for (const auto& d : w.scene.weather.objects) {
-        if (d.object.value == 0 && d.runtime_state == 0) continue;
-        refresh_and_tag(out, objs, d.object.value, InterpEntityKind::weather, 0);
+        // Tag weather cells
+        for (const auto& d : w.scene.weather.objects) {
+            if (d.object.value == 0 && d.runtime_state == 0) continue;
+            refresh_and_tag(out, objs, d.object.value, InterpEntityKind::weather, 0);
+        }
     }
 
     // Capture cameras read-only
@@ -271,11 +281,11 @@ void InterpolationState::capture_before_tick(const EngineContext& ctx) {
         std::swap(prev_, curr_);
         return;
     }
-    capture_snapshot(ctx, prev_);
+    capture_snapshot(ctx, prev_, nullptr, include_particles_);
 }
 
 void InterpolationState::capture_after_tick(const EngineContext& ctx) {
-    capture_snapshot(ctx, curr_, &prev_);
+    capture_snapshot(ctx, curr_, &prev_, include_particles_);
     if (!prev_.valid || prev_.track_index != curr_.track_index ||
         prev_.objects.size() != curr_.objects.size()) {
         prev_ = curr_;

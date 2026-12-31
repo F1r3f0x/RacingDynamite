@@ -413,6 +413,7 @@ bool RaceWorldState::setup_scene(hal::IFileSystem& fs, gfx::LisaSystem& lisa, ha
     scene = std::move(b.scene);
     scene.weather.clear_palette = colors;
     palette = colors;
+    bake_srf_triangles(lisa);
     load_error.clear();
     return true;
 }

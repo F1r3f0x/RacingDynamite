@@ -354,6 +354,7 @@ bool Engine::draw_results(const u8* screen_lookup) {
         auto& g = ctx_.menu_graphics;
         auto& layer = g.panel_layer;
         std::ranges::fill(layer, 0);
+        ++g.panel_generation;
         if (!renderer.configure(layer.data(), 320, 320, 200, 8) || !renderer.set_clip(0, 0, 320, 200))
             return false;
         renderer.set_render_lookup(g.lookup.data());

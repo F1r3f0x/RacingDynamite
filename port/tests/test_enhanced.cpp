@@ -3715,6 +3715,82 @@ void test_step4_3dfx_config_and_resolution(const std::filesystem::path& tmp) {
     std::cout << "  [OK] Step 4 3Dfx config truth table, JSON round-trip & legacy defaults verified\n";
 }
 
+void test_batch_b_angle_and_particle_interp() {
+    using namespace rd::enhanced;
+
+    // Fast wrap_angle_tenths / lerp_angle_tenths edge cases
+    require(wrap_angle_tenths(0.0) == 0.0, "wrap 0");
+    require(wrap_angle_tenths(1234.5) == 1234.5, "wrap in-range");
+    require(std::abs(wrap_angle_tenths(-10.0) - 3590.0) < 1e-9, "wrap -10");
+    require(std::abs(wrap_angle_tenths(-3600.0) - 0.0) < 1e-9, "wrap -3600");
+    require(std::abs(wrap_angle_tenths(3600.0) - 0.0) < 1e-9, "wrap 3600");
+    require(std::abs(wrap_angle_tenths(3610.0) - 10.0) < 1e-9, "wrap 3610");
+    require(std::abs(wrap_angle_tenths(7215.0) - 15.0) < 1e-9, "wrap 7215");
+    require(std::abs(wrap_angle_tenths(-7215.0) - 3585.0) < 1e-9, "wrap -7215");
+    require(wrap_angle_tenths(std::numeric_limits<double>::quiet_NaN()) == 0.0, "wrap NaN");
+    require(wrap_angle_tenths(std::numeric_limits<double>::infinity()) == 0.0, "wrap Inf");
+    require(std::abs(lerp_angle_tenths(-10.0, 3610.0, 0.5) - 0.0) < 1e-9, "lerp -10->3610");
+    require(std::abs(lerp_angle_tenths(7190.0, -7190.0, 0.5) - 0.0) < 1e-9, "lerp 7190->-7190");
+
+    // set_interpolate_particles(false) suppresses particle & weather interpolation
+    rd::EngineContext ctx;
+    ctx.world.track.index = 0;
+    ctx.world.racers.resize(1);
+    ctx.world.cameras.resize(1);
+    ctx.lisa.spatial_objects.resize(2);
+    ctx.lisa.spatial_objects[0].linked = true;
+    ctx.lisa.spatial_objects[0].position = {10, 0, 0};
+    ctx.lisa.spatial_objects[1].linked = true;
+    ctx.lisa.spatial_objects[1].position = {20, 0, 0};
+
+    ctx.world.scene.scenery_particles.resize(1);
+    ctx.world.scene.scenery_particles[0].object = {0};
+    ctx.world.scene.scenery_particles[0].runtime_state = 1;
+    ctx.world.scene.particle_pool[0].kind = rd::RaceParticle::Kind::smoke;
+    ctx.world.scene.particle_pool[0].age = 1;
+    ctx.world.scene.particle_pool[0].lifetime = 10;
+
+    ctx.world.scene.weather.objects.resize(1);
+    ctx.world.scene.weather.objects[0].object = {1};
+    ctx.world.scene.weather.objects[0].runtime_state = 1;
+
+    InterpolationState interp;
+    require(interp.interpolate_particles(), "default interpolate_particles must be true");
+    interp.capture_before_tick(ctx);
+    ctx.lisa.spatial_objects[0].position = {50, 0, 0};
+    ctx.world.scene.particle_pool[0].age = 2;
+    ctx.lisa.spatial_objects[1].position = {60, 0, 0};
+    interp.capture_after_tick(ctx);
+    require(std::abs(interp.interpolated_object(0, 0.5).position[0] - 30.0) < 1e-9,
+            "particle should interpolate when enabled");
+    require(std::abs(interp.interpolated_object(1, 0.5).position[0] - 40.0) < 1e-9,
+            "weather should interpolate when enabled");
+
+    // Disable mid-stream: previously tagged handles revert and snap to curr position
+    interp.set_interpolate_particles(false);
+    require(!interp.interpolate_particles(), "interpolate_particles should be false");
+    interp.capture_before_tick(ctx);
+    ctx.lisa.spatial_objects[0].position = {90, 0, 0};
+    ctx.world.scene.particle_pool[0].age = 3;
+    ctx.lisa.spatial_objects[1].position = {100, 0, 0};
+    interp.capture_after_tick(ctx);
+    require(std::abs(interp.interpolated_object(0, 0.5).position[0] - 90.0) < 1e-9,
+            "particle should snap when disabled");
+    require(std::abs(interp.interpolated_object(1, 0.5).position[0] - 100.0) < 1e-9,
+            "weather should snap when disabled");
+
+    // MenuGraphics generation counter defaults & invalidation
+    require(ctx.menu_graphics.panel_generation == 0u, "panel_generation defaults 0");
+    require(ctx.menu_graphics.overlay_generation == 0u, "overlay_generation defaults 0");
+    require(!ctx.menu_graphics.overlay_cache_valid, "overlay_cache_valid defaults false");
+    ctx.menu_graphics.overlay_cache_valid = true;
+    ctx.menu_graphics.invalidate_overlay_cache();
+    require(!ctx.menu_graphics.overlay_cache_valid && ctx.menu_graphics.overlay_generation == 1u,
+            "invalidate_overlay_cache must clear valid flag and bump generation");
+
+    std::cout << "  [OK] Batch B angle fast path, particle interp toggle & overlay generation\n";
+}
+
 } // namespace
 
 int main() {
@@ -3748,6 +3824,7 @@ int main() {
         test_phase7_custom_sessions(tmp.path);
         test_classic_3dfx_config_preset();
         test_step4_3dfx_config_and_resolution(tmp.path);
+        test_batch_b_angle_and_particle_interp();
         std::cout << "rd_enhanced_tests: ALL PASSED\n";
         return 0;
     } catch (const std::exception& e) {

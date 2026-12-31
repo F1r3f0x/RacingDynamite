@@ -8,6 +8,7 @@ namespace rd {
 bool Engine::update_intro(double delta, double control_delta) {
     constexpr const char* clips[] = {"IGN1", "IGN2", "IGN3_0", "IGN3_1", "IGN3_2", "IGN3_3"};
     auto& v = ctx_.intro;
+    ctx_.menu_graphics.invalidate_overlay_cache();
     auto& screen = ctx_.primary_surface;
     auto& fs = ctx_.services.vfs;
     auto fail = [&](const std::string& path) {

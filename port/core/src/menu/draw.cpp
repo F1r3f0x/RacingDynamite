@@ -125,6 +125,8 @@ bool load_menu(EngineContext& ctx) {
     // The original reads one fixed-size record into zero-initialized storage.
     g.panel_tiles.resize(37720, 0);
     g.panel_layer.resize(320 * 200);
+    ++g.panel_generation;
+    g.invalidate_overlay_cache();
     // Menu_InitMenuData also configures the two still-empty slots that
     // Race_LoadHudFonts later fills with YELLOW_S and POS_S.
     rd_font_menu(ctx.fonts.fonts.data());
@@ -180,6 +182,7 @@ bool Engine::present_menu_loading() {
     auto* video = ctx_.services.video;
     if (!video || !ctx_.services.vfs) return true;
     if (!prepare_menu()) return false;
+    ctx_.menu_graphics.invalidate_overlay_cache();
     auto& screen = ctx_.primary_surface;
     auto& renderer = ctx_.renderer_2d;
     const auto language = ctx_.menu.values[24][0];
@@ -212,6 +215,7 @@ bool Engine::draw_menu(double delta) {
     if (!layers) {
         if (redraw) {
             std::ranges::fill(g.panel_layer, 0);
+            ++g.panel_generation;
             g.panel_page = page;
         }
         rd_menu_update_audio(&menu_io_);
@@ -228,25 +232,28 @@ bool Engine::draw_menu(double delta) {
         skip_menu_3d ? std::span<const u8>(identity_menu_lookup()) : std::span<const u8>(g.shade);
     if (layers & RD_MENU_BLACK) {
         std::ranges::fill(pixels, 0);
+        g.invalidate_overlay_cache();
     } else {
         if (!prepare_menu_scene()) return false;
         ctx_.world.load_error = "menu backdrop";
         if (!g.backdrop->advance(delta, g.shade, &menu_io_, skip_menu_3d)) return false;
         if (skip_menu_3d) {
-            std::ranges::fill(pixels, 0);
             g.gpu_menu_active = true;
         } else {
             std::ranges::copy(g.backdrop->pixels(), pixels.begin());
+            g.invalidate_overlay_cache();
         }
     }
     auto& renderer = ctx_.renderer_2d;
     ctx_.world.load_error = "menu drawing";
-    if (!renderer.configure(pixels.data(), 320, 320, 200, 8) || !renderer.set_clip(0, 0, 320, 200))
-        return false;
-    // Page sprites and captions drawn directly onto the frame use MENU.TAB
-    // (or identity lookup when skip_menu_3d lets the GPU composite MENU.TAB).
-    renderer.set_render_lookup(screen_shade.data());
-    if (layers & RD_MENU_LOGO) dispatch(ctx_, rd_menu_sprite(g.logo, 75, 2));
+    if (!skip_menu_3d) {
+        if (!renderer.configure(pixels.data(), 320, 320, 200, 8) || !renderer.set_clip(0, 0, 320, 200))
+            return false;
+        // Page sprites and captions drawn directly onto the frame use MENU.TAB
+        // (or identity lookup when skip_menu_3d lets the GPU composite MENU.TAB).
+        renderer.set_render_lookup(screen_shade.data());
+        if (layers & RD_MENU_LOGO) dispatch(ctx_, rd_menu_sprite(g.logo, 75, 2));
+    }
     const int lang = m.values[24][0];
     auto [left, top, right, bottom] = rd_menu_bounds(
         page, lang, m.idle_time, i32(ctx_.platform.last_frame_time_ms), intro);
@@ -298,7 +305,7 @@ bool Engine::draw_menu(double delta) {
     RdCredits credits{};
     const bool idle = rd_menu_credits(&credits, m.idle_time, lang);
     const auto& settings = m.saved_settings();
-    if (idle && credits.sprite)
+    if (!skip_menu_3d && idle && credits.sprite)
         dispatch(ctx_, rd_menu_sprite(g.credit_logos[credits.sprite - 1], 160, 125));
     rd_menu_update_audio(&menu_io_);
     if (idle && redraw) {
@@ -313,17 +320,21 @@ bool Engine::draw_menu(double delta) {
         int id = ctx_.fonts.system_fonts[6];
         captions.push_back({160 - ctx_.fonts.get_text_width(credits.prompt, id)/2, 191, id, credits.prompt});
     } else if (!idle && page == 24) {
-        RdMenuSprite flags[4];
-        rd_menu_flags(flags, g.flags.data(), lang);
-        for (const auto& flag : flags) dispatch(ctx_, flag);
-        if (!draw(-1, 191, 6, "SELECT YOUR LANGUAGE")) return false;
+        if (!skip_menu_3d) {
+            RdMenuSprite flags[4];
+            rd_menu_flags(flags, g.flags.data(), lang);
+            for (const auto& flag : flags) dispatch(ctx_, flag);
+            if (!draw(-1, 191, 6, "SELECT YOUR LANGUAGE")) return false;
+        }
     } else if (!idle && (page == 16 || page == 17)) {
-        if (!preview(m.car_map.at(m.motion.car ? m.preview_slot : m.values[page][0]))) return false;
-        dispatch(ctx_, rd_menu_sprite(g.selection, 32, 122));
-        if (!draw_menu_models(delta)) return false;
-        if (m.selections[23] == 1 && !m.selections[20] &&
-            !draw(-1, 192, 6, rd_menu_message(lang, 5 + 17 - page)))
-            return false;
+        if (!skip_menu_3d) {
+            if (!preview(m.car_map.at(m.motion.car ? m.preview_slot : m.values[page][0]))) return false;
+            dispatch(ctx_, rd_menu_sprite(g.selection, 32, 122));
+            if (!draw_menu_models(delta)) return false;
+            if (m.selections[23] == 1 && !m.selections[20] &&
+                !draw(-1, 192, 6, rd_menu_message(lang, 5 + 17 - page)))
+                return false;
+        }
     } else if (redraw && !intro && page == 19) {
         if (!draw(65, 72, m.selected_item == 0, "HOST") || !draw(65, 91, m.selected_item == 1, "JOIN"))
             return false;
@@ -391,13 +402,17 @@ bool Engine::draw_menu(double delta) {
     // Menu_DrawPageFrame composites the previous lobby layer, then draws
     // the current roster into that layer for the following frame.
     const bool lobby = page == 14 && !idle;
-    if (redraw) std::ranges::fill(g.panel_layer, 0);
+    if (redraw) {
+        std::ranges::fill(g.panel_layer, 0);
+        ++g.panel_generation;
+    }
     if (lobby && !skip_menu_3d)
         Race_ShadeBlit(g.panel_layer.data(), left, top, right, bottom, pixels.data(), left, top,
                        g.shade.data(), 320, 320);
     if (!captions.empty() || (redraw && intro && page == 21)) {
         auto& layer = g.panel_layer;
         if (lobby) std::ranges::fill(layer, 0);
+        ++g.panel_generation;
         if (!gfx::draw_menu_panels(layer, 320, g.panel_tiles, panels) ||
             !renderer.configure(layer.data(), 320, 320, 200, 8) || !renderer.set_clip(0, 0, 320, 200))
             return false;
@@ -460,12 +475,64 @@ bool Engine::draw_menu(double delta) {
     if (!lobby && bottom > top && !skip_menu_3d)
         Race_ShadeBlit(g.panel_layer.data(), left, top, right, bottom, pixels.data(), left, top,
                        g.shade.data(), 320, 320);
-    if (!idle && page == 15) {
-        if (!renderer.configure(pixels.data(), 320, 320, 200, 8) || !renderer.set_clip(0, 0, 320, 200) ||
-            !preview(m.motion.track ? m.preview_slot : m.selected_item))
-            return false;
+    const i32 preview_slot_eff =
+        (page == 15) ? (m.motion.track ? m.preview_slot : m.selected_item)
+                     : ((page == 16 || page == 17)
+                            ? m.car_map.at(m.motion.car ? m.preview_slot : m.values[page][0])
+                            : -1);
+    const MenuGraphics::OverlayCacheKey overlay_key{
+        page,
+        lang,
+        idle ? 1 : 0,
+        idle ? credits.sprite : 0,
+        preview_slot_eff,
+        (page == 15 || page == 16 || page == 17) ? m.preview_timer() : 0,
+        m.selections[23],
+        m.selections[20],
+        i32(layers),
+        g.panel_generation,
+    };
+    const bool cacheable = skip_menu_3d && !intro && page != 24 && !m.opening_timer &&
+                           !m.pending_callback && !(layers & RD_MENU_BLACK);
+    const bool overlay_hit = cacheable && g.overlay_cache_valid && g.overlay_cache == overlay_key;
+    if (skip_menu_3d) {
+        if (!overlay_hit) {
+            std::ranges::fill(pixels, 0);
+            if (!renderer.configure(pixels.data(), 320, 320, 200, 8) ||
+                !renderer.set_clip(0, 0, 320, 200))
+                return false;
+            renderer.set_render_lookup(screen_shade.data());
+            if (layers & RD_MENU_LOGO) dispatch(ctx_, rd_menu_sprite(g.logo, 75, 2));
+            if (idle && credits.sprite)
+                dispatch(ctx_, rd_menu_sprite(g.credit_logos[credits.sprite - 1], 160, 125));
+            if (!idle && page == 24) {
+                RdMenuSprite flags[4];
+                rd_menu_flags(flags, g.flags.data(), lang);
+                for (const auto& flag : flags) dispatch(ctx_, flag);
+                if (!draw(-1, 191, 6, "SELECT YOUR LANGUAGE")) return false;
+            } else if (!idle && (page == 16 || page == 17)) {
+                if (!preview(preview_slot_eff)) return false;
+                dispatch(ctx_, rd_menu_sprite(g.selection, 32, 122));
+                if (m.selections[23] == 1 && !m.selections[20] &&
+                    !draw(-1, 192, 6, rd_menu_message(lang, 5 + 17 - page)))
+                    return false;
+            } else if (!idle && page == 15) {
+                if (!preview(preview_slot_eff)) return false;
+            }
+            if ((layers & RD_MENU_CORNERS) && !draw_screen_corners(screen_shade)) return false;
+            ++g.overlay_generation;
+        }
+        if (!idle && (page == 16 || page == 17)) {
+            if (!draw_menu_models(delta)) return false;
+        }
+    } else {
+        if (!idle && page == 15) {
+            if (!renderer.configure(pixels.data(), 320, 320, 200, 8) || !renderer.set_clip(0, 0, 320, 200) ||
+                !preview(m.motion.track ? m.preview_slot : m.selected_item))
+                return false;
+        }
+        if ((layers & RD_MENU_CORNERS) && !draw_screen_corners(screen_shade)) return false;
     }
-    if ((layers & RD_MENU_CORNERS) && !draw_screen_corners(screen_shade)) return false;
     if (m.opening_timer) rd_menu_update_audio(&menu_io_);
     if (m.opening_timer && !skip_menu_3d &&
         !gfx::draw_wave(pixels, 320, 200, g.shade, gfx::Wave::menu,
@@ -478,18 +545,36 @@ bool Engine::draw_menu(double delta) {
             return false;
     }
     // Menu_Tick draws notifications over the completed transition wave.
+    if (skip_menu_3d && overlay_hit) {
+        if (!renderer.configure(pixels.data(), 320, 320, 200, 8) || !renderer.set_clip(0, 0, 320, 200))
+            return false;
+        renderer.set_render_lookup(screen_shade.data());
+    }
     struct NoticeTarget {
         EngineContext& ctx;
         bool ok = true;
+        bool drew = false;
     } target{ctx_};
     rd_menu_notices(&m.notices, delta, ctx_.fonts.system_fonts[0],
                     [](void* data, const char* text, int font, int x, int y) {
                         auto& out = *static_cast<NoticeTarget*>(data);
                         auto& ctx = out.ctx;
+                        out.drew = true;
                         if (ctx.fonts.draw_text(ctx.sprites, ctx.renderer_2d, text, font, x, y) != 1)
                             out.ok = false;
                     }, &target);
     if (!target.ok) return false;
+    if (skip_menu_3d) {
+        if (target.drew) {
+            ++g.overlay_generation;
+            g.overlay_cache_valid = false;
+        } else if (cacheable) {
+            g.overlay_cache_valid = true;
+            g.overlay_cache = overlay_key;
+        } else {
+            g.overlay_cache_valid = false;
+        }
+    }
     ctx_.world.load_error.clear();
     return true;
 }

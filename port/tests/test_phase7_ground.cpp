@@ -134,10 +134,144 @@ void sequence() {
     mesh[48] = 3;
     check(!q.run(lisa, {}, false, 0));
 }
+
+void baked_srf_and_edges() {
+    // 1. Baked SRF raycast parity & mutation fallback
+    RaceWorldState w;
+    gfx::LisaSystem lisa;
+    std::vector<u8> mesh(8 + 3 * 12 + 2 * 44, 0);
+    BinaryWriter mw(mesh);
+    mw.write_u32_le(3);
+    mw.write_u32_le(2);
+    // Triangle vertices in local space
+    for (i32 v : {0, 10, 0, 100, 10, 0, 0, 10, 100}) mw.write_i32_le(v);
+    // Face 0: material 5
+    mw.write_u32_le(5u << 16);
+    for (u32 vid : {0u, 1u, 2u}) mw.write_u32_le(vid);
+    for (int pad = 0; pad < 7; ++pad) mw.write_u32_le(0);
+    // Face 1: material 12
+    mw.write_u32_le(12u << 16);
+    for (u32 vid : {0u, 1u, 2u}) mw.write_u32_le(vid);
+    for (int pad = 0; pad < 7; ++pad) mw.write_u32_le(0);
+
+    auto& obj = lisa.spatial_objects.emplace_back();
+    obj.self = {0};
+    obj.position = {10, 20, 30};
+    obj.binding = {mesh, 0, 2, 7};
+
+    auto& grid = w.track.surface;
+    grid.cell_size_x = grid.cell_size_z = 200;
+    grid.grid_stride_x = grid.grid_stride_z = 1;
+    grid.cells.resize(1);
+    grid.cells[0].table2_offset = 0;
+    grid.cells[0].table2_count = 1;
+    grid.table2_indices = {0};
+    formats::SrfTriangle tri{};
+    tri.x_base = 0;
+    tri.z_base = 0;
+    tri.slope1 = 0;
+    tri.slope2 = 2 << 16;
+    tri.flags_dz = 200;
+    tri.poly_offset = i16((8 + 3 * 12) / 4);
+    tri.v_ptr = 0;
+    grid.triangles = {tri};
+
+    check(w.raycast(lisa, 5, 0, 5));
+    const auto unbaked = w.ray_result;
+    check(unbaked.material == 5 && unbaked.section == 7 && unbaked.kind == 2);
+
+    w.bake_srf_triangles(lisa);
+    check(w.baked_srf_valid && w.raycast(lisa, 5, 0, 5));
+    check(w.ray_result.material == unbaked.material);
+    check(w.ray_result.normal_or_offset == unbaked.normal_or_offset);
+    check(w.ray_result.vertices == unbaked.vertices);
+    check(w.ray_result.section == unbaked.section && w.ray_result.kind == unbaked.kind);
+
+    // Mutate poly_offset to Face 1: fallback must pick material 12
+    grid.triangles[0].poly_offset = i16((8 + 3 * 12 + 44) / 4);
+    check(w.raycast(lisa, 5, 0, 5) && w.ray_result.material == 12);
+
+    // Restore poly_offset and mutate object position: fallback must reflect new position
+    grid.triangles[0].poly_offset = tri.poly_offset;
+    obj.position = {10, 50, 30};
+    check(w.raycast(lisa, 5, 0, 5) && w.ray_result.material == 5 &&
+          w.ray_result.vertices[0][1] == -40);
+
+    // 2. 64-bucket collect_edges parity vs brute-force O(N^2) reference
+    // Include seam across cell boundary (31 vs 32, diff <= 15) and duplicate matching j.
+    struct TestTri { i32 x0, z0, x1, z1, x2, z2; };
+    const std::vector<TestTri> tris = {
+        {0, 0, 32, 0, 0, 32},        // edge (32,0)->(0,32)
+        {1, 31, 31, 1, 40, 40},      // reversed edge near cell boundary (31,1)->(1,31)
+        {1, 32, 31, 0, 60, 60},      // second reversed match (already-paired j test)
+        {-35, -35, -5, -35, -35, -5},
+        {-20, -35, -35, -20, -60, -60},
+        {100, 100, 120, 100, 110, 120},
+    };
+    std::vector<u8> edge_mesh(8 + tris.size() * 3 * 12 + tris.size() * 44, 0);
+    BinaryWriter ew(edge_mesh);
+    ew.write_u32_le(u32(tris.size() * 3));
+    ew.write_u32_le(u32(tris.size()));
+    for (const auto& t : tris) {
+        ew.write_i32_le(t.x0); ew.write_i32_le(0); ew.write_i32_le(t.z0);
+        ew.write_i32_le(t.x1); ew.write_i32_le(0); ew.write_i32_le(t.z1);
+        ew.write_i32_le(t.x2); ew.write_i32_le(0); ew.write_i32_le(t.z2);
+    }
+    for (u32 i = 0; i < tris.size(); ++i) {
+        ew.write_u32_le(1u << 16);
+        ew.write_u32_le(i * 3);
+        ew.write_u32_le(i * 3 + 1);
+        ew.write_u32_le(i * 3 + 2);
+        for (int pad = 0; pad < 7; ++pad) ew.write_u32_le(0);
+    }
+    gfx::LisaSystem edge_lisa;
+    auto& eobj = edge_lisa.spatial_objects.emplace_back();
+    eobj.self = {0};
+    eobj.position = {0, 0, 0};
+    eobj.binding = {edge_mesh, 0, 0, 0};
+    edge_lisa.visible_objects.push_back(eobj.self);
+
+    RacerPhysics p;
+    check(p.collect_edges(edge_lisa, 0, 0, 0, 0));
+
+    // Brute-force reference matching original ground.cpp loop verbatim
+    struct Raw { i32 x1, z1, x2, z2; bool paired; };
+    std::vector<Raw> all;
+    for (const auto& t : tris) {
+        const i32 xs[3] = {t.x0, t.x1, t.x2};
+        const i32 zs[3] = {t.z0, t.z1, t.z2};
+        for (int i = 0; i < 3; ++i)
+            all.push_back({xs[i], zs[i], xs[(i + 1) % 3], zs[(i + 1) % 3], false});
+    }
+    auto close16 = [](i32 u, i32 v) noexcept {
+        return static_cast<u64>(i64(u) - i64(v) + 15) <= 30u;
+    };
+    std::vector<WallSegment> ref;
+    for (std::size_t i = 0; i < all.size(); ++i) {
+        if (all[i].paired) continue;
+        const auto& a = all[i];
+        for (std::size_t j = i + 1; j < all.size(); ++j) {
+            const auto& b = all[j];
+            if (close16(a.x1, b.x2) && close16(a.z1, b.z2) &&
+                close16(a.x2, b.x1) && close16(a.z2, b.z1)) {
+                all[i].paired = true;
+                all[j].paired = true;
+                break;
+            }
+        }
+        if (!all[i].paired) ref.push_back({double(a.x1), double(a.z1), double(a.x2), double(a.z2)});
+    }
+    check(p.edges.size() == ref.size());
+    for (std::size_t i = 0; i < ref.size(); ++i) {
+        check(p.edges[i].x1 == ref[i].x1 && p.edges[i].z1 == ref[i].z1 &&
+              p.edges[i].x2 == ref[i].x2 && p.edges[i].z2 == ref[i].z2);
+    }
+}
 } // namespace
 int main(int argc, char** argv) {
     sequence();
     laps();
+    baked_srf_and_edges();
     if (argc == 2 && std::string_view(argv[1]) == "--dump")
         dump();
     else if (argc == 2 && std::string_view(argv[1]) == "--edges")

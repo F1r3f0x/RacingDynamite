@@ -545,6 +545,22 @@ struct GroundResult {
     i32 section = 0, kind = 0;
 };
 
+struct BakedSrfTriangle {
+    i32 material = -1;
+    i32 option_a = 0;
+    i32 option_b = 0;
+    i32 height = 0;
+    i32 poly_offset = 0;
+    u32 owner_index = 0;
+    std::array<i32, 3> owner_pos{};
+    std::array<i32, 3> normal{};
+    std::array<std::array<i32, 3>, 3> vertices{};
+    gfx::LisaHandle object{};
+    const u8* mesh_ptr = nullptr;
+    std::size_t mesh_size = 0;
+    bool valid = false;
+};
+
 struct GroundQuery {
     struct Contact {
         gfx::LisaHandle object;
@@ -723,6 +739,9 @@ struct RaceWorldState {
     void update_powertrain(std::size_t index, i32 throttle, bool remap, bool boost_enabled = true);
     void update_lap(std::size_t index, f64 seconds);
     GroundResult ray_result;
+    std::vector<BakedSrfTriangle> baked_srf_triangles;
+    bool baked_srf_valid = false;
+    void bake_srf_triangles(const gfx::LisaSystem& lisa);
     i32 force_dirt = 0;
     std::vector<std::array<WheelSurface, 4>> wheel_surfaces;
     bool raycast(const gfx::LisaSystem& lisa, i32 x, i32 y, i32 z);
@@ -823,6 +842,27 @@ struct MenuGraphics {
     int panel_page = -1;
     std::array<i32, 4> panel_rect{0, 0, 320, 200};
     bool gpu_menu_active = false;
+    struct OverlayCacheKey {
+        i32 page = -1;
+        i32 lang = 0;
+        i32 idle = 0;
+        i32 credits_sprite = 0;
+        i32 preview_slot = -1;
+        i32 preview_timer = 0;
+        i32 selections_23 = 0;
+        i32 selections_20 = 0;
+        i32 layers = 0;
+        u32 panel_generation = 0;
+        bool operator==(const OverlayCacheKey&) const noexcept = default;
+    };
+    u32 panel_generation = 0;
+    u32 overlay_generation = 0;
+    bool overlay_cache_valid = false;
+    OverlayCacheKey overlay_cache{};
+    void invalidate_overlay_cache() noexcept {
+        overlay_cache_valid = false;
+        ++overlay_generation;
+    }
     hal::Palette256 palette{};
     std::vector<u8> cars, tracks, lookup, shade, panel_tiles, panel_layer;
     std::vector<u8> system_picture, podium_pixels;

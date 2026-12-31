@@ -126,8 +126,8 @@ bool GroundQuery::run(const gfx::LisaSystem& lisa, Point point, bool wide, i32 m
         BinaryReader reader(bytes);
         u32 vertices, faces;
         if (!reader.read_u32_le(vertices) || !reader.read_u32_le(faces) ||
-            vertices > reader.remaining() / 12 || !reader.skip(vertices * 12) ||
-            faces > reader.remaining() / 44)
+            static_cast<u64>(vertices) * 12u > reader.remaining() || !reader.skip(vertices * 12u) ||
+            static_cast<u64>(faces) * 44u > reader.remaining())
             return false;
         const u8* mesh_base = bytes.data();
         for (u32 f = 0; f < faces; ++f) {
@@ -174,6 +174,66 @@ bool GroundQuery::run(const gfx::LisaSystem& lisa, Point point, bool wide, i32 m
     return true;
 }
 
+void RaceWorldState::bake_srf_triangles(const gfx::LisaSystem& lisa) {
+    const auto& grid = track.surface;
+    baked_srf_triangles.assign(grid.triangles.size(), {});
+    for (std::size_t id = 0; id < grid.triangles.size(); ++id) {
+        const auto& t = grid.triangles[id];
+        if (t.v_ptr < 0 || (t.v_ptr % 42) != 0) continue;
+        const auto owner = std::size_t(t.object_index());
+        if (owner >= lisa.spatial_objects.size()) continue;
+        const auto& obj = lisa.spatial_objects[owner];
+        auto bytes = obj.binding.mesh;
+        BinaryReader head(bytes);
+        u32 vertices = 0, faces = 0;
+        if (!head.read_u32_le(vertices) || !head.read_u32_le(faces) ||
+            static_cast<u64>(vertices) * 12u > head.remaining())
+            continue;
+        const u32 face = u16(t.poly_offset) * 4u, start = 8u + vertices * 12u;
+        if (face < start || ((face - start) % 44u) != 0u || (face - start) / 44u >= faces ||
+            std::size_t(face) + 44u > bytes.size())
+            continue;
+        BinaryReader reader(bytes.subspan(face));
+        i32 header = 0;
+        reader.read_i32_le(header);
+        u32 vid[3]{};
+        bool ok = true;
+        for (auto& vertex : vid) {
+            if (!reader.read_u32_le(vertex) || vertex >= vertices) {
+                ok = false;
+                break;
+            }
+        }
+        if (!ok) continue;
+        const u8* base = bytes.data();
+        const auto& pos = obj.position;
+        Triangle v{read_vertex(base, vid[0]), read_vertex(base, vid[1]), read_vertex(base, vid[2])};
+        const i32 height = rd_spatial_height(pos[1], v[0][1], v[1][1], v[2][1]);
+        const auto normal = plane_normal(v);
+        for (auto& point : v) {
+            point[0] = add(point[0], pos[0]);
+            point[1] = sub(point[1], pos[1]);
+            point[2] = add(point[2], pos[2]);
+        }
+        baked_srf_triangles[id] = {
+            header >> 16,
+            i16(obj.binding.option_a),
+            i16(obj.binding.option_b),
+            height,
+            t.poly_offset,
+            u32(owner),
+            pos,
+            normal,
+            v,
+            obj.self,
+            bytes.data(),
+            bytes.size(),
+            true,
+        };
+    }
+    baked_srf_valid = true;
+}
+
 // Menu_RaycastSpatialGrid uses SRF byte offsets into the two direction tables.
 // The mesh owner is a Lisa slot, independent of the original PLC placement number.
 bool RaceWorldState::raycast(const gfx::LisaSystem& lisa, i32 x, i32 y, i32 z) {
@@ -187,6 +247,7 @@ bool RaceWorldState::raycast(const gfx::LisaSystem& lisa, i32 x, i32 y, i32 z) {
     RdSpatialRank rank{1000000000, 79};
     bool found = false;
     GroundResult selected;
+    const bool use_baked = baked_srf_valid && baked_srf_triangles.size() == grid.triangles.size();
     auto scan = [&](const std::vector<i32>& indices, i32 offset, i32 count, bool positive) {
         if (!count) return true;
         if (offset < 0 || offset % 4 || count < 0 || std::size_t(offset / 4) + count > indices.size())
@@ -200,10 +261,24 @@ bool RaceWorldState::raycast(const gfx::LisaSystem& lisa, i32 x, i32 y, i32 z) {
             const auto owner = std::size_t(t.object_index());
             if (t.v_ptr < 0 || t.v_ptr % 42 || owner >= lisa.spatial_objects.size()) return false;
             const auto& obj = lisa.spatial_objects[owner];
+            if (use_baked) {
+                const auto& b = baked_srf_triangles[id];
+                if (b.valid && b.owner_index == owner && b.poly_offset == t.poly_offset &&
+                    b.owner_pos == obj.position && b.mesh_ptr == obj.binding.mesh.data() &&
+                    b.mesh_size == obj.binding.mesh.size() && b.object.value == obj.self.value &&
+                    b.option_a == i16(obj.binding.option_a) &&
+                    b.option_b == i16(obj.binding.option_b)) {
+                    if (!rd_spatial_choose(&rank, b.material, b.height, y) && found) continue;
+                    found = true;
+                    selected = {b.material, b.normal, b.vertices, b.object, b.option_b, b.option_a};
+                    continue;
+                }
+            }
             auto bytes = obj.binding.mesh;
             BinaryReader head(bytes);
             u32 vertices, faces;
-            if (!head.read_u32_le(vertices) || !head.read_u32_le(faces) || vertices > head.remaining() / 12)
+            if (!head.read_u32_le(vertices) || !head.read_u32_le(faces) ||
+                static_cast<u64>(vertices) * 12u > head.remaining())
                 return false;
             const u32 face = u16(t.poly_offset) * 4u, start = 8 + vertices * 12;
             if (face < start || (face - start) % 44 || (face - start) / 44 >= faces ||
@@ -299,8 +374,8 @@ int RaceWorldState::terrain_event(gfx::LisaSystem& lisa, std::size_t index) {
         BinaryReader reader(mesh);
         u32 vertices, faces;
         if (!reader.read_u32_le(vertices) || !reader.read_u32_le(faces) ||
-            vertices > reader.remaining() / 12 || !reader.skip(vertices * 12) ||
-            faces > reader.remaining() / 44) return -1;
+            static_cast<u64>(vertices) * 12u > reader.remaining() || !reader.skip(vertices * 12u) ||
+            static_cast<u64>(faces) * 44u > reader.remaining()) return -1;
         const u8* mesh_base = mesh.data();
         for (u32 face = 0; face < faces; ++face) {
             reader.skip(4);
@@ -463,8 +538,9 @@ bool RacerPhysics::collect_edges(const gfx::LisaSystem& lisa, i32 track, i32 x, 
         const auto bytes = obj.binding.mesh;
         BinaryReader mesh(bytes);
         u32 vertices, faces;
-        if (!mesh.read_u32_le(vertices) || !mesh.read_u32_le(faces) || vertices > mesh.remaining() / 12 ||
-            !mesh.skip(vertices * 12) || faces > mesh.remaining() / 44)
+        if (!mesh.read_u32_le(vertices) || !mesh.read_u32_le(faces) ||
+            static_cast<u64>(vertices) * 12u > mesh.remaining() || !mesh.skip(vertices * 12u) ||
+            static_cast<u64>(faces) * 44u > mesh.remaining())
             return false;
         const u8* mesh_base = bytes.data();
         for (u32 f = 0; f < faces; ++f) {
@@ -492,20 +568,59 @@ bool RacerPhysics::collect_edges(const gfx::LisaSystem& lisa, i32 track, i32 x, 
     auto close16 = [](i32 u, i32 v) noexcept {
         return static_cast<u64>(i64(u) - i64(v) + 15) <= 30u;
     };
+    auto hash_cell = [](i32 cx, i32 cz) noexcept -> u32 {
+        return ((u32(cx) * 73856093u) ^ (u32(cz) * 19349663u)) & 63u;
+    };
     edges.clear();
     const std::size_t n = all.size();
+    if (n == 0) return true;
+    std::array<i32, 64> heads;
+    heads.fill(-1);
+    std::vector<i32> next(n, -1);
+    for (std::size_t rev = n; rev > 0; --rev) {
+        const std::size_t idx = rev - 1;
+        const auto& b = all[idx];
+        const u32 bucket = hash_cell(i32(i64(b.x2) >> 5), i32(i64(b.z2) >> 5));
+        next[idx] = heads[bucket];
+        heads[bucket] = i32(idx);
+    }
     for (std::size_t i = 0; i < n; ++i) {
         if (all[i].paired) continue;
         const auto& a = all[i];
-        for (std::size_t j = i + 1; j < n; ++j) {
-            const auto& b = all[j];
-            if (close16(a.x1, b.x2) && close16(a.z1, b.z2) && close16(a.x2, b.x1) && close16(a.z2, b.z1)) {
-                all[i].paired = true;
-                all[j].paired = true;
-                break;
+        const i32 cx0 = i32((i64(a.x1) - 15) >> 5);
+        const i32 cx1 = i32((i64(a.x1) + 15) >> 5);
+        const i32 cz0 = i32((i64(a.z1) - 15) >> 5);
+        const i32 cz1 = i32((i64(a.z1) + 15) >> 5);
+        std::array<u32, 4> buckets{};
+        std::size_t bucket_count = 0;
+        auto add_bucket = [&](i32 cx, i32 cz) {
+            const u32 bk = hash_cell(cx, cz);
+            for (std::size_t k = 0; k < bucket_count; ++k)
+                if (buckets[k] == bk) return;
+            buckets[bucket_count++] = bk;
+        };
+        add_bucket(cx0, cz0);
+        if (cx1 != cx0) add_bucket(cx1, cz0);
+        if (cz1 != cz0) add_bucket(cx0, cz1);
+        if (cx1 != cx0 && cz1 != cz0) add_bucket(cx1, cz1);
+        i32 best_j = -1;
+        for (std::size_t k = 0; k < bucket_count; ++k) {
+            const u32 bk = buckets[k];
+            while (heads[bk] >= 0 && std::size_t(heads[bk]) <= i) heads[bk] = next[heads[bk]];
+            for (i32 j = heads[bk]; j >= 0; j = next[j]) {
+                if (best_j >= 0 && j >= best_j) break;
+                const auto& b = all[std::size_t(j)];
+                if (close16(a.x1, b.x2) && close16(a.z1, b.z2) && close16(a.x2, b.x1) &&
+                    close16(a.z2, b.z1)) {
+                    best_j = j;
+                    break;
+                }
             }
         }
-        if (!all[i].paired) {
+        if (best_j >= 0) {
+            all[i].paired = true;
+            all[std::size_t(best_j)].paired = true;
+        } else {
             edges.push_back({double(a.x1), double(a.z1), double(a.x2), double(a.z2)});
         }
     }

@@ -65,6 +65,8 @@ class InterpolationState {
   public:
     void reset() noexcept;
     bool ready() const noexcept { return curr_.valid; }
+    void set_interpolate_particles(bool enabled) noexcept { include_particles_ = enabled; }
+    bool interpolate_particles() const noexcept { return include_particles_; }
 
     void capture_before_tick(const EngineContext& ctx);
     void capture_after_tick(const EngineContext& ctx);
@@ -80,9 +82,11 @@ class InterpolationState {
   private:
     RaceSnapshot prev_{};
     RaceSnapshot curr_{};
+    bool include_particles_ = true;
 
     static void capture_snapshot(const EngineContext& ctx, RaceSnapshot& out,
-                                 const RaceSnapshot* prev_hint = nullptr);
+                                 const RaceSnapshot* prev_hint = nullptr,
+                                 bool include_particles = true);
 };
 
 } // namespace rd::enhanced
