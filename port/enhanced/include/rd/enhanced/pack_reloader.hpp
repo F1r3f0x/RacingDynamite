@@ -2,11 +2,15 @@
 #define RD_ENHANCED_PACK_RELOADER_HPP
 
 #include <rd/assets/asset_registry.hpp>
+#include <rd/assets/intro_clip_source.hpp>
+#include <rd/enhanced/audio_override_vfs.hpp>
 #include <rd/enhanced/gl_api.hpp>
 #include <rd/enhanced/gl_artwork_store.hpp>
 #include <rd/enhanced/gl_race_renderer.hpp>
 #include <rd/enhanced/gl_ui_renderer.hpp>
 #include <rd/enhanced/hd_in_game_menu_renderer.hpp>
+#include <rd/ui/menu_sfx_player.hpp>
+#include <headless_backend.hpp>
 
 #include <cstddef>
 #include <string>
@@ -14,23 +18,39 @@
 
 namespace rd::enhanced {
 
+struct PackMediaTargets {
+    rd::headless::TocCdAudio* cd_audio = nullptr;
+    bool allow_music_overrides = true;
+    AudioOverrideVfs* sfx_vfs = nullptr;
+    rd::ui::MenuSfxPlayer* menu_sfx = nullptr;
+    rd::assets::PngSequenceIntroSource* intro_source = nullptr;
+};
+
 struct PackReloadResult {
     bool applied = false;
     bool had_warnings = false;
     std::size_t image_count = 0;
     std::size_t font_count = 0;
+    std::size_t music_count = 0;
+    std::size_t sfx_count = 0;
+    std::size_t video_count = 0;
     std::vector<std::string> diagnostics;
 };
 
-// Atomically loads and stages pack artwork and fonts into temporary GL/FreeType objects,
-// then swaps the complete set into artwork_store, hd_menu, race_renderer and ui_renderer.
-// When keep_previous_on_error is true, any pack/asset diagnostic, GL upload error or FreeType
-// load failure aborts the swap and leaves the previous active set untouched.
+// Atomically loads and stages pack artwork, fonts, audio and intro video overrides,
+// then swaps the complete set into artwork_store, hd_menu, race_renderer, ui_renderer
+// and optional media targets. When keep_previous_on_error is true, any pack/asset diagnostic,
+// GL upload error or FreeType load failure aborts the swap and leaves the previous set untouched.
 PackReloadResult reload_enhanced_packs(const GlApi& gl, const rd::assets::PackOptions& options,
                                        GlArtworkStore& artwork_store,
                                        HdInGameMenuRenderer& hd_menu,
                                        GlRaceRenderer& race_renderer, GlUiRenderer& ui_renderer,
-                                       bool keep_previous_on_error);
+                                       bool keep_previous_on_error,
+                                       const PackMediaTargets* media = nullptr);
+
+// Headless-safe media-only pack loader (for --no-gl / unit tests).
+PackReloadResult apply_pack_media_overrides(const rd::assets::AssetRegistry& registry,
+                                            const PackMediaTargets& media);
 
 } // namespace rd::enhanced
 

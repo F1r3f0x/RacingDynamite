@@ -300,9 +300,9 @@ Both **whole-page overrides** (drop-in `1024×1024` / `2048×2048` PNG replacing
 
 | Semantic Asset ID Pattern | Retail Source File | Format | Override Mechanism |
 | :--- | :--- | :--- | :--- |
-| `audio.music.track.{02..08}` | `music/track02..08.flac` (from CD/GOG) | Red Book audio | Music resolver for track probing and playback |
-| `audio.sfx.<bank>.<name>` | `CARS/*/SOUND/*`, `LEVELS/*/SOUND/*`, menu banks | `.WAV` / `.PAT` PCM | Sample decoder and bank adapter |
-| `video.intro.{ign1,ign2,ign3_0,ign3_1,ign3_2,ign3_3}` | `BALTAZAR/DATA/IGN*.CDP` (522 total frames) | `320×200` 8-bit RLE | `IIntroClipSource` (PNG sequence or future video codec) |
+| `audio.music.track.{02..08}` | `music/track02..08.flac` (from CD/GOG) | Red Book audio | Active: `TocCdAudio` single-source override (explicit `--music-dir`/TOC remains authoritative) |
+| `audio.sfx.<bank>.<name>` | `CARS/*/SOUND/*`, `LEVELS/*/SOUND/*`, menu banks (131 files) | `.WAV` / `.PAT` / `.XI` PCM | Active: `libsndfile` → 8-bit mono RIFF `.WAV` via `AudioOverrideVfs` |
+| `video.intro.{ign1,ign2,ign3_0,ign3_1,ign3_2,ign3_3}` | `BALTAZAR/DATA/IGN*.CDP` (522 total frames) | `320×200` 8-bit RLE | Active: `IIntroClipSource` / `PngSequenceIntroSource` (`frame_{index:04d}.png`) |
 
 ---
 
@@ -418,7 +418,7 @@ Future authoring work includes the following features.
    - Discovers valid packs across application and profile `packs/` directories (`discover_packs`), enables/disables and reorders them (`Enter` to toggle, `Left`/`Right` to reorder, later wins), and saves `"enabled_packs"` atomically to `<profile>/enhanced.json`.
    - Provides live **Reload Packs** via atomic frame-boundary staging (`reload_enhanced_packs` in `pack_reloader.cpp`), swapping `GlArtworkStore` and `UiFontAtlas` overrides only when staging succeeds and preserving the previous valid set on failure.
 3. **Mod Tools Inspector (`racing_dynamite_tools` — `AssetPackInspectorTool : IModTool`)** *(implemented)*:
-   - Lists every registered Asset ID (128 images + 12 fonts), shows the winning pack (or `retail fallback`), decoded/logical dimensions or byte size, and bevel color swatches.
+   - Lists every registered Asset ID (128 images + 12 fonts + 7 music tracks + 131 SFX samples + 6 intro clips), shows the winning pack (or `retail fallback`), decoded/logical dimensions, sample rate/loop points, or intro frame counts, and bevel color swatches.
    - Displays live `RGBA8` texture previews and `pack.json` validation warnings, supports `--pack DIR` on the CLI, and lets artists toggle/reorder discovered packs.
    - On **Reload Packs**, rediscovers and validates the manifest stack, decodes images and prepares GPU preview textures, swapping atomically and keeping the previous valid set on failure.
 
@@ -432,7 +432,7 @@ Future authoring work includes the following features.
 | **2. Chrome and fonts** | Implemented SDF capsules, corners, iris, beveled text and live choices. | Keep the UI, Enhanced and GL regressions for both styles, Pause, Results and graphics switches. |
 | **3. Menu artwork and tools** | Complete: 74 menu, results, trophy and loading images, 9 custom menu/UI font overrides (`font.menu.*`, `font.ui.*`), artwork & beveled font exporters, `.ttf` builder (`tools/export_beveled_ttf.py`), in-game Pack Manager (`F2` → Asset Packs), atomic frame-boundary hot reload, and Mod Tools `AssetPackInspectorTool`. | Test fallback, crop and alpha round trips, mixed layers, custom font bevels, discovery, provenance, reordering and failed reloads. |
 | **4. HUD** | Complete: 54 in-race HUD sprites (`hud.dial`, `hud.dial_hub`, `hud.boost_bezel`, `hud.turbo_icon.*`, `hud.gear.*`, `hud.label.*`, `hud.start_light.*`, `hud.sign.*`, `hud.podium_banner.*`, `hud.pursue.{bar,leader,car.*}`) and 3 custom HUD fonts (`font.hud.{pos,speed,yellow}`) with live hot reload and Mod Tools inspection. | Verified per-viewport ordering, pause over HUD, moving needles over overridden dial, transparent centers, high-tier sign bounds (`hud.sign.15`), scaled podium banners, pursue bar/cars, HUD-off, Classic restore, and HUD font overrides. |
-| **5. Media** | Explicit soundtrack and sample adapters, synchronized intro sequences. | Verify actual playback, fallback, fades, clip boundaries, skip and handoff. |
+| **5. Media** | Complete: 7 soundtrack overrides (`audio.music.track.{02..08}`) via `TocCdAudio`, 131 SFX overrides (`audio.sfx.*`) via `libsndfile` → 8-bit mono RIFF `.WAV` + `AudioOverrideVfs`, 6 HD intro PNG sequences (`video.intro.*`, 522 frames) via `IIntroClipSource` / `PngSequenceIntroSource`, live hot reload, and Mod Tools inspector entries. | Verified soundtrack duration/PCM override + corrupt fallback, `.WAV`/`.PAT`/`.XI` SFX mixing, intro fade windows, boundary hold (`frame == 150, clip == 1`), `IGN2` fallback, Classic bypass, and skip handoff. |
 | **6. Scene textures** | Mixed RGBA and indexed pages and sub-rectangles. | Check scene-specific materials, no-pack parity, 1080p to 4K and frame times. |
 | **7. Custom sessions** | Validated slot mounting, car bank assembly and isolated progress. | Verify unchanged retail saves and ghosts across the full lifecycle, and every unaffected car. |
 

@@ -4,18 +4,66 @@
 
 namespace rd::enhanced {
 
+PackReloadResult apply_pack_media_overrides(const rd::assets::AssetRegistry& registry,
+                                            const PackMediaTargets& media) {
+    PackReloadResult result{};
+    result.diagnostics = registry.diagnostics();
+
+    if (media.cd_audio && media.allow_music_overrides) {
+        media.cd_audio->clear_track_overrides();
+        const auto tracks = rd::assets::music_tracks();
+        for (std::size_t i = 0; i < tracks.size(); ++i) {
+            if (const auto* m = registry.find_music(tracks[i])) {
+                media.cd_audio->set_track_override(static_cast<i32>(i + 2), m->file_path);
+                ++result.music_count;
+            }
+        }
+        (void)media.cd_audio->probe_media();
+    } else {
+        for (const auto id : rd::assets::music_tracks()) {
+            if (registry.find_music(id)) ++result.music_count;
+        }
+    }
+
+    if (media.sfx_vfs) {
+        media.sfx_vfs->clear_overrides();
+        for (const auto& spec : rd::assets::sfx_samples()) {
+            if (const auto* s = registry.find_sfx(spec.id)) {
+                media.sfx_vfs->set_override(spec.retail_dir, spec.retail_file, s->wav_bytes);
+                ++result.sfx_count;
+            }
+        }
+        if (media.menu_sfx) (void)media.menu_sfx->load(*media.sfx_vfs);
+    } else {
+        for (const auto& spec : rd::assets::sfx_samples()) {
+            if (registry.find_sfx(spec.id)) ++result.sfx_count;
+        }
+    }
+
+    if (media.intro_source) {
+        media.intro_source->configure_from_registry(registry);
+    }
+    for (const auto& spec : rd::assets::intro_clips()) {
+        if (registry.find_intro_video(spec.id)) ++result.video_count;
+    }
+
+    result.applied = true;
+    result.had_warnings = !result.diagnostics.empty();
+    return result;
+}
+
 PackReloadResult reload_enhanced_packs(const GlApi& gl, const rd::assets::PackOptions& options,
                                        GlArtworkStore& artwork_store,
                                        HdInGameMenuRenderer& hd_menu,
                                        GlRaceRenderer& race_renderer, GlUiRenderer& ui_renderer,
-                                       bool keep_previous_on_error) {
+                                       bool keep_previous_on_error,
+                                       const PackMediaTargets* media) {
     PackReloadResult result{};
     rd::assets::AssetRegistry next_registry;
     next_registry.load(options);
     result.diagnostics = next_registry.diagnostics();
 
-    if (keep_previous_on_error &&
-        (next_registry.failed_pack_count() > 0 || !next_registry.diagnostics().empty())) {
+    if (keep_previous_on_error && next_registry.failed_pack_count() > 0) {
         return result;
     }
 
@@ -60,6 +108,23 @@ PackReloadResult reload_enhanced_packs(const GlApi& gl, const rd::assets::PackOp
     artwork_store.swap(staged_store);
     hd_menu.set_artwork_store(&artwork_store);
     race_renderer.set_artwork_store(&artwork_store);
+
+    if (media) {
+        const auto media_res = apply_pack_media_overrides(next_registry, *media);
+        result.music_count = media_res.music_count;
+        result.sfx_count = media_res.sfx_count;
+        result.video_count = media_res.video_count;
+    } else {
+        for (const auto id : rd::assets::music_tracks()) {
+            if (next_registry.find_music(id)) ++result.music_count;
+        }
+        for (const auto& spec : rd::assets::sfx_samples()) {
+            if (next_registry.find_sfx(spec.id)) ++result.sfx_count;
+        }
+        for (const auto& spec : rd::assets::intro_clips()) {
+            if (next_registry.find_intro_video(spec.id)) ++result.video_count;
+        }
+    }
 
     result.applied = true;
     result.had_warnings = !result.diagnostics.empty();

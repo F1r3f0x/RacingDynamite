@@ -55,6 +55,9 @@ class GlUiRenderer {
     void draw_indexed_4_3(int fb_w, int fb_h, u32 width, u32 height, std::span<const u8> pixels,
                           const hal::Palette256& palette, u64 cache_key, MenuFilter filter,
                           GLuint target_fbo = 0);
+    void draw_rgba_4_3(int fb_w, int fb_h, u32 width, u32 height, std::span<const u8> rgba,
+                       u64 cache_key, MenuFilter filter, float fade_r = 0.0f, float fade_g = 0.0f,
+                       float fade_b = 0.0f, float fade_mix = 0.0f, GLuint target_fbo = 0);
     void draw_frame_4_3(int fb_w, int fb_h, const CapturedFrame& frame, MenuFilter filter,
                         GLuint target_fbo = 0);
     void draw_settings_badge(int fb_w, int fb_h, bool gamepad_connected,

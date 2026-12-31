@@ -57,8 +57,7 @@ bool AssetPackInspectorTool::reload(bool keep_previous_on_error) {
     std::vector<std::string> combined = disc_diag;
     combined.insert(combined.end(), next.diagnostics().begin(), next.diagnostics().end());
 
-    if (keep_previous_on_error &&
-        (next.failed_pack_count() > 0 || !next.diagnostics().empty())) {
+    if (keep_previous_on_error && next.failed_pack_count() > 0) {
         discovered_packs_ = std::move(discovered);
         diagnostics_ = std::move(combined);
         last_reload_ok_ = false;
@@ -89,16 +88,37 @@ bool AssetPackInspectorTool::reload(bool keep_previous_on_error) {
         if (next.find_font(id)) ++font_count;
     }
 
+    std::size_t music_count = 0;
+    for (const auto id : assets::music_tracks()) {
+        if (next.find_music(id)) ++music_count;
+    }
+
+    std::size_t sfx_count = 0;
+    for (const auto& spec : assets::sfx_samples()) {
+        if (next.find_sfx(spec.id)) ++sfx_count;
+    }
+
+    std::size_t video_count = 0;
+    for (const auto& spec : assets::intro_clips()) {
+        if (next.find_intro_video(spec.id)) ++video_count;
+    }
+
     if (gl_) preview_store_.swap(staged);
     registry_ = std::move(next);
     discovered_packs_ = std::move(discovered);
     diagnostics_ = std::move(combined);
     active_image_count_ = img_count;
     active_font_count_ = font_count;
+    active_music_count_ = music_count;
+    active_sfx_count_ = sfx_count;
+    active_video_count_ = video_count;
     last_reload_ok_ = true;
-    last_status_ = "Loaded " + std::to_string(img_count) + " images, " +
-                   std::to_string(font_count) + " fonts" +
-                   (diagnostics_.empty() ? "" : " (with warnings)");
+    last_status_ = "Loaded " + std::to_string(img_count) + " img, " +
+                   std::to_string(font_count) + " font, " +
+                   std::to_string(music_count) + " mus, " +
+                   std::to_string(sfx_count) + " sfx, " +
+                   std::to_string(video_count) + " vid" +
+                   (diagnostics_.empty() ? "" : " (warnings)");
     return true;
 }
 
@@ -262,6 +282,72 @@ void AssetPackInspectorTool::draw_ui(ModToolContext& /*ctx*/) {
                 if (font) ImGui::Text("%.1f KiB", static_cast<double>(font->ttf_bytes.size()) / 1024.0);
                 else ImGui::TextDisabled("default");
             }
+
+            for (const auto mid : assets::music_tracks()) {
+                const std::string id_str(mid);
+                const auto* mus = registry_.find_music(mid);
+                if (overrides_only_ && !mus) continue;
+                if (!contains_ci(mid, filter)) continue;
+                const auto* origin = registry_.find_origin(mid);
+                ImGui::TableNextRow();
+                ImGui::TableSetColumnIndex(0);
+                const bool sel = (selected_asset_id_ == id_str);
+                if (ImGui::Selectable(id_str.c_str(), sel, ImGuiSelectableFlags_SpanAllColumns)) {
+                    selected_asset_id_ = id_str;
+                }
+                ImGui::TableSetColumnIndex(1);
+                ImGui::TextUnformatted("Music");
+                ImGui::TableSetColumnIndex(2);
+                if (origin) ImGui::TextColored(ImVec4(0.95f, 0.78f, 0.35f, 1.0f), "%s", origin->pack_id.c_str());
+                else ImGui::TextDisabled("retail fallback");
+                ImGui::TableSetColumnIndex(3);
+                if (mus && mus->sample_rate > 0)
+                    ImGui::Text("%.1fs", static_cast<double>(mus->frames) / mus->sample_rate);
+                else ImGui::TextDisabled("CD/TOC");
+            }
+
+            for (const auto& spec : assets::sfx_samples()) {
+                const std::string id_str(spec.id);
+                const auto* sfx = registry_.find_sfx(spec.id);
+                if (overrides_only_ && !sfx) continue;
+                if (!contains_ci(spec.id, filter)) continue;
+                const auto* origin = registry_.find_origin(spec.id);
+                ImGui::TableNextRow();
+                ImGui::TableSetColumnIndex(0);
+                const bool sel = (selected_asset_id_ == id_str);
+                if (ImGui::Selectable(id_str.c_str(), sel, ImGuiSelectableFlags_SpanAllColumns)) {
+                    selected_asset_id_ = id_str;
+                }
+                ImGui::TableSetColumnIndex(1);
+                ImGui::TextUnformatted("SFX");
+                ImGui::TableSetColumnIndex(2);
+                if (origin) ImGui::TextColored(ImVec4(0.95f, 0.65f, 0.45f, 1.0f), "%s", origin->pack_id.c_str());
+                else ImGui::TextDisabled("retail fallback");
+                ImGui::TableSetColumnIndex(3);
+                if (sfx) ImGui::Text("%d Hz", sfx->sample_rate);
+                else ImGui::TextDisabled("retail");
+            }
+
+            for (const auto& spec : assets::intro_clips()) {
+                const std::string id_str(spec.id);
+                const auto* vid = registry_.find_intro_video(spec.id);
+                if (overrides_only_ && !vid) continue;
+                if (!contains_ci(spec.id, filter)) continue;
+                const auto* origin = registry_.find_origin(spec.id);
+                ImGui::TableNextRow();
+                ImGui::TableSetColumnIndex(0);
+                const bool sel = (selected_asset_id_ == id_str);
+                if (ImGui::Selectable(id_str.c_str(), sel, ImGuiSelectableFlags_SpanAllColumns)) {
+                    selected_asset_id_ = id_str;
+                }
+                ImGui::TableSetColumnIndex(1);
+                ImGui::TextUnformatted("Video");
+                ImGui::TableSetColumnIndex(2);
+                if (origin) ImGui::TextColored(ImVec4(0.85f, 0.55f, 0.98f, 1.0f), "%s", origin->pack_id.c_str());
+                else ImGui::TextDisabled("retail fallback");
+                ImGui::TableSetColumnIndex(3);
+                ImGui::Text("%d fr", spec.frame_count);
+            }
             ImGui::EndTable();
         }
     }
@@ -321,6 +407,31 @@ void AssetPackInspectorTool::draw_ui(ModToolContext& /*ctx*/) {
                 } else {
                     ImGui::TextDisabled("Bevel Colors: default slot palette");
                 }
+            } else if (const auto* mus = registry_.find_music(selected_asset_id_)) {
+                ImGui::Text("Winning Pack: %s", origin ? origin->pack_id.c_str() : "(unknown)");
+                if (origin) ImGui::TextWrapped("File: %s", origin->relative_path.c_str());
+                ImGui::Text("Format: %d Hz, %d ch", mus->sample_rate, mus->channels);
+                ImGui::Text("Duration: %.2f s (%lld frames)",
+                            mus->sample_rate > 0 ? static_cast<double>(mus->frames) / mus->sample_rate
+                                                 : 0.0,
+                            static_cast<long long>(mus->frames));
+            } else if (const auto* sfx = registry_.find_sfx(selected_asset_id_)) {
+                ImGui::Text("Winning Pack: %s", origin ? origin->pack_id.c_str() : "(unknown)");
+                if (origin) ImGui::TextWrapped("File: %s", origin->relative_path.c_str());
+                ImGui::Text("Decoded: %d Hz mono 8-bit (%d samples, %.1f KiB WAV)",
+                            sfx->sample_rate, sfx->length,
+                            static_cast<double>(sfx->wav_bytes.size()) / 1024.0);
+                if (sfx->looped) {
+                    ImGui::Text("Loop: %d .. %d", sfx->loop_start,
+                                sfx->loop_start + sfx->loop_length);
+                } else {
+                    ImGui::TextDisabled("Loop: one-shot");
+                }
+            } else if (const auto* vid = registry_.find_intro_video(selected_asset_id_)) {
+                ImGui::Text("Winning Pack: %s", origin ? origin->pack_id.c_str() : "(unknown)");
+                if (origin) ImGui::TextWrapped("Directory: %s", origin->relative_path.c_str());
+                ImGui::Text("Pattern: %s", vid->pattern.c_str());
+                ImGui::Text("Frames: %d @ %.1f fps", vid->frame_count, vid->fps);
             } else {
                 ImGui::TextDisabled("Status: retail fallback (no active override)");
                 for (const auto& spec : assets::menu_images()) {

@@ -18,8 +18,49 @@ struct ImageSpec {
     int width, height;
 };
 
+struct SfxSpec {
+    std::string_view id;
+    std::string_view retail_dir;
+    std::string_view retail_file;
+    int slot_index = 0;
+    bool default_looped = false;
+};
+
+struct IntroClipSpec {
+    std::string_view id;
+    std::string_view name;
+    int frame_count = 0;
+};
+
+struct MusicOverride {
+    std::filesystem::path file_path;
+    int sample_rate = 0;
+    int channels = 0;
+    std::int64_t frames = 0;
+};
+
+struct SfxOverride {
+    std::vector<std::uint8_t> wav_bytes;
+    int sample_rate = 0;
+    int length = 0;
+    int loop_start = 0;
+    int loop_length = 0;
+    bool looped = false;
+};
+
+struct IntroVideoOverride {
+    std::filesystem::path dir_path;
+    std::string pattern;
+    int frame_count = 0;
+    double fps = 18.0;
+};
+
 std::span<const ImageSpec> menu_images();
 std::span<const std::string_view> menu_fonts();
+std::span<const std::string_view> music_tracks();
+std::span<const SfxSpec> sfx_samples();
+std::span<const IntroClipSpec> intro_clips();
+bool format_intro_frame_name(std::string_view pattern, int index, std::string& out);
 
 struct FontBevelColors {
     std::array<std::uint8_t, 3> face{};
@@ -73,9 +114,12 @@ std::vector<DiscoveredPack> discover_packs(const PackOptions& options,
 class AssetRegistry {
   public:
     void load(const PackOptions& options);
-    // The registry owns the returned pixels and font bytes until the next load.
+    // The registry owns the returned pixels, fonts, audio and video metadata until the next load.
     const RgbaImage* find(std::string_view id) const;
     const FontOverride* find_font(std::string_view id) const;
+    const MusicOverride* find_music(std::string_view id) const;
+    const SfxOverride* find_sfx(std::string_view id) const;
+    const IntroVideoOverride* find_intro_video(std::string_view id) const;
     const AssetOrigin* find_origin(std::string_view id) const;
     const std::vector<std::string>& diagnostics() const { return diagnostics_; }
     std::size_t failed_pack_count() const noexcept { return failed_pack_count_; }
@@ -83,6 +127,9 @@ class AssetRegistry {
   private:
     std::map<std::string, RgbaImage, std::less<>> images_;
     std::map<std::string, FontOverride, std::less<>> fonts_;
+    std::map<std::string, MusicOverride, std::less<>> music_;
+    std::map<std::string, SfxOverride, std::less<>> sfx_;
+    std::map<std::string, IntroVideoOverride, std::less<>> intro_videos_;
     std::map<std::string, AssetOrigin, std::less<>> origins_;
     std::vector<std::string> diagnostics_;
     std::size_t failed_pack_count_ = 0;

@@ -47,6 +47,13 @@ Load optional artwork for Enhanced Edition. Keep the game file system, simulatio
 - Keep per-viewport painter order in `GlRaceRenderer`: background labels, dial, gears and readout digits; moving vector speedometer needle and turbo bar; dial hub, boost bezel, turbo icon, pursue bar, speed digits, pursue car markers and leader, road signs, countdown lights and finish podium banners; then Pause, Results, corners and countdown iris on top.
 - Support partial packs (such as dial-only or pursue-bar-only overrides), split-screen viewport clipping, zero RGBA target allocation when no overrides are active, and Original Graphics / Play Original isolation. Export all 128 PNGs with `racing_dynamite_tools --export-assets` using `MENU.COL` and transparent index zero for `hud/`.
 
+## Phase 5 audio and intro video overrides
+
+- Support 7 soundtrack overrides (`audio.music.track.{02..08}`) via `TocCdAudio` single-source probing and streaming. Keep explicit music-source options (`--music-dir`, TOC/music overrides) authoritative. Fall back per track on invalid or unreadable overrides so selection, duration and playback always agree.
+- Support 131 explicit `audio.sfx.*` sample overrides (menu, 11 cars, general `boost`/`coll`/`div`/`roll`/`skid`, and 7 levels). Decode with `libsndfile` under bounded limits (<= 16 MiB file, <= 2,000,000 frames), convert to canonical 8-bit unsigned mono RIFF `.WAV` (preserving sample rate and loop points via `smpl` chunk), and serve through `AudioOverrideVfs` without mounting arbitrary raw files. `F1`/`R3` changes graphics only; audio overrides remain active across graphics switches.
+- Support 6 intro video overrides (`video.intro.{ign1,ign2,ign3_0,ign3_1,ign3_2,ign3_3}`, 522 total frames: 150, 129, 97, 60, 40, 46) via `IIntroClipSource` and `PngSequenceIntroSource` (lazy 4-slot ring buffer cache, symlink-safe regular-file reads). Drive playback solely from `ctx.intro.frame` (`frame - 1` mapped through cumulative clip lengths) and `rd_menu_fade(ctx.intro.elapsed, 0)`. Preserve the initial blank frame, clip boundary hold, player skip, same-tick menu handoff, partial-pack fallback and Original Graphics bypass.
+- Never open packs or apply audio/video overrides in Play Original. Keep `port/core/` and `decomp/` untouched.
+
 ## Reference
 
 See the [asset pack architecture](../../../docs/asset_pack_architecture.md) for the file format and later phases.

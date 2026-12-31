@@ -3,6 +3,7 @@
 #include <rd/core/engine.hpp>
 #include <rd/core/formats/palette_lut.hpp>
 #include <rd/core/hal/game_time.h>
+#include <rd/enhanced/audio_override_vfs.hpp>
 #include <rd/enhanced/enhanced_clock.hpp>
 #include <rd/enhanced/enhanced_config.hpp>
 #include <rd/enhanced/enhanced_in_game_menu.hpp>
@@ -16,6 +17,7 @@
 #include <rd/enhanced/settings_menu.hpp>
 #include <rd/enhanced/track_overlay_vfs.hpp>
 #include <rd/enhanced/track_seam_stitcher.hpp>
+#include <sndfile.h>
 
 #include <cmath>
 #include <cstdlib>
@@ -2996,6 +2998,165 @@ void test_track_overlay_vfs_and_config(const std::filesystem::path& tmp_dir) {
     std::cout << "  [OK] TrackOverlayVfs, EnhancedConfig track_overrides & CUSTOM TRACKS settings page\n";
 }
 
+void write_test_wav(const std::filesystem::path& file, int sample_rate, int frames, double freq_hz,
+                    int channels = 1) {
+    std::filesystem::create_directories(file.parent_path());
+    SF_INFO info{};
+    info.samplerate = sample_rate;
+    info.channels = channels;
+    info.format = SF_FORMAT_WAV | SF_FORMAT_PCM_16;
+    SNDFILE* sf = sf_open(file.c_str(), SFM_WRITE, &info);
+    require(sf != nullptr, "cannot write test WAV " + file.string());
+    std::vector<short> pcm(static_cast<std::size_t>(frames) * static_cast<std::size_t>(channels));
+    for (int i = 0; i < frames; ++i) {
+        const double v = std::sin(2.0 * 3.14159265358979323846 * freq_hz * i / sample_rate);
+        const short s = static_cast<short>(v * 18000.0);
+        for (int c = 0; c < channels; ++c) {
+            pcm[static_cast<std::size_t>(i) * static_cast<std::size_t>(channels) + c] = s;
+        }
+    }
+    const sf_count_t wrote = sf_writef_short(sf, pcm.data(), frames);
+    sf_close(sf);
+    require(wrote == frames, "short WAV write");
+}
+
+void test_phase5_audio_and_music(const std::filesystem::path& tmp_root) {
+    // 1. TocCdAudio single-source soundtrack override + corrupt fallback + duration agreement + restore.
+    const auto music_dir = tmp_root / "p5_music";
+    const auto ov_dir = tmp_root / "p5_music_ov";
+    write_test_wav(music_dir / "track02.wav", 44100, 44100, 220.0, 2); // 1.0 s = 75 frames
+    write_test_wav(music_dir / "track03.wav", 44100, 44100, 330.0, 2); // 1.0 s = 75 frames
+    write_test_wav(ov_dir / "track02_ov.wav", 44100, 88200, 880.0, 2); // 2.0 s = 150 frames
+    std::filesystem::create_directories(ov_dir);
+    {
+        std::ofstream bad(ov_dir / "track03_bad.wav", std::ios::binary);
+        bad << "corrupt";
+    }
+
+    rd::headless::TocCdAudio cd = rd::headless::TocCdAudio::from_music_dir(music_dir);
+    require(cd.probe_media(), "base music_dir probe failed");
+    rd::hal::CdTrackInfo base_t2{}, base_t3{};
+    require(cd.query_track(2, base_t2) && cd.query_track(3, base_t3), "base track query failed");
+    require(base_t2.length_frames == 75 && base_t3.length_frames == 75, "unexpected base track length");
+
+    auto mix_samples = [&](rd::i32 track) {
+        rd::hal::CdTrackInfo info{};
+        require(cd.query_track(track, info), "query_track failed");
+        require(cd.play_range(info.start_frame, info.start_frame + 5), "play_range failed");
+        std::vector<rd::i16> buf(2048 * 2, 0);
+        cd.mix_into(buf, 44100);
+        cd.stop();
+        return buf;
+    };
+    const auto base_pcm2 = mix_samples(2);
+    const auto base_pcm3 = mix_samples(3);
+
+    cd.set_track_override(2, ov_dir / "track02_ov.wav");
+    cd.set_track_override(3, ov_dir / "track03_bad.wav");
+    require(cd.probe_media(), "override probe failed");
+    rd::hal::CdTrackInfo ov_t2{}, ov_t3{};
+    require(cd.query_track(2, ov_t2) && cd.query_track(3, ov_t3), "override track query failed");
+    require(ov_t2.length_frames == 150 && ov_t3.length_frames == 75,
+            "override track 2 duration must update while corrupt track 3 falls back to base");
+    const auto ov_pcm2 = mix_samples(2);
+    const auto ov_pcm3 = mix_samples(3);
+    require(ov_pcm2 != base_pcm2, "overridden track 2 PCM must differ from base");
+    require(ov_pcm3 == base_pcm3, "corrupt track 3 override must play exact base PCM");
+
+    cd.clear_track_overrides();
+    require(cd.probe_media(), "restore probe failed");
+    rd::hal::CdTrackInfo rest_t2{};
+    require(cd.query_track(2, rest_t2) && rest_t2.length_frames == 75 &&
+                mix_samples(2) == base_pcm2,
+            "clearing overrides must restore exact base duration and PCM");
+
+    // 2. AudioOverrideVfs + SampleBanks + AudioEngine::mix on retail .WAV, .PAT, and .XI files.
+    const auto sfx_dir = tmp_root / "p5_sfx_data";
+    std::filesystem::create_directories(sfx_dir / "GENERAL" / "SOUND" / "SKID");
+    // Write a minimal 8-bit raw mono WAV in retail dir for slot 00_S_ASF.WAV / 01_S_GRA.PAT / etc.
+    write_test_wav(sfx_dir / "GENERAL" / "SOUND" / "SKID" / "00_S_ASF.WAV", 22050, 2000, 150.0, 1);
+    const auto ov_wav_path = tmp_root / "p5_sfx_ov" / "alt.wav";
+    // Build canonical 8-bit mono RIFF WAV matching AssetRegistry's synthesizer.
+    std::vector<rd::u8> ov_wav;
+    {
+        const std::uint32_t data_len = 2000;
+        const std::uint32_t riff_sz = 36u + data_len;
+        auto push32 = [&](std::uint32_t v) {
+            for (int k = 0; k < 4; ++k) ov_wav.push_back(static_cast<rd::u8>((v >> (8 * k)) & 0xFF));
+        };
+        auto push16 = [&](std::uint16_t v) {
+            ov_wav.push_back(static_cast<rd::u8>(v & 0xFF));
+            ov_wav.push_back(static_cast<rd::u8>((v >> 8) & 0xFF));
+        };
+        ov_wav.insert(ov_wav.end(), {'R', 'I', 'F', 'F'});
+        push32(riff_sz);
+        ov_wav.insert(ov_wav.end(), {'W', 'A', 'V', 'E', 'f', 'm', 't', ' '});
+        push32(16u);
+        push16(1u);
+        push16(1u);
+        push32(22050u);
+        push32(22050u);
+        push16(1u);
+        push16(8u);
+        ov_wav.insert(ov_wav.end(), {'d', 'a', 't', 'a'});
+        push32(data_len);
+        for (std::uint32_t i = 0; i < data_len; ++i) {
+            ov_wav.push_back((i / 10u) % 2u ? 240u : 16u); // distinct square wave
+        }
+    }
+    (void)ov_wav_path;
+
+    rd::headless::PosixCaseInsensitiveVfs base_vfs(sfx_dir);
+    rd::enhanced::AudioOverrideVfs audio_vfs(base_vfs);
+
+    // Override a retail .PAT name via AudioOverrideVfs on real retail assets.
+    rd::headless::PosixCaseInsensitiveVfs retail_vfs("build/port-assets/data");
+    rd::enhanced::AudioOverrideVfs retail_audio_vfs(retail_vfs);
+    auto mix_group_slot = [&](rd::hal::IFileSystem& fs, std::string_view dir, int slot) {
+        rd::audio::SampleBanks banks;
+        require(banks.load_group(fs, dir, 0, 0), "load_group failed for " + std::string(dir));
+        auto sample = banks.get(0, 0, slot);
+        require(sample != nullptr && sample->length > 0, "missing sample slot");
+        rd::audio::AudioEngine eng;
+        require(eng.configure(22050, 4, true, 10) && eng.set_master_volume(65500),
+                "AudioEngine configure failed");
+        require(eng.play(sample, {65536, 22050, 0}) != 0, "AudioEngine::play failed");
+        std::vector<rd::i16> pcm(1024 * 2, 0);
+        eng.mix_frames(pcm);
+        return pcm;
+    };
+
+    const auto retail_menu_pcm = mix_group_slot(retail_audio_vfs, "BALTAZAR/DATA/SOUND/0_GRP0", 0);
+    const auto retail_pat_pcm = mix_group_slot(retail_audio_vfs, "CARS/COP/SOUND", 0);
+    const auto retail_xi_pcm = mix_group_slot(retail_audio_vfs, "GENERAL/SOUND/ROLL", 0);
+
+    const auto base_entries = retail_vfs.list_dir_entries("CARS/COP/SOUND");
+    retail_audio_vfs.set_override("BALTAZAR/DATA/SOUND/0_GRP0", "0_SEL.WAV", ov_wav);
+    retail_audio_vfs.set_override("CARS/COP/SOUND", "00_A.PAT", ov_wav);
+    retail_audio_vfs.set_override("GENERAL/SOUND/ROLL", "00_R_ASF.XI", ov_wav);
+    const auto ov_entries = retail_audio_vfs.list_dir_entries("CARS/COP/SOUND");
+    require(ov_entries.size() == base_entries.size(),
+            "AudioOverrideVfs must preserve retail directory entry count");
+
+    const auto ov_menu_pcm = mix_group_slot(retail_audio_vfs, "BALTAZAR/DATA/SOUND/0_GRP0", 0);
+    const auto ov_pat_pcm = mix_group_slot(retail_audio_vfs, "CARS/COP/SOUND", 0);
+    const auto ov_xi_pcm = mix_group_slot(retail_audio_vfs, "GENERAL/SOUND/ROLL", 0);
+
+    auto nonzero = [](const std::vector<rd::i16>& v) {
+        for (rd::i16 s : v) if (s != 0) return true;
+        return false;
+    };
+    require(nonzero(ov_menu_pcm) && ov_menu_pcm != retail_menu_pcm, "WAV SFX override did not mix");
+    require(nonzero(ov_pat_pcm) && ov_pat_pcm != retail_pat_pcm, "PAT SFX override did not mix");
+    require(nonzero(ov_xi_pcm) && ov_xi_pcm != retail_xi_pcm, "XI SFX override did not mix");
+
+    retail_audio_vfs.clear_overrides();
+    require(mix_group_slot(retail_audio_vfs, "CARS/COP/SOUND", 0) == retail_pat_pcm,
+            "clearing AudioOverrideVfs must restore exact retail PAT audio");
+    (void)audio_vfs;
+    std::cout << "  [OK] Phase 5 TocCdAudio soundtrack & AudioOverrideVfs SFX playback verified\n";
+}
+
 } // namespace
 
 int main() {
@@ -3024,6 +3185,7 @@ int main() {
         test_incremental_interpolation_parity();
         test_skip_render_only_grid_links();
         test_track_overlay_vfs_and_config(tmp.path);
+        test_phase5_audio_and_music(tmp.path);
         std::cout << "rd_enhanced_tests: ALL PASSED\n";
         return 0;
     } catch (const std::exception& e) {

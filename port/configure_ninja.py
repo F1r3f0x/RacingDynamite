@@ -101,6 +101,7 @@ ENHANCED_SRCS = [
     'enhanced/src/interpolation.cpp',
     'enhanced/src/track_seam_stitcher.cpp',
     'enhanced/src/track_overlay_vfs.cpp',
+    'enhanced/src/audio_override_vfs.cpp',
 ]
 UI_CORE_SRCS = [
     'ui/src/clay_context.cpp',
@@ -242,7 +243,7 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
     png_flags = subprocess.check_output(['pkg-config', '--cflags', 'libpng >= 1.6'], text=True).strip()
     png_libs = subprocess.check_output(['pkg-config', '--libs', 'libpng >= 1.6'], text=True).strip()
     asset_include = f'-I{PORT_ROOT}/assets/include'
-    asset_srcs = ['assets/src/asset_registry.cpp', 'assets/src/asset_exporter.cpp']
+    asset_srcs = ['assets/src/asset_registry.cpp', 'assets/src/asset_exporter.cpp', 'assets/src/intro_clip_source.cpp']
     for src in asset_srcs + ['tests/test_assets.cpp']:
         lines.append(f'build {obj_name(src)}: cxx {PORT_ROOT}/{src}')
         lines.append(f'  cxxflags = $cxxflags {asset_include} {png_flags}')

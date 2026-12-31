@@ -1,11 +1,16 @@
 #include "headless_backend.hpp"
 #include <rd/assets/asset_exporter.hpp>
 #include <rd/assets/asset_registry.hpp>
+#include <rd/assets/intro_clip_source.hpp>
+#include <rd/core/formats/audio_formats.hpp>
 #include <rd/core/formats/images.hpp>
 #include <rd/core/formats/palette_lut.hpp>
 
 #include <nlohmann/json.hpp>
 #include <png.h>
+#include <sndfile.h>
+
+#include <cmath>
 
 #include <cstdlib>
 #include <filesystem>
@@ -604,6 +609,257 @@ void test_discover_packs(const fs::path& root) {
     opts.enabled_packs = {"missing_pack_id"};
     reg.load(opts);
     require(reg.failed_pack_count() == 1, "missing enabled pack must increment failed_pack_count");
+
+    // Profile pack with same ID must shadow app pack completely (app-only asset must not leak).
+    const auto shadow_app = base / "shadow_app";
+    const auto shadow_prof = base / "shadow_prof";
+    const auto app_sp = shadow_app / "sp";
+    const auto prof_sp = shadow_prof / "sp";
+    fs::create_directories(app_sp / "ui");
+    fs::create_directories(prof_sp / "ui");
+    image(app_sp / "ui" / "logo.png", 10);
+    image(app_sp / "ui" / "game_over.png", 20);
+    write(app_sp / "pack.json", R"({
+      "schema_version": 1, "id": "sp",
+      "overrides": {
+        "ui.logo": {"path": "ui/logo.png"},
+        "ui.game_over": {"path": "ui/game_over.png"}
+      }
+    })");
+    image(prof_sp / "ui" / "logo.png", 30);
+    write(prof_sp / "pack.json", R"({
+      "schema_version": 1, "id": "sp",
+      "overrides": { "ui.logo": {"path": "ui/logo.png"} }
+    })");
+    PackOptions shadow_opts;
+    shadow_opts.app_packs = shadow_app;
+    shadow_opts.profile_packs = shadow_prof;
+    shadow_opts.enabled_packs = {"sp"};
+    reg.load(shadow_opts);
+    require(reg.failed_pack_count() == 0, "shadow load failed");
+    require(reg.find("ui.logo") && reg.find("ui.logo")->pixels[0] == 30,
+            "profile pack must win ui.logo");
+    require(!reg.find("ui.game_over"),
+            "app pack asset must not leak when shadowed by profile pack of same id");
+
+    // Duplicate IDs in enabled_packs keep the last occurrence (a, b, a -> a wins over b).
+    pack(shadow_prof / "dup_a", "dup_a", 11);
+    pack(shadow_prof / "dup_b", "dup_b", 22);
+    PackOptions dup_opts;
+    dup_opts.profile_packs = shadow_prof;
+    dup_opts.enabled_packs = {"dup_a", "dup_b", "dup_a"};
+    reg.load(dup_opts);
+    require(reg.failed_pack_count() == 0 && reg.find_origin("ui.logo") &&
+                reg.find_origin("ui.logo")->pack_id == "dup_a",
+            "duplicate enabled_packs must keep last occurrence");
+
+    // Broken DISABLED pack in profile_packs emits diagnostic without incrementing failed_pack_count.
+    fs::create_directories(shadow_prof / "broken_disabled");
+    write(shadow_prof / "broken_disabled" / "pack.json", "{ broken");
+    PackOptions dis_opts;
+    dis_opts.profile_packs = shadow_prof;
+    dis_opts.enabled_packs = {"dup_a"};
+    reg.load(dis_opts);
+    require(reg.failed_pack_count() == 0 && !reg.diagnostics().empty(),
+            "broken disabled pack must emit diagnostic without failing reload");
+
+    // Zero-length required SFNT table ('head' length == 0) must be rejected.
+    auto zero_head = make_synthetic_sfnt(0x55);
+    zero_head[12 + 15] = 0; // head length = 0
+    const auto sfnt_dir = base / "zero_sfnt";
+    write_bytes(sfnt_dir / "fonts" / "zero.ttf", zero_head);
+    write(sfnt_dir / "pack.json", R"({
+      "schema_version": 1, "id": "zero_sfnt",
+      "overrides": { "font.ui.small": {"path": "fonts/zero.ttf"} }
+    })");
+    PackOptions sfnt_opts;
+    sfnt_opts.cli_packs = {sfnt_dir};
+    reg.load(sfnt_opts);
+    require(!reg.find_font("font.ui.small") && !reg.diagnostics().empty(),
+            "zero-length required SFNT table must be rejected");
+}
+
+void write_stereo_wav(const fs::path& file, int sample_rate, int frames, double freq_hz) {
+    fs::create_directories(file.parent_path());
+    SF_INFO info{};
+    info.samplerate = sample_rate;
+    info.channels = 2;
+    info.format = SF_FORMAT_WAV | SF_FORMAT_PCM_16;
+    SNDFILE* sf = sf_open(file.c_str(), SFM_WRITE, &info);
+    require(sf != nullptr, "cannot write test WAV " + file.string());
+    std::vector<short> pcm(static_cast<std::size_t>(frames) * 2u);
+    for (int i = 0; i < frames; ++i) {
+        const double v = std::sin(2.0 * 3.14159265358979323846 * freq_hz * i / sample_rate);
+        const short s = static_cast<short>(v * 20000.0);
+        pcm[static_cast<std::size_t>(i) * 2u + 0u] = s;
+        pcm[static_cast<std::size_t>(i) * 2u + 1u] = s;
+    }
+    const sf_count_t wrote = sf_writef_short(sf, pcm.data(), frames);
+    sf_close(sf);
+    require(wrote == frames, "short WAV write");
+}
+
+void test_phase5_media(const fs::path& root) {
+    require(rd::assets::music_tracks().size() == 7, "expected 7 music track IDs");
+    require(rd::assets::sfx_samples().size() == 131, "expected 131 SFX sample IDs");
+    const auto clips = rd::assets::intro_clips();
+    require(clips.size() == 6, "expected 6 intro clip IDs");
+    int total_frames = 0;
+    for (const auto& c : clips) total_frames += c.frame_count;
+    require(total_frames == 522, "expected 522 total intro frames");
+
+    // Check frame mapping across both sides of every clip boundary.
+    require(rd::assets::map_intro_frame(0).clip_index == -1, "frame 0 must map to none");
+    require(rd::assets::map_intro_frame(1).clip_index == 0 &&
+                rd::assets::map_intro_frame(1).clip_frame == 0,
+            "frame 1 mismatch");
+    require(rd::assets::map_intro_frame(150).clip_index == 0 &&
+                rd::assets::map_intro_frame(150).clip_frame == 149,
+            "frame 150 mismatch");
+    require(rd::assets::map_intro_frame(151).clip_index == 1 &&
+                rd::assets::map_intro_frame(151).clip_frame == 0,
+            "frame 151 mismatch");
+    require(rd::assets::map_intro_frame(279).clip_index == 1 &&
+                rd::assets::map_intro_frame(279).clip_frame == 128,
+            "frame 279 mismatch");
+    require(rd::assets::map_intro_frame(280).clip_index == 2 &&
+                rd::assets::map_intro_frame(280).clip_frame == 0,
+            "frame 280 mismatch");
+    require(rd::assets::map_intro_frame(376).clip_index == 2 &&
+                rd::assets::map_intro_frame(376).clip_frame == 96,
+            "frame 376 mismatch");
+    require(rd::assets::map_intro_frame(377).clip_index == 3 &&
+                rd::assets::map_intro_frame(377).clip_frame == 0,
+            "frame 377 mismatch");
+    require(rd::assets::map_intro_frame(436).clip_index == 3 &&
+                rd::assets::map_intro_frame(436).clip_frame == 59,
+            "frame 436 mismatch");
+    require(rd::assets::map_intro_frame(437).clip_index == 4 &&
+                rd::assets::map_intro_frame(437).clip_frame == 0,
+            "frame 437 mismatch");
+    require(rd::assets::map_intro_frame(476).clip_index == 4 &&
+                rd::assets::map_intro_frame(476).clip_frame == 39,
+            "frame 476 mismatch");
+    require(rd::assets::map_intro_frame(477).clip_index == 5 &&
+                rd::assets::map_intro_frame(477).clip_frame == 0,
+            "frame 477 mismatch");
+    require(rd::assets::map_intro_frame(522).clip_index == 5 &&
+                rd::assets::map_intro_frame(522).clip_frame == 45,
+            "frame 522 mismatch");
+    require(rd::assets::map_intro_frame(523).clip_index == -1, "frame 523 must map to none");
+
+    // Check fade evaluation windows.
+    require(!rd::assets::evaluate_intro_fade(10.0, 1).draw_movie, "black->white must not draw movie");
+    const auto f_in = rd::assets::evaluate_intro_fade(43.2, 5);
+    require(f_in.draw_movie && f_in.mix_t > 0.3f && f_in.mix_t < 0.7f,
+            "white->movie fade must blend toward white");
+    const auto f_mid = rd::assets::evaluate_intro_fade(300.0, 50);
+    require(f_mid.draw_movie && f_mid.mix_t == 0.0f, "middle of intro must draw unblended movie");
+    const auto f_out = rd::assets::evaluate_intro_fade(1263.6, 150);
+    require(f_out.draw_movie && f_out.mix_t > 0.3f && f_out.mix_t < 0.7f,
+            "movie->white fade must blend toward white");
+    require(!rd::assets::evaluate_intro_fade(1278.0, 150).draw_movie,
+            "skip/handoff must stop drawing movie");
+
+    // Build synthetic Phase 5 pack A (valid) + pack B (mixed valid + corrupt/bad loop/missing frame).
+    const auto p1 = root / "phase5_a";
+    const auto p2 = root / "phase5_b";
+    write_stereo_wav(p1 / "audio/t2.wav", 22050, 2205, 440.0);
+    write_stereo_wav(p1 / "audio/t3.wav", 44100, 4410, 330.0);
+    write_stereo_wav(p1 / "audio/sel.wav", 22050, 1000, 880.0);
+    write_stereo_wav(p1 / "audio/cop.wav", 16000, 2000, 220.0);
+    write_stereo_wav(p1 / "audio/roll.wav", 22050, 1500, 110.0);
+    fs::create_directories(p1 / "video/ign1");
+    for (int i = 0; i < 150; ++i) {
+        char buf[32];
+        std::snprintf(buf, sizeof(buf), "frame_%04d.png", i);
+        image(p1 / "video/ign1" / buf, static_cast<std::uint8_t>(i), 1, 1);
+    }
+    write(p1 / "pack.json", R"({
+      "schema_version": 1,
+      "id": "p5_a",
+      "audio": {
+        "audio.music.track.02": "audio/t2.wav",
+        "audio.music.track.03": { "path": "audio/t3.wav" },
+        "audio.sfx.menu.0_sel": "audio/sel.wav",
+        "audio.sfx.cars.cop.00_a": { "path": "audio/cop.wav", "loop_start": 100, "loop_end": 1800 },
+        "audio.sfx.general.roll.00_r_asf": "audio/roll.wav"
+      },
+      "video": {
+        "video.intro.ign1": { "kind": "png_sequence", "dir": "video/ign1", "pattern": "frame_{index:04d}.png", "frame_count": 150, "fps": 18.0 }
+      }
+    })");
+
+    write_stereo_wav(p2 / "audio/t2_b.wav", 44100, 3000, 660.0);
+    write(p2 / "audio/bad.wav", "not audio");
+    write_stereo_wav(p2 / "audio/cop_bad_loop.wav", 16000, 500, 220.0);
+    fs::create_directories(p2 / "video/ign1_bad");
+    image(p2 / "video/ign1_bad/frame_0000.png", 99, 1, 1);
+    fs::create_directories(p2 / "video/ign2_bad");
+    write(p2 / "pack.json", R"({
+      "schema_version": 1,
+      "id": "p5_b",
+      "audio": {
+        "audio.music.track.02": "audio/t2_b.wav",
+        "audio.music.track.03": "audio/bad.wav",
+        "audio.sfx.cars.cop.00_a": { "path": "audio/cop_bad_loop.wav", "loop_start": 100, "loop_end": 9999 }
+      },
+      "video": {
+        "video.intro.ign1": { "kind": "png_sequence", "dir": "video/ign1_bad", "frame_count": 150 },
+        "video.intro.ign2": { "kind": "png_sequence", "dir": "video/ign2_bad", "pattern": "../ign1_bad/frame_{index:04d}.png", "frame_count": 129 }
+      }
+    })");
+
+    PackOptions opts;
+    opts.cli_packs = {p1, p2};
+    AssetRegistry reg;
+    reg.load(opts);
+    require(reg.diagnostics().size() >= 4, "expected diagnostics for corrupt Phase 5 entries");
+
+    const auto* t2 = reg.find_music("audio.music.track.02");
+    require(t2 && t2->sample_rate == 44100 && t2->frames == 3000, "pack B track 2 must win");
+    const auto* t2_orig = reg.find_origin("audio.music.track.02");
+    require(t2_orig && t2_orig->pack_id == "p5_b", "track 2 provenance mismatch");
+
+    const auto* t3 = reg.find_music("audio.music.track.03");
+    require(t3 && t3->sample_rate == 44100 && t3->frames == 4410,
+            "corrupt pack B track 3 must fall back to pack A");
+
+    const auto* sel = reg.find_sfx("audio.sfx.menu.0_sel");
+    const auto* cop = reg.find_sfx("audio.sfx.cars.cop.00_a");
+    const auto* roll = reg.find_sfx("audio.sfx.general.roll.00_r_asf");
+    require(sel && cop && roll, "valid SFX overrides missing");
+    rd::formats::SoundSampleData d_sel{}, d_cop{}, d_roll{};
+    require(rd::formats::decode_wav_sample(sel->wav_bytes, d_sel) &&
+                d_sel.bits_per_sample == 8 && d_sel.sample_rate == 22050 && d_sel.length == 1000,
+            "decoded menu SFX WAV mismatch");
+    require(rd::formats::decode_wav_sample(cop->wav_bytes, d_cop) &&
+                d_cop.bits_per_sample == 8 && d_cop.sample_rate == 16000 &&
+                d_cop.loop_start == 100 && d_cop.loop_length == 1700,
+            "decoded cop PAT-override WAV loop mismatch");
+    require(rd::formats::decode_wav_sample(roll->wav_bytes, d_roll) &&
+                d_roll.bits_per_sample == 8 && d_roll.length == 1500 &&
+                d_roll.loop_start == 0 && d_roll.loop_length == 1500,
+            "decoded roll XI-override WAV default loop mismatch");
+
+    const auto* ign1 = reg.find_intro_video("video.intro.ign1");
+    require(ign1 && ign1->frame_count == 150 &&
+                reg.find_origin("video.intro.ign1")->pack_id == "p5_a",
+            "incomplete pack B ign1 must fall back to pack A");
+    require(!reg.find_intro_video("video.intro.ign2"), "traversal pattern ign2 must be rejected");
+
+    // Verify PngSequenceIntroSource frame decode & ring cache.
+    rd::assets::PngSequenceIntroSource src;
+    src.configure_from_registry(reg);
+    require(src.has_clip(0) && !src.has_clip(1), "intro source clip flags mismatch");
+    std::uint64_t k0 = 0, k0_again = 0, k149 = 0;
+    const auto* f0 = src.get_frame(0, 0, &k0);
+    const auto* f0b = src.get_frame(0, 0, &k0_again);
+    const auto* f149 = src.get_frame(0, 149, &k149);
+    require(f0 && f0b && k0 != 0 && k0 == k0_again && f0->pixels[0] == 0,
+            "intro ring cache hit mismatch");
+    require(f149 && k149 != k0 && f149->pixels[0] == 149, "intro frame 149 decode mismatch");
+    require(!src.get_frame(0, 150) && !src.get_frame(1, 0), "out-of-range intro frames must return null");
 }
 } // namespace
 
@@ -617,7 +873,8 @@ int main() {
         test_export(tmp.root);
         test_menu_fonts(tmp.root);
         test_discover_packs(tmp.root);
-        std::cout << "Asset pack order, discovery, validation, image/font budget, fallback and menu export passed\n";
+        test_phase5_media(tmp.root);
+        std::cout << "Asset pack order, discovery, validation, image/font/audio/video budget, fallback and menu export passed\n";
         return 0;
     } catch (const std::exception& ex) {
         std::cerr << ex.what() << '\n';

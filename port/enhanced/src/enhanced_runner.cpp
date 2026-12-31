@@ -6,8 +6,10 @@
 #include "tcp_transport.hpp"
 
 #include <rd/assets/asset_registry.hpp>
+#include <rd/assets/intro_clip_source.hpp>
 #include <rd/core/championship.h>
 #include <rd/core/engine.hpp>
+#include <rd/enhanced/audio_override_vfs.hpp>
 #include <rd/enhanced/debug_overlay.hpp>
 #include <rd/enhanced/enhanced_clock.hpp>
 #include <rd/enhanced/enhanced_config.hpp>
@@ -401,9 +403,13 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
 
     rd::headless::PosixCaseInsensitiveVfs files(opts.assets_dir / "data");
     TrackOverlayVfs track_vfs(files);
+    AudioOverrideVfs audio_vfs(track_vfs);
+    rd::assets::PngSequenceIntroSource intro_source;
     if (gl_active && hd_menu_renderer.load_assets(files)) {
         ui_renderer.set_menu_assets(&hd_menu_renderer.menu_assets());
     }
+    const bool explicit_music_source =
+        !opts.music_dir.empty() || !opts.toc_override.empty() || !opts.music_override.empty();
     std::error_code fs_ec;
     rd::headless::TocCdAudio cd = [&] {
         if (!opts.music_dir.empty()) return rd::headless::TocCdAudio::from_music_dir(opts.music_dir);
@@ -426,13 +432,54 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
     if (audio_ok) ctx.services.audio = &sdl_audio;
     else ctx.services.audio_device_failed = true;
     ctx.services.input = &input_proxy;
-    ctx.services.vfs = &track_vfs;
+    ctx.services.vfs = &audio_vfs;
     ctx.services.cd_audio = &cd;
     ctx.services.automatic_music = audio_ok;
     ctx.services.network = opts.net;
 
     rd::ui::MenuSfxPlayer menu_sfx;
-    if (audio_ok) (void)menu_sfx.load(files);
+    EnhancedProfileExtension enh_profile(profile_path);
+    std::string enh_err;
+    if (!enh_profile.load(&enh_err)) {
+        throw std::runtime_error("Enhanced profile load failed: " + enh_err);
+    }
+    enh_profile.ensure_ghosts_dir();
+    rd::assets::PackOptions base_pack_options;
+    if (const auto* base = SDL_GetBasePath()) {
+        base_pack_options.app_packs = std::filesystem::path(base) / "packs";
+    }
+    if (!profile_path.empty()) base_pack_options.profile_packs = profile_path / "packs";
+    base_pack_options.cli_packs = opts.cli_packs;
+
+    auto current_pack_options = [&]() -> rd::assets::PackOptions {
+        auto packs = base_pack_options;
+        packs.enabled_packs = enh_profile.config().enabled_packs;
+        return packs;
+    };
+
+    PackMediaTargets media_targets{&cd, !explicit_music_source, &audio_vfs,
+                                   audio_ok ? &menu_sfx : nullptr, &intro_source};
+
+    // Load asset packs BEFORE engine.init() so TocCdAudio soundtrack overrides and
+    // AudioOverrideVfs SFX replacements are active from frame 0.
+    if (!enh_profile.config().enabled_packs.empty() || !opts.cli_packs.empty()) {
+        if (gl_active) {
+            const auto initial_reload = reload_enhanced_packs(
+                gl_api, current_pack_options(), artwork_store, hd_menu_renderer, race_renderer,
+                ui_renderer, false, &media_targets);
+            for (const auto& message : initial_reload.diagnostics) {
+                std::cerr << "Asset pack: " << message << '\n';
+            }
+        } else {
+            rd::assets::AssetRegistry media_reg;
+            media_reg.load(current_pack_options());
+            const auto media_res = apply_pack_media_overrides(media_reg, media_targets);
+            for (const auto& message : media_res.diagnostics) {
+                std::cerr << "Asset pack: " << message << '\n';
+            }
+        }
+    }
+    if (audio_ok && !menu_sfx.loaded()) (void)menu_sfx.load(audio_vfs);
 
     // Wire Enhanced Clay Network Game Dialog when running interactively with OpenGL.
     const EnhancedConfig* active_cfg_ptr = nullptr;
@@ -671,25 +718,6 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
     profile.load(engine);
     profile.preserve_original_display(ctx.menu);
 
-    EnhancedProfileExtension enh_profile(profile_path);
-    std::string enh_err;
-    if (!enh_profile.load(&enh_err)) {
-        throw std::runtime_error("Enhanced profile load failed: " + enh_err);
-    }
-    enh_profile.ensure_ghosts_dir();
-    rd::assets::PackOptions base_pack_options;
-    if (const auto* base = SDL_GetBasePath()) {
-        base_pack_options.app_packs = std::filesystem::path(base) / "packs";
-    }
-    if (!profile_path.empty()) base_pack_options.profile_packs = profile_path / "packs";
-    base_pack_options.cli_packs = opts.cli_packs;
-
-    auto current_pack_options = [&]() -> rd::assets::PackOptions {
-        auto packs = base_pack_options;
-        packs.enabled_packs = enh_profile.config().enabled_packs;
-        return packs;
-    };
-
     auto build_pack_menu_entries = [&]() -> std::vector<PackMenuEntry> {
         std::vector<std::string> diag;
         const auto found = rd::assets::discover_packs(current_pack_options(), &diag);
@@ -705,14 +733,6 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
         return entries;
     };
 
-    if (gl_active && (!enh_profile.config().enabled_packs.empty() || !opts.cli_packs.empty())) {
-        const auto initial_reload = reload_enhanced_packs(
-            gl_api, current_pack_options(), artwork_store, hd_menu_renderer, race_renderer,
-            ui_renderer, false);
-        for (const auto& message : initial_reload.diagnostics) {
-            std::cerr << "Asset pack: " << message << '\n';
-        }
-    }
     active_cfg_ptr = &enh_profile.config();
     // Settings, the network dialog and the HD side of a wipe can still draw in Classic.
     EnhancedConfig classic_cfg;
@@ -1299,9 +1319,13 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                 }
                 const auto rr = reload_enhanced_packs(
                     gl_api, current_pack_options(), artwork_store, hd_menu_renderer, race_renderer,
-                    ui_renderer, pending_reload_keep_on_error);
+                    ui_renderer, pending_reload_keep_on_error, &media_targets);
                 for (const auto& message : rr.diagnostics) {
                     std::cerr << "Asset pack reload: " << message << '\n';
+                }
+                if (rr.applied && !explicit_music_source && !ctx.game.in_race) {
+                    (void)engine.check_cd_media_present();
+                    (void)engine.init_cd_tracks();
                 }
                 hd_menu_renderer.set_artwork_enabled(!classic_graphics);
                 race_renderer.set_artwork_enabled(!classic_graphics);
@@ -1785,12 +1809,32 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                         drew_hd_menu = render_hd_menu(0);
                     }
                     if (!drew_hd_menu) {
-                        if (classic_graphics ||
-                            !hd_menu_renderer.render_loading(ui_renderer, ctx,
-                                                             video_proxy.last_frame(), fb_w, fb_h,
-                                                             cfg, 0)) {
-                            ui_renderer.draw_frame_4_3(fb_w, fb_h, video_proxy.last_frame(),
-                                                       cfg.menu_filter);
+                        bool drew_hd_intro = false;
+                        if (!classic_graphics && ctx.intro.elapsed > 0.0) {
+                            const auto fade = rd::assets::evaluate_intro_fade(ctx.intro.elapsed,
+                                                                              ctx.intro.frame);
+                            if (fade.draw_movie) {
+                                const auto coord = rd::assets::map_intro_frame(ctx.intro.frame);
+                                u64 cache_key = 0;
+                                if (const auto* frame_img = intro_source.get_frame(
+                                        coord.clip_index, coord.clip_frame, &cache_key)) {
+                                    ui_renderer.draw_rgba_4_3(
+                                        fb_w, fb_h, static_cast<u32>(frame_img->width),
+                                        static_cast<u32>(frame_img->height), frame_img->pixels,
+                                        cache_key, cfg.menu_filter, fade.r, fade.g, fade.b,
+                                        fade.mix_t, 0);
+                                    drew_hd_intro = true;
+                                }
+                            }
+                        }
+                        if (!drew_hd_intro) {
+                            if (classic_graphics ||
+                                !hd_menu_renderer.render_loading(ui_renderer, ctx,
+                                                                 video_proxy.last_frame(), fb_w,
+                                                                 fb_h, cfg, 0)) {
+                                ui_renderer.draw_frame_4_3(fb_w, fb_h, video_proxy.last_frame(),
+                                                           cfg.menu_filter);
+                            }
                         }
                     }
                 }

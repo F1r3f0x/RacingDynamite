@@ -2,6 +2,7 @@
 #include "../enhanced/src/enhanced_sdl_input.hpp"
 
 #include <rd/assets/asset_registry.hpp>
+#include <rd/assets/intro_clip_source.hpp>
 #include <rd/core/engine.hpp>
 #include <rd/core/formats/persistence_formats.hpp>
 #include <rd/core/gfx/menu_widgets.h>
@@ -2713,6 +2714,187 @@ int main(int argc, char** argv) {
             run_seam_stitcher_gl_check(renderer, gl);
             run_instant_classic_toggle_check(renderer, gl);
             run_hd_in_game_menu_checks(gl, ui_renderer);
+
+            // Phase 5: HD Intro Video PNG sequence playback, fades, clip boundary hold, Classic bypass & skip.
+            {
+                auto write_1x1_png = [](const std::filesystem::path& path, rd::u8 r, rd::u8 g,
+                                        rd::u8 b) {
+                    auto crc32 = [](const rd::u8* data, std::size_t len) -> rd::u32 {
+                        rd::u32 c = 0xFFFFFFFFu;
+                        for (std::size_t i = 0; i < len; ++i) {
+                            c ^= data[i];
+                            for (int k = 0; k < 8; ++k) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
+                        }
+                        return c ^ 0xFFFFFFFFu;
+                    };
+                    auto push_be32 = [](std::vector<rd::u8>& v, rd::u32 x) {
+                        v.push_back(static_cast<rd::u8>((x >> 24) & 0xFF));
+                        v.push_back(static_cast<rd::u8>((x >> 16) & 0xFF));
+                        v.push_back(static_cast<rd::u8>((x >> 8) & 0xFF));
+                        v.push_back(static_cast<rd::u8>(x & 0xFF));
+                    };
+                    auto push_chunk = [&](std::vector<rd::u8>& v, const char tag[4],
+                                          const std::vector<rd::u8>& payload) {
+                        push_be32(v, static_cast<rd::u32>(payload.size()));
+                        const std::size_t start = v.size();
+                        v.insert(v.end(), tag, tag + 4);
+                        v.insert(v.end(), payload.begin(), payload.end());
+                        push_be32(v, crc32(v.data() + start, v.size() - start));
+                    };
+                    std::vector<rd::u8> png = {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
+                    push_chunk(png, "IHDR", {0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0});
+                    const rd::u8 raw[5] = {0, r, g, b, 255};
+                    rd::u32 s1 = 1, s2 = 0;
+                    for (rd::u8 x : raw) {
+                        s1 = (s1 + x) % 65521u;
+                        s2 = (s2 + s1) % 65521u;
+                    }
+                    std::vector<rd::u8> z = {0x78, 0x01, 0x01, 0x05, 0x00, 0xFA, 0xFF,
+                                             raw[0], raw[1], raw[2], raw[3], raw[4]};
+                    push_be32(z, (s2 << 16) | s1);
+                    push_chunk(png, "IDAT", z);
+                    push_chunk(png, "IEND", {});
+                    std::filesystem::create_directories(path.parent_path());
+                    std::ofstream out(path, std::ios::binary);
+                    out.write(reinterpret_cast<const char*>(png.data()),
+                              static_cast<std::streamsize>(png.size()));
+                    require(out.good(), "failed to write intro PNG");
+                };
+
+                const char* scratch = std::getenv("RACING_BUILD_SCRATCH");
+                const std::filesystem::path root =
+                    (scratch && *scratch ? std::filesystem::path(scratch)
+                                         : std::filesystem::temp_directory_path()) /
+                    ("rd_intro_gl_test_" +
+                     std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+                const auto pack_dir = root / "pack";
+                for (int i = 0; i < 150; ++i) {
+                    char buf[32];
+                    std::snprintf(buf, sizeof(buf), "frame_%04d.png", i);
+                    const rd::u8 r = (i == 0) ? 255 : 0;
+                    const rd::u8 g = (i == 149) ? 255 : 0;
+                    const rd::u8 b = (i == 0) ? 255 : ((i == 149) ? 192 : 255);
+                    write_1x1_png(pack_dir / "video" / "ign1" / buf, r, g, b);
+                }
+                {
+                    std::ofstream mf(pack_dir / "pack.json", std::ios::binary);
+                    mf << R"({"schema_version":1,"id":"intro_gl","video":{"video.intro.ign1":{"kind":"png_sequence","dir":"video/ign1","frame_count":150,"fps":18.0}}})";
+                }
+                rd::assets::PackOptions popts;
+                popts.cli_packs = {pack_dir};
+                rd::assets::AssetRegistry reg;
+                reg.load(popts);
+                require(reg.find_intro_video("video.intro.ign1") != nullptr,
+                        "intro GL test pack failed to load");
+                rd::assets::PngSequenceIntroSource intro_src;
+                intro_src.configure_from_registry(reg);
+
+                rd::enhanced::EnhancedClock iclk;
+                rd::enhanced::EnhancedVideoProxy ivid;
+                rd::headless::HeadlessInputSource iraw;
+                rd::enhanced::EnhancedInputProxy iinp(iraw);
+                rd::EngineContext ictx;
+                ictx.services.clock = &iclk;
+                ictx.services.video = &ivid;
+                ictx.services.input = &iinp;
+                ictx.services.vfs = &vfs;
+                rd::Engine ieng(ictx);
+                require(ieng.init(), "intro GL test engine.init failed");
+                ictx.intro.requested = true;
+
+                auto read_center = [&]() {
+                    std::array<rd::u8, 4> px{};
+                    gl.ReadPixels(640, 360, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
+                    return std::array<rd::u8, 3>{px[0], px[1], px[2]};
+                };
+                auto render_intro_frame = [&](bool classic) {
+                    if (!classic && ictx.intro.elapsed > 0.0) {
+                        const auto fade = rd::assets::evaluate_intro_fade(ictx.intro.elapsed,
+                                                                          ictx.intro.frame);
+                        if (fade.draw_movie) {
+                            const auto coord = rd::assets::map_intro_frame(ictx.intro.frame);
+                            rd::u64 ck = 0;
+                            if (const auto* img = intro_src.get_frame(coord.clip_index,
+                                                                      coord.clip_frame, &ck)) {
+                                ui_renderer.draw_rgba_4_3(1280, 720, img->width, img->height,
+                                                          img->pixels, ck,
+                                                          rd::enhanced::MenuFilter::nearest,
+                                                          fade.r, fade.g, fade.b, fade.mix_t, 0);
+                                return true;
+                            }
+                        }
+                    }
+                    ui_renderer.draw_indexed_4_3(1280, 720, 320, 200,
+                                                 ictx.primary_surface.pixels,
+                                                 ictx.primary_surface.palette, 0,
+                                                 rd::enhanced::MenuFilter::nearest, 0);
+                    return false;
+                };
+
+                // Press Enter on Language Selection (page 24) to start the intro;
+                // hold across the tick before releasing so rd_keyboard_poll sees the press edge.
+                iraw.push_key({0x1C, true});
+                for (int step = 0; step < 5 && ictx.intro.elapsed == 0.0; ++step) {
+                    iclk.advance_realtime_ns(28'000'000ull);
+                    require(ieng.tick(), "intro entry tick failed");
+                }
+                iraw.push_key({0x1C, false});
+                require(ictx.intro.elapsed > 0.0, "engine never entered intro");
+                require(!render_intro_frame(false), "frame 0 must not draw HD movie");
+
+                bool saw_fade = false, saw_unblended = false, saw_boundary_hold = false,
+                     saw_clip1_fallback = false;
+                for (int step = 0; step < 1200 && ictx.intro.elapsed > 0.0; ++step) {
+                    iclk.advance_realtime_ns(28'000'000ull);
+                    require(ieng.tick(), "intro tick failed");
+                    if (ictx.intro.frame == 1 && !saw_fade) {
+                        if (render_intro_frame(false)) {
+                            const auto c = read_center();
+                            saw_fade = (c[0] > 200 && c[1] > 10 && c[2] > 200);
+                        }
+                    }
+                    if (ictx.intro.frame == 30 && !saw_unblended) {
+                        require(render_intro_frame(false),
+                                "frame 30 must draw unblended HD movie");
+                        const auto c = read_center();
+                        require(c[0] < 10 && c[1] < 10 && c[2] > 240,
+                                "frame 30 must render pure blue IGN1 frame 29");
+                        saw_unblended = true;
+                    }
+                    if (ictx.intro.frame == 150 && ictx.intro.clip == 1 && !saw_boundary_hold) {
+                        require(render_intro_frame(false), "boundary frame 150 must hold IGN1");
+                        const auto c = read_center();
+                        require(c[0] < 30 && c[1] > 200 && c[2] > 150,
+                                "boundary frame 150 must render IGN1 frame 149 (cyan)");
+                        saw_boundary_hold = true;
+                        // Classic bypass at the exact same frame must fall back to retail CDP.
+                        require(!render_intro_frame(true), "classic_graphics must bypass HD intro");
+                    }
+                    if (ictx.intro.frame == 151 && ictx.intro.clip == 1) {
+                        require(!render_intro_frame(false),
+                                "frame 151 in unoverridden IGN2 must fall back to retail CDP");
+                        saw_clip1_fallback = true;
+                        break;
+                    }
+                }
+                require(saw_fade && saw_unblended && saw_boundary_hold && saw_clip1_fallback,
+                        "intro GL test missed expected phase(s): fade=" +
+                            std::to_string(saw_fade) + " unblended=" +
+                            std::to_string(saw_unblended) + " hold=" +
+                            std::to_string(saw_boundary_hold) + " fallback=" +
+                            std::to_string(saw_clip1_fallback) + " frame=" +
+                            std::to_string(ictx.intro.frame) + " clip=" +
+                            std::to_string(ictx.intro.clip) + " elapsed=" +
+                            std::to_string(ictx.intro.elapsed));
+                require(gl.GetError() == GL_NO_ERROR, "intro GL test produced GL error");
+                // Player skip stops HD movie cleanly.
+                ictx.intro.elapsed = 1278.0;
+                require(!rd::assets::evaluate_intro_fade(ictx.intro.elapsed, ictx.intro.frame).draw_movie,
+                        "skip must stop drawing HD movie");
+                std::error_code rm_ec;
+                std::filesystem::remove_all(root, rm_ec);
+                std::cout << "  [OK] Phase 5 HD intro PNG sequence (fade, boundary hold, IGN2 fallback, Classic bypass, skip)\n";
+            }
 
             // Smoke-check GlUiRenderer::draw_perf_overlay with populated telemetry
             rd::enhanced::PerfOverlayData perf{};

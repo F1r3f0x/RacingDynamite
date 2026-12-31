@@ -501,9 +501,10 @@ pkg_check_modules(ASSET_DEPS REQUIRED IMPORTED_TARGET libpng>=1.6 nlohmann_json)
 add_library(rd_assets_core STATIC
     assets/src/asset_registry.cpp
     assets/src/asset_exporter.cpp
+    assets/src/intro_clip_source.cpp
 )
 target_include_directories(rd_assets_core PUBLIC assets/include)
-target_link_libraries(rd_assets_core PUBLIC rd_core PRIVATE PkgConfig::ASSET_DEPS)
+target_link_libraries(rd_assets_core PUBLIC rd_core PRIVATE PkgConfig::ASSET_DEPS PkgConfig::CD_DEPS)
 target_compile_options(rd_assets_core PRIVATE ${RD_COMMON_FLAGS})
 
 add_library(rd_launcher STATIC
@@ -528,6 +529,7 @@ add_library(rd_enhanced STATIC
     enhanced/src/interpolation.cpp
     enhanced/src/track_seam_stitcher.cpp
     enhanced/src/track_overlay_vfs.cpp
+    enhanced/src/audio_override_vfs.cpp
 )
 target_include_directories(rd_enhanced PUBLIC enhanced/include)
 target_link_libraries(rd_enhanced PUBLIC rd_core rd_ui_core PRIVATE PkgConfig::CD_DEPS)
@@ -713,7 +715,7 @@ if(RD_BUILD_SDL3)
 endif()
 
 add_executable(rd_assets_tests tests/test_assets.cpp)
-target_link_libraries(rd_assets_tests PRIVATE rd_assets_core rd_backend_headless PkgConfig::ASSET_DEPS)
+target_link_libraries(rd_assets_tests PRIVATE rd_assets_core rd_backend_headless PkgConfig::ASSET_DEPS PkgConfig::CD_DEPS)
 target_compile_options(rd_assets_tests PRIVATE ${RD_COMMON_FLAGS})
 target_link_options(rd_assets_tests PRIVATE ${RD_LINK_FLAGS})
 add_test(NAME rd_assets_tests COMMAND rd_assets_tests)

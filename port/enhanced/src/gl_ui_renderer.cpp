@@ -276,6 +276,16 @@ void GlUiRenderer::draw_indexed_4_3(int fb_w, int fb_h, u32 width, u32 height,
                               target_fbo);
 }
 
+void GlUiRenderer::draw_rgba_4_3(int fb_w, int fb_h, u32 width, u32 height,
+                                 std::span<const u8> rgba, u64 cache_key, MenuFilter filter,
+                                 float fade_r, float fade_g, float fade_b, float fade_mix,
+                                 GLuint target_fbo) {
+    const auto blit_filter =
+        (filter == MenuFilter::linear) ? rd::ui::BlitFilter::linear : rd::ui::BlitFilter::nearest;
+    blitter_.draw_rgba_4_3(fb_w, fb_h, width, height, rgba, cache_key, blit_filter, fade_r, fade_g,
+                           fade_b, fade_mix, target_fbo);
+}
+
 void GlUiRenderer::draw_frame_4_3(int fb_w, int fb_h, const CapturedFrame& frame,
                                   MenuFilter filter, GLuint target_fbo) {
     draw_indexed_4_3(fb_w, fb_h, frame.width, frame.height, frame.pixels, frame.palette,

@@ -71,6 +71,22 @@ std::filesystem::path resolve_track_file(const std::filesystem::path& dir, i32 t
     return best;
 }
 
+bool probe_audio_file(const std::filesystem::path& path, i32& out_len_frames) {
+    if (path.empty()) return false;
+    SF_INFO info{};
+    SNDFILE* sf = sf_open(path.c_str(), SFM_READ, &info);
+    if (!sf) return false;
+    sf_close(sf);
+    if ((info.channels != 1 && info.channels != 2) || info.samplerate <= 0 ||
+        !supported_audio_format(info.format) || info.frames <= 0) {
+        return false;
+    }
+    const i64 frames_44k =
+        (info.frames * cd_rate + info.samplerate - 1) / info.samplerate;
+    out_len_frames = static_cast<i32>(std::max<i64>(1, (frames_44k + sector - 1) / sector));
+    return true;
+}
+
 // A headless extraction can have no kernel TOC. File sectors already
 // include INDEX 00 gaps, so add only the lead-in and explicit PREGAPs.
 nlohmann::json cue_toc(const nlohmann::json& entries) {
@@ -122,11 +138,17 @@ struct TocCdAudio::Stream {
         }
         const i64 ch = info.channels;
         if (pos < begin || pos >= begin + valid) {
-            if (pos != begin + valid && sf_seek(file, pos, SEEK_SET) != pos) return false;
+            if (pos != begin + valid && sf_seek(file, pos, SEEK_SET) != pos) {
+                pair = {};
+                return true;
+            }
             begin = pos;
             const auto count = std::min<i64>(i64(pcm.size()) / ch, info.frames - pos);
             valid = sf_readf_short(file, pcm.data(), count);
-            if (valid <= 0) return false;
+            if (valid <= 0) {
+                pair = {};
+                return true;
+            }
         }
         if (ch == 1) {
             const i16 sample = pcm[pos - begin];
@@ -150,15 +172,41 @@ TocCdAudio TocCdAudio::from_music_dir(std::filesystem::path music_dir) {
 }
 
 bool TocCdAudio::probe_media() {
-    if (toc_.empty()) return media_present_;
-    std::error_code ec;
-    const bool use_dir = music_dir_mode_ || std::filesystem::is_directory(toc_, ec);
-    const bool ok = use_dir ? load_music_dir(toc_) : load_toc_json(toc_);
-    if (!ok && media_present_) set_tracks({}, 0);
+    bool ok = false;
+    if (!toc_.empty()) {
+        std::error_code ec;
+        const bool use_dir = music_dir_mode_ || std::filesystem::is_directory(toc_, ec);
+        ok = use_dir ? load_music_dir(toc_) : load_toc_json(toc_);
+    }
+    if (!ok && has_track_overrides()) {
+        ok = load_overrides_only();
+    }
+    if (!ok && !toc_.empty() && media_present_) set_tracks({}, 0);
     return media_present_;
 }
 
 TocCdAudio::~TocCdAudio() = default;
+
+void TocCdAudio::set_track_override(i32 track, std::filesystem::path path) {
+    if (track < 2 || track >= static_cast<i32>(track_overrides_.size())) return;
+    track_overrides_[static_cast<std::size_t>(track)] = std::move(path);
+}
+
+void TocCdAudio::clear_track_overrides() {
+    for (auto& p : track_overrides_) p.clear();
+}
+
+bool TocCdAudio::has_track_overrides() const noexcept {
+    for (const auto& p : track_overrides_) {
+        if (!p.empty()) return true;
+    }
+    return false;
+}
+
+std::filesystem::path TocCdAudio::resolved_track_file(i32 track) const {
+    if (track < 1 || static_cast<std::size_t>(track - 1) >= track_files_.size()) return {};
+    return track_files_[static_cast<std::size_t>(track - 1)];
+}
 
 void TocCdAudio::set_tracks(std::vector<hal::CdTrackInfo> tracks, i32 leadout) {
     media_present_ = valid_tracks(tracks, leadout);
@@ -172,10 +220,49 @@ void TocCdAudio::set_tracks(std::vector<hal::CdTrackInfo> tracks, i32 leadout) {
     playing_ = false;
     music_.clear();
     track_files_.clear();
+    track_is_override_.clear();
     stream_.reset();
     sample_ = 0;
     end_sample_ = 0;
     phase_ = rate_ = 0;
+}
+
+bool TocCdAudio::load_overrides_only() {
+    if (!has_track_overrides()) return false;
+    std::vector<hal::CdTrackInfo> tracks;
+    std::vector<std::filesystem::path> files;
+    std::vector<bool> is_override;
+    constexpr i32 data_start = 150;
+    constexpr i32 data_len = 150;
+    tracks.push_back({1, true, hal::CdMsf::from_frames(data_start), data_start, data_len});
+    files.emplace_back();
+    is_override.push_back(false);
+
+    i64 cursor = data_start + data_len;
+    for (i32 track = 2; track <= 99; ++track) {
+        const auto& ov = track_overrides_[static_cast<std::size_t>(track)];
+        if (ov.empty()) break;
+        i32 len_frames = 0;
+        if (!probe_audio_file(ov, len_frames)) break;
+        if (cursor + len_frames > 100 * 60 * 75) break;
+        tracks.push_back(
+            {track, false, hal::CdMsf::from_frames(i32(cursor)), i32(cursor), len_frames});
+        files.push_back(ov);
+        is_override.push_back(true);
+        cursor += len_frames;
+    }
+    if (tracks.size() < 2 || !valid_tracks(tracks, i32(cursor))) return false;
+    if (leadout_frame_ == i32(cursor) && music_.empty() && track_files_ == files &&
+        track_is_override_ == is_override &&
+        std::ranges::equal(tracks_, tracks, [](const auto& a, const auto& b) {
+            return a.start_frame == b.start_frame && a.is_data == b.is_data;
+        })) {
+        return true;
+    }
+    set_tracks(std::move(tracks), i32(cursor));
+    track_files_ = std::move(files);
+    track_is_override_ = std::move(is_override);
+    return true;
 }
 
 bool TocCdAudio::load_toc_json(const std::filesystem::path& path) {
@@ -185,14 +272,14 @@ bool TocCdAudio::load_toc_json(const std::filesystem::path& path) {
         const auto document = nlohmann::json::parse(input);
         const auto kernel = document.value("kernel_toc", nlohmann::json(nullptr));
         const auto toc = kernel.is_null() ? cue_toc(document.at("cue_tracks")) : kernel;
-        const auto leadout = toc.at("leadout_frame").get<i64>();
-        if (leadout <= 0 || leadout > 100 * 60 * 75) return false;
+        const auto base_leadout = toc.at("leadout_frame").get<i64>();
+        if (base_leadout <= 0 || base_leadout > 100 * 60 * 75) return false;
         std::vector<hal::CdTrackInfo> tracks;
         for (const auto& entry : toc.at("tracks")) {
             const auto number = entry.at("track").get<i64>();
             const auto start = entry.at("frame").get<i64>();
             const auto& type = entry.at("type");
-            if (number > 99 || number != i64(tracks.size() + 1) || start < 0 || start >= leadout ||
+            if (number > 99 || number != i64(tracks.size() + 1) || start < 0 || start >= base_leadout ||
                 (type != "audio" && type != "data"))
                 return false;
             tracks.push_back(
@@ -200,16 +287,52 @@ bool TocCdAudio::load_toc_json(const std::filesystem::path& path) {
         }
         for (std::size_t i = 0; i < tracks.size(); ++i)
             tracks[i].length_frames =
-                i32(i + 1 < tracks.size() ? tracks[i + 1].start_frame : leadout) - tracks[i].start_frame;
-        if (!valid_tracks(tracks, i32(leadout))) return false;
+                i32(i + 1 < tracks.size() ? tracks[i + 1].start_frame : base_leadout) -
+                tracks[i].start_frame;
+        if (!valid_tracks(tracks, i32(base_leadout))) return false;
+
+        const auto music_dir = path.parent_path() / "music";
+        std::vector<std::filesystem::path> files(tracks.size());
+        std::vector<bool> is_override(tracks.size(), false);
+        bool any_length_changed = false;
+        i64 cursor = tracks.front().start_frame;
+        for (std::size_t i = 0; i < tracks.size(); ++i) {
+            auto& t = tracks[i];
+            if (!t.is_data) {
+                const auto& ov = track_overrides_[static_cast<std::size_t>(t.track)];
+                i32 ov_len = 0;
+                if (!ov.empty() && probe_audio_file(ov, ov_len)) {
+                    files[i] = ov;
+                    is_override[i] = true;
+                    if (ov_len != t.length_frames) {
+                        t.length_frames = ov_len;
+                        any_length_changed = true;
+                    }
+                } else {
+                    files[i] = resolve_track_file(music_dir, t.track);
+                }
+            }
+            if (cursor + t.length_frames > 100 * 60 * 75) return false;
+            if (any_length_changed) {
+                t.start_frame = i32(cursor);
+                t.start_msf = hal::CdMsf::from_frames(t.start_frame);
+            }
+            cursor += t.length_frames;
+        }
+        const i32 leadout = any_length_changed ? i32(cursor) : i32(base_leadout);
+        if (!valid_tracks(tracks, leadout)) return false;
+
         // A repeated status query must not rewind a playing track. Track
         // indices and lengths follow from the validated starts and lead-out.
-        if (leadout_frame_ == leadout && music_ == path.parent_path() / "music" &&
+        if (leadout_frame_ == leadout && music_ == music_dir && track_files_ == files &&
+            track_is_override_ == is_override &&
             std::ranges::equal(tracks_, tracks, [](const auto& a, const auto& b) {
                 return a.start_frame == b.start_frame && a.is_data == b.is_data;
             })) return true;
-        set_tracks(std::move(tracks), i32(leadout));
-        music_ = path.parent_path() / "music";
+        set_tracks(std::move(tracks), leadout);
+        music_ = music_dir;
+        track_files_ = std::move(files);
+        track_is_override_ = std::move(is_override);
         return true;
     } catch (const nlohmann::json::exception&) {
         return false;
@@ -222,39 +345,44 @@ bool TocCdAudio::load_music_dir(const std::filesystem::path& music_dir) {
 
     std::vector<hal::CdTrackInfo> tracks;
     std::vector<std::filesystem::path> files;
+    std::vector<bool> is_override;
     // Track 1 is the virtual CD data track (standard 2-second lead-in + 2-second placeholder).
     constexpr i32 data_start = 150;
     constexpr i32 data_len = 150;
     tracks.push_back({1, true, hal::CdMsf::from_frames(data_start), data_start, data_len});
     files.emplace_back();
+    is_override.push_back(false);
 
     i64 cursor = data_start + data_len;
     for (i32 track = 2; track <= 99; ++track) {
-        const auto path = resolve_track_file(music_dir, track);
-        if (path.empty()) break;
-        SF_INFO info{};
-        SNDFILE* sf = sf_open(path.c_str(), SFM_READ, &info);
-        if (!sf) break;
-        sf_close(sf);
-        if ((info.channels != 1 && info.channels != 2) || info.samplerate <= 0 ||
-            !supported_audio_format(info.format) || info.frames <= 0)
-            break;
-        const i64 frames_44k =
-            (info.frames * cd_rate + info.samplerate - 1) / info.samplerate;
-        const i64 len_frames = std::max<i64>(1, (frames_44k + sector - 1) / sector);
+        std::filesystem::path path;
+        i32 len_frames = 0;
+        bool ov_used = false;
+        const auto& ov = track_overrides_[static_cast<std::size_t>(track)];
+        if (!ov.empty() && probe_audio_file(ov, len_frames)) {
+            path = ov;
+            ov_used = true;
+        } else {
+            path = resolve_track_file(music_dir, track);
+            if (path.empty() || !probe_audio_file(path, len_frames)) break;
+        }
         if (cursor + len_frames > 100 * 60 * 75) break;
-        tracks.push_back({track, false, hal::CdMsf::from_frames(i32(cursor)), i32(cursor), i32(len_frames)});
-        files.push_back(path);
+        tracks.push_back(
+            {track, false, hal::CdMsf::from_frames(i32(cursor)), i32(cursor), len_frames});
+        files.push_back(std::move(path));
+        is_override.push_back(ov_used);
         cursor += len_frames;
     }
     if (tracks.size() < 2 || !valid_tracks(tracks, i32(cursor))) return false;
     if (leadout_frame_ == i32(cursor) && music_ == music_dir && track_files_ == files &&
+        track_is_override_ == is_override &&
         std::ranges::equal(tracks_, tracks, [](const auto& a, const auto& b) {
             return a.start_frame == b.start_frame && a.is_data == b.is_data;
         })) return true;
     set_tracks(std::move(tracks), i32(cursor));
     music_ = music_dir;
     track_files_ = std::move(files);
+    track_is_override_ = std::move(is_override);
     return true;
 }
 
@@ -267,11 +395,16 @@ bool TocCdAudio::query_track(i32 track, hal::CdTrackInfo& out) const noexcept {
 bool TocCdAudio::select_track(i32 track) {
     hal::CdTrackInfo t;
     if (!query_track(track, t) || t.is_data) return false;
-    if (music_.empty() || (stream_ && stream_->track == track)) return true;
+    const std::size_t idx = static_cast<std::size_t>(track - 1);
+    const bool is_ov = idx < track_is_override_.size() && track_is_override_[idx];
+    if (!is_ov && music_.empty() && (idx >= track_files_.size() || track_files_[idx].empty())) {
+        return true;
+    }
+    if (stream_ && stream_->track == track) return true;
     std::filesystem::path path;
-    if (std::size_t(track - 1) < track_files_.size() && !track_files_[track - 1].empty()) {
-        path = track_files_[track - 1];
-    } else {
+    if (idx < track_files_.size() && !track_files_[idx].empty()) {
+        path = track_files_[idx];
+    } else if (!music_.empty()) {
         path = resolve_track_file(music_, track);
     }
     if (path.empty()) return false;
@@ -281,7 +414,7 @@ bool TocCdAudio::select_track(i32 track) {
     if (!next->file || (info.channels != 1 && info.channels != 2) || info.samplerate <= 0 ||
         !supported_audio_format(info.format) || info.frames <= 0)
         return false;
-    if (!music_dir_mode_ && info.format == (SF_FORMAT_FLAC | SF_FORMAT_PCM_16) &&
+    if (!is_ov && !music_dir_mode_ && info.format == (SF_FORMAT_FLAC | SF_FORMAT_PCM_16) &&
         info.samplerate == cd_rate && info.channels == 2) {
         const auto gap = t.length_frames * sector - info.frames;
         if (gap != 0 && !(gap == 150 * sector && track < track_count())) return false;
@@ -298,6 +431,7 @@ bool TocCdAudio::seek_frame(i32 frame) {
     current_track_ = i32(next - tracks_.begin());
     current_frame_ = frame;
     sample_ = frame * sector;
+    end_sample_ = i64(leadout_frame_) * sector;
     phase_ = 0;
     playing_ = false;
     return true;
@@ -383,6 +517,8 @@ void TocCdAudio::mix_into(std::span<i16> stereo, u32 rate) {
         while (current_frame_ >=
                tracks_[current_track_ - 1].start_frame + tracks_[current_track_ - 1].length_frames) {
             if (!select_track(current_track_ + 1)) {
+                current_frame_ = std::max(0, tracks_[current_track_ - 1].start_frame +
+                                                 tracks_[current_track_ - 1].length_frames - 1);
                 playing_ = false;
                 return;
             }
