@@ -41,11 +41,11 @@ bool load_lft_font(std::span<const u8> data, LftFont& out) {
         if (offsets[i] == -1) {
             continue;
         }
-        g.present = true;
         if (offsets[i] >= 0) {
             const std::size_t off = static_cast<std::size_t>(offsets[i]);
             const std::size_t sz = static_cast<std::size_t>(widths[i]) * out.spacing;
             if (off <= pixel_base.size() && sz <= pixel_base.size() - off) {
+                g.present = true;
                 g.pixels.assign(
                     pixel_base.begin() + static_cast<std::ptrdiff_t>(off),
                     pixel_base.begin() + static_cast<std::ptrdiff_t>(off + sz));

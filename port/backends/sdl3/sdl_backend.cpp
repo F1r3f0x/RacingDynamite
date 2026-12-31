@@ -50,7 +50,12 @@ bool Backend::open() {
     // The launcher or edition picker can consume SDL's initial device events.
     int count = 0;
     if (auto* ids = SDL_GetJoysticks(&count)) {
-        for (int i = 0; i < count; ++i) attach_device(ids[i]);
+        for (int i = 0; i < count; ++i) {
+            if (SDL_IsGamepad(ids[i])) attach_device(ids[i]);
+        }
+        for (int i = 0; i < count; ++i) {
+            if (!SDL_IsGamepad(ids[i])) attach_device(ids[i]);
+        }
         SDL_free(ids);
     }
     // Audio_InitSoundSystem returns success with sound disabled on device failure.
@@ -86,7 +91,9 @@ hal::INetworkTransport::Setup Backend::network_dialog(std::string& endpoint, boo
 hal::INetworkTransport::Setup Backend::edit_endpoint(std::string& endpoint, bool retry) {
     using Setup = hal::INetworkTransport::Setup;
     const auto split = endpoint.find(':');
-    std::string fields[2] = {endpoint.substr(0, split), endpoint.substr(split + 1)};
+    std::string fields[2] = {
+        split == std::string::npos ? endpoint : endpoint.substr(0, split),
+        split == std::string::npos ? std::string{} : endpoint.substr(split + 1)};
     int field = 0;
     bool replace = true;
     auto paint = [&] {
@@ -315,6 +322,18 @@ void Backend::device_event(const SDL_Event& e) {
                 recompute_pad_keys();
             }
         }
+        {
+            int count = 0;
+            if (auto* ids = SDL_GetJoysticks(&count)) {
+                for (int i = 0; i < count; ++i) {
+                    if (SDL_IsGamepad(ids[i])) attach_device(ids[i]);
+                }
+                for (int i = 0; i < count; ++i) {
+                    if (!SDL_IsGamepad(ids[i])) attach_device(ids[i]);
+                }
+                SDL_free(ids);
+            }
+        }
         break;
     }
 }
@@ -362,10 +381,18 @@ void Backend::pump_events() {
                     if (btn == SDL_GAMEPAD_BUTTON_START) mapped = 1;       // Escape: pause / skip / cancel
                     else if (btn == SDL_GAMEPAD_BUTTON_BACK) mapped = 15;  // Tab: cycle results camera
                     else if (btn == SDL_GAMEPAD_BUTTON_SOUTH) {
-                        if (ui_hints_.confirm_prompt) mapped = ui_hints_.confirm_yes_scan;
-                        else if (ui_hints_.results_advance) mapped = 28;   // Enter: advance results
+                        if (ui_hints_.confirm_prompt) {
+                            mapped = ui_hints_.confirm_yes_scan;
+                            d.suppress_b0_until_release = true;
+                        } else if (ui_hints_.results_advance) {
+                            mapped = 28;   // Enter: advance results
+                            d.suppress_b0_until_release = true;
+                        }
                     } else if (btn == SDL_GAMEPAD_BUTTON_EAST) {
-                        if (ui_hints_.confirm_prompt) mapped = 49;         // N: decline prompt
+                        if (ui_hints_.confirm_prompt) {
+                            mapped = 49;         // N: decline prompt
+                            d.suppress_b1_until_release = true;
+                        }
                     }
                     d.button_scans[btn] = mapped;
                 } else {
@@ -456,11 +483,16 @@ hal::AnalogAxes Backend::axes(u32 index) const noexcept {
     const f32 brake = std::max({lt, dpad_d ? 1.f : 0.f, stick_down});
 
     u32 buttons = 0;
-    if (!ui_hints_.confirm_prompt) {
-        const bool b0 = btn(SDL_GAMEPAD_BUTTON_SOUTH) || btn(SDL_GAMEPAD_BUTTON_WEST) ||
+    const bool raw_b0 = btn(SDL_GAMEPAD_BUTTON_SOUTH) || btn(SDL_GAMEPAD_BUTTON_WEST) ||
                         btn(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
-        const bool b1 = btn(SDL_GAMEPAD_BUTTON_EAST) || btn(SDL_GAMEPAD_BUTTON_NORTH) ||
+    const bool raw_b1 = btn(SDL_GAMEPAD_BUTTON_EAST) || btn(SDL_GAMEPAD_BUTTON_NORTH) ||
                         btn(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER);
+    auto& md = const_cast<Device&>(d);
+    if (!raw_b0) md.suppress_b0_until_release = false;
+    if (!raw_b1) md.suppress_b1_until_release = false;
+    if (!ui_hints_.confirm_prompt) {
+        const bool b0 = raw_b0 && !md.suppress_b0_until_release;
+        const bool b1 = raw_b1 && !md.suppress_b1_until_release;
         buttons = u32(b0) | (u32(b1) << 1);
     }
     return {steer, throttle, brake, buttons, true};

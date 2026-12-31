@@ -202,6 +202,13 @@ void lifecycle() {
     CHECK(mixer.active_slots().empty());
     engine.shutdown();
     CHECK(!mixer.play(sample));
+    // Reject non-8-bit PCM and out-of-range volumes.
+    CHECK(mixer.configure(22050, 4));
+    auto bad_bits = std::make_shared<Sample>(*sample);
+    bad_bits->bits_per_sample = 16;
+    CHECK(!mixer.play(bad_bits));
+    CHECK(!mixer.play(sample, {.volume = -1}));
+    CHECK(!mixer.play(sample, {.volume = 65537}));
 }
 
 void retail_samples() {

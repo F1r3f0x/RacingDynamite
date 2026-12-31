@@ -106,6 +106,105 @@ void test_foundation() {
     assert(cs.leave() && cs.cursor() == 14u);
     assert(!cs.has_remaining() && cs.leave());
 
+    // ChunkStream hardening: len < 6 rejected, child end clamped to parent, depth > 64 rejected.
+    {
+        std::vector<rd::u8> bad_len(6, 0);
+        rd::BinaryWriter w(bad_len);
+        w.write_u16_le(0x1111u);
+        w.write_u32_le(5u);
+        rd::ChunkStream bad_cs(bad_len);
+        rd::u16 cid = 0;
+        assert(!bad_cs.enter(cid));
+
+        // Parent claims 12 bytes, child inside claims 20 bytes -> child end clamped to parent (12).
+        std::vector<rd::u8> clamp_bytes(24, 0xAA);
+        rd::BinaryWriter cw(clamp_bytes);
+        cw.write_u16_le(0x4D4Du);
+        cw.write_u32_le(12u);
+        cw.write_u16_le(0x2222u);
+        cw.write_u32_le(20u);
+        rd::ChunkStream clamp_cs(clamp_bytes);
+        assert(clamp_cs.enter(cid) && cid == 0x4D4Du);
+        assert(clamp_cs.enter(cid) && cid == 0x2222u);
+        assert(!clamp_cs.has_remaining());
+        assert(clamp_cs.leave() && clamp_cs.cursor() == 12u);
+        assert(clamp_cs.leave());
+
+        // Deep nesting > 64 must fail cleanly.
+        constexpr std::size_t kLevels = 66;
+        std::vector<rd::u8> deep_bytes(kLevels * 6, 0);
+        rd::BinaryWriter dw(deep_bytes);
+        for (std::size_t lvl = 0; lvl < kLevels; ++lvl) {
+            dw.write_u16_le(0x1000u);
+            dw.write_u32_le(static_cast<rd::u32>((kLevels - lvl) * 6));
+        }
+        rd::ChunkStream deep_cs(deep_bytes);
+        std::size_t entered = 0;
+        while (deep_cs.enter(cid)) ++entered;
+        assert(entered == 64);
+    }
+
+    // parse_3ds_mesh_f4 rejects out-of-bounds face vertex index (>= vcount).
+    {
+        auto push_chunk = [](std::vector<rd::u8>& buf, rd::u16 id, const std::vector<rd::u8>& body) {
+            const rd::u32 len = static_cast<rd::u32>(6 + body.size());
+            const std::size_t off = buf.size();
+            buf.resize(off + 6 + body.size());
+            rd::BinaryWriter w(std::span<rd::u8>(buf).subspan(off, 6));
+            w.write_u16_le(id);
+            w.write_u32_le(len);
+            if (!body.empty()) std::memcpy(buf.data() + off + 6, body.data(), body.size());
+        };
+        std::vector<rd::u8> vbody(2 + 3 * 12, 0);
+        rd::BinaryWriter vw(vbody);
+        vw.write_u16_le(3u);
+        std::vector<rd::u8> fbody(2 + 8, 0);
+        rd::BinaryWriter fw(fbody);
+        fw.write_u16_le(1u);
+        fw.write_u16_le(0u);
+        fw.write_u16_le(1u);
+        fw.write_u16_le(9u); // OOB (>= 3)
+        fw.write_u16_le(0u);
+        std::vector<rd::u8> mesh_inner;
+        push_chunk(mesh_inner, 0x4110u, vbody);
+        push_chunk(mesh_inner, 0x4120u, fbody);
+        std::vector<rd::u8> obj_inner = {'M', '\0'};
+        push_chunk(obj_inner, 0x4100u, mesh_inner);
+        std::vector<rd::u8> edit_inner;
+        push_chunk(edit_inner, 0x4000u, obj_inner);
+        std::vector<rd::u8> root_bytes;
+        push_chunk(root_bytes, 0x3D3Du, edit_inner);
+        std::vector<rd::u8> file_bytes;
+        push_chunk(file_bytes, 0x4D4Du, root_bytes);
+        std::vector<rd::formats::ImportedMesh> parsed;
+        assert(rd::formats::parse_3ds_mesh_f4(file_bytes, parsed));
+        assert(parsed.size() == 1 && parsed[0].faces.empty());
+    }
+
+    // load_lft_font marks glyph whose offset/pixels exceed pixel_base as present == false.
+    {
+        std::vector<rd::u8> lft(rd::formats::kLftHeaderSize + 8u, 0);
+        std::memcpy(lft.data(), "LFT\0", 4);
+        rd::BinaryWriter lw(std::span<rd::u8>(lft).subspan(4));
+        lw.write_u16_le(100u); // version
+        lw.write_u16_le(0u);   // field_06
+        lw.write_u16_le(2u);   // height
+        lw.write_u16_le(2u);   // spacing
+        // Glyph 0: offset 0, Glyph 1: offset 100 (OOB), rest: -1.
+        lw.write_i32_le(0);
+        lw.write_i32_le(100);
+        for (std::size_t i = 2; i < rd::formats::kLftGlyphCount; ++i) {
+            lw.write_i32_le(-1);
+        }
+        rd::BinaryWriter ww(std::span<rd::u8>(lft).subspan(1676));
+        ww.write_u16_le(2u); // width of glyph 0 (2x2 = 4 bytes <= 8)
+        ww.write_u16_le(2u); // width of glyph 1 (offset 100 > 8 -> not present)
+        rd::formats::LftFont font{};
+        assert(rd::formats::load_lft_font(lft, font));
+        assert(font.glyphs[0].present);
+        assert(!font.glyphs[1].present);
+    }
+
     rd::LogService log;
     std::string captured;
     log.set_echo_sink([&](std::string_view s) { captured.append(s); });

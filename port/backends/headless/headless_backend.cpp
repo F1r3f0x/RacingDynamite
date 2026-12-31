@@ -1,5 +1,7 @@
 #include "headless_backend.hpp"
 
+#include <rd/core/foundation/vfs_file.hpp>
+
 #include <algorithm>
 #include <cctype>
 #include <cerrno>
@@ -106,16 +108,19 @@ bool PosixCaseInsensitiveVfs::exists(std::string_view rel_path) const {
 }
 
 bool PosixCaseInsensitiveVfs::file_size(std::string_view path, std::size_t& size) const {
-    std::ifstream file(resolve_case_insensitive(path), std::ios::binary | std::ios::ate);
-    const std::streamoff end = file.tellg();
-    if (!file || end < 0 || static_cast<std::uintmax_t>(end) > SIZE_MAX) return false;
-    size = static_cast<std::size_t>(end);
+    const auto resolved = resolve_case_insensitive(path);
+    std::error_code ec;
+    if (resolved.empty() || !std::filesystem::is_regular_file(resolved, ec) || ec) return false;
+    const auto sz = std::filesystem::file_size(resolved, ec);
+    if (ec || sz > SIZE_MAX) return false;
+    size = static_cast<std::size_t>(sz);
     return true;
 }
 
 bool PosixCaseInsensitiveVfs::read_file(std::string_view rel_path, std::vector<u8>& out) const {
     const auto resolved = resolve_case_insensitive(rel_path);
-    if (resolved.empty()) return false;
+    std::error_code ec;
+    if (resolved.empty() || !std::filesystem::is_regular_file(resolved, ec) || ec) return false;
     std::ifstream ifs(resolved, std::ios::binary | std::ios::ate);
     if (!ifs) return false;
     const std::streamsize sz = ifs.tellg();
@@ -131,20 +136,62 @@ bool PosixCaseInsensitiveVfs::read_file(std::string_view rel_path, std::vector<u
 
 bool PosixCaseInsensitiveVfs::write_user_file(std::string_view rel_path, std::span<const u8> data) {
     if (user_root_.empty()) return false;
-    std::filesystem::path target = user_root_;
-    for (const auto& part : split_dos_path(rel_path)) {
-        if (part == "." || part == "..") return false;
-        target /= part;
-    }
+    std::string norm;
+    if (!normalize_vfs_path(rel_path, norm)) return false;
+    const auto parts = split_dos_path(norm);
+    if (parts.empty()) return false;
+
+    std::filesystem::path cur = user_root_;
     std::error_code ec;
-    std::filesystem::create_directories(target.parent_path(), ec);
-    if (ec) return false;
-    std::ofstream ofs(target, std::ios::binary | std::ios::trunc);
-    if (!ofs) return false;
-    if (!data.empty()) {
-        ofs.write(reinterpret_cast<const char*>(data.data()), static_cast<std::streamsize>(data.size()));
+    for (std::size_t i = 0; i < parts.size(); ++i) {
+        const auto& part = parts[i];
+        if (part == "." || part == "..") return false;
+        const std::filesystem::path direct = cur / part;
+        if (std::filesystem::exists(direct, ec) && !ec) {
+            cur = direct;
+            continue;
+        }
+        ec.clear();
+        const std::string needle = to_lower_ascii(part);
+        bool matched = false;
+        if (std::filesystem::is_directory(cur, ec) && !ec) {
+            for (const auto& entry : std::filesystem::directory_iterator(cur, ec)) {
+                if (ec) break;
+                if (to_lower_ascii(entry.path().filename().string()) == needle) {
+                    cur = entry.path();
+                    matched = true;
+                    break;
+                }
+            }
+        }
+        ec.clear();
+        if (!matched) {
+            cur = direct;
+        }
     }
-    return static_cast<bool>(ofs);
+
+    std::filesystem::create_directories(cur.parent_path(), ec);
+    if (ec) return false;
+    std::string tmpl = cur.string() + ".tmp.XXXXXX";
+    const int fd = ::mkstemp(tmpl.data());
+    if (fd < 0) return false;
+    std::size_t off = 0;
+    while (off < data.size()) {
+        const ssize_t n = ::write(fd, data.data() + off, data.size() - off);
+        if (n < 0) {
+            if (errno == EINTR) continue;
+            break;
+        }
+        if (n == 0) break;
+        off += static_cast<std::size_t>(n);
+    }
+    const bool sync_ok = (off == data.size()) && (::fsync(fd) == 0);
+    const bool close_ok = (::close(fd) == 0);
+    if (!sync_ok || !close_ok || ::rename(tmpl.c_str(), cur.c_str()) != 0) {
+        ::unlink(tmpl.c_str());
+        return false;
+    }
+    return true;
 }
 
 std::vector<std::string> PosixCaseInsensitiveVfs::list_dir(std::string_view rel_dir) const {

@@ -486,7 +486,7 @@ if(RD_SOFT_EXT80)
     )
     set_source_files_properties(${RD_EXT80_UNITS} PROPERTIES
         LANGUAGE CXX
-        COMPILE_OPTIONS "-Wno-write-strings;-Wno-deprecated;-Wno-missing-field-initializers;$<$<CXX_COMPILER_ID:Clang>:-Wno-c++11-narrowing>;$<$<CXX_COMPILER_ID:Clang>:-Wno-c99-extensions>;$<$<CXX_COMPILER_ID:GNU>:-Wno-narrowing>;$<$<CXX_COMPILER_ID:GNU>:-D_Static_assert=static_assert>;$<$<CXX_COMPILER_ID:GNU>:-D_Alignas=alignas>;$<$<CXX_COMPILER_ID:GNU>:-D_Thread_local=thread_local>;-idirafter;${CMAKE_CURRENT_SOURCE_DIR}/../decomp/include"
+        COMPILE_OPTIONS "-Wno-write-strings;-Wno-deprecated;-Wno-missing-field-initializers;$<$<CXX_COMPILER_ID:Clang>:-Wno-c++11-narrowing>;$<$<CXX_COMPILER_ID:Clang>:-Wno-c99-extensions>;$<$<CXX_COMPILER_ID:Clang>:-Wno-c11-extensions>;$<$<CXX_COMPILER_ID:GNU>:-Wno-narrowing>;$<$<CXX_COMPILER_ID:GNU>:-D_Static_assert=static_assert>;$<$<CXX_COMPILER_ID:GNU>:-D_Alignas=alignas>;$<$<CXX_COMPILER_ID:GNU>:-D_Thread_local=thread_local>;-idirafter;${CMAKE_CURRENT_SOURCE_DIR}/../decomp/include"
     )
 endif()
 

@@ -70,7 +70,8 @@ void AudioEngine::shutdown() {
 
 u32 AudioEngine::play(std::shared_ptr<const formats::SoundSampleData> sample, SoundRequest request) {
     if (!rate_ || disabled() || !sample || count_ == 256 || sample->length <= 0 ||
-        u32(sample->length) > sample->pcm.size())
+        sample->bits_per_sample != 8 || u32(sample->length) > sample->pcm.size() ||
+        request.volume < 0 || request.volume > 65536)
         return 0;
     if (request.loop_remaining && (sample->loop_start < 0 || sample->loop_length <= 0 ||
                                    i64(sample->loop_start) + sample->loop_length > sample->length))

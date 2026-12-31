@@ -25,6 +25,7 @@ using f64 = double;
 // Ignition relies on signed byte indices (fonts, delta PCM); enforce -fsigned-char on ARM & x86.
 static_assert(std::is_signed_v<char>, "port/core must be compiled with -fsigned-char");
 static_assert(sizeof(f32) == 4 && sizeof(f64) == 8, "IEEE-754 float/double sizes required");
+static_assert(std::endian::native == std::endian::little, "Little-endian host required");
 
 // Compact 32-bit pool index replacing 32-bit raw pointers in command streams & spatial grids.
 template <typename Tag>

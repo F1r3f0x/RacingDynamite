@@ -1,5 +1,6 @@
 #include <rd/core/hal/game_time.h>
 #include <rd/core/context.hpp>
+#include <cmath>
 #include <cstring>
 
 namespace rd {
@@ -55,6 +56,18 @@ void transfer(u8* car, u8* body, RacerState& r, RacerPhysics& p, bool read) {
     field(body, 0x1c0, p.contact_x, read);
     field(body, 0x1c8, p.contact_z, read);
 }
+bool finite_racer_state(const RacerState& r, const RacerPhysics& p) noexcept {
+    const f64 vals[] = {
+        r.pos_y, r.rear_slip_angle, p.front_slip_angle, r.lateral_lean, r.longitudinal_lean,
+        r.pitch, r.roll, r.race_time_snapshot, p.angle, p.yaw_rate, p.pos_x, p.pos_z,
+        p.velocity_x, p.velocity_z, p.speed, p.lateral_velocity, p.smoothed_steering,
+        p.traction_coefficient, p.engine_force, p.impact, p.contact_x, p.contact_z,
+    };
+    for (f64 v : vals) {
+        if (!std::isfinite(v) || std::abs(v) > 1e7) return false;
+    }
+    return true;
+}
 } // namespace
 
 void RaceWorldState::exchange_race(const RdMenuSession& session, hal::INetworkTransport& transport) {
@@ -79,8 +92,14 @@ void RaceWorldState::exchange_race(const RdMenuSession& session, hal::INetworkTr
                         static_cast<RaceWorldState*>(world)->notify(text, duration, interval, target);
                     }, this);
     for (std::size_t i = 0; i < n; ++i) {
+        const auto prev_r = racers[i];
+        const auto prev_p = physics[i];
         transfer(network_racers.data() + i * racer_stride, network_physics.data() + i * physics_stride,
                  racers[i], physics[i], true);
+        if (!finite_racer_state(racers[i], physics[i])) {
+            racers[i] = prev_r;
+            physics[i] = prev_p;
+        }
         if (racers[i].start_signal == 10 && !timing.skip) timing.skip = 1;
     }
 }

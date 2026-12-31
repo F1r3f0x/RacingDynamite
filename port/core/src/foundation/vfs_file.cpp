@@ -41,10 +41,7 @@ bool FileService::get_size(std::string_view path, std::size_t& out_size) {
     std::string norm;
     out_size = 0;
     if (!vfs_ || !normalize_vfs_path(path, norm)) return false;
-    std::vector<u8> buf;
-    if (!vfs_->read_file(norm, buf)) return false;
-    out_size = buf.size();
-    return true;
+    return vfs_->file_size(norm, out_size);
 }
 
 bool FileService::load_to_memory(std::string_view path, std::vector<u8>& out) {

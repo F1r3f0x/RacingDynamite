@@ -7,7 +7,7 @@
  * platforms produce identical 80-bit extended-precision results.
  */
 #ifndef RD_USE_SOFT_EXT80
-#if defined(__i386__) || defined(__x86_64__)
+#if (defined(__i386__) || defined(__x86_64__)) && defined(__LDBL_MANT_DIG__) && (__LDBL_MANT_DIG__ == 64)
 #define RD_USE_SOFT_EXT80 0
 #else
 #define RD_USE_SOFT_EXT80 1

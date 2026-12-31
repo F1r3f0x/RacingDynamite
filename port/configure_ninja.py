@@ -559,7 +559,7 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
                 if entry.startswith(f'build obj/c__{unit}.o: cc {unit}.c'):
                     rewritten.append(f'build obj/c__{unit}.o: cxx {unit}.c')
                     warn_flags = '-Wno-write-strings -Wno-deprecated -Wno-missing-field-initializers'
-                    warn_flags += ' -Wno-c++11-narrowing -Wno-c99-extensions' if '__clang__' in macros else ' -Wno-narrowing -D_Static_assert=static_assert -D_Alignas=alignas -D_Thread_local=thread_local'
+                    warn_flags += ' -Wno-c++11-narrowing -Wno-c99-extensions -Wno-c11-extensions' if '__clang__' in macros else ' -Wno-narrowing -D_Static_assert=static_assert -D_Alignas=alignas -D_Thread_local=thread_local'
                     rewritten.append(f'  cxxflags = $cxxflags -x c++ -I{PORT_ROOT}/core/src/race -idirafter {PORT_ROOT.parent}/decomp/include {warn_flags}')
                     prev_ext80 = True
                     matched = True

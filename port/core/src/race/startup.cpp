@@ -10,8 +10,13 @@ bool Engine::start_race(const formats::BtzSettings& s, bool viewer) {
         ctx_.world.load_error = std::move(reason);
         return false;
     };
-    if (s.difficulty_tier < 0 || s.difficulty_tier > 3 || s.track_index < 0 || s.track_index >= 7)
+    if (s.difficulty_tier < 0 || s.difficulty_tier > 3 || s.track_index < 0 || s.track_index >= 7 ||
+        s.num_racers < 1 || s.num_racers > 8)
         return fail("Invalid track selection");
+    for (i32 i = 0; i < s.num_racers; ++i) {
+        if (s.player_car_ids[i] < 0 || s.player_car_ids[i] > 10)
+            return fail("Invalid car selection");
+    }
     RaceWorldState world;
     // Vehicle setup runs before the race configures its display.
     world.scene.projection = last_race_projection_;

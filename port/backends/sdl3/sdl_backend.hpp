@@ -71,6 +71,8 @@ class Backend final : public hal::IClock,
         SDL_Gamepad* pad = nullptr;
         SDL_Joystick* stick = nullptr;
         std::array<u8, SDL_GAMEPAD_BUTTON_COUNT> button_scans{};
+        bool suppress_b0_until_release = false;
+        bool suppress_b1_until_release = false;
         void close();
     };
     std::array<Device, 2> devices_{};

@@ -31,7 +31,7 @@ public:
 private:
     struct Frame {
         u32 start = 0;
-        u32 length = 0;
+        u32 end = 0;
     };
 
     std::span<const u8> data_;

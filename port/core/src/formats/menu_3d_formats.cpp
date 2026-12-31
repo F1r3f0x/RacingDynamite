@@ -182,6 +182,7 @@ void rewrite_ext_tga(std::string& filename) {
 }
 
 void walk_3ds(ChunkStream& cs, std::vector<ImportedMesh>& meshes, std::vector<std::string>& textures) {
+    if (cs.depth() >= 64u) return;
     while (cs.has_remaining()) {
         u16 id = 0;
         if (!cs.enter(id)) break;
@@ -189,30 +190,37 @@ void walk_3ds(ChunkStream& cs, std::vector<ImportedMesh>& meshes, std::vector<st
             walk_3ds(cs, meshes, textures);
         } else if (id == 0x4000u) {
             ImportedMesh m{};
-            cs.read_cstring(m.name);
-            meshes.push_back(std::move(m));
-            walk_3ds(cs, meshes, textures);
+            if (cs.read_cstring(m.name)) {
+                meshes.push_back(std::move(m));
+                walk_3ds(cs, meshes, textures);
+            }
         } else if (id == 0x4110u && !meshes.empty()) {
             u16 count = 0;
             if (cs.read_u16(count)) {
-                meshes.back().vertices.resize(count);
+                auto& verts = meshes.back().vertices;
+                verts.clear();
+                verts.reserve(count);
                 for (u16 i = 0; i < count; ++i) {
-                    auto& v = meshes.back().vertices[i];
-                    cs.read_f32(v.x);
-                    cs.read_f32(v.y);
-                    cs.read_f32(v.z);
+                    float x = 0.0f, y = 0.0f, z = 0.0f;
+                    if (!cs.read_f32(x) || !cs.read_f32(y) || !cs.read_f32(z)) break;
+                    verts.push_back({x, y, z, 0.0f, 0.0f});
                 }
             }
         } else if (id == 0x4120u && !meshes.empty()) {
             u16 count = 0;
             if (cs.read_u16(count)) {
-                meshes.back().faces.resize(count);
+                auto& faces = meshes.back().faces;
+                const std::size_t vcount = meshes.back().vertices.size();
+                faces.clear();
+                faces.reserve(count);
                 for (u16 i = 0; i < count; ++i) {
                     u16 a = 0, b = 0, c = 0, flags = 0;
-                    cs.read_u16(a); cs.read_u16(b); cs.read_u16(c); cs.read_u16(flags);
-                    meshes.back().faces[i].i0 = a;
-                    meshes.back().faces[i].i1 = b;
-                    meshes.back().faces[i].i2 = c;
+                    if (!cs.read_u16(a) || !cs.read_u16(b) || !cs.read_u16(c) ||
+                        !cs.read_u16(flags)) {
+                        break;
+                    }
+                    if (a >= vcount || b >= vcount || c >= vcount) continue;
+                    faces.push_back(ImportedFace{a, b, c, 0, 0, 0, 0, 0, 0, {}});
                 }
             }
             walk_3ds(cs, meshes, textures);
@@ -220,8 +228,10 @@ void walk_3ds(ChunkStream& cs, std::vector<ImportedMesh>& meshes, std::vector<st
             u16 count = 0;
             if (cs.read_u16(count)) {
                 for (u16 i = 0; i < count && i < meshes.back().vertices.size(); ++i) {
-                    cs.read_f32(meshes.back().vertices[i].u);
-                    cs.read_f32(meshes.back().vertices[i].v);
+                    float u = 0.0f, v = 0.0f;
+                    if (!cs.read_f32(u) || !cs.read_f32(v)) break;
+                    meshes.back().vertices[i].u = u;
+                    meshes.back().vertices[i].v = v;
                 }
             }
         } else if (id == 0xA300u) {

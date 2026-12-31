@@ -8,6 +8,7 @@
 #include <poll.h>
 #include <string>
 #include <sys/socket.h>
+#include <time.h>
 #include <unistd.h>
 
 namespace rd::headless {
@@ -54,6 +55,10 @@ void TcpTransport::close_session() {
 void TcpTransport::seal() { release(listener_); }
 
 void TcpTransport::attach(int fd) {
+    if (peer_count() >= peers_.size()) {
+        release(fd);
+        return;
+    }
     int one = 1;
     setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
     peers_[peer_count()].fd = fd;
@@ -108,7 +113,23 @@ TcpTransport::Setup TcpTransport::open_session() {
         if (::connect(fd, sa, sizeof(addr))) {
             if (errno != EINPROGRESS) return fail();
             pollfd poller{fd, POLLOUT, 0};
-            int ready = ::poll(&poller, 1, 1500);
+            auto mono_ms = []() -> i64 {
+                timespec ts{};
+                clock_gettime(CLOCK_MONOTONIC, &ts);
+                return static_cast<i64>(ts.tv_sec) * 1000 + ts.tv_nsec / 1'000'000;
+            };
+            const i64 deadline = mono_ms() + 1500;
+            int ready = 0;
+            for (;;) {
+                const i64 rem = deadline - mono_ms();
+                if (rem <= 0) {
+                    ready = 0;
+                    break;
+                }
+                ready = ::poll(&poller, 1, static_cast<int>(rem));
+                if (ready < 0 && errno == EINTR) continue;
+                break;
+            }
             if (!ready) errno = ETIMEDOUT;
             if (ready <= 0) return fail();
             int error = 0;
@@ -156,6 +177,7 @@ void TcpTransport::service() {
     for (auto& p : peers_) {
         if (p.fd >= 0 && !p.pump()) {
             release(p.fd);
+            p = {};
             lost_ = true;
         }
     }
@@ -184,8 +206,11 @@ bool TcpTransport::send(u32 slot, std::span<const u8> payload) {
     p.output.push_back(u8(payload.size() >> 8));
     p.output.push_back(u8(payload.size()));
     p.output.insert(p.output.end(), payload.begin(), payload.end());
-    if (!p.flush()) lost_ = true;
-    return !lost_;
+    if (!p.flush()) {
+        lost_ = true;
+        return false;
+    }
+    return true;
 }
 
 std::size_t TcpTransport::receive(u32& slot, std::span<u8> dst) {

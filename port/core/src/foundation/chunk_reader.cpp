@@ -3,14 +3,22 @@
 namespace rd {
 
 bool ChunkStream::enter(u16& out_id) {
+    constexpr std::size_t kMaxDepth = 64u;
+    if (stack_.size() >= kMaxDepth) return false;
     const u32 start = cursor_;
+    const u32 parent_end = stack_.empty() ? static_cast<u32>(data_.size()) : stack_.back().end;
+    if (start > parent_end || parent_end - start < 6u) {
+        return false;
+    }
     u16 id = 0;
     u32 len = 0;
-    if (!read_u16(id) || !read_u32(len)) {
+    if (!read_u16(id) || !read_u32(len) || len < 6u) {
         cursor_ = start;
         return false;
     }
-    stack_.push_back(Frame{start, len});
+    const u64 raw_end = static_cast<u64>(start) + static_cast<u64>(len);
+    const u32 end = (raw_end < static_cast<u64>(parent_end)) ? static_cast<u32>(raw_end) : parent_end;
+    stack_.push_back(Frame{start, end});
     out_id = id;
     return true;
 }
@@ -19,16 +27,15 @@ bool ChunkStream::leave() {
     if (stack_.empty()) return false;
     const Frame top = stack_.back();
     stack_.pop_back();
-    const u64 end = static_cast<u64>(top.start) + static_cast<u64>(top.length);
-    cursor_ = (end <= data_.size()) ? static_cast<u32>(end) : static_cast<u32>(data_.size());
+    if (top.end > cursor_) {
+        cursor_ = top.end;
+    }
     return true;
 }
 
 bool ChunkStream::has_remaining() const noexcept {
     if (stack_.empty()) return false;
-    const Frame& top = stack_.back();
-    const u64 end = static_cast<u64>(top.start) + static_cast<u64>(top.length);
-    return end > static_cast<u64>(cursor_);
+    return stack_.back().end > cursor_;
 }
 
 bool ChunkStream::read_u8(u8& out) noexcept {
