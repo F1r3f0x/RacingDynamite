@@ -1,5 +1,7 @@
 #include <rd/launcher/validator.hpp>
 
+#include <rd/assets/tfx_patch.hpp>
+
 #include <algorithm>
 #include <array>
 #include <cctype>
@@ -291,6 +293,27 @@ ValidationReport validate_assets(const std::filesystem::path& assets_root) {
     report.music_tracks = std::max(disk_music_count, report.toc_valid ? toc_music_count : 0);
     if (report.music_tracks == 0) {
         report.notes.push_back("No soundtrack tracks found (optional; game launches without music).");
+    }
+
+    // Optional 3Dfx .TFX patch probe strictly within assets_root (no external dev fallbacks).
+    const auto tfx_sub = find_child_ci(assets_root, "3dfx", true);
+    rd::assets::TfxValidationReport tfx_rep{};
+    if (!tfx_sub.empty()) {
+        tfx_rep = rd::assets::validate_tfx_patch(tfx_sub);
+    }
+    if (!tfx_rep.valid) {
+        const auto data_tfx_rep = rd::assets::validate_tfx_patch(report.data_dir);
+        if (data_tfx_rep.valid ||
+            (data_tfx_rep.general_found + data_tfx_rep.tracks_found >
+             tfx_rep.general_found + tfx_rep.tracks_found)) {
+            tfx_rep = data_tfx_rep;
+        }
+    }
+    report.tfx_patch_valid = tfx_rep.valid;
+    report.tfx_general_found = tfx_rep.general_found;
+    report.tfx_tracks_found = tfx_rep.tracks_found;
+    if (tfx_rep.valid) {
+        report.tfx_dir = tfx_rep.root_dir;
     }
 
     report.valid = report.missing_items.empty();

@@ -15,6 +15,8 @@ struct LauncherConfig {
     std::string validated_at;
     bool data_valid = false;
     int music_tracks = 0;
+    std::filesystem::path tfx_dir;
+    bool tfx_valid = false;
 
     bool operator==(const LauncherConfig&) const = default;
 };

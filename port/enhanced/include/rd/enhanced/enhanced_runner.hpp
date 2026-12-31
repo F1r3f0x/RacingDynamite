@@ -17,6 +17,7 @@ namespace rd::enhanced {
 
 struct EnhancedRunOptions {
     std::filesystem::path assets_dir;
+    std::filesystem::path tfx_dir;
     std::filesystem::path music_dir;
     std::filesystem::path toc_override;
     std::filesystem::path music_override;

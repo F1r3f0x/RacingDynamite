@@ -3,6 +3,7 @@
 #include <rd/assets/asset_registry.hpp>
 #include <rd/assets/custom_content.hpp>
 #include <rd/assets/intro_clip_source.hpp>
+#include <rd/assets/tfx_patch.hpp>
 #include <rd/core/formats/audio_formats.hpp>
 #include <rd/core/formats/cdp_video.hpp>
 #include <rd/core/formats/images.hpp>
@@ -1322,6 +1323,203 @@ void test_phase7_custom_bundles(const fs::path& root) {
                 "unsupported obstacle tag 151 must be rejected");
     }
 }
+
+void write_synthetic_tfx_dir(const std::filesystem::path& root) {
+    for (std::size_t i = 0; i < rd::assets::kTfxGeneralCount; ++i) {
+        std::vector<rd::u8> data(rd::assets::kTfxGeneralSheetBytes, static_cast<rd::u8>(0x20u + i));
+        data[0] = static_cast<rd::u8>(0xA0u + i);
+        data[65535] = static_cast<rd::u8>(0xB0u + i);
+        const auto p = root / "general" / rd::assets::kTfxGeneralNames[i];
+        std::filesystem::create_directories(p.parent_path());
+        std::ofstream out(p, std::ios::binary);
+        out.write(reinterpret_cast<const char*>(data.data()), static_cast<std::streamsize>(data.size()));
+    }
+    for (std::size_t t = 0; t < rd::assets::kTfxTrackCount; ++t) {
+        const auto& spec = rd::assets::kTfxTrackSpecs[t];
+        // Round up to a multiple of 4 tiles (16 KiB strip) so 256-wide sub-tile indexing covers all tiles.
+        const std::size_t tiles = ((spec.min_tiles + 3u) / 4u) * 4u;
+        std::vector<rd::u8> data(tiles * rd::assets::kTfxTileBytes, 0u);
+        for (std::size_t tile = 0; tile < tiles; ++tile) {
+            const std::size_t off = (((tile & 0xFFFCu) << 6) + (tile & 3u)) << 6;
+            const rd::u8 val = static_cast<rd::u8>((t + 1u) * 20u + tile);
+            for (std::size_t row = 0; row < 64u; ++row) {
+                std::memset(data.data() + off + row * 256u, val, 64u);
+            }
+        }
+        const auto p = root / "levels" / spec.dir_name / spec.file_name;
+        std::filesystem::create_directories(p.parent_path());
+        std::ofstream out(p, std::ios::binary);
+        out.write(reinterpret_cast<const char*>(data.data()), static_cast<std::streamsize>(data.size()));
+    }
+}
+
+void test_tfx_patch(const std::filesystem::path& tmp) {
+    // 1. Sub-tile copy exact placement & bounds rejection
+    {
+        std::vector<rd::u8> dst(16u * 65536u, 0x11u);
+        std::vector<rd::u8> src(16384u, 0x00u);
+        const std::size_t src_off = (((3u & 0xFFFCu) << 6) + (3u & 3u)) << 6;
+        for (std::size_t row = 0; row < 64u; ++row) {
+            for (std::size_t col = 0; col < 64u; ++col) {
+                src[src_off + row * 256u + col] = static_cast<rd::u8>((row + col) & 0xFFu);
+            }
+        }
+        require(rd::assets::copy_tfx_subtile_64x64(dst, 0x58, src, 3), "subtile copy 0x58 failed");
+        const std::size_t dst_off = (((0x58u & 0xFFFCu) << 6) + (0x58u & 3u)) << 6;
+        for (std::size_t row = 0; row < 64u; ++row) {
+            for (std::size_t col = 0; col < 64u; ++col) {
+                require(dst[dst_off + row * 256u + col] == static_cast<rd::u8>((row + col) & 0xFFu),
+                        "subtile byte mismatch");
+            }
+        }
+        // Adjacent tile 0x59 untouched
+        const std::size_t adj_off = (((0x59u & 0xFFFCu) << 6) + (0x59u & 3u)) << 6;
+        require(dst[adj_off] == 0x11u, "adjacent tile corrupted");
+        require(!rd::assets::copy_tfx_subtile_64x64(dst, -1, src, 0), "negative dst accepted");
+        require(!rd::assets::copy_tfx_subtile_64x64(dst, 0x55, src, 4), "oob src accepted");
+        require(!rd::assets::copy_tfx_subtile_64x64(dst, 0x100, src, 0), "oob dst accepted");
+    }
+
+    // 2. Validation, symlink rejection, discovery precedence, and bundle loading
+    const auto tfx_dir = tmp / "tfx_valid";
+    write_synthetic_tfx_dir(tfx_dir);
+    const auto rep = rd::assets::validate_tfx_patch(tfx_dir);
+    require(rep.valid && rep.general_found == 6 && rep.tracks_found == 7,
+            "synthetic TFX patch should validate");
+
+    // Truncated general file fails validation
+    const auto tfx_bad = tmp / "tfx_bad";
+    write_synthetic_tfx_dir(tfx_bad);
+    {
+        std::ofstream out(tfx_bad / "general/DIVSPR.TFX", std::ios::binary | std::ios::trunc);
+        std::vector<rd::u8> short_buf(32768u, 1u);
+        out.write(reinterpret_cast<const char*>(short_buf.data()),
+                  static_cast<std::streamsize>(short_buf.size()));
+    }
+    require(!rd::assets::validate_tfx_patch(tfx_bad).valid, "truncated general TFX must fail");
+
+    // Unaligned track file fails validation
+    const auto tfx_unaligned = tmp / "tfx_unaligned";
+    write_synthetic_tfx_dir(tfx_unaligned);
+    {
+        std::ofstream out(tfx_unaligned / "levels/JAPAN/JAPAN.TFX",
+                          std::ios::binary | std::ios::trunc);
+        std::vector<rd::u8> odd_buf(12288u + 123u, 1u);
+        out.write(reinterpret_cast<const char*>(odd_buf.data()),
+                  static_cast<std::streamsize>(odd_buf.size()));
+    }
+    require(!rd::assets::validate_tfx_patch(tfx_unaligned).valid,
+            "unaligned track TFX must fail");
+
+    // Symlink file fails validation
+    const auto tfx_sym = tmp / "tfx_sym";
+    write_synthetic_tfx_dir(tfx_sym);
+    std::filesystem::remove(tfx_sym / "general/BOOM.TFX");
+    std::filesystem::create_symlink(tfx_dir / "general/BOOM.TFX", tfx_sym / "general/BOOM.TFX");
+    require(!rd::assets::validate_tfx_patch(tfx_sym).valid, "symlinked TFX must fail");
+
+    // Discovery precedence: explicit fails closed, saved beats assets/3dfx
+    const auto assets_fake = tmp / "assets_fake";
+    write_synthetic_tfx_dir(assets_fake / "3dfx");
+    require(rd::assets::discover_tfx_root(tfx_bad, assets_fake, tfx_dir, false).empty(),
+            "invalid explicit --3dfx-dir must fail closed");
+    require(rd::assets::discover_tfx_root({}, assets_fake, tfx_dir, false) == tfx_dir,
+            "saved_tfx_dir should win over assets/3dfx");
+    require(rd::assets::discover_tfx_root({}, assets_fake, {}, false) == (assets_fake / "3dfx"),
+            "assets/3dfx should be discovered");
+
+    rd::assets::TfxPatchBundle bundle;
+    std::string err;
+    require(bundle.load_from_dir(tfx_dir, &err) && bundle.loaded && bundle.generation == 1,
+            "bundle load failed: " + err);
+
+    // 3. Race composition across all 7 tracks (non-destructive on base)
+    for (rd::i32 track_id = 0; track_id < 7; ++track_id) {
+        rd::gfx::LisaTextures base;
+        std::vector<rd::u8> track_sheet(16u * 65536u, 0x05u);
+        std::vector<rd::u8> cars_sheet(65536u, 0x33u);
+        std::vector<rd::u8> names_sheet(65536u, 0x77u);
+        require(base.generate_mipmaps(0, track_sheet, 0), "base sheet 0");
+        require(base.generate_mipmaps(1, cars_sheet, 0), "base sheet 1");
+        for (rd::u32 s = 2; s < 8; ++s) {
+            std::vector<rd::u8> g(65536u, static_cast<rd::u8>(s));
+            require(base.generate_mipmaps(s, g, 0), "base general sheet");
+        }
+        require(base.generate_mipmaps(8, names_sheet, 0), "base sheet 8");
+
+        rd::gfx::LisaTextures composed;
+        require(rd::assets::compose_race_tfx_textures(base, track_id, bundle, composed),
+                "compose_race_tfx_textures failed for track " + std::to_string(track_id));
+
+        // Base must be 100% untouched
+        const auto base0 = base.sheets[0].mip_level(0);
+        require(std::all_of(base0.begin(), base0.end(), [](rd::u8 b) { return b == 0x05u; }),
+                "base track sheet was mutated!");
+        require(base.sheets[2].mip_level(0)[0] == 2u, "base general sheet was mutated!");
+
+        // Composed sheet 1 (CARS) and sheet 8 (names) preserved; sheets 2..7 replaced
+        require(composed.sheets[1].mip_level(0)[0] == 0x33u, "CARS sheet altered");
+        require(composed.sheets[8].mip_level(0)[0] == 0x77u, "names sheet altered");
+        for (std::size_t i = 0; i < rd::assets::kTfxGeneralCount; ++i) {
+            require(composed.sheets[2u + i].mip_level(0)[0] == static_cast<rd::u8>(0xA0u + i),
+                    "general TFX sheet not applied");
+        }
+
+        // Verify at least one track-specific patched tile and one unmapped tile
+        constexpr rd::i32 kSampleDst[7] = {0x55, 0xAC, 0x00, 0xA6, 0x1D, 0x4B, 0x20};
+        const std::size_t dst_off =
+            (((static_cast<std::size_t>(kSampleDst[track_id]) & 0xFFFCu) << 6) +
+             (static_cast<std::size_t>(kSampleDst[track_id]) & 3u)) << 6;
+        const rd::u8 expected_val = static_cast<rd::u8>((track_id + 1) * 20);
+        require(composed.sheets[0].mip_level(0)[dst_off] == expected_val,
+                "patched track tile mismatch on track " + std::to_string(track_id));
+        const std::size_t unmapped_off = (((0xFEu & 0xFFFCu) << 6) + (0xFEu & 3u)) << 6;
+        require(composed.sheets[0].mip_level(0)[unmapped_off] == 0x05u,
+                "unmapped track tile corrupted");
+    }
+
+    // 4. Menu TEST.PFM 29-sheet composition (non-destructive on base)
+    {
+        rd::gfx::LisaTextures base;
+        for (rd::u32 s = 0; s < 29u; ++s) {
+            std::vector<rd::u8> page(65536u, static_cast<rd::u8>(0x40u + s));
+            require(base.generate_mipmaps(s, page, 0), "menu base sheet");
+        }
+        rd::gfx::LisaTextures composed;
+        require(rd::assets::compose_menu_tfx_textures(base, bundle, composed),
+                "compose_menu_tfx_textures failed");
+        // Base untouched
+        const auto base5 = base.sheets[5].mip_level(0);
+        require(std::all_of(base5.begin(), base5.end(), [](rd::u8 b) { return b == 0x45u; }),
+                "menu base sheet 5 mutated");
+        // Page 5 local tiles 5..8 patched with CANADA.TFX tiles 0..3
+        for (int idx = 0; idx < 4; ++idx) {
+            const std::size_t tile = static_cast<std::size_t>(5 + idx);
+            const std::size_t off = (((tile & 0xFFFCu) << 6) + (tile & 3u)) << 6;
+            require(composed.sheets[5].mip_level(0)[off] == static_cast<rd::u8>(20 + idx),
+                    "menu page 5 patched tile mismatch");
+        }
+        // Page 5 local tile 0 untouched, CARS sheet 16 untouched, general 23..28 replaced
+        require(composed.sheets[5].mip_level(0)[0] == 0x45u, "menu page 5 tile 0 altered");
+        require(composed.sheets[16].mip_level(0)[0] == static_cast<rd::u8>(0x40u + 16u),
+                "menu CARS sheet altered");
+        for (std::size_t i = 0; i < rd::assets::kTfxGeneralCount; ++i) {
+            require(composed.sheets[23u + i].mip_level(0)[0] == static_cast<rd::u8>(0xA0u + i),
+                    "menu general TFX sheet not applied");
+        }
+    }
+
+    // 5. Live retail ../3DFX check if present in workspace
+    std::error_code ec;
+    if (std::filesystem::is_directory("../3DFX", ec)) {
+        const auto live_rep = rd::assets::validate_tfx_patch("../3DFX");
+        require(live_rep.valid && live_rep.general_found == 6 && live_rep.tracks_found == 7,
+                "live ../3DFX validation failed");
+        rd::assets::TfxPatchBundle live_bundle;
+        require(live_bundle.load_from_dir("../3DFX", &err) && live_bundle.loaded,
+                "live ../3DFX bundle load failed: " + err);
+    }
+}
 } // namespace
 
 int main() {
@@ -1338,7 +1536,8 @@ int main() {
         test_export_media_assets(tmp.root);
         test_phase6_textures(tmp.root);
         test_phase7_custom_bundles(tmp.root);
-        std::cout << "Asset pack order, discovery, validation, image/font/tex/audio/video/custom budget, fallback and exporters passed\n";
+        test_tfx_patch(tmp.root);
+        std::cout << "Asset pack order, discovery, validation, image/font/tex/audio/video/custom/3dfx budget, fallback and exporters passed\n";
         return 0;
     } catch (const std::exception& ex) {
         std::cerr << ex.what() << '\n';

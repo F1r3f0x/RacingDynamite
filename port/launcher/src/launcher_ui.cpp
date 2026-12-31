@@ -102,23 +102,25 @@ LauncherUiResult run_launcher_ui(rd::ui::UiHost& host,
                                   : "Select retail CD, CUE/BIN, ISO, or GOG media to begin.";
     bool status_is_error = false;
     bool editing_path = false;
+    bool browsing_tfx = false;
     std::string edit_buf;
 
     BrowseDialog dialog;
     AsyncExtraction extraction;
 
-    static constexpr std::array<const char*, 7> kItems = {
+    static constexpr std::array<const char*, 8> kItems = {
         "Browse Media File (.cue / .iso / game.gog / .exe)",
         "Browse Folder (GOG / Mounted CD / Assets)",
         "Detect Optical Drive (/dev/sr*)",
         "Type Source Path Manually",
         "Extract / Validate Assets",
+        "Import 3Dfx Patch Folder (Optional)",
         "Continue to Main Menu",
         "Exit",
     };
-    static constexpr std::array<const char*, 7> kItemIds = {
+    static constexpr std::array<const char*, 8> kItemIds = {
         "ln_browse_file", "ln_browse_dir", "ln_detect_cd", "ln_manual_path",
-        "ln_extract",     "ln_continue",   "ln_exit",
+        "ln_extract",     "ln_import_tfx", "ln_continue",  "ln_exit",
     };
     static constexpr SDL_DialogFileFilter kMediaFilters[] = {
         {"Game Media (cue/ins/iso/gog/bin/exe)", "cue;ins;iso;gog;bin;exe"},
@@ -126,22 +128,22 @@ LauncherUiResult run_launcher_ui(rd::ui::UiHost& host,
     };
 
     auto& clay = host.clay();
-    std::array<rd::u32, 7> item_ids{};
+    std::array<rd::u32, 8> item_ids{};
     for (std::size_t i = 0; i < kItemIds.size(); ++i) {
         item_ids[i] = clay.hash_id(kItemIds[i]).id;
     }
 
     rd::ui::FocusManager focus;
     auto sync_focus_items = [&](bool is_extracting) {
-        std::array<rd::ui::FocusItem, 7> fi{};
-        for (std::size_t i = 0; i < 7; ++i) {
-            const bool disabled = (i == 5 && !report.valid) || (is_extracting && i != 6);
+        std::array<rd::ui::FocusItem, 8> fi{};
+        for (std::size_t i = 0; i < 8; ++i) {
+            const bool disabled = (i == 6 && !report.valid) || (is_extracting && i != 7);
             fi[i] = rd::ui::FocusItem{item_ids[i], !disabled, false, false};
         }
         focus.set_items(fi);
     };
     sync_focus_items(false);
-    focus.set_focused_index(report.valid ? 5 : 0);
+    focus.set_focused_index(report.valid ? 6 : 0);
 
     auto apply_source_selection = [&](const std::string& path) {
         if (path.empty()) return;
@@ -177,7 +179,7 @@ LauncherUiResult run_launcher_ui(rd::ui::UiHost& host,
                 status_is_error = false;
                 try_hot_load_assets(true);
                 sync_focus_items(false);
-                focus.set_focused_index(5);
+                focus.set_focused_index(6);
             } else {
                 status_line = "Choose a media source first.";
                 status_is_error = true;
@@ -204,7 +206,7 @@ LauncherUiResult run_launcher_ui(rd::ui::UiHost& host,
             status_is_error = false;
             try_hot_load_assets(true);
             sync_focus_items(false);
-            focus.set_focused_index(5);
+            focus.set_focused_index(6);
             return;
         }
 
@@ -239,15 +241,17 @@ LauncherUiResult run_launcher_ui(rd::ui::UiHost& host,
     auto activate = [&](int index) {
         {
             std::lock_guard<std::mutex> lock(extraction.mutex);
-            if ((extraction.running || extraction.finished) && index != 6) return;
+            if ((extraction.running || extraction.finished) && index != 7) return;
         }
         switch (index) {
         case 0:
+            browsing_tfx = false;
             dialog.open([&](SDL_DialogFileCallback done, void* data) {
                 SDL_ShowOpenFileDialog(done, data, host.window(), kMediaFilters, 2, nullptr, false);
             });
             break;
         case 1:
+            browsing_tfx = false;
             dialog.open([&](SDL_DialogFileCallback done, void* data) {
                 SDL_ShowOpenFolderDialog(done, data, host.window(), nullptr, false);
             });
@@ -271,10 +275,20 @@ LauncherUiResult run_launcher_ui(rd::ui::UiHost& host,
             begin_extract_or_validate();
             break;
         case 5:
+            browsing_tfx = true;
+            dialog.open([&](SDL_DialogFileCallback done, void* data) {
+                SDL_ShowOpenFolderDialog(done, data, host.window(), nullptr, false);
+            });
+            break;
+        case 6:
             report = validate_assets(out.config.assets_dir);
             if (report.valid) {
                 out.config.data_valid = true;
                 out.config.music_tracks = report.music_tracks;
+                if (!out.config.tfx_valid && report.tfx_patch_valid) {
+                    out.config.tfx_dir = report.tfx_dir;
+                    out.config.tfx_valid = true;
+                }
                 out.config.validated_at = utc_timestamp_now();
                 std::string save_err;
                 if (!save_launcher_config(pref_dir / "launcher.json", out.config, &save_err)) {
@@ -290,7 +304,7 @@ LauncherUiResult run_launcher_ui(rd::ui::UiHost& host,
                 status_is_error = true;
             }
             break;
-        case 6:
+        case 7:
             out.ready = false;
             running = false;
             break;
@@ -311,11 +325,27 @@ LauncherUiResult run_launcher_ui(rd::ui::UiHost& host,
 
         // Consume async dialog result.
         if (auto result = dialog.poll()) {
+            const bool for_tfx = browsing_tfx;
+            browsing_tfx = false;
             if (!result->error.empty()) {
                 status_line = "File dialog unavailable: " + result->error + " (use manual path entry)";
                 status_is_error = true;
             } else if (!result->selected_path.empty()) {
-                apply_source_selection(result->selected_path);
+                if (for_tfx) {
+                    const auto imp = import_tfx_patch(result->selected_path, pref_dir / "3dfx");
+                    if (imp.ok) {
+                        out.config.tfx_dir = imp.tfx_dir;
+                        out.config.tfx_valid = true;
+                        status_line = "Imported 3Dfx patch (" + std::to_string(imp.copied_files) +
+                                      " .TFX files).";
+                        status_is_error = false;
+                    } else {
+                        status_line = imp.error.empty() ? "3Dfx patch import failed." : imp.error;
+                        status_is_error = true;
+                    }
+                } else {
+                    apply_source_selection(result->selected_path);
+                }
             }
         }
 
@@ -355,7 +385,7 @@ LauncherUiResult run_launcher_ui(rd::ui::UiHost& host,
                         status_is_error = false;
                         try_hot_load_assets(true);
                         sync_focus_items(false);
-                        focus.set_focused_index(5);
+                        focus.set_focused_index(6);
                     } else {
                         extraction.candidate.reset();
                         status_line = "Extraction finished, but missing required files.";
@@ -422,7 +452,7 @@ LauncherUiResult run_launcher_ui(rd::ui::UiHost& host,
                 break;
             }
             if (res.activated_id != 0) {
-                for (int i = 0; i < 7; ++i) {
+                for (int i = 0; i < 8; ++i) {
                     if (item_ids[static_cast<std::size_t>(i)] == res.activated_id) {
                         activate(i);
                         break;
@@ -505,14 +535,19 @@ LauncherUiResult run_launcher_ui(rd::ui::UiHost& host,
                               report.valid ? rd::ui::theme::kSuccess
                                            : Clay_Color{255.0f, 176.0f, 92.0f, 255.0f},
                               rd::ui::UiFontId::ui_sans);
+                    const bool tfx_ready = out.config.tfx_valid || report.tfx_patch_valid;
+                    emit_line(tfx_ready ? "3Dfx Patch: INSTALLED (13/13 .TFX)"
+                                        : "3Dfx Patch: NOT INSTALLED (optional)",
+                              tfx_ready ? rd::ui::theme::kSuccess : rd::ui::theme::kTextMuted,
+                              rd::ui::UiFontId::ui_sans);
                     emit_line(fit_text(status_line, 76),
                               status_is_error ? rd::ui::theme::kError
                                               : Clay_Color{180.0f, 212.0f, 255.0f, 255.0f},
                               rd::ui::UiFontId::ui_sans);
                 }
 
-                // 5 source / extraction action buttons
-                for (int i = 0; i < 5; ++i) {
+                // 6 source / extraction / 3Dfx action buttons
+                for (int i = 0; i < 6; ++i) {
                     const bool disabled = is_extracting;
                     const bool is_sel = !editing_path && focus.is_focused(item_ids[static_cast<std::size_t>(i)]);
                     Clay_ElementDeclaration row{};
@@ -549,7 +584,7 @@ LauncherUiResult run_launcher_ui(rd::ui::UiHost& host,
 
                     auto emit_bottom_btn = [&](int idx, rd::f32 weight_pct) {
                         const bool disabled =
-                            (idx == 5 && !report.valid) || (is_extracting && idx != 6);
+                            (idx == 6 && !report.valid) || (is_extracting && idx != 7);
                         const bool is_sel =
                             !editing_path && focus.is_focused(item_ids[static_cast<std::size_t>(idx)]);
                         Clay_ElementDeclaration b{};
@@ -560,7 +595,7 @@ LauncherUiResult run_launcher_ui(rd::ui::UiHost& host,
                         b.cornerRadius = rd::ui::corner_radius_all(3.0f);
                         if (is_sel && !disabled) {
                             b.backgroundColor = Clay_Color{184.0f, 36.0f, 36.0f, 240.0f};
-                        } else if (idx == 5 && report.valid && !disabled) {
+                        } else if (idx == 6 && report.valid && !disabled) {
                             b.backgroundColor = Clay_Color{36.0f, 108.0f, 60.0f, 224.0f};
                         } else {
                             b.backgroundColor = Clay_Color{40.0f, 46.0f, 60.0f, 210.0f};
@@ -579,8 +614,8 @@ LauncherUiResult run_launcher_ui(rd::ui::UiHost& host,
                         rd::ui::emit_text(clay.intern_string(kItems[static_cast<std::size_t>(idx)]),
                                           tc);
                     };
-                    emit_bottom_btn(5, 0.68f);
-                    emit_bottom_btn(6, 0.30f);
+                    emit_bottom_btn(6, 0.68f);
+                    emit_bottom_btn(7, 0.30f);
                 }
 
                 // Dynamic bottom area: manual path input / extraction progress / missing files list

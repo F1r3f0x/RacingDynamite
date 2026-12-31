@@ -7,6 +7,7 @@
 
 #include <rd/assets/asset_registry.hpp>
 #include <rd/assets/intro_clip_source.hpp>
+#include <rd/assets/tfx_patch.hpp>
 #include <rd/core/championship.h>
 #include <rd/core/engine.hpp>
 #include <rd/enhanced/audio_override_vfs.hpp>
@@ -373,6 +374,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             hd_menu.set_texture_store(nullptr);
             race.set_artwork_store(nullptr);
             race.set_texture_store(nullptr);
+            race.set_tfx_patch(nullptr);
             artwork.shutdown();
             textures.shutdown();
             wipe_targets.shutdown();
@@ -413,7 +415,25 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
     TrackOverlayVfs track_vfs(files);
     AudioOverrideVfs audio_vfs(track_vfs);
     rd::assets::PngSequenceIntroSource intro_source;
+    rd::assets::TfxPatchBundle tfx_bundle;
+    {
+        const auto resolved_tfx = opts.tfx_dir.empty()
+                                      ? rd::assets::discover_tfx_root({}, opts.assets_dir)
+                                      : rd::assets::discover_tfx_root(opts.tfx_dir, opts.assets_dir);
+        if (!resolved_tfx.empty()) {
+            std::string tfx_err;
+            if (!tfx_bundle.load_from_dir(resolved_tfx, &tfx_err) && !tfx_err.empty()) {
+                std::cerr << "3Dfx patch: " << tfx_err << '\n';
+            }
+        }
+    }
+    if (gl_active && tfx_bundle.loaded) {
+        race_renderer.set_tfx_patch(&tfx_bundle);
+    }
     if (gl_active && hd_menu_renderer.load_assets(files)) {
+        if (tfx_bundle.loaded) {
+            (void)hd_menu_renderer.backdrop().apply_tfx_patch(tfx_bundle);
+        }
         ui_renderer.set_menu_assets(&hd_menu_renderer.menu_assets());
     }
     const bool explicit_music_source =

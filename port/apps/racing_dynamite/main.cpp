@@ -3,6 +3,7 @@
 #include "profile.hpp"
 #include "headless_backend.hpp"
 #include "sdl_backend.hpp"
+#include <rd/assets/tfx_patch.hpp>
 #include <rd/enhanced/enhanced_runner.hpp>
 #include <rd/enhanced/enhanced_save.hpp>
 #include <rd/launcher/launcher_config.hpp>
@@ -48,7 +49,7 @@ void capture(const std::filesystem::path& root, unsigned& sequence, std::span<co
 }
 
 int run(int argc, char** argv) {
-    std::filesystem::path explicit_assets, music_dir, ghost, socket, profile_path;
+    std::filesystem::path explicit_assets, explicit_3dfx_dir, music_dir, ghost, socket, profile_path;
     std::vector<std::filesystem::path> cli_packs;
     std::vector<std::filesystem::path> cli_track_overlays;
     bool intro = true;
@@ -113,6 +114,12 @@ int run(int argc, char** argv) {
                 std::cerr << "Expected non-empty directory for --assets\n";
                 return 2;
             }
+        } else if (arg == "--3dfx-dir" && i + 1 < argc) {
+            explicit_3dfx_dir = argv[++i];
+            if (explicit_3dfx_dir.empty()) {
+                std::cerr << "Expected non-empty directory for --3dfx-dir\n";
+                return 2;
+            }
         } else if (arg == "--music-dir" && i + 1 < argc)
             music_dir = argv[++i];
         else if (arg == "--race-ghost" && i + 1 < argc)
@@ -123,7 +130,7 @@ int run(int argc, char** argv) {
             auto result = std::from_chars(value.data(), end, limit);
             if (result.ec != std::errc{} || result.ptr != end || !limit) return 2;
         } else {
-            std::cerr << "Usage: racing_dynamite [--launcher] [--mode original|enhanced|editor] [--track 0..6] [--track-overlay DIR]... [--perf-overlay] [--host IPv4:PORT | --join IPv4:PORT] [--debug-socket PATH] [--assets DIR] [--music-dir DIR] [--profile DIR] [--no-intro] "
+            std::cerr << "Usage: racing_dynamite [--launcher] [--mode original|enhanced|editor] [--track 0..6] [--track-overlay DIR]... [--perf-overlay] [--host IPv4:PORT | --join IPv4:PORT] [--debug-socket PATH] [--assets DIR] [--3dfx-dir DIR] [--music-dir DIR] [--profile DIR] [--no-intro] "
                          "[--pack DIR]... [--race-ghost FILE] [--ticks N]\n";
             return 2;
         }
@@ -183,6 +190,12 @@ int run(int argc, char** argv) {
     const auto& assets = config.assets_dir;
     const auto& toc_override = config.toc_path;
     const auto& music_override = config.music_dir;
+    const auto resolved_tfx =
+        rd::assets::discover_tfx_root(explicit_3dfx_dir, assets, config.tfx_dir);
+    rd::assets::TfxPatchBundle menu_tfx_bundle;
+    if (!resolved_tfx.empty()) {
+        (void)menu_tfx_bundle.load_from_dir(resolved_tfx);
+    }
 
     rd::app::MainMenuChoice edition = rd::app::MainMenuChoice::play_original;
     for (;;) {
@@ -190,6 +203,9 @@ int run(int argc, char** argv) {
             edition = *requested_mode;
         } else if (!scripted) {
             if (!ensure_ui_host("Racing Dynamite", assets)) return 1;
+            if (menu_tfx_bundle.loaded && !ui_host.backdrop().has_tfx_textures()) {
+                (void)ui_host.backdrop().apply_tfx_patch(menu_tfx_bundle);
+            }
             edition = rd::app::run_main_menu(ui_host);
             if (edition == rd::app::MainMenuChoice::exit) {
                 ui_host.close();
@@ -229,6 +245,7 @@ int run(int argc, char** argv) {
     if (enhanced_mode) {
         rd::enhanced::EnhancedRunOptions opts;
         opts.assets_dir = assets;
+        opts.tfx_dir = resolved_tfx;
         opts.music_dir = music_dir;
         opts.toc_override = toc_override;
         opts.music_override = music_override;

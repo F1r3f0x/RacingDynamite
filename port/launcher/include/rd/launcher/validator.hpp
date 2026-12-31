@@ -26,6 +26,10 @@ struct ValidationReport {
     int tracks_found = 0;
     int music_tracks = 0;
     bool toc_valid = false;
+    bool tfx_patch_valid = false;
+    std::filesystem::path tfx_dir;
+    int tfx_general_found = 0;
+    int tfx_tracks_found = 0;
     std::vector<std::string> missing_items;
     std::vector<std::string> notes;
 };

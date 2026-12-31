@@ -1,5 +1,6 @@
 #include "../apps/racing_dynamite/profile.hpp"
 #include "headless_backend.hpp"
+#include <rd/assets/tfx_patch.hpp>
 #include <rd/core/engine.hpp>
 #include <rd/enhanced/enhanced_config.hpp>
 #include <rd/enhanced/enhanced_save.hpp>
@@ -725,6 +726,83 @@ void test_live_dev_assets() {
     std::cout << "  [OK] Live dev assets validation (build/port-assets)\n";
 }
 
+void test_tfx_import_and_config(const std::filesystem::path& tmp) {
+    namespace fs = std::filesystem;
+    const auto src = tmp / "tfx_src";
+    for (std::size_t i = 0; i < rd::assets::kTfxGeneralCount; ++i) {
+        write_all_bytes(src / "general" / rd::assets::kTfxGeneralNames[i],
+                        std::vector<rd::u8>(rd::assets::kTfxGeneralSheetBytes,
+                                            static_cast<rd::u8>(10u + i)));
+    }
+    for (std::size_t t = 0; t < rd::assets::kTfxTrackCount; ++t) {
+        const auto& spec = rd::assets::kTfxTrackSpecs[t];
+        const std::size_t tiles = ((spec.min_tiles + 3u) / 4u) * 4u;
+        write_all_bytes(src / "levels" / spec.dir_name / spec.file_name,
+                        std::vector<rd::u8>(tiles * rd::assets::kTfxTileBytes,
+                                            static_cast<rd::u8>(50u + t)));
+    }
+    // Add non-.TFX files that MUST be skipped during import
+    write_all_bytes(src / "Ign_3dfx.exe", {'M', 'Z', 0x90, 0x00});
+    write_all_bytes(src / "readme_3dfx.txt", {'r', 'e', 'a', 'd'});
+    write_all_bytes(src / "info.html", {'<', 'h', '>'});
+
+    const auto dst = tmp / "pref_tfx" / "3dfx";
+    const auto imp = rd::launcher::import_tfx_patch(src, dst);
+    require(imp.ok && imp.copied_files == 13 && imp.tfx_dir == dst,
+            "import_tfx_patch failed: " + imp.error);
+    require(rd::assets::validate_tfx_patch(dst).valid, "imported 3dfx dir failed validation");
+    require(!fs::exists(dst / "Ign_3dfx.exe"), "Ign_3dfx.exe must not be copied");
+    require(!fs::exists(dst / "readme_3dfx.txt"), "readme_3dfx.txt must not be copied");
+    require(!fs::exists(dst / "info.html"), "info.html must not be copied");
+    require(fs::exists(src / "Ign_3dfx.exe"), "source directory must remain untouched");
+
+    // Failed subsequent import must preserve existing valid dst
+    const auto bad_src = tmp / "tfx_incomplete";
+    write_all_bytes(bad_src / "general/DIVSPR.TFX", std::vector<rd::u8>(65536u, 1u));
+    const auto bad_imp = rd::launcher::import_tfx_patch(bad_src, dst);
+    require(!bad_imp.ok, "incomplete TFX import must fail");
+    require(rd::assets::validate_tfx_patch(dst).valid, "existing valid TFX dir must be preserved");
+
+    // validate_assets detects optional <assets>/3dfx without requiring it
+    const auto assets = tmp / "assets_with_tfx";
+    const auto image = tmp / "tfx_base.iso";
+    write_all_bytes(image, build_synthetic_iso(false));
+    require(rd::launcher::extract_media(image, assets).ok, "extract base iso failed");
+    const auto rep_before = rd::launcher::validate_assets(assets);
+    require(rep_before.valid && !rep_before.tfx_patch_valid,
+            "retail assets should be valid without 3Dfx patch");
+    require(rd::launcher::import_tfx_patch(src, assets / "3dfx").ok, "install into assets/3dfx");
+    const auto rep_after = rd::launcher::validate_assets(assets);
+    require(rep_after.valid && rep_after.tfx_patch_valid && rep_after.tfx_general_found == 6 &&
+                rep_after.tfx_tracks_found == 7,
+            "validate_assets should detect assets/3dfx");
+
+    // launcher.json round-trip with tfx_dir + backward-compatible legacy JSON without tfx_dir
+    const auto cfg_path = tmp / "pref_tfx/launcher.json";
+    rd::launcher::LauncherConfig cfg{};
+    cfg.assets_dir = assets;
+    cfg.tfx_dir = dst;
+    cfg.tfx_valid = true;
+    cfg.data_valid = true;
+    std::string err;
+    require(rd::launcher::save_launcher_config(cfg_path, cfg, &err), "save cfg: " + err);
+    rd::launcher::LauncherConfig reloaded{};
+    require(rd::launcher::load_launcher_config(cfg_path, reloaded, &err), "load cfg: " + err);
+    require(reloaded == cfg, "launcher.json tfx round-trip mismatch");
+
+    const auto legacy_path = tmp / "pref_tfx/legacy_launcher.json";
+    {
+        std::ofstream out(legacy_path);
+        out << R"({"schema_version":1,"assets_dir":")" << assets.string()
+            << R"(","data_valid":true,"music_tracks":0})";
+    }
+    rd::launcher::LauncherConfig legacy{};
+    require(rd::launcher::load_launcher_config(legacy_path, legacy, &err), "load legacy: " + err);
+    require(legacy.assets_dir == assets && legacy.tfx_dir.empty() && !legacy.tfx_valid,
+            "legacy launcher.json should default tfx fields cleanly");
+    std::cout << "  [OK] 3Dfx .TFX staged import, validation, and launcher.json round-trip\n";
+}
+
 } // namespace
 
 int main() {
@@ -739,6 +817,7 @@ int main() {
         test_installation_switch(tmp.path);
         test_launch_paths(tmp.path);
         test_unified_profile_extension(tmp.path);
+        test_tfx_import_and_config(tmp.path);
         test_live_dev_assets();
         std::cout << "rd_launcher_tests: ALL PASSED\n";
         return 0;

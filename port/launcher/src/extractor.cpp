@@ -1,5 +1,6 @@
 #include <rd/launcher/extractor.hpp>
 
+#include <rd/assets/tfx_patch.hpp>
 #include <rd/core/types.hpp>
 #include <rd/launcher/validator.hpp>
 
@@ -1669,6 +1670,151 @@ ExtractResult PendingImport::extract(const std::filesystem::path& source,
     } catch (const std::exception& e) {
         result.error = e.what();
         return result;
+    }
+}
+
+TfxImportResult import_tfx_patch(const std::filesystem::path& source_dir,
+                                 const std::filesystem::path& dest_dir) {
+    TfxImportResult res{};
+    if (dest_dir.empty()) {
+        res.error = "Destination directory for 3Dfx patch is empty.";
+        return res;
+    }
+
+    const auto src_rep = rd::assets::validate_tfx_patch(source_dir);
+    if (!src_rep.valid) {
+        if (!src_rep.invalid_items.empty()) {
+            res.error = "Invalid 3Dfx patch file: " + src_rep.invalid_items.front();
+        } else if (!src_rep.missing_items.empty()) {
+            res.error = "Incomplete 3Dfx patch folder. Missing " + src_rep.missing_items.front();
+        } else {
+            res.error = "Selected folder is not a valid Ignition 3Dfx patch.";
+        }
+        return res;
+    }
+
+    std::error_code ec;
+    const auto parent = dest_dir.parent_path();
+    if (!parent.empty()) {
+        std::filesystem::create_directories(parent, ec);
+        if (ec) {
+            res.error = "Cannot create parent directory " + parent.string() + ": " + ec.message();
+            return res;
+        }
+    }
+
+    std::string staging_tmpl =
+        ((parent.empty() ? std::filesystem::path(".") : parent) / "3dfx-stage-XXXXXX").string();
+    if (!mkdtemp(staging_tmpl.data())) {
+        res.error = "Cannot create staging directory for 3Dfx patch import.";
+        return res;
+    }
+    const std::filesystem::path staging(staging_tmpl);
+    auto cleanup_staging = [&] {
+        std::error_code rm_ec;
+        std::filesystem::remove_all(staging, rm_ec);
+    };
+
+    try {
+        const auto gen_dst = staging / "GENERAL";
+        std::filesystem::create_directories(gen_dst, ec);
+        if (ec) {
+            res.error = "Cannot create staging GENERAL/: " + ec.message();
+            cleanup_staging();
+            return res;
+        }
+        for (std::size_t i = 0; i < rd::assets::kTfxGeneralCount; ++i) {
+            const auto target = gen_dst / rd::assets::kTfxGeneralNames[i];
+            std::filesystem::copy_file(src_rep.general_paths[i], target,
+                                       std::filesystem::copy_options::overwrite_existing, ec);
+            if (ec) {
+                res.error = "Failed copying " + std::string(rd::assets::kTfxGeneralNames[i]) +
+                            ": " + ec.message();
+                cleanup_staging();
+                return res;
+            }
+            ++res.copied_files;
+        }
+
+        for (std::size_t i = 0; i < rd::assets::kTfxTrackCount; ++i) {
+            const auto& spec = rd::assets::kTfxTrackSpecs[i];
+            const auto track_dst_dir = staging / "LEVELS" / spec.dir_name;
+            std::filesystem::create_directories(track_dst_dir, ec);
+            if (ec) {
+                res.error = "Cannot create staging LEVELS/" + std::string(spec.dir_name) + ": " +
+                            ec.message();
+                cleanup_staging();
+                return res;
+            }
+            const auto target = track_dst_dir / spec.file_name;
+            std::filesystem::copy_file(src_rep.track_paths[i], target,
+                                       std::filesystem::copy_options::overwrite_existing, ec);
+            if (ec) {
+                res.error = "Failed copying " + std::string(spec.file_name) + ": " + ec.message();
+                cleanup_staging();
+                return res;
+            }
+            ++res.copied_files;
+        }
+
+        const auto staged_rep = rd::assets::validate_tfx_patch(staging);
+        if (!staged_rep.valid) {
+            res.error = "Staged 3Dfx patch failed validation.";
+            cleanup_staging();
+            return res;
+        }
+
+        std::filesystem::path backup;
+        const bool had_existing = std::filesystem::exists(dest_dir, ec);
+        if (ec) {
+            res.error = "Cannot inspect destination " + dest_dir.string() + ": " + ec.message();
+            cleanup_staging();
+            return res;
+        }
+        if (had_existing) {
+            std::string bak_tmpl =
+                ((parent.empty() ? std::filesystem::path(".") : parent) / "3dfx-bak-XXXXXX")
+                    .string();
+            if (!mkdtemp(bak_tmpl.data())) {
+                res.error = "Cannot create backup slot for existing 3Dfx patch.";
+                cleanup_staging();
+                return res;
+            }
+            backup = bak_tmpl;
+            std::filesystem::remove(backup, ec);
+            ec.clear();
+            std::filesystem::rename(dest_dir, backup, ec);
+            if (ec) {
+                res.error = "Cannot move previous 3Dfx patch aside: " + ec.message();
+                cleanup_staging();
+                return res;
+            }
+        }
+
+        std::filesystem::rename(staging, dest_dir, ec);
+        if (ec) {
+            const std::string err = ec.message();
+            ec.clear();
+            if (!backup.empty()) {
+                std::filesystem::rename(backup, dest_dir, ec);
+            }
+            cleanup_staging();
+            res.error = "Cannot install 3Dfx patch into " + dest_dir.string() + ": " + err;
+            return res;
+        }
+
+        if (!backup.empty()) {
+            std::filesystem::remove_all(backup, ec);
+        }
+
+        res.ok = true;
+        res.tfx_dir = dest_dir;
+        return res;
+    } catch (const std::exception& e) {
+        cleanup_staging();
+        res.ok = false;
+        res.error = e.what();
+        return res;
     }
 }
 

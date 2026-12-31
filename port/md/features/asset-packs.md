@@ -69,6 +69,12 @@ Load optional artwork for Enhanced Edition. Keep the game file system, simulatio
 - Assemble in-memory `CARS.PLC` and `CARS.MSH` (and optional `MENUCAR.PLC` and `MENUCAR.MSH`) banks replacing only overridden car slots while keeping all unaffected retail cars and compiled base handling unchanged. Export standalone templates for all 11 retail cars with `racing_dynamite_tools --export-cars NEW_DIR`.
 - Isolate live progress, unlocks, best times, and Time Trial ghosts by content ID, version, track, and car into `<profile>/enhanced_save.json` (`"custom_content"`) and `<profile>/enhanced_ghosts/`. Leave `<profile>/IGN_WIN.BTZ` and `<profile>/GHOSTS/*.GST` byte-identical across best times, resets, settings saves, restarts, exits, slot collisions between packs, and return to retail.
 
+## 3Dfx .TFX patch assets
+
+- Validate the 13 optional 3Dfx patch files without following symbolic links: 6 general `64 KiB` sheets (`DIVSPR`, `LIGHT`, `SMOKE`, `DARKSMOK`, `BOOM`, `EXSMOKE`) and 7 track `64×64` sub-tile banks (`CANADA`, `USA`, `CARIB`, `BRAZIL`, `AUSTRIA`, `ICELAND`, `JAPAN`) sized as `4096`-byte multiples within per-track minimums and a `256 KiB` cap.
+- Discover a 3Dfx patch root in priority order: explicit `--3dfx-dir` (fails closed when invalid), saved `launcher.json` `tfx_dir`, `<assets>/3dfx`, `<assets>/data`, then local development `3DFX` sibling directories.
+- Compose patched `gfx::LisaTextures` copies non-destructively (`compose_race_tfx_textures`, `compose_menu_tfx_textures`) so `ctx.lisa.textures` and `port/core/` remain unmodified.
+
 ## Reference
 
 See the [asset pack architecture](../../../docs/asset_pack_architecture.md) for the file format and later phases.

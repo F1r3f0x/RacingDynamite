@@ -19,6 +19,10 @@
 #include <string>
 #include <vector>
 
+namespace rd::assets {
+struct TfxPatchBundle;
+}
+
 namespace rd::enhanced {
 
 struct RaceRenderTarget {
@@ -40,7 +44,11 @@ class GlRaceRenderer {
     void set_artwork_override(std::string_view id, const rd::assets::RgbaImage* image);
     void set_artwork_store(const GlArtworkStore* store) noexcept;
     void set_texture_store(const GlTexturePageStore* store) noexcept;
+    void set_tfx_patch(const rd::assets::TfxPatchBundle* bundle) noexcept;
     void set_artwork_enabled(bool enabled) noexcept;
+    bool ensure_tfx_race_textures(const EngineContext& ctx);
+    bool has_tfx_race_textures() const noexcept { return tfx_cache_.valid; }
+    const gfx::LisaTextures& tfx_race_textures() const noexcept { return tfx_race_textures_; }
     bool last_frame_hd_scene() const noexcept { return pipeline_.hd_scene_active(); }
     void shutdown();
 
@@ -153,6 +161,21 @@ class GlRaceRenderer {
     GlArtworkStore own_artwork_;
     const GlArtworkStore* shared_artwork_ = nullptr;
     const GlTexturePageStore* shared_textures_ = nullptr;
+    const rd::assets::TfxPatchBundle* tfx_bundle_ = nullptr;
+    struct TfxRaceCacheKey {
+        bool valid = false;
+        i32 track_idx = -1;
+        const u8* sheet0_ptr = nullptr;
+        std::size_t sheet0_size = 0;
+        const u8* sheet8_ptr = nullptr;
+        std::size_t sheet8_size = 0;
+        u64 sheet8_hash = 0;
+        const rd::assets::TfxPatchBundle* bundle_ptr = nullptr;
+        u64 bundle_gen = 0;
+        bool operator==(const TfxRaceCacheKey&) const = default;
+    };
+    TfxRaceCacheKey tfx_cache_{};
+    gfx::LisaTextures tfx_race_textures_;
     std::vector<rd::ui::HdPageBinding> hd_page_bindings_;
     bool artwork_enabled_ = true;
     TrackSeamStitcher seam_stitcher_;

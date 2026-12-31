@@ -80,6 +80,18 @@ public:
     void keep() noexcept { root_.clear(); }
 };
 
+struct TfxImportResult {
+    bool ok = false;
+    int copied_files = 0;
+    std::filesystem::path tfx_dir;
+    std::string error;
+};
+
+// Validate source_dir and copy ONLY the 13 .TFX files into dest_dir via a staged
+// directory swap. Skips Ign_3dfx.exe, DLLs, and docs; leaves source_dir read-only.
+TfxImportResult import_tfx_patch(const std::filesystem::path& source_dir,
+                                 const std::filesystem::path& dest_dir);
+
 } // namespace rd::launcher
 
 #endif // RD_LAUNCHER_EXTRACTOR_HPP

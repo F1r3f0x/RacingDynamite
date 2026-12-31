@@ -1,5 +1,6 @@
 #include <rd/launcher/launcher_config.hpp>
 
+#include <rd/assets/tfx_patch.hpp>
 #include <rd/launcher/validator.hpp>
 
 #include <cerrno>
@@ -98,6 +99,12 @@ bool load_launcher_config(const std::filesystem::path& path, LauncherConfig& out
         if (doc.contains("music_tracks") && doc["music_tracks"].is_number_integer()) {
             cfg.music_tracks = doc["music_tracks"].get<int>();
         }
+        if (doc.contains("tfx_dir") && doc["tfx_dir"].is_string()) {
+            cfg.tfx_dir = doc["tfx_dir"].get<std::string>();
+        }
+        if (doc.contains("tfx_valid") && doc["tfx_valid"].is_boolean()) {
+            cfg.tfx_valid = doc["tfx_valid"].get<bool>();
+        }
         cfg.schema_version = 1;
         out = std::move(cfg);
         return true;
@@ -122,6 +129,8 @@ bool save_launcher_config(const std::filesystem::path& path, const LauncherConfi
         doc["validated_at"] = cfg.validated_at;
         doc["data_valid"] = cfg.data_valid;
         doc["music_tracks"] = cfg.music_tracks;
+        doc["tfx_dir"] = absolute_name(cfg.tfx_dir);
+        doc["tfx_valid"] = cfg.tfx_valid;
         atomic_write_text(path, doc.dump(2) + "\n");
         return true;
     } catch (const std::exception& e) {
@@ -141,15 +150,36 @@ LauncherConfig resolve_launch_config(const std::filesystem::path& pref_dir,
         report = validate_assets(root);
         return report.valid;
     };
+    bool used_saved = false;
     if (!explicit_assets.empty()) {
         select(explicit_assets);
     } else if (saved_cfg && !saved_cfg->assets_dir.empty() && select(saved_cfg->assets_dir)) {
         config = *saved_cfg;
+        used_saved = true;
     } else if (dev_fallback.empty() || !select(dev_fallback)) {
         select(pref_dir / "assets");
     }
     config.data_valid = report.valid;
     config.music_tracks = report.music_tracks;
+
+    // Resolve optional 3Dfx .TFX directory without probing workspace dev paths.
+    auto check_tfx = [](const std::filesystem::path& p) -> std::filesystem::path {
+        if (p.empty()) return {};
+        const auto rep = rd::assets::validate_tfx_patch(p);
+        return rep.valid ? rep.root_dir : std::filesystem::path{};
+    };
+    std::filesystem::path resolved_tfx;
+    if (used_saved && !config.tfx_dir.empty()) {
+        resolved_tfx = check_tfx(config.tfx_dir);
+    }
+    if (resolved_tfx.empty() && report.tfx_patch_valid) {
+        resolved_tfx = report.tfx_dir;
+    }
+    if (resolved_tfx.empty() && !pref_dir.empty()) {
+        resolved_tfx = check_tfx(pref_dir / "3dfx");
+    }
+    config.tfx_dir = resolved_tfx;
+    config.tfx_valid = !resolved_tfx.empty();
     // Leave overrides empty for other roots. Both editions watch their
     // assets/toc.json for media insertion unless --music-dir was supplied.
     return config;

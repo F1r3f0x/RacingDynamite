@@ -1,5 +1,6 @@
 #include <rd/ui/hd_menu_backdrop.hpp>
 
+#include <rd/assets/tfx_patch.hpp>
 #include <rd/core/formats/palette_lut.hpp>
 #include <rd/core/foundation/chunk_reader.hpp>
 #include <rd/core/gfx/lisa/lisa_packets.h>
@@ -118,6 +119,7 @@ void HdMenuBackdrop::shutdown_gl() {
 }
 
 void HdMenuBackdrop::unload_assets() {
+    clear_tfx_patch();
     assets_loaded_ = false;
     pfm_data_.clear();
     menu_tab_.clear();
@@ -243,6 +245,22 @@ bool HdMenuBackdrop::load_assets(hal::IFileSystem& files, std::string* error) {
     current_frame_ = first_frame;
     assets_loaded_ = true;
     return true;
+}
+
+bool HdMenuBackdrop::apply_tfx_patch(const rd::assets::TfxPatchBundle& bundle) {
+    if (!assets_loaded_ || !bundle.loaded) return false;
+    gfx::LisaTextures composed;
+    if (!rd::assets::compose_menu_tfx_textures(textures_, bundle, composed)) {
+        return false;
+    }
+    tfx_textures_ = std::move(composed);
+    has_tfx_textures_ = true;
+    return true;
+}
+
+void HdMenuBackdrop::clear_tfx_patch() noexcept {
+    has_tfx_textures_ = false;
+    tfx_textures_.sheets.clear();
 }
 
 bool HdMenuBackdrop::decode_frame(u32 frame_idx) {

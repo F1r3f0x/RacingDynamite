@@ -504,6 +504,7 @@ add_library(rd_assets_core STATIC
     assets/src/asset_exporter.cpp
     assets/src/custom_content.cpp
     assets/src/intro_clip_source.cpp
+    assets/src/tfx_patch.cpp
 )
 target_include_directories(rd_assets_core PUBLIC assets/include)
 target_link_libraries(rd_assets_core PUBLIC rd_core PRIVATE PkgConfig::ASSET_DEPS PkgConfig::CD_DEPS)
@@ -515,7 +516,7 @@ add_library(rd_launcher STATIC
     launcher/src/extractor.cpp
 )
 target_include_directories(rd_launcher PUBLIC launcher/include)
-target_link_libraries(rd_launcher PUBLIC rd_core PRIVATE PkgConfig::CD_DEPS)
+target_link_libraries(rd_launcher PUBLIC rd_core rd_assets_core PRIVATE PkgConfig::CD_DEPS)
 target_compile_options(rd_launcher PRIVATE ${RD_COMMON_FLAGS})
 
 add_library(rd_enhanced STATIC
@@ -609,7 +610,7 @@ if(RD_BUILD_SDL3)
         ui/src/ui_host.cpp
     )
     target_include_directories(rd_ui_gl PUBLIC ui/include)
-    target_link_libraries(rd_ui_gl PUBLIC rd_ui_core rd_core PkgConfig::SDL3 PRIVATE PkgConfig::FREETYPE2)
+    target_link_libraries(rd_ui_gl PUBLIC rd_ui_core rd_assets_core rd_core PkgConfig::SDL3 PRIVATE PkgConfig::FREETYPE2)
     target_compile_options(rd_ui_gl PRIVATE ${RD_COMMON_FLAGS})
     add_library(rd_imgui STATIC
         third_party/imgui/imgui.cpp

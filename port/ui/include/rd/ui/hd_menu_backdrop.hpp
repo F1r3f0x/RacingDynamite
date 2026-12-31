@@ -14,6 +14,10 @@
 #include <string>
 #include <vector>
 
+namespace rd::assets {
+struct TfxPatchBundle;
+}
+
 namespace rd::ui {
 
 enum class BackdropAspect : u8 {
@@ -35,9 +39,14 @@ class HdMenuBackdrop {
     bool load_assets(hal::IFileSystem& files, std::string* error = nullptr);
     void unload_assets();
 
+    bool apply_tfx_patch(const rd::assets::TfxPatchBundle& bundle);
+    void clear_tfx_patch() noexcept;
+
     bool assets_loaded() const noexcept { return assets_loaded_; }
+    bool has_tfx_textures() const noexcept { return has_tfx_textures_; }
     u32 current_frame_index() const noexcept { return current_frame_; }
     const gfx::LisaTextures& textures() const noexcept { return textures_; }
+    const gfx::LisaTextures& tfx_textures() const noexcept { return tfx_textures_; }
     const hal::Palette256& palette() const noexcept { return palette_; }
 
     void advance(f64 delta_seconds);
@@ -89,6 +98,8 @@ class HdMenuBackdrop {
     std::vector<u8> canada_shd_;
     std::vector<u8> transparent_;
     gfx::LisaTextures textures_;
+    gfx::LisaTextures tfx_textures_;
+    bool has_tfx_textures_ = false;
     std::vector<formats::PsqSequence> sequences_;
     std::vector<FrameSlice> frames_;
     std::vector<u32> triangles_;

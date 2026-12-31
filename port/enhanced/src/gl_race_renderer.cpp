@@ -1,5 +1,6 @@
 #include <rd/enhanced/gl_race_renderer.hpp>
 
+#include <rd/assets/tfx_patch.hpp>
 #include "../../core/src/race/pause_c.h"
 #include <rd/core/gfx/hud_layout.h>
 #include <rd/core/gfx/hud_motion.h>
@@ -184,6 +185,10 @@ GlRaceRenderer::~GlRaceRenderer() {
 void GlRaceRenderer::shutdown() {
     own_artwork_.shutdown();
     shared_artwork_ = nullptr;
+    shared_textures_ = nullptr;
+    tfx_bundle_ = nullptr;
+    tfx_cache_ = {};
+    tfx_race_textures_.sheets.clear();
     artwork_enabled_ = true;
     if (pipeline_.gl()) {
         for (auto& s : hud_bg_tex_) pipeline_.delete_overlay_slot(s);
@@ -217,6 +222,69 @@ void GlRaceRenderer::set_artwork_store(const GlArtworkStore* store) noexcept {
 
 void GlRaceRenderer::set_texture_store(const GlTexturePageStore* store) noexcept {
     shared_textures_ = store;
+}
+
+void GlRaceRenderer::set_tfx_patch(const rd::assets::TfxPatchBundle* bundle) noexcept {
+    if (tfx_bundle_ != bundle ||
+        (bundle && tfx_cache_.valid && tfx_cache_.bundle_gen != bundle->generation)) {
+        tfx_cache_ = {};
+        tfx_race_textures_.sheets.clear();
+    }
+    tfx_bundle_ = bundle;
+}
+
+bool GlRaceRenderer::ensure_tfx_race_textures(const EngineContext& ctx) {
+    if (!tfx_bundle_ || !tfx_bundle_->loaded) {
+        tfx_cache_ = {};
+        tfx_race_textures_.sheets.clear();
+        return false;
+    }
+    const auto& base = ctx.lisa.textures;
+    const i32 track_idx = ctx.world.track.index;
+    if (track_idx < 0 || track_idx >= static_cast<i32>(rd::assets::kTfxTrackCount) ||
+        base.sheets.size() < 2u + rd::assets::kTfxGeneralCount) {
+        tfx_cache_ = {};
+        return false;
+    }
+    const auto s0 = base.sheets[0].mip_level(0);
+    if (s0.empty()) {
+        tfx_cache_ = {};
+        return false;
+    }
+    const std::span<const u8> s8 =
+        (base.sheets.size() > 8u) ? base.sheets[8].mip_level(0) : std::span<const u8>{};
+    u64 s8_hash = 0;
+    if (!s8.empty()) {
+        u64 h = 14695981039346656037ull;
+        const std::size_t step = std::max<std::size_t>(1u, s8.size() / 64u);
+        for (std::size_t i = 0; i < s8.size(); i += step) {
+            h ^= s8[i];
+            h *= 1099511628211ull;
+        }
+        s8_hash = h;
+    }
+
+    const TfxRaceCacheKey key{
+        true,
+        track_idx,
+        s0.data(),
+        s0.size(),
+        s8.empty() ? nullptr : s8.data(),
+        s8.size(),
+        s8_hash,
+        tfx_bundle_,
+        tfx_bundle_->generation,
+    };
+    if (tfx_cache_ == key) return true;
+
+    gfx::LisaTextures composed;
+    if (!rd::assets::compose_race_tfx_textures(base, track_idx, *tfx_bundle_, composed)) {
+        tfx_cache_ = {};
+        return false;
+    }
+    tfx_race_textures_ = std::move(composed);
+    tfx_cache_ = key;
+    return true;
 }
 
 void GlRaceRenderer::set_artwork_enabled(bool enabled) noexcept {
