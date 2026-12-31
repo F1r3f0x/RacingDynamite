@@ -514,7 +514,8 @@ bool GlUiRenderer::draw_in_game_menu_screen(
     rd::ui::BackdropAspect backdrop_aspect, GLuint target_fbo, f64 time_seconds,
     std::function<void(rd::ui::GlIndexedPipeline&, const rd::ui::PixelRect&)> before_bands_hook,
     std::function<void(rd::ui::GlIndexedPipeline&, const rd::ui::PixelRect&)> after_captions_hook,
-    const std::vector<rd::ui::MenuText>* extra_text) {
+    const std::vector<rd::ui::MenuText>* extra_text,
+    std::span<const rd::ui::HdPageBinding> backdrop_hd_pages) {
     if (!gl_ || fb_w <= 0 || fb_h <= 0) return false;
     rd::ui::IgnitionMenuRenderOptions opts{};
     opts.procedural_chrome = procedural_chrome_;
@@ -531,6 +532,7 @@ bool GlUiRenderer::draw_in_game_menu_screen(
     opts.before_bands_hook = std::move(before_bands_hook);
     opts.after_captions_hook = std::move(after_captions_hook);
     opts.extra_text = extra_text;
+    opts.backdrop_hd_pages = backdrop_hd_pages;
     const bool ok = ignition_menu_renderer_.render_screen(
         pipeline, backdrop, bands, font_atlas_, menu_assets_, menu.controller(), fb_w, fb_h, opts);
     cached_ingame_w_ = fb_w;

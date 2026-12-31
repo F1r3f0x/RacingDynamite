@@ -242,6 +242,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
     GlRaceRenderer race_renderer;
     HdInGameMenuRenderer hd_menu_renderer;
     GlArtworkStore artwork_store;
+    GlTexturePageStore texture_store;
     rd::ui::GlHorizontalWipe menu_wipe;
     struct WipeTargets {
         const GlApi* gl = nullptr;
@@ -311,6 +312,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             gl_ctx = nullptr;
         } else {
             artwork_store.init(gl_api);
+            texture_store.init(gl_api);
             gl_active = true;
             owns_window = false;
         }
@@ -346,6 +348,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                     window = nullptr;
                 } else {
                     artwork_store.init(gl_api);
+                    texture_store.init(gl_api);
                     gl_active = true;
                     owns_window = true;
                 }
@@ -360,13 +363,17 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
         GlRaceRenderer& race;
         GlUiRenderer& ui;
         GlArtworkStore& artwork;
+        GlTexturePageStore& textures;
         SDL_GLContext& gl_ctx;
         SDL_Window*& window;
         bool& owns_window;
         ~Cleanup() {
             hd_menu.set_artwork_store(nullptr);
+            hd_menu.set_texture_store(nullptr);
             race.set_artwork_store(nullptr);
+            race.set_texture_store(nullptr);
             artwork.shutdown();
+            textures.shutdown();
             wipe_targets.shutdown();
             menu_wipe.shutdown();
             race.shutdown();
@@ -384,7 +391,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
             }
         }
     } cleanup{wipe_targets, menu_wipe, hd_menu_renderer, race_renderer, ui_renderer,
-              artwork_store, gl_ctx, window, owns_window};
+              artwork_store, texture_store, gl_ctx, window, owns_window};
 
     EnhancedSdlInput sdl_input;
     sdl_input.window = window;
@@ -466,7 +473,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
         if (gl_active) {
             const auto initial_reload = reload_enhanced_packs(
                 gl_api, current_pack_options(), artwork_store, hd_menu_renderer, race_renderer,
-                ui_renderer, false, &media_targets);
+                ui_renderer, false, &media_targets, &texture_store);
             for (const auto& message : initial_reload.diagnostics) {
                 std::cerr << "Asset pack: " << message << '\n';
             }
@@ -1319,7 +1326,7 @@ int run_enhanced_edition(const EnhancedRunOptions& opts) {
                 }
                 const auto rr = reload_enhanced_packs(
                     gl_api, current_pack_options(), artwork_store, hd_menu_renderer, race_renderer,
-                    ui_renderer, pending_reload_keep_on_error, &media_targets);
+                    ui_renderer, pending_reload_keep_on_error, &media_targets, &texture_store);
                 for (const auto& message : rr.diagnostics) {
                     std::cerr << "Asset pack reload: " << message << '\n';
                 }

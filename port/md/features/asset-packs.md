@@ -55,6 +55,13 @@ Load optional artwork for Enhanced Edition. Keep the game file system, simulatio
 - Never open packs or apply audio/video overrides in Play Original. Keep `port/core/` and `decomp/` untouched.
 - `export_media_assets` (`racing_dynamite_tools --assets build/port-assets --export-media NEW_DIR`) atomically exports all 131 retail SFX samples (8-bit unsigned mono RIFF `.WAV` with `smpl` loop points and explicit manifest `loop_start`/`loop_end` for sub-range loops) and all 6 retail `.CDP` intro clips (522 opaque `320×200` `RGBA8` PNG frames decoded on one persistent buffer) with bit-exact round-trip fidelity into a new directory outside `data/`.
 
+## Phase 6 true-color 3D texture overrides
+
+- Support 165 explicit 3D `.TEX` page IDs: `tex.menucar.page.{0..6}` (7), `tex.menu_bg.{canada,cars,divspr,light,smoke,darksmok,boom,exsmoke}.page.*` (30), `tex.cars.page.{0..6}` (7), `tex.general.{divspr,light,smoke,darksmok,boom,exsmoke}` (6), and `tex.track.{canada,usa,carib,brazil,austria,iceland,japan}.page.*` (115).
+- Accept whole-page PNG overrides, `patches` arrays, and `<page_id>.sub.<tag>` `uv_rect` sub-rectangle patches (`[x, y, w, h]` within `256×256` retail coordinates) in `"overrides"` or `"textures"`. Validate PNG headers and symlinks eagerly at pack load time, and decode/upload scene pages lazily on GPU demand via `GlTexturePageStore` with mipmaps and anisotropic filtering.
+- Keep zero-override and `hd_textures = false` frames on the bit-exact `GL_RG8UI` `GlIndexedPipeline` path without allocating extra targets. When active, switch `GlIndexedPipeline` into hybrid `RGBA8` + `RG8UI` MRT scene mode preserving source-index coverage, opaque index-0 pixels, cutouts, affine `.SHD`/`.PAN`/`transparency` LUT blending, enclosed-crack seam sealing, weather/lightning palette tinting, deferred HUD/menu artwork, and Original Graphics (`F1`/`R3`) bypass.
+- `export_texture_assets` (`racing_dynamite_tools --assets build/port-assets --export-textures NEW_DIR`) atomically exports all 165 retail `.TEX` pages as opaque `256×256` `RGBA8` PNGs with a schema-1 `pack.json`.
+
 ## Reference
 
 See the [asset pack architecture](../../../docs/asset_pack_architecture.md) for the file format and later phases.

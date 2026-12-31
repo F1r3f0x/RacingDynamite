@@ -1321,7 +1321,8 @@ bool IgnitionMenuRenderer::render_screen(GlIndexedPipeline& pipeline, HdMenuBack
     const PixelRect backdrop_canvas = backdrop.compute_canvas(fb_w, fb_h, opts.backdrop_aspect);
     bool drew_backdrop = false;
     if (backdrop.assets_loaded()) {
-        drew_backdrop = backdrop.render_indexed(pipeline, fb_w, fb_h, opts.backdrop_aspect);
+        drew_backdrop = backdrop.render_indexed(pipeline, fb_w, fb_h, opts.backdrop_aspect,
+                                                opts.backdrop_hd_pages);
     }
     if (!drew_backdrop) {
         if (!pipeline.begin_frame(fb_w, fb_h)) return false;

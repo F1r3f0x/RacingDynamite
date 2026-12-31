@@ -6,6 +6,7 @@
 #include <rd/enhanced/audio_override_vfs.hpp>
 #include <rd/enhanced/gl_api.hpp>
 #include <rd/enhanced/gl_artwork_store.hpp>
+#include <rd/enhanced/gl_texture_page_store.hpp>
 #include <rd/enhanced/gl_race_renderer.hpp>
 #include <rd/enhanced/gl_ui_renderer.hpp>
 #include <rd/enhanced/hd_in_game_menu_renderer.hpp>
@@ -34,6 +35,7 @@ struct PackReloadResult {
     std::size_t music_count = 0;
     std::size_t sfx_count = 0;
     std::size_t video_count = 0;
+    std::size_t texture_count = 0;
     std::vector<std::string> diagnostics;
 };
 
@@ -46,7 +48,8 @@ PackReloadResult reload_enhanced_packs(const GlApi& gl, const rd::assets::PackOp
                                        HdInGameMenuRenderer& hd_menu,
                                        GlRaceRenderer& race_renderer, GlUiRenderer& ui_renderer,
                                        bool keep_previous_on_error,
-                                       const PackMediaTargets* media = nullptr);
+                                       const PackMediaTargets* media = nullptr,
+                                       GlTexturePageStore* texture_store = nullptr);
 
 // Headless-safe media-only pack loader (for --no-gl / unit tests).
 PackReloadResult apply_pack_media_overrides(const rd::assets::AssetRegistry& registry,

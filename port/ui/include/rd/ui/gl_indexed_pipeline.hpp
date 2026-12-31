@@ -36,6 +36,11 @@ struct IndexedOverlaySlot {
     i32 h = 0;
 };
 
+struct HdPageBinding {
+    GLuint tex = 0;         // GL_TEXTURE_2D (straight RGBA8, GL_REPEAT)
+    bool has_alpha = false; // true if any texel has alpha < 255
+};
+
 struct IndexedPipelineCounters {
     u32 opaque_tris = 0;
     u32 blend_tris = 0;
@@ -81,6 +86,14 @@ class GlIndexedPipeline {
     void sync_sheets(const gfx::LisaTextures& textures);
     void sync_palette(const hal::Palette256& palette);
     void sync_luts(const std::array<std::span<const u8>, 4>& luts);
+
+    // Hybrid RGBA8 MRT mode for Phase 6 HD 3D .TEX overrides.
+    // Default (no non-zero bindings) keeps the bit-exact GL_RG8UI path with zero extra targets.
+    void set_hd_pages(std::span<const HdPageBinding> pages,
+                      std::array<f32, 3> env_scale = {1.0f, 1.0f, 1.0f},
+                      std::array<f32, 3> env_bias = {0.0f, 0.0f, 0.0f});
+    void clear_hd_pages() noexcept;
+    bool hd_scene_active() const noexcept { return hd_scene_active_; }
 
     void sync_dst_for_blend(i32 gl_x0, i32 gl_y0, i32 gl_x1, i32 gl_y1);
     void draw_scene_batch(std::span<const IndexedVertex> verts, bool bind_snapshot);
@@ -207,6 +220,71 @@ class GlIndexedPipeline {
     GLint resolve_u_overlay_ = -1;
     GLint resolve_u_rgba_ = -1;
     GLint resolve_u_has_rgba_ = -1;
+    GLint resolve_u_hd_scene_ = -1;
+    GLint resolve_u_use_hd_scene_ = -1;
+
+    // Lazy Phase 6 RGBA8 MRT scene resources (allocated only when HD .TEX pages are active)
+    GLuint hd_scene_prog_ = 0;
+    GLint hd_scene_u_sheets_ = -1;
+    GLint hd_scene_u_luts_ = -1;
+    GLint hd_scene_u_dst_idx_ = -1;
+    GLint hd_scene_u_palette_ = -1;
+    GLint hd_scene_u_dst_rgba_ = -1;
+    GLint hd_scene_u_lut_blend_ = -1;
+    GLint hd_scene_u_hd_page_ = -1;
+    GLint hd_scene_u_total_layers_ = -1;
+    GLint hd_scene_u_has_hd_page_ = -1;
+    GLint hd_scene_u_hd_layer_ = -1;
+    GLint hd_scene_u_hd_has_alpha_ = -1;
+    GLint hd_scene_u_env_scale_ = -1;
+    GLint hd_scene_u_env_bias_ = -1;
+
+    GLuint hd_seam_prog_ = 0;
+    GLint hd_seam_u_src_idx_ = -1;
+    GLint hd_seam_u_src_rgba_ = -1;
+    GLint hd_seam_u_vp_bounds_ = -1;
+    GLint hd_seam_u_radius_ = -1;
+
+    GLuint hd_overlay_prog_ = 0;
+    GLint hd_overlay_u_tex_ = -1;
+    GLint hd_overlay_u_luts_ = -1;
+    GLint hd_overlay_u_dst_idx_ = -1;
+    GLint hd_overlay_u_dst_rgba_ = -1;
+    GLint hd_overlay_u_lut_blend_ = -1;
+    GLint hd_overlay_u_lut_row_ = -1;
+
+    GLuint hd_wave_prog_ = 0;
+    GLint hd_wave_u_grad_ = -1;
+    GLint hd_wave_u_luts_ = -1;
+    GLint hd_wave_u_dst_idx_ = -1;
+    GLint hd_wave_u_dst_rgba_ = -1;
+    GLint hd_wave_u_lut_blend_ = -1;
+    GLint hd_wave_u_canvas_ = -1;
+    GLint hd_wave_u_progress_ = -1;
+    GLint hd_wave_u_retain_light_ = -1;
+
+    GLuint hd_promote_prog_ = 0;
+    GLint hd_promote_u_idx_ = -1;
+    GLint hd_promote_u_palette_ = -1;
+
+    GLuint hd_scene_fbo_ = 0;
+    GLuint hd_scene_tex_ = 0;
+    GLuint hd_snap_fbo_ = 0;
+    GLuint hd_snap_tex_ = 0;
+    GLuint lut_blend_tex_ = 0;
+    bool hd_scene_active_ = false;
+    bool hd_failed_ = false;
+    bool idx_touched_this_frame_ = false;
+    bool lut_blend_dirty_ = true;
+    std::vector<HdPageBinding> hd_pages_;
+    std::array<f32, 3> env_scale_{1.0f, 1.0f, 1.0f};
+    std::array<f32, 3> env_bias_{0.0f, 0.0f, 0.0f};
+    std::array<std::vector<u8>, 4> lut_raw_bytes_;
+    std::array<f32, 256 * 4 * 4> lut_blend_rgba_{};
+    HdPageBinding opaque_hd_{};
+    i32 opaque_hd_layer_ = -1;
+    HdPageBinding blend_hd_{};
+    i32 blend_hd_layer_ = -1;
 
     // Paired RG8UI framebuffers
     GLuint idx_fbo_ = 0;
@@ -250,8 +328,15 @@ class GlIndexedPipeline {
     IndexedPipelineCounters counters_{};
 
     bool ensure_fbos(i32 w, i32 h);
+    bool ensure_hd_resources();
+    void bind_active_scene_fbo();
+    void sync_lut_blend_texture();
+    void promote_indexed_to_hd_scene();
+    void draw_scene_batch_internal(std::span<const IndexedVertex> verts, bool bind_snapshot,
+                                   const HdPageBinding& hd, i32 hd_layer);
     void bind_overlay_quad(const PixelRect& clip, const std::array<f32, 8>& screen_xy);
     GLuint dst_read_tex() const noexcept;
+    GLuint dst_rgba_read_tex() const noexcept;
     void snapshot_rect(i32 gl_x0, i32 gl_y0, i32 gl_x1, i32 gl_y1);
     void flush_opaque();
     void flush_blend();

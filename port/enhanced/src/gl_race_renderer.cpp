@@ -215,6 +215,10 @@ void GlRaceRenderer::set_artwork_store(const GlArtworkStore* store) noexcept {
     shared_artwork_ = store;
 }
 
+void GlRaceRenderer::set_texture_store(const GlTexturePageStore* store) noexcept {
+    shared_textures_ = store;
+}
+
 void GlRaceRenderer::set_artwork_enabled(bool enabled) noexcept {
     artwork_enabled_ = enabled;
 }
@@ -2232,6 +2236,14 @@ void GlRaceRenderer::render_race(EngineContext& ctx, int fb_w, int fb_h, const E
     pipeline_.sync_palette(ctx.primary_surface.palette);
     const auto& r = w.raster;
     pipeline_.sync_luts({r.table, r.shade, r.transparency, r.panel_lookup});
+    if (cfg.hd_textures && artwork_enabled_ && shared_textures_ && !shared_textures_->empty()) {
+        std::array<f32, 3> env_scale{1.0f, 1.0f, 1.0f};
+        std::array<f32, 3> env_bias{0.0f, 0.0f, 0.0f};
+        if (shared_textures_->build_race_bindings(ctx, pipeline_, hd_page_bindings_, env_scale,
+                                                  env_bias)) {
+            pipeline_.set_hd_pages(hd_page_bindings_, env_scale, env_bias);
+        }
+    }
     last_stats_.sync_ms = static_cast<f64>(SDL_GetTicksNS() - t_sync_start) * 1e-6;
 
     for (i32 v = 0; v < layout.view_count; ++v) {

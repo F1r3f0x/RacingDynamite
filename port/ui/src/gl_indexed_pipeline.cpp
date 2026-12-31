@@ -15,7 +15,7 @@ u64 hash_sample(std::span<const u8> data) noexcept {
     h ^= static_cast<u64>(data.size());
     h *= 1099511628211ull;
     if (data.empty()) return h;
-    const std::size_t step = std::max<std::size_t>(1, data.size() / 1024);
+    const std::size_t step = std::max<std::size_t>(1, data.size() / 1024) | 1u;
     for (std::size_t i = 0; i < data.size(); i += step) {
         h ^= data[i];
         h *= 1099511628211ull;
@@ -244,6 +244,8 @@ uniform usampler2D uIdxTex;
 uniform sampler2D uPalette;
 uniform sampler2D uRgba;
 uniform bool uHasRgba;
+uniform sampler2D uHdScene;
+uniform bool uUseHdScene;
 uniform ivec2 uSrcSize;
 uniform ivec4 uCanvasGl;
 uniform ivec2 uDividerX;
@@ -259,7 +261,8 @@ vec3 sample_resolved(ivec2 p) {
         return vec3(0.0);
     }
     uvec2 pixel = texelFetch(uIdxTex, p, 0).rg;
-    vec3 bg = texelFetch(uPalette, ivec2(int(pixel.r), 0), 0).rgb;
+    vec3 bg = uUseHdScene ? texelFetch(uHdScene, p, 0).rgb
+                          : texelFetch(uPalette, ivec2(int(pixel.r), 0), 0).rgb;
     if (!uHasRgba || (pixel.g & 3u) != 3u) return bg;
     vec4 fg = texelFetch(uRgba, p, 0);
     // The indexed backdrop already includes MENU.TAB. Apply the same light
@@ -290,6 +293,347 @@ void main() {
 }
 )GLSL";
 
+const char* kHdSceneFrag = R"GLSL(#version 330 core
+in vec2 vUv;
+flat in int vMode;
+flat in int vLutId;
+flat in int vByteOffset;
+flat in int vFlags;
+
+uniform usampler2DArray uSheets;
+uniform usampler2DArray uLuts;
+uniform usampler2D uDstIdx;
+uniform sampler2D uPalette;
+uniform sampler2D uDstRgba;
+uniform sampler2D uLutBlend;
+uniform sampler2D uHdPage;
+uniform int uTotalLayers;
+uniform int uHasHdPage;
+uniform int uHdLayer;
+uniform int uHdHasAlpha;
+uniform vec3 uEnvScale;
+uniform vec3 uEnvBias;
+
+layout (location = 0) out vec4 FragRgba;
+layout (location = 1) out uvec2 FragIdx;
+
+uint sample_sheet_index(vec2 uv, out int outLayer) {
+    int tx = int(floor(uv.x)) & 255;
+    int ty = int(floor(uv.y)) & 255;
+    int addr = vByteOffset + (ty << 8) + tx;
+    outLayer = clamp(addr >> 16, 0, max(0, uTotalLayers - 1));
+    return texelFetch(uSheets, ivec3(addr & 255, (addr >> 8) & 255, outLayer), 0).r;
+}
+
+vec2 compute_hd_uv(vec2 uv) {
+    vec2 sub = vec2(float(vByteOffset & 255), float((vByteOffset >> 8) & 255));
+    return (sub + uv) / 256.0;
+}
+
+void main() {
+    if (vMode == 0) {
+        uint colorIdx = uint(int(floor(vUv.y + 0.5)) & 255);
+        vec3 rgb = texelFetch(uPalette, ivec2(int(colorIdx), 0), 0).rgb;
+        FragRgba = vec4(rgb, 1.0);
+        FragIdx = uvec2(colorIdx, uint(vFlags));
+    } else if (vMode == 1) {
+        int shadeIdx = clamp(int(floor(vUv.x + 0.5)), 0, 255);
+        int colorIdx = int(floor(vUv.y + 0.5)) & 255;
+        uint outIdx = texelFetch(uLuts, ivec3(shadeIdx, colorIdx, 0), 0).r;
+        vec3 rgb = texelFetch(uPalette, ivec2(int(outIdx), 0), 0).rgb;
+        FragRgba = vec4(rgb, 1.0);
+        FragIdx = uvec2(outIdx, uint(vFlags));
+    } else if (vMode == 2) {
+        int layer = 0;
+        uint idx = sample_sheet_index(vUv, layer);
+        vec3 rgb;
+        if (uHasHdPage != 0 && layer == uHdLayer) {
+            vec4 hd = texture(uHdPage, compute_hd_uv(vUv));
+            rgb = clamp(hd.rgb * uEnvScale + uEnvBias, 0.0, 1.0);
+        } else {
+            rgb = texelFetch(uPalette, ivec2(int(idx), 0), 0).rgb;
+        }
+        FragRgba = vec4(rgb, 1.0);
+        FragIdx = uvec2(idx, uint(vFlags));
+    } else if (vMode == 3) {
+        int layer = 0;
+        uint idx = sample_sheet_index(vUv, layer);
+        vec3 rgb;
+        if (uHasHdPage != 0 && layer == uHdLayer) {
+            vec4 hd = texture(uHdPage, compute_hd_uv(vUv));
+            if (uHdHasAlpha != 0) {
+                if (hd.a < 0.5) discard;
+            } else {
+                if (idx == 0u) discard;
+            }
+            rgb = clamp(hd.rgb * uEnvScale + uEnvBias, 0.0, 1.0);
+        } else {
+            if (idx == 0u) discard;
+            rgb = texelFetch(uPalette, ivec2(int(idx), 0), 0).rgb;
+        }
+        FragRgba = vec4(rgb, 1.0);
+        FragIdx = uvec2(idx, uint(vFlags));
+    } else if (vMode == 4) {
+        int layer = 0;
+        uint srcIdx = sample_sheet_index(vUv, layer);
+        ivec2 fragP = ivec2(gl_FragCoord.xy);
+        uvec2 dst = texelFetch(uDstIdx, fragP, 0).rg;
+        vec3 dstRgb = texelFetch(uDstRgba, fragP, 0).rgb;
+        int lid = clamp(vLutId, 0, 3);
+        vec3 outRgb;
+        if (uHasHdPage != 0 && layer == uHdLayer) {
+            vec4 hd = texture(uHdPage, compute_hd_uv(vUv));
+            if (uHdHasAlpha != 0) {
+                if (hd.a < 0.01) discard;
+            } else {
+                if (srcIdx == 0u) discard;
+            }
+            vec3 hdRgb = clamp(hd.rgb * uEnvScale + uEnvBias, 0.0, 1.0);
+            vec4 ab = texelFetch(uLutBlend, ivec2(int(srcIdx), lid), 0);
+            float aScale = (uHdHasAlpha != 0) ? hd.a : 1.0;
+            if (srcIdx == 0u) {
+                outRgb = mix(dstRgb, hdRgb, aScale);
+            } else if (ab.a >= 0.99 && (ab.r + ab.g + ab.b) > 0.01) {
+                outRgb = clamp(dstRgb + hdRgb * aScale, 0.0, 1.0);
+            } else {
+                float blendA = clamp((1.0 - ab.a) * aScale, 0.0, 1.0);
+                outRgb = clamp(mix(dstRgb, hdRgb, blendA), 0.0, 1.0);
+            }
+        } else {
+            if (srcIdx == 0u) discard;
+            vec4 ab = texelFetch(uLutBlend, ivec2(int(srcIdx), lid), 0);
+            outRgb = clamp(ab.rgb + ab.a * dstRgb, 0.0, 1.0);
+        }
+        uint outIdx = texelFetch(uLuts, ivec3(int(dst.r), int(srcIdx), lid), 0).r;
+        uint cov = (dst.g == 1u) ? 1u : uint(vFlags);
+        FragRgba = vec4(outRgb, 1.0);
+        FragIdx = uvec2(outIdx, cov);
+    } else {
+        int rowIdx = clamp(int(floor(vUv.x + 0.5)), 0, 255);
+        ivec2 fragP = ivec2(gl_FragCoord.xy);
+        uvec2 dst = texelFetch(uDstIdx, fragP, 0).rg;
+        vec3 dstRgb = texelFetch(uDstRgba, fragP, 0).rgb;
+        int lid = clamp(vLutId, 0, 3);
+        vec4 ab = texelFetch(uLutBlend, ivec2(rowIdx, lid), 0);
+        vec3 outRgb = clamp(ab.rgb + ab.a * dstRgb, 0.0, 1.0);
+        uint outIdx = texelFetch(uLuts, ivec3(int(dst.r), rowIdx, lid), 0).r;
+        uint cov = (dst.g == 1u) ? 1u : (vFlags != 0 ? uint(vFlags) : dst.g);
+        FragRgba = vec4(outRgb, 1.0);
+        FragIdx = uvec2(outIdx, cov);
+    }
+}
+)GLSL";
+
+const char* kHdSeamFrag = R"GLSL(#version 330 core
+uniform usampler2D uSrcIdx;
+uniform sampler2D uSrcRgba;
+uniform ivec4 uVpBounds;
+uniform int uRadius;
+layout (location = 0) out vec4 FragRgba;
+layout (location = 1) out uvec2 FragIdx;
+void main() {
+    ivec2 p = ivec2(gl_FragCoord.xy);
+    uvec2 cur = texelFetch(uSrcIdx, p, 0).rg;
+    vec4 curRgb = texelFetch(uSrcRgba, p, 0);
+    if (cur.g != 0u) {
+        FragRgba = curRgb;
+        FragIdx = cur;
+        return;
+    }
+    const ivec2 dirs[4] = ivec2[4](ivec2(1, 0), ivec2(0, 1), ivec2(1, 1), ivec2(1, -1));
+    int bestDist = 9999;
+    uint bestIdx = cur.r;
+    vec4 bestRgb = curRgb;
+    bool sealed = false;
+    for (int a = 0; a < 4; ++a) {
+        ivec2 d = dirs[a];
+        int dPos = 0;
+        uint idxPos = 0u;
+        vec4 rgbPos = curRgb;
+        for (int s = 1; s <= uRadius; ++s) {
+            ivec2 q = p + d * s;
+            if (q.x < uVpBounds.x || q.x > uVpBounds.z || q.y < uVpBounds.y || q.y > uVpBounds.w) break;
+            uvec2 v = texelFetch(uSrcIdx, q, 0).rg;
+            if (v.g == 1u) { dPos = s; idxPos = v.r; rgbPos = texelFetch(uSrcRgba, q, 0); break; }
+        }
+        if (dPos == 0) continue;
+        int dNeg = 0;
+        uint idxNeg = 0u;
+        vec4 rgbNeg = curRgb;
+        for (int s = 1; s <= uRadius; ++s) {
+            ivec2 q = p - d * s;
+            if (q.x < uVpBounds.x || q.x > uVpBounds.z || q.y < uVpBounds.y || q.y > uVpBounds.w) break;
+            uvec2 v = texelFetch(uSrcIdx, q, 0).rg;
+            if (v.g == 1u) { dNeg = s; idxNeg = v.r; rgbNeg = texelFetch(uSrcRgba, q, 0); break; }
+        }
+        if (dNeg == 0) continue;
+        int total = dPos + dNeg;
+        if (total < bestDist) {
+            bestDist = total;
+            bestIdx = (dPos <= dNeg) ? idxPos : idxNeg;
+            bestRgb = (dPos <= dNeg) ? rgbPos : rgbNeg;
+            sealed = true;
+        }
+    }
+    FragRgba = sealed ? bestRgb : curRgb;
+    FragIdx = sealed ? uvec2(bestIdx, 1u) : cur;
+}
+)GLSL";
+
+const char* kHdOverlayFrag = R"GLSL(#version 330 core
+in vec2 vUv;
+uniform usampler2D uTex;
+uniform usampler2DArray uLuts;
+uniform usampler2D uDstIdx;
+uniform sampler2D uDstRgba;
+uniform sampler2D uLutBlend;
+uniform int uLutRow;
+layout (location = 0) out vec4 FragRgba;
+layout (location = 1) out uvec2 FragIdx;
+void main() {
+    ivec2 sz = textureSize(uTex, 0);
+    ivec2 p = clamp(ivec2(vUv * vec2(sz)), ivec2(0), sz - ivec2(1));
+    uint srcIdx = texelFetch(uTex, p, 0).r;
+    if (srcIdx == 0u) discard;
+    ivec2 fragP = ivec2(gl_FragCoord.xy);
+    uint dstIdx = texelFetch(uDstIdx, fragP, 0).r;
+    vec3 dstRgb = texelFetch(uDstRgba, fragP, 0).rgb;
+    int lid = clamp(uLutRow, 0, 3);
+    vec4 ab = texelFetch(uLutBlend, ivec2(int(srcIdx), lid), 0);
+    uint outIdx = texelFetch(uLuts, ivec3(int(dstIdx), int(srcIdx), lid), 0).r;
+    FragRgba = vec4(clamp(ab.rgb + ab.a * dstRgb, 0.0, 1.0), 1.0);
+    FragIdx = uvec2(outIdx, 2u);
+}
+)GLSL";
+
+const char* kHdWaveFrag = R"GLSL(#version 330 core
+in vec2 vUv;
+uniform usampler2D uGrad;
+uniform usampler2DArray uLuts;
+uniform usampler2D uDstIdx;
+uniform sampler2D uDstRgba;
+uniform sampler2D uLutBlend;
+uniform vec2 uCanvas;
+uniform float uProgress;
+uniform bool uRetainLight;
+layout (location = 0) out vec4 FragRgba;
+layout (location = 1) out uvec2 FragIdx;
+void main() {
+    float px = vUv.x * uCanvas.x;
+    float py = (1.0 - vUv.y) * uCanvas.y;
+    float scaleH = uCanvas.y / 200.0;
+    float radius = 4.0 * uProgress * scaleH;
+    float halfH = uCanvas.y * 0.5;
+    float halfW = uCanvas.x * 0.5;
+    float lower = halfH - radius;
+    float shift = 0.0;
+    if (radius > 0.001 && py > lower && py < halfH + radius) {
+        float norm = clamp(((py - lower) / (2.0 * radius) - 0.5) * 2.0, -1.0, 1.0);
+        float arc = asin(norm);
+        shift = max(0.0, cos(arc) * 0.75 * radius * (uCanvas.x / max(1.0, uCanvas.y)));
+    }
+    if (shift > halfW + 4.0 * scaleH) discard;
+    int rowIdx = clamp(int(shift * (400.0 / max(1.0, halfW))), 0, 404);
+    int colIdx = clamp(int(400.0 + (px - halfW) * (400.0 / max(1.0, halfW))), 0, 799);
+    uint lighting = texelFetch(uGrad, ivec2(colIdx, rowIdx), 0).r;
+    ivec2 fragP = ivec2(gl_FragCoord.xy);
+    uvec2 dst = texelFetch(uDstIdx, fragP, 0).rg;
+    vec3 dstRgb = texelFetch(uDstRgba, fragP, 0).rgb;
+    vec4 ab = texelFetch(uLutBlend, ivec2(int(lighting), 3), 0);
+    uint outIdx = texelFetch(uLuts, ivec3(int(dst.r), int(lighting), 3), 0).r;
+    uint light = uRetainLight ? min(20u, (dst.g >> 2u) + lighting) : 0u;
+    uint coverage = (dst.g & 3u) == 3u ? 3u : 2u;
+    FragRgba = vec4(clamp(ab.rgb + ab.a * dstRgb, 0.0, 1.0), 1.0);
+    FragIdx = uvec2(outIdx, coverage | (light << 2u));
+}
+)GLSL";
+
+const char* kHdPromoteFrag = R"GLSL(#version 330 core
+uniform usampler2D uIdxTex;
+uniform sampler2D uPalette;
+layout (location = 0) out vec4 FragRgba;
+void main() {
+    uint idx = texelFetch(uIdxTex, ivec2(gl_FragCoord.xy), 0).r;
+    FragRgba = vec4(texelFetch(uPalette, ivec2(int(idx), 0), 0).rgb, 1.0);
+}
+)GLSL";
+
+void fit_lut_rows_rgba(std::span<const u8> lut, const hal::Palette256& palette, f32* dst_rgba) {
+    if (lut.size() < 65536) {
+        for (std::size_t s = 0; s < 256; ++s) {
+            dst_rgba[s * 4 + 0] = 0.0f;
+            dst_rgba[s * 4 + 1] = 0.0f;
+            dst_rgba[s * 4 + 2] = 0.0f;
+            dst_rgba[s * 4 + 3] = 1.0f;
+        }
+        return;
+    }
+    struct Rgb {
+        f64 r, g, b;
+    };
+    std::array<Rgb, 256> pal{};
+    f64 xr = 0.0, xg = 0.0, xb = 0.0;
+    for (std::size_t d = 0; d < 256; ++d) {
+        pal[d] = {palette[d].r / 255.0, palette[d].g / 255.0, palette[d].b / 255.0};
+        xr += pal[d].r;
+        xg += pal[d].g;
+        xb += pal[d].b;
+    }
+    xr /= 256.0;
+    xg /= 256.0;
+    xb /= 256.0;
+    f64 den = 0.0;
+    for (std::size_t d = 0; d < 256; ++d) {
+        const f64 dr = pal[d].r - xr, dg = pal[d].g - xg, db = pal[d].b - xb;
+        den += dr * dr + dg * dg + db * db;
+    }
+    for (std::size_t s = 0; s < 256; ++s) {
+        const u8* row = lut.data() + (s << 8);
+        bool is_id = true, is_const = true;
+        const u8 c0 = row[0];
+        for (std::size_t d = 0; d < 256; ++d) {
+            if (row[d] != static_cast<u8>(d)) is_id = false;
+            if (row[d] != c0) is_const = false;
+            if (!is_id && !is_const) break;
+        }
+        if (is_id) {
+            dst_rgba[s * 4 + 0] = 0.0f;
+            dst_rgba[s * 4 + 1] = 0.0f;
+            dst_rgba[s * 4 + 2] = 0.0f;
+            dst_rgba[s * 4 + 3] = 1.0f;
+            continue;
+        }
+        if (is_const) {
+            dst_rgba[s * 4 + 0] = static_cast<f32>(pal[c0].r);
+            dst_rgba[s * 4 + 1] = static_cast<f32>(pal[c0].g);
+            dst_rgba[s * 4 + 2] = static_cast<f32>(pal[c0].b);
+            dst_rgba[s * 4 + 3] = 0.0f;
+            continue;
+        }
+        f64 yr = 0.0, yg = 0.0, yb = 0.0;
+        for (std::size_t d = 0; d < 256; ++d) {
+            const auto& y = pal[row[d]];
+            yr += y.r;
+            yg += y.g;
+            yb += y.b;
+        }
+        yr /= 256.0;
+        yg /= 256.0;
+        yb /= 256.0;
+        f64 num = 0.0;
+        for (std::size_t d = 0; d < 256; ++d) {
+            const auto& x = pal[d];
+            const auto& y = pal[row[d]];
+            num += (x.r - xr) * (y.r - yr) + (x.g - xg) * (y.g - yg) + (x.b - xb) * (y.b - yb);
+        }
+        const f64 mul = (den > 1e-9) ? std::clamp(num / den, 0.0, 1.0) : 0.0;
+        dst_rgba[s * 4 + 0] = static_cast<f32>(std::clamp(yr - mul * xr, 0.0, 1.0));
+        dst_rgba[s * 4 + 1] = static_cast<f32>(std::clamp(yg - mul * xg, 0.0, 1.0));
+        dst_rgba[s * 4 + 2] = static_cast<f32>(std::clamp(yb - mul * xb, 0.0, 1.0));
+        dst_rgba[s * 4 + 3] = static_cast<f32>(mul);
+    }
+}
+
 } // namespace
 
 GlIndexedPipeline::~GlIndexedPipeline() {
@@ -306,6 +650,16 @@ void GlIndexedPipeline::shutdown() {
     if (rgba_tex_) gl_->DeleteTextures(1, &rgba_tex_);
     if (rgba_prog_) gl_->DeleteProgram(rgba_prog_);
     if (rgba_mark_prog_) gl_->DeleteProgram(rgba_mark_prog_);
+    if (hd_scene_fbo_) gl_->DeleteFramebuffers(1, &hd_scene_fbo_);
+    if (hd_scene_tex_) gl_->DeleteTextures(1, &hd_scene_tex_);
+    if (hd_snap_fbo_) gl_->DeleteFramebuffers(1, &hd_snap_fbo_);
+    if (hd_snap_tex_) gl_->DeleteTextures(1, &hd_snap_tex_);
+    if (lut_blend_tex_) gl_->DeleteTextures(1, &lut_blend_tex_);
+    if (hd_scene_prog_) gl_->DeleteProgram(hd_scene_prog_);
+    if (hd_seam_prog_) gl_->DeleteProgram(hd_seam_prog_);
+    if (hd_overlay_prog_) gl_->DeleteProgram(hd_overlay_prog_);
+    if (hd_wave_prog_) gl_->DeleteProgram(hd_wave_prog_);
+    if (hd_promote_prog_) gl_->DeleteProgram(hd_promote_prog_);
     if (sheets_tex_) gl_->DeleteTextures(1, &sheets_tex_);
     if (palette_tex_) gl_->DeleteTextures(1, &palette_tex_);
     if (luts_tex_) gl_->DeleteTextures(1, &luts_tex_);
@@ -337,6 +691,14 @@ void GlIndexedPipeline::shutdown() {
     wave_tex_ = 0;
     rgba_fbo_ = rgba_tex_ = rgba_prog_ = rgba_mark_prog_ = 0;
     rgba_active_ = rgba_failed_ = false;
+    hd_scene_fbo_ = hd_scene_tex_ = hd_snap_fbo_ = hd_snap_tex_ = lut_blend_tex_ = 0;
+    hd_scene_prog_ = hd_seam_prog_ = hd_overlay_prog_ = hd_wave_prog_ = hd_promote_prog_ = 0;
+    hd_scene_active_ = hd_failed_ = idx_touched_this_frame_ = false;
+    lut_blend_dirty_ = true;
+    hd_pages_.clear();
+    for (auto& raw : lut_raw_bytes_) raw.clear();
+    opaque_hd_ = blend_hd_ = {};
+    opaque_hd_layer_ = blend_hd_layer_ = -1;
     total_layers_ = 0;
     palette_valid_ = false;
     scissor_enabled_ = false;
@@ -437,6 +799,8 @@ bool GlIndexedPipeline::init(const GlApi& api, std::string* error) {
     resolve_u_overlay_ = api.GetUniformLocation(resolve_prog_, "uOverlay");
     resolve_u_rgba_ = api.GetUniformLocation(resolve_prog_, "uRgba");
     resolve_u_has_rgba_ = api.GetUniformLocation(resolve_prog_, "uHasRgba");
+    resolve_u_hd_scene_ = api.GetUniformLocation(resolve_prog_, "uHdScene");
+    resolve_u_use_hd_scene_ = api.GetUniformLocation(resolve_prog_, "uUseHdScene");
     make_quad_vao(resolve_vao_, resolve_vbo_);
 
     api.PixelStorei(GL_UNPACK_ALIGNMENT, 1);
@@ -504,6 +868,12 @@ bool GlIndexedPipeline::ensure_fbos(i32 w, i32 h) {
     if (rgba_tex_) gl_->DeleteTextures(1, &rgba_tex_);
     rgba_fbo_ = rgba_tex_ = 0;
     rgba_failed_ = false;
+    if (hd_scene_fbo_) gl_->DeleteFramebuffers(1, &hd_scene_fbo_);
+    if (hd_scene_tex_) gl_->DeleteTextures(1, &hd_scene_tex_);
+    if (hd_snap_fbo_) gl_->DeleteFramebuffers(1, &hd_snap_fbo_);
+    if (hd_snap_tex_) gl_->DeleteTextures(1, &hd_snap_tex_);
+    hd_scene_fbo_ = hd_scene_tex_ = hd_snap_fbo_ = hd_snap_tex_ = 0;
+    hd_failed_ = false;
     if (idx_fbo_) {
         gl_->DeleteFramebuffers(1, &idx_fbo_);
         idx_fbo_ = 0;
@@ -556,6 +926,13 @@ bool GlIndexedPipeline::ensure_fbos(i32 w, i32 h) {
 bool GlIndexedPipeline::begin_frame(i32 render_w, i32 render_h) {
     if (!gl_ || !ensure_fbos(render_w, render_h)) return false;
     rgba_active_ = false;
+    hd_scene_active_ = false;
+    idx_touched_this_frame_ = false;
+    hd_pages_.clear();
+    env_scale_ = {1.0f, 1.0f, 1.0f};
+    env_bias_ = {0.0f, 0.0f, 0.0f};
+    opaque_hd_ = blend_hd_ = {};
+    opaque_hd_layer_ = blend_hd_layer_ = -1;
     gl_->BindFramebuffer(GL_FRAMEBUFFER, idx_fbo_);
     gl_->Disable(GL_DEPTH_TEST);
     gl_->Disable(GL_BLEND);
@@ -569,8 +946,16 @@ bool GlIndexedPipeline::begin_frame(i32 render_w, i32 render_h) {
 
 void GlIndexedPipeline::clear_viewport(u8 color_idx, u8 cov_flag) {
     if (!gl_) return;
+    idx_touched_this_frame_ = true;
     const GLuint px[4] = {static_cast<GLuint>(color_idx), static_cast<GLuint>(cov_flag), 0u, 0u};
-    gl_->ClearBufferuiv(GL_COLOR, 0, px);
+    if (hd_scene_active_) {
+        const auto& c = cached_palette_[color_idx];
+        const GLfloat rgba[4] = {c.r / 255.0f, c.g / 255.0f, c.b / 255.0f, 1.0f};
+        gl_->ClearBufferfv(GL_COLOR, 0, rgba);
+        gl_->ClearBufferuiv(GL_COLOR, 1, px);
+    } else {
+        gl_->ClearBufferuiv(GL_COLOR, 0, px);
+    }
 }
 
 void GlIndexedPipeline::set_viewport_top_down(const PixelRect& r, bool scissor) {
@@ -679,6 +1064,7 @@ void GlIndexedPipeline::sync_palette(const hal::Palette256& palette) {
     gl_->BindTexture(GL_TEXTURE_2D, palette_tex_);
     gl_->TexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 256, 1, GL_RGBA, GL_UNSIGNED_BYTE,
                        palette_rgba_.data());
+    lut_blend_dirty_ = true;
 }
 
 void GlIndexedPipeline::sync_luts(const std::array<std::span<const u8>, 4>& luts) {
@@ -706,8 +1092,234 @@ void GlIndexedPipeline::sync_luts(const std::array<std::span<const u8>, 4>& luts
         entry.size = src_sz;
         entry.hash = h;
         entry.valid = true;
+        lut_raw_bytes_[layer].assign(src_ptr, src_ptr + 65536u);
+        lut_blend_dirty_ = true;
     }
     if (bound) gl_->ActiveTexture(GL_TEXTURE0);
+}
+
+bool GlIndexedPipeline::ensure_hd_resources() {
+    if (!gl_ || !idx_fbo_ || hd_failed_) return false;
+    if (!hd_scene_prog_) {
+        std::string err;
+        hd_scene_prog_ = link_gl_program(*gl_, kSceneVert, kHdSceneFrag, &err);
+        if (hd_scene_prog_) hd_seam_prog_ = link_gl_program(*gl_, kQuadVert, kHdSeamFrag, &err);
+        if (hd_seam_prog_)
+            hd_overlay_prog_ = link_gl_program(*gl_, kQuadVert, kHdOverlayFrag, &err);
+        if (hd_overlay_prog_) hd_wave_prog_ = link_gl_program(*gl_, kQuadVert, kHdWaveFrag, &err);
+        if (hd_wave_prog_)
+            hd_promote_prog_ = link_gl_program(*gl_, kQuadVert, kHdPromoteFrag, &err);
+        if (!hd_promote_prog_) {
+            SDL_Log("Cannot initialize HD 3D scene shaders: %s", err.c_str());
+            if (hd_scene_prog_) gl_->DeleteProgram(hd_scene_prog_);
+            if (hd_seam_prog_) gl_->DeleteProgram(hd_seam_prog_);
+            if (hd_overlay_prog_) gl_->DeleteProgram(hd_overlay_prog_);
+            if (hd_wave_prog_) gl_->DeleteProgram(hd_wave_prog_);
+            hd_scene_prog_ = hd_seam_prog_ = hd_overlay_prog_ = hd_wave_prog_ = 0;
+            hd_failed_ = true;
+            return false;
+        }
+        hd_scene_u_sheets_ = gl_->GetUniformLocation(hd_scene_prog_, "uSheets");
+        hd_scene_u_luts_ = gl_->GetUniformLocation(hd_scene_prog_, "uLuts");
+        hd_scene_u_dst_idx_ = gl_->GetUniformLocation(hd_scene_prog_, "uDstIdx");
+        hd_scene_u_palette_ = gl_->GetUniformLocation(hd_scene_prog_, "uPalette");
+        hd_scene_u_dst_rgba_ = gl_->GetUniformLocation(hd_scene_prog_, "uDstRgba");
+        hd_scene_u_lut_blend_ = gl_->GetUniformLocation(hd_scene_prog_, "uLutBlend");
+        hd_scene_u_hd_page_ = gl_->GetUniformLocation(hd_scene_prog_, "uHdPage");
+        hd_scene_u_total_layers_ = gl_->GetUniformLocation(hd_scene_prog_, "uTotalLayers");
+        hd_scene_u_has_hd_page_ = gl_->GetUniformLocation(hd_scene_prog_, "uHasHdPage");
+        hd_scene_u_hd_layer_ = gl_->GetUniformLocation(hd_scene_prog_, "uHdLayer");
+        hd_scene_u_hd_has_alpha_ = gl_->GetUniformLocation(hd_scene_prog_, "uHdHasAlpha");
+        hd_scene_u_env_scale_ = gl_->GetUniformLocation(hd_scene_prog_, "uEnvScale");
+        hd_scene_u_env_bias_ = gl_->GetUniformLocation(hd_scene_prog_, "uEnvBias");
+
+        hd_seam_u_src_idx_ = gl_->GetUniformLocation(hd_seam_prog_, "uSrcIdx");
+        hd_seam_u_src_rgba_ = gl_->GetUniformLocation(hd_seam_prog_, "uSrcRgba");
+        hd_seam_u_vp_bounds_ = gl_->GetUniformLocation(hd_seam_prog_, "uVpBounds");
+        hd_seam_u_radius_ = gl_->GetUniformLocation(hd_seam_prog_, "uRadius");
+
+        hd_overlay_u_tex_ = gl_->GetUniformLocation(hd_overlay_prog_, "uTex");
+        hd_overlay_u_luts_ = gl_->GetUniformLocation(hd_overlay_prog_, "uLuts");
+        hd_overlay_u_dst_idx_ = gl_->GetUniformLocation(hd_overlay_prog_, "uDstIdx");
+        hd_overlay_u_dst_rgba_ = gl_->GetUniformLocation(hd_overlay_prog_, "uDstRgba");
+        hd_overlay_u_lut_blend_ = gl_->GetUniformLocation(hd_overlay_prog_, "uLutBlend");
+        hd_overlay_u_lut_row_ = gl_->GetUniformLocation(hd_overlay_prog_, "uLutRow");
+
+        hd_wave_u_grad_ = gl_->GetUniformLocation(hd_wave_prog_, "uGrad");
+        hd_wave_u_luts_ = gl_->GetUniformLocation(hd_wave_prog_, "uLuts");
+        hd_wave_u_dst_idx_ = gl_->GetUniformLocation(hd_wave_prog_, "uDstIdx");
+        hd_wave_u_dst_rgba_ = gl_->GetUniformLocation(hd_wave_prog_, "uDstRgba");
+        hd_wave_u_lut_blend_ = gl_->GetUniformLocation(hd_wave_prog_, "uLutBlend");
+        hd_wave_u_canvas_ = gl_->GetUniformLocation(hd_wave_prog_, "uCanvas");
+        hd_wave_u_progress_ = gl_->GetUniformLocation(hd_wave_prog_, "uProgress");
+        hd_wave_u_retain_light_ = gl_->GetUniformLocation(hd_wave_prog_, "uRetainLight");
+
+        hd_promote_u_idx_ = gl_->GetUniformLocation(hd_promote_prog_, "uIdxTex");
+        hd_promote_u_palette_ = gl_->GetUniformLocation(hd_promote_prog_, "uPalette");
+    }
+
+    if (!lut_blend_tex_) {
+        gl_->ActiveTexture(GL_TEXTURE0);
+        gl_->GenTextures(1, &lut_blend_tex_);
+        gl_->BindTexture(GL_TEXTURE_2D, lut_blend_tex_);
+        gl_->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        gl_->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        gl_->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        gl_->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        gl_->TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA32F, 256, 4, 0, GL_RGBA, GL_FLOAT, nullptr);
+        lut_blend_dirty_ = true;
+    }
+
+    if (!hd_scene_fbo_) {
+        auto make_mrt_fbo = [&](GLuint& fbo, GLuint& rgba_t, GLuint idx_t) -> bool {
+            gl_->ActiveTexture(GL_TEXTURE0);
+            gl_->GenTextures(1, &rgba_t);
+            gl_->BindTexture(GL_TEXTURE_2D, rgba_t);
+            gl_->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+            gl_->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+            gl_->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+            gl_->TexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+            gl_->TexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, idx_w_, idx_h_, 0, GL_RGBA,
+                            GL_UNSIGNED_BYTE, nullptr);
+
+            gl_->GenFramebuffers(1, &fbo);
+            gl_->BindFramebuffer(GL_FRAMEBUFFER, fbo);
+            gl_->FramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, rgba_t,
+                                      0);
+            gl_->FramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, idx_t,
+                                      0);
+            const GLenum bufs[2] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
+            gl_->DrawBuffers(2, bufs);
+            return gl_->CheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+        };
+
+        if (!make_mrt_fbo(hd_scene_fbo_, hd_scene_tex_, idx_tex_) ||
+            !make_mrt_fbo(hd_snap_fbo_, hd_snap_tex_, snap_tex_)) {
+            if (hd_scene_fbo_) gl_->DeleteFramebuffers(1, &hd_scene_fbo_);
+            if (hd_scene_tex_) gl_->DeleteTextures(1, &hd_scene_tex_);
+            if (hd_snap_fbo_) gl_->DeleteFramebuffers(1, &hd_snap_fbo_);
+            if (hd_snap_tex_) gl_->DeleteTextures(1, &hd_snap_tex_);
+            hd_scene_fbo_ = hd_scene_tex_ = hd_snap_fbo_ = hd_snap_tex_ = 0;
+            gl_->BindFramebuffer(GL_FRAMEBUFFER, idx_fbo_);
+            hd_failed_ = true;
+            return false;
+        }
+        gl_->BindFramebuffer(GL_FRAMEBUFFER, idx_fbo_);
+    } else {
+        // Re-sync COLOR_ATTACHMENT1 in case idx_tex_/snap_tex_ were swapped on an indexed frame.
+        gl_->BindFramebuffer(GL_FRAMEBUFFER, hd_scene_fbo_);
+        gl_->FramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, idx_tex_, 0);
+        gl_->BindFramebuffer(GL_FRAMEBUFFER, hd_snap_fbo_);
+        gl_->FramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, snap_tex_, 0);
+        gl_->BindFramebuffer(GL_FRAMEBUFFER, hd_scene_active_ ? hd_scene_fbo_ : idx_fbo_);
+    }
+    return true;
+}
+
+void GlIndexedPipeline::bind_active_scene_fbo() {
+    if (!gl_) return;
+    if (hd_scene_active_ && hd_scene_fbo_) {
+        gl_->BindFramebuffer(GL_FRAMEBUFFER, hd_scene_fbo_);
+        const GLenum bufs[2] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
+        gl_->DrawBuffers(2, bufs);
+    } else {
+        gl_->BindFramebuffer(GL_FRAMEBUFFER, idx_fbo_);
+    }
+}
+
+void GlIndexedPipeline::sync_lut_blend_texture() {
+    if (!gl_ || !lut_blend_tex_ || !lut_blend_dirty_) return;
+    for (std::size_t layer = 0; layer < 4; ++layer) {
+        const std::span<const u8> raw =
+            lut_raw_bytes_[layer].size() >= 65536u
+                ? std::span<const u8>(lut_raw_bytes_[layer])
+                : std::span<const u8>(lut_identity_);
+        fit_lut_rows_rgba(raw, cached_palette_, lut_blend_rgba_.data() + layer * 256u * 4u);
+    }
+    gl_->PixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    gl_->ActiveTexture(GL_TEXTURE0);
+    gl_->BindTexture(GL_TEXTURE_2D, lut_blend_tex_);
+    gl_->TexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 256, 4, GL_RGBA, GL_FLOAT, lut_blend_rgba_.data());
+    lut_blend_dirty_ = false;
+}
+
+void GlIndexedPipeline::promote_indexed_to_hd_scene() {
+    if (!gl_ || !hd_scene_fbo_ || !hd_promote_prog_) return;
+    const bool was_scissor = scissor_enabled_;
+    if (was_scissor) gl_->Disable(GL_SCISSOR_TEST);
+    gl_->BindFramebuffer(GL_FRAMEBUFFER, hd_scene_fbo_);
+    const GLenum only_rgba[1] = {GL_COLOR_ATTACHMENT0};
+    gl_->DrawBuffers(1, only_rgba);
+    gl_->Viewport(0, 0, idx_w_, idx_h_);
+    gl_->Disable(GL_BLEND);
+
+    static constexpr f32 kFullQuad[24] = {
+        -1.0f,  1.0f, 0.0f, 1.0f,
+         1.0f,  1.0f, 1.0f, 1.0f,
+         1.0f, -1.0f, 1.0f, 0.0f,
+        -1.0f,  1.0f, 0.0f, 1.0f,
+         1.0f, -1.0f, 1.0f, 0.0f,
+        -1.0f, -1.0f, 0.0f, 0.0f,
+    };
+    gl_->UseProgram(hd_promote_prog_);
+    gl_->ActiveTexture(GL_TEXTURE0);
+    gl_->BindTexture(GL_TEXTURE_2D, idx_tex_);
+    gl_->Uniform1i(hd_promote_u_idx_, 0);
+    gl_->ActiveTexture(GL_TEXTURE1);
+    gl_->BindTexture(GL_TEXTURE_2D, palette_tex_);
+    gl_->Uniform1i(hd_promote_u_palette_, 1);
+    gl_->BindVertexArray(resolve_vao_);
+    gl_->BindBuffer(GL_ARRAY_BUFFER, resolve_vbo_);
+    gl_->BufferSubData(GL_ARRAY_BUFFER, 0, sizeof(kFullQuad), kFullQuad);
+    gl_->DrawArrays(GL_TRIANGLES, 0, 6);
+    ++counters_.draw_calls;
+    gl_->BindVertexArray(0);
+    gl_->ActiveTexture(GL_TEXTURE0);
+    const GLenum both[2] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
+    gl_->DrawBuffers(2, both);
+    if (was_scissor) gl_->Enable(GL_SCISSOR_TEST);
+}
+
+void GlIndexedPipeline::set_hd_pages(std::span<const HdPageBinding> pages,
+                                     std::array<f32, 3> env_scale, std::array<f32, 3> env_bias) {
+    env_scale_ = env_scale;
+    env_bias_ = env_bias;
+    bool any_hd = false;
+    for (const auto& p : pages) {
+        if (p.tex != 0) {
+            any_hd = true;
+            break;
+        }
+    }
+    if (!any_hd) {
+        hd_pages_.clear();
+        return;
+    }
+    if (!ensure_hd_resources()) {
+        hd_pages_.clear();
+        return;
+    }
+    hd_pages_.assign(pages.begin(), pages.end());
+    sync_lut_blend_texture();
+    if (!hd_scene_active_) {
+        if (idx_touched_this_frame_) {
+            promote_indexed_to_hd_scene();
+        } else {
+            gl_->BindFramebuffer(GL_FRAMEBUFFER, hd_scene_fbo_);
+            const GLenum only_rgba[1] = {GL_COLOR_ATTACHMENT0};
+            gl_->DrawBuffers(1, only_rgba);
+            const GLfloat zero_rgba[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+            gl_->ClearBufferfv(GL_COLOR, 0, zero_rgba);
+        }
+        hd_scene_active_ = true;
+    }
+    bind_active_scene_fbo();
+}
+
+void GlIndexedPipeline::clear_hd_pages() noexcept {
+    hd_pages_.clear();
+    env_scale_ = {1.0f, 1.0f, 1.0f};
+    env_bias_ = {0.0f, 0.0f, 0.0f};
 }
 
 i32 GlIndexedPipeline::sheet_base_byte(i32 sheet_idx) const noexcept {
@@ -728,6 +1340,10 @@ GLuint GlIndexedPipeline::dst_read_tex() const noexcept {
     return (gl_ && gl_->has_texture_barrier) ? idx_tex_ : snap_tex_;
 }
 
+GLuint GlIndexedPipeline::dst_rgba_read_tex() const noexcept {
+    return (gl_ && gl_->has_texture_barrier) ? hd_scene_tex_ : hd_snap_tex_;
+}
+
 void GlIndexedPipeline::sync_dst_for_blend(i32 gl_x0, i32 gl_y0, i32 gl_x1, i32 gl_y1) {
     if (!gl_) return;
     if (gl_->has_texture_barrier) {
@@ -746,33 +1362,101 @@ void GlIndexedPipeline::snapshot_rect(i32 gl_x0, i32 gl_y0, i32 gl_x1, i32 gl_y1
     if (x0 >= x1 || y0 >= y1) return;
 
     if (scissor_enabled_) gl_->Disable(GL_SCISSOR_TEST);
-    gl_->BindFramebuffer(GL_READ_FRAMEBUFFER, idx_fbo_);
-    gl_->BindFramebuffer(GL_DRAW_FRAMEBUFFER, snap_fbo_);
-    gl_->BlitFramebuffer(x0, y0, x1, y1, x0, y0, x1, y1, GL_COLOR_BUFFER_BIT, GL_NEAREST);
-    ++counters_.snapshot_blits;
-    counters_.snapshot_mpix += static_cast<f64>(x1 - x0) * static_cast<f64>(y1 - y0) * 1e-6;
-    gl_->BindFramebuffer(GL_FRAMEBUFFER, idx_fbo_);
+    if (hd_scene_active_) {
+        gl_->BindFramebuffer(GL_READ_FRAMEBUFFER, hd_scene_fbo_);
+        gl_->BindFramebuffer(GL_DRAW_FRAMEBUFFER, hd_snap_fbo_);
+        gl_->ReadBuffer(GL_COLOR_ATTACHMENT0);
+        const GLenum a0[1] = {GL_COLOR_ATTACHMENT0};
+        gl_->DrawBuffers(1, a0);
+        gl_->BlitFramebuffer(x0, y0, x1, y1, x0, y0, x1, y1, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+        gl_->ReadBuffer(GL_COLOR_ATTACHMENT1);
+        const GLenum a1[1] = {GL_COLOR_ATTACHMENT1};
+        gl_->DrawBuffers(1, a1);
+        gl_->BlitFramebuffer(x0, y0, x1, y1, x0, y0, x1, y1, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+        const GLenum both[2] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
+        gl_->DrawBuffers(2, both);
+        gl_->ReadBuffer(GL_COLOR_ATTACHMENT0);
+        ++counters_.snapshot_blits;
+        counters_.snapshot_mpix += static_cast<f64>(x1 - x0) * static_cast<f64>(y1 - y0) * 1e-6;
+        bind_active_scene_fbo();
+    } else {
+        gl_->BindFramebuffer(GL_READ_FRAMEBUFFER, idx_fbo_);
+        gl_->BindFramebuffer(GL_DRAW_FRAMEBUFFER, snap_fbo_);
+        gl_->BlitFramebuffer(x0, y0, x1, y1, x0, y0, x1, y1, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+        ++counters_.snapshot_blits;
+        counters_.snapshot_mpix += static_cast<f64>(x1 - x0) * static_cast<f64>(y1 - y0) * 1e-6;
+        gl_->BindFramebuffer(GL_FRAMEBUFFER, idx_fbo_);
+    }
     if (scissor_enabled_) gl_->Enable(GL_SCISSOR_TEST);
 }
 
 void GlIndexedPipeline::draw_scene_batch(std::span<const IndexedVertex> verts, bool bind_snapshot) {
+    draw_scene_batch_internal(verts, bind_snapshot, {}, -1);
+}
+
+void GlIndexedPipeline::draw_scene_batch_internal(std::span<const IndexedVertex> verts,
+                                                  bool bind_snapshot, const HdPageBinding& hd,
+                                                  i32 hd_layer) {
     if (!gl_ || verts.empty()) return;
+    idx_touched_this_frame_ = true;
     gl_->Disable(GL_BLEND);
-    gl_->UseProgram(scene_prog_);
 
-    gl_->ActiveTexture(GL_TEXTURE0);
-    gl_->BindTexture(GL_TEXTURE_2D_ARRAY, sheets_tex_);
-    gl_->Uniform1i(scene_u_sheets_, 0);
+    if (hd_scene_active_) {
+        sync_lut_blend_texture();
+        bind_active_scene_fbo();
+        gl_->UseProgram(hd_scene_prog_);
 
-    gl_->ActiveTexture(GL_TEXTURE1);
-    gl_->BindTexture(GL_TEXTURE_2D_ARRAY, luts_tex_);
-    gl_->Uniform1i(scene_u_luts_, 1);
+        gl_->ActiveTexture(GL_TEXTURE0);
+        gl_->BindTexture(GL_TEXTURE_2D_ARRAY, sheets_tex_);
+        gl_->Uniform1i(hd_scene_u_sheets_, 0);
 
-    gl_->ActiveTexture(GL_TEXTURE2);
-    gl_->BindTexture(GL_TEXTURE_2D, bind_snapshot ? dst_read_tex() : snap_tex_);
-    gl_->Uniform1i(scene_u_dst_idx_, 2);
+        gl_->ActiveTexture(GL_TEXTURE1);
+        gl_->BindTexture(GL_TEXTURE_2D_ARRAY, luts_tex_);
+        gl_->Uniform1i(hd_scene_u_luts_, 1);
 
-    gl_->Uniform1i(scene_u_total_layers_, total_layers_);
+        gl_->ActiveTexture(GL_TEXTURE2);
+        gl_->BindTexture(GL_TEXTURE_2D, bind_snapshot ? dst_read_tex() : snap_tex_);
+        gl_->Uniform1i(hd_scene_u_dst_idx_, 2);
+
+        gl_->ActiveTexture(GL_TEXTURE3);
+        gl_->BindTexture(GL_TEXTURE_2D, palette_tex_);
+        gl_->Uniform1i(hd_scene_u_palette_, 3);
+
+        gl_->ActiveTexture(GL_TEXTURE4);
+        gl_->BindTexture(GL_TEXTURE_2D, bind_snapshot ? dst_rgba_read_tex() : hd_snap_tex_);
+        gl_->Uniform1i(hd_scene_u_dst_rgba_, 4);
+
+        gl_->ActiveTexture(GL_TEXTURE5);
+        gl_->BindTexture(GL_TEXTURE_2D, lut_blend_tex_);
+        gl_->Uniform1i(hd_scene_u_lut_blend_, 5);
+
+        gl_->ActiveTexture(GL_TEXTURE6);
+        gl_->BindTexture(GL_TEXTURE_2D, hd.tex ? hd.tex : palette_tex_);
+        gl_->Uniform1i(hd_scene_u_hd_page_, 6);
+
+        gl_->Uniform1i(hd_scene_u_total_layers_, total_layers_);
+        gl_->Uniform1i(hd_scene_u_has_hd_page_, hd.tex ? 1 : 0);
+        gl_->Uniform1i(hd_scene_u_hd_layer_, hd_layer);
+        gl_->Uniform1i(hd_scene_u_hd_has_alpha_, hd.has_alpha ? 1 : 0);
+        gl_->Uniform3f(hd_scene_u_env_scale_, env_scale_[0], env_scale_[1], env_scale_[2]);
+        gl_->Uniform3f(hd_scene_u_env_bias_, env_bias_[0], env_bias_[1], env_bias_[2]);
+    } else {
+        gl_->UseProgram(scene_prog_);
+
+        gl_->ActiveTexture(GL_TEXTURE0);
+        gl_->BindTexture(GL_TEXTURE_2D_ARRAY, sheets_tex_);
+        gl_->Uniform1i(scene_u_sheets_, 0);
+
+        gl_->ActiveTexture(GL_TEXTURE1);
+        gl_->BindTexture(GL_TEXTURE_2D_ARRAY, luts_tex_);
+        gl_->Uniform1i(scene_u_luts_, 1);
+
+        gl_->ActiveTexture(GL_TEXTURE2);
+        gl_->BindTexture(GL_TEXTURE_2D, bind_snapshot ? dst_read_tex() : snap_tex_);
+        gl_->Uniform1i(scene_u_dst_idx_, 2);
+
+        gl_->Uniform1i(scene_u_total_layers_, total_layers_);
+    }
 
     gl_->BindVertexArray(scene_vao_);
     gl_->BindBuffer(GL_ARRAY_BUFFER, scene_vbo_);
@@ -793,17 +1477,21 @@ void GlIndexedPipeline::draw_scene_batch(std::span<const IndexedVertex> verts, b
 
 void GlIndexedPipeline::flush_opaque() {
     if (opaque_verts_.empty()) return;
-    draw_scene_batch(opaque_verts_, false);
+    draw_scene_batch_internal(opaque_verts_, false, opaque_hd_, opaque_hd_layer_);
     opaque_verts_.clear();
+    opaque_hd_ = {};
+    opaque_hd_layer_ = -1;
 }
 
 void GlIndexedPipeline::flush_blend() {
     if (blend_verts_.empty()) return;
     flush_opaque();
     sync_dst_for_blend(dirty_x0_, dirty_y0_, dirty_x1_, dirty_y1_);
-    draw_scene_batch(blend_verts_, true);
+    draw_scene_batch_internal(blend_verts_, true, blend_hd_, blend_hd_layer_);
     blend_verts_.clear();
     blend_rects_.clear();
+    blend_hd_ = {};
+    blend_hd_layer_ = -1;
     dirty_x0_ = batch_vp_gl_x1_;
     dirty_y0_ = batch_vp_gl_y1_;
     dirty_x1_ = batch_vp_gl_x0_;
@@ -814,6 +1502,8 @@ void GlIndexedPipeline::begin_painter_batch(const PixelRect& vp, std::size_t res
     opaque_verts_.clear();
     blend_verts_.clear();
     blend_rects_.clear();
+    opaque_hd_ = blend_hd_ = {};
+    opaque_hd_layer_ = blend_hd_layer_ = -1;
     if (reserve_tris > 0) {
         opaque_verts_.reserve(reserve_tris * 3);
     }
@@ -876,7 +1566,24 @@ void GlIndexedPipeline::submit_painter_tri(const IndexedVertex& v0, const Indexe
         }
     }
 
+    HdPageBinding tri_hd{};
+    i32 tri_layer = -1;
+    if (hd_scene_active_ && !hd_pages_.empty() && v0.mode >= 2 && v0.mode <= 4) {
+        tri_layer = std::clamp(v0.byte_offset >> 16, 0, std::max(0, total_layers_ - 1));
+        if (static_cast<std::size_t>(tri_layer) < hd_pages_.size()) {
+            tri_hd = hd_pages_[static_cast<std::size_t>(tri_layer)];
+        }
+    }
+
     if (is_blended) {
+        if (!blend_verts_.empty() &&
+            (blend_hd_.tex != tri_hd.tex || (tri_hd.tex != 0 && blend_hd_layer_ != tri_layer))) {
+            flush_blend();
+        }
+        if (blend_verts_.empty()) {
+            blend_hd_ = tri_hd;
+            blend_hd_layer_ = tri_layer;
+        }
         blend_verts_.push_back(v0);
         blend_verts_.push_back(v1);
         blend_verts_.push_back(v2);
@@ -888,6 +1595,14 @@ void GlIndexedPipeline::submit_painter_tri(const IndexedVertex& v0, const Indexe
         return;
     }
 
+    if (!opaque_verts_.empty() &&
+        (opaque_hd_.tex != tri_hd.tex || (tri_hd.tex != 0 && opaque_hd_layer_ != tri_layer))) {
+        flush_opaque();
+    }
+    if (opaque_verts_.empty()) {
+        opaque_hd_ = tri_hd;
+        opaque_hd_layer_ = tri_layer;
+    }
     opaque_verts_.push_back(v0);
     opaque_verts_.push_back(v1);
     opaque_verts_.push_back(v2);
@@ -901,7 +1616,13 @@ void GlIndexedPipeline::end_painter_batch() {
 void GlIndexedPipeline::run_seam_seal_pass(std::span<const PixelRect> viewports) {
     if (!gl_ || viewports.empty()) return;
 
-    gl_->BindFramebuffer(GL_FRAMEBUFFER, snap_fbo_);
+    if (hd_scene_active_) {
+        gl_->BindFramebuffer(GL_FRAMEBUFFER, hd_snap_fbo_);
+        const GLenum both[2] = {GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1};
+        gl_->DrawBuffers(2, both);
+    } else {
+        gl_->BindFramebuffer(GL_FRAMEBUFFER, snap_fbo_);
+    }
     gl_->Disable(GL_BLEND);
 
     const bool full_cover = (viewports.size() == 1) && (viewports[0].x == 0) &&
@@ -912,7 +1633,13 @@ void GlIndexedPipeline::run_seam_seal_pass(std::span<const PixelRect> viewports)
         scissor_enabled_ = false;
         gl_->Viewport(0, 0, idx_w_, idx_h_);
         const GLuint zero_px[4] = {0u, 0u, 0u, 0u};
-        gl_->ClearBufferuiv(GL_COLOR, 0, zero_px);
+        if (hd_scene_active_) {
+            const GLfloat zero_rgba[4] = {0.0f, 0.0f, 0.0f, 1.0f};
+            gl_->ClearBufferfv(GL_COLOR, 0, zero_rgba);
+            gl_->ClearBufferuiv(GL_COLOR, 1, zero_px);
+        } else {
+            gl_->ClearBufferuiv(GL_COLOR, 0, zero_px);
+        }
     }
 
     static constexpr f32 kFullQuad[24] = {
@@ -924,10 +1651,20 @@ void GlIndexedPipeline::run_seam_seal_pass(std::span<const PixelRect> viewports)
         -1.0f, -1.0f, 0.0f, 0.0f,
     };
 
-    gl_->UseProgram(seam_prog_);
-    gl_->ActiveTexture(GL_TEXTURE0);
-    gl_->BindTexture(GL_TEXTURE_2D, idx_tex_);
-    gl_->Uniform1i(seam_u_src_idx_, 0);
+    if (hd_scene_active_) {
+        gl_->UseProgram(hd_seam_prog_);
+        gl_->ActiveTexture(GL_TEXTURE0);
+        gl_->BindTexture(GL_TEXTURE_2D, idx_tex_);
+        gl_->Uniform1i(hd_seam_u_src_idx_, 0);
+        gl_->ActiveTexture(GL_TEXTURE1);
+        gl_->BindTexture(GL_TEXTURE_2D, hd_scene_tex_);
+        gl_->Uniform1i(hd_seam_u_src_rgba_, 1);
+    } else {
+        gl_->UseProgram(seam_prog_);
+        gl_->ActiveTexture(GL_TEXTURE0);
+        gl_->BindTexture(GL_TEXTURE_2D, idx_tex_);
+        gl_->Uniform1i(seam_u_src_idx_, 0);
+    }
     gl_->BindVertexArray(seam_vao_);
     gl_->BindBuffer(GL_ARRAY_BUFFER, seam_vbo_);
     gl_->BufferSubData(GL_ARRAY_BUFFER, 0, sizeof(kFullQuad), kFullQuad);
@@ -940,8 +1677,13 @@ void GlIndexedPipeline::run_seam_seal_pass(std::span<const PixelRect> viewports)
         const i32 gl_x1 = vp.x + vp.w;
         const i32 gl_y1 = idx_h_ - vp.y;
         const i32 radius = std::clamp<i32>(static_cast<i32>(std::lround(vp.h / 240.0)), 2, 8);
-        gl_->Uniform4i(seam_u_vp_bounds_, gl_x0, gl_y0, gl_x1 - 1, gl_y1 - 1);
-        gl_->Uniform1i(seam_u_radius_, radius);
+        if (hd_scene_active_) {
+            gl_->Uniform4i(hd_seam_u_vp_bounds_, gl_x0, gl_y0, gl_x1 - 1, gl_y1 - 1);
+            gl_->Uniform1i(hd_seam_u_radius_, radius);
+        } else {
+            gl_->Uniform4i(seam_u_vp_bounds_, gl_x0, gl_y0, gl_x1 - 1, gl_y1 - 1);
+            gl_->Uniform1i(seam_u_radius_, radius);
+        }
         gl_->DrawArrays(GL_TRIANGLES, 0, 6);
         ++counters_.draw_calls;
     }
@@ -949,7 +1691,11 @@ void GlIndexedPipeline::run_seam_seal_pass(std::span<const PixelRect> viewports)
     gl_->BindVertexArray(0);
     std::swap(idx_fbo_, snap_fbo_);
     std::swap(idx_tex_, snap_tex_);
-    gl_->BindFramebuffer(GL_FRAMEBUFFER, idx_fbo_);
+    if (hd_scene_active_) {
+        std::swap(hd_scene_fbo_, hd_snap_fbo_);
+        std::swap(hd_scene_tex_, hd_snap_tex_);
+    }
+    bind_active_scene_fbo();
     gl_->ActiveTexture(GL_TEXTURE0);
 }
 
@@ -1015,17 +1761,40 @@ void GlIndexedPipeline::draw_overlay_slot(const PixelRect& dst, const IndexedOve
     };
 
     gl_->Disable(GL_BLEND);
-    gl_->UseProgram(overlay_prog_);
-    gl_->ActiveTexture(GL_TEXTURE4);
-    gl_->BindTexture(GL_TEXTURE_2D, slot.tex);
-    gl_->Uniform1i(overlay_u_tex_, 4);
-    gl_->ActiveTexture(GL_TEXTURE1);
-    gl_->BindTexture(GL_TEXTURE_2D_ARRAY, luts_tex_);
-    gl_->Uniform1i(overlay_u_luts_, 1);
-    gl_->ActiveTexture(GL_TEXTURE2);
-    gl_->BindTexture(GL_TEXTURE_2D, dst_read_tex());
-    gl_->Uniform1i(overlay_u_dst_idx_, 2);
-    gl_->Uniform1i(overlay_u_lut_row_, lut_row);
+    idx_touched_this_frame_ = true;
+    if (hd_scene_active_) {
+        sync_lut_blend_texture();
+        bind_active_scene_fbo();
+        gl_->UseProgram(hd_overlay_prog_);
+        gl_->ActiveTexture(GL_TEXTURE4);
+        gl_->BindTexture(GL_TEXTURE_2D, slot.tex);
+        gl_->Uniform1i(hd_overlay_u_tex_, 4);
+        gl_->ActiveTexture(GL_TEXTURE1);
+        gl_->BindTexture(GL_TEXTURE_2D_ARRAY, luts_tex_);
+        gl_->Uniform1i(hd_overlay_u_luts_, 1);
+        gl_->ActiveTexture(GL_TEXTURE2);
+        gl_->BindTexture(GL_TEXTURE_2D, dst_read_tex());
+        gl_->Uniform1i(hd_overlay_u_dst_idx_, 2);
+        gl_->ActiveTexture(GL_TEXTURE3);
+        gl_->BindTexture(GL_TEXTURE_2D, dst_rgba_read_tex());
+        gl_->Uniform1i(hd_overlay_u_dst_rgba_, 3);
+        gl_->ActiveTexture(GL_TEXTURE5);
+        gl_->BindTexture(GL_TEXTURE_2D, lut_blend_tex_);
+        gl_->Uniform1i(hd_overlay_u_lut_blend_, 5);
+        gl_->Uniform1i(hd_overlay_u_lut_row_, lut_row);
+    } else {
+        gl_->UseProgram(overlay_prog_);
+        gl_->ActiveTexture(GL_TEXTURE4);
+        gl_->BindTexture(GL_TEXTURE_2D, slot.tex);
+        gl_->Uniform1i(overlay_u_tex_, 4);
+        gl_->ActiveTexture(GL_TEXTURE1);
+        gl_->BindTexture(GL_TEXTURE_2D_ARRAY, luts_tex_);
+        gl_->Uniform1i(overlay_u_luts_, 1);
+        gl_->ActiveTexture(GL_TEXTURE2);
+        gl_->BindTexture(GL_TEXTURE_2D, dst_read_tex());
+        gl_->Uniform1i(overlay_u_dst_idx_, 2);
+        gl_->Uniform1i(overlay_u_lut_row_, lut_row);
+    }
 
     gl_->BindVertexArray(overlay_vao_);
     gl_->BindBuffer(GL_ARRAY_BUFFER, overlay_vbo_);
@@ -1067,20 +1836,42 @@ void GlIndexedPipeline::draw_overlay_quad_transformed(const PixelRect& clip_rect
 
     sync_dst_for_blend(bx0, idx_h_ - by1, bx1, idx_h_ - by0);
 
-    gl_->BindFramebuffer(GL_FRAMEBUFFER, idx_fbo_);
+    bind_active_scene_fbo();
     bind_overlay_quad(clip_rect, screen_xy);
     gl_->Disable(GL_BLEND);
-    gl_->UseProgram(overlay_prog_);
-    gl_->ActiveTexture(GL_TEXTURE4);
-    gl_->BindTexture(GL_TEXTURE_2D, slot.tex);
-    gl_->Uniform1i(overlay_u_tex_, 4);
-    gl_->ActiveTexture(GL_TEXTURE1);
-    gl_->BindTexture(GL_TEXTURE_2D_ARRAY, luts_tex_);
-    gl_->Uniform1i(overlay_u_luts_, 1);
-    gl_->ActiveTexture(GL_TEXTURE2);
-    gl_->BindTexture(GL_TEXTURE_2D, dst_read_tex());
-    gl_->Uniform1i(overlay_u_dst_idx_, 2);
-    gl_->Uniform1i(overlay_u_lut_row_, lut_row);
+    idx_touched_this_frame_ = true;
+    if (hd_scene_active_) {
+        sync_lut_blend_texture();
+        gl_->UseProgram(hd_overlay_prog_);
+        gl_->ActiveTexture(GL_TEXTURE4);
+        gl_->BindTexture(GL_TEXTURE_2D, slot.tex);
+        gl_->Uniform1i(hd_overlay_u_tex_, 4);
+        gl_->ActiveTexture(GL_TEXTURE1);
+        gl_->BindTexture(GL_TEXTURE_2D_ARRAY, luts_tex_);
+        gl_->Uniform1i(hd_overlay_u_luts_, 1);
+        gl_->ActiveTexture(GL_TEXTURE2);
+        gl_->BindTexture(GL_TEXTURE_2D, dst_read_tex());
+        gl_->Uniform1i(hd_overlay_u_dst_idx_, 2);
+        gl_->ActiveTexture(GL_TEXTURE3);
+        gl_->BindTexture(GL_TEXTURE_2D, dst_rgba_read_tex());
+        gl_->Uniform1i(hd_overlay_u_dst_rgba_, 3);
+        gl_->ActiveTexture(GL_TEXTURE5);
+        gl_->BindTexture(GL_TEXTURE_2D, lut_blend_tex_);
+        gl_->Uniform1i(hd_overlay_u_lut_blend_, 5);
+        gl_->Uniform1i(hd_overlay_u_lut_row_, lut_row);
+    } else {
+        gl_->UseProgram(overlay_prog_);
+        gl_->ActiveTexture(GL_TEXTURE4);
+        gl_->BindTexture(GL_TEXTURE_2D, slot.tex);
+        gl_->Uniform1i(overlay_u_tex_, 4);
+        gl_->ActiveTexture(GL_TEXTURE1);
+        gl_->BindTexture(GL_TEXTURE_2D_ARRAY, luts_tex_);
+        gl_->Uniform1i(overlay_u_luts_, 1);
+        gl_->ActiveTexture(GL_TEXTURE2);
+        gl_->BindTexture(GL_TEXTURE_2D, dst_read_tex());
+        gl_->Uniform1i(overlay_u_dst_idx_, 2);
+        gl_->Uniform1i(overlay_u_lut_row_, lut_row);
+    }
 
     gl_->DrawArrays(GL_TRIANGLES, 0, 6);
     ++counters_.draw_calls;
@@ -1205,6 +1996,7 @@ void GlIndexedPipeline::defer_rgba_quad(GLuint texture, const PixelRect& clip,
     gl_->ColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
     gl_->BindVertexArray(0);
     disable_scissor();
+    bind_active_scene_fbo();
     counters_.draw_calls += 2;
     rgba_active_ = true;
 }
@@ -1227,19 +2019,44 @@ GLuint GlIndexedPipeline::draw_wave_overlay(const PixelRect& canvas, f32 progres
         -1.0f, -1.0f, 0.0f, 0.0f,
     };
     gl_->Disable(GL_BLEND);
-    gl_->UseProgram(wave_prog_);
-    gl_->ActiveTexture(GL_TEXTURE5);
-    gl_->BindTexture(GL_TEXTURE_2D, wave_tex_);
-    gl_->Uniform1i(wave_u_grad_, 5);
-    gl_->ActiveTexture(GL_TEXTURE1);
-    gl_->BindTexture(GL_TEXTURE_2D_ARRAY, luts_tex_);
-    gl_->Uniform1i(wave_u_luts_, 1);
-    gl_->ActiveTexture(GL_TEXTURE2);
-    gl_->BindTexture(GL_TEXTURE_2D, dst_read_tex());
-    gl_->Uniform1i(wave_u_dst_idx_, 2);
-    gl_->Uniform2f(wave_u_canvas_, static_cast<f32>(canvas.w), static_cast<f32>(canvas.h));
-    gl_->Uniform1f(wave_u_progress_, progress);
-    gl_->Uniform1i(wave_u_retain_light_, retain_light || rgba_active_);
+    idx_touched_this_frame_ = true;
+    if (hd_scene_active_) {
+        sync_lut_blend_texture();
+        bind_active_scene_fbo();
+        gl_->UseProgram(hd_wave_prog_);
+        gl_->ActiveTexture(GL_TEXTURE5);
+        gl_->BindTexture(GL_TEXTURE_2D, wave_tex_);
+        gl_->Uniform1i(hd_wave_u_grad_, 5);
+        gl_->ActiveTexture(GL_TEXTURE1);
+        gl_->BindTexture(GL_TEXTURE_2D_ARRAY, luts_tex_);
+        gl_->Uniform1i(hd_wave_u_luts_, 1);
+        gl_->ActiveTexture(GL_TEXTURE2);
+        gl_->BindTexture(GL_TEXTURE_2D, dst_read_tex());
+        gl_->Uniform1i(hd_wave_u_dst_idx_, 2);
+        gl_->ActiveTexture(GL_TEXTURE3);
+        gl_->BindTexture(GL_TEXTURE_2D, dst_rgba_read_tex());
+        gl_->Uniform1i(hd_wave_u_dst_rgba_, 3);
+        gl_->ActiveTexture(GL_TEXTURE4);
+        gl_->BindTexture(GL_TEXTURE_2D, lut_blend_tex_);
+        gl_->Uniform1i(hd_wave_u_lut_blend_, 4);
+        gl_->Uniform2f(hd_wave_u_canvas_, static_cast<f32>(canvas.w), static_cast<f32>(canvas.h));
+        gl_->Uniform1f(hd_wave_u_progress_, progress);
+        gl_->Uniform1i(hd_wave_u_retain_light_, retain_light || rgba_active_);
+    } else {
+        gl_->UseProgram(wave_prog_);
+        gl_->ActiveTexture(GL_TEXTURE5);
+        gl_->BindTexture(GL_TEXTURE_2D, wave_tex_);
+        gl_->Uniform1i(wave_u_grad_, 5);
+        gl_->ActiveTexture(GL_TEXTURE1);
+        gl_->BindTexture(GL_TEXTURE_2D_ARRAY, luts_tex_);
+        gl_->Uniform1i(wave_u_luts_, 1);
+        gl_->ActiveTexture(GL_TEXTURE2);
+        gl_->BindTexture(GL_TEXTURE_2D, dst_read_tex());
+        gl_->Uniform1i(wave_u_dst_idx_, 2);
+        gl_->Uniform2f(wave_u_canvas_, static_cast<f32>(canvas.w), static_cast<f32>(canvas.h));
+        gl_->Uniform1f(wave_u_progress_, progress);
+        gl_->Uniform1i(wave_u_retain_light_, retain_light || rgba_active_);
+    }
 
     gl_->BindVertexArray(wave_vao_);
     gl_->BindBuffer(GL_ARRAY_BUFFER, wave_vbo_);
@@ -1335,6 +2152,15 @@ void GlIndexedPipeline::resolve(const ResolveParams& params) {
     } else {
         gl_->Uniform1i(resolve_u_rgba_, 1); // Same sampler type as the palette.
     }
+    const bool use_hd_scene = !overlay && hd_scene_active_ && hd_scene_tex_ != 0;
+    gl_->Uniform1i(resolve_u_use_hd_scene_, use_hd_scene ? 1 : 0);
+    if (use_hd_scene) {
+        gl_->ActiveTexture(GL_TEXTURE3);
+        gl_->BindTexture(GL_TEXTURE_2D, hd_scene_tex_);
+        gl_->Uniform1i(resolve_u_hd_scene_, 3);
+    } else {
+        gl_->Uniform1i(resolve_u_hd_scene_, 1);
+    }
 
     gl_->BindVertexArray(resolve_vao_);
     gl_->BindBuffer(GL_ARRAY_BUFFER, resolve_vbo_);
@@ -1343,7 +2169,14 @@ void GlIndexedPipeline::resolve(const ResolveParams& params) {
     ++counters_.draw_calls;
 
     // Enforce strict 4-pass GL state hygiene on exit
-    if (use_rgba) gl_->BindTexture(GL_TEXTURE_2D, 0);
+    if (use_hd_scene) {
+        gl_->ActiveTexture(GL_TEXTURE3);
+        gl_->BindTexture(GL_TEXTURE_2D, 0);
+    }
+    if (use_rgba) {
+        gl_->ActiveTexture(GL_TEXTURE2);
+        gl_->BindTexture(GL_TEXTURE_2D, 0);
+    }
     if (overlay) gl_->Viewport(0, 0, params.dst_w, params.dst_h);
     gl_->BindVertexArray(0);
     gl_->Disable(GL_SCISSOR_TEST);

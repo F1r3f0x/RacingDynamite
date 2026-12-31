@@ -37,12 +37,15 @@ class HdMenuBackdrop {
 
     bool assets_loaded() const noexcept { return assets_loaded_; }
     u32 current_frame_index() const noexcept { return current_frame_; }
+    const gfx::LisaTextures& textures() const noexcept { return textures_; }
+    const hal::Palette256& palette() const noexcept { return palette_; }
 
     void advance(f64 delta_seconds);
 
     PixelRect compute_canvas(i32 fb_w, i32 fb_h, BackdropAspect aspect) const noexcept;
 
-    bool render_indexed(GlIndexedPipeline& pipeline, i32 fb_w, i32 fb_h, BackdropAspect aspect);
+    bool render_indexed(GlIndexedPipeline& pipeline, i32 fb_w, i32 fb_h, BackdropAspect aspect,
+                        std::span<const HdPageBinding> hd_pages = {});
     void resolve_backdrop(GlIndexedPipeline& pipeline, i32 fb_w, i32 fb_h, BackdropAspect aspect,
                           GLuint target_fbo = 0);
     void render_procedural_fallback(i32 fb_w, i32 fb_h, GLuint target_fbo = 0);

@@ -49,6 +49,7 @@ class AssetPackInspectorTool final : public IModTool {
     std::size_t active_music_count() const noexcept { return active_music_count_; }
     std::size_t active_sfx_count() const noexcept { return active_sfx_count_; }
     std::size_t active_video_count() const noexcept { return active_video_count_; }
+    std::size_t active_texture_count() const noexcept { return active_texture_count_; }
 
   private:
     const enhanced::GlApi* gl_ = nullptr;
@@ -62,12 +63,16 @@ class AssetPackInspectorTool final : public IModTool {
     std::size_t active_music_count_ = 0;
     std::size_t active_sfx_count_ = 0;
     std::size_t active_video_count_ = 0;
+    std::size_t active_texture_count_ = 0;
     bool last_reload_ok_ = true;
     std::string last_status_ = "Not loaded";
 
     std::array<char, 64> filter_buf_{};
     bool overrides_only_ = false;
     std::string selected_asset_id_;
+    std::string tex_preview_id_;
+    int tex_preview_w_ = 0;
+    int tex_preview_h_ = 0;
 };
 
 } // namespace rd::mod_tools

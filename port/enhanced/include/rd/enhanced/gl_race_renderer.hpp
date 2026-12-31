@@ -5,6 +5,7 @@
 #include <rd/enhanced/enhanced_config.hpp>
 #include <rd/enhanced/gl_api.hpp>
 #include <rd/enhanced/gl_artwork_store.hpp>
+#include <rd/enhanced/gl_texture_page_store.hpp>
 #include <rd/enhanced/interpolation.hpp>
 #include <rd/enhanced/lisa_projection.hpp>
 #include <rd/enhanced/perf_stats.hpp>
@@ -38,7 +39,9 @@ class GlRaceRenderer {
               ui::IgnitionMenuRenderer* menus = nullptr);
     void set_artwork_override(std::string_view id, const rd::assets::RgbaImage* image);
     void set_artwork_store(const GlArtworkStore* store) noexcept;
+    void set_texture_store(const GlTexturePageStore* store) noexcept;
     void set_artwork_enabled(bool enabled) noexcept;
+    bool last_frame_hd_scene() const noexcept { return pipeline_.hd_scene_active(); }
     void shutdown();
 
     void render_race(EngineContext& ctx, int fb_w, int fb_h, const EnhancedConfig& cfg,
@@ -149,6 +152,8 @@ class GlRaceRenderer {
     std::vector<u8> badge_scratch_;
     GlArtworkStore own_artwork_;
     const GlArtworkStore* shared_artwork_ = nullptr;
+    const GlTexturePageStore* shared_textures_ = nullptr;
+    std::vector<rd::ui::HdPageBinding> hd_page_bindings_;
     bool artwork_enabled_ = true;
     TrackSeamStitcher seam_stitcher_;
     RaceRenderStats last_stats_{};

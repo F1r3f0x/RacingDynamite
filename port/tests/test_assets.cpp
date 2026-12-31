@@ -987,6 +987,118 @@ void test_export_media_assets(const fs::path& root) {
                 video_only.video_frame_count == 522,
             "video-only export summary mismatch");
 }
+
+void test_phase6_textures(const fs::path& root) {
+    require(rd::assets::texture_pages().size() == 165, "expected 165 3D texture page IDs");
+
+    auto write_solid_png = [](const fs::path& file, unsigned w, unsigned h, std::uint8_t r,
+                              std::uint8_t g, std::uint8_t b, std::uint8_t a) {
+        fs::create_directories(file.parent_path());
+        png_image png{};
+        png.version = PNG_IMAGE_VERSION;
+        png.width = w;
+        png.height = h;
+        png.format = PNG_FORMAT_RGBA;
+        std::vector<std::uint8_t> pixels(static_cast<std::size_t>(w) * h * 4u);
+        for (std::size_t i = 0; i < pixels.size(); i += 4u) {
+            pixels[i + 0] = r;
+            pixels[i + 1] = g;
+            pixels[i + 2] = b;
+            pixels[i + 3] = a;
+        }
+        require(png_image_write_to_file(&png, file.c_str(), 0, pixels.data(), 0, nullptr),
+                "cannot create PNG: " + file.string());
+        png_image_free(&png);
+    };
+    auto write_file_text = [](const fs::path& file, const std::string& bytes) {
+        fs::create_directories(file.parent_path());
+        write(file, bytes);
+    };
+
+    const fs::path p6a = root / "p6_a";
+    const fs::path p6b = root / "p6_b";
+    write_solid_png(p6a / "textures" / "c0.png", 256, 256, 0xFF, 0x10, 0xF0, 0xFF);
+    write_solid_png(p6a / "textures" / "patch0.png", 128, 128, 0x10, 0xFF, 0x20, 0xFF);
+    write_solid_png(p6b / "textures" / "patch1.png", 64, 64, 0x20, 0x40, 0xFF, 0x80);
+    write_solid_png(p6b / "textures" / "mc0.png", 512, 512, 0xEE, 0xCC, 0x11, 0xFF);
+    write_file_text(p6b / "textures" / "corrupt.png", "not a png");
+    write_file_text(p6a / "pack.json", R"({
+        "schema_version": 1,
+        "id": "p6_a",
+        "textures": {
+            "tex.track.canada.page.0": {"path": "textures/c0.png", "mipmaps": true, "anisotropy": 8},
+            "tex.cars.page.0": {"patches": [{"path": "textures/patch0.png", "uv_rect": [0, 0, 128, 128]}]}
+        }
+    })");
+    write_file_text(p6b / "pack.json", R"({
+        "schema_version": 1,
+        "id": "p6_b",
+        "overrides": {
+            "tex.menucar.page.0": "textures/mc0.png",
+            "tex.cars.page.0.sub.hood": {"path": "textures/patch1.png", "uv_rect": [128, 0, 64, 64]},
+            "tex.cars.page.1": {"path": "textures/patch1.png", "uv_rect": [200, 0, 100, 64]},
+            "tex.cars.page.2": "textures/corrupt.png",
+            "tex.cars.page.3": "../escape.png"
+        }
+    })");
+
+    rd::assets::PackOptions opts;
+    opts.cli_packs = {p6a, p6b};
+    AssetRegistry reg;
+    reg.load(opts);
+    require(reg.diagnostics().size() == 3, "expected 3 diagnostics for bad uv_rect/corrupt/traversal");
+
+    const auto* c0 = reg.find_texture("tex.track.canada.page.0");
+    require(c0 && c0->base_width == 256 && c0->base_height == 256 && c0->mipmaps &&
+                c0->anisotropy == 8 && c0->patches.empty(),
+            "whole-page texture override mismatch");
+    const auto* mc0 = reg.find_texture("tex.menucar.page.0");
+    require(mc0 && mc0->base_width == 512 && mc0->base_height == 512,
+            "menucar whole-page override mismatch");
+    const auto* cars0 = reg.find_texture("tex.cars.page.0");
+    require(cars0 && cars0->base_width == 0 && cars0->patches.size() == 2 &&
+                cars0->patches[0].x == 0 && cars0->patches[0].w == 128 &&
+                cars0->patches[1].x == 128 && cars0->patches[1].w == 64,
+            "layered uv_rect patches mismatch");
+    require(!reg.find_texture("tex.cars.page.1") && !reg.find_texture("tex.cars.page.2") &&
+                !reg.find_texture("tex.cars.page.3"),
+            "invalid texture entries must be rejected");
+
+    rd::assets::RgbaImage decoded;
+    std::string derr;
+    require(rd::assets::decode_texture_image(c0->base_pack_root, c0->base_relative_path, decoded,
+                                             &derr) &&
+                decoded.width == 256 && decoded.height == 256 &&
+                decoded.pixels[0] == 0xFF && decoded.pixels[1] == 0x10 &&
+                decoded.pixels[2] == 0xF0 && decoded.pixels[3] == 0xFF,
+            "decode_texture_image pixel mismatch: " + derr);
+
+    // Export all 165 retail .TEX pages and verify round-trip load with zero diagnostics.
+    if (fs::is_directory("build/port-assets/data")) {
+        rd::headless::PosixCaseInsensitiveVfs files("build/port-assets/data");
+        const fs::path tex_out = root / "exported-textures";
+        std::string err;
+        std::size_t exported = 0;
+        require(rd::assets::export_texture_assets(files, tex_out, err, &exported) &&
+                    exported == 165,
+                "export_texture_assets failed: " + err);
+        require(!rd::assets::export_texture_assets(files, tex_out, err),
+                "export_texture_assets must refuse existing directory");
+
+        rd::assets::PackOptions eopts;
+        eopts.cli_packs = {tex_out};
+        AssetRegistry ereg;
+        ereg.load(eopts);
+        require(ereg.diagnostics().empty(),
+                "exported texture pack produced diagnostics: " +
+                    (ereg.diagnostics().empty() ? "" : ereg.diagnostics().front()));
+        for (const auto& spec : rd::assets::texture_pages()) {
+            const auto* ov = ereg.find_texture(spec.id);
+            require(ov && ov->base_width == 256 && ov->base_height == 256,
+                    "missing exported texture page " + std::string(spec.id));
+        }
+    }
+}
 } // namespace
 
 int main() {
@@ -1001,7 +1113,8 @@ int main() {
         test_discover_packs(tmp.root);
         test_phase5_media(tmp.root);
         test_export_media_assets(tmp.root);
-        std::cout << "Asset pack order, discovery, validation, image/font/audio/video budget, fallback and menu/media export passed\n";
+        test_phase6_textures(tmp.root);
+        std::cout << "Asset pack order, discovery, validation, image/font/tex/audio/video budget, fallback and exporters passed\n";
         return 0;
     } catch (const std::exception& ex) {
         std::cerr << ex.what() << '\n';

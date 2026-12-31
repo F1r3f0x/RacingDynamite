@@ -24,6 +24,8 @@ bool export_menu_assets(hal::IFileSystem& files, const std::filesystem::path& ou
 bool export_media_assets(hal::IFileSystem& files, const std::filesystem::path& out,
                          std::string& error, const MediaExportOptions& options = {},
                          MediaExportSummary* summary = nullptr);
+bool export_texture_assets(hal::IFileSystem& files, const std::filesystem::path& out,
+                           std::string& error, std::size_t* exported_pages = nullptr);
 
 } // namespace rd::assets
 

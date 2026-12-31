@@ -40,7 +40,10 @@ bool load_gl_api(GlApi& api, std::string* error) {
     RD_LOAD_GL(Scissor);
     RD_LOAD_GL(ClearColor);
     RD_LOAD_GL(Clear);
+    RD_LOAD_GL(ClearBufferfv);
     RD_LOAD_GL(ClearBufferuiv);
+    RD_LOAD_GL(DrawBuffers);
+    RD_LOAD_GL(ReadBuffer);
     RD_LOAD_GL(ColorMask);
     RD_LOAD_GL(Enable);
     RD_LOAD_GL(Disable);
@@ -52,6 +55,7 @@ bool load_gl_api(GlApi& api, std::string* error) {
     RD_LOAD_GL(GetString);
     RD_LOAD_GL(GetStringi);
     RD_LOAD_GL(GetIntegerv);
+    RD_LOAD_GL(GetFloatv);
     RD_LOAD_GL(ReadPixels);
 
     RD_LOAD_GL(GenTextures);
@@ -61,6 +65,7 @@ bool load_gl_api(GlApi& api, std::string* error) {
     RD_LOAD_GL(TexImage2D);
     RD_LOAD_GL(TexSubImage2D);
     RD_LOAD_GL(TexParameteri);
+    RD_LOAD_GL(TexParameterf);
     RD_LOAD_GL(GenerateMipmap);
     RD_LOAD_GL(TexImage3D);
     RD_LOAD_GL(TexSubImage3D);
@@ -84,6 +89,7 @@ bool load_gl_api(GlApi& api, std::string* error) {
     RD_LOAD_GL(Uniform4i);
     RD_LOAD_GL(Uniform1f);
     RD_LOAD_GL(Uniform2f);
+    RD_LOAD_GL(Uniform3f);
     RD_LOAD_GL(Uniform4f);
     RD_LOAD_GL(Uniform4fv);
 
@@ -126,6 +132,16 @@ bool load_gl_api(GlApi& api, std::string* error) {
         load_sym(api.TextureBarrier, "glTextureBarrierNV", nullptr);
     }
     api.has_texture_barrier = (api.TextureBarrier != nullptr);
+
+    api.max_anisotropy = 1.0f;
+    if (api.major_version > 4 || (api.major_version == 4 && api.minor_version >= 6) ||
+        has_gl_extension(api, "GL_EXT_texture_filter_anisotropic")) {
+        GLfloat max_aniso = 1.0f;
+        api.GetFloatv(0x84FFu /* GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT */, &max_aniso);
+        if (max_aniso > 1.0f) {
+            api.max_anisotropy = max_aniso > 16.0f ? 16.0f : max_aniso;
+        }
+    }
 
     return true;
 }

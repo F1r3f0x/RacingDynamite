@@ -2,6 +2,7 @@
 #include <rd/core/formats/audio_formats.hpp>
 #include "menu_images.hpp"
 #include "sfx_catalog.hpp"
+#include "tex_catalog.hpp"
 #include "wav_writer.hpp"
 
 #include <nlohmann/json.hpp>
@@ -530,6 +531,83 @@ IntroVideoOverride read_intro_video(int pack, const fs::path& pack_path, const I
     return IntroVideoOverride{pack_path / rel_dir, std::move(pattern), frame_count, fps};
 }
 
+constexpr int kTexMaxDim = 4096;
+
+void probe_texture_png_dims(int pack, const std::string& rel, int& out_w, int& out_h) {
+    const Bytes bytes = read_file(pack, rel, kPngLimit);
+    png_image image{};
+    image.version = PNG_IMAGE_VERSION;
+    const std::unique_ptr<png_image, decltype(&png_image_free)> cleanup(&image, png_image_free);
+    if (!png_image_begin_read_from_memory(&image, bytes.data(), bytes.size())) {
+        throw std::runtime_error("invalid PNG header in " + rel);
+    }
+    if (!image.width || !image.height || image.width > static_cast<png_uint_32>(kTexMaxDim) ||
+        image.height > static_cast<png_uint_32>(kTexMaxDim) ||
+        image.width > kMaxPixels / image.height) {
+        throw std::runtime_error("texture PNG dimensions out of range in " + rel);
+    }
+    out_w = static_cast<int>(image.width);
+    out_h = static_cast<int>(image.height);
+}
+
+void parse_uv_rect(const Json& rect_json, int& x, int& y, int& w, int& h) {
+    if (!rect_json.is_array() || rect_json.size() != 4) {
+        throw std::runtime_error("uv_rect must be a 4-integer array [x, y, w, h]");
+    }
+    for (std::size_t i = 0; i < 4; ++i) {
+        if (!rect_json[i].is_number_integer()) {
+            throw std::runtime_error("uv_rect entries must be integers");
+        }
+    }
+    const auto rx = rect_json[0].get<std::int64_t>();
+    const auto ry = rect_json[1].get<std::int64_t>();
+    const auto rw = rect_json[2].get<std::int64_t>();
+    const auto rh = rect_json[3].get<std::int64_t>();
+    if (rx < 0 || ry < 0 || rw <= 0 || rh <= 0 || rx + rw > 256 || ry + rh > 256) {
+        throw std::runtime_error("uv_rect out of 256x256 texture page bounds");
+    }
+    x = static_cast<int>(rx);
+    y = static_cast<int>(ry);
+    w = static_cast<int>(rw);
+    h = static_cast<int>(rh);
+}
+
+void parse_texture_options(const Json& entry, bool& mipmaps, bool& linear_filter, int& anisotropy) {
+    if (!entry.is_object()) return;
+    if (entry.contains("mipmaps")) {
+        if (!entry["mipmaps"].is_boolean()) throw std::runtime_error("mipmaps must be a boolean");
+        mipmaps = entry["mipmaps"].get<bool>();
+    }
+    if (entry.contains("filter")) {
+        if (!entry["filter"].is_string()) throw std::runtime_error("filter must be linear or nearest");
+        const auto& f = entry["filter"].get_ref<const std::string&>();
+        if (f == "linear") linear_filter = true;
+        else if (f == "nearest") linear_filter = false;
+        else throw std::runtime_error("unsupported filter: " + f);
+    }
+    if (entry.contains("anisotropy")) {
+        if (!entry["anisotropy"].is_number_integer())
+            throw std::runtime_error("anisotropy must be an integer");
+        const auto a = entry["anisotropy"].get<std::int64_t>();
+        if (a < 1 || a > 16) throw std::runtime_error("anisotropy must be in [1, 16]");
+        anisotropy = static_cast<int>(a);
+    }
+}
+
+bool is_known_texture_id(std::string_view id) {
+    for (const auto& spec : detail::kTextureCatalog) {
+        if (spec.id == id) return true;
+    }
+    return false;
+}
+
+std::string_view extract_sub_base_texture_id(std::string_view key) {
+    const auto pos = key.find(".sub.");
+    if (pos == std::string_view::npos || pos == 0 || pos + 5 >= key.size()) return {};
+    const std::string_view base = key.substr(0, pos);
+    return is_known_texture_id(base) ? base : std::string_view{};
+}
+
 // A trailing slash would let open() follow a symlink at the pack root.
 fs::path directory_path(const fs::path& path) {
     auto dir = path.lexically_normal();
@@ -621,6 +699,42 @@ std::span<const IntroClipSpec> intro_clips() {
     return kClips;
 }
 
+std::span<const TexturePageSpec> texture_pages() {
+    return detail::kTextureCatalog;
+}
+
+bool decode_texture_image(const std::filesystem::path& pack_root,
+                          const std::string& relative_path, RgbaImage& out, std::string* error) {
+    out = {};
+    try {
+        File pack(open(directory_path(pack_root).c_str(), kDirectoryFlags));
+        if (pack.fd < 0) throw std::runtime_error("cannot open pack directory without symlinks");
+        const Bytes bytes = read_file(pack.fd, relative_path, kPngLimit);
+        png_image image{};
+        image.version = PNG_IMAGE_VERSION;
+        const std::unique_ptr<png_image, decltype(&png_image_free)> cleanup(&image, png_image_free);
+        if (!png_image_begin_read_from_memory(&image, bytes.data(), bytes.size())) {
+            throw std::runtime_error("invalid PNG in " + relative_path);
+        }
+        if (!image.width || !image.height || image.width > static_cast<png_uint_32>(kTexMaxDim) ||
+            image.height > static_cast<png_uint_32>(kTexMaxDim) ||
+            image.width > kMaxPixels / image.height) {
+            throw std::runtime_error("texture PNG dimensions out of range in " + relative_path);
+        }
+        image.format = PNG_FORMAT_RGBA;
+        RgbaImage decoded{static_cast<int>(image.width), static_cast<int>(image.height),
+                          Bytes(PNG_IMAGE_SIZE(image))};
+        if (!png_image_finish_read(&image, nullptr, decoded.pixels.data(), 0, nullptr)) {
+            throw std::runtime_error("PNG decode failed in " + relative_path);
+        }
+        out = std::move(decoded);
+        return true;
+    } catch (const std::exception& e) {
+        if (error) *error = e.what();
+        return false;
+    }
+}
+
 bool format_intro_frame_name(std::string_view pattern, int index, std::string& out) {
     out.clear();
     if (index < 0 || pattern.empty()) return false;
@@ -659,6 +773,7 @@ void AssetRegistry::load(const PackOptions& options) {
     music_.clear();
     sfx_.clear();
     intro_videos_.clear();
+    textures_.clear();
     origins_.clear();
     failed_pack_count_ = 0;
     struct DiscoveredDirs {
@@ -725,16 +840,114 @@ void AssetRegistry::load(const PackOptions& options) {
             if (!expected_id.empty() && pack_id != expected_id)
                 throw std::runtime_error("pack id changed during discovery");
             const bool has_overrides = doc.contains("overrides");
+            const bool has_textures = doc.contains("textures");
             const bool has_audio = doc.contains("audio");
             const bool has_video = doc.contains("video");
-            if (!has_overrides && !has_audio && !has_video)
-                throw std::runtime_error("expected an overrides, audio or video object");
+            if (!has_overrides && !has_textures && !has_audio && !has_video)
+                throw std::runtime_error("expected an overrides, textures, audio or video object");
             if (has_overrides && !doc["overrides"].is_object())
                 throw std::runtime_error("expected an overrides object");
+            if (has_textures && !doc["textures"].is_object())
+                throw std::runtime_error("expected a textures object");
             if (has_audio && !doc["audio"].is_object())
                 throw std::runtime_error("expected an audio object");
             if (has_video && !doc["video"].is_object())
                 throw std::runtime_error("expected a video object");
+
+            auto apply_texture_entries = [&](const Json& obj) {
+                for (const auto& spec : texture_pages()) {
+                    const std::string key(spec.id);
+                    const auto it = obj.find(key);
+                    if (it == obj.end()) continue;
+                    try {
+                        const Json& entry = *it;
+                        if (entry.is_object() && entry.contains("patches")) {
+                            if (!entry["patches"].is_array() || entry["patches"].empty()) {
+                                throw std::runtime_error("patches must be a non-empty array");
+                            }
+                            TexturePageOverride next{};
+                            if (const auto* prev = find_texture(spec.id)) next = *prev;
+                            parse_texture_options(entry, next.mipmaps, next.linear_filter,
+                                                  next.anisotropy);
+                            std::string last_rel;
+                            for (const auto& p : entry["patches"]) {
+                                if (!p.is_object() || !p.contains("uv_rect")) {
+                                    throw std::runtime_error("patch entry requires path and uv_rect");
+                                }
+                                TexturePatchSource src{};
+                                src.pack_root = path;
+                                src.relative_path = extract_entry_path(p);
+                                parse_uv_rect(p["uv_rect"], src.x, src.y, src.w, src.h);
+                                probe_texture_png_dims(pack.fd, src.relative_path, src.width,
+                                                       src.height);
+                                last_rel = src.relative_path;
+                                next.patches.push_back(std::move(src));
+                            }
+                            textures_.insert_or_assign(key, std::move(next));
+                            origins_.insert_or_assign(
+                                key, AssetOrigin{pack_id, path, std::move(last_rel)});
+                        } else if (entry.is_object() && entry.contains("uv_rect")) {
+                            TexturePageOverride next{};
+                            if (const auto* prev = find_texture(spec.id)) next = *prev;
+                            parse_texture_options(entry, next.mipmaps, next.linear_filter,
+                                                  next.anisotropy);
+                            TexturePatchSource src{};
+                            src.pack_root = path;
+                            src.relative_path = extract_entry_path(entry);
+                            parse_uv_rect(entry["uv_rect"], src.x, src.y, src.w, src.h);
+                            probe_texture_png_dims(pack.fd, src.relative_path, src.width,
+                                                   src.height);
+                            std::string rel = src.relative_path;
+                            next.patches.push_back(std::move(src));
+                            textures_.insert_or_assign(key, std::move(next));
+                            origins_.insert_or_assign(key,
+                                                      AssetOrigin{pack_id, path, std::move(rel)});
+                        } else {
+                            // Whole-page override replaces any earlier base page and clears patches.
+                            TexturePageOverride next{};
+                            next.base_pack_root = path;
+                            next.base_relative_path = extract_entry_path(entry);
+                            parse_texture_options(entry, next.mipmaps, next.linear_filter,
+                                                  next.anisotropy);
+                            probe_texture_png_dims(pack.fd, next.base_relative_path,
+                                                   next.base_width, next.base_height);
+                            std::string rel = next.base_relative_path;
+                            textures_.insert_or_assign(key, std::move(next));
+                            origins_.insert_or_assign(key,
+                                                      AssetOrigin{pack_id, path, std::move(rel)});
+                        }
+                    } catch (const std::exception& e) {
+                        diagnostics_.push_back(path.string() + ": " + key + ": " + e.what());
+                    }
+                }
+                // Apply documented <page_id>.sub.<tag> uv_rect entries in deterministic key order.
+                for (const auto& [k, entry] : obj.items()) {
+                    const std::string_view base_id = extract_sub_base_texture_id(k);
+                    if (base_id.empty()) continue;
+                    try {
+                        if (!entry.is_object() || !entry.contains("uv_rect")) {
+                            throw std::runtime_error("sub-rect entry requires path and uv_rect");
+                        }
+                        TexturePageOverride next{};
+                        if (const auto* prev = find_texture(base_id)) next = *prev;
+                        parse_texture_options(entry, next.mipmaps, next.linear_filter,
+                                              next.anisotropy);
+                        TexturePatchSource src{};
+                        src.pack_root = path;
+                        src.relative_path = extract_entry_path(entry);
+                        parse_uv_rect(entry["uv_rect"], src.x, src.y, src.w, src.h);
+                        probe_texture_png_dims(pack.fd, src.relative_path, src.width, src.height);
+                        std::string rel = src.relative_path;
+                        next.patches.push_back(std::move(src));
+                        const std::string base_key(base_id);
+                        textures_.insert_or_assign(base_key, std::move(next));
+                        origins_.insert_or_assign(base_key,
+                                                  AssetOrigin{pack_id, path, std::move(rel)});
+                    } catch (const std::exception& e) {
+                        diagnostics_.push_back(path.string() + ": " + k + ": " + e.what());
+                    }
+                }
+            };
 
             if (has_overrides) {
                 const auto& entries = doc["overrides"];
@@ -772,6 +985,11 @@ void AssetRegistry::load(const PackOptions& options) {
                         diagnostics_.push_back(path.string() + ": " + key + ": " + e.what());
                     }
                 }
+                apply_texture_entries(entries);
+            }
+
+            if (has_textures) {
+                apply_texture_entries(doc["textures"]);
             }
 
             if (has_audio) {
@@ -855,17 +1073,28 @@ std::vector<DiscoveredPack> discover_packs(const PackOptions& options,
     auto inspect_manifest = [&](int pack_fd, const fs::path& path, PackSource source) -> DiscoveredPack {
         const auto doc = read_manifest(pack_fd);
         const bool has_overrides = doc.contains("overrides");
+        const bool has_textures = doc.contains("textures");
         const bool has_audio = doc.contains("audio");
         const bool has_video = doc.contains("video");
-        if (!has_overrides && !has_audio && !has_video)
-            throw std::runtime_error("expected an overrides, audio or video object");
+        if (!has_overrides && !has_textures && !has_audio && !has_video)
+            throw std::runtime_error("expected an overrides, textures, audio or video object");
         if (has_overrides && !doc["overrides"].is_object())
             throw std::runtime_error("expected an overrides object");
+        if (has_textures && !doc["textures"].is_object())
+            throw std::runtime_error("expected a textures object");
         if (has_audio && !doc["audio"].is_object())
             throw std::runtime_error("expected an audio object");
         if (has_video && !doc["video"].is_object())
             throw std::runtime_error("expected a video object");
         std::size_t count = 0;
+        auto count_textures = [&](const Json& obj) {
+            for (const auto& spec : texture_pages()) {
+                if (obj.contains(std::string(spec.id))) ++count;
+            }
+            for (const auto& [k, _] : obj.items()) {
+                if (!extract_sub_base_texture_id(k).empty()) ++count;
+            }
+        };
         if (has_overrides) {
             const auto& entries = doc["overrides"];
             for (const auto& spec : menu_images()) {
@@ -874,6 +1103,10 @@ std::vector<DiscoveredPack> discover_packs(const PackOptions& options,
             for (const auto id : menu_fonts()) {
                 if (entries.contains(std::string(id))) ++count;
             }
+            count_textures(entries);
+        }
+        if (has_textures) {
+            count_textures(doc["textures"]);
         }
         if (has_audio) {
             const auto& audio = doc["audio"];
@@ -961,6 +1194,11 @@ const SfxOverride* AssetRegistry::find_sfx(std::string_view id) const {
 const IntroVideoOverride* AssetRegistry::find_intro_video(std::string_view id) const {
     const auto it = intro_videos_.find(id);
     return it == intro_videos_.end() ? nullptr : &it->second;
+}
+
+const TexturePageOverride* AssetRegistry::find_texture(std::string_view id) const {
+    const auto it = textures_.find(id);
+    return it == textures_.end() ? nullptr : &it->second;
 }
 
 const AssetOrigin* AssetRegistry::find_origin(std::string_view id) const {

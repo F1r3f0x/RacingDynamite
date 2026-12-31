@@ -103,7 +103,14 @@ bool AssetPackInspectorTool::reload(bool keep_previous_on_error) {
         if (next.find_intro_video(spec.id)) ++video_count;
     }
 
+    std::size_t texture_count = 0;
+    for (const auto& spec : assets::texture_pages()) {
+        if (next.find_texture(spec.id)) ++texture_count;
+    }
+
     if (gl_) preview_store_.swap(staged);
+    tex_preview_id_.clear();
+    tex_preview_w_ = tex_preview_h_ = 0;
     registry_ = std::move(next);
     discovered_packs_ = std::move(discovered);
     diagnostics_ = std::move(combined);
@@ -112,9 +119,11 @@ bool AssetPackInspectorTool::reload(bool keep_previous_on_error) {
     active_music_count_ = music_count;
     active_sfx_count_ = sfx_count;
     active_video_count_ = video_count;
+    active_texture_count_ = texture_count;
     last_reload_ok_ = true;
     last_status_ = "Loaded " + std::to_string(img_count) + " img, " +
                    std::to_string(font_count) + " font, " +
+                   std::to_string(texture_count) + " tex, " +
                    std::to_string(music_count) + " mus, " +
                    std::to_string(sfx_count) + " sfx, " +
                    std::to_string(video_count) + " vid" +
@@ -348,6 +357,31 @@ void AssetPackInspectorTool::draw_ui(ModToolContext& /*ctx*/) {
                 ImGui::TableSetColumnIndex(3);
                 ImGui::Text("%d fr", spec.frame_count);
             }
+
+            for (const auto& spec : assets::texture_pages()) {
+                const std::string id_str(spec.id);
+                const auto* tex = registry_.find_texture(spec.id);
+                if (overrides_only_ && !tex) continue;
+                if (!contains_ci(spec.id, filter)) continue;
+                const auto* origin = registry_.find_origin(spec.id);
+                ImGui::TableNextRow();
+                ImGui::TableSetColumnIndex(0);
+                const bool sel = (selected_asset_id_ == id_str);
+                if (ImGui::Selectable(id_str.c_str(), sel, ImGuiSelectableFlags_SpanAllColumns)) {
+                    selected_asset_id_ = id_str;
+                }
+                ImGui::TableSetColumnIndex(1);
+                ImGui::TextUnformatted("3D Tex");
+                ImGui::TableSetColumnIndex(2);
+                if (origin) ImGui::TextColored(ImVec4(0.45f, 0.90f, 0.85f, 1.0f), "%s", origin->pack_id.c_str());
+                else ImGui::TextDisabled("retail fallback");
+                ImGui::TableSetColumnIndex(3);
+                if (tex && tex->base_width > 0)
+                    ImGui::Text("%dx%d", tex->base_width, tex->base_height);
+                else if (tex && !tex->patches.empty())
+                    ImGui::Text("%zu patch%s", tex->patches.size(), tex->patches.size() == 1 ? "" : "es");
+                else ImGui::TextDisabled("256x256");
+            }
             ImGui::EndTable();
         }
     }
@@ -432,6 +466,55 @@ void AssetPackInspectorTool::draw_ui(ModToolContext& /*ctx*/) {
                 if (origin) ImGui::TextWrapped("Directory: %s", origin->relative_path.c_str());
                 ImGui::Text("Pattern: %s", vid->pattern.c_str());
                 ImGui::Text("Frames: %d @ %.1f fps", vid->frame_count, vid->fps);
+            } else if (const auto* tex_ov = registry_.find_texture(selected_asset_id_)) {
+                ImGui::Text("Winning Pack: %s", origin ? origin->pack_id.c_str() : "(unknown)");
+                if (origin) ImGui::TextWrapped("File: %s", origin->relative_path.c_str());
+                if (tex_ov->base_width > 0) {
+                    ImGui::Text("Whole Page: %dx%d", tex_ov->base_width, tex_ov->base_height);
+                } else {
+                    ImGui::TextDisabled("Whole Page: retail 256x256 base");
+                }
+                ImGui::Text("Filtering: %s | Mipmaps: %s | Aniso: %dx",
+                            tex_ov->linear_filter ? "Linear" : "Nearest",
+                            tex_ov->mipmaps ? "On" : "Off", tex_ov->anisotropy);
+                if (!tex_ov->patches.empty()) {
+                    ImGui::Text("Sub-Rect Patches: %zu", tex_ov->patches.size());
+                    for (std::size_t i = 0; i < tex_ov->patches.size() && i < 8; ++i) {
+                        const auto& p = tex_ov->patches[i];
+                        ImGui::BulletText("[%d,%d %dx%d] <- %s (%dx%d)", p.x, p.y, p.w, p.h,
+                                          p.relative_path.c_str(), p.width, p.height);
+                    }
+                }
+                if (gl_ && tex_preview_id_ != selected_asset_id_) {
+                    assets::RgbaImage decoded;
+                    bool loaded = false;
+                    if (tex_ov->base_width > 0) {
+                        loaded = assets::decode_texture_image(
+                            tex_ov->base_pack_root, tex_ov->base_relative_path, decoded);
+                    } else if (!tex_ov->patches.empty()) {
+                        loaded = assets::decode_texture_image(
+                            tex_ov->patches.back().pack_root,
+                            tex_ov->patches.back().relative_path, decoded);
+                    }
+                    if (loaded && preview_store_.set(selected_asset_id_, &decoded)) {
+                        tex_preview_id_ = selected_asset_id_;
+                        tex_preview_w_ = decoded.width;
+                        tex_preview_h_ = decoded.height;
+                    }
+                }
+                if (const GLuint ptex = preview_store_.find(selected_asset_id_);
+                    ptex && tex_preview_w_ > 0 && tex_preview_h_ > 0) {
+                    ImGui::Spacing();
+                    const ImVec2 avail = ImGui::GetContentRegionAvail();
+                    const float max_w = std::max(64.0f, avail.x - 8.0f);
+                    const float max_h = std::max(64.0f, avail.y - 8.0f);
+                    const float scale = std::min(max_w / static_cast<float>(tex_preview_w_),
+                                                 max_h / static_cast<float>(tex_preview_h_));
+                    const ImVec2 draw_sz(static_cast<float>(tex_preview_w_) * scale,
+                                         static_cast<float>(tex_preview_h_) * scale);
+                    ImGui::Image(static_cast<ImTextureID>(static_cast<std::uintptr_t>(ptex)),
+                                 draw_sz);
+                }
             } else {
                 ImGui::TextDisabled("Status: retail fallback (no active override)");
                 for (const auto& spec : assets::menu_images()) {

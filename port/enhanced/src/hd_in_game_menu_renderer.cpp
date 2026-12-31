@@ -189,6 +189,10 @@ void HdInGameMenuRenderer::set_artwork_store(const GlArtworkStore* store) noexce
     band_compositor_.set_logo_texture(artwork("ui.logo"));
 }
 
+void HdInGameMenuRenderer::set_texture_store(const GlTexturePageStore* store) noexcept {
+    shared_textures_ = store;
+}
+
 void HdInGameMenuRenderer::set_artwork_override(std::string_view id,
                                                const rd::assets::RgbaImage* image) {
     if (!gl_) return;
@@ -323,6 +327,17 @@ void HdInGameMenuRenderer::render_menu_cars_3d_mapped(const EngineContext& ctx,
         g.shade.size() >= 65536u ? std::span<const u8>(g.shade) : menu_assets_.menu_tab();
     pipeline_.sync_sheets(models.scene.textures);
     pipeline_.sync_luts({menu_tab, menu_tab, models.transparency, menu_tab});
+    if (hd_textures_frame_enabled_ && artwork_enabled_ && shared_textures_ &&
+        !shared_textures_->empty()) {
+        if (shared_textures_->build_menucar_bindings(models.scene.textures, g.palette, pipeline_,
+                                                     hd_page_bindings_)) {
+            pipeline_.set_hd_pages(hd_page_bindings_);
+        } else {
+            pipeline_.clear_hd_pages();
+        }
+    } else {
+        pipeline_.clear_hd_pages();
+    }
 
     const i32 sheet_base = pipeline_.sheet_base_byte(0);
     const bool has_sheet = pipeline_.has_sheet(0);
@@ -665,6 +680,14 @@ bool HdInGameMenuRenderer::render(GlUiRenderer& ui, EnhancedInGameMenu& menu,
     ui.set_hd_fonts(cfg.use_hd_fonts());
     auto& renderer = ui.menu_renderer();
     const bool hd_fonts = cfg.use_hd_fonts() && renderer.has_beveled_fonts();
+    hd_textures_frame_enabled_ = cfg.hd_textures;
+    std::vector<rd::ui::HdPageBinding> bg_hd_pages;
+    if (cfg.hd_textures && artwork_enabled_ && shared_textures_ && !shared_textures_->empty() &&
+        backdrop_.assets_loaded()) {
+        pipeline_.sync_sheets(backdrop_.textures());
+        (void)shared_textures_->build_menu_bg_bindings(backdrop_.textures(), backdrop_.palette(),
+                                                       pipeline_, bg_hd_pages);
+    }
     // Pages 0..23 use the same controller for rendering and hit testing.
     if (menu.sync(ctx)) {
         backdrop_.advance(dt);
@@ -681,7 +704,8 @@ bool HdInGameMenuRenderer::render(GlUiRenderer& ui, EnhancedInGameMenu& menu,
         }
         return ui.draw_in_game_menu_screen(pipeline_, backdrop_, band_compositor_, fb_w, fb_h,
                                            menu, aspect, target_fbo, time_seconds,
-                                           std::move(before), std::move(after), hd_labels);
+                                           std::move(before), std::move(after), hd_labels,
+                                           bg_hd_pages);
     }
 
     // The flags and credits retain retail positions on the centered 320x200 safe area.
@@ -697,7 +721,8 @@ bool HdInGameMenuRenderer::render(GlUiRenderer& ui, EnhancedInGameMenu& menu,
                                       unit * 4, unit * 3};
     const auto backdrop_canvas = backdrop_.compute_canvas(fb_w, fb_h, aspect);
     if (!(layers & RD_MENU_BLACK)) backdrop_.advance(dt);
-    if ((layers & RD_MENU_BLACK) || !backdrop_.render_indexed(pipeline_, fb_w, fb_h, aspect)) {
+    if ((layers & RD_MENU_BLACK) ||
+        !backdrop_.render_indexed(pipeline_, fb_w, fb_h, aspect, bg_hd_pages)) {
         if (!pipeline_.begin_frame(fb_w, fb_h)) return false;
         const auto menu_tab = g.shade.size() >= 65536u ? std::span<const u8>(g.shade)
                                                         : menu_assets_.menu_tab();

@@ -99,6 +99,7 @@ struct EnhancedConfig {
     MenuBackdropAspect menu_backdrop_aspect = MenuBackdropAspect::cover;
     bool procedural_chrome = true;
     HdFonts hd_fonts = HdFonts::auto_select;
+    bool hd_textures = true;
     ClassicResolution classic_resolution = ClassicResolution::res_320x200;
     bool repair_track_seams = true;
     bool perf_overlay = false;

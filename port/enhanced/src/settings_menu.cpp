@@ -222,7 +222,7 @@ void EnhancedSettingsMenu::build_pages() {
     graphics.id = "graphics";
     graphics.title = "GRAPHICS";
     graphics.two_column = true;
-    graphics.max_visible_rows = 7;
+    graphics.max_visible_rows = 8;
     graphics.items = {
         make_cycler("hud_scale", "HUD SCALE", {"AUTO", "1X", "2X", "3X", "4X"}, 0,
                     "INTEGER SCALE FACTOR FOR THE IN-RACE HUD OVERLAY"),
@@ -236,6 +236,8 @@ void EnhancedSettingsMenu::build_pages() {
                     "SHARP VECTOR MENU BANDS / ROUNDED CORNERS / IRIS WAVE"),
         make_cycler("hd_fonts", "HD FONTS", {"AUTO", "OFF", "ON"}, 0,
                     "BEVELED MENU TEXT / AUTO FOLLOWS HD CHROME"),
+        make_toggle("hd_textures", "HD TEXTURES", cfg_.hd_textures,
+                    "USE HD 3D SCENE TEXTURE PACKS WHEN AVAILABLE"),
         make_action("back", "BACK", "RETURN TO ENHANCED OPTIONS"),
     };
 
@@ -442,6 +444,9 @@ void EnhancedSettingsMenu::sync_items_from_config() {
     }
     if (auto* it = find_item(ctrl_, "graphics", "hd_fonts")) {
         it->selected_option = static_cast<i32>(cfg_.hd_fonts);
+    }
+    if (auto* it = find_item(ctrl_, "graphics", "hd_textures")) {
+        it->bool_value = cfg_.hd_textures;
     }
 
     if (auto* it = find_item(ctrl_, "performance", "fps_limit")) {
@@ -747,6 +752,10 @@ MenuStepResult EnhancedSettingsMenu::apply_event(const rd::ui::MenuStepEvent& ev
                 res.live_apply = true;
             } else if (ev.item_id == "hd_fonts") {
                 cfg_.hd_fonts = static_cast<HdFonts>(it->selected_option);
+                dirty_ = true;
+                res.live_apply = true;
+            } else if (ev.item_id == "hd_textures") {
+                cfg_.hd_textures = it->bool_value;
                 dirty_ = true;
                 res.live_apply = true;
             } else if (ev.item_id == "fps_limit") {

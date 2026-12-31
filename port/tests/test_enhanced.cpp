@@ -423,12 +423,13 @@ void test_settings_menu_and_btz_safety(const std::filesystem::path& tmp) {
     require(r.page_changed && !r.close_requested && menu.current_page_id() == "hub",
             "cancel on display subpage must pop to hub");
 
-    // Enter GRAPHICS and change all six options.
-    require(menu.enter_page("graphics") && menu.row_count() == 7 && menu.controller().subpage_count() == 1,
-            "all 7 graphics rows must fit on one page");
+    // Enter GRAPHICS and change all seven options.
+    require(menu.enter_page("graphics") && menu.row_count() == 8 && menu.controller().subpage_count() == 1,
+            "all 8 graphics rows must fit on one page");
     require(menu.row_label(4) == "HD CHROME" && menu.row_value(4) == "ON");
     require(menu.row_label(5) == "HD FONTS" && menu.row_value(5) == "AUTO");
-    require(menu.row_label(6) == "BACK");
+    require(menu.row_label(6) == "HD TEXTURES" && menu.row_value(6) == "ON");
+    require(menu.row_label(7) == "BACK");
     for (int row = 0; row < 5; ++row) {
         menu.select_row(row);
         r = menu.handle_input(rd::enhanced::MenuInput::right);
@@ -441,6 +442,13 @@ void test_settings_menu_and_btz_safety(const std::filesystem::path& tmp) {
     require(r.live_apply && menu.working_config().procedural_chrome && menu.row_value(4) == "ON" &&
                 menu.working_config().use_hd_fonts(),
             "AUTO fonts must switch back on with HD CHROME");
+    menu.select_row(6);
+    r = menu.handle_input(rd::enhanced::MenuInput::confirm);
+    require(r.live_apply && !menu.working_config().hd_textures && menu.row_value(6) == "OFF",
+            "HD TEXTURES toggle must switch off");
+    r = menu.handle_input(rd::enhanced::MenuInput::confirm);
+    require(r.live_apply && menu.working_config().hd_textures && menu.row_value(6) == "ON",
+            "HD TEXTURES toggle must switch back on");
     menu.select_row(5);
     r = menu.handle_input(rd::enhanced::MenuInput::right);
     require(r.live_apply && menu.row_value(5) == "OFF" &&
@@ -3157,6 +3165,20 @@ void test_phase5_audio_and_music(const std::filesystem::path& tmp_root) {
     std::cout << "  [OK] Phase 5 TocCdAudio soundtrack & AudioOverrideVfs SFX playback verified\n";
 }
 
+void test_phase6_config(const std::filesystem::path& tmp_root) {
+    // EnhancedConfig::hd_textures default and JSON persistence.
+    rd::enhanced::EnhancedConfig cfg{};
+    require(cfg.hd_textures, "hd_textures must default to true");
+    cfg.hd_textures = false;
+    const auto cfg_path = tmp_root / "p6_enhanced.json";
+    std::string err;
+    require(rd::enhanced::save_enhanced_config(cfg_path, cfg, &err), err);
+    rd::enhanced::EnhancedConfig loaded{};
+    require(rd::enhanced::load_enhanced_config(cfg_path, loaded, &err), err);
+    require(!loaded.hd_textures, "hd_textures=false must round-trip via JSON");
+    std::cout << "  [OK] Phase 6 hd_textures config persistence verified\n";
+}
+
 } // namespace
 
 int main() {
@@ -3186,6 +3208,7 @@ int main() {
         test_skip_render_only_grid_links();
         test_track_overlay_vfs_and_config(tmp.path);
         test_phase5_audio_and_music(tmp.path);
+        test_phase6_config(tmp.path);
         std::cout << "rd_enhanced_tests: ALL PASSED\n";
         return 0;
     } catch (const std::exception& e) {

@@ -289,7 +289,8 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
                'enhanced/src/hd_in_game_menu_renderer.cpp',
                'enhanced/src/enhanced_runner.cpp',
                'apps/racing_dynamite/main.cpp', 'apps/racing_dynamite/main_menu.cpp',
-               'enhanced/src/gl_artwork_store.cpp', 'enhanced/src/pack_reloader.cpp']
+               'enhanced/src/gl_artwork_store.cpp',
+    'enhanced/src/gl_texture_page_store.cpp', 'enhanced/src/pack_reloader.cpp']
         cflags = subprocess.check_output(['pkg-config', '--cflags', 'sdl3'], text=True).strip()
         libs = subprocess.check_output(['pkg-config', '--libs', 'sdl3'], text=True).strip()
         ft_cflags = subprocess.check_output(['pkg-config', '--cflags', 'freetype2'], text=True).strip()
@@ -320,7 +321,7 @@ def write_ninja(build_dir, *, cxx, cc=None, sanitizers=True, out_arch_flags=None
         lines.append(f'build rd_sdl_tests: link {tests} {obj_name(sdl[0])} librd_backend_headless.a librd_core.a')
         lines.append(f'  ldflags = $ldflags {libs}')
         lines.append(f'build librd_launcher_ui.a: ar {obj_name(sdl[1])}')
-        lines.append(f'build librd_enhanced_sdl.a: ar {obj_name(sdl[2])} {obj_name(sdl[3])} {obj_name(sdl[4])} {obj_name(sdl[5])} {obj_name(sdl[8])} {obj_name(sdl[9])}')
+        lines.append(f'build librd_enhanced_sdl.a: ar {obj_name(sdl[2])} {obj_name(sdl[3])} {obj_name(sdl[4])} {obj_name(sdl[5])} {obj_name(sdl[8])} {obj_name(sdl[9])} {obj_name(sdl[10])}')
         lines.append(f'build rd_enhanced_gl_tests: link {gl_tests} librd_enhanced_sdl.a librd_assets_core.a librd_enhanced.a librd_ui_gl.a librd_ui_core.a librd_backend_headless.a librd_core.a')
         lines.append(f'  ldflags = $ldflags {libs} {ft_libs} {png_libs}')
         lines.append(f'build rd_ui_gl_tests: link {ui_gl_tests} librd_ui_gl.a librd_ui_core.a librd_backend_headless.a librd_core.a')

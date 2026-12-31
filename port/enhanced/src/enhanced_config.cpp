@@ -250,6 +250,9 @@ bool load_enhanced_config(const std::filesystem::path& path, EnhancedConfig& out
         if (doc.contains("hd_fonts") && doc["hd_fonts"].is_string()) {
             cfg.hd_fonts = parse_hd_fonts(doc["hd_fonts"].get<std::string>());
         }
+        if (doc.contains("hd_textures") && doc["hd_textures"].is_boolean()) {
+            cfg.hd_textures = doc["hd_textures"].get<bool>();
+        }
         if (doc.contains("classic_resolution") && doc["classic_resolution"].is_string()) {
             cfg.classic_resolution =
                 parse_classic_resolution(doc["classic_resolution"].get<std::string>());
@@ -300,6 +303,7 @@ bool save_enhanced_config(const std::filesystem::path& path, const EnhancedConfi
     doc["menu_backdrop_aspect"] = to_string(clean.menu_backdrop_aspect);
     doc["procedural_chrome"] = clean.procedural_chrome;
     doc["hd_fonts"] = to_string(clean.hd_fonts);
+    doc["hd_textures"] = clean.hd_textures;
     doc["classic_resolution"] = to_string(clean.classic_resolution);
     doc["repair_track_seams"] = clean.repair_track_seams;
     doc["perf_overlay"] = clean.perf_overlay;

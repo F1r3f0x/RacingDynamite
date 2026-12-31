@@ -323,7 +323,8 @@ PixelRect HdMenuBackdrop::compute_canvas(i32 fb_w, i32 fb_h, BackdropAspect aspe
 }
 
 bool HdMenuBackdrop::render_indexed(GlIndexedPipeline& pipeline, i32 fb_w, i32 fb_h,
-                                    BackdropAspect aspect) {
+                                    BackdropAspect aspect,
+                                    std::span<const HdPageBinding> hd_pages) {
     if (!assets_loaded_ || fb_w <= 0 || fb_h <= 0) return false;
     const PixelRect canvas = compute_canvas(fb_w, fb_h, aspect);
     if (canvas.w <= 0 || canvas.h <= 0) return false;
@@ -332,6 +333,9 @@ bool HdMenuBackdrop::render_indexed(GlIndexedPipeline& pipeline, i32 fb_w, i32 f
     pipeline.sync_sheets(textures_);
     pipeline.sync_palette(palette_);
     pipeline.sync_luts({menu_tab_, canada_shd_, transparent_, menu_tab_});
+    if (!hd_pages.empty()) {
+        pipeline.set_hd_pages(hd_pages);
+    }
 
     // Compute mapping from 8.8 fixed-point 320x200 space into viewport-local NDC.
     f64 ox = 0.0, oy = 0.0, vw = static_cast<f64>(canvas.w), vh = static_cast<f64>(canvas.h);

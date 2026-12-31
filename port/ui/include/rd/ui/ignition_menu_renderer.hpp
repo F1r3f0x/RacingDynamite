@@ -75,6 +75,8 @@ struct IgnitionMenuRenderOptions {
     std::function<void(GlIndexedPipeline&, const PixelRect&)> after_captions_hook;
     // Optional labels populated by the showcase hooks before the foreground pass.
     const std::vector<MenuText>* extra_text = nullptr;
+    // Optional Phase 6 HD 3D texture bindings for the TEST.PFM menu backdrop.
+    std::span<const HdPageBinding> backdrop_hd_pages{};
 };
 
 // A group can be revealed from the left by the race results animation.

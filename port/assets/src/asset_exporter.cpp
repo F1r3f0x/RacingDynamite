@@ -253,6 +253,79 @@ void write_media_pack(hal::IFileSystem& files, const fs::path& dir,
     if (!file) throw std::runtime_error("cannot write pack.json");
 }
 
+std::string tex_rel_path(std::string_view id) {
+    constexpr std::string_view kPrefix = "tex.";
+    if (!id.starts_with(kPrefix) || id.size() <= kPrefix.size()) {
+        throw std::runtime_error("invalid texture asset id " + std::string(id));
+    }
+    std::string rest(id.substr(kPrefix.size()));
+    std::replace(rest.begin(), rest.end(), '.', '/');
+    return "textures/" + rest + ".png";
+}
+
+void write_texture_pack(hal::IFileSystem& files, const fs::path& dir, std::size_t& page_count) {
+    constexpr std::size_t kPageBytes = 65536u;
+    nlohmann::ordered_json manifest = {
+        {"schema_version", 1},
+        {"id", "retail_textures"},
+        {"name", "Retail 3D Texture Template"},
+    };
+    auto& textures = manifest["textures"];
+    page_count = 0;
+
+    std::vector<u8> tex_bytes;
+    std::string_view loaded_tex;
+    hal::Palette256 palette{};
+    std::string_view loaded_palette;
+    std::vector<u8> pal_bytes;
+    std::vector<u8> rgba(kPageBytes * 4u, 255u);
+
+    for (const auto& spec : texture_pages()) {
+        if (loaded_palette != spec.retail_palette) {
+            if (!files.read_file(spec.retail_palette, pal_bytes) ||
+                !formats::load_col_palette(pal_bytes, palette)) {
+                throw std::runtime_error("missing or invalid " + std::string(spec.retail_palette));
+            }
+            loaded_palette = spec.retail_palette;
+        }
+        if (loaded_tex != spec.retail_tex) {
+            if (!files.read_file(spec.retail_tex, tex_bytes) || tex_bytes.empty()) {
+                throw std::runtime_error("missing or invalid " + std::string(spec.retail_tex));
+            }
+            loaded_tex = spec.retail_tex;
+        }
+        const std::size_t base_off = static_cast<std::size_t>(spec.page_index) * kPageBytes;
+        if (base_off >= tex_bytes.size()) {
+            throw std::runtime_error("page out of range for " + std::string(spec.id));
+        }
+        const std::size_t avail = std::min<std::size_t>(kPageBytes, tex_bytes.size() - base_off);
+        auto* dst = rgba.data();
+        for (std::size_t i = 0; i < kPageBytes; ++i) {
+            const u8 idx = (i < avail) ? tex_bytes[base_off + i] : 0u;
+            const auto col = palette[idx];
+            *dst++ = col.r;
+            *dst++ = col.g;
+            *dst++ = col.b;
+            *dst++ = 255u; // Keep index 0 opaque for shared opaque/cutout .TEX pages.
+        }
+        const std::string rel = tex_rel_path(spec.id);
+        const fs::path dst_path = dir / rel;
+        fs::create_directories(dst_path.parent_path());
+        write_rgba_png(dst_path, 256, 256, rgba);
+        textures[std::string(spec.id)] = {
+            {"path", rel},
+            {"mipmaps", true},
+            {"anisotropy", 8},
+        };
+        ++page_count;
+    }
+
+    std::ofstream file(dir / "pack.json", std::ios::binary);
+    file << manifest.dump(2) << '\n';
+    file.close();
+    if (!file) throw std::runtime_error("cannot write pack.json");
+}
+
 template <typename WriteFn>
 bool publish_staged_dir(const fs::path& out, std::string_view prefix, WriteFn&& write_fn,
                         std::string& error) {
@@ -300,6 +373,16 @@ bool export_media_assets(hal::IFileSystem& files, const fs::path& out, std::stri
         out, ".rd-media-",
         [&](const fs::path& dir) { write_media_pack(files, dir, options, counts); }, error);
     if (ok && summary) *summary = counts;
+    return ok;
+}
+
+bool export_texture_assets(hal::IFileSystem& files, const fs::path& out, std::string& error,
+                           std::size_t* exported_pages) {
+    std::size_t count = 0;
+    const bool ok = publish_staged_dir(
+        out, ".rd-tex-", [&](const fs::path& dir) { write_texture_pack(files, dir, count); },
+        error);
+    if (ok && exported_pages) *exported_pages = count;
     return ok;
 }
 

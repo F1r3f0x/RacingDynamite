@@ -14,7 +14,10 @@ struct GlApi {
     void(APIENTRY* Scissor)(GLint x, GLint y, GLsizei width, GLsizei height) = nullptr;
     void(APIENTRY* ClearColor)(GLfloat r, GLfloat g, GLfloat b, GLfloat a) = nullptr;
     void(APIENTRY* Clear)(GLbitfield mask) = nullptr;
+    void(APIENTRY* ClearBufferfv)(GLenum buffer, GLint drawbuffer, const GLfloat* value) = nullptr;
     void(APIENTRY* ClearBufferuiv)(GLenum buffer, GLint drawbuffer, const GLuint* value) = nullptr;
+    void(APIENTRY* DrawBuffers)(GLsizei n, const GLenum* bufs) = nullptr;
+    void(APIENTRY* ReadBuffer)(GLenum src) = nullptr;
     void(APIENTRY* ColorMask)(GLboolean red, GLboolean green, GLboolean blue, GLboolean alpha) = nullptr;
     void(APIENTRY* Enable)(GLenum cap) = nullptr;
     void(APIENTRY* Disable)(GLenum cap) = nullptr;
@@ -26,6 +29,7 @@ struct GlApi {
     const GLubyte*(APIENTRY* GetString)(GLenum name) = nullptr;
     const GLubyte*(APIENTRY* GetStringi)(GLenum name, GLuint index) = nullptr;
     void(APIENTRY* GetIntegerv)(GLenum pname, GLint* data) = nullptr;
+    void(APIENTRY* GetFloatv)(GLenum pname, GLfloat* data) = nullptr;
     void(APIENTRY* TextureBarrier)(void) = nullptr;
     void(APIENTRY* ReadPixels)(GLint x, GLint y, GLsizei width, GLsizei height, GLenum format,
                                GLenum type, void* pixels) = nullptr;
@@ -42,6 +46,7 @@ struct GlApi {
                                   GLsizei width, GLsizei height, GLenum format, GLenum type,
                                   const void* pixels) = nullptr;
     void(APIENTRY* TexParameteri)(GLenum target, GLenum pname, GLint param) = nullptr;
+    void(APIENTRY* TexParameterf)(GLenum target, GLenum pname, GLfloat param) = nullptr;
     void(APIENTRY* GenerateMipmap)(GLenum target) = nullptr;
     void(APIENTRY* TexImage3D)(GLenum target, GLint level, GLint internalformat, GLsizei width,
                                GLsizei height, GLsizei depth, GLint border, GLenum format,
@@ -73,6 +78,7 @@ struct GlApi {
     void(APIENTRY* Uniform4i)(GLint location, GLint v0, GLint v1, GLint v2, GLint v3) = nullptr;
     void(APIENTRY* Uniform1f)(GLint location, GLfloat v0) = nullptr;
     void(APIENTRY* Uniform2f)(GLint location, GLfloat v0, GLfloat v1) = nullptr;
+    void(APIENTRY* Uniform3f)(GLint location, GLfloat v0, GLfloat v1, GLfloat v2) = nullptr;
     void(APIENTRY* Uniform4f)(GLint location, GLfloat v0, GLfloat v1, GLfloat v2, GLfloat v3) = nullptr;
     void(APIENTRY* Uniform4fv)(GLint location, GLsizei count, const GLfloat* value) = nullptr;
 
@@ -106,6 +112,7 @@ struct GlApi {
     int major_version = 0;
     int minor_version = 0;
     bool has_texture_barrier = false;
+    float max_anisotropy = 1.0f;
 };
 
 bool load_gl_api(GlApi& api, std::string* error = nullptr);

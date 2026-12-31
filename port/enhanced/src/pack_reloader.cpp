@@ -57,7 +57,8 @@ PackReloadResult reload_enhanced_packs(const GlApi& gl, const rd::assets::PackOp
                                        HdInGameMenuRenderer& hd_menu,
                                        GlRaceRenderer& race_renderer, GlUiRenderer& ui_renderer,
                                        bool keep_previous_on_error,
-                                       const PackMediaTargets* media) {
+                                       const PackMediaTargets* media,
+                                       GlTexturePageStore* texture_store) {
     PackReloadResult result{};
     rd::assets::AssetRegistry next_registry;
     next_registry.load(options);
@@ -104,10 +105,27 @@ PackReloadResult reload_enhanced_packs(const GlApi& gl, const rd::assets::PackOp
         return result;
     }
 
+    GlTexturePageStore staged_textures;
+    std::size_t texture_count = 0;
+    if (texture_store) {
+        staged_textures.init(gl);
+        staged_textures.stage_from_registry(next_registry, result.diagnostics);
+        texture_count = staged_textures.active_page_count();
+    } else {
+        for (const auto& spec : rd::assets::texture_pages()) {
+            if (next_registry.find_texture(spec.id)) ++texture_count;
+        }
+    }
+
     // Commit atomically: old textures are freed when staged_store goes out of scope.
     artwork_store.swap(staged_store);
     hd_menu.set_artwork_store(&artwork_store);
     race_renderer.set_artwork_store(&artwork_store);
+    if (texture_store) {
+        texture_store->swap(staged_textures);
+        hd_menu.set_texture_store(texture_store);
+        race_renderer.set_texture_store(texture_store);
+    }
 
     if (media) {
         const auto media_res = apply_pack_media_overrides(next_registry, *media);
@@ -130,6 +148,7 @@ PackReloadResult reload_enhanced_packs(const GlApi& gl, const rd::assets::PackOp
     result.had_warnings = !result.diagnostics.empty();
     result.image_count = image_count;
     result.font_count = font_count;
+    result.texture_count = texture_count;
     return result;
 }
 

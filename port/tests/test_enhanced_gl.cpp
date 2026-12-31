@@ -1377,24 +1377,24 @@ void run_instant_classic_toggle_check(rd::enhanced::GlRaceRenderer& renderer,
 
     rd::enhanced::EnhancedSettingsMenu menu;
     menu.open(cfg);
-    require(menu.row_count() == 7, "expected 7 settings hub rows");
+    require(menu.row_count() == 8, "expected 8 settings hub rows");
     while (gl.GetError() != GL_NO_ERROR) {}
     ui.draw_settings_overlay(kW, kH, menu, "Settings saved to enhanced.json", true);
     require(gl.GetError() == GL_NO_ERROR, "draw_settings_overlay paused hub GL error");
-    // Verify IgnitionMenuRenderer-laid hub rows 0..6 are hit-testable and outside returns -1.
+    // Verify IgnitionMenuRenderer-laid hub rows 0..7 are hit-testable and outside returns -1.
     require(ui.hit_test_settings_row(kW, kH, 8.0f, 8.0f, menu, true) == -1,
             "hit_test_settings_row must return -1 outside bands");
     bool hit_row0 = false;
-    bool hit_row6 = false;
+    bool hit_row7 = false;
     for (float py = 80.0f; py < static_cast<float>(kH) - 10.0f; py += 6.0f) {
         for (float px : {480.0f, 540.0f, 640.0f}) {
             const int hr = ui.hit_test_settings_row(kW, kH, px, py, menu, true);
             if (hr == 0) hit_row0 = true;
-            if (hr == 6) hit_row6 = true;
+            if (hr == 7) hit_row7 = true;
         }
     }
     require(hit_row0, "hit_test_settings_row failed for hub row 0");
-    require(hit_row6, "hit_test_settings_row failed for hub row 6");
+    require(hit_row7, "hit_test_settings_row failed for hub row 7");
 
     ui.shutdown();
     engine.shutdown();
@@ -2896,6 +2896,284 @@ int main(int argc, char** argv) {
                 std::cout << "  [OK] Phase 5 HD intro PNG sequence (fade, boundary hold, IGN2 fallback, Classic bypass, skip)\n";
             }
 
+            // Phase 6: True-color 3D .TEX overrides (race whole-page + uv_rect patch, weather/lightning,
+            // hd_textures toggle, no-pack parity, and 3D menu backdrop + MENUCAR overrides).
+            {
+                // Verify fit_weather_env_transform recovers identity, rain darkening, and lightning flash.
+                {
+                    rd::hal::Palette256 clear_pal{};
+                    for (int i = 0; i < 256; ++i) {
+                        clear_pal[i] = {static_cast<rd::u8>(i), static_cast<rd::u8>((i * 3) & 255),
+                                        static_cast<rd::u8>(255 - i)};
+                    }
+                    std::array<rd::f32, 3> scale{}, bias{};
+                    rd::enhanced::fit_weather_env_transform(clear_pal, clear_pal, scale, bias);
+                    require(scale[0] == 1.0f && scale[1] == 1.0f && scale[2] == 1.0f &&
+                                bias[0] == 0.0f && bias[1] == 0.0f && bias[2] == 0.0f,
+                            "identical palettes must yield identity env transform");
+
+                    rd::hal::Palette256 rain_pal{};
+                    for (int i = 0; i < 256; ++i) {
+                        rain_pal[i].r = static_cast<rd::u8>(std::lround(clear_pal[i].r * 0.6 + 34.0 * 0.4));
+                        rain_pal[i].g = static_cast<rd::u8>(std::lround(clear_pal[i].g * 0.6 + 34.0 * 0.4));
+                        rain_pal[i].b = static_cast<rd::u8>(std::lround(clear_pal[i].b * 0.6 + 49.0 * 0.4));
+                    }
+                    rd::enhanced::fit_weather_env_transform(clear_pal, rain_pal, scale, bias);
+                    require(std::abs(scale[0] - 0.6f) < 0.02f && std::abs(scale[2] - 0.6f) < 0.02f &&
+                                bias[2] > bias[0],
+                            "rain palette transform fit mismatch");
+
+                    rd::hal::Palette256 flash_pal{};
+                    for (int i = 0; i < 256; ++i) {
+                        flash_pal[i].r = static_cast<rd::u8>(std::lround(clear_pal[i].r * 0.3 + 255.0 * 0.7));
+                        flash_pal[i].g = static_cast<rd::u8>(std::lround(clear_pal[i].g * 0.3 + 255.0 * 0.7));
+                        flash_pal[i].b = static_cast<rd::u8>(std::lround(clear_pal[i].b * 0.3 + 255.0 * 0.7));
+                    }
+                    rd::enhanced::fit_weather_env_transform(clear_pal, flash_pal, scale, bias);
+                    require(std::abs(scale[0] - 0.3f) < 0.02f && std::abs(bias[0] - 0.7f) < 0.02f,
+                            "lightning palette transform fit mismatch");
+                }
+                auto write_solid_png = [](const std::filesystem::path& path, int /*w*/, int /*h*/,
+                                          rd::u8 r, rd::u8 g, rd::u8 b, rd::u8 a) {
+                    auto crc32 = [](const rd::u8* data, std::size_t len) -> rd::u32 {
+                        rd::u32 c = 0xFFFFFFFFu;
+                        for (std::size_t i = 0; i < len; ++i) {
+                            c ^= data[i];
+                            for (int k = 0; k < 8; ++k) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
+                        }
+                        return c ^ 0xFFFFFFFFu;
+                    };
+                    auto push_be32 = [](std::vector<rd::u8>& v, rd::u32 x) {
+                        v.push_back(static_cast<rd::u8>((x >> 24) & 0xFF));
+                        v.push_back(static_cast<rd::u8>((x >> 16) & 0xFF));
+                        v.push_back(static_cast<rd::u8>((x >> 8) & 0xFF));
+                        v.push_back(static_cast<rd::u8>(x & 0xFF));
+                    };
+                    auto push_chunk = [&](std::vector<rd::u8>& v, const char tag[4],
+                                          const std::vector<rd::u8>& payload) {
+                        push_be32(v, static_cast<rd::u32>(payload.size()));
+                        const std::size_t start = v.size();
+                        v.insert(v.end(), tag, tag + 4);
+                        v.insert(v.end(), payload.begin(), payload.end());
+                        push_be32(v, crc32(v.data() + start, v.size() - start));
+                    };
+                    std::vector<rd::u8> png = {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
+                    push_chunk(png, "IHDR", {0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0});
+                    const rd::u8 raw[5] = {0, r, g, b, a};
+                    rd::u32 s1 = 1, s2 = 0;
+                    for (rd::u8 x : raw) {
+                        s1 = (s1 + x) % 65521u;
+                        s2 = (s2 + s1) % 65521u;
+                    }
+                    std::vector<rd::u8> z = {0x78, 0x01, 0x01, 0x05, 0x00, 0xFA, 0xFF,
+                                             raw[0], raw[1], raw[2], raw[3], raw[4]};
+                    push_be32(z, (s2 << 16) | s1);
+                    push_chunk(png, "IDAT", z);
+                    push_chunk(png, "IEND", {});
+                    std::filesystem::create_directories(path.parent_path());
+                    std::ofstream out(path, std::ios::binary);
+                    out.write(reinterpret_cast<const char*>(png.data()),
+                              static_cast<std::streamsize>(png.size()));
+                    require(out.good(), "failed to write Phase 6 test PNG " + path.string());
+                };
+
+                const char* scratch = std::getenv("RACING_BUILD_SCRATCH");
+                const std::filesystem::path root =
+                    (scratch && *scratch ? std::filesystem::path(scratch)
+                                         : std::filesystem::temp_directory_path()) /
+                    ("rd_p6_tex_gl_" +
+                     std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+                const auto pack_dir = root / "pack";
+                write_solid_png(pack_dir / "textures" / "canada_p0.png", 256, 256, 240, 20, 220,
+                                255);
+                write_solid_png(pack_dir / "textures" / "cars_patch.png", 128, 128, 20, 240, 60,
+                                255);
+                write_solid_png(pack_dir / "textures" / "menucar_p0.png", 256, 256, 30, 220, 240,
+                                255);
+                write_solid_png(pack_dir / "textures" / "bg_p0.png", 256, 256, 240, 140, 20, 255);
+                {
+                    std::ofstream mf(pack_dir / "pack.json", std::ios::binary);
+                    mf << R"({
+                        "schema_version": 1,
+                        "id": "p6_gl",
+                        "textures": {
+                            "tex.track.canada.page.0": {"path": "textures/canada_p0.png", "mipmaps": true, "anisotropy": 4},
+                            "tex.cars.page.0": {"patches": [{"path": "textures/cars_patch.png", "uv_rect": [0, 0, 128, 128]}]},
+                            "tex.menucar.page.0": "textures/menucar_p0.png",
+                            "tex.menu_bg.canada.page.0": "textures/bg_p0.png"
+                        }
+                    })";
+                }
+
+                rd::assets::PackOptions popts;
+                popts.cli_packs = {pack_dir};
+                rd::assets::AssetRegistry reg;
+                reg.load(popts);
+                require(reg.diagnostics().empty(), "Phase 6 GL pack diagnostics non-empty");
+
+                rd::enhanced::GlTexturePageStore tex_store;
+                tex_store.init(gl);
+                std::vector<std::string> stage_diag;
+                require(tex_store.stage_from_registry(reg, stage_diag) &&
+                            tex_store.active_page_count() == 4,
+                        "GlTexturePageStore stage failed");
+
+                // 1. Race scene: no-pack parity vs HD .TEX vs rain darkening vs lightning vs hd_textures=false.
+                rd::enhanced::EnhancedClock rclk;
+                rd::enhanced::EnhancedVideoProxy rvid;
+                rvid.set_suppress_race_present(true);
+                rd::headless::HeadlessInputSource rraw;
+                rd::enhanced::EnhancedInputProxy rinp(rraw);
+                rd::EngineContext rctx;
+                rctx.services.clock = &rclk;
+                rctx.services.video = &rvid;
+                rctx.services.input = &rinp;
+                rctx.services.vfs = &vfs;
+                rd::Engine reng(rctx);
+                require(reng.init(), "Phase 6 race init failed");
+                rctx.intro.requested = false;
+                for (int i = 0; i < 20 && rctx.game.menu_state != 1; ++i) {
+                    rclk.advance_realtime_ns(16'000'000ull);
+                    require(reng.tick(), "Phase 6 menu tick failed");
+                }
+                rctx.menu.selections[23] = 0;
+                rctx.menu.selections[18] = 1;
+                rctx.menu.selections[15] = 0; // CANADA
+                rctx.menu.values[10][0] = 0;
+                rctx.menu.values[10][1] = 3;
+                rctx.menu.pending_callback = 2;
+                rctx.menu.transition_timers[1] = 28.8;
+                for (int i = 0; i < 30 && !rctx.game.in_race; ++i) {
+                    rclk.advance_realtime_ns(16'000'000ull);
+                    require(reng.tick(), "Phase 6 race load tick failed");
+                }
+                require(rctx.game.in_race, "Phase 6 did not enter CANADA race");
+                rclk.enter_race_mode();
+                for (int i = 0; i < 160 && (i < 6 || (rctx.world.timing.countdown >= 0.0 &&
+                                                      rctx.world.timing.countdown < 100.0));
+                     ++i) {
+                    rclk.advance_one_race_step();
+                    require(reng.tick(), "Phase 6 countdown tick failed");
+                }
+
+                rd::enhanced::EnhancedConfig rcfg{};
+                rcfg.resolution_mode = rd::enhanced::ResolutionMode::match_window;
+                rcfg.aspect_mode = rd::enhanced::AspectMode::hor_plus;
+                rcfg.hd_textures = true;
+                constexpr int rw = 1280, rh = 720;
+                std::vector<rd::u8> px_retail(static_cast<std::size_t>(rw) * rh * 4u);
+                std::vector<rd::u8> px_hd(static_cast<std::size_t>(rw) * rh * 4u);
+                std::vector<rd::u8> px_rain(static_cast<std::size_t>(rw) * rh * 4u);
+                std::vector<rd::u8> px_flash(static_cast<std::size_t>(rw) * rh * 4u);
+                std::vector<rd::u8> px_off(static_cast<std::size_t>(rw) * rh * 4u);
+
+                renderer.set_texture_store(nullptr);
+                renderer.render_race(rctx, rw, rh, rcfg);
+                require(!renderer.last_frame_hd_scene(),
+                        "no-pack race must stay on bit-exact RG8UI path");
+                gl.ReadPixels(0, 0, rw, rh, GL_RGBA, GL_UNSIGNED_BYTE, px_retail.data());
+                require(gl.GetError() == GL_NO_ERROR, "Phase 6 retail race GL error");
+
+                renderer.set_texture_store(&tex_store);
+                renderer.render_race(rctx, rw, rh, rcfg);
+                require(renderer.last_frame_hd_scene(),
+                        "HD .TEX race must activate RGBA8 MRT scene mode");
+                gl.ReadPixels(0, 0, rw, rh, GL_RGBA, GL_UNSIGNED_BYTE, px_hd.data());
+                require(gl.GetError() == GL_NO_ERROR, "Phase 6 HD race GL error");
+
+                // Count magenta-dominant pixels from tex.track.canada.page.0 override.
+                std::size_t magenta_px = 0;
+                double hd_luma = 0.0;
+                for (std::size_t i = 0; i < px_hd.size(); i += 4u) {
+                    if (px_hd[i] > 180 && px_hd[i + 1] < 80 && px_hd[i + 2] > 160) ++magenta_px;
+                    hd_luma += px_hd[i] + px_hd[i + 1] + px_hd[i + 2];
+                }
+                require(magenta_px > 5000,
+                        "expected visible HD track override pixels, got " +
+                            std::to_string(magenta_px));
+
+                // Weather rain darkening & lightning flash must dynamically tint HD textures.
+                const auto orig_pal = rctx.primary_surface.palette;
+                for (std::size_t i = 0; i < 256; ++i) {
+                    const auto& c = rctx.world.scene.weather.clear_palette[i];
+                    rctx.primary_surface.palette[i] = {
+                        static_cast<rd::u8>(std::lround(c.r * 0.45 + 34.0 * 0.55)),
+                        static_cast<rd::u8>(std::lround(c.g * 0.45 + 34.0 * 0.55)),
+                        static_cast<rd::u8>(std::lround(c.b * 0.45 + 49.0 * 0.55)),
+                    };
+                }
+                renderer.render_race(rctx, rw, rh, rcfg);
+                gl.ReadPixels(0, 0, rw, rh, GL_RGBA, GL_UNSIGNED_BYTE, px_rain.data());
+                double rain_luma = 0.0;
+                for (std::size_t i = 0; i < px_rain.size(); i += 4u) {
+                    rain_luma += px_rain[i] + px_rain[i + 1] + px_rain[i + 2];
+                }
+                require(rain_luma < hd_luma * 0.85,
+                        "rain darkening must visibly darken HD 3D scene");
+
+                for (std::size_t i = 0; i < 256; ++i) {
+                    const auto& c = rctx.world.scene.weather.clear_palette[i];
+                    rctx.primary_surface.palette[i] = {
+                        static_cast<rd::u8>(std::lround(c.r * 0.35 + 255.0 * 0.65)),
+                        static_cast<rd::u8>(std::lround(c.g * 0.35 + 255.0 * 0.65)),
+                        static_cast<rd::u8>(std::lround(c.b * 0.35 + 255.0 * 0.65)),
+                    };
+                }
+                renderer.render_race(rctx, rw, rh, rcfg);
+                gl.ReadPixels(0, 0, rw, rh, GL_RGBA, GL_UNSIGNED_BYTE, px_flash.data());
+                double flash_luma = 0.0;
+                for (std::size_t i = 0; i < px_flash.size(); i += 4u) {
+                    flash_luma += px_flash[i] + px_flash[i + 1] + px_flash[i + 2];
+                }
+                require(flash_luma > hd_luma * 1.15,
+                        "lightning flash must visibly brighten HD 3D scene");
+                rctx.primary_surface.palette = orig_pal;
+
+                // Disabling cfg.hd_textures restores exact retail RG8UI output.
+                rcfg.hd_textures = false;
+                renderer.render_race(rctx, rw, rh, rcfg);
+                require(!renderer.last_frame_hd_scene(),
+                        "hd_textures=false must bypass RGBA8 MRT mode");
+                gl.ReadPixels(0, 0, rw, rh, GL_RGBA, GL_UNSIGNED_BYTE, px_off.data());
+                require(px_off == px_retail,
+                        "hd_textures=false must restore bit-exact retail pixels");
+                renderer.set_texture_store(nullptr);
+
+                // 2. Menu 3D backdrop (TEST.PFM) and 3D MENUCAR HD texture override check.
+                {
+                    rd::enhanced::HdInGameMenuRenderer p6_menu;
+                    require(p6_menu.init(gl, &err) && p6_menu.load_assets(vfs, &err),
+                            "Phase 6 menu renderer init failed: " + err);
+                    ui_renderer.set_menu_assets(&p6_menu.menu_assets());
+                    p6_menu.set_texture_store(&tex_store);
+                    rd::enhanced::EnhancedInGameMenu ig_menu;
+                    rd::enhanced::EnhancedConfig mcfg{};
+                    mcfg.hd_textures = true;
+                    rctx.game.in_race = false;
+                    rctx.game.menu_state = 1;
+                    rctx.menu.active_page = 17; // Car Select (backdrop + 3D MENUCAR)
+                    require(p6_menu.render(ui_renderer, ig_menu, rctx, rw, rh, mcfg, 0.016),
+                            "Phase 6 HD menu render failed");
+                    require(p6_menu.last_frame_hd_scene(),
+                            "Phase 6 HD menu must activate RGBA8 MRT scene mode");
+                    require(gl.GetError() == GL_NO_ERROR, "Phase 6 HD menu GL error");
+                    mcfg.hd_textures = false;
+                    require(p6_menu.render(ui_renderer, ig_menu, rctx, rw, rh, mcfg, 0.016),
+                            "Phase 6 retail menu render failed");
+                    require(!p6_menu.last_frame_hd_scene(),
+                            "Phase 6 hd_textures=false must keep menu in RG8UI mode");
+                    require(gl.GetError() == GL_NO_ERROR, "Phase 6 retail menu GL error");
+                    p6_menu.set_texture_store(nullptr);
+                    ui_renderer.set_menu_assets(&menu_assets);
+                    p6_menu.shutdown();
+                }
+
+                tex_store.shutdown();
+                std::error_code rm_ec;
+                std::filesystem::remove_all(root, rm_ec);
+                std::cout << "  [OK] Phase 6 HD 3D .TEX overrides (race whole-page + uv_rect patch, weather/lightning, toggle restore, menu 3D)\n";
+            }
+
             // Smoke-check GlUiRenderer::draw_perf_overlay with populated telemetry
             rd::enhanced::PerfOverlayData perf{};
             perf.fps = 144.0;
@@ -3193,10 +3471,10 @@ int main(int argc, char** argv) {
                                 "SHARP VECTOR MENU BANDS / ROUNDED CORNERS / IRIS WAVE",
                         "HD CHROME label or tooltip missing from retail font checks");
                 smenu.select_row(5);
-                require(smenu.row_count() == 7 && smenu.controller().subpage_count() == 1 &&
+                require(smenu.row_count() == 8 && smenu.controller().subpage_count() == 1 &&
                             smenu.row_label(smenu.selected_row()) == "HD FONTS" &&
                             smenu.row_value(smenu.selected_row()) == "AUTO",
-                        "Graphics must show seven rows with HD FONTS on row 5");
+                        "Graphics must show eight rows with HD FONTS on row 5");
                 auto draw_graphics = [&](bool procedural, bool fonts, bool closed) {
                     ui_renderer.set_procedural_chrome(procedural);
                     ui_renderer.set_hd_fonts(fonts);
@@ -3207,8 +3485,8 @@ int main(int argc, char** argv) {
                         closed ? "" : "Settings");
                 };
                 check_menu_iris(gl, ui_renderer, "Graphics settings", draw_graphics, {.row = 5});
-                require(ui_renderer.menu_renderer().hit_rects().size() == 7,
-                        "Graphics must have seven visible hit targets");
+                require(ui_renderer.menu_renderer().hit_rects().size() == 8,
+                        "Graphics must have eight visible hit targets");
                 ndlg.open("127.0.0.1:24700", false, true);
                 auto draw_network = [&](bool procedural, bool fonts, bool closed) {
                     ui_renderer.set_procedural_chrome(procedural);

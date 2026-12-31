@@ -90,7 +90,8 @@ class GlUiRenderer {
             {},
         std::function<void(rd::ui::GlIndexedPipeline&, const rd::ui::PixelRect&)>
             after_captions_hook = {},
-        const std::vector<rd::ui::MenuText>* extra_text = nullptr);
+        const std::vector<rd::ui::MenuText>* extra_text = nullptr,
+        std::span<const rd::ui::HdPageBinding> backdrop_hd_pages = {});
     rd::ui::IgnitionMenuRenderer& menu_renderer() noexcept { return ignition_menu_renderer_; }
     rd::ui::PixelRect in_game_menu_canvas() const noexcept {
         return ignition_menu_renderer_.ui_canvas();

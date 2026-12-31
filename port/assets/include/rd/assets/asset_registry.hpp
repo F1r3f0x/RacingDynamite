@@ -32,6 +32,35 @@ struct IntroClipSpec {
     int frame_count = 0;
 };
 
+struct TexturePageSpec {
+    std::string_view id;
+    std::string_view retail_tex;
+    std::string_view retail_palette;
+    int page_index = 0;
+};
+
+struct TexturePatchSource {
+    std::filesystem::path pack_root;
+    std::string relative_path;
+    int x = 0; // [0..255] in retail 256x256 page coords
+    int y = 0;
+    int w = 0;
+    int h = 0;
+    int width = 0;  // PNG pixel width
+    int height = 0; // PNG pixel height
+};
+
+struct TexturePageOverride {
+    std::filesystem::path base_pack_root;
+    std::string base_relative_path;
+    int base_width = 0;  // >0 iff whole-page override is present
+    int base_height = 0;
+    bool mipmaps = true;
+    bool linear_filter = true;
+    int anisotropy = 8;
+    std::vector<TexturePatchSource> patches;
+};
+
 struct MusicOverride {
     std::filesystem::path file_path;
     int sample_rate = 0;
@@ -60,6 +89,7 @@ std::span<const std::string_view> menu_fonts();
 std::span<const std::string_view> music_tracks();
 std::span<const SfxSpec> sfx_samples();
 std::span<const IntroClipSpec> intro_clips();
+std::span<const TexturePageSpec> texture_pages();
 bool format_intro_frame_name(std::string_view pattern, int index, std::string& out);
 
 struct FontBevelColors {
@@ -84,6 +114,11 @@ struct RgbaImage {
     int height = 0;
     std::vector<std::uint8_t> pixels;
 };
+
+// Symlink-safe regular-file PNG decoder for 3D texture pages and sub-rect patches.
+bool decode_texture_image(const std::filesystem::path& pack_root,
+                          const std::string& relative_path, RgbaImage& out,
+                          std::string* error = nullptr);
 
 struct PackOptions {
     std::filesystem::path app_packs;
@@ -120,6 +155,7 @@ class AssetRegistry {
     const MusicOverride* find_music(std::string_view id) const;
     const SfxOverride* find_sfx(std::string_view id) const;
     const IntroVideoOverride* find_intro_video(std::string_view id) const;
+    const TexturePageOverride* find_texture(std::string_view id) const;
     const AssetOrigin* find_origin(std::string_view id) const;
     const std::vector<std::string>& diagnostics() const { return diagnostics_; }
     std::size_t failed_pack_count() const noexcept { return failed_pack_count_; }
@@ -130,6 +166,7 @@ class AssetRegistry {
     std::map<std::string, MusicOverride, std::less<>> music_;
     std::map<std::string, SfxOverride, std::less<>> sfx_;
     std::map<std::string, IntroVideoOverride, std::less<>> intro_videos_;
+    std::map<std::string, TexturePageOverride, std::less<>> textures_;
     std::map<std::string, AssetOrigin, std::less<>> origins_;
     std::vector<std::string> diagnostics_;
     std::size_t failed_pack_count_ = 0;

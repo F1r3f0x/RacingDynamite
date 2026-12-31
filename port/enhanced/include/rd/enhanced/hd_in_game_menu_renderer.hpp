@@ -6,6 +6,7 @@
 #include <rd/core/types.hpp>
 #include <rd/enhanced/enhanced_config.hpp>
 #include <rd/enhanced/gl_artwork_store.hpp>
+#include <rd/enhanced/gl_texture_page_store.hpp>
 #include <rd/enhanced/lisa_projection.hpp>
 #include <rd/ui/gl_api.hpp>
 #include <rd/ui/gl_indexed_pipeline.hpp>
@@ -48,7 +49,9 @@ class HdInGameMenuRenderer {
     // Upload a private copy. A null image restores this item's indexed sprite.
     void set_artwork_override(std::string_view id, const rd::assets::RgbaImage* image);
     void set_artwork_store(const GlArtworkStore* store) noexcept;
+    void set_texture_store(const GlTexturePageStore* store) noexcept;
     void set_artwork_enabled(bool enabled) noexcept;
+    bool last_frame_hd_scene() const noexcept { return pipeline_.hd_scene_active(); }
     void shutdown();
 
     static bool can_render_hd(const EngineContext& ctx) noexcept;
@@ -103,7 +106,10 @@ class HdInGameMenuRenderer {
     bool assets_loaded_ = false;
     GlArtworkStore own_artwork_;
     const GlArtworkStore* shared_artwork_ = nullptr;
+    const GlTexturePageStore* shared_textures_ = nullptr;
+    std::vector<rd::ui::HdPageBinding> hd_page_bindings_;
     bool artwork_enabled_ = true;
+    bool hd_textures_frame_enabled_ = true;
 
     GLuint loading_overlay_tex_ = 0;
     i32 cached_loading_track_ = -1;
