@@ -76,6 +76,16 @@ Load optional artwork for Enhanced Edition. Keep the game file system, simulatio
 - Discover a 3Dfx patch root in priority order: explicit `--3dfx-dir` (fails closed when invalid), saved `launcher.json` `tfx_dir`, `<assets>/3dfx`, `<assets>/data`, then local development `3DFX` sibling directories.
 - Compose patched `gfx::LisaTextures` copies non-destructively (`compose_race_tfx_textures`, `compose_menu_tfx_textures`) so `ctx.lisa.textures` and `port/core/` remain unmodified.
 
+## HD pack upscaling pipeline
+
+- `tools/build_hd_pack.py` and `port/tools/hd_pipeline/` build optional `4×` HD asset packs for Enhanced Edition from read-only retail files.
+- Keep the PyTorch and `spandrel` virtual environment under `../runtime/hd-upscale-venv` and cached model weights under `../runtime/hd-upscale-models`. Do not modify `pyproject.toml` or `uv.lock`.
+- Export the 128 retail 2D images, 164 retail 3D `.TEX` pages, and beveled font glyphs with `racing_dynamite_tools`.
+- Scan `.PLC`, `.MSH`, `TEST.PFM`, and `glide_materials` tables to split each `.TEX` page into disjoint sub-tiles (`64×64`, `DIVSPR` `42×42`, and merged multi-cell UV spans) with `opaque`, `cutout`, or `mixed` alpha rules and `wrap` or `clamp` padding.
+- Dilate RGB colors into transparent pixels before `4×` upscaling, erase and re-composite beveled HD stat labels on `ui.car_banner.{0..10}`, anchor tile colors to the retail palette, and preserve `alpha = 255` on loading screens.
+- Target `1024×1024` (`4×`) `.TEX` pages so an active race stays within the 256 MiB `GlTexturePageStore` GPU cache budget.
+- Cache processed outputs by SHA-256 under `build/hd-pack-cache`, validate the generated schema-1 `pack.json` and PNG headers, and keep generated packs, caches, and model weights outside Git.
+
 ## Reference
 
-See the [asset pack architecture](../../../docs/asset_pack_architecture.md) for the file format and later phases.
+See the [asset pack architecture](../../../docs/asset_pack_architecture.md) for the file format and later phases, and the [HD upscaling plan](../../../docs/hd_upscaling_plan.md) for the `4×` upscaling roadmap and QA gates.

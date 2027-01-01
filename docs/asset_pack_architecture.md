@@ -432,6 +432,12 @@ Implemented authoring tools:
    - Displays live `RGBA8` texture previews and `pack.json` validation warnings, supports `--pack DIR` on the CLI, and lets artists toggle/reorder discovered packs.
    - On **Reload Packs**, rediscovers and validates the manifest stack, decodes images and prepares GPU preview textures, swapping atomically and keeping the previous valid set on failure.
 
+4. **PyTorch HD Remaster Pack Pipeline (`tools/build_hd_pack.py` + `port/tools/hd_pipeline/`)** *(implemented)*:
+   - Uses an isolated Python 3.13 virtual environment (`../runtime/hd-upscale-venv` with PyTorch + `spandrel` CUDA, preserving the repo's frozen `uv.lock`) and cached `4×` weights under `../runtime/hd-upscale-models/` (`RealESRGAN_x4plus_anime_6B.pth` for 2D UI/HUD/loading, `4xNomos8kSC.pth` for 3D `.TEX` surfaces), plus a deterministic `--backend lanczos` fallback for tests and offline runs.
+   - Scans `.PLC`, `.MSH`, `TEST.PFM`, and `glide_materials` blend tables (`atlas_scanner.py`) to partition all 164 `.TEX` pages into disjoint sub-tiles (`64×64` base cells, `DIVSPR` `42×42` sprites, and merged multi-cell UV spans) with `wrap`/`clamp` border padding and `opaque`/`cutout`/`mixed` alpha modes matched to `GlIndexedPipeline`'s `uHdHasAlpha` silhouette contract (`1024×1024` `4×` pages fit within the 256 MiB `GlTexturePageStore` budget).
+   - Dilates opaque RGB into `alpha == 0` / index-0 pixels prior to upscaling, erases the bitmap labels on `ui.car_banner.{0..10}` and composites crisp `4×` beveled `red_lite` glyphs (`ACC`/`TURBO`/`SPEED`/`GRIP`), locks tile luminance/chroma to the retail palette for accurate weather tinting, caches outputs by SHA-256 under `build/hd-pack-cache/`, validates schema-1 `pack.json` + PNG headers, and outputs automated QA metrics and contact sheets (`qa_report.json`).
+   - See [hd_upscaling_plan.md](hd_upscaling_plan.md) for the full multi-phase upscaling roadmap (2D/3D `.TEX`, 522-frame intro video temporal pass, and offscreen OpenGL 3.3 visual QA harness).
+
 ---
 
 ## 9. Phased Implementation Roadmap & Verification Gates

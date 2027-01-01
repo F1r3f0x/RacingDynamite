@@ -150,10 +150,13 @@ bool export_font_sheet_dir(rd::hal::IFileSystem& files, const std::filesystem::p
                            const std::string& font_ttf, int font_scale, std::string& error) {
     namespace fs = std::filesystem;
     std::error_code ec;
-    if (fs::exists(fs::symlink_status(target, ec)) || ec) {
+    const auto target_status = fs::symlink_status(target, ec);
+    if ((!ec && target_status.type() != fs::file_type::not_found) ||
+        (ec && ec != std::errc::no_such_file_or_directory)) {
         error = "export requires a new directory: " + target.string();
         return false;
     }
+    ec.clear();
     rd::formats::LftFont lft{};
     const rd::formats::LftFont* lft_ptr = nullptr;
     std::vector<rd::u8> lft_bytes;
