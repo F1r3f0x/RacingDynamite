@@ -17,9 +17,17 @@ from typing import Any
 import numpy as np
 from PIL import Image
 
-from . import PIPELINE_VERSION
+from . import CACHE_VERSION_2D, CACHE_VERSION_TEX, CACHE_VERSION_VIDEO
 from .atlas_scanner import analyze_all_pages, load_tex_catalog, resolve_ci
-from .image_ops import BeveledGlyphCompositor, load_col_palette, process_2d_sprite, process_tex_page
+from .image_ops import (
+    BeveledGlyphCompositor,
+    compose_tfx_page_indices,
+    fit_shd_lut,
+    load_col_palette,
+    process_2d_sprite,
+    process_tex_page,
+    process_video_frame,
+)
 from .models import (
     DEFAULT_MODEL_2D,
     DEFAULT_MODEL_3D,
@@ -39,24 +47,56 @@ class BuildOptions:
     out_dir: Path
     pack_id: str = "ignition_hd"
     pack_name: str = "Ignition HD Remaster (4x)"
-    categories: tuple[str, ...] = ("ui", "hud", "loading", "textures")
+    categories: tuple[str, ...] = ("ui", "hud", "loading", "textures", "video")
     only_patterns: tuple[str, ...] = ()
     backend: str = "spandrel"  # "spandrel" | "lanczos"
     device: str = "auto"
     model_2d: str = DEFAULT_MODEL_2D
     model_3d: str = DEFAULT_MODEL_3D
+    model_video: str | None = None
     models_dir: Path | None = None
     cache_dir: Path | None = None
     qa_dir: Path | None = None
     tools_bin: Path | None = None
     dedither_2d: float = 0.40
     dedither_3d: float = 0.45
+    dedither_video: float = 0.30
+    temporal_weight: float = 0.25
+    motion_thresh: float = 18.0
     color_match: float = 0.65
     pad: int = 12
     overwrite: bool = False
     use_cache: bool = True
     tile_size: int = 256
     tile_overlap: int = 16
+    tfx_dir: Path | None = None
+    include_tfx: bool = True
+
+
+def _discover_tfx_root(explicit: Path | None, assets_dir: Path, repo_root: Path) -> Path | None:
+    def _is_valid_tfx_root(p: Path) -> bool:
+        try:
+            gen = resolve_ci(p, "GENERAL/DIVSPR.TFX")
+            lvl = resolve_ci(p, "LEVELS/CANADA/CANADA.TFX")
+            return gen.is_file() and lvl.is_file()
+        except FileNotFoundError:
+            return False
+
+    if explicit is not None:
+        if not explicit.is_dir() or not _is_valid_tfx_root(explicit):
+            raise FileNotFoundError(f"Invalid --tfx-dir (missing GENERAL/ or LEVELS/ .TFX files): {explicit}")
+        return explicit
+    for cand in (
+        assets_dir / "3dfx",
+        assets_dir / "3DFX",
+        repo_root.parent / "3DFX",
+        repo_root.parent / "3dfx",
+        repo_root / "3DFX",
+        repo_root / "3dfx",
+    ):
+        if cand.is_dir() and _is_valid_tfx_root(cand):
+            return cand
+    return None
 
 
 def find_tools_bin(repo_root: Path, explicit: Path | None = None) -> Path:
@@ -90,9 +130,9 @@ def _make_cache_key(payload: dict[str, Any]) -> str:
     return _sha256_bytes(raw)
 
 
-def _save_rgba_png(rgba: np.ndarray, path: Path) -> None:
+def _save_rgba_png(rgba: np.ndarray, path: Path, compress_level: int = 6) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    Image.fromarray(rgba, mode="RGBA").save(path, format="PNG", compress_level=6)
+    Image.fromarray(rgba, mode="RGBA").save(path, format="PNG", compress_level=compress_level)
 
 
 def _validate_output_dir(out_dir: Path, assets_dir: Path, overwrite: bool) -> None:
@@ -142,15 +182,20 @@ def build_hd_pack(opts: BuildOptions) -> dict[str, Any]:
 
     want_2d = any(c in opts.categories for c in ("ui", "hud", "loading"))
     want_3d = "textures" in opts.categories
+    want_video = "video" in opts.categories
+    model_video = opts.model_video or opts.model_2d
 
     # Initialize upscaler backend(s).
     upscaler_2d: UpscaleBackend | None = None
     upscaler_3d: UpscaleBackend | None = None
+    upscaler_video: UpscaleBackend | None = None
     if opts.backend == "lanczos":
         if want_2d:
             upscaler_2d = LanczosTestUpscaler(scale=4)
         if want_3d:
             upscaler_3d = LanczosTestUpscaler(scale=4)
+        if want_video:
+            upscaler_video = LanczosTestUpscaler(scale=4)
     elif opts.backend == "spandrel":
         if want_2d:
             w2d = ensure_model_weights(opts.model_2d, models_dir)
@@ -165,6 +210,16 @@ def build_hd_pack(opts: BuildOptions) -> dict[str, Any]:
                 upscaler_3d = SpandrelTorchUpscaler(
                     w3d, device=opts.device, tile_size=opts.tile_size, tile_overlap=opts.tile_overlap
                 )
+        if want_video:
+            if want_2d and model_video == opts.model_2d and upscaler_2d is not None:
+                upscaler_video = upscaler_2d
+            elif want_3d and model_video == opts.model_3d and upscaler_3d is not None:
+                upscaler_video = upscaler_3d
+            else:
+                wv = ensure_model_weights(model_video, models_dir)
+                upscaler_video = SpandrelTorchUpscaler(
+                    wv, device=opts.device, tile_size=opts.tile_size, tile_overlap=opts.tile_overlap
+                )
     else:
         raise ValueError(f"Unsupported backend: {opts.backend}")
 
@@ -177,6 +232,7 @@ def build_hd_pack(opts: BuildOptions) -> dict[str, Any]:
         exp_2d = tmp / "retail_2d"
         exp_tex = tmp / "retail_tex"
         exp_fonts = tmp / "retail_fonts"
+        exp_media = tmp / "retail_media"
 
         if want_2d:
             _run_tool([str(tools_bin), "--assets", str(opts.assets_dir), "--export-assets", str(exp_2d)])
@@ -193,6 +249,8 @@ def build_hd_pack(opts: BuildOptions) -> dict[str, Any]:
             )
         if want_3d:
             _run_tool([str(tools_bin), "--assets", str(opts.assets_dir), "--export-textures", str(exp_tex)])
+        if want_video:
+            _run_tool([str(tools_bin), "--assets", str(opts.assets_dir), "--export-media", str(exp_media)])
 
         glyph_comp = BeveledGlyphCompositor(exp_fonts) if want_2d else None
         atlas_map = analyze_all_pages(opts.repo_root, opts.assets_dir) if want_3d else None
@@ -202,9 +260,13 @@ def build_hd_pack(opts: BuildOptions) -> dict[str, Any]:
         staging = Path(tempfile.mkdtemp(dir=opts.out_dir.parent, prefix=f".{opts.out_dir.name}-stage-"))
         built_2d = 0
         built_3d = 0
+        built_3d_tfx = 0
+        built_video_clips = 0
+        built_video_frames = 0
         cache_hits = 0
         out_overrides: dict[str, Any] = {}
         out_textures: dict[str, Any] = {}
+        out_video: dict[str, Any] = {}
 
         try:
             # 1. Process 2D UI / HUD / Loading sprites.
@@ -223,7 +285,7 @@ def build_hd_pack(opts: BuildOptions) -> dict[str, Any]:
                     src_bytes = src_path.read_bytes()
                     ckey = _make_cache_key(
                         {
-                            "v": PIPELINE_VERSION,
+                            "v": CACHE_VERSION_2D,
                             "kind": "2d",
                             "id": aid,
                             "src": _sha256_bytes(src_bytes),
@@ -263,12 +325,17 @@ def build_hd_pack(opts: BuildOptions) -> dict[str, Any]:
                     if idx % 16 == 0 or idx == len(items):
                         print(f"[hd-pipeline] 2D {idx}/{len(items)} ({aid})")
 
-            # 2. Process 3D .TEX pages with atlas isolation & HD cutout alpha.
+            # 2. Process 3D .TEX pages with atlas isolation, .SHD decoding, and optional .TFX variants.
             if want_3d and upscaler_3d is not None and atlas_map is not None:
                 ref_tex_manifest = json.loads((exp_tex / "pack.json").read_text(encoding="utf-8"))
                 catalog_by_id = {s.id: s for s in load_tex_catalog(opts.repo_root)}
                 tex_cache: dict[str, bytes] = {}
                 pal_cache: dict[str, np.ndarray] = {}
+                shd_raw_cache: dict[str, bytes] = {}
+                shd_fit_cache: dict[tuple[str, str], np.ndarray] = {}
+                tfx_root = _discover_tfx_root(opts.tfx_dir, opts.assets_dir, opts.repo_root) if opts.include_tfx else None
+                if tfx_root is not None:
+                    print(f"[hd-pipeline] Using 3Dfx .TFX patch root: {tfx_root}")
 
                 tex_items = [
                     (aid, entry)
@@ -293,20 +360,39 @@ def build_hd_pack(opts: BuildOptions) -> dict[str, Any]:
                         raw_64k = raw_64k + b"\x00" * (65536 - len(raw_64k))
                     pal_256 = pal_cache[spec.retail_palette]
 
-                    ckey = _make_cache_key(
-                        {
-                            "v": PIPELINE_VERSION,
-                            "kind": "tex",
-                            "id": aid,
-                            "raw": _sha256_bytes(raw_64k),
-                            "pal": _sha256_bytes(pal_256.tobytes()),
-                            "tiles": page_spec["tiles"],
-                            "backend": upscaler_3d.cache_tag,
-                            "dedither": opts.dedither_3d,
-                            "color_match": opts.color_match,
-                            "pad": opts.pad,
-                        }
+                    shd_paths = sorted({str(t.get("shd_lut", "")) for t in page_spec["tiles"] if t.get("shd_lut")})
+                    shd_luts: dict[str, np.ndarray] = {}
+                    shd_hashes: dict[str, str] = {}
+                    for sp in shd_paths:
+                        if sp not in shd_raw_cache:
+                            shd_raw_cache[sp] = resolve_ci(data_root, sp).read_bytes()
+                        skey = (sp, spec.retail_palette)
+                        if skey not in shd_fit_cache:
+                            shd_fit_cache[skey] = fit_shd_lut(shd_raw_cache[sp], pal_256)
+                        shd_luts[sp] = shd_fit_cache[skey]
+                        shd_hashes[sp] = _sha256_bytes(shd_raw_cache[sp])
+
+                    tiles_for_key = (
+                        page_spec["tiles"]
+                        if shd_hashes
+                        else [{k: v for k, v in t.items() if k != "shd_lut"} for t in page_spec["tiles"]]
                     )
+                    ckey_payload: dict[str, Any] = {
+                        "v": CACHE_VERSION_TEX,
+                        "kind": "tex",
+                        "id": aid,
+                        "raw": _sha256_bytes(raw_64k),
+                        "pal": _sha256_bytes(pal_256.tobytes()),
+                        "tiles": tiles_for_key,
+                        "backend": upscaler_3d.cache_tag,
+                        "dedither": opts.dedither_3d,
+                        "color_match": opts.color_match,
+                        "pad": opts.pad,
+                    }
+                    # Only include "shd" when present so all 134 non-.SHD pages keep existing cache hits.
+                    if shd_hashes:
+                        ckey_payload["shd"] = shd_hashes
+                    ckey = _make_cache_key(ckey_payload)
                     cfile = cache_dir / f"{ckey}.png"
                     if opts.use_cache and cfile.is_file():
                         dst_path.parent.mkdir(parents=True, exist_ok=True)
@@ -321,6 +407,7 @@ def build_hd_pack(opts: BuildOptions) -> dict[str, Any]:
                             dedither_strength=opts.dedither_3d,
                             color_match_strength=opts.color_match,
                             pad=opts.pad,
+                            shd_luts=shd_luts if shd_luts else None,
                         )
                         _save_rgba_png(rgba_out, dst_path)
                         if opts.use_cache:
@@ -328,10 +415,139 @@ def build_hd_pack(opts: BuildOptions) -> dict[str, Any]:
                             shutil.copyfile(dst_path, tmp_c)
                             tmp_c.replace(cfile)
 
-                    out_textures[aid] = {"path": rel, "mipmaps": True, "anisotropy": 8}
+                    tex_entry: dict[str, Any] = {"path": rel, "mipmaps": True, "anisotropy": 8}
+
+                    if tfx_root is not None:
+                        tfx_raw = compose_tfx_page_indices(aid, spec.page_index, raw_64k, tfx_root)
+                        if tfx_raw is not None:
+                            tfx_rel = "textures_tfx/" + rel.removeprefix("textures/")
+                            tfx_dst = staging / tfx_rel
+                            tkey_payload: dict[str, Any] = {
+                                "v": "1.1.0",
+                                "kind": "tex_tfx",
+                                "id": aid,
+                                "raw": _sha256_bytes(tfx_raw),
+                                "pal": _sha256_bytes(pal_256.tobytes()),
+                                "tiles": page_spec["tiles"],
+                                "backend": upscaler_3d.cache_tag,
+                                "dedither": opts.dedither_3d,
+                                "color_match": opts.color_match,
+                                "pad": opts.pad,
+                            }
+                            pan_hashes = {k: v for k, v in shd_hashes.items() if k.endswith(".PAN")}
+                            if pan_hashes:
+                                tkey_payload["pan"] = pan_hashes
+                            tkey = _make_cache_key(tkey_payload)
+                            tcfile = cache_dir / f"{tkey}.png"
+                            if opts.use_cache and tcfile.is_file():
+                                tfx_dst.parent.mkdir(parents=True, exist_ok=True)
+                                shutil.copyfile(tcfile, tfx_dst)
+                                cache_hits += 1
+                            else:
+                                tfx_rgba = process_tex_page(
+                                    tfx_raw,
+                                    pal_256,
+                                    page_spec,
+                                    upscaler_3d,
+                                    dedither_strength=opts.dedither_3d,
+                                    color_match_strength=opts.color_match,
+                                    pad=opts.pad,
+                                    shd_luts=shd_luts if shd_luts else None,
+                                    is_tfx_variant=True,
+                                )
+                                _save_rgba_png(tfx_rgba, tfx_dst)
+                                if opts.use_cache:
+                                    tmp_c = tcfile.with_suffix(".tmp")
+                                    shutil.copyfile(tfx_dst, tmp_c)
+                                    tmp_c.replace(tcfile)
+                            tex_entry["tfx_path"] = tfx_rel
+                            built_3d_tfx += 1
+
+                    out_textures[aid] = tex_entry
                     built_3d += 1
                     if idx % 16 == 0 or idx == len(tex_items):
                         print(f"[hd-pipeline] 3D .TEX {idx}/{len(tex_items)} ({aid})")
+
+            # 3. Process intro .CDP video sequences with motion-gated temporal stabilization.
+            if want_video and upscaler_video is not None:
+                ref_media_manifest = json.loads((exp_media / "pack.json").read_text(encoding="utf-8"))
+                video_items = [
+                    (aid, entry)
+                    for aid, entry in sorted(ref_media_manifest.get("video", {}).items())
+                    if _matches_filters(aid, opts.categories, opts.only_patterns)
+                ]
+                for aid, entry in video_items:
+                    rel_dir = str(entry["dir"])
+                    pattern = str(entry.get("pattern", "frame_{index:04d}.png"))
+                    frame_count = int(entry["frame_count"])
+                    fps = float(entry.get("fps", 18.0))
+                    src_dir = exp_media / rel_dir
+                    dst_dir = staging / rel_dir
+                    dst_dir.mkdir(parents=True, exist_ok=True)
+
+                    frames_rgb: list[np.ndarray] = []
+                    frame_hashes: list[str] = []
+                    for f in range(frame_count):
+                        fname = pattern.replace("{index:04d}", f"{f:04d}")
+                        fpath = src_dir / fname
+                        raw_bytes = fpath.read_bytes()
+                        frame_hashes.append(_sha256_bytes(raw_bytes))
+                        frames_rgb.append(np.asarray(Image.open(fpath).convert("RGB"), dtype=np.uint8))
+
+                    for f in range(frame_count):
+                        fname = pattern.replace("{index:04d}", f"{f:04d}")
+                        dst_path = dst_dir / fname
+                        p_idx = max(0, f - 1)
+                        n_idx = min(frame_count - 1, f + 1)
+                        ckey = _make_cache_key(
+                            {
+                                "v": CACHE_VERSION_VIDEO,
+                                "kind": "video",
+                                "id": aid,
+                                "frame": f,
+                                "prev": frame_hashes[p_idx],
+                                "curr": frame_hashes[f],
+                                "next": frame_hashes[n_idx],
+                                "backend": upscaler_video.cache_tag,
+                                "dedither": opts.dedither_video,
+                                "temporal": opts.temporal_weight,
+                                "mthresh": opts.motion_thresh,
+                                "color_match": opts.color_match,
+                            }
+                        )
+                        cfile = cache_dir / f"{ckey}.png"
+                        if opts.use_cache and cfile.is_file():
+                            shutil.copyfile(cfile, dst_path)
+                            cache_hits += 1
+                        else:
+                            rgba_out = process_video_frame(
+                                frames_rgb[p_idx],
+                                frames_rgb[f],
+                                frames_rgb[n_idx],
+                                upscaler_video,
+                                dedither_strength=opts.dedither_video,
+                                temporal_weight=opts.temporal_weight,
+                                motion_thresh=opts.motion_thresh,
+                                color_match_strength=opts.color_match,
+                                pad=min(opts.pad, 8),
+                            )
+                            _save_rgba_png(rgba_out, dst_path, compress_level=4)
+                            if opts.use_cache:
+                                tmp_c = cfile.with_suffix(".tmp")
+                                shutil.copyfile(dst_path, tmp_c)
+                                tmp_c.replace(cfile)
+                        built_video_frames += 1
+                        if (f + 1) % 30 == 0 or (f + 1) == frame_count:
+                            print(f"[hd-pipeline] video {aid} {f + 1}/{frame_count}")
+
+                    out_video[aid] = {
+                        "kind": "png_sequence",
+                        "dir": rel_dir,
+                        "pattern": pattern,
+                        "frame_count": frame_count,
+                        "fps": fps,
+                    }
+                    built_video_clips += 1
 
             manifest: dict[str, Any] = {
                 "schema_version": 1,
@@ -344,7 +560,9 @@ def build_hd_pack(opts: BuildOptions) -> dict[str, Any]:
                 manifest["overrides"] = out_overrides
             if out_textures:
                 manifest["textures"] = out_textures
-            if not out_overrides and not out_textures:
+            if out_video:
+                manifest["video"] = out_video
+            if not out_overrides and not out_textures and not out_video:
                 raise RuntimeError("No assets matched the selected categories/--only filters.")
 
             (staging / "pack.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
@@ -359,6 +577,7 @@ def build_hd_pack(opts: BuildOptions) -> dict[str, Any]:
                 opts.out_dir,
                 ref_2d_dir=exp_2d if want_2d else None,
                 ref_tex_dir=exp_tex if want_3d else None,
+                ref_media_dir=exp_media if want_video else None,
                 atlas_map=atlas_map,
                 qa_dir=opts.qa_dir,
             )
@@ -371,6 +590,9 @@ def build_hd_pack(opts: BuildOptions) -> dict[str, Any]:
         "out_dir": str(opts.out_dir),
         "built_2d": built_2d,
         "built_3d": built_3d,
+        "built_3d_tfx": built_3d_tfx,
+        "built_video_clips": built_video_clips,
+        "built_video_frames": built_video_frames,
         "cache_hits": cache_hits,
         "elapsed_s": round(elapsed, 2),
         "qa_summary": qa_summary,

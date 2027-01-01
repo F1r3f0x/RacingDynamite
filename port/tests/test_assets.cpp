@@ -1158,6 +1158,34 @@ void test_phase6_textures(const fs::path& root) {
                 !reg.find_texture("tex.cars.page.3"),
             "invalid texture entries must be rejected");
 
+    // Verify optional tfx_path whole-page 3Dfx variant validation.
+    {
+        const fs::path p6tfx = root / "p6_tfx";
+        write_solid_png(p6tfx / "textures" / "base.png", 256, 256, 0x10, 0x20, 0x30, 0xFF);
+        write_solid_png(p6tfx / "textures_tfx" / "ok.png", 512, 512, 0x40, 0x50, 0x60, 0xFF);
+        write_file_text(p6tfx / "textures_tfx" / "bad.png", "not-a-png");
+        write_file_text(p6tfx / "pack.json", R"({
+            "schema_version": 1,
+            "id": "p6_tfx",
+            "textures": {
+                "tex.general.smoke": {"path": "textures/base.png", "tfx_path": "textures_tfx/ok.png"},
+                "tex.general.light": {"path": "textures/base.png", "tfx_path": "textures_tfx/bad.png"},
+                "tex.general.boom": {"path": "textures/base.png", "tfx_path": "textures_tfx/missing.png"}
+            }
+        })");
+        rd::assets::PackOptions topts;
+        topts.cli_packs = {p6tfx};
+        AssetRegistry treg;
+        treg.load(topts);
+        require(treg.diagnostics().size() == 2,
+                "expected 2 diagnostics for bad/missing tfx_path");
+        const auto* sm = treg.find_texture("tex.general.smoke");
+        require(sm && sm->base_width == 256 && sm->tfx_width == 512 && sm->tfx_height == 512,
+                "valid tfx_path fields mismatch");
+        require(!treg.find_texture("tex.general.light") && !treg.find_texture("tex.general.boom"),
+                "texture entries with invalid/missing tfx_path must be rejected");
+    }
+
     // Verify fast 33-byte IHDR CRC rejection and 64-patch per-page limit.
     {
         const fs::path p6lim = root / "p6_limits";

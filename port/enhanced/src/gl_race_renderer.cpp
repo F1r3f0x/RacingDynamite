@@ -2483,7 +2483,7 @@ void GlRaceRenderer::render_race(EngineContext& ctx, int fb_w, int fb_h, const E
         std::array<f32, 3> env_scale{1.0f, 1.0f, 1.0f};
         std::array<f32, 3> env_bias{0.0f, 0.0f, 0.0f};
         if (shared_textures_->build_race_bindings(ctx, active_sheets, pipeline_, hd_page_bindings_,
-                                                  env_scale, env_bias)) {
+                                                  env_scale, env_bias, use_3dfx)) {
             pipeline_.set_hd_pages(hd_page_bindings_, env_scale, env_bias);
         }
     }

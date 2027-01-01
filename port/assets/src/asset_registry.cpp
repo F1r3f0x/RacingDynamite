@@ -1105,6 +1105,15 @@ void AssetRegistry::load(const PackOptions& options) {
                                                   next.anisotropy);
                             probe_texture_png_dims(pack.fd, next.base_relative_path,
                                                    next.base_width, next.base_height);
+                            if (entry.is_object() && entry.contains("tfx_path")) {
+                                if (!entry["tfx_path"].is_string()) {
+                                    throw std::runtime_error("tfx_path must be a string");
+                                }
+                                next.tfx_pack_root = path;
+                                next.tfx_relative_path = entry["tfx_path"].get<std::string>();
+                                probe_texture_png_dims(pack.fd, next.tfx_relative_path,
+                                                       next.tfx_width, next.tfx_height);
+                            }
                             std::string rel = next.base_relative_path;
                             textures_.insert_or_assign(key, std::move(next));
                             origins_.insert_or_assign(key,

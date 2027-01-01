@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -86,8 +87,9 @@ def run_qa(
     ref_tex_dir: Path | None,
     atlas_map: dict[str, Any] | None,
     qa_dir: Path,
+    ref_media_dir: Path | None = None,
 ) -> dict[str, Any]:
-    """Validate built pack PNGs, measure color/seam/halo metrics, and render contact sheets."""
+    """Validate built pack PNGs, measure color/seam/halo/flicker metrics, and render contact sheets."""
     manifest = json.loads((pack_dir / "pack.json").read_text(encoding="utf-8"))
     qa_dir.mkdir(parents=True, exist_ok=True)
 
@@ -95,12 +97,21 @@ def run_qa(
         "pack_dir": str(pack_dir),
         "pack_id": manifest.get("id", ""),
         "assets": {},
+        "video": {},
         "errors": [],
-        "summary": {"checked": 0, "max_mae": 0.0, "avg_mae": 0.0, "wrap_seam_warnings": 0},
+        "summary": {
+            "checked": 0,
+            "video_clips_checked": 0,
+            "video_frames_verified": 0,
+            "max_mae": 0.0,
+            "avg_mae": 0.0,
+            "wrap_seam_warnings": 0,
+        },
     }
     maes: list[float] = []
     ui_pairs: list[tuple[str, np.ndarray, np.ndarray]] = []
     tex_pairs: list[tuple[str, np.ndarray, np.ndarray]] = []
+    video_pairs: list[tuple[str, np.ndarray, np.ndarray]] = []
     want_ui_sheet = {
         "ui.logo",
         "ui.car_banner.0",
@@ -193,6 +204,103 @@ def run_qa(
     for aid, entry in sorted(manifest.get("textures", {}).items()):
         rel = entry if isinstance(entry, str) else entry.get("path", "")
         inspect_entry(aid, rel, ref_tex_dir, is_tex=True)
+        if isinstance(entry, dict) and entry.get("tfx_path"):
+            tfx_rel = str(entry["tfx_path"])
+            tp = pack_dir / tfx_rel
+            if not tp.is_file() or tp.is_symlink():
+                report["errors"].append(f"{aid}: missing or symlinked tfx_path {tfx_rel}")
+            else:
+                with Image.open(tp) as im:
+                    tw, th = im.size
+                if tw <= 0 or th <= 0 or tw > 4096 or th > 4096:
+                    report["errors"].append(f"{aid}: invalid tfx_path dimensions {tw}x{th}")
+
+    for aid, entry in sorted(manifest.get("video", {}).items()):
+        if not isinstance(entry, dict) or entry.get("kind") != "png_sequence":
+            report["errors"].append(f"{aid}: invalid video entry (expected kind=png_sequence)")
+            continue
+        rel_dir = str(entry.get("dir", ""))
+        pattern = str(entry.get("pattern", "frame_{index:04d}.png"))
+        frame_count = int(entry.get("frame_count", 0))
+        if frame_count <= 0:
+            report["errors"].append(f"{aid}: frame_count must be > 0")
+            continue
+        clip_dir = pack_dir / rel_dir
+        missing = 0
+        for f in range(frame_count):
+            fname = pattern.replace("{index:04d}", f"{f:04d}")
+            fp = clip_dir / fname
+            if not fp.is_file() or fp.is_symlink():
+                missing += 1
+        if missing > 0:
+            report["errors"].append(f"{aid}: missing or symlinked {missing}/{frame_count} frames in {rel_dir}")
+            continue
+
+        mid = frame_count // 2
+        nxt = min(frame_count - 1, mid + 1)
+        sample_indices = sorted({0, mid, nxt, frame_count - 1})
+        expected_dims: tuple[int, int] | None = None
+        decoded_hd: dict[int, np.ndarray] = {}
+        decoded_ref_nearest: dict[int, np.ndarray] = {}
+        clip_ok = True
+        min_alpha = 255
+        for f in sample_indices:
+            fname = pattern.replace("{index:04d}", f"{f:04d}")
+            arr = np.asarray(Image.open(clip_dir / fname).convert("RGBA"), dtype=np.uint8)
+            h, w, _ = arr.shape
+            if w <= 0 or h <= 0 or w > 8192 or h > 8192 or w * h > 16_777_216:
+                report["errors"].append(f"{aid}[{f}]: invalid video dimensions {w}x{h}")
+                clip_ok = False
+                break
+            if expected_dims is None:
+                expected_dims = (w, h)
+            elif (w, h) != expected_dims:
+                report["errors"].append(f"{aid}[{f}]: inconsistent dims {w}x{h} != {expected_dims[0]}x{expected_dims[1]}")
+                clip_ok = False
+                break
+            min_alpha = min(min_alpha, int(arr[:, :, 3].min()))
+            decoded_hd[f] = arr
+            if ref_media_dir is not None:
+                rf = ref_media_dir / rel_dir / fname
+                if rf.is_file():
+                    ref_arr = np.asarray(Image.open(rf).convert("RGBA"), dtype=np.uint8)
+                    decoded_ref_nearest[f] = np.asarray(
+                        Image.fromarray(ref_arr, mode="RGBA").resize((w, h), Image.Resampling.NEAREST),
+                        dtype=np.uint8,
+                    )
+        if not clip_ok or expected_dims is None:
+            continue
+        if min_alpha < 255:
+            report["errors"].append(f"{aid}: intro video frames must be fully opaque (min_alpha={min_alpha})")
+
+        vinfo: dict[str, Any] = {
+            "dir": rel_dir,
+            "frame_count": frame_count,
+            "width": expected_dims[0],
+            "height": expected_dims[1],
+            "min_alpha": min_alpha,
+        }
+        if mid in decoded_hd and mid in decoded_ref_nearest:
+            hd_m = decoded_hd[mid]
+            ref_m = decoded_ref_nearest[mid]
+            mae = float(np.abs(hd_m[:, :, :3].astype(np.float32) - ref_m[:, :, :3].astype(np.float32)).mean())
+            vinfo["mid_mae_vs_nearest"] = round(mae, 2)
+            maes.append(mae)
+            video_pairs.append((f"{aid}[{mid}]", ref_m, hd_m))
+
+            if nxt != mid and nxt in decoded_hd and nxt in decoded_ref_nearest:
+                hd_n = decoded_hd[nxt]
+                ref_n = decoded_ref_nearest[nxt]
+                ref_diff = np.abs(ref_n[:, :, :3].astype(np.float32) - ref_m[:, :, :3].astype(np.float32))
+                hd_diff = np.abs(hd_n[:, :, :3].astype(np.float32) - hd_m[:, :, :3].astype(np.float32))
+                static_mask = np.max(ref_diff, axis=2) <= 8.0
+                if static_mask.any():
+                    vinfo["temporal_static_diff_ref"] = round(float(ref_diff[static_mask].mean()), 2)
+                    vinfo["temporal_static_diff_hd"] = round(float(hd_diff[static_mask].mean()), 2)
+
+        report["video"][aid] = vinfo
+        report["summary"]["video_clips_checked"] += 1
+        report["summary"]["video_frames_verified"] += frame_count
 
     if maes:
         report["summary"]["max_mae"] = round(max(maes), 2)
@@ -201,4 +309,114 @@ def run_qa(
     (qa_dir / "qa_report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     _make_contact_sheet(ui_pairs, qa_dir / "qa_ui_sheet.png", cell_sz=224, cols=4)
     _make_contact_sheet(tex_pairs, qa_dir / "qa_tex_sheet.png", cell_sz=256, cols=4)
+    _make_contact_sheet(video_pairs, qa_dir / "qa_video_sheet.png", cell_sz=320, cols=2)
     return report
+
+
+def _stitch_comparison_grid(
+    rows: list[tuple[str, list[tuple[str, Path]]]],
+    out_path: Path,
+    cell_w: int = 480,
+    cell_h: int = 270,
+) -> None:
+    if not rows:
+        return
+    cols = max(len(r[1]) for r in rows)
+    pad = 10
+    row_label_h = 22
+    col_header_h = 26
+    canvas_w = pad + cols * (cell_w + pad)
+    canvas_h = col_header_h + pad + len(rows) * (row_label_h + cell_h + pad)
+    canvas = Image.new("RGB", (canvas_w, canvas_h), (20, 22, 28))
+    draw = ImageDraw.Draw(canvas)
+
+    # Column headers from first row with max columns.
+    header_row = max(rows, key=lambda r: len(r[1]))[1]
+    for c, (col_title, _) in enumerate(header_row):
+        ox = pad + c * (cell_w + pad)
+        draw.text((ox + 4, 6), col_title, fill=(180, 220, 255))
+
+    for r_idx, (row_title, items) in enumerate(rows):
+        oy = col_header_h + pad + r_idx * (row_label_h + cell_h + pad)
+        draw.text((pad + 2, oy + 4), row_title, fill=(245, 220, 120))
+        for c_idx, (_col_title, img_path) in enumerate(items):
+            ox = pad + c_idx * (cell_w + pad)
+            if img_path.is_file():
+                im = Image.open(img_path).convert("RGB").resize((cell_w, cell_h), Image.Resampling.LANCZOS)
+                canvas.paste(im, (ox, oy + row_label_h))
+            else:
+                draw.rectangle((ox, oy + row_label_h, ox + cell_w - 1, oy + row_label_h + cell_h - 1), outline=(140, 60, 60))
+                draw.text((ox + 12, oy + row_label_h + 12), f"Missing: {img_path.name}", fill=(255, 120, 120))
+
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    canvas.save(out_path)
+
+
+def run_in_engine_qa(
+    repo_root: Path,
+    assets_dir: Path,
+    pack_dir: Path,
+    qa_dir: Path,
+    tools_bin: Path | None = None,
+) -> tuple[int, dict[str, Any]]:
+    """Invoke racing_dynamite_tools --render-pack-qa and stitch labeled comparison contact sheets."""
+    if tools_bin is None:
+        for rel in ("port/build-rel/racing_dynamite_tools", "port/build-san/racing_dynamite_tools"):
+            p = repo_root / rel
+            if p.is_file():
+                tools_bin = p
+                break
+    if tools_bin is None or not tools_bin.is_file():
+        raise FileNotFoundError("Cannot find racing_dynamite_tools. Build it first or pass --tools-bin.")
+
+    in_engine_dir = qa_dir / "in_engine"
+    in_engine_dir.mkdir(parents=True, exist_ok=True)
+    cmd = [
+        str(tools_bin),
+        "--assets",
+        str(assets_dir),
+        "--pack",
+        str(pack_dir),
+        "--render-pack-qa",
+        str(in_engine_dir),
+    ]
+    res = subprocess.run(cmd, check=False, capture_output=True, text=True)
+    if res.returncode == 77:
+        return 77, {"skipped": True, "reason": res.stdout.strip() or res.stderr.strip() or "OpenGL unavailable"}
+    if res.returncode != 0:
+        raise RuntimeError(
+            f"render-pack-qa failed ({res.returncode}): {' '.join(cmd)}\nstdout: {res.stdout}\nstderr: {res.stderr}"
+        )
+
+    report_path = in_engine_dir / "render_qa_report.json"
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    frames_dir = in_engine_dir / "frames"
+
+    track_rows: list[tuple[str, list[tuple[str, Path]]]] = []
+    for t in report.get("tracks", []):
+        name = t["name"].upper()
+        cols = [
+            ("Retail Enhanced (1280x720)", frames_dir / t["retail"]),
+            ("4x HD Pack", frames_dir / t["hd"]),
+        ]
+        if t.get("hd_3dfx"):
+            cols.append(("4x HD Pack + 3Dfx", frames_dir / t["hd_3dfx"]))
+        label = (
+            f"TRACK {t['index']} {name}  "
+            f"(hd_diff={t.get('hd_diff_pct', 0):.1f}%"
+            + (f", 3dfx_diff={t.get('tfx_diff_pct', 0):.1f}%" if t.get("hd_3dfx") else "")
+            + ")"
+        )
+        track_rows.append((label, cols))
+    _stitch_comparison_grid(track_rows, qa_dir / "qa_in_engine_tracks.png", cell_w=480, cell_h=270)
+
+    mi_rows: list[tuple[str, list[tuple[str, Path]]]] = []
+    for item in [*report.get("menus", []), *report.get("intro", [])]:
+        label = f"{item['label']}  (hd_diff={item.get('hd_diff_pct', 0):.1f}%)"
+        cols = [
+            ("Retail Enhanced (1280x720)", frames_dir / item["retail"]),
+            ("4x HD Pack", frames_dir / item["hd"]),
+        ]
+        mi_rows.append((label, cols))
+    _stitch_comparison_grid(mi_rows, qa_dir / "qa_in_engine_menus_intro.png", cell_w=560, cell_h=315)
+    return 0, report

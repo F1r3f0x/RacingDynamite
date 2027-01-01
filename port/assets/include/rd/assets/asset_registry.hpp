@@ -57,6 +57,10 @@ struct TexturePageOverride {
     std::string base_relative_path;
     int base_width = 0;  // >0 iff whole-page override is present
     int base_height = 0;
+    std::filesystem::path tfx_pack_root;
+    std::string tfx_relative_path;
+    int tfx_width = 0;   // >0 iff 3Dfx whole-page variant is present
+    int tfx_height = 0;
     bool mipmaps = true;
     bool linear_filter = true;
     int anisotropy = 8;

@@ -26,6 +26,31 @@ MENU_BG_BANKS = (
     ("exsmoke", 1),
 )
 
+# Exact copy tables from port/assets/src/tfx_patch.cpp:17-50 (dst_64x64_tile, src_tfx_slot).
+# Across all 7 tracks these tiles store <TRK>.SHD row indices in retail .TEX and direct
+# .COL palette indices in 3Dfx <TRK>.TFX.
+TRACK_TFX_COPIES: dict[str, tuple[tuple[int, int], ...]] = {
+    "canada": ((0x55, 0), (0x56, 1), (0x57, 2), (0x58, 3)),
+    "usa": (
+        (0xAC, 0), (0xAD, 1), (0xAE, 2), (0xAF, 3), (0xB4, 4), (0xB5, 5), (0xB6, 6),
+        (0xB7, 7), (0x4A, 8), (0x52, 9), (0x5B, 10), (0x61, 11), (0x88, 12), (0xAB, 13),
+    ),
+    "carib": (
+        (0x00, 0), (0x28, 1), (0x16, 2), (0x17, 3), (0x18, 4), (0x19, 5), (0x1A, 6),
+        (0x1B, 7), (0x1C, 8), (0x1D, 9), (0x1E, 10), (0x1F, 11), (0x20, 12), (0x21, 13),
+        (0x22, 14), (0x23, 15), (0x2F, 16), (0x25, 17), (0x26, 18), (0x27, 19),
+    ),
+    "brazil": (
+        (0xA6, 0), (0x55, 1), (0x56, 2), (0x57, 3), (0x58, 4), (0x59, 5),
+        (0x5A, 6), (0x5B, 7), (0x5C, 8), (0x5D, 9), (0x5E, 10), (0x5F, 11),
+        (0x60, 12), (0x61, 13), (0x62, 14), (0x63, 15), (0x64, 16), (0x65, 17),
+        (0x66, 18), (0x67, 19), (0x9B, 20), (0x9C, 21),
+    ),
+    "austria": ((0x1D, 0), (0x1E, 1), (0x1F, 2), (0x23, 3), (0x20, 4), (0x21, 5), (0x22, 6)),
+    "iceland": ((0x4B, 0), (0x98, 1), (0x7F, 2), (0x80, 3), (0x47, 4), (0x48, 5), (0x49, 6), (0x4A, 7)),
+    "japan": ((0x20, 0), (0x21, 1), (0x22, 2)),
+}
+
 _TEX_ENTRY_RE = re.compile(
     r'\{\s*"(tex\.[^"]+)"\s*,\s*"([^"]+)"\s*,\s*"([^"]+)"\s*,\s*(\d+)\s*\}'
 )
@@ -55,6 +80,7 @@ class TileSpec:
     used_blend: bool = False
     glide_classes: list[int] = field(default_factory=list)
     poly_count: int = 0
+    shd_lut: str = ""
 
 
 def load_tex_catalog(repo_root: Path) -> list[TexPageSpec]:
@@ -151,21 +177,35 @@ def _read_page_indices(data_root: Path, retail_tex: str, page_index: int) -> byt
     return chunk
 
 
+DIVSPR_ARROW_RECT = (31, 116, 65, 38)
+
+
 def _build_divspr_rects() -> list[tuple[int, int, int, int]]:
-    """Disjoint partition of 256x256 covering exact 42x42 DIVSPR sprite cells + remainders."""
+    """Disjoint partition of 256x256 keeping exact 42x42 cells and the unsplit op=8 arrow rect."""
     rects: list[tuple[int, int, int, int]] = []
-    for y in (0, 42, 84, 126, 168):
+    for y in (0, 42):
         for x in (0, 42, 84, 126):
             rects.append((x, y, 42, 42))
+    for x in (0, 42, 84, 126):
+        rects.append((x, 84, 42, 32))
+    rects.append((0, 116, 31, 38))       # star flare 1 (op=7, y=117..148)
+    rects.append(DIVSPR_ARROW_RECT)      # starting-grid player arrows (op=8, .PAN LUT)
+    rects.append((96, 116, 72, 38))
+    rects.append((0, 154, 31, 56))       # star flare 2 (op=7, y=155..180)
+    rects.append((31, 154, 95, 56))
+    rects.append((126, 154, 42, 14))
+    rects.append((126, 168, 42, 42))
     rects.append((168, 0, 88, 210))
     rects.append((0, 210, 256, 46))
     return rects
 
 
 class _PageAccumulator:
-    def __init__(self, page_id: str, is_divspr: bool) -> None:
+    def __init__(self, page_id: str, is_divspr: bool, shd_lut_path: str = "", shd_cells: set[int] | None = None) -> None:
         self.page_id = page_id
         self.is_divspr = is_divspr
+        self.shd_lut_path = shd_lut_path
+        self.shd_cells = set(shd_cells) if shd_cells else set()
         # For standard pages, track union-find over the 16 64x64 cells [0..15].
         self.parent = list(range(16))
         self.cell_opaque = [False] * 16
@@ -190,6 +230,11 @@ class _PageAccumulator:
         return a
 
     def _union(self, a: int, b: int) -> None:
+        # Never merge a .SHD-indexed cell with a direct-.COL cell.
+        if (a in self.shd_cells) != (b in self.shd_cells):
+            return
+        if a in self.shd_cells or b in self.shd_cells:
+            return
         ra, rb = self._find(a), self._find(b)
         if ra != rb:
             self.parent[rb] = ra
@@ -287,7 +332,14 @@ class _PageAccumulator:
         groups = {}
         for c in range(16):
             groups.setdefault(self._find(c), []).append(c)
-        return sorted(groups.values(), key=lambda m: (min(c // 4 for c in m), min(c % 4 for c in m)))
+        result: list[list[int]] = []
+        for members in groups.values():
+            if any(c in self.shd_cells for c in members) and len(members) > 1:
+                for c in members:
+                    result.append([c])
+            else:
+                result.append(members)
+        return sorted(result, key=lambda m: (min(c // 4 for c in m), min(c % 4 for c in m)))
 
     def finalize(self, raw_indices_64k: bytes, default_glide_for_cell: list[int] | None = None) -> list[TileSpec]:
         tiles: list[TileSpec] = []
@@ -300,7 +352,12 @@ class _PageAccumulator:
                 used_cut = self.div_cutout[idx] or any(c in (2, 3, 4, 5) for c in g_set)
                 used_bl = self.div_blend[idx] or any(c in (3, 4, 5) for c in g_set)
                 used_op = self.div_opaque[idx]
-                mode = _resolve_alpha_mode(used_op, used_cut or used_bl, has_zero, is_sprite_bank=True)
+                tile_shd = (
+                    "LEVELS/CANADA/CANADA.PAN"
+                    if (rx, ry, rw, rh) == DIVSPR_ARROW_RECT
+                    else self.shd_lut_path
+                )
+                mode = "cutout" if tile_shd else _resolve_alpha_mode(used_op, used_cut or used_bl, has_zero, is_sprite_bank=True)
                 tiles.append(
                     TileSpec(
                         x=rx,
@@ -316,6 +373,7 @@ class _PageAccumulator:
                         used_blend=used_bl,
                         glide_classes=sorted(g_set),
                         poly_count=self.div_polys[idx],
+                        shd_lut=tile_shd,
                     )
                 )
             return tiles
@@ -346,12 +404,26 @@ class _PageAccumulator:
                 and not self.page_id.startswith("tex.menu_bg.canada.")
                 and not self.page_id.startswith("tex.menu_bg.cars.")
             )
-            mode = _resolve_alpha_mode(
-                used_op,
-                used_cut or used_bl or glide_needs_alpha,
-                has_zero,
-                is_sprite_bank=is_sprite_bank,
+            is_shd_track_cell = (
+                self.shd_lut_path
+                and all(c in self.shd_cells for c in members)
+                and (not used_op and not used_cut)
+                and (
+                    used_bl
+                    or (self.page_id == "tex.track.brazil.page.5" and members == [6])
+                    or (self.page_id == "tex.track.usa.page.6" and members == [1])
+                )
             )
+            tile_shd = self.shd_lut_path if (self.shd_lut_path and (is_sprite_bank or is_shd_track_cell)) else ""
+            if tile_shd:
+                mode = "cutout"
+            else:
+                mode = _resolve_alpha_mode(
+                    used_op,
+                    used_cut or used_bl or glide_needs_alpha,
+                    has_zero,
+                    is_sprite_bank=is_sprite_bank,
+                )
             tiles.append(
                 TileSpec(
                     x=x0,
@@ -367,6 +439,7 @@ class _PageAccumulator:
                     used_blend=used_bl,
                     glide_classes=sorted(g_set),
                     poly_count=polys,
+                    shd_lut=tile_shd,
                 )
             )
         return tiles
@@ -525,13 +598,37 @@ def analyze_all_pages(repo_root: Path, assets_dir: Path) -> dict[str, Any]:
     catalog = load_tex_catalog(repo_root)
     glide = load_glide_tables(repo_root)
 
-    accs = {
-        spec.id: _PageAccumulator(
-            spec.id,
-            is_divspr=(spec.id in ("tex.general.divspr", "tex.menu_bg.divspr.page.0")),
-        )
-        for spec in catalog
-    }
+    def _make_acc(spec: TexPageSpec) -> _PageAccumulator:
+        is_div = spec.id in ("tex.general.divspr", "tex.menu_bg.divspr.page.0")
+        if spec.id.startswith("tex.general.") or (
+            spec.id.startswith("tex.menu_bg.")
+            and not spec.id.startswith("tex.menu_bg.canada.")
+            and not spec.id.startswith("tex.menu_bg.cars.")
+        ):
+            return _PageAccumulator(
+                spec.id,
+                is_divspr=is_div,
+                shd_lut_path="LEVELS/CANADA/CANADA.SHD",
+                shd_cells=set(range(16)),
+            )
+        if spec.id.startswith("tex.track."):
+            trk = spec.id.split(".")[2]
+            cells = {
+                dst & 15
+                for dst, _src in TRACK_TFX_COPIES.get(trk, ())
+                if (dst >> 4) == spec.page_index
+            }
+            if cells:
+                tu = trk.upper()
+                return _PageAccumulator(
+                    spec.id,
+                    is_divspr=False,
+                    shd_lut_path=f"LEVELS/{tu}/{tu}.SHD",
+                    shd_cells=cells,
+                )
+        return _PageAccumulator(spec.id, is_divspr=is_div)
+
+    accs = {spec.id: _make_acc(spec) for spec in catalog}
 
     # Scan all 7 tracks
     for ti, tname in enumerate(TRACK_NAMES):

@@ -491,12 +491,28 @@ void main() {
             } else {
                 if (srcIdx == 0u) discard;
             }
+            uint effIdx = srcIdx;
+            if (effIdx == 0u) {
+                int x0 = int(floor(vUv.x));
+                int y0 = int(floor(vUv.y));
+                const ivec2 offs[8] = ivec2[8](
+                    ivec2(-1, 0), ivec2(1, 0), ivec2(0, -1), ivec2(0, 1),
+                    ivec2(-1, -1), ivec2(1, -1), ivec2(-1, 1), ivec2(1, 1));
+                for (int k = 0; k < 8; ++k) {
+                    int nbLayer = -1;
+                    uint nbIdx = fetch_sheet_xy(x0 + offs[k].x, y0 + offs[k].y, nbLayer);
+                    if (nbLayer == layer && nbIdx != 0u) {
+                        effIdx = nbIdx;
+                        break;
+                    }
+                }
+                if (effIdx == 0u) discard;
+            }
             vec3 hdRgb = clamp(hd.rgb * uEnvScale + uEnvBias, 0.0, 1.0);
-            vec4 ab = texelFetch(uLutBlend, ivec2(int(srcIdx), lid), 0);
+            vec4 ab = texelFetch(uLutBlend, ivec2(int(effIdx), lid), 0);
             float aScale = (uHdHasAlpha != 0) ? hd.a : 1.0;
-            if (srcIdx == 0u) {
-                outRgb = mix(dstRgb, hdRgb, aScale);
-            } else if (ab.a >= 0.99 && (ab.r + ab.g + ab.b) > 0.01) {
+            if (ab.a >= 0.98) {
+                if ((ab.r + ab.g + ab.b) <= 0.025) discard;
                 outRgb = clamp(dstRgb + hdRgb * aScale, 0.0, 1.0);
             } else {
                 float blendA = clamp((1.0 - ab.a) * aScale, 0.0, 1.0);

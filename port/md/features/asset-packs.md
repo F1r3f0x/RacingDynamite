@@ -80,11 +80,15 @@ Load optional artwork for Enhanced Edition. Keep the game file system, simulatio
 
 - `tools/build_hd_pack.py` and `port/tools/hd_pipeline/` build optional `4×` HD asset packs for Enhanced Edition from read-only retail files.
 - Keep the PyTorch and `spandrel` virtual environment under `../runtime/hd-upscale-venv` and cached model weights under `../runtime/hd-upscale-models`. Do not modify `pyproject.toml` or `uv.lock`.
-- Export the 128 retail 2D images, 164 retail 3D `.TEX` pages, and beveled font glyphs with `racing_dynamite_tools`.
-- Scan `.PLC`, `.MSH`, `TEST.PFM`, and `glide_materials` tables to split each `.TEX` page into disjoint sub-tiles (`64×64`, `DIVSPR` `42×42`, and merged multi-cell UV spans) with `opaque`, `cutout`, or `mixed` alpha rules and `wrap` or `clamp` padding.
-- Dilate RGB colors into transparent pixels before `4×` upscaling, erase and re-composite beveled HD stat labels on `ui.car_banner.{0..10}`, anchor tile colors to the retail palette, and preserve `alpha = 255` on loading screens.
-- Target `1024×1024` (`4×`) `.TEX` pages so an active race stays within the 256 MiB `GlTexturePageStore` GPU cache budget.
-- Cache processed outputs by SHA-256 under `build/hd-pack-cache`, validate the generated schema-1 `pack.json` and PNG headers, and keep generated packs, caches, and model weights outside Git.
+- Export the 128 retail 2D images, 164 retail 3D `.TEX` pages, beveled font glyphs, and 6 intro `.CDP` clips (522 frames) with `racing_dynamite_tools`.
+- Scan `.PLC`, `.MSH`, `TEST.PFM`, and `glide_materials` tables to split each `.TEX` page into disjoint sub-tiles (`64×64`, `DIVSPR` `42×42` with an unsplit starting-grid arrow rectangle at `(31, 116, 65, 38)`, and merged multi-cell UV spans) with `opaque`, `cutout`, or `mixed` alpha rules and `wrap` or `clamp` padding.
+- Decode `.SHD`-indexed sprite and track blend tiles through fitted `<TRK>.SHD` lookup tables and the `DIVSPR` starting-grid arrow through `LEVELS/CANADA/CANADA.PAN`. Keep direct `.COL` decoding for opaque and cutout track tiles such as `USA` `0xAB`.
+- Optionally generate `4×` 3Dfx whole-page texture variants (`"tfx_path"` in `pack.json`) when a `.TFX` patch directory is found (`--tfx-dir` or automatic discovery). Preserve the retail `DIVSPR.TEX` starting-grid arrow rectangle inside the `DIVSPR.TFX` variant. `AssetRegistry` validates `"tfx_path"` headers without following symbolic links, and `GlTexturePageStore` caches retail and 3Dfx GPU pages separately.
+- Upscale all 6 intro `.CDP` clips (522 frames) from `320×200` to `1280×800` opaque RGBA8 PNG sequences using motion-gated 3-frame temporal stabilization to reduce static dither flicker without ghosting.
+- Dilate RGB colors into transparent pixels before `4×` upscaling, erase and re-composite beveled HD stat labels on `ui.car_banner.{0..10}`, anchor tile colors to the retail palette, and preserve `alpha = 255` on loading screens and intro video frames.
+- Target `1024×1024` (`4×`) `.TEX` pages so an active race (up to `192 MiB` with both retail and `#tfx` variants cached) stays within the 256 MiB `GlTexturePageStore` GPU cache budget.
+- Cache processed outputs by SHA-256 under `build/hd-pack-cache`, validate the generated schema-1 `pack.json`, PNG headers, and frame sequences, and keep generated packs, caches, and model weights outside Git.
+- Verify finished packs with `racing_dynamite_tools --render-pack-qa OUT_DIR` (or `tools/build_hd_pack.py render-qa`), which renders `1280×720` offscreen OpenGL 3.3 comparison sheets across all 7 tracks (retail Enhanced, `4×` HD pack, and `4×` HD pack with 3Dfx), menus, and intro frames.
 
 ## Reference
 

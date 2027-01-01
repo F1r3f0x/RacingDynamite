@@ -11,6 +11,7 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage
 
+from .atlas_scanner import DIVSPR_ARROW_RECT, GENERAL_NAMES, TRACK_TFX_COPIES, resolve_ci
 from .models import UpscaleBackend
 
 # Matches port/enhanced/src/hd_in_game_menu_renderer.cpp:597-604 verbatim.
@@ -32,6 +33,89 @@ def load_col_palette(path: Path) -> np.ndarray:
     if len(raw) != 776:
         raise ValueError(f"Invalid .COL palette {path}: expected 776 bytes, got {len(raw)}")
     return np.frombuffer(raw[8:776], dtype=np.uint8).reshape(256, 3).copy()
+
+
+def fit_shd_lut(shd_64k: bytes, palette_256: np.ndarray) -> np.ndarray:
+    """Fit per-row affine blend (add_r, add_g, add_b, mul) matching port/enhanced/src/lut_blend.cpp."""
+    if len(shd_64k) < 65536:
+        raise ValueError(f"Invalid .SHD table: expected 65536 bytes, got {len(shd_64k)}")
+    lut = np.frombuffer(shd_64k[:65536], dtype=np.uint8).reshape(256, 256)
+    pal = palette_256.astype(np.float64) / 255.0
+    xm = pal.mean(axis=0)
+    den = float(((pal - xm) ** 2).sum())
+    identity = np.arange(256, dtype=np.uint8)
+    out = np.zeros((256, 4), dtype=np.float32)
+    for s in range(256):
+        row = lut[s]
+        if np.array_equal(row, identity):
+            out[s] = (0.0, 0.0, 0.0, 1.0)
+        elif np.all(row == row[0]):
+            c = pal[row[0]]
+            out[s] = (float(c[0]), float(c[1]), float(c[2]), 0.0)
+        else:
+            y = pal[row]
+            ym = y.mean(axis=0)
+            mul = float(np.clip(((pal - xm) * (y - ym)).sum() / den, 0.0, 1.0)) if den > 1e-9 else 0.0
+            add = np.clip(ym - mul * xm, 0.0, 1.0)
+            out[s] = (float(add[0]), float(add[1]), float(add[2]), mul)
+    return out
+
+
+def decode_shd_tile(t_idx: np.ndarray, shd_ab: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Decode a .SHD-row-indexed sub-tile into true foreground RGB and active-texel mask."""
+    add = shd_ab[t_idx, :3]
+    mul = shd_ab[t_idx, 3]
+    is_transparent = (t_idx == 0) | ((mul >= 0.96) & (np.max(add, axis=-1) <= 0.025))
+    opaque_mask = ~is_transparent
+    denom = np.maximum(1.0 - mul[:, :, None], 1e-3)
+    rgb_f = np.where(mul[:, :, None] >= 0.98, add, np.clip(add / denom, 0.0, 1.0))
+    rgb_f = np.where(opaque_mask[:, :, None], rgb_f, 0.0)
+    rgb_u8 = np.clip(np.rint(rgb_f * 255.0), 0, 255).astype(np.uint8)
+    return rgb_u8, opaque_mask
+
+
+def compose_tfx_page_indices(
+    page_id: str,
+    page_index: int,
+    raw_indices_64k: bytes,
+    tfx_root: Path,
+) -> bytes | None:
+    """Return 64 KiB .TFX-patched indices for pages modified by 3Dfx, else None."""
+    if page_id.startswith("tex.general.") or (
+        page_id.startswith("tex.menu_bg.")
+        and not page_id.startswith("tex.menu_bg.canada.")
+        and not page_id.startswith("tex.menu_bg.cars.")
+    ):
+        gname = page_id.split(".")[2].upper()
+        tfx_bytes = resolve_ci(tfx_root, f"GENERAL/{gname}.TFX").read_bytes()
+        out = bytearray(tfx_bytes[:65536].ljust(65536, b"\x00"))
+        if gname == "DIVSPR":
+            # Preserve the retail op=8 starting-grid arrow rect where DIVSPR.TFX stores a 32x32 square.
+            ax, ay, aw, ah = DIVSPR_ARROW_RECT
+            raw_padded = raw_indices_64k[:65536].ljust(65536, b"\x00")
+            for row in range(ay, ay + ah):
+                s0 = row * 256 + ax
+                out[s0 : s0 + aw] = raw_padded[s0 : s0 + aw]
+        return bytes(out)
+    if page_id.startswith("tex.track."):
+        trk = page_id.split(".")[2]
+        copies = [(dst, src) for dst, src in TRACK_TFX_COPIES.get(trk, ()) if (dst >> 4) == page_index]
+        if not copies:
+            return None
+        tu = trk.upper()
+        tfx_bytes = resolve_ci(tfx_root, f"LEVELS/{tu}/{tu}.TFX").read_bytes()
+        out = bytearray(raw_indices_64k[:65536].ljust(65536, b"\x00"))
+        for dst, src in copies:
+            cell = dst & 15
+            dx = (cell % 4) * 64
+            dy = (cell // 4) * 64
+            soff = (((src & 0xFFFC) << 6) + (src & 3)) << 6
+            for row in range(64):
+                s0 = soff + row * 256
+                d0 = (dy + row) * 256 + dx
+                out[d0 : d0 + 64] = tfx_bytes[s0 : s0 + 64]
+        return bytes(out)
+    return None
 
 
 def dilate_rgb_into_transparent(rgb: np.ndarray, opaque_mask: np.ndarray) -> np.ndarray:
@@ -309,8 +393,10 @@ def process_tex_page(
     dedither_strength: float = 0.45,
     color_match_strength: float = 0.65,
     pad: int = 12,
+    shd_luts: dict[str, np.ndarray] | None = None,
+    is_tfx_variant: bool = False,
 ) -> np.ndarray:
-    """Upscale one 256x256 indexed .TEX page tile-by-tile to 1024x1024 RGBA8."""
+    """Upscale one 256x256 indexed .TEX (or .TFX variant) page tile-by-tile to 1024x1024 RGBA8."""
     scale = upscaler.scale
     idx_map = np.frombuffer(raw_indices_64k[:65536], dtype=np.uint8).reshape(256, 256)
     page_rgb = palette_256[idx_map]
@@ -324,10 +410,17 @@ def process_tex_page(
         alpha_mode = str(tile["alpha_mode"])
         wrap_x = bool(tile["wrap_x"])
         wrap_y = bool(tile["wrap_y"])
+        tile_shd = str(tile.get("shd_lut", ""))
 
         t_idx = idx_map[ty : ty + th, tx : tx + tw]
-        t_rgb = page_rgb[ty : ty + th, tx : tx + tw]
-        opaque_mask = t_idx != 0
+        if tile_shd and shd_luts and tile_shd in shd_luts and ((not is_tfx_variant) or tile_shd.endswith(".PAN")):
+            t_rgb, opaque_mask = decode_shd_tile(t_idx, shd_luts[tile_shd])
+            alpha_mode = "cutout" if (not opaque_mask.all()) else "opaque"
+        else:
+            t_rgb = page_rgb[ty : ty + th, tx : tx + tw]
+            opaque_mask = t_idx != 0
+            if is_tfx_variant and tile_shd:
+                alpha_mode = "cutout" if (not opaque_mask.all()) else "opaque"
 
         if alpha_mode in ("cutout", "mixed"):
             prep_rgb = dilate_rgb_into_transparent(t_rgb, opaque_mask)
@@ -368,3 +461,57 @@ def process_tex_page(
         out_rgba[dy0:dy1, dx0:dx1, 3] = up_alpha
 
     return out_rgba
+
+
+def temporal_stabilize_rgb(
+    prev_rgb: np.ndarray,
+    curr_rgb: np.ndarray,
+    next_rgb: np.ndarray,
+    weight: float = 0.25,
+    motion_thresh: float = 18.0,
+) -> np.ndarray:
+    """Motion-gated 3-frame temporal blend to calm static RLE/dither flicker without ghosting."""
+    if weight <= 0.0:
+        return curr_rgb
+    w_clamped = float(min(0.5, max(0.0, weight)))
+    thresh = max(1e-3, float(motion_thresh))
+    pf = prev_rgb.astype(np.float32)
+    cf = curr_rgb.astype(np.float32)
+    nf = next_rgb.astype(np.float32)
+    d_prev = np.max(np.abs(cf - pf), axis=2)
+    d_next = np.max(np.abs(cf - nf), axis=2)
+    w_prev = w_clamped * np.clip(1.0 - d_prev / thresh, 0.0, 1.0)
+    w_next = w_clamped * np.clip(1.0 - d_next / thresh, 0.0, 1.0)
+    denom = 1.0 + w_prev + w_next
+    blended = (cf + w_prev[:, :, None] * pf + w_next[:, :, None] * nf) / denom[:, :, None]
+    return np.clip(np.rint(blended), 0, 255).astype(np.uint8)
+
+
+def process_video_frame(
+    prev_rgb: np.ndarray,
+    curr_rgb: np.ndarray,
+    next_rgb: np.ndarray,
+    upscaler: UpscaleBackend,
+    dedither_strength: float = 0.30,
+    temporal_weight: float = 0.25,
+    motion_thresh: float = 18.0,
+    color_match_strength: float = 0.65,
+    pad: int = 8,
+) -> np.ndarray:
+    """Stabilize, de-dither, upscale 4x, and color-anchor one opaque .CDP intro video frame."""
+    scale = upscaler.scale
+    h, w, _ = curr_rgb.shape
+    prep = (
+        temporal_stabilize_rgb(prev_rgb, curr_rgb, next_rgb, weight=temporal_weight, motion_thresh=motion_thresh)
+        if temporal_weight > 0.0
+        else curr_rgb
+    )
+    if dedither_strength > 0.0:
+        prep = dedither_rgb(prep, dedither_strength)
+    padded = pad_rgb(prep, pad, wrap_x=False, wrap_y=False) if pad > 0 else prep
+    up_padded = upscaler.upscale_rgb(padded)
+    p4 = pad * scale
+    up_rgb = np.ascontiguousarray(up_padded[p4 : p4 + h * scale, p4 : p4 + w * scale]) if pad > 0 else up_padded
+    up_rgb = match_color_to_reference(up_rgb, curr_rgb, strength=color_match_strength)
+    up_alpha = np.full((h * scale, w * scale), 255, dtype=np.uint8)
+    return np.dstack([up_rgb, up_alpha])

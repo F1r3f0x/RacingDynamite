@@ -6,6 +6,7 @@ Subcommands:
   analyze-atlas  Scan retail .PLC/.MSH, TEST.PFM, and glide_materials into an atlas map JSON.
   build          Export retail assets and build a 4x HD asset pack with SHA-256 caching.
   qa             Generate QA metrics and side-by-side contact sheets for a built HD pack.
+  render-qa      Render offscreen OpenGL 3.3 in-engine comparison sheets across tracks/menus/intro.
 """
 
 from __future__ import annotations
@@ -131,18 +132,24 @@ def cmd_build(args: argparse.Namespace) -> int:
         device=args.device,
         model_2d=args.model_2d,
         model_3d=args.model_3d,
+        model_video=args.model_video,
         models_dir=Path(args.models_dir) if args.models_dir else None,
         cache_dir=Path(args.cache_dir) if args.cache_dir else None,
         qa_dir=Path(args.qa_dir) if args.qa_dir else None,
         tools_bin=Path(args.tools_bin) if args.tools_bin else None,
         dedither_2d=args.dedither_2d,
         dedither_3d=args.dedither_3d,
+        dedither_video=args.dedither_video,
+        temporal_weight=args.temporal_weight,
+        motion_thresh=args.motion_thresh,
         color_match=args.color_match,
         pad=args.pad,
         overwrite=args.overwrite,
         use_cache=not args.no_cache,
         tile_size=args.tile_size,
         tile_overlap=args.tile_overlap,
+        tfx_dir=Path(args.tfx_dir) if args.tfx_dir else None,
+        include_tfx=not args.no_tfx,
     )
     summary = build_hd_pack(opts)
     print(json.dumps(summary, indent=2))
@@ -159,6 +166,7 @@ def cmd_qa(args: argparse.Namespace) -> int:
         Path(args.pack),
         ref_2d_dir=Path(args.ref_2d) if args.ref_2d else None,
         ref_tex_dir=Path(args.ref_tex) if args.ref_tex else None,
+        ref_media_dir=Path(args.ref_media) if args.ref_media else None,
         atlas_map=atlas_map,
         qa_dir=Path(args.qa_dir),
     )
@@ -167,6 +175,21 @@ def cmd_qa(args: argparse.Namespace) -> int:
         print("ERRORS:", report["errors"], file=sys.stderr)
         return 1
     return 0
+
+
+def cmd_render_qa(args: argparse.Namespace) -> int:
+    _ensure_import_path()
+    from hd_pipeline.qa import run_in_engine_qa
+
+    rc, report = run_in_engine_qa(
+        REPO_ROOT,
+        Path(args.assets),
+        Path(args.pack),
+        Path(args.qa_dir),
+        tools_bin=Path(args.tools_bin) if args.tools_bin else None,
+    )
+    print(json.dumps(report, indent=2))
+    return rc
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -192,24 +215,30 @@ def main(argv: list[str] | None = None) -> int:
     p_build.add_argument("--out", default="build/packs/ignition_hd", help="Output pack directory")
     p_build.add_argument("--pack-id", default="ignition_hd", help="Manifest pack id")
     p_build.add_argument("--pack-name", default="Ignition HD Remaster (4x)", help="Manifest pack name")
-    p_build.add_argument("--categories", default="ui,hud,loading,textures", help="Comma-separated categories")
+    p_build.add_argument("--categories", default="ui,hud,loading,textures,video", help="Comma-separated categories")
     p_build.add_argument("--only", help="Optional comma-separated glob filters on Asset IDs")
     p_build.add_argument("--backend", choices=("spandrel", "lanczos"), default="spandrel")
     p_build.add_argument("--device", choices=("auto", "cuda", "cpu"), default="auto")
     p_build.add_argument("--model-2d", default="anime_6b", help="2D preset name or .pth/.safetensors path")
     p_build.add_argument("--model-3d", default="nomos8k_sc", help="3D preset name or .pth/.safetensors path")
+    p_build.add_argument("--model-video", help="Intro video preset name or path (defaults to --model-2d)")
     p_build.add_argument("--models-dir", help="Override model cache directory")
     p_build.add_argument("--cache-dir", help="Override SHA-256 disk cache directory")
     p_build.add_argument("--qa-dir", help="Generate QA report & contact sheets in this directory")
     p_build.add_argument("--tools-bin", help="Path to racing_dynamite_tools executable")
     p_build.add_argument("--dedither-2d", type=float, default=0.40)
     p_build.add_argument("--dedither-3d", type=float, default=0.45)
+    p_build.add_argument("--dedither-video", type=float, default=0.30)
+    p_build.add_argument("--temporal-weight", type=float, default=0.25)
+    p_build.add_argument("--motion-thresh", type=float, default=18.0)
     p_build.add_argument("--color-match", type=float, default=0.65)
     p_build.add_argument("--pad", type=int, default=12)
     p_build.add_argument("--tile-size", type=int, default=256)
     p_build.add_argument("--tile-overlap", type=int, default=16)
     p_build.add_argument("--no-cache", action="store_true")
     p_build.add_argument("--overwrite", action="store_true")
+    p_build.add_argument("--tfx-dir", help="Optional 3Dfx .TFX patch root for 4x tfx_path variants")
+    p_build.add_argument("--no-tfx", action="store_true", help="Skip generating 3Dfx tfx_path variants")
     p_build.set_defaults(func=cmd_build)
 
     p_qa = sub.add_parser("qa", help="Run QA checks and contact sheets on an existing pack")
@@ -217,8 +246,16 @@ def main(argv: list[str] | None = None) -> int:
     p_qa.add_argument("--assets", help="Retail assets directory (for wrap-seam checks)")
     p_qa.add_argument("--ref-2d", help="Exported retail 2D directory")
     p_qa.add_argument("--ref-tex", help="Exported retail .TEX PNG directory")
+    p_qa.add_argument("--ref-media", help="Exported retail media directory (for intro video QA)")
     p_qa.add_argument("--qa-dir", required=True, help="Output directory for QA report and sheets")
     p_qa.set_defaults(func=cmd_qa)
+
+    p_rqa = sub.add_parser("render-qa", help="Render offscreen GL 3.3 in-engine comparison sheets")
+    p_rqa.add_argument("--assets", default="build/port-assets", help="Retail assets directory")
+    p_rqa.add_argument("--pack", required=True, help="Built HD pack directory")
+    p_rqa.add_argument("--qa-dir", required=True, help="Output directory for frames, report, and sheets")
+    p_rqa.add_argument("--tools-bin", help="Path to racing_dynamite_tools executable")
+    p_rqa.set_defaults(func=cmd_render_qa)
 
     args = parser.parse_args(argv[1:])
     return int(args.func(args))

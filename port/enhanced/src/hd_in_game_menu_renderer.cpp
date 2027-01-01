@@ -703,8 +703,8 @@ bool HdInGameMenuRenderer::render(GlUiRenderer& ui, EnhancedInGameMenu& menu,
                                       ? backdrop_.tfx_textures()
                                       : backdrop_.textures();
         pipeline_.sync_sheets(bg_textures);
-        (void)shared_textures_->build_menu_bg_bindings(bg_textures, backdrop_.palette(),
-                                                       pipeline_, bg_hd_pages);
+        (void)shared_textures_->build_menu_bg_bindings(bg_textures, backdrop_.textures(),
+                                                       backdrop_.palette(), pipeline_, bg_hd_pages);
     }
     // Pages 0..23 use the same controller for rendering and hit testing.
     if (menu.sync(ctx)) {

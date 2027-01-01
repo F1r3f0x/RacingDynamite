@@ -54,7 +54,8 @@ class GlTexturePageStore {
                              const rd::ui::GlIndexedPipeline& pipeline,
                              std::vector<rd::ui::HdPageBinding>& out_bindings,
                              std::array<f32, 3>& out_env_scale,
-                             std::array<f32, 3>& out_env_bias) const;
+                             std::array<f32, 3>& out_env_bias,
+                             bool use_tfx = false) const;
     bool build_race_bindings(const EngineContext& ctx, const rd::ui::GlIndexedPipeline& pipeline,
                              std::vector<rd::ui::HdPageBinding>& out_bindings,
                              std::array<f32, 3>& out_env_scale,
@@ -64,6 +65,11 @@ class GlTexturePageStore {
                                 const rd::ui::GlIndexedPipeline& pipeline,
                                 std::vector<rd::ui::HdPageBinding>& out_bindings) const;
 
+    bool build_menu_bg_bindings(const gfx::LisaTextures& active_textures,
+                                const gfx::LisaTextures& unpatched_textures,
+                                const hal::Palette256& palette,
+                                const rd::ui::GlIndexedPipeline& pipeline,
+                                std::vector<rd::ui::HdPageBinding>& out_bindings) const;
     bool build_menu_bg_bindings(const gfx::LisaTextures& textures, const hal::Palette256& palette,
                                 const rd::ui::GlIndexedPipeline& pipeline,
                                 std::vector<rd::ui::HdPageBinding>& out_bindings) const;
@@ -88,8 +94,9 @@ class GlTexturePageStore {
     void evict_other_track_pages(std::string_view keep_prefix) const noexcept;
     void evict_to_budget(std::size_t needed_bytes, u64 pass_tick) const noexcept;
     rd::ui::HdPageBinding resolve_page_gpu(std::string_view id, std::span<const u8> retail_page,
-                                           const hal::Palette256& base_palette,
-                                           u64 pass_tick) const;
+                                           const hal::Palette256& base_palette, u64 pass_tick,
+                                           bool use_tfx = false,
+                                           std::span<const u8> unpatched_page = {}) const;
 };
 
 } // namespace rd::enhanced

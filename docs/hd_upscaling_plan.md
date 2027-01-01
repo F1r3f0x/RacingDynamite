@@ -70,6 +70,13 @@ In `port/enhanced/src/hd_in_game_menu_renderer.cpp`, replacement `ui.car_banner.
 - `match_color_to_reference()` anchors per-channel mean and softly bounds contrast ratio (`[0.85, 1.15]`) against the retail reference palette so weather tinting and track lighting remain faithful.
 - For `.CDP` intro video sequences, a motion-gated 3-frame temporal blend (`[f-1, f, f+1]`) stabilizes static RLE backgrounds and palette dithering at 18 fps while dropping blend weight linearly to zero at `motion_thresh` so moving subjects stay ghost-free.
 
+### 4.6 `.SHD`/`.PAN` LUT Tile Decoding and `4×` 3Dfx `"tfx_path"` Variants
+In Ignition's LISA 3D software renderer, blended polygons (`vMode == 4`, `op ∈ {7(table=0), 19, 23}`) store row indices into the 64 KiB `<TRK>.SHD` table (`out_idx = SHD[(s << 8) | dst_idx]`), and the `DIVSPR` starting-grid player arrows (`u=31..74, v=117..153`, `op == 8`) use `LEVELS/CANADA/CANADA.PAN` — **not** direct `.COL` palette colors:
+- `atlas_scanner.py` isolates `DIVSPR_ARROW_RECT = (31, 116, 65, 38)` as an unsplit tile decoded through `CANADA.PAN`, assigns `CANADA.SHD` to the remaining `DIVSPR`/`LIGHT`/`SMOKE`/`DARKSMOK`/`BOOM`/`EXSMOKE` sprite tiles, and assigns `<TRK>.SHD` strictly to blended track cells (keeping opaque/cutout `.COL` cells such as `USA` `0xAB` checkered start banner and `ICELAND` `0x7F`/`0x80` on direct `.COL` decoding).
+- `image_ops.py` fits each `.SHD`/`.PAN` table with the exact same affine solver as `port/enhanced/src/lut_blend.cpp` (`fit_shd_lut`) and recovers true foreground RGB + transparent mask (`decode_shd_tile`).
+- In `port/ui/src/gl_indexed_pipeline.cpp`, `vMode == 4` preserves consistent additive/LUT blending across `4×` SDF feathered borders by falling back to the nearest non-zero neighbor index when `srcIdx == 0u` and discarding identity `.SHD` rows.
+- When a 3Dfx `.TFX` patch directory is present, `builder.py` generates `33` `4×` whole-page 3Dfx variants under `textures_tfx/` referenced via optional `"tfx_path"` in `pack.json` (preserving the retail `DIVSPR.TEX` starting-grid arrow rect inside `DIVSPR.TFX` where the 1997 patch stored a `32×32` solid square). `AssetRegistry` validates `"tfx_path"` without following symlinks, and `GlTexturePageStore` caches retail and `#tfx` GPU pages separately (with an automatic cell-level fallback if a pack omits `"tfx_path"`).
+
 ## 5. Phased Roadmap
 
 ### Phase 1 — 2D UI/HUD/Loading + Atlas-Aware 3D `.TEX` *(Complete)*
@@ -77,15 +84,14 @@ In `port/enhanced/src/hd_in_game_menu_renderer.cpp`, replacement `ui.car_banner.
 - Implemented `tools/build_hd_pack.py` (`bootstrap`, `analyze-atlas`, `build`, `qa`) and `port/tools/hd_pipeline/`.
 - Verified full 292-asset `4×` build (`build/packs/ignition_hd`, `243 MiB`, `181.52s`, `avg_mae = 11.01`, `max_mae = 33.94`, `wrap_seam_warnings = 0`), `qa_ui_sheet.png`, `qa_tex_sheet.png`, and `AssetRegistry::load()` (`imgs=128 texs=164 failed_packs=0 diagnostics=0`).
 
-### Phase 2 — 522-Frame `.CDP` Intro Video Temporal Pass *(In Progress)*
-- Add `video` category (`video.intro.{ign1,ign2,ign3_0,ign3_1,ign3_2,ign3_3}`, `320×200` -> `1280×800` opaque RGBA8 PNG sequences) using `racing_dynamite_tools --export-media`.
-- Preserve SHA-256 cache compatibility for existing 2D/3D `.TEX` outputs (`CACHE_VERSION_2D = "1.0.1"`, `CACHE_VERSION_TEX = "1.0.1"`, `CACHE_VERSION_VIDEO = "1.1.0"`).
-- Add motion-gated 3-frame temporal stabilization (`temporal_stabilize_rgb`), `video` QA validation (dimensions, `min_alpha == 255`, temporal static-pixel flicker delta), and `qa_video_sheet.png`.
+### Phase 2 — 522-Frame `.CDP` Intro Video Temporal Pass *(Complete)*
+- Added `video` category (`video.intro.{ign1,ign2,ign3_0,ign3_1,ign3_2,ign3_3}`, `320×200` -> `1280×800` opaque RGBA8 PNG sequences) using `racing_dynamite_tools --export-media`.
+- Preserved SHA-256 cache compatibility for existing 2D/3D `.TEX` outputs (`CACHE_VERSION_2D = "1.0.1"`, `CACHE_VERSION_TEX = "1.0.1"`, `CACHE_VERSION_VIDEO = "1.1.0"`).
+- Added motion-gated 3-frame temporal stabilization (`temporal_stabilize_rgb`), `video` QA validation (dimensions, `min_alpha == 255`, temporal static-pixel flicker delta), and `qa_video_sheet.png`.
+- Verified all 6 clips / 522 frames (`1280×800` opaque, `131.16s` on RTX 3060, `mid_mae_vs_nearest` `2.46..6.49`).
 
-### Phase 3 — Offscreen OpenGL 3.3 In-Engine Visual QA Harness *(In Progress)*
-- Add `racing_dynamite_tools --render-pack-qa OUT_DIR` using a hidden SDL3 OpenGL 3.3 Core window and `OffscreenViewport` at `1280×720`.
-- Capture side-by-side in-engine renders for:
-  - All 7 tracks (`CANADA..JAPAN`): `Retail Enhanced` vs `4× HD Pack` vs `4× HD Pack + 3Dfx` (when 3Dfx patch is available).
-  - Menus: Main Menu (`page 23`), Track Select (`page 15`), and Car Select (`page 16`).
-  - Intro Video: `IGN1` frame `60` (and `IGN2` frame `45` if present).
-- Wire `tools/build_hd_pack.py render-qa` to invoke the capture mode and stitch comparison contact sheets (`qa_in_engine_tracks.png`, `qa_in_engine_menus_intro.png`).
+### Phase 3 — Offscreen OpenGL 3.3 In-Engine Visual QA Harness & `.SHD`/`.TFX` Fixes *(Complete)*
+- Added `racing_dynamite_tools --render-pack-qa OUT_DIR` using a hidden SDL3 OpenGL 3.3 Core window and `OffscreenViewport` at `1280×720`.
+- Wired `tools/build_hd_pack.py render-qa` to invoke the capture mode and stitch comparison contact sheets (`qa_in_engine_tracks.png`, `qa_in_engine_menus_intro.png`).
+- Caught and resolved all visual defects revealed by in-engine renders: `.SHD` LUT decoding for menu smoke, `BRAZIL` jungle/pennants, `JAPAN` fence/signs, and `CARIB` foam; `vMode == 4` feathered border blending; optional `"tfx_path"` `4×` 3Dfx texture variants; `USA` `0xAB` checkered banner `.COL` gating; and `DIVSPR` `(31, 116, 65, 38)` `CANADA.PAN` starting-grid arrow preservation.
+- Final verified pack (`build/packs/ignition_hd`): **847 PNGs** (`128` 2D + `164` `.TEX` + `33` `tfx_path` variants + `522` intro video frames), `0` QA errors, `0` wrap-seam warnings, `peak_tex_gpu_bytes = 201,326,580` (`192.0 MiB` / `256 MiB` LRU budget), visually verified across all 7 tracks (retail, HD, HD+3Dfx), 3 menus, and 2 intro clips.

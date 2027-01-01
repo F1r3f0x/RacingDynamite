@@ -107,11 +107,12 @@ port/build-rel/racing_dynamite --mode enhanced --pack build/menu-pack
 
 The artwork exporter writes `pack.json` and individual PNGs in `ui/`, `hud/` and `loading/`. The media exporter writes `pack.json`, all 131 retail sound effects as 8-bit mono RIFF `.WAV` files under `audio/sfx/` (preserving sample rates and loop points), and all 6 intro `.CDP` clips as 522 `320×200` `RGBA8` PNG frames under `video/<clip>/`. The 3D texture exporter writes `pack.json` and all 164 retail `.TEX` pages (`tex.menucar.*`, `tex.menu_bg.*`, `tex.cars.*`, `tex.general.*`, and `tex.track.*`) as opaque `256×256` `RGBA8` PNGs under `textures/` (packs can supply whole-page PNGs or `uv_rect` sub-rectangle patches, toggled live via **F2 → Graphics → HD Textures**). Keep exported game artwork, textures and media local. Edit the files you want, remove unused entries from `overrides`/`textures`/`audio`/`video` and restart Enhanced Edition. For a car banner, include the stat labels in your image. The game adds beveled labels only to retail banners.
 
-To build a complete `4×` HD remaster pack locally (128 2D UI/HUD/loading sprites + 164 atlas-aware `1024×1024` 3D `.TEX` pages) using an isolated PyTorch + `spandrel` CUDA runtime under `../runtime/hd-upscale-venv`:
+To build a complete `4×` HD remaster pack locally (128 2D UI/HUD/loading sprites, 164 atlas-aware `1024×1024` 3D `.TEX` pages with `.SHD`/`.PAN` LUT decoding and optional `tfx_path` 3Dfx variants, and 522 `1280×800` intro video frames) using an isolated PyTorch + `spandrel` CUDA runtime under `../runtime/hd-upscale-venv`, and capture offscreen OpenGL 3.3 comparison sheets across all 7 tracks, menus, and intro clips:
 
 ```sh
 python3 tools/build_hd_pack.py bootstrap
 python3 tools/build_hd_pack.py build --assets build/port-assets --out build/packs/ignition_hd --qa-dir build/packs/ignition_hd_qa --overwrite
+python3 tools/build_hd_pack.py render-qa --assets build/port-assets --pack build/packs/ignition_hd --qa-dir build/packs/ignition_hd_qa
 port/build-rel/racing_dynamite --mode enhanced --pack build/packs/ignition_hd
 ```
 
